@@ -67,6 +67,7 @@ const Clip: React.FC<{clip: ClipSpec}> = ({clip}) => {
     >
       <OffthreadVideo
         src={staticFile(clip.src)}
+        startFrom={clip.startFrom ?? 0}
         muted
         style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${scale})`}}
       />

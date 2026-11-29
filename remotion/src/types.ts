@@ -15,6 +15,9 @@ export type ClipSpec = {
   transitionIn?: Transition;
   transitionOut?: Transition;
   offsetY?: number;         // сдвиг кадра вниз, px (финал promote: чехол не под текстом)
+  startFrom?: number;       // с какого кадра клипа начинать (вторая половина плана после jump-zoom)
+  role?: string;            // роль плана (для разбивки и проверок)
+  punch?: boolean;          // вторая половина плана после резкого наезда
 };
 
 export type TextScreen = {
@@ -27,7 +30,8 @@ export type TextScreen = {
   plate?: boolean;          // тёмная плашка под текстом на пёстром/среднем фоне (fix-03)
   top?: number;             // y блока текста, px (по умолчанию 300; ниже чехла, если он высоко)
   holdEnd?: boolean;        // луп: текст держится до последнего кадра
-  callout?: {x: number; y: number};   // выноска к слоту на открытом чехле, px
+  callout?: {x: number; y: number; until?: number};   // выноска к слоту, px; until — кадр, до которого видна
+  scrim?: boolean;          // мягкое затемнение сверху под белым текстом на пёстром фоне
 };
 
 export type EndFrameSpec = {

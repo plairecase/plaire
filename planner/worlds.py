@@ -195,9 +195,15 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     bars = next((n for n in fits if seg3d_s <= ctx.max3d_share * n * bar + 1e-6), max(fits) if fits else 4)
     while scenes3d and sum(nb3d(ib, x) for x in scenes3d) * ib > ctx.max3d_share * bars * bar + 1e-6:
         scenes3d.pop()                                   # 3D не больше 30 % длины: лишний 3D-план не ставим
-    B = bars * 4
+    # медленный трек (доля > 0.55 с): режем по восьмым — иначе планы по 1.3+ с и ролик «стоит» (разбор монтажа)
+    ib_beat = ib
+    sub = 2 if ib > 0.55 else 1
+    ib = ib / sub
+    B = bars * 4 * sub
     steps = list(spec["steps"])
     first_b = 3 if 3 * ib <= 1.5 + 1e-6 else 2
+    if sub == 2:
+        first_b = max(2, int(1.4 / ib + 1e-6))
     max_b = max(2, int(2.0 / ib + 1e-6))
     n_mid = len(steps) - 1
     tail_min = 2 if purpose == "organic" else 0
@@ -223,6 +229,13 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             sc += 0.5                                   # тот же дубль — хорошо для непрерывности
         if s["shot"]["id"] in ctx.avoid_first and not used:
             sc -= 20
+        # разбор монтажа: в середине ролика нужен кадр с действием и руками, а не каталожный «лежит»
+        if v(s)["action"] == "static" and role not in ("inside",):
+            sc -= 2
+        if role == "inside":                             # fix-01 §5: хук — действие (открывает, кладёт), не «лежит»
+            sc += {"open": 2.5, "insert": 2.5, "reveal": 2, "rotate": 1}.get(v(s)["action"], 0)
+        if v(s).get("hands") in ("bare", "gloves"):
+            sc += 1.5
         return sc
 
     chosen = []
@@ -331,7 +344,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             continue
         j += 1
     # fix-01 §4/§5: план без текста — не дольше 1.5 с; статичный первый план — не дольше 1.2 с
-    cap_nb = max(2, int(1.5 / ib + 1e-6))
+    cap_nb = max(2, int(1.1 / ib + 1e-6))                 # план без текста ~1 с: пустой план дольше — «мёртвый»
     for i, (s, role, nb) in enumerate(chosen):
         if i > 0 and not s.get("three") and pre_txt[i] is None and nb > cap_nb:
             chosen[i] = (s, role, cap_nb)
@@ -342,12 +355,12 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         static_first = False
     if purpose == "organic":
         loop_b = B - sum(nb for _, _, nb in chosen)        # освободившиеся доли — в луп
-        # луп не длиннее ~1.6 с: лишние доли — планам с текстом (до 2 с), иначе ролик «стоит» на хуке
+        # луп не длиннее ~1 с: лишние доли — планам с текстом (до 2 с), иначе ролик «стоит» на повторе хука
         for j, (s_, r_, nb_) in enumerate(chosen):
-            if loop_b * ib <= 1.6 + 1e-6:
+            if loop_b * ib <= 1.0 + 1e-6:
                 break
             if j > 0 and not s_.get("three") and pre_txt[j] is not None:
-                add = min(max_b - nb_, int((loop_b * ib - 1.6) / ib + 0.999))
+                add = min(max_b - nb_, int((loop_b * ib - 1.0) / ib + 0.999))
                 if add > 0 and usable_len(s_) >= (nb_ + add) * ib:
                     chosen[j] = (s_, r_, nb_ + add)
                     loop_b -= add
@@ -521,6 +534,8 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             end["tagTop"] = 500
 
     clip_shots = [s_["shot"]["id"] for s_, _, _ in chosen if not s_.get("three")]   # клип k ↔ план
+    for k, c in enumerate(clips):
+        c["role"] = clip_roles[k] if k < len(clip_roles) else None
     # цвет текста по зоне текста плана (fix-03): ink — только светло и спокойно, иначе белый (+ плашка на пёстром)
     for sc in screens:
         if sc.get("three"):
@@ -568,7 +583,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         "template": template, "style": "premium", "fps": fps, "durationInFrames": frames(total, fps),
         "clips": clips, "screens": screens, "textColor": "white", "endFrame": end, "threeD": three}, segments, sfx,
         hook["id"], total, C, first["shot"]["id"])
-    plan.purpose, plan.bpm = purpose, round(60 / ib, 1)
+    plan.purpose, plan.bpm = purpose, round(60 / ib_beat, 1)
     plan.uses3d = bool(three)
     plan.three = {"transition": trans_used or ("fly" if fly_used else None),
                   "segment": [l["scene"] for l in seg3d_layers] or None, "model": C,

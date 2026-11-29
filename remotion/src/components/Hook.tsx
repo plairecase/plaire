@@ -30,8 +30,15 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor}> = ({s, color}) => 
   // хук виден целиком с кадра 0 (обложка), но живой: мягко «оседает» 103 % → 100 %
   const settle = s.animateIn || s.holdEnd ? 1 : 1.02 - 0.02 * appear(frame, 0, 600, fps);   // fix-01: 1.02 → 1.00
   const wordsStart = s.animateIn && s.eyebrow ? msToFrames(200, fps) : 0;
+  const top = s.top ?? 300;
   return (
-    <div style={{position: 'absolute', left: TEXT_LEFT, top: s.top ?? 300, width: TEXT_RIGHT - TEXT_LEFT, opacity: out,
+    <>
+    {s.scrim ? (
+      // разбор монтажа: белый текст на пёстром фоне читается только с мягким затемнением за ним
+      <div style={{position: 'absolute', left: 0, right: 0, top: Math.max(0, top - 160), height: 560, opacity: out * 0.9,
+        background: 'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.38) 35%, rgba(0,0,0,0.3) 65%, rgba(0,0,0,0) 100%)'}} />
+    ) : null}
+    <div style={{position: 'absolute', left: TEXT_LEFT, top, width: TEXT_RIGHT - TEXT_LEFT, opacity: out,
       transform: `scale(${settle})`, transformOrigin: 'left top'}}>
       {s.eyebrow ? (
         <div
@@ -80,13 +87,15 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor}> = ({s, color}) => 
         })}
       </div>
     </div>
+    </>
   );
 };
 
 /** Выноска к слоту на открытом чехле (fix-01 §4): тонкая линия 300 px и точка, появляется после обложки. */
-const Callout: React.FC<{x: number; y: number; color: TextColor}> = ({x, y, color}) => {
+const Callout: React.FC<{x: number; y: number; color: TextColor; until?: number}> = ({x, y, color, until}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
+  if (until != null && frame >= until) return null;
   const p = appear(frame, msToFrames(350, fps), 500, fps);
   if (p <= 0) return null;
   const c = colorOf(color);
@@ -105,7 +114,7 @@ export const Hook: React.FC<{screens: TextScreen[]; color: TextColor}> = ({scree
     {screens.map((s, i) => (
       <Sequence key={i} from={s.from} durationInFrames={s.durationInFrames} layout="none">
         <HookScreen s={s} color={s.color ?? color} />
-        {s.callout ? <Callout x={s.callout.x} y={s.callout.y} color={s.color ?? color} /> : null}
+        {s.callout ? <Callout x={s.callout.x} y={s.callout.y} color={s.color ?? color} until={s.callout.until} /> : null}
       </Sequence>
     ))}
   </>

@@ -351,6 +351,42 @@ def main(argv=None) -> int:
 
     clip_no = [0]
 
+    def punch_splits(p):
+        """Разбор монтажа: длинный план режется на два по доле музыки с резким наездом во второй половине
+        (jump-zoom 100 → 118 %) — темп как в TikTok без новых исходников; в хуке это даёт движение в первые
+        2 с. Не трогаем луп, карточку и планы под 3D."""
+        fps = p.props["fps"]
+        ib = 60.0 / max(60.0, p.bpm or 120.0)
+        if ib > 0.55:
+            ib /= 2
+        busy = [(l["from"], l["from"] + l["durationInFrames"]) for l in p.props.get("threeD") or []]
+        out = []
+        for c in p.props["clips"]:
+            dur = c["durationInFrames"]
+            ok = c.get("role") not in ("loop", "card", None) and dur >= int(1.15 * fps) \
+                and not any(a < c["from"] + dur and c["from"] < b for a, b in busy)
+            if not ok:
+                out.append(c)
+                continue
+            k = max(1, round(dur / 2 / (ib * fps)))
+            cut = int(round(k * ib * fps))
+            if not (int(0.45 * fps) <= cut <= dur - int(0.45 * fps)):
+                out.append(c)
+                continue
+            s0, s1 = (c.get("pushIn") or [1.0, 1.0])
+            a = dict(c, durationInFrames=cut, pushIn=[s0, s0 + (s1 - s0) * cut / dur])
+            a.pop("transitionOut", None)
+            base = s0 + (s1 - s0) * cut / dur
+            b = dict(c, **{"from": c["from"] + cut, "durationInFrames": dur - cut, "startFrom": cut,
+                           "pushIn": [round(base * 1.18, 3), round(base * 1.2, 3)],
+                           "transitionIn": {"type": "cut", "frames": 0}, "punch": True})
+            out += [a, b]
+            for sc in p.props["screens"]:                   # выноска к слоту — только до наезда (после него слот сдвинут)
+                if sc.get("callout") and sc["from"] <= c["from"] + cut < sc["from"] + sc["durationInFrames"]:
+                    sc["callout"]["until"] = c["from"] + cut - sc["from"]
+            p.sfx.append({"t": round((c["from"] + cut) / fps, 2), "kind": "click", "gain_db": -10})
+        p.props["clips"] = out
+
     def text_colors(p):
         """Цвет текста — по кадру, который реально будет под текстом (после кадрирования и стабилизации):
         ink только на светлом спокойном фоне, иначе белый с тенью (fix-01 §3, fix-03)."""
@@ -378,7 +414,9 @@ def main(argv=None) -> int:
                 continue
             g = cv2.cvtColor(fr[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY).astype(float)
             lum, detail = g.mean() / 255, g.std()
-            sc["color"] = "ink" if lum > 0.6 else "white"
+            calm = detail < 32
+            sc["color"] = "ink" if lum > 0.6 and calm else "white"
+            sc["scrim"] = sc["color"] == "white" and (not calm or lum > 0.45)   # пёстрый/светлый фон → мягкая тень сверху
             sc["measured"] = {"lum": round(lum, 2), "detail": round(detail, 1)}
 
     def push_scale(clip: dict, f: int) -> float:
@@ -477,6 +515,8 @@ def main(argv=None) -> int:
                 print(f"  свет для 3D: {e}", flush=True)
                 sl = {}
             try:
+                if True:                                     # разбор: размытый кадр давал тёмные пятна — чистый тон мира
+                    raise RuntimeError("фон 3D-плана — тон мира")
                 bg_rel = f"clips/bg3d_{clip_no[0]}_{l['afterClip']}.jpg"
                 clip_no[0] += 1
                 bl = media.blurred_still(REMOTION / "public" / p.props["clips"][l["afterClip"]]["src"],
@@ -485,7 +525,8 @@ def main(argv=None) -> int:
                 sl["lum"] = bl.get("lum_top", sl.get("lum", 0.8))
                 sl["bg"] = l["bg"] = l.get("bg") or sl.get("bg")
             except Exception as e:                       # noqa: BLE001 — без размытого кадра: ровный фон мира
-                print(f"  фон 3D: {e}", flush=True)
+                if "тон мира" not in str(e):
+                    print(f"  фон 3D: {e}", flush=True)
             l["light"] = sl.get("light", {"x": -1, "y": 1, "warm": False})
             l["grain"] = sl.get("grain", 0.05)
             if not l.get("bg"):
@@ -499,6 +540,7 @@ def main(argv=None) -> int:
             print(f"  3D {l.get('scene')}: фон {l['bg']}, свет {l['light']}, зерно {l['grain']}", flush=True)
         text_colors(p)
         landing_targets = prep_transitions(p)
+        punch_splits(p)
         timing["нарезка"] = timing.get("нарезка", 0) + time.time() - t1
         p.sfx = mix.pick(lib, p.sfx, rng)
         for c in p.sfx:
@@ -760,6 +802,11 @@ def main(argv=None) -> int:
         if pj.exists():
             pj.rename(WORK / "plans" / f"{base}.json")
         best["folder"] = base
+        try:                                              # раскадровка готового ролика: кадры каждые 0.2 с, склейки, звук
+            from qc import storyboard as sbmod
+            sbmod.storyboard(out_root / base / "video.mp4", WORK / f"sb_{base}.jpg")
+        except Exception as e:                            # noqa: BLE001
+            print(f"  раскадровка: {e}", flush=True)
 
     for vi, (style, purpose) in enumerate(want):
         ctx.force3d = force_slots[vi] if vi < len(force_slots) else (force_slots[-1] if force_slots else [])
