@@ -96,3 +96,9 @@ def write_json(path: str, data) -> None:
 def upload(local: Path, path: str) -> None:
     _check_writable(path)
     _run("copyto", str(local), f"{REMOTE}{path}")
+
+
+def upload_dir(local: Path, path: str) -> None:
+    """Папка целиком одной командой rclone copy (меньше запросов к Диску — меньше упора в лимиты)."""
+    _check_writable(path)
+    _run("copy", str(local), f"{REMOTE}{path}")

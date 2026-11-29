@@ -12,7 +12,7 @@ from analyze import pose3d
 
 def video(tmp_path, angle_ccw, color=(20, 20, 20), cut=False):
     fr = np.full((1920, 1080, 3), (205, 208, 210), np.uint8)
-    cx, cy = (60 if cut else 540), 900
+    cx, cy = (60 if cut else 540), (60 if cut else 900)
     box = cv2.boxPoints(((cx, cy), (380, 400), -angle_ccw)).astype(np.int32)
     cv2.fillPoly(fr, [box], color)
     p = tmp_path / f"v{angle_ccw}{cut}.mp4"
@@ -36,4 +36,4 @@ def test_pose_cognac_and_scale(tmp_path):
 
 def test_cut_case_not_confident(tmp_path):
     p = pose3d.case_pose(video(tmp_path, 0, cut=True), 0, "black")
-    assert not p["ok"] and "обрезан" in p["why"]
+    assert not p["ok"] and "обрезан" in p["why"]          # обрезан с двух сторон

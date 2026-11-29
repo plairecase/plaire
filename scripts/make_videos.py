@@ -198,8 +198,9 @@ def loop_ssim(video: Path) -> float:
     return round(((2 * ma * mb + c1) * (2 * cov + c2)) / ((ma ** 2 + mb ** 2 + c1) * (va + vb + c2)), 3)
 
 
-def contact(video: Path, out: Path, n: int = 9) -> Path:
-    """3×3 кадров ролика (для проверки глазами; в Done не кладётся)."""
+def contact(video: Path, out: Path, n: int = 9, screens: list | None = None) -> Path:
+    """3×3 кадров ролика (для проверки глазами; в Done не кладётся). Кадр, попавший в первые 0.4 с
+    появления текста (анимация), сдвигается туда, где текст уже стоит, — проверяется готовый кадр."""
     import cv2
     import numpy as np
 
@@ -207,7 +208,11 @@ def contact(video: Path, out: Path, n: int = 9) -> Path:
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     tiles = []
     for i in range(n):
-        cap.set(cv2.CAP_PROP_POS_FRAMES, int(i * (total - 1) / (n - 1)))
+        f = int(i * (total - 1) / (n - 1))
+        for sc in screens or []:
+            if sc.get("animateIn") and sc["from"] <= f < sc["from"] + 12 < sc["from"] + sc["durationInFrames"]:
+                f = sc["from"] + 12
+        cap.set(cv2.CAP_PROP_POS_FRAMES, f)
         ok, fr = cap.read()
         if ok:
             tiles.append(cv2.resize(fr, (360, 640)))
@@ -334,6 +339,29 @@ def main(argv=None) -> int:
 
     clip_no = [0]
 
+    def text_colors(p):
+        """Цвет текста — по кадру, который реально будет под текстом (после кадрирования и стабилизации):
+        ink только на светлом спокойном фоне, иначе белый с тенью (fix-01 §3, fix-03)."""
+        import cv2
+        for sc in p.props["screens"]:
+            if sc.get("three"):
+                continue
+            mid = sc["from"] + sc["durationInFrames"] // 2
+            clip = next((c for c in reversed(p.props["clips"]) if c["from"] <= mid < c["from"] + c["durationInFrames"]
+                         and c.get("src")), None)
+            if not clip:
+                continue
+            try:
+                fr = pose3d.read_frame(REMOTION / "public" / clip["src"], mid - clip["from"])
+            except Exception:                            # noqa: BLE001
+                continue
+            top = int(sc.get("top") or 300)
+            block = 200 if sc.get("eyebrow") else 140
+            g = cv2.cvtColor(fr[top:top + block, 120:960], cv2.COLOR_BGR2GRAY).astype(float)
+            lum, detail = g.mean() / 255, g.std()
+            sc["color"] = "ink" if lum > 0.62 and detail < 38 else "white"
+            sc["measured"] = {"lum": round(lum, 2), "detail": round(detail, 1)}
+
     def push_scale(clip: dict, f: int) -> float:
         s0, s1 = clip.get("pushIn") or [1.0, 1.0]
         return s0 + (s1 - s0) * max(0, min(1, f / max(1, clip["durationInFrames"])))
@@ -390,7 +418,9 @@ def main(argv=None) -> int:
             if why:
                 print(f"  3D-переход {l['scene']} убран: {why} — обычная склейка", flush=True)
                 layers.remove(l)
-                cb["transitionIn"] = {"type": "zoom", "frames": 6} if l["type"] == "push" else {"type": "punch", "frames": 4}
+                cb["transitionIn"] = l.get("restoreClip") or {"type": "punch", "frames": 4}
+                for i_, f_, d_ in l.get("restoreScreens", []):    # текст снова живёт весь свой план
+                    p.props["screens"][i_]["from"], p.props["screens"][i_]["durationInFrames"] = f_, d_
                 if getattr(p, "three", None):
                     p.three["transition"] = None
                     p.three.setdefault("dropped", []).append(f"{l['scene']}: {why}")
@@ -446,6 +476,7 @@ def main(argv=None) -> int:
             if lum <= 0.55:
                 l["ink"] = "#ffffff"
             print(f"  3D {l.get('scene')}: фон {l['bg']}, свет {l['light']}, зерно {l['grain']}", flush=True)
+        text_colors(p)
         landing_targets = prep_transitions(p)
         timing["нарезка"] = timing.get("нарезка", 0) + time.time() - t1
         p.sfx = mix.pick(lib, p.sfx, rng)
@@ -512,7 +543,7 @@ def main(argv=None) -> int:
             if k in p.checks and not p.checks[k]:
                 errs.append(f"план: {k}")
         sheet = WORK / f"contact_{name}.jpg"
-        contact(final, sheet)
+        contact(final, sheet, screens=p.props["screens"])
         if p.props.get("threeD"):
             import cv2
             import numpy as np
@@ -649,6 +680,9 @@ def main(argv=None) -> int:
                     f.rename(WORK / f"{pre}{base}.jpg")
                 else:
                     f.unlink(missing_ok=True)
+        for t_ in tried:
+            if t_ != w and (out_root / t_).exists():
+                shutil.rmtree(out_root / t_, ignore_errors=True)   # обложки/видео неудачных попыток не нужны
         pj = WORK / "plans" / f"{w}.json"
         if pj.exists():
             pj.rename(WORK / "plans" / f"{base}.json")
@@ -672,7 +706,11 @@ def main(argv=None) -> int:
             r = produce(p, wname)
             r["attempts"] = attempt + 1
             r["base"] = f"{len(results) + 1:02d}_{p.template}_{p.purpose}"
-            ctx.avoid_hooks.add(p.hook_id)
+            vf = set((r.get("visual") or {}).get("failed", []))
+            if r["errors"] and vf & {"hook_states_benefit", "text_readable", "cover_hook_not_visible", "text_not_cut"}:
+                ctx.avoid_hooks.add(p.hook_id)                # хук не прошёл — в следующей попытке другой
+            elif not r["errors"]:
+                ctx.avoid_hooks.add(p.hook_id)                # хорошие хуки не повторяем в другие ролики дня
             if not r["errors"]:
                 best = r
                 break
@@ -701,17 +739,20 @@ def main(argv=None) -> int:
             remote = r["folder"] + ("_CHECK" if r["errors"] else "")
             print(f"  на Диск {remote}", flush=True)
             # fix-01 §8: имя по схеме — версия с музыкой; clean-версию не делаем (решение владельца 27.11)
-            drive.upload(out_root / r["folder"] / "video.mp4", f"{dcfg['done']}/{folder}/{remote}/video_music.mp4")
-            if (out_root / r["folder"] / "cover.jpg").exists():
-                drive.upload(out_root / r["folder"] / "cover.jpg", f"{dcfg['done']}/{folder}/{remote}/cover.jpg")
+            src_dir = out_root / r["folder"]
+            up = out_root / "_upload" / remote
+            shutil.rmtree(up, ignore_errors=True)
+            up.mkdir(parents=True)
+            shutil.copy2(src_dir / "video.mp4", up / "video_music.mp4")
+            if (src_dir / "cover.jpg").exists():
+                shutil.copy2(src_dir / "cover.jpg", up / "cover.jpg")
             if r["errors"]:
-                note = out_root / r["folder"] / "qc.txt"
                 vis_issues = (r.get("visual") or {}).get("issues", [])
-                note.write_text("Ролик НЕ прошёл проверку качества — посмотрите перед публикацией.\n\n"
-                                "Причины:\n" + "\n".join(f"- {e}" for e in r["errors"])
-                                + ("\n\nЗамечания визуальной проверки:\n" + "\n".join(f"- {i}" for i in vis_issues)
-                                   if vis_issues else "") + "\n", encoding="utf-8")
-                drive.upload(note, f"{dcfg['done']}/{folder}/{remote}/qc.txt")
+                (up / "qc.txt").write_text("Ролик НЕ прошёл проверку качества — посмотрите перед публикацией.\n\n"
+                                           "Причины:\n" + "\n".join(f"- {e}" for e in r["errors"])
+                                           + ("\n\nЗамечания визуальной проверки:\n" + "\n".join(f"- {i}" for i in vis_issues)
+                                              if vis_issues else "") + "\n", encoding="utf-8")
+            drive.upload_dir(up, f"{dcfg['done']}/{folder}/{remote}")      # одной командой — быстрее
         timing["загрузка на Диск"] = time.time() - t
     timing["всего"] = time.time() - t0
 

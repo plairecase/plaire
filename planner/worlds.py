@@ -95,8 +95,8 @@ TEMPLATES = {
 
 
 def pick_text(ctx: Ctx, role: str, used: set, shot: dict | None = None, ban_words: tuple = ()) -> dict | None:
-    if "text_matches_shot" in ctx.qc_fail:
-        return None                    # прошлая попытка: текст не про кадр → на реальных планах только хук
+    if "text_matches_shot" in ctx.qc_fail and role not in ("close", "second_color", "street"):
+        return None                    # прошлая попытка: текст не про кадр → оставляем только надёжные (щелчок, улица)
     key = TEXT_FOR_ROLE.get(role)
     if key == "inside" and not (shot and v(shot).get("two_visible")):
         return None
@@ -106,8 +106,14 @@ def pick_text(ctx: Ctx, role: str, used: set, shot: dict | None = None, ban_word
     return ctx.rng.choice(pool) if pool else None
 
 
+# fix-01 §3 + визуальная проверка: хуки, которые проверка считает выгодой/проблемой (не настроением)
+STRONG_HOOKS = {"p_hook_02", "p_hook_05", "p_hook_09", "p_hook_17", "p_hook_07", "p_hook_04",
+                "p_hook_03", "p_hook_10", "p_hook_13", "p_hook_16", "p_hook_01", "p_hook_18"}
+
+
 def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str) -> dict:
     pool = [t for t in ctx.texts if t.get("style") == "premium" and t.get("kind") == "hook"
+            and t["id"] in STRONG_HOOKS
             and t["id"] not in ctx.avoid_hooks and not check_item(t)
             and (purpose == "promote" or t.get("purpose") != "promote")       # бренд-хук — не в organic
             and (t.get("shot") != "both" or v(first).get("both_colors_in_frame"))]  # «два цвета» — только если оба в кадре
@@ -120,7 +126,7 @@ def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str) -> dict:
         pref = [t for t in pool if t.get("shot") == "inside" and len(t["screens"]) == 1]
     else:
         pref = [t for t in pool if t.get("shot") != "inside" and len(t["screens"]) == 1
-                and t["id"] in ("p_hook_02", "p_hook_05", "p_hook_17", "p_hook_06")]
+                and t["id"] in ("p_hook_02", "p_hook_05", "p_hook_17", "p_hook_09")]
     if {"text_readable", "text_not_cut"} & ctx.qc_fail:              # прошлая попытка: текст нечитаем → короче
         pref = [t for t in pref if len(t["screens"][0]) <= 24] or pref
     return ctx.rng.choice(pref or [t for t in pool if t.get("shot") != "inside"] or pool)
@@ -304,6 +310,17 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         if tt:
             used_texts.add(tt["id"])
         pre_txt.append({"text": tt["screens"][0], "id": tt["id"], "action": tt.get("action")} if tt else None)
+    # fix-01 §4: два плана подряд без текста дают > 1.5 с без текста — второй убираем (доли уйдут в луп)
+    j = 2
+    while j < len(chosen):
+        s_, r_, _ = chosen[j]
+        if not s_.get("three") and pre_txt[j] is None and pre_txt[j - 1] is None and r_ not in ("street",) \
+                and len([x for x in chosen if not x[0].get("three")]) > 3:
+            used.remove(s_) if s_ in used else None
+            chosen.pop(j)
+            pre_txt.pop(j)
+            continue
+        j += 1
     # fix-01 §4/§5: план без текста — не дольше 1.5 с; статичный первый план — не дольше 1.2 с
     cap_nb = max(2, int(1.5 / ib + 1e-6))
     for i, (s, role, nb) in enumerate(chosen):
@@ -589,9 +606,11 @@ def _transition(kind, ctx, chosen, clips, clip_roles, after3d, seg3d_layers, scr
         return None
     _, k, cut, start, land = max(cands)
     # склейку закрывает 3D; после «влёта в фактуру» план B выходит из наезда
+    orig_tin = dict(clips[k].get("transitionIn") or {"type": "punch", "frames": 4})
     clips[k]["transitionIn"] = {"type": "zoom", "frames": 6} if kind == "t_push_through" else {"type": "cut", "frames": 0}
     clips[k - 1].pop("transitionOut", None)
     # текст: текст A уходит со стартом перехода, текст B появляется, когда чехол приземлился
+    restore = [(i, sc["from"], sc["durationInFrames"]) for i, sc in enumerate(screens)]
     for sc in screens:
         end = sc["from"] + sc["durationInFrames"]
         if sc["from"] < start + FADE3D < end <= cut + 1:
@@ -602,7 +621,8 @@ def _transition(kind, ctx, chosen, clips, clip_roles, after3d, seg3d_layers, scr
     pal = brand()["palette"]
     return {"type": TRANS3D[kind]["layer"], "scene": kind, "model": model, "tune": ctx.tunes.get(C),
             "from": start, "durationInFrames": land - start, "fade": FADE3D, "clipA": k - 1, "clipB": k, "poses": poses,
-            "color": C, "ink": pal.get("ink", "#1d1d1b")}
+            "color": C, "ink": pal.get("ink", "#1d1d1b"), "restoreScreens": restore,
+            "restoreClip": orig_tin}
 
 
 # ------------------------------------------------------------------ проверки fix-03 по плану монтажа

@@ -79,7 +79,9 @@ def test_feedback_drops_real_texts_and_adds_eyebrow():
     p = worlds.build(c, "p_gloves_pov", "organic")
     scr = p.props["screens"]
     assert scr[0]["eyebrow"]
-    assert all(sc.get("three") or sc["role"] == "loop" for sc in scr[1:])
+    assert all(sc.get("three") or sc["role"] in ("loop", "close", "street") for sc in scr[1:])
+    gaps = [b["from"] - (a["from"] + a["durationInFrames"]) for a, b in zip(scr, scr[1:])]
+    assert max(gaps + [0]) <= 45                               # не больше 1.5 с без текста
 
 
 def test_3d_share_capped_at_slow_tempo():

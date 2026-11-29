@@ -162,11 +162,16 @@ def framing(s: dict) -> tuple[float, float, float]:
         wf, xc = bw, cx
     target = FRAME_MACRO if v.get("action") == "detail_macro" else FRAME_TARGET
     z = min(ZOOM_MAX, max(1.0, target / max(wf, 1e-3)))
+    # зона текста сверху (y 300…~520 px) и подписи снизу должны остаться свободными: предмет после
+    # увеличения — между 0.28 и 0.82 высоты кадра (иначе текст ляжет на чехол)
+    z = min(z, max(1.0, 0.54 / max(bot - top, 1e-3)))
     if z < 1.03:
         return (1.0, 0.0, 0.0)
     yc = (top + bot) / 2
     x0 = min(max(xc - 0.5 / z, 0.0), 1 - 1 / z)
-    y0 = min(max(yc - 0.475 / z, 0.0), 1 - 1 / z)
+    y0 = yc - 0.475 / z
+    y0 = min(y0, top - 0.28 / z)                         # верх предмета не выше 0.28 кадра
+    y0 = min(max(y0, 0.0), 1 - 1 / z)
     return (round(z, 3), round(x0, 4), round(y0, 4))
 
 

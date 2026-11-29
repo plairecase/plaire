@@ -92,10 +92,13 @@ def case_pose(clip: Path, idx: int, color: str, scale: float = 1.0) -> dict:
     h_px = rw if side_w_vert > 0.7071 else rh
     w_px = rh if side_w_vert > 0.7071 else rw
     edge = xs.min() < 8 or ys.min() < 8 or xs.max() > W - 9 or ys.max() > H - 9
-    ok = 0.012 <= area <= 0.55 and solidity >= 0.8 and not edge
-    why = [] if ok else [w for w, bad in (("чехол слишком мал/велик в кадре", not 0.012 <= area <= 0.55),
-                                         (f"маска рваная (заполнение {solidity:.2f})", solidity < 0.8),
-                                         ("чехол обрезан краем кадра", edge)) if bad]
+    # пальцы и перчатки закрывают часть чехла — маска «с выемками» нормальна, её закрывает оболочка;
+    # край кадра допустим, если чехол виден почти целиком (обрезан не больше чем с одной стороны)
+    sides = sum([xs.min() < 8, ys.min() < 8, xs.max() > W - 9, ys.max() > H - 9])
+    ok = 0.012 <= area <= 0.6 and solidity >= 0.55 and sides <= 1
+    why = [] if ok else [w for w, bad in (("чехол слишком мал/велик в кадре", not 0.012 <= area <= 0.6),
+                                         (f"маска рваная (заполнение {solidity:.2f})", solidity < 0.55),
+                                         ("чехол обрезан краями кадра", sides > 1)) if bad]
     return {"ok": ok, "why": "; ".join(why), "cx": round(cx, 1), "cy": round(cy, 1), "h": round(h_px, 1),
             "w": round(w_px, 1), "roll": round(roll, 1), "area": round(area, 4), "solidity": round(solidity, 3),
             "frame": fr, "mask": mask}
