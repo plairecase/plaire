@@ -125,10 +125,12 @@ const Model: React.FC<{obj: THREE.Object3D; scene: Scene3D; total: number; frame
       </group>
     );
   } else if (scene === 'profile') {
-    // s_profile: из 3/4 поворачивается на ребро и останавливается в профиль (последняя треть — стоп)
-    const p = interpolate(frame, [0, total * 0.62], [0, 1], {easing: ease, extrapolateRight: 'clamp'});
-    rotX = 0.1 - 0.1 * p;
-    rotY = (-35 + 125 * p) * (Math.PI / 180);
+    // s_profile: из 3/4 поворачивается почти на ребро и останавливается (последняя треть — стоп).
+    // Ровно 90° читается как «палочка» (правка владельца 29.11.2026): стоп на 72°, чуть сверху —
+    // видно и тонкий торец, и лицевую сторону с тиснением, понятно, что это плоский чехол.
+    const [rx, ry] = profilePose(frame, total);
+    rotX = rx;
+    rotY = ry;
     scale = size ?? 0.85;
     y = 0.0;
   } else {
@@ -160,16 +162,38 @@ const Grain: React.FC<{amount: number; seed: number}> = ({amount, seed}) =>
     </svg>
   ) : null;
 
-/** Выноска к торцу (s_profile): точка на ребре и тонкая линия вправо, появляется после остановки. */
+const PROFILE_STOP = 72;          // градусов: торец к камере, лицевая сторона ещё видна
+const profilePose = (frame: number, total: number): [number, number] => {
+  const p = interpolate(frame, [0, total * 0.62], [0, 1], {easing: Easing.bezier(0.16, 1, 0.3, 1),
+    extrapolateRight: 'clamp'});
+  return [0.06 + 0.12 * p, (-30 + (PROFILE_STOP + 30) * p) * (Math.PI / 180)];
+};
+
+/** Точка торца на экране: та же поза, что у модели (ширина 0.95, толщина 0.125 от высоты, камера fov 30, z = 4). */
+const edgeOnScreen = (frame: number, total: number, size: number, W: number, H: number): [number, number] => {
+  const [rx, ry] = profilePose(frame, total);
+  const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 100);
+  cam.position.set(0, 0, 4);
+  cam.updateMatrixWorld();
+  const g = new THREE.Object3D();
+  g.rotation.set(rx, ry, 0);
+  g.scale.setScalar(size);
+  g.updateMatrixWorld();
+  const pt = new THREE.Vector3(-0.475, 0.12, 0).applyMatrix4(g.matrixWorld).project(cam);
+  return [(pt.x + 1) / 2 * W, (1 - pt.y) / 2 * H];
+};
+
+/** Выноска к торцу (s_profile): точка на торце и тонкая линия влево (справа — кнопки TikTok/IG). */
 const Callout: React.FC<{frame: number; total: number; color: string; size: number}> = ({frame, total, color, size}) => {
   const p = interpolate(frame, [total * 0.62, total * 0.82], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
     easing: Easing.bezier(0.16, 1, 0.3, 1)});
   if (p <= 0) return null;
-  const x0 = 540 + 0.0625 * size * 895 + 10, y0 = 960, len = 300 * p;   // правый край торца + 10 px
+  const [ex, ey] = edgeOnScreen(total, total, size, 1080, 1920);
+  const x0 = ex - 14, y0 = ey, len = Math.min(260, x0 - 90) * p;
   return (
     <svg style={{position: 'absolute', inset: 0, width: '100%', height: '100%'}}>
       <circle cx={x0} cy={y0} r={7 * Math.min(1, p * 3)} fill={color} />
-      <line x1={x0} y1={y0} x2={x0 + len} y2={y0} stroke={color} strokeWidth={3} />
+      <line x1={x0} y1={y0} x2={x0 - len} y2={y0} stroke={color} strokeWidth={3} />
     </svg>
   );
 };
