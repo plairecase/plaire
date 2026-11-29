@@ -166,3 +166,13 @@ def test_tall_case_moves_under_text():
     assert c0.get("offsetY", 0) > 0 and c0["pushIn"][0] > 1.0           # кадр сдвинут вниз под текст
     loop = p.props["clips"][-1]
     assert loop.get("offsetY") == c0["offsetY"] and abs(loop["pushIn"][1] - c0["pushIn"][0]) < 1e-6   # луп бесшовный
+
+
+def test_loop_short_after_editor_review():
+    for bpm in (89, 100, 123, 128):
+        c = ctx([])
+        c.auto_profile3d = True
+        c.beats = [round(i * 60 / bpm, 3) for i in range(90)]
+        p = worlds.build(c, "p_gloves_pov", "organic")
+        loop = [s for s in p.shots if s["role"] == "loop"][0]
+        assert loop["dur"] <= 1.4, (bpm, loop["dur"])           # луп не «стоит» на повторе хука

@@ -363,22 +363,33 @@ def main(argv=None) -> int:
         out = []
         for c in p.props["clips"]:
             dur = c["durationInFrames"]
+            # конец плана под 3D (кросс-фейд) — допустим, лишь бы наезд был до начала 3D
+            limit = min([a - c["from"] for a, b in busy if c["from"] < a < c["from"] + dur] + [dur])
             ok = c.get("role") not in ("loop", "card", None) and dur >= int(1.15 * fps) \
-                and not any(a < c["from"] + dur and c["from"] < b for a, b in busy)
+                and not any(a <= c["from"] < b for a, b in busy)
             if not ok:
                 out.append(c)
                 continue
-            k = max(1, round(dur / 2 / (ib * fps)))
+            k = max(1, round(min(dur, limit) / 2 / (ib * fps)))
             cut = int(round(k * ib * fps))
-            if not (int(0.45 * fps) <= cut <= dur - int(0.45 * fps)):
+            if not (int(0.45 * fps) <= cut <= min(dur, limit) - int(0.4 * fps)):
                 out.append(c)
                 continue
             s0, s1 = (c.get("pushIn") or [1.0, 1.0])
             a = dict(c, durationInFrames=cut, pushIn=[s0, s0 + (s1 - s0) * cut / dur])
             a.pop("transitionOut", None)
             base = s0 + (s1 - s0) * cut / dur
+            # наезд «привязан» к нижней кромке текста: всё, что ниже текста, растёт вниз, на текст не наезжает
+            text_bottom = None
+            for sc in p.props["screens"]:
+                if sc["from"] < c["from"] + dur and c["from"] + cut < sc["from"] + sc["durationInFrames"]:
+                    lines = max(1, -(-len(sc["text"]) // 17))
+                    text_bottom = max(text_bottom or 0, (sc.get("top") or 300) + lines * 100 + (56 if sc.get("eyebrow") else 0))
+            k_ = 1.18
+            extra_dy = round((960 - text_bottom) * (k_ - 1) * base) if text_bottom and text_bottom < 960 else 0
             b = dict(c, **{"from": c["from"] + cut, "durationInFrames": dur - cut, "startFrom": cut,
-                           "pushIn": [round(base * 1.18, 3), round(base * 1.2, 3)],
+                           "pushIn": [round(base * k_, 3), round(base * (k_ + 0.02), 3)],
+                           "offsetY": (c.get("offsetY") or 0) + extra_dy,
                            "transitionIn": {"type": "cut", "frames": 0}, "punch": True})
             out += [a, b]
             for sc in p.props["screens"]:                   # выноска к слоту — только до наезда (после него слот сдвинут)

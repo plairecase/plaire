@@ -132,6 +132,9 @@ def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str) -> dict:
                 and t["id"] in ("p_hook_02", "p_hook_05", "p_hook_17", "p_hook_09")]
     if {"text_readable", "text_not_cut"} & ctx.qc_fail:              # прошлая попытка: текст нечитаем → короче
         pref = [t for t in pref if len(t["screens"][0]) <= 24] or pref
+    # разбор: хук в 3 строки заставляет сдвигать и увеличивать кадр — чехол упирается в края; берём ≤ 2 строк
+    pref = [t for t in pref if len(t["screens"][0]) <= 34] or pref
+    pool = [t for t in pool if len(t["screens"][0]) <= 34] or pool
     return ctx.rng.choice(pref or [t for t in pool if t.get("shot") != "inside"] or pool
                           or [t for t in ctx.texts if t["id"] in ("p_hook_02", "p_hook_05")])
 
@@ -191,7 +194,8 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     scenes3d = [sc for sc in wanted if sc in SEG3D and W != "street_hands"
                 and (ctx.models.get(C) if sc != "s_two_colours" else (ctx.models.get("black") and ctx.models.get("cognac")))]
     seg3d_s = sum(nb3d(ib, x) for x in scenes3d) * ib
-    fits = [n for n in (4, 3, 5) if 7.0 <= n * bar <= 10.0]
+    fits = [n for n in (4, 3, 5) if 7.0 <= n * bar <= 10.0] if purpose == "organic" else \
+        [n for n in (5, 4, 6) if 9.0 <= n * bar <= 12.5]               # promote 9–15 с (с карточкой)
     bars = next((n for n in fits if seg3d_s <= ctx.max3d_share * n * bar + 1e-6), max(fits) if fits else 4)
     while scenes3d and sum(nb3d(ib, x) for x in scenes3d) * ib > ctx.max3d_share * bars * bar + 1e-6:
         scenes3d.pop()                                   # 3D не больше 30 % длины: лишний 3D-план не ставим
@@ -364,6 +368,49 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
                 if add > 0 and usable_len(s_) >= (nb_ + add) * ib:
                     chosen[j] = (s_, r_, nb_ + add)
                     loop_b -= add
+        # всё ещё длинный луп → добираем материал: свободный план того же мира/цвета или вторая половина
+        # уже взятого дубля (другой отрезок, без повтора кадров); без текста, ~1 с, не подряд с другим «без текста»
+        guard = 0
+        while loop_b * ib > 1.2 + 1e-6 and guard < 4:
+            guard += 1
+            nb_x = min(cap_nb, loop_b - max(2, int(0.7 / ib + 1e-6)))
+            if nb_x < 2:
+                break
+            d_x = nb_x * ib
+            spare = [x for x in pool if x not in used and x is not chosen[0][0] and usable_len(x) >= d_x]
+            new_entry, after = None, None
+            if spare:
+                x = max(spare, key=lambda x: (v(x).get("hands") in ("bare", "gloves"), v(x)["hero_score"]))
+                used.append(x)
+                new_entry = (x, "palm" if is_palm(x) else "close", nb_x)
+            else:
+                # самый длинный уже взятый дубль (не хук), который делится на два отрезка
+                cands = [(j, e) for j, e in enumerate(chosen) if j > 0 and not e[0].get("three")
+                         and e[0]["shot"]["dur"] - 0.6 >= e[2] * ib + d_x + 0.2]
+                if not cands:
+                    break
+                j, (x, r_, nb_) = max(cands, key=lambda je: je[1][0]["shot"]["dur"])
+                st, du = x["shot"]["start"], x["shot"]["dur"]
+                cut_at = st + 0.15 + nb_ * ib + 0.1
+                a = {**x, "shot": {**x["shot"], "id": x["shot"]["id"] + "#a", "start": st, "dur": cut_at - st, "end": cut_at}}
+                b = {**x, "shot": {**x["shot"], "id": x["shot"]["id"] + "#b", "start": cut_at,
+                                   "dur": st + du - cut_at, "end": st + du}}
+                chosen[j] = (a, r_, nb_)
+                new_entry, after = (b, r_, nb_x), j
+            # место: после плана с текстом, перед планом с текстом/3D (не два «без текста» подряд)
+            stop_k = next((k for k, (_, r_, _) in enumerate(chosen) if spec["change"] and r_ == spec["change"]["step"]),
+                          len(chosen))                      # только в основном мире, до смены мира
+            spots = [k for k in range(1, stop_k + 1)
+                     if pre_txt[k - 1] is not None and (k == len(chosen) or pre_txt[k] is not None or chosen[k][0].get("three"))]
+            if after is not None and (after + 1) in spots:
+                pos = after + 1
+            elif spots:
+                pos = spots[-1] if new_entry[1] == "palm" else spots[0]
+            else:
+                break
+            chosen.insert(pos, new_entry)
+            pre_txt.insert(pos, None)
+            loop_b -= nb_x
     t = 0.0
     seg3d_layers, clip_roles, after3d = [], [], []
     pal = brand()["palette"]
