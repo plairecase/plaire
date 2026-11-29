@@ -339,7 +339,8 @@ def main(argv=None) -> int:
             p.checks["loop_ssim"] = ss
             if ss < 0.85:
                 errs.append(f"луп разорван (SSIM {ss:.2f} < 0.85)")
-        for k in ("world_consistency", "hands_consistency", "color_consistency", "text_shot_match", "inside_early"):
+        for k in ("world_consistency", "hands_consistency", "color_consistency", "text_shot_match", "inside_early",
+                  "3d_share_ok", "3d_not_first"):
             if k in p.checks and not p.checks[k]:
                 errs.append(f"план: {k}")
         sheet = WORK / f"contact_{name}.jpg"

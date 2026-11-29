@@ -80,3 +80,10 @@ def test_feedback_drops_real_texts_and_adds_eyebrow():
     scr = p.props["screens"]
     assert scr[0]["eyebrow"]
     assert all(sc.get("three") for sc in scr[1:])
+
+
+def test_3d_share_capped_at_slow_tempo():
+    c = ctx(["s_two_colours", "s_profile"])
+    c.beats = [round(i * 60 / 89, 3) for i in range(60)]        # 89 BPM: 3 такта = 8.1 с
+    p = worlds.build(c, "p_gloves_pov", "organic")
+    assert p is not None and p.three["share"] <= 0.3 + 1e-6

@@ -165,6 +165,8 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     seg3d_s = len(scenes3d) * nb3d(ib) * ib
     fits = [n for n in (4, 3, 5) if 7.0 <= n * bar <= 10.0]
     bars = next((n for n in fits if seg3d_s <= ctx.max3d_share * n * bar + 1e-6), max(fits) if fits else 4)
+    while scenes3d and len(scenes3d) * nb3d(ib) * ib > ctx.max3d_share * bars * bar + 1e-6:
+        scenes3d.pop()                                   # 3D не больше 30 % длины: лишний 3D-план не ставим
     B = bars * 4
     steps = list(spec["steps"])
     first_b = 3 if 3 * ib <= 1.5 + 1e-6 else 2
