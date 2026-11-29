@@ -342,6 +342,15 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         static_first = False
     if purpose == "organic":
         loop_b = B - sum(nb for _, _, nb in chosen)        # освободившиеся доли — в луп
+        # луп не длиннее ~1.6 с: лишние доли — планам с текстом (до 2 с), иначе ролик «стоит» на хуке
+        for j, (s_, r_, nb_) in enumerate(chosen):
+            if loop_b * ib <= 1.6 + 1e-6:
+                break
+            if j > 0 and not s_.get("three") and pre_txt[j] is not None:
+                add = min(max_b - nb_, int((loop_b * ib - 1.6) / ib + 0.999))
+                if add > 0 and usable_len(s_) >= (nb_ + add) * ib:
+                    chosen[j] = (s_, r_, nb_ + add)
+                    loop_b -= add
     t = 0.0
     seg3d_layers, clip_roles, after3d = [], [], []
     pal = brand()["palette"]

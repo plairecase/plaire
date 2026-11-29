@@ -139,7 +139,7 @@ def raw_bbox(s: dict) -> tuple[float, float]:
 
 # fix-01 §7: премиум — чехол 55–65 % ширины кадра, центр на 0.45–0.50 высоты; макро — до 85 %;
 # увеличение не больше 1.5× (иначе мыло). Цвет и свет не трогаем — только кадр.
-FRAME_TARGET, FRAME_MACRO, ZOOM_MAX = 0.60, 0.85, 1.5
+FRAME_TARGET, FRAME_MACRO, ZOOM_MAX = 0.60, 0.85, 1.2   # мягко: разметка ширины неточна, сильное увеличение режет чехол
 
 
 def framing(s: dict) -> tuple[float, float, float]:
@@ -162,6 +162,8 @@ def framing(s: dict) -> tuple[float, float, float]:
     else:
         wf, xc = bw, cx
     target = FRAME_MACRO if v.get("action") == "detail_macro" else FRAME_TARGET
+    if wf >= 0.45:                                       # чехол и так крупный — не кадрируем (иначе упрётся в края)
+        return (1.0, 0.0, 0.0)
     z = min(ZOOM_MAX, max(1.0, target / max(wf, 1e-3)))
     # зона текста сверху (y 300…~520 px) и подписи снизу должны остаться свободными: предмет после
     # увеличения — между 0.28 и 0.82 высоты кадра (иначе текст ляжет на чехол)

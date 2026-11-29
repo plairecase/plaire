@@ -224,7 +224,8 @@ def contact(video: Path, out: Path, n: int = 9, screens: list | None = None) -> 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", default="test", choices=["test"])
+    ap.add_argument("--mode", default="test", choices=["test", "daily"])
+    ap.add_argument("--force", action="store_true", help="daily: пересобрать, даже если ролики дня уже есть")
     ap.add_argument("--seed", type=int)
     ap.add_argument("--local", type=Path)
     ap.add_argument("--hdr-compare", action="store_true")
@@ -239,7 +240,18 @@ def main(argv=None) -> int:
     seed = args.seed if args.seed is not None else int(time.time()) % 100000
     rng = random.Random(seed)
     now = tallinn_now()
-    folder = f"TEST_{now:%Y-%m-%d_%H%M}"
+    daily = args.mode == "daily"
+    folder = f"{now:%Y-%m-%d}" if daily else f"TEST_{now:%Y-%m-%d_%H%M}"
+    if daily and not args.local and not args.force:
+        if drive.read_json(f"{dcfg['done']}/{folder}/manifest.json", None):
+            print(f"Ролики на {folder} уже есть в Done — повторно не собираю (force=true, чтобы пересобрать)")
+            return 0
+    if daily:                                             # ежедневно — быстрее: меньше попыток и время
+        cfg.setdefault("qc", {})["max_attempts"] = cfg["qc"].get("daily_max_attempts", 3)
+        cfg["qc"]["time_budget_min"] = cfg["qc"].get("daily_budget_min", 40)
+    # used.json (раздел 11): что уже было в последние дни — хуки, первые планы, отрезки
+    used_all = {"days": []} if args.local else drive.read_json(f"{dcfg['state']}/used.json", {"days": []})
+    recent = [d for d in used_all.get("days", []) if d.get("date", "") >= f"{now - dt.timedelta(days=3):%Y-%m-%d}"]
     out_root = WORK / "out" / folder
     clips_dir = REMOTION / "public" / "clips"
     shutil.rmtree(clips_dir, ignore_errors=True)
@@ -656,14 +668,17 @@ def main(argv=None) -> int:
     # --- ролики дня: каждый слот — до 3 попыток (раздел 13)
     c3 = cfg.get("3d", {})
     models = {c: m for c, m in models.items() if c in c3.get("enabled_colors", ["black", "cognac"])}
+    ctx_avoid_hooks = {h for d in recent for h in d.get("hooks", [])}
+    ctx_avoid_first = {f for d in recent for f in d.get("first_shots", [])}
     ctx = Ctx(shots, texts, rng, cfg["render"]["fps"], cfg["render"]["dissolve_frames"], models=models,
+              avoid_hooks=set(ctx_avoid_hooks), avoid_first=set(ctx_avoid_first),
               tunes=c3.get("material", {}), force3d=[],
               max3d_share=c3.get("max_share_of_duration", 0.3))
     skipped: list[str] = []
     bpm_cycle = cfg.get("beat_grid_bpm", [120])
     want = [(st, "organic") for st in ("premium", "native") for _ in range(cfg["style_mix"].get(st, 0))]
     is_promote_day = now.strftime("%a") in cfg.get("promote_days", [])
-    if args.mode == "test" or is_promote_day:
+    if (args.mode == "test" and not args.only == "premium") or is_promote_day:
         want.append(("promote", "promote"))               # fix-02: promote по понедельникам (в тесте — всегда)
     if args.only != "all":                                # тест этапа 3D: один ролик
         want = [("premium", "organic")] if args.only == "premium" else [("promote", "promote")]
@@ -672,6 +687,55 @@ def main(argv=None) -> int:
         if args.force3d else []
     if force_slots and args.only != "all":
         want = want[:1] * len(force_slots)
+    from qc import text_check
+
+    def captions(r: dict) -> dict:
+        """Подписи TikTok / Instagram (раздел 10): только факты из brand.json, проверка валидатором."""
+        p = r["plan"]
+        prod = text_check.brand()["product"]
+        hook = " ".join(hooks_by_id[p.hook_id]["screens"]) if p.hook_id in hooks_by_id else p.props["screens"][0]["text"]
+        if prod["keyword"] not in hook.lower():
+            hook = f"{hook} The slim condom case by Plaire."      # «condom case» — в первой строке
+        facts = "Eco-leather. Holds 2. Hidden magnetic closure."
+        if p.purpose == "promote":
+            cta_tt, cta_ig = f"{prod['price']} · {prod['shipping_short']} · {prod['site']}", \
+                f"{prod['price']} · {prod['shipping_short']} · {prod['returns']}"
+        else:
+            cta_tt, cta_ig = f"Link in bio — {prod['site']}", ""
+        sound = ""
+        mu = (r.get("audio") or {}).get("music")
+        if mu:
+            sound = f"\n[sound: {mu['title']}, {mu['bpm']:.0f} BPM, from {mu['start_s']:.1f}s]"
+        tt = f"{hook}\n{facts}\n{cta_tt}\n#condomcase #plaire #ecoleather #everydaycarry{sound}"
+        ig = f"{hook}\n{facts}\n" + (f"{cta_ig}\n" if cta_ig else "") + \
+            f"Link in bio — {prod['site']}\n#condomcase #plaire #ecoleather #everydaycarry{sound}"
+        screens = [sc["text"] for sc in p.props["screens"]]
+        errs = text_check.check_caption(tt, "tiktok", screens) + text_check.check_caption(ig, "instagram", screens)
+        if errs:
+            print(f"  подписи {r['folder']}: {'; '.join(errs)}", flush=True)
+        return {"tiktok": tt, "instagram": ig, "errors": errs}
+
+    def manifest_item(i: int, r: dict) -> dict:
+        p = r["plan"]
+        remote = r["folder"] + ("_CHECK" if r["errors"] else "")
+        mu = (r.get("audio") or {}).get("music")
+        return {
+            "id": f"{now:%Y-%m-%d}_{i:02d}", "type": "video", "style": p.style, "template": p.template,
+            "purpose": p.purpose, "hook_id": p.hook_id, "duration_s": p.duration_s, "color": p.color,
+            "world": getattr(p, "world", None), "beat_grid_bpm": p.bpm, "missing": getattr(p, "missing", []),
+            "3d": {k: v for k, v in (getattr(p, "three", None) or {}).items() if k in ("transition", "segment", "model", "endcard")},
+            "files": {"music": f"{remote}/video_music.mp4", "cover": f"{remote}/cover.jpg",
+                      "caption_tiktok": f"{remote}/caption_tiktok.txt", "caption_instagram": f"{remote}/caption_instagram.txt"},
+            "recommended_version": "music",
+            "music": {"title": mu["title"], "bpm": mu["bpm"], "start_s": mu["start_s"]} if mu else None,
+            "captions": {k: v for k, v in (r.get("captions") or {}).items() if k in ("tiktok", "instagram")},
+            "platforms": ["tiktok", "instagram"], "status": "ready",
+            "qc": {"passed": not r["errors"], "errors": r["errors"], "vision_notes": (r.get("visual") or {}).get("issues", [])},
+            "source_clips": [f"{sg.file_id}#{sg.src_start:.2f}-{sg.src_start + sg.src_dur:.2f}" for sg in p.segments],
+            "metrics": {"tiktok": None, "instagram": None},
+        }
+
+    hooks_by_id = {t["id"]: t for t in texts}
     results = []
     max_att = cfg.get("qc", {}).get("max_attempts", 6)
     budget_s = cfg.get("qc", {}).get("time_budget_min", 70) * 60
@@ -741,7 +805,7 @@ def main(argv=None) -> int:
     if not results:
         raise SystemExit("Не удалось собрать ни одного ролика: мало годных исходников для шаблонов «одного мира»")
 
-    # --- на Диск (Done/TEST_…)
+    # --- на Диск (Done/<дата> или Done/TEST_…)
     if not args.local:
         t = time.time()
         for r in results:
@@ -756,6 +820,10 @@ def main(argv=None) -> int:
             shutil.copy2(src_dir / "video.mp4", up / "video_music.mp4")
             if (src_dir / "cover.jpg").exists():
                 shutil.copy2(src_dir / "cover.jpg", up / "cover.jpg")
+            caps = captions(r)
+            r["captions"] = caps
+            (up / "caption_tiktok.txt").write_text(caps["tiktok"] + "\n", encoding="utf-8")
+            (up / "caption_instagram.txt").write_text(caps["instagram"] + "\n", encoding="utf-8")
             if r["errors"]:
                 vis_issues = (r.get("visual") or {}).get("issues", [])
                 (up / "qc.txt").write_text("Ролик НЕ прошёл проверку качества — посмотрите перед публикацией.\n\n"
@@ -763,6 +831,18 @@ def main(argv=None) -> int:
                                            + ("\n\nЗамечания визуальной проверки:\n" + "\n".join(f"- {i}" for i in vis_issues)
                                               if vis_issues else "") + "\n", encoding="utf-8")
             drive.upload_dir(up, f"{dcfg['done']}/{folder}/{remote}")      # одной командой — быстрее
+        manifest = {"date": f"{now:%Y-%m-%d}", "mode": args.mode, "run_id": os.environ.get("GITHUB_RUN_ID"),
+                    "items": [manifest_item(i, r) for i, r in enumerate(results, 1)]}
+        drive.write_json(f"{dcfg['done']}/{folder}/manifest.json", manifest)
+        if daily:                                         # тест в used.json не пишем (раздел 11)
+            used_all.setdefault("days", []).append({
+                "date": f"{now:%Y-%m-%d}", "hooks": [r["plan"].hook_id for r in results],
+                "first_shots": [r["plan"].first_shot for r in results],
+                "templates": [r["plan"].template for r in results],
+                "segments": [f"{sg.file_id}#{sg.src_start:.2f}-{sg.src_start + sg.src_dur:.2f}"
+                             for r in results for sg in r["plan"].segments]})
+            used_all["days"] = used_all["days"][-30:]
+            drive.write_json(f"{dcfg['state']}/used.json", used_all)
         timing["загрузка на Диск"] = time.time() - t
     timing["всего"] = time.time() - t0
 
