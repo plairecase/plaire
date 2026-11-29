@@ -68,7 +68,7 @@ def load_shots(index: dict, cfg: dict) -> list[dict]:
 
 def render(props: dict, comp: str, out: Path, cfg: dict) -> Path:
     pfile = out.with_suffix(".props.json")
-    pfile.write_text(json.dumps(props))
+    pfile.write_text(json.dumps(props, default=lambda o: o.item() if hasattr(o, "item") else str(o)))
     cmd = ["npx", "remotion", "render", "src/index.ts", comp, str(out), f"--props={pfile}", "--muted",
            "--codec=h264", f"--video-bitrate={cfg['render']['video_bitrate']}", "--log=error"]
     if os.environ.get("REMOTION_BROWSER"):
@@ -414,9 +414,10 @@ def main(argv=None) -> int:
                 continue
             g = cv2.cvtColor(fr[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY).astype(float)
             lum, detail = g.mean() / 255, g.std()
+            lum, detail = float(lum), float(detail)
             calm = detail < 32
             sc["color"] = "ink" if lum > 0.6 and calm else "white"
-            sc["scrim"] = sc["color"] == "white" and (not calm or lum > 0.45)   # пёстрый/светлый фон → мягкая тень сверху
+            sc["scrim"] = bool(sc["color"] == "white" and (not calm or lum > 0.45))   # пёстрый/светлый фон → мягкая тень сверху
             sc["measured"] = {"lum": round(lum, 2), "detail": round(detail, 1)}
 
     def push_scale(clip: dict, f: int) -> float:
