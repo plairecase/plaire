@@ -30,6 +30,9 @@ TEXT_FOR_ROLE = {"inside": "inside", "close": "close", "profile": "profile", "pa
 SEG3D = {"s_two_colours": {"role": "both", "text": "p_sec_colours", "layer": "two_colours"},
          "s_profile": {"role": "profile", "text": "p_sec_slim", "layer": "profile"}}
 FADE3D = 3                      # кадров кросс-фейда реальный ↔ 3D
+# 3D-переходы (раздел 2): тип слоя в Case3D и допустимая длительность, с
+TRANS3D = {"t_spin_match": {"layer": "spin", "range": (0.6, 1.0)},
+           "t_flip_profile": {"layer": "flip", "range": (0.8, 1.2)}}
 
 
 def pseudo3d(scene: str, W: str, C: str) -> dict:
@@ -405,7 +408,15 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     three = list(seg3d_layers)
     model = ctx.models.get(C)
     fly_used = False
-    if model:
+    trans_used = None
+    want_t = [x for x in ctx.force3d if x in TRANS3D][:1]          # в ролике не больше одного типа 3D-перехода
+    if model and want_t:
+        tl = _transition(want_t[0], ctx, chosen, clips, clip_roles, after3d, seg3d_layers, screens, ib, fps, model, C)
+        if tl:
+            three.append(tl)
+            trans_used = want_t[0]
+            sfx.append({"t": round(tl["from"] / fps, 2), "kind": "whoosh", "gain_db": -6})
+    if model and not trans_used:
         seg_s = sum(l["durationInFrames"] for l in seg3d_layers) / fps
         cands = [k for k in range(1, len(clips)) if clip_roles[k] not in ("loop", "card") and not after3d[k]
                  and not any(l["afterClip"] == k for l in seg3d_layers)]
@@ -461,9 +472,10 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         hook["id"], total, C, first["shot"]["id"])
     plan.purpose, plan.bpm = purpose, round(60 / ib, 1)
     plan.uses3d = bool(three)
-    plan.three = {"transition": "fly" if fly_used else None,
+    plan.three = {"transition": trans_used or ("fly" if fly_used else None),
                   "segment": [l["scene"] for l in seg3d_layers] or None, "model": C,
-                  "share": round(sum(l["durationInFrames"] for l in three if l["type"] != "hero") / fps / total, 2)}
+                  "share": round(sum(l["durationInFrames"] for l in three if l["type"] != "hero") / fps / total, 2),
+                  "transitions": sum(1 for l in three if l["type"] in ("fly", "spin", "flip"))}
     plan.world = W
     plan.shots = [{"shot": s["shot"]["id"], "file": s["file"]["name"], "role": r, "world": v(s).get("world"),
                    "hands": v(s).get("hands"), "color": v(s)["color"], "inside": bool(v(s).get("shows_inside")),
@@ -473,6 +485,58 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     plan.missing = [] if any(x["hands"] in ("bare", "gloves") for x in plan.shots) else ["hands"]
     plan.checks = plan_qc(plan, ib)
     return plan
+
+
+def _transition(kind, ctx, chosen, clips, clip_roles, after3d, seg3d_layers, screens, ib, fps, model, C):
+    """3D-переход между двумя реальными планами одного цвета (раздел 2).
+
+    Переход стоит симметрично вокруг склейки: старт и приземление — на долях сетки (2 доли, если
+    длительность в допуске, иначе 1 доля, начиная с половины доли). Чехол должен быть закрыт в конце A
+    и в начале B (поза открытого чехла не совпадёт с моделью без клапана). Поза A и B считаются
+    по кадрам в make_videos; если она не определится уверенно — переход убирается.
+    """
+    lo, hi = TRANS3D[kind]["range"]
+    D = 2 * ib if lo <= 2 * ib <= hi else ib
+    if not lo - 0.05 <= D <= hi + 0.05:
+        return None
+    real = [s for s, r, _ in chosen if not s.get("three") and r not in ("loop", "card")]
+    # кандидаты: склейка клипа k-1 → k, оба реальные, не после 3D-плана и не перед ним
+    cands = []
+    for k in range(1, len(clips)):
+        if clip_roles[k] in ("loop", "card") or after3d[k] or any(l["afterClip"] in (k - 1, k) for l in seg3d_layers):
+            continue
+        a_shot, b_shot = real[k - 1], real[k]
+        if v(a_shot).get("end_state") not in ("closed", "closing") or v(b_shot).get("start_state") not in ("closed", "closing"):
+            continue
+        cut = clips[k]["from"]
+        half = int(round(D * fps / 2))
+        if cut - half - clips[k - 1]["from"] < int(0.35 * fps):
+            continue
+        if clips[k]["from"] + clips[k]["durationInFrames"] - (cut + half) < int(0.35 * fps):
+            continue
+        score = 1.0
+        if kind == "t_flip_profile" and (clip_roles[k] == "profile" or clip_roles[k - 1] == "profile"):
+            score += 5                                     # переворот на ребро — рядом с планом торца / Ultra-slim
+        if kind == "t_spin_match" and clip_roles[k] != clip_roles[k - 1]:
+            score += 2                                     # смена ракурса
+        cands.append((score + ctx.rng.random(), k, cut, half))
+    if not cands:
+        return None
+    _, k, cut, half = max(cands)
+    start, land = cut - half, cut + half
+    clips[k]["transitionIn"] = {"type": "cut", "frames": 0}    # склейку закрывает 3D
+    # текст: текст A уходит со стартом перехода, текст B появляется, когда чехол приземлился
+    for sc in screens:
+        end = sc["from"] + sc["durationInFrames"]
+        if sc["from"] < start + FADE3D < end <= cut + 1:
+            sc["durationInFrames"] = start + FADE3D - sc["from"]
+        elif cut - 1 <= sc["from"] < land - FADE3D:
+            sc["durationInFrames"] = end - (land - FADE3D)
+            sc["from"] = land - FADE3D
+    pal = brand()["palette"]
+    return {"type": TRANS3D[kind]["layer"], "scene": kind, "model": model, "tune": ctx.tunes.get(C),
+            "from": start, "durationInFrames": land - start, "fade": FADE3D, "clipA": k - 1, "clipB": k,
+            "color": C, "ink": pal.get("ink", "#1d1d1b")}
 
 
 # ------------------------------------------------------------------ проверки fix-03 по плану монтажа
@@ -523,4 +587,5 @@ def plan_qc(plan: Plan, ib: float) -> dict:
         "3d_share": getattr(plan, "three", {}).get("share", 0),
         "3d_share_ok": getattr(plan, "three", {}).get("share", 0) <= 0.3 + 1e-6,
         "3d_not_first": not (shots and shots[0].get("three")),
+        "3d_transitions_ok": getattr(plan, "three", {}).get("transitions", 0) <= (1 if plan.purpose == "organic" else 2),
     }

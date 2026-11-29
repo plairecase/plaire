@@ -193,13 +193,13 @@ def scene_light(clip: Path) -> dict:
             "light": {"x": x, "y": y, "warm": bool(warm)}, "grain": grain}
 
 
-def blurred_still(clip: Path, out: Path) -> dict:
-    """Последний кадр реального плана, размытый ~40 px, — фон 3D-плана в том же мире (раздел 2, п. 6)."""
+def blurred_still(clip: Path, out: Path, idx: int | None = None) -> dict:
+    """Кадр реального плана (по умолчанию последний), размытый ~40 px, — фон 3D в том же мире (раздел 2, п. 6)."""
     import cv2
     import numpy as np
     cap = cv2.VideoCapture(str(clip))
     n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, n - 2))
+    cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, min(n - 1, n - 2 if idx is None else idx)))
     ok, fr = cap.read()
     cap.release()
     if not ok:

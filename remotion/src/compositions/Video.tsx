@@ -15,7 +15,7 @@ export const Video: React.FC<VideoProps> = (p) => (
       <Sequence key={`3d${i}`} from={l.from} durationInFrames={l.durationInFrames} layout="none">
         <Case3D src={l.model} scene={l.type} total={l.durationInFrames} src2={l.model2} tune={l.tune}
           tune2={l.tune2} bg={l.bg} bgImage={l.bgImage} light={l.light} grain={l.grain} fade={l.fade} ink={l.ink}
-          size={l.size} />
+          size={l.size} bgImage2={l.bgImage2} poseA={l.poseA} poseB={l.poseB} />
       </Sequence>
     ))}
     {p.style === 'premium' ? <Hook screens={p.screens} color={p.textColor} /> : <NativeText screens={p.screens} />}

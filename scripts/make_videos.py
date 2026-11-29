@@ -29,6 +29,9 @@ from analyze.index import thresholds, usable   # noqa: E402
 from audio import mix                          # noqa: E402
 from audio import music as music_mod           # noqa: E402
 from planner import media                      # noqa: E402
+from analyze import pose3d                     # noqa: E402
+
+FADE_T = 3                       # кадров кросс-фейда 3D ↔ реальный (worlds.FADE3D)
 from planner import templates                  # noqa: E402
 from planner.templates import BUILDERS, Ctx    # noqa: E402
 from planner import worlds                     # noqa: E402
@@ -265,6 +268,57 @@ def main(argv=None) -> int:
 
     clip_no = [0]
 
+    def push_scale(clip: dict, f: int) -> float:
+        s0, s1 = clip.get("pushIn") or [1.0, 1.0]
+        return s0 + (s1 - s0) * max(0, min(1, f / max(1, clip["durationInFrames"])))
+
+    def prep_transitions(p) -> dict:
+        """3D-переходы: поза чехла в конце A и в начале B по реальным кадрам, наклон — Claude;
+        фон A → B, свет. Не определилось уверенно → переход убираем, обычная склейка (раздел 2)."""
+        targets = {}
+        layers = p.props.get("threeD") or []
+        for l in list(layers):
+            if l["type"] not in ("spin", "flip"):
+                continue
+            ca, cb = p.props["clips"][l["clipA"]], p.props["clips"][l["clipB"]]
+            fa = l["from"] - ca["from"]
+            land = l["from"] + l["durationInFrames"] - 1
+            fb = land - cb["from"]
+            why = None
+            try:
+                A = pose3d.case_pose(REMOTION / "public" / ca["src"], fa, l["color"], push_scale(ca, fa))
+                B = pose3d.case_pose(REMOTION / "public" / cb["src"], fb, l["color"], push_scale(cb, fb))
+                why = (A.get("why") and f"A: {A['why']}") or (B.get("why") and f"B: {B['why']}")
+                if not why:
+                    ang = None
+                    if vision_client is not None:
+                        ang = pose3d.ask_angles(vision_client, vision_usage, A["frame"], B["frame"], cfg["claude"]["model"])
+                        if not ang["confident"]:
+                            why = "Claude не уверен в наклоне чехла"
+                    if not why:
+                        l["poseA"] = pose3d.pose_for_3d(A, ang["a"] if ang else None)
+                        l["poseB"] = pose3d.pose_for_3d(B, ang["b"] if ang else None)
+                        n = clip_no[0]
+                        clip_no[0] += 1
+                        media.blurred_still(REMOTION / "public" / ca["src"], REMOTION / "public" / f"clips/tA_{n}.jpg", fa)
+                        media.blurred_still(REMOTION / "public" / cb["src"], REMOTION / "public" / f"clips/tB_{n}.jpg", fb)
+                        l["bgImage"], l["bgImage2"] = f"clips/tA_{n}.jpg", f"clips/tB_{n}.jpg"
+                        sl = media.scene_light(REMOTION / "public" / ca["src"])
+                        l["light"] = sl.get("light", {"x": -1, "y": 1, "warm": False})
+                        l["grain"] = sl.get("grain", 0.05)
+                        targets[id(l)] = (B, l["color"], land - FADE_T)
+                        print(f"  3D-переход {l['scene']}: A {l['poseA']} → B {l['poseB']}", flush=True)
+            except Exception as e:                       # noqa: BLE001 — без перехода ролик всё равно собираем
+                why = f"ошибка: {e}"
+            if why:
+                print(f"  3D-переход {l['scene']} убран: {why} — обычная склейка", flush=True)
+                layers.remove(l)
+                cb["transitionIn"] = {"type": "punch", "frames": 4}
+                if getattr(p, "three", None):
+                    p.three["transition"] = None
+                    p.three.setdefault("dropped", []).append(f"{l['scene']}: {why}")
+        return targets
+
     def produce(p, name: str) -> dict:
         """Нарезка → рендер → звук → проверки (техника, план fix-03, визуальная Claude)."""
         t1 = time.time()
@@ -315,6 +369,7 @@ def main(argv=None) -> int:
             if lum <= 0.55:
                 l["ink"] = "#ffffff"
             print(f"  3D {l.get('scene')}: фон {l['bg']}, свет {l['light']}, зерно {l['grain']}", flush=True)
+        landing_targets = prep_transitions(p)
         timing["нарезка"] = timing.get("нарезка", 0) + time.time() - t1
         p.sfx = mix.pick(lib, p.sfx, rng)
         for c in p.sfx:
@@ -334,6 +389,12 @@ def main(argv=None) -> int:
         final = mix.mux(silent, d / "_audio.wav", d / "video.mp4")
         errs = probe_ok(final, "promote" if p.purpose == "promote" else p.template)
         errs += tail_black(final)
+        for lid, (target, color, idx) in landing_targets.items():
+            res = pose3d.landing(final, idx, color, target)
+            p.checks.setdefault("3d_landing", []).append(res)
+            print(f"  3d_landing: IoU {res['iou']}, угол {res.get('angle_diff')}°", flush=True)
+            if not res["ok"]:
+                errs.append(f"3D-переход не попал в план B (IoU {res['iou']} < 0.8 или угол > 5°)")
         if p.purpose == "organic":
             ss = loop_ssim(final)
             p.checks["loop_ssim"] = ss
@@ -353,6 +414,8 @@ def main(argv=None) -> int:
                 f0, f1 = l["from"], l["from"] + l["durationInFrames"]
                 if l["type"] == "fly":
                     idxs += [f0 + 3, f0 + 7, f0 + 10]
+                elif l["type"] in ("spin", "flip"):
+                    idxs += list(range(f0 - 2, f1 + 3))         # переход — каждый кадр (раскадровка по одному)
                 elif l["type"] in ("two_colours", "profile"):
                     # раскадровка 3D-плана: до, вход (кросс-фейд), середина, стоп, выход, после
                     idxs += [f0 - 2, f0 + 1, f0 + 4, (f0 + f1) // 2, f1 - 6, f1 - 2, f1 + 2]
@@ -361,7 +424,12 @@ def main(argv=None) -> int:
             idxs = [max(0, min(p.props["durationInFrames"] - 1, i)) for i in idxs]
             fr, _ = _frames(final, idxs)
             if fr:
-                cv2.imwrite(str(WORK / f"3d_{name}.jpg"), np.hstack([cv2.resize(f, (360, 640)) for f in fr]),
+                tiles = [cv2.resize(f, (216, 384)) if len(fr) > 14 else cv2.resize(f, (360, 640)) for f in fr]
+                per = 10 if len(fr) > 14 else len(tiles)
+                while len(tiles) % per:
+                    tiles.append(np.full_like(tiles[0], 255))
+                sheet3d = np.vstack([np.hstack(tiles[i:i + per]) for i in range(0, len(tiles), per)])
+                cv2.imwrite(str(WORK / f"3d_{name}.jpg"), sheet3d,
                             [cv2.IMWRITE_JPEG_QUALITY, 85])
         vq = None
         if vision_client is not None:
@@ -427,7 +495,7 @@ def main(argv=None) -> int:
     c3 = cfg.get("3d", {})
     models = {c: m for c, m in models.items() if c in c3.get("enabled_colors", ["black", "cognac"])}
     ctx = Ctx(shots, texts, rng, cfg["render"]["fps"], cfg["render"]["dissolve_frames"], models=models,
-              tunes=c3.get("material", {}), force3d=[x for x in args.force3d.split(",") if x.strip()],
+              tunes=c3.get("material", {}), force3d=[],
               max3d_share=c3.get("max_share_of_duration", 0.3))
     skipped: list[str] = []
     bpm_cycle = cfg.get("beat_grid_bpm", [120])
@@ -437,6 +505,11 @@ def main(argv=None) -> int:
         want.append(("promote", "promote"))               # fix-02: promote по понедельникам (в тесте — всегда)
     if args.only != "all":                                # тест этапа 3D: один ролик
         want = [("premium", "organic")] if args.only == "premium" else [("promote", "promote")]
+    # тест этапа 3D: «a,b|c» — слоты через «|», в каждом слоте — свои 3D-планы/переходы через запятую
+    force_slots = [[x.strip() for x in grp.split(",") if x.strip()] for grp in args.force3d.split("|")] \
+        if args.force3d else []
+    if force_slots and args.only != "all":
+        want = want[:1] * len(force_slots)
     results = []
     max_att = cfg.get("qc", {}).get("max_attempts", 6)
     budget_s = cfg.get("qc", {}).get("time_budget_min", 70) * 60
@@ -460,6 +533,7 @@ def main(argv=None) -> int:
         best["folder"] = base
 
     for vi, (style, purpose) in enumerate(want):
+        ctx.force3d = force_slots[vi] if vi < len(force_slots) else (force_slots[-1] if force_slots else [])
         best = None
         ctx.qc_fail = set()                               # обратная связь проверки — внутри одного слота
         tried: list[str] = []

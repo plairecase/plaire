@@ -87,3 +87,26 @@ def test_3d_share_capped_at_slow_tempo():
     c.beats = [round(i * 60 / 89, 3) for i in range(60)]        # 89 BPM: 3 такта = 8.1 с
     p = worlds.build(c, "p_gloves_pov", "organic")
     assert p is not None and p.three["share"] <= 0.3 + 1e-6
+
+
+def test_transitions_one_per_video_closed_case():
+    for kind, layer in (("t_spin_match", "spin"), ("t_flip_profile", "flip")):
+        p = worlds.build(ctx([kind]), "p_gloves_pov", "organic")
+        assert p is not None
+        tl = [l for l in p.props["threeD"] if l["type"] in ("spin", "flip", "fly")]
+        assert len(tl) == 1 and tl[0]["type"] == layer         # один переход, без пролёта
+        l = tl[0]
+        lo, hi = worlds.TRANS3D[kind]["range"]
+        assert lo - 0.05 <= l["durationInFrames"] / 30 <= hi + 0.05
+        b = p.props["clips"][l["clipB"]]
+        assert b["transitionIn"]["type"] == "cut"
+        assert l["from"] < b["from"] < l["from"] + l["durationInFrames"]   # склейка внутри перехода
+        real = [s for s in p.shots if not s.get("three") and s["role"] not in ("loop",)]
+        assert real[l["clipA"]]["role"] != "inside"                   # чехол закрыт в конце A
+        for sc in p.props["screens"]:                                 # во время поворота текста нет
+            assert not (l["from"] + 3 < sc["from"] < l["from"] + l["durationInFrames"] - 3)
+        assert p.checks["text_shot_match"] and p.three["transition"] == kind
+    p = worlds.build(ctx(["t_flip_profile"]), "p_gloves_pov", "organic")
+    l = next(l for l in p.props["threeD"] if l["type"] == "flip")
+    roles = [s["role"] for s in p.shots if not s.get("three")]
+    assert "profile" in (roles[l["clipA"]], roles[l["clipB"]])        # переворот — рядом с торцом

@@ -6,7 +6,9 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {palette} from '../brand';
 
-export type Scene3D = 'hero' | 'fly' | 'view' | 'two_colours' | 'profile';
+export type Scene3D = 'hero' | 'fly' | 'view' | 'two_colours' | 'profile' | 'spin' | 'flip';
+/** Поза чехла в кадре (пиксели 1080×1920, градусы) — из analyze/pose3d.py. */
+export type Pose2D = {cx: number; cy: number; h: number; roll: number; yaw: number; pitch: number};
 /** Свет как в соседнем реальном плане (раздел 4): откуда основной свет и тёплый ли он. */
 export type Light3D = {x: number; y: number; warm: boolean};
 export type View = 'top' | 'three_quarter' | 'edge' | 'back';
@@ -150,6 +152,89 @@ const Model: React.FC<{obj: THREE.Object3D; scene: Scene3D; total: number; frame
   );
 };
 
+// ---------------------------------------------------------------- 3D-переходы (этап 3)
+const TAN = Math.tan((15 * Math.PI) / 180);          // камера fov 30, z = 4
+const toWorld = (pose: Pose2D) => {
+  const x = ((pose.cx / 1080) * 2 - 1) * TAN * (1080 / 1920) * 4;
+  const y = -((pose.cy / 1920) * 2 - 1) * TAN * 4;
+  const pitch = (pose.pitch * Math.PI) / 180;
+  const scale = (pose.h * 2 * 4 * TAN) / 1920 / Math.max(0.55, Math.cos(pitch));
+  return {x, y, scale, yaw: (pose.yaw * Math.PI) / 180, pitch, roll: (pose.roll * Math.PI) / 180};
+};
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const premium = Easing.bezier(0.16, 1, 0.3, 1);
+const inOut = Easing.inOut(Easing.cubic);
+
+/** Поза в момент t (0…1) перехода: старт = поза A, конец = поза B (раздел 2, п. 3). */
+export const transitionPose = (kind: 'spin' | 'flip', A: Pose2D, B: Pose2D, t: number) => {
+  const a = toWorld(A), b = toWorld(B);
+  const tt = Math.min(1, Math.max(0, t));
+  let yaw: number, move: number;
+  if (kind === 'spin') {
+    // t_spin_match: полный оборот вокруг вертикали (360° — приземляется лицом, как в B)
+    const p = premium(tt);
+    yaw = lerp(a.yaw, b.yaw + 2 * Math.PI, p);
+    move = p;
+  } else {
+    // t_flip_profile: на ребро (≈80°) → держим 3 кадра (≈10 % длины) → ложится в позу B
+    const edge = Math.abs(b.yaw) > (60 * Math.PI) / 180 ? b.yaw : (80 * Math.PI) / 180;
+    if (tt < 0.45) yaw = lerp(a.yaw, edge, inOut(tt / 0.45));
+    else if (tt < 0.58) yaw = edge;
+    else yaw = lerp(edge, b.yaw, inOut((tt - 0.58) / 0.42));
+    move = inOut(tt);
+  }
+  return {x: lerp(a.x, b.x, move), y: lerp(a.y, b.y, move), scale: lerp(a.scale, b.scale, move),
+    yaw, pitch: lerp(a.pitch, b.pitch, move), roll: lerp(a.roll, b.roll, move)};
+};
+
+const ghostClone = (obj: THREE.Object3D, opacity: number) => {
+  const c = obj.clone(true);
+  c.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (mesh.isMesh && mesh.material) {
+      const m = (mesh.material as THREE.Material).clone();
+      m.transparent = true;
+      m.opacity = opacity;
+      m.depthWrite = false;
+      mesh.material = m;
+      mesh.castShadow = false;
+    }
+  });
+  return c;
+};
+
+/** Модель перехода + «шлейф» из 3 подкадров на быстрых поворотах (motion blur, раздел 2, п. 5). */
+const TransitionModel: React.FC<{obj: THREE.Object3D; kind: 'spin' | 'flip'; A: Pose2D; B: Pose2D; frame: number;
+  total: number; tune?: MaterialTune; fade: number}> = ({obj, kind, A, B, frame, total, tune, fade}) => {
+  const main = useMemo(() => {
+    const c = obj.clone(true);
+    c.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh && mesh.material) mesh.material = (mesh.material as THREE.Material).clone();
+    });
+    tuneMaterials(c, tune);
+    return c;
+  }, [obj, tune]);
+  const ghosts = useMemo(() => [0.32, 0.2, 0.1].map((o) => ghostClone(main, o)), [main]);
+  // в позу B приходит до начала растворения: всё растворение 3D стоит ровно в позе B (стык с B)
+  const at = (f: number) => transitionPose(kind, A, B, f / Math.max(1, total - 1 - fade));
+  const now = at(frame);
+  const speed = Math.abs(at(frame).yaw - at(frame - 1).yaw);        // рад/кадр
+  const showGhosts = speed > 0.12;
+  const place = (p: ReturnType<typeof at>, child: THREE.Object3D, key: string, draw?: boolean) => (
+    <group key={key} position={[p.x, p.y, 0]} rotation={[p.pitch, p.yaw, p.roll, 'ZXY']} scale={p.scale}>
+      {draw ? <DrawNow /> : null}
+      <primitive object={child} />
+    </group>
+  );
+  return (
+    <>
+      {place(now, main, 'main', true)}
+      {showGhosts ? ghosts.map((g, k) => place(at(frame - 0.3 * (k + 1)), g, `g${k}`)) : null}
+    </>
+  );
+};
+
 /** Плёночное зерно под уровень исходников: 3D не должна быть чище и резче реальных кадров (раздел 4). */
 const Grain: React.FC<{amount: number; seed: number}> = ({amount, seed}) =>
   amount > 0 ? (
@@ -200,15 +285,17 @@ const Callout: React.FC<{frame: number; total: number; color: string; size: numb
 
 export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?: View; tune?: MaterialTune;
   src2?: string; tune2?: MaterialTune; bg?: string; bgImage?: string; light?: Light3D; grain?: number; fade?: number;
-  ink?: string; size?: number}> = (
-  {src, scene, total, view, tune, src2, tune2, bg, bgImage, light, grain = 0, fade = 0, ink, size}) => {
+  ink?: string; size?: number; bgImage2?: string; poseA?: Pose2D; poseB?: Pose2D}> = (
+  {src, scene, total, view, tune, src2, tune2, bg, bgImage, light, grain = 0, fade = 0, ink, size, bgImage2,
+    poseA, poseB}) => {
   const {width, height} = useVideoConfig();
   const frame = useCurrentFrame();
   const obj = useModel(src);
   const obj2 = useModel(src2 ?? src);
   const L = light ?? {x: -1, y: 1, warm: false};
   const key = L.warm ? '#fff1de' : '#ffffff';
-  const segment = scene === 'two_colours' || scene === 'profile';
+  const trans = scene === 'spin' || scene === 'flip';
+  const segment = scene === 'two_colours' || scene === 'profile' || trans;
   const back = scene === 'fly' ? 'transparent' : (bg ?? palette.paper);
   // 3 кадра кросс-фейда реальный → 3D и 3D → реальный (раздел 2, механика п. 4)
   const opacity = fade > 0 ? Math.min(interpolate(frame, [0, fade], [0, 1], {extrapolateRight: 'clamp'}),
@@ -221,6 +308,12 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
         <Img src={staticFile(bgImage)} style={{position: 'absolute', inset: 0, width: '100%', height: '100%',
           objectFit: 'cover'}} />
       ) : null}
+      {trans && bgImage2 ? (
+        // переход: фон плавно от фона A к фону B
+        <Img src={staticFile(bgImage2)} style={{position: 'absolute', inset: 0, width: '100%', height: '100%',
+          objectFit: 'cover', opacity: interpolate(frame, [total * 0.3, total * 0.7], [0, 1],
+            {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})}} />
+      ) : null}
       {segment ? <div style={{position: 'absolute', inset: 0,
         background: 'radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.16) 100%)'}} /> : null}
       <div style={{position: 'absolute', inset: 0, filter: segment ? 'blur(0.5px)' : undefined}}>
@@ -230,13 +323,24 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
           <directionalLight position={[2.8 * L.x, 3 * Math.max(0.4, L.y), 3]} intensity={2.2} color={key} castShadow
             shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
           <directionalLight position={[-2.6 * L.x, 1, 2]} intensity={0.6} />
-          {scene !== 'fly' ? (
+          {trans ? (
+            // мягкая тень на плоскости фона за чехлом (руки в кадре держат чехол в воздухе — пола нет)
+            <mesh position={[0, 0, -0.45]} receiveShadow>
+              <planeGeometry args={[10, 10]} />
+              <shadowMaterial opacity={0.1} />
+            </mesh>
+          ) : null}
+          {scene !== 'fly' && !trans ? (
             <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, floor, 0]} receiveShadow>
               <planeGeometry args={[10, 10]} />
               <shadowMaterial opacity={0.2} />
             </mesh>
           ) : null}
-          {obj ? <Model obj={obj} scene={scene} total={total} frame={frame} view={view} tune={tune} slot={0}
+          {obj && trans && poseA && poseB ? (
+            <TransitionModel obj={obj} kind={scene as 'spin' | 'flip'} A={poseA} B={poseB} frame={frame} total={total}
+              tune={tune} fade={fade} />
+          ) : null}
+          {obj && !trans ? <Model obj={obj} scene={scene} total={total} frame={frame} view={view} tune={tune} slot={0}
             size={size} /> : null}
           {scene === 'two_colours' && obj2 ? (
             <Model obj={obj2} scene={scene} total={total} frame={frame} tune={tune2} slot={1} size={size} />

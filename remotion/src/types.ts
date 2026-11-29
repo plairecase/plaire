@@ -42,7 +42,8 @@ export type EndFrameSpec = {
 export type Layer3D = {
   // fly — переход-пролёт; hero — финал promote на бумаге;
   // two_colours / profile — 3D-планы внутри ролика (s_two_colours, s_profile)
-  type: 'fly' | 'hero' | 'two_colours' | 'profile';
+  // spin / flip — 3D-переходы t_spin_match / t_flip_profile (поза A → поза B)
+  type: 'fly' | 'hero' | 'two_colours' | 'profile' | 'spin' | 'flip';
   model: string;             // путь в public/, например models/cognac.glb
   model2?: string;           // второй чехол (two_colours)
   tune?: {roughness?: number | null; tint?: number; normalScale?: number | null};
@@ -50,6 +51,9 @@ export type Layer3D = {
   bg?: string;               // фон мира (из соседнего реального плана)
   bgImage?: string;          // размытый кадр соседнего реального плана (public/), поверх bg
   size?: number;             // масштаб модели: чехол того же размера, что в соседнем кадре
+  bgImage2?: string;         // переход: размытый кадр плана B (фон плавно A → B)
+  poseA?: {cx: number; cy: number; h: number; roll: number; yaw: number; pitch: number};
+  poseB?: {cx: number; cy: number; h: number; roll: number; yaw: number; pitch: number};
   light?: {x: number; y: number; warm: boolean};
   grain?: number;            // зерно под исходники, 0…0.2
   fade?: number;             // кадров кросс-фейда на входе и выходе
