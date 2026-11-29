@@ -48,6 +48,8 @@ export type Layer3D = {
   tune?: {roughness?: number | null; tint?: number; normalScale?: number | null};
   tune2?: {roughness?: number | null; tint?: number; normalScale?: number | null};
   bg?: string;               // фон мира (из соседнего реального плана)
+  bgImage?: string;          // размытый кадр соседнего реального плана (public/), поверх bg
+  size?: number;             // масштаб модели: чехол того же размера, что в соседнем кадре
   light?: {x: number; y: number; warm: boolean};
   grain?: number;            // зерно под исходники, 0…0.2
   fade?: number;             // кадров кросс-фейда на входе и выходе

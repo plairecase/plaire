@@ -84,5 +84,9 @@
         "normalScale": 0.5
       }
     }
+  },
+  "qc": {
+    "max_attempts": 6,
+    "time_budget_min": 70
   }
 }

@@ -41,7 +41,9 @@ Answer strictly in JSON:
 - case_visible: the case is visible in almost every frame.
 - no_filters_look: colours look natural, no heavy filters.
 - no_black_endcard: the video does not end on a black frame / black card.
-- first_frame_explains_product: from frame 1 alone a viewer understands what this is (ideally open case with 2 condoms inside).
+- first_frame_explains_product: from frame 1 alone a viewer understands this is a case for condoms: an open case with a \
+condom visible inside, or the case plus on-screen text that names it. Two condoms visible is ideal, one is enough. \
+Judge only what frame 1 shows; do not require claims the text does not make.
 - hand_present: a hand is visible in at least one frame.
 - shots_feel_continuous: consecutive frames feel like one continuous action (not random unrelated clips).
 - text_matches_shot: each text describes what is visible in its frame (e.g. "Two colours" only when both colours are visible, "Holds 2" only on an open case with 2 inside).

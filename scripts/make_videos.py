@@ -294,6 +294,16 @@ def main(argv=None) -> int:
             except Exception as e:                       # noqa: BLE001
                 print(f"  свет для 3D: {e}", flush=True)
                 sl = {}
+            try:
+                bg_rel = f"clips/bg3d_{clip_no[0]}_{l['afterClip']}.jpg"
+                clip_no[0] += 1
+                bl = media.blurred_still(REMOTION / "public" / p.props["clips"][l["afterClip"]]["src"],
+                                         REMOTION / "public" / bg_rel)
+                l["bgImage"] = bg_rel
+                sl["lum"] = bl.get("lum_top", sl.get("lum", 0.8))
+                sl["bg"] = l["bg"] = l.get("bg") or sl.get("bg")
+            except Exception as e:                       # noqa: BLE001 — без размытого кадра: ровный фон мира
+                print(f"  фон 3D: {e}", flush=True)
             l["light"] = sl.get("light", {"x": -1, "y": 1, "warm": False})
             l["grain"] = sl.get("grain", 0.05)
             if not l.get("bg"):
@@ -361,7 +371,8 @@ def main(argv=None) -> int:
                     ("Short 3D shots inside the video are intentional: " + ", ".join(
                         {"s_two_colours": "both colours side by side (3D, text 'Two colours.')",
                          "s_profile": "the case turning to its edge with a thin callout line (3D, text 'Ultra-slim.')"}[x]
-                        for x in segs) + ". The rest stays in one world. " if segs else "") + \
+                        for x in segs) + ". They sit on a blurred frame of the same world, so they count as the same "
+                        "location. " if segs else "") + \
                     {"p_gloves_pov": "one world: white gloves on grey; one colour; open → close → edge → on palm → loop",
                           "p_studio_to_life": "studio paper, then ONE planned change to street with bare hands "
                                               "(text 'Made to carry.'), then back to the first frame (loop)"}.get(p.template, "")
@@ -426,26 +437,59 @@ def main(argv=None) -> int:
     if args.only != "all":                                # тест этапа 3D: один ролик
         want = [("premium", "organic")] if args.only == "premium" else [("promote", "promote")]
     results = []
+    max_att = cfg.get("qc", {}).get("max_attempts", 6)
+    budget_s = cfg.get("qc", {}).get("time_budget_min", 70) * 60
+
+    def finalize(best: dict, base: str, tried: list[str]):
+        """Лучшая попытка → итоговое имя; превью других попыток убираем (чтобы не перепутать)."""
+        w = best["folder"]
+        if (out_root / base).exists():
+            shutil.rmtree(out_root / base)
+        (out_root / w).rename(out_root / base)
+        for pre in ("contact_", "3d_"):
+            for t_ in tried:
+                f = WORK / f"{pre}{t_}.jpg"
+                if t_ == w and f.exists():
+                    f.rename(WORK / f"{pre}{base}.jpg")
+                else:
+                    f.unlink(missing_ok=True)
+        pj = WORK / "plans" / f"{w}.json"
+        if pj.exists():
+            pj.rename(WORK / "plans" / f"{base}.json")
+        best["folder"] = base
+
     for vi, (style, purpose) in enumerate(want):
         best = None
-        for attempt in range(3):
+        ctx.qc_fail = set()                               # обратная связь проверки — внутри одного слота
+        tried: list[str] = []
+        attempt = 0
+        for attempt in range(max_att):
+            if attempt and time.time() - t0 > budget_s:
+                print(f"  время на попытки вышло ({budget_s // 60} мин) — берём лучшую", flush=True)
+                break
             p = make_plan(vi, style, purpose)
             if not p:
                 break
-            name = f"{len(results) + 1:02d}_{p.template}_{p.purpose}"
-            r = produce(p, name)
+            wname = f"{len(results) + 1:02d}_{p.template}_{p.purpose}__a{attempt + 1}"
+            tried.append(wname)
+            r = produce(p, wname)
             r["attempts"] = attempt + 1
-            if best is not None:
-                r["attempts"] = attempt + 1
+            r["base"] = f"{len(results) + 1:02d}_{p.template}_{p.purpose}"
             ctx.avoid_hooks.add(p.hook_id)
             if not r["errors"]:
                 best = r
                 break
-            print(f"  попытка {attempt + 1} не прошла проверки: {'; '.join(r['errors'])}", flush=True)
+            fails = set((r.get("visual") or {}).get("failed", []))
+            ctx.qc_fail |= fails
+            if "first_frame_explains_product" in fails:
+                ctx.avoid_first.add(p.first_shot)
+            print(f"  попытка {attempt + 1} не прошла проверки: {'; '.join(r['errors'])}"
+                  f" → в следующей учтём: {', '.join(sorted(ctx.qc_fail)) or '—'}", flush=True)
             if best is None or len(r["errors"]) < len(best["errors"]):
                 best = r
         if best:
-            best["attempts_total"] = attempt + 1 if p else attempt
+            best["attempts_total"] = len(tried)
+            finalize(best, best["base"], tried)
             results.append(best)
             ctx.avoid_first.add(best["plan"].first_shot)
             ctx.avoid_color = best["plan"].color

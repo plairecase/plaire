@@ -81,12 +81,15 @@ TEMPLATES = {
 }
 
 
-def pick_text(ctx: Ctx, role: str, used: set, shot: dict | None = None) -> dict | None:
+def pick_text(ctx: Ctx, role: str, used: set, shot: dict | None = None, ban_words: tuple = ()) -> dict | None:
+    if "text_matches_shot" in ctx.qc_fail:
+        return None                    # прошлая попытка: текст не про кадр → на реальных планах только хук
     key = TEXT_FOR_ROLE.get(role)
     if key == "inside" and not (shot and v(shot).get("two_visible")):
         return None
     pool = [t for t in ctx.texts if t.get("style") == "premium" and t.get("kind") == "second"
-            and t.get("action") == key and t["id"] not in used and not check_item(t)]
+            and t.get("action") == key and t["id"] not in used and not check_item(t)
+            and not any(w in " ".join(t["screens"]).lower() for w in ban_words)]   # без повтора текста 3D-плана
     return ctx.rng.choice(pool) if pool else None
 
 
@@ -105,6 +108,8 @@ def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str) -> dict:
     else:
         pref = [t for t in pool if t.get("shot") != "inside" and len(t["screens"]) == 1
                 and t["id"] in ("p_hook_02", "p_hook_05", "p_hook_17", "p_hook_06")]
+    if {"text_readable", "text_not_cut"} & ctx.qc_fail:              # прошлая попытка: текст нечитаем → короче
+        pref = [t for t in pref if len(t["screens"][0]) <= 24] or pref
     return ctx.rng.choice(pref or [t for t in pool if t.get("shot") != "inside"] or pool)
 
 
@@ -216,10 +221,13 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             used.remove(chosen[k][0])
             chosen[k] = e
             continue
-        pos = min(2, len(chosen))
-        while pos < len(chosen) and (chosen[pos - 1][0].get("three") or chosen[pos][0].get("three")):
+        # только в основном мире: до смены мира (студия → улица), не после неё
+        stop = next((j for j, (_, r_, _) in enumerate(chosen) if spec["change"] and r_ == spec["change"]["step"]),
+                    len(chosen))
+        pos = min(2, stop)
+        while pos < stop and (chosen[pos - 1][0].get("three") or chosen[pos][0].get("three")):
             pos += 1
-        if chosen[pos - 1][0].get("three"):
+        if pos < 1 or chosen[pos - 1][0].get("three") or (pos < len(chosen) and chosen[pos][0].get("three")):
             continue
         chosen.insert(pos, e)
     # длина — целые такты: укорачиваем реальные планы середины, при нехватке убираем последний
@@ -258,6 +266,8 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     segments, clips, screens, sfx = [], [], [], [{"t": 0.0, "kind": "click", "gain_db": -4}]
     used_texts = set()
     hook = pick_hook(ctx, chosen[0][0], purpose, template)
+    ban_words = tuple(w for sc_, w in (("s_profile", "slim"), ("s_two_colours", "colour"))
+                      if any(x[0].get("three") == sc_ for x in chosen))
     t = 0.0
     seg3d_layers, clip_roles, after3d = [], [], []
     pal = brand()["palette"]
@@ -269,7 +279,11 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             clips[-1]["durationInFrames"] += FADE3D
             segments[-1].src_dur = round(segments[-1].src_dur + FADE3D / fps, 3)
             other = "black" if C == "cognac" else "cognac"
-            layer = {"type": SEG3D[sc3]["layer"], "scene": sc3, "from": frames(t, fps),
+            # размер 3D-чехла = размер чехла в соседнем реальном кадре (по замеру кадров)
+            top_, bot_ = bbox(chosen[i - 1][0])
+            real_s = max(0.2, bot_ - top_) * 1920 * 0.95 / 895
+            size = round(min(1.05, max(0.7, real_s)), 2) if sc3 == "s_profile" else round(min(0.58, max(0.5, real_s * 0.7)), 2)
+            layer = {"type": SEG3D[sc3]["layer"], "scene": sc3, "from": frames(t, fps), "size": size,
                      "durationInFrames": frames(t + d, fps) - frames(t, fps), "fade": FADE3D,
                      "afterClip": len(clips) - 1, "ink": pal.get("ink", "#1d1d1b"),
                      "bg": pal.get("paper", "#F5F4F0") if W == "studio_paper" else None}
@@ -319,13 +333,16 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         clips.append(clip)
         # текст = этот план (хук — на первом); исчезает вместе с планом
         if i == 0:
-            txt = {"text": hook["screens"][0], "eyebrow": hook.get("eyebrow"), "id": hook["id"]}
+            eb = hook.get("eyebrow")
+            if "first_frame_explains_product" in ctx.qc_fail and not eb:
+                eb = "The condom case"                   # прошлая попытка: по первому кадру не понятно, что это
+            txt = {"text": hook["screens"][0], "eyebrow": eb, "id": hook["id"]}
             tt = None
         elif role == "second_color":
             want_id = "p_sec_cognac" if v(s)["color"] == "cognac" else "p_sec_black"     # текст = цвет в кадре
             tt = next((x for x in ctx.texts if x["id"] == want_id), None)
         else:
-            tt = pick_text(ctx, role, used_texts, s)
+            tt = pick_text(ctx, role, used_texts, s, ban_words)
         if i > 0:
             txt = {"text": tt["screens"][0], "id": tt["id"], "action": tt.get("action")} if tt else None
         if txt:
@@ -393,7 +410,8 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         street = next((k for k in cands if clip_roles[k] == "street"), None)
         idx = street if street is not None else (2 if 2 in cands else (cands[0] if cands else None))
         # 3D не больше max_share длины (раздел 1); пролёт ≈ 0.4 с
-        if idx is not None and (seg_s + 12 / fps) <= ctx.max3d_share * total + 1e-6:
+        calm = bool({"looks_like_ad", "shots_feel_continuous"} & ctx.qc_fail)   # прошлая попытка: «реклама»/рваный
+        if idx is not None and not calm and (seg_s + 12 / fps) <= ctx.max3d_share * total + 1e-6:
             # пролёт на сильной склейке в середине (для студия→улица — ровно на смене мира)
             cut = clips[idx]["from"] + (clips[idx].get("transitionIn", {}).get("frames", 0)
                                         if clips[idx].get("transitionIn", {}).get("type") == "zoom" else 0)

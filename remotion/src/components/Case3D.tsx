@@ -1,7 +1,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {ThreeCanvas} from '@remotion/three';
 import {useThree} from '@react-three/fiber';
-import {continueRender, delayRender, Easing, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {continueRender, delayRender, Easing, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {palette} from '../brand';
@@ -83,7 +83,7 @@ const DrawNow: React.FC = () => {
 };
 
 const Model: React.FC<{obj: THREE.Object3D; scene: Scene3D; total: number; frame: number; view?: View;
-  tune?: MaterialTune; slot?: number}> = ({obj, scene, total, frame, view, tune, slot = 0}) => {
+  tune?: MaterialTune; slot?: number; size?: number}> = ({obj, scene, total, frame, view, tune, slot = 0, size}) => {
   const clone = useMemo(() => {
     const c = obj.clone(true);
     c.traverse((o) => {
@@ -110,16 +110,16 @@ const Model: React.FC<{obj: THREE.Object3D; scene: Scene3D; total: number; frame
     y = -0.26 + 0.015 * Math.sin(frame / 12);       // центр чехла ≈ 62 % высоты кадра, под ценой
     scale = 0.64;
   } else if (scene === 'two_colours') {
-    // s_two_colours: оба чехла рядом, синхронный поворот на 30°, лёгкий параллакс (передний чуть быстрее)
+    // s_two_colours: оба чехла рядом, «лесенкой» (передний ниже и ближе), синхронный поворот на 30°, лёгкий параллакс
     const p = interpolate(frame, [0, total], [0, 1], {easing: ease, extrapolateRight: 'clamp'});
     const side = slot === 0 ? -1 : 1;
     rotX = 0.12;
-    rotY = (-15 + 30 * p) * (Math.PI / 180) - side * 0.12;
-    scale = 0.5;
-    z = slot === 0 ? 0.06 : -0.06;
-    const drift = (slot === 0 ? 0.03 : 0.015) * (p - 0.5);
+    rotY = (-15 + 30 * p) * (Math.PI / 180) - side * 0.1;
+    scale = size ?? 0.62;
+    const drift = (slot === 0 ? 0.035 : 0.012) * (p - 0.5);
+    const pos: [number, number, number] = slot === 0 ? [-0.22 + drift, -0.12, 0.15] : [0.22 + drift, 0.13, -0.15];
     return (
-      <group position={[side * 0.29 + drift, 0.02, z]} rotation={[rotX, rotY, 0]} scale={scale}>
+      <group position={pos} rotation={[rotX, rotY, 0]} scale={scale}>
         <DrawNow />
         <primitive object={clone} />
       </group>
@@ -129,7 +129,7 @@ const Model: React.FC<{obj: THREE.Object3D; scene: Scene3D; total: number; frame
     const p = interpolate(frame, [0, total * 0.62], [0, 1], {easing: ease, extrapolateRight: 'clamp'});
     rotX = 0.1 - 0.1 * p;
     rotY = (-35 + 125 * p) * (Math.PI / 180);
-    scale = 0.78;
+    scale = size ?? 0.85;
     y = 0.0;
   } else {
     // переход: чехол влетает, вращаясь, закрывает кадр в середине (там склейка) и пролетает сквозь камеру
@@ -161,11 +161,11 @@ const Grain: React.FC<{amount: number; seed: number}> = ({amount, seed}) =>
   ) : null;
 
 /** Выноска к торцу (s_profile): точка на ребре и тонкая линия вправо, появляется после остановки. */
-const Callout: React.FC<{frame: number; total: number; color: string}> = ({frame, total, color}) => {
+const Callout: React.FC<{frame: number; total: number; color: string; size: number}> = ({frame, total, color, size}) => {
   const p = interpolate(frame, [total * 0.62, total * 0.82], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
     easing: Easing.bezier(0.16, 1, 0.3, 1)});
   if (p <= 0) return null;
-  const x0 = 600, y0 = 960, len = 300 * p;
+  const x0 = 540 + 0.0625 * size * 895 + 10, y0 = 960, len = 300 * p;   // правый край торца + 10 px
   return (
     <svg style={{position: 'absolute', inset: 0, width: '100%', height: '100%'}}>
       <circle cx={x0} cy={y0} r={7 * Math.min(1, p * 3)} fill={color} />
@@ -175,8 +175,9 @@ const Callout: React.FC<{frame: number; total: number; color: string}> = ({frame
 };
 
 export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?: View; tune?: MaterialTune;
-  src2?: string; tune2?: MaterialTune; bg?: string; light?: Light3D; grain?: number; fade?: number; ink?: string}> = (
-  {src, scene, total, view, tune, src2, tune2, bg, light, grain = 0, fade = 0, ink}) => {
+  src2?: string; tune2?: MaterialTune; bg?: string; bgImage?: string; light?: Light3D; grain?: number; fade?: number;
+  ink?: string; size?: number}> = (
+  {src, scene, total, view, tune, src2, tune2, bg, bgImage, light, grain = 0, fade = 0, ink, size}) => {
   const {width, height} = useVideoConfig();
   const frame = useCurrentFrame();
   const obj = useModel(src);
@@ -188,9 +189,14 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
   // 3 кадра кросс-фейда реальный → 3D и 3D → реальный (раздел 2, механика п. 4)
   const opacity = fade > 0 ? Math.min(interpolate(frame, [0, fade], [0, 1], {extrapolateRight: 'clamp'}),
     interpolate(frame, [total - fade, total], [1, 0], {extrapolateLeft: 'clamp'})) : 1;
-  const floor = segment ? (scene === 'profile' ? -0.42 : -0.3) : -0.5;
+  const floor = segment ? (scene === 'profile' ? -0.5 : -0.46) : -0.5;
   return (
     <div style={{position: 'absolute', inset: 0, background: back, opacity}}>
+      {segment && bgImage ? (
+        // фон — тот же мир: последний кадр соседнего реального плана, размытый (раздел 2, п. 6)
+        <Img src={staticFile(bgImage)} style={{position: 'absolute', inset: 0, width: '100%', height: '100%',
+          objectFit: 'cover'}} />
+      ) : null}
       {segment ? <div style={{position: 'absolute', inset: 0,
         background: 'radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.16) 100%)'}} /> : null}
       <div style={{position: 'absolute', inset: 0, filter: segment ? 'blur(0.5px)' : undefined}}>
@@ -206,14 +212,15 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
               <shadowMaterial opacity={0.2} />
             </mesh>
           ) : null}
-          {obj ? <Model obj={obj} scene={scene} total={total} frame={frame} view={view} tune={tune} slot={0} /> : null}
+          {obj ? <Model obj={obj} scene={scene} total={total} frame={frame} view={view} tune={tune} slot={0}
+            size={size} /> : null}
           {scene === 'two_colours' && obj2 ? (
-            <Model obj={obj2} scene={scene} total={total} frame={frame} tune={tune2} slot={1} />
+            <Model obj={obj2} scene={scene} total={total} frame={frame} tune={tune2} slot={1} size={size} />
           ) : null}
         </ThreeCanvas>
       </div>
       {segment ? <Grain amount={grain} seed={frame % 97} /> : null}
-      {scene === 'profile' ? <Callout frame={frame} total={total} color={ink ?? palette.ink} /> : null}
+      {scene === 'profile' ? <Callout frame={frame} total={total} color={ink ?? palette.ink} size={size ?? 0.85} /> : null}
     </div>
   );
 };

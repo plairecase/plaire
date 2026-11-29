@@ -191,3 +191,26 @@ def scene_light(clip: Path) -> dict:
     lum = float(np.median(L[ring])) / 255
     return {"bg": "#%02x%02x%02x" % (int(bgr[2]), int(bgr[1]), int(bgr[0])), "lum": round(lum, 3),
             "light": {"x": x, "y": y, "warm": bool(warm)}, "grain": grain}
+
+
+def blurred_still(clip: Path, out: Path) -> dict:
+    """Последний кадр реального плана, размытый ~40 px, — фон 3D-плана в том же мире (раздел 2, п. 6)."""
+    import cv2
+    import numpy as np
+    cap = cv2.VideoCapture(str(clip))
+    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, n - 2))
+    ok, fr = cap.read()
+    cap.release()
+    if not ok:
+        raise RuntimeError(f"нет кадра в {clip.name}")
+    h, w = fr.shape[:2]
+    small = cv2.resize(fr, (w // 4, h // 4), interpolation=cv2.INTER_AREA)
+    small = cv2.GaussianBlur(small, (0, 0), 10)                 # 10 px на 1/4 ≈ 40 px в кадре
+    big = cv2.resize(small, (w, h), interpolation=cv2.INTER_CUBIC)
+    # немного светлее и спокойнее: 3D-чехол должен читаться на фоне (тёмный чехол на сером терялся)
+    big = cv2.addWeighted(big, 0.82, np.full_like(big, 235), 0.18, 0)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(out), big, [cv2.IMWRITE_JPEG_QUALITY, 90])
+    L = cv2.cvtColor(big, cv2.COLOR_BGR2LAB)[..., 0]
+    return {"lum_top": round(float(L[int(h * 0.12):int(h * 0.3)].mean()) / 255, 3)}

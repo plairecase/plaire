@@ -63,6 +63,7 @@ class Ctx:
     tunes: dict = field(default_factory=dict)    # 3D: подстройка материала по цвету (этап 1 проверки моделей)
     force3d: list = field(default_factory=list)  # 3D-планы, которые обязательно вставить (тест этапа: s_two_colours…)
     max3d_share: float = 0.3                     # доля 3D в ролике, не больше
+    qc_fail: set = field(default_factory=set)    # что не прошло визуальную проверку в прошлых попытках слота
 
 
 # ------------------------------------------------------------------ помощники

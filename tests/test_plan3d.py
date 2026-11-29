@@ -56,3 +56,27 @@ def test_two_segments_inside_video():
 def test_no_3d_by_default():
     p = worlds.build(ctx([]), "p_gloves_pov", "organic")
     assert p is not None and not p.three["segment"]
+
+
+def test_3d_stays_in_main_world():
+    c = ctx(["s_two_colours", "s_profile"])
+    c.shots = [dict(x, shot={**x["shot"], "vision": {**x["shot"]["vision"], "world": "studio_paper"}}) for x in c.shots]
+    c.shots.append(shot(9, "cognac", "static", "closed", "closed", world="street_hands"))
+    p = worlds.build(c, "p_studio_to_life", "organic")
+    assert p is not None
+    roles = [x["role"] for x in p.shots]
+    if "street" in roles:
+        k = roles.index("street")
+        assert not any(x.get("three") for x in p.shots[k:])
+    assert p.checks["world_consistency"] or p.checks["world_changes"] <= 1
+    texts = [sc["text"].lower() for sc in p.props["screens"]]
+    assert sum("slim" in t for t in texts) <= 1
+
+
+def test_feedback_drops_real_texts_and_adds_eyebrow():
+    c = ctx(["s_profile"])
+    c.qc_fail = {"text_matches_shot", "first_frame_explains_product"}
+    p = worlds.build(c, "p_gloves_pov", "organic")
+    scr = p.props["screens"]
+    assert scr[0]["eyebrow"]
+    assert all(sc.get("three") for sc in scr[1:])
