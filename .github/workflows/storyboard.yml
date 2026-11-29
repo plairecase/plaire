@@ -1,0 +1,57 @@
+# Раскадровка готовых роликов из Done (для разбора монтажа). Только читает Диск.
+name: Раскадровка из Done
+
+on:
+  workflow_dispatch:
+    inputs:
+      folder:
+        description: "Папка в Done, например 2026-11-29"
+        required: true
+
+permissions:
+  contents: write   # раскадровки в ветку autoedit-reports
+
+jobs:
+  storyboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: ffmpeg и rclone
+        run: |
+          sudo timeout 240 apt-get update -qq && sudo timeout 300 apt-get install -y -qq ffmpeg rclone
+          pip install -q opencv-python-headless numpy
+      - name: Подключить Google Диск
+        env:
+          GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
+          GDRIVE_OAUTH_TOKEN: ${{ secrets.GDRIVE_OAUTH_TOKEN }}
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: bash scripts/setup_rclone.sh
+      - name: Скачать и разложить
+        env:
+          IN_FOLDER: ${{ inputs.folder }}
+        run: |
+          mkdir -p sb dl
+          rclone copy "gdrive:Done/$IN_FOLDER" dl --include "*/video_music.mp4" --include "*/video.mp4" --include "manifest.json" --timeout 60s --retries 3
+          for v in dl/*/video*.mp4; do
+            name=$(basename "$(dirname "$v")")
+            python -m qc.storyboard "$v" "sb/$name.jpg" | tee "sb/$name.txt"
+            ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,bit_rate,sample_rate -of compact "$v" >> "sb/$name.txt"
+            ffmpeg -v info -i "$v" -af ebur128=peak=true -f null - 2>&1 | tail -12 >> "sb/$name.txt"
+          done
+          cp dl/manifest.json sb/ 2>/dev/null || true
+      - name: В ветку autoedit-reports
+        env:
+          IN_FOLDER: ${{ inputs.folder }}
+        run: |
+          git config user.name "plaire-autoedit"
+          git config user.email "plaire-autoedit@users.noreply.github.com"
+          git fetch -q origin autoedit-reports && git worktree add -q rep FETCH_HEAD && git -C rep checkout -q -B autoedit-reports
+          rm -rf rep/storyboard && mkdir -p rep/storyboard && cp sb/* rep/storyboard/
+          cd rep && git add -A && git commit -q -m "Раскадровка $IN_FOLDER" && git push -q origin autoedit-reports || echo "нечего коммитить"
