@@ -756,7 +756,7 @@ def main(argv=None) -> int:
                                        for x in getattr(p, 'shots', [])),
               "- тексты: " + " → ".join(f"«{sc['text']}»" for sc in p.props['screens']),
               "- 3D: " + (lambda th: (f"переход {th.get('transition') or 'нет'}, 3D-планы "
-                                      f"{', '.join(th.get('segment') or []) or 'нет'}, модель {th.get('model')}, "
+                                      f"{', '.join(th.get('segment') or []) or 'нет'}, финал {th.get('endcard') or 'нет'}, модель {th.get('model')}, "
                                       f"доля 3D {int(th.get('share', 0) * 100)} %") if th else "нет")(getattr(p, "three", None)),
               f"- проверки: первая склейка {p.checks.get('first_cut_s')} с, склейки на долях "
               f"{'✅' if p.checks.get('cuts_on_beats', True) else '❌'}, целые такты {'✅' if p.checks.get('whole_bars', True) else '❌'}, "

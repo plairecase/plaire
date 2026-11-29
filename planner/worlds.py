@@ -521,7 +521,9 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     plan.three = {"transition": trans_used or ("fly" if fly_used else None),
                   "segment": [l["scene"] for l in seg3d_layers] or None, "model": C,
                   "share": round(sum(l["durationInFrames"] for l in three if l["type"] != "hero") / fps / total, 2),
-                  "transitions": sum(1 for l in three if l["type"] in ("fly", "spin", "flip"))}
+                  "transitions": sum(1 for l in three if l["type"] in ("fly", "spin", "flip", "push", "drop")),
+                  # этап 5: финал promote — s_endcard_3d (3D-чехол поворачивается под вордмарком и ценой)
+                  "endcard": "s_endcard_3d" if any(l["type"] == "hero" for l in three) else None}
     plan.world = W
     plan.shots = [{"shot": s["shot"]["id"], "file": s["file"]["name"], "role": r, "world": v(s).get("world"),
                    "hands": v(s).get("hands"), "color": v(s)["color"], "inside": bool(v(s).get("shows_inside")),
