@@ -27,12 +27,19 @@ TEXT_FOR_ROLE = {"inside": "inside", "close": "close", "profile": "profile", "pa
 
 
 # 3D-планы (инструкция 3D, раздел 3): роль в монтаже и текст = план
-SEG3D = {"s_two_colours": {"role": "both", "text": "p_sec_colours", "layer": "two_colours"},
-         "s_profile": {"role": "profile", "text": "p_sec_slim", "layer": "profile"}}
+SEG3D = {"s_two_colours": {"role": "both", "text": "p_sec_colours", "layer": "two_colours", "range": (1.2, 1.8)},
+         "s_profile": {"role": "profile", "text": "p_sec_slim", "layer": "profile", "range": (1.2, 1.8)},
+         # этап 4: вращение (текст «The condom case, redesigned.», если хук другой) и парящий чехол с выносками
+         "s_hero_spin": {"role": "hero3d", "text": "p_hook_05", "layer": "hero_spin", "range": (1.5, 2.0)},
+         "s_float_callouts": {"role": "callouts", "text": None, "layer": "float", "range": (2.0, 2.0),
+                              "labels": ["Eco-leather", "Hidden magnetic closure"]}}
 FADE3D = 3                      # кадров кросс-фейда реальный ↔ 3D
 # 3D-переходы (раздел 2): тип слоя в Case3D и допустимая длительность, с
-TRANS3D = {"t_spin_match": {"layer": "spin", "range": (0.6, 1.0)},
-           "t_flip_profile": {"layer": "flip", "range": (0.8, 1.2)}}
+TRANS3D = {"t_spin_match": {"layer": "spin", "range": (0.6, 1.0), "poses": "AB"},
+           "t_flip_profile": {"layer": "flip", "range": (0.8, 1.2), "poses": "AB"},
+           # этап 4: «влёт в фактуру» — единственная разрешённая смена мира; «падение сверху» — вход в студию
+           "t_push_through": {"layer": "push", "range": (0.45, 0.7), "poses": "A"},
+           "t_drop_in": {"layer": "drop", "range": (0.5, 0.8), "poses": "B"}}
 
 
 def pseudo3d(scene: str, W: str, C: str) -> dict:
@@ -43,11 +50,14 @@ def pseudo3d(scene: str, W: str, C: str) -> dict:
                                 "both_colors_in_frame": scene == "s_two_colours", "hero_score": 0}}}
 
 
-def nb3d(ib: float) -> int:
-    """3D-план 1.2–1.8 с, целое число долей."""
-    best = max(2, int(round(1.5 / ib)))
-    while best * ib > 1.8 + 1e-6 and best > 2:
+def nb3d(ib: float, scene: str = "s_two_colours") -> int:
+    """Длительность 3D-плана целым числом долей, в допуске сцены (по умолчанию 1.2–1.8 с)."""
+    lo, hi = SEG3D.get(scene, {}).get("range", (1.2, 1.8))
+    best = max(2, int(round((lo + hi) / 2 / ib)))
+    while best * ib > hi + 0.1 and best > 2:
         best -= 1
+    while best * ib < lo - 0.1:
+        best += 1
     return best
 
 
@@ -165,10 +175,10 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     bar = 4 * ib
     scenes3d = [sc for sc in ctx.force3d if sc in SEG3D and W != "street_hands"
                 and (ctx.models.get(C) if sc != "s_two_colours" else (ctx.models.get("black") and ctx.models.get("cognac")))]
-    seg3d_s = len(scenes3d) * nb3d(ib) * ib
+    seg3d_s = sum(nb3d(ib, x) for x in scenes3d) * ib
     fits = [n for n in (4, 3, 5) if 7.0 <= n * bar <= 10.0]
     bars = next((n for n in fits if seg3d_s <= ctx.max3d_share * n * bar + 1e-6), max(fits) if fits else 4)
-    while scenes3d and len(scenes3d) * nb3d(ib) * ib > ctx.max3d_share * bars * bar + 1e-6:
+    while scenes3d and sum(nb3d(ib, x) for x in scenes3d) * ib > ctx.max3d_share * bars * bar + 1e-6:
         scenes3d.pop()                                   # 3D не больше 30 % длины: лишний 3D-план не ставим
     B = bars * 4
     steps = list(spec["steps"])
@@ -219,7 +229,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
 
     # 3D-планы (раздел 3): внутри ролика — после хука и до лупа/карточки, не подряд; хук всегда реальный
     for sc in sorted(scenes3d, key=lambda x: x != "s_profile"):   # торец — на место реального торца, потом остальные
-        e = (pseudo3d(sc, W, C), SEG3D[sc]["role"], nb3d(ib))
+        e = (pseudo3d(sc, W, C), SEG3D[sc]["role"], nb3d(ib, sc))
         k = next((j for j, (s_, r_, _) in enumerate(chosen) if j > 0 and r_ == SEG3D[sc]["role"]
                   and not s_.get("three")), None)
         if k is not None:                                # 3D заменяет реальный план той же роли (торец)
@@ -271,8 +281,9 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     segments, clips, screens, sfx = [], [], [], [{"t": 0.0, "kind": "click", "gain_db": -4}]
     used_texts = set()
     hook = pick_hook(ctx, chosen[0][0], purpose, template)
-    ban_words = tuple(w for sc_, w in (("s_profile", "slim"), ("s_two_colours", "colour"))
-                      if any(x[0].get("three") == sc_ for x in chosen))
+    ban_words = tuple(w for sc_, ws in (("s_profile", ("slim",)), ("s_two_colours", ("colour",)),
+                                        ("s_float_callouts", ("leather", "magnetic")), ("s_hero_spin", ("redesigned",)))
+                      if any(x[0].get("three") == sc_ for x in chosen) for w in ws)
     # тексты заранее (текст = план): нужно знать, какие планы останутся без текста
     pre_txt = []
     for i, (s, role, nb) in enumerate(chosen):
@@ -319,7 +330,9 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             # размер 3D-чехла = размер чехла в соседнем реальном кадре (по замеру кадров)
             top_, bot_ = bbox(chosen[i - 1][0])
             real_s = max(0.2, bot_ - top_) * 1920 * 0.95 / 895
-            size = round(min(1.05, max(0.7, real_s)), 2) if sc3 == "s_profile" else round(min(0.58, max(0.5, real_s * 0.7)), 2)
+            size = {"s_profile": round(min(1.05, max(0.7, real_s)), 2),
+                    "s_hero_spin": round(min(0.95, max(0.65, real_s)), 2),
+                    "s_float_callouts": 0.55}.get(sc3, round(min(0.58, max(0.5, real_s * 0.7)), 2))
             layer = {"type": SEG3D[sc3]["layer"], "scene": sc3, "from": frames(t, fps), "size": size,
                      "durationInFrames": frames(t + d, fps) - frames(t, fps), "fade": FADE3D,
                      "afterClip": len(clips) - 1, "ink": pal.get("ink", "#1d1d1b"),
@@ -329,13 +342,17 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
                              tune=ctx.tunes.get("cognac"), tune2=ctx.tunes.get("black"))
             else:
                 layer.update(model=ctx.models[C], tune=ctx.tunes.get(C))
+            if SEG3D[sc3].get("labels"):
+                layer["labels"] = SEG3D[sc3]["labels"]        # текст плана — подписи выносок на самой 3D-сцене
             seg3d_layers.append(layer)
-            tt = next((x for x in ctx.texts if x["id"] == SEG3D[sc3]["text"]), None)
+            tt = next((x for x in ctx.texts if x["id"] == SEG3D[sc3]["text"]), None) if SEG3D[sc3]["text"] else None
+            if tt and tt["screens"][0] == pre_txt[0]["text"]:
+                tt = None                                     # «The condom case, redesigned.» уже хук — без повтора
             if tt:
                 used_texts.add(tt["id"])
                 screens.append({"from": frames(t, fps), "durationInFrames": frames(t + d, fps) - frames(t, fps),
                                 "text": tt["screens"][0], "eyebrow": None, "animateIn": True, "role": role,
-                                "shot": s["shot"]["id"], "action": tt.get("action"), "three": sc3})
+                                "shot": s["shot"]["id"], "action": tt.get("action") or "hero", "three": sc3})
             sfx.append({"t": round(t, 2), "kind": "whoosh", "gain_db": -8})
             t += d
             continue
@@ -528,32 +545,50 @@ def _transition(kind, ctx, chosen, clips, clip_roles, after3d, seg3d_layers, scr
     D = 2 * ib if lo <= 2 * ib <= hi else ib
     if not lo - 0.05 <= D <= hi + 0.05:
         return None
+    poses = TRANS3D[kind]["poses"]
     real = [s for s, r, _ in chosen if not s.get("three") and r not in ("loop", "card")]
     # кандидаты: склейка клипа k-1 → k, оба реальные, не после 3D-плана и не перед ним
     cands = []
+    Df = int(round(D * fps))
     for k in range(1, len(clips)):
         if clip_roles[k] in ("loop", "card") or after3d[k] or any(l["afterClip"] in (k - 1, k) for l in seg3d_layers):
             continue
         a_shot, b_shot = real[k - 1], real[k]
-        if v(a_shot).get("end_state") not in ("closed", "closing") or v(b_shot).get("start_state") not in ("closed", "closing"):
-            continue
+        a_closed = v(a_shot).get("end_state") in ("closed", "closing")
+        b_closed = v(b_shot).get("start_state") in ("closed", "closing")
+        if ("A" in poses and not a_closed) or ("B" in poses and not b_closed):
+            continue                                       # поза открытого чехла не совпадёт с моделью без клапана
+        changed = v(a_shot).get("world") != v(b_shot).get("world")
+        if kind == "t_push_through" and not changed:
+            continue                                       # «влёт в фактуру» — только на смене мира
+        if kind != "t_push_through" and changed:
+            continue                                       # остальные — внутри одного мира
         cut = clips[k]["from"]
-        half = int(round(D * fps / 2))
-        if cut - half - clips[k - 1]["from"] < int(0.35 * fps):
+        if kind == "t_push_through":
+            start = cut - int(round(0.6 * Df))             # кожа закрывает кадр ровно на склейке
+        elif kind == "t_drop_in":
+            start = cut - FADE3D                           # A уходит, чехол падает в позу B
+        else:
+            start = cut - Df // 2                          # симметрично вокруг склейки
+        land = start + Df
+        if start - clips[k - 1]["from"] < int(0.35 * fps):
             continue
-        if clips[k]["from"] + clips[k]["durationInFrames"] - (cut + half) < int(0.35 * fps):
+        if clips[k]["from"] + clips[k]["durationInFrames"] - land < int(0.35 * fps):
             continue
         score = 1.0
         if kind == "t_flip_profile" and (clip_roles[k] == "profile" or clip_roles[k - 1] == "profile"):
             score += 5                                     # переворот на ребро — рядом с планом торца / Ultra-slim
         if kind == "t_spin_match" and clip_roles[k] != clip_roles[k - 1]:
             score += 2                                     # смена ракурса
-        cands.append((score + ctx.rng.random(), k, cut, half))
+        if kind == "t_drop_in" and v(b_shot).get("world") == "studio_paper":
+            score += 5                                     # вход в студийный план
+        cands.append((score + ctx.rng.random(), k, cut, start, land))
     if not cands:
         return None
-    _, k, cut, half = max(cands)
-    start, land = cut - half, cut + half
-    clips[k]["transitionIn"] = {"type": "cut", "frames": 0}    # склейку закрывает 3D
+    _, k, cut, start, land = max(cands)
+    # склейку закрывает 3D; после «влёта в фактуру» план B выходит из наезда
+    clips[k]["transitionIn"] = {"type": "zoom", "frames": 6} if kind == "t_push_through" else {"type": "cut", "frames": 0}
+    clips[k - 1].pop("transitionOut", None)
     # текст: текст A уходит со стартом перехода, текст B появляется, когда чехол приземлился
     for sc in screens:
         end = sc["from"] + sc["durationInFrames"]
@@ -564,14 +599,14 @@ def _transition(kind, ctx, chosen, clips, clip_roles, after3d, seg3d_layers, scr
             sc["from"] = land - FADE3D
     pal = brand()["palette"]
     return {"type": TRANS3D[kind]["layer"], "scene": kind, "model": model, "tune": ctx.tunes.get(C),
-            "from": start, "durationInFrames": land - start, "fade": FADE3D, "clipA": k - 1, "clipB": k,
+            "from": start, "durationInFrames": land - start, "fade": FADE3D, "clipA": k - 1, "clipB": k, "poses": poses,
             "color": C, "ink": pal.get("ink", "#1d1d1b")}
 
 
 # ------------------------------------------------------------------ проверки fix-03 по плану монтажа
 ALLOWED = {"inside": {"inside"}, "close": {"close"}, "profile": {"profile"}, "palm": {"palm", "studio_closed"},
            "studio_closed": {"studio_closed", "palm", "profile"}, "street": {"street"},
-           "second_color": {"second_color"}, "both": {"both_colors"}, "macro": {"macro"}}
+           "second_color": {"second_color"}, "both": {"both_colors"}, "macro": {"macro"}, "hero3d": {"hero"}}
 
 
 def plan_qc(plan: Plan, ib: float) -> dict:

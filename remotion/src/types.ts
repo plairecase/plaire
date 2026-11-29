@@ -45,7 +45,9 @@ export type Layer3D = {
   // fly — переход-пролёт; hero — финал promote на бумаге;
   // two_colours / profile — 3D-планы внутри ролика (s_two_colours, s_profile)
   // spin / flip — 3D-переходы t_spin_match / t_flip_profile (поза A → поза B)
-  type: 'fly' | 'hero' | 'two_colours' | 'profile' | 'spin' | 'flip';
+  // push / drop — t_push_through / t_drop_in; hero_spin / float — s_hero_spin / s_float_callouts
+  type: 'fly' | 'hero' | 'two_colours' | 'profile' | 'spin' | 'flip' | 'push' | 'drop' | 'hero_spin' | 'float';
+  labels?: string[];         // подписи выносок (float)
   model: string;             // путь в public/, например models/cognac.glb
   model2?: string;           // второй чехол (two_colours)
   tune?: {roughness?: number | null; tint?: number; normalScale?: number | null};

@@ -4,9 +4,11 @@ import {useThree} from '@react-three/fiber';
 import {continueRender, delayRender, Easing, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
-import {palette} from '../brand';
+import {FONT, palette} from '../brand';
 
-export type Scene3D = 'hero' | 'fly' | 'view' | 'two_colours' | 'profile' | 'spin' | 'flip';
+export type Scene3D = 'hero' | 'fly' | 'view' | 'two_colours' | 'profile' | 'spin' | 'flip' | 'push' | 'drop'
+  | 'hero_spin' | 'float';
+type TKind = 'spin' | 'flip' | 'push' | 'drop';
 /** Поза чехла в кадре (пиксели 1080×1920, градусы) — из analyze/pose3d.py. */
 export type Pose2D = {cx: number; cy: number; h: number; roll: number; yaw: number; pitch: number};
 /** Свет как в соседнем реальном плане (раздел 4): откуда основной свет и тёплый ли он. */
@@ -111,6 +113,19 @@ const Model: React.FC<{obj: THREE.Object3D; scene: Scene3D; total: number; frame
     rotY = -0.6 + p * (200 * Math.PI) / 180;
     y = -0.26 + 0.015 * Math.sin(frame / 12);       // центр чехла ≈ 62 % высоты кадра, под ценой
     scale = 0.64;
+  } else if (scene === 'hero_spin') {
+    // s_hero_spin: чехол стоит вертикально, медленно 0 → 200°, свет скользит по фактуре
+    const p = interpolate(frame, [0, total], [0, 1], {easing: inOut, extrapolateRight: 'clamp'});
+    rotX = 0.1;
+    rotY = -0.6 + p * (200 * Math.PI) / 180;
+    y = 0.01 * Math.sin(frame / 12);
+    scale = size ?? 0.8;
+  } else if (scene === 'float') {
+    const [rx, ry, yy] = floatPose(frame);
+    rotX = rx;
+    rotY = ry;
+    y = yy;
+    scale = size ?? 0.55;
   } else if (scene === 'two_colours') {
     // s_two_colours: оба чехла рядом, «лесенкой» (передний ниже и ближе), синхронный поворот на 30°, лёгкий параллакс
     const p = interpolate(frame, [0, total], [0, 1], {easing: ease, extrapolateRight: 'clamp'});
@@ -166,10 +181,24 @@ const premium = Easing.bezier(0.16, 1, 0.3, 1);
 const inOut = Easing.inOut(Easing.cubic);
 
 /** Поза в момент t (0…1) перехода: старт = поза A, конец = поза B (раздел 2, п. 3). */
-export const transitionPose = (kind: 'spin' | 'flip', A: Pose2D, B: Pose2D, t: number) => {
+export const transitionPose = (kind: TKind, A: Pose2D, B: Pose2D, t: number) => {
   const a = toWorld(A), b = toWorld(B);
   const tt = Math.min(1, Math.max(0, t));
   let yaw: number, move: number;
+  if (kind === 'push') {
+    // t_push_through: камера влетает в лицевую сторону чехла A до фактуры — кадр закрыт кожей к 60 %
+    const e = Easing.in(Easing.cubic)(Math.min(1, tt / 0.6));
+    return {x: lerp(a.x, 0, e), y: lerp(a.y, 0, e), scale: a.scale * (1 + 17 * e), yaw: lerp(a.yaw, 0, e),
+      pitch: lerp(a.pitch, 0, e), roll: lerp(a.roll, 0, e)};
+  }
+  if (kind === 'drop') {
+    // t_drop_in: падает сверху в позу B, один отскок 3.5 % высоты кадра, без мультяшности
+    const Hw = 2 * TAN * 4;
+    const fall = Math.min(1, tt / 0.7);
+    const yy = tt < 0.7 ? lerp(b.y + Hw * 0.75, b.y, Easing.in(Easing.quad)(fall))
+      : b.y + 0.035 * Hw * Math.sin(((tt - 0.7) / 0.3) * Math.PI);
+    return {x: b.x, y: yy, scale: b.scale, yaw: b.yaw + (1 - fall) * 0.5, pitch: b.pitch, roll: b.roll + (1 - fall) * 0.15};
+  }
   if (kind === 'spin') {
     // t_spin_match: полный оборот вокруг вертикали (360° — приземляется лицом, как в B)
     const p = premium(tt);
@@ -204,7 +233,7 @@ const ghostClone = (obj: THREE.Object3D, opacity: number) => {
 };
 
 /** Модель перехода + «шлейф» из 3 подкадров на быстрых поворотах (motion blur, раздел 2, п. 5). */
-const TransitionModel: React.FC<{obj: THREE.Object3D; kind: 'spin' | 'flip'; A: Pose2D; B: Pose2D; frame: number;
+const TransitionModel: React.FC<{obj: THREE.Object3D; kind: TKind; A: Pose2D; B: Pose2D; frame: number;
   total: number; tune?: MaterialTune; fade: number}> = ({obj, kind, A, B, frame, total, tune, fade}) => {
   const main = useMemo(() => {
     const c = obj.clone(true);
@@ -232,6 +261,57 @@ const TransitionModel: React.FC<{obj: THREE.Object3D; kind: 'spin' | 'flip'; A: 
       {place(now, main, 'main', true)}
       {showGhosts ? ghosts.map((g, k) => place(at(frame - 0.3 * (k + 1)), g, `g${k}`)) : null}
     </>
+  );
+};
+
+/** s_float_callouts: чехол парит с лёгкой качкой. */
+const floatPose = (frame: number): [number, number, number] =>
+  [0.12, -0.3 + 0.12 * Math.sin(frame / 18), 0.015 * Math.sin(frame / 14)];
+
+const project = (rot: [number, number, number], y: number, size: number, pt: [number, number, number]) => {
+  const cam = new THREE.PerspectiveCamera(30, 1080 / 1920, 0.1, 100);
+  cam.position.set(0, 0, 4);
+  cam.updateMatrixWorld();
+  const g = new THREE.Object3D();
+  g.position.set(0, y, 0);
+  g.rotation.set(rot[0], rot[1], rot[2]);
+  g.scale.setScalar(size);
+  g.updateMatrixWorld();
+  const v = new THREE.Vector3(...pt).applyMatrix4(g.matrixWorld).project(cam);
+  return [(v.x + 1) / 2 * 1080, (1 - v.y) / 2 * 1920];
+};
+
+/** Две выноски по очереди: тонкая линия 300 px от точки на модели + подпись (раздел 3: Eco-leather → Hidden
+ *  magnetic closure). Первая — вверх, над чехлом; вторая — вниз, под чехлом; подписи не заходят на чехол,
+ *  в безопасной зоне и левее кнопок TikTok/IG (x ≤ 760 ниже 840 px). */
+const FloatCallouts: React.FC<{frame: number; total: number; color: string; size: number; labels: string[]}> = (
+  {frame, total, color, size, labels}) => {
+  const [rx, ry, yy] = floatPose(frame);
+  const pts: [number, number, number][] = [[-0.22, 0.32, 0.0625], [0.2, -0.3, 0.0625]];
+  const windows: [number, number][] = [[0.08, 0.52], [0.5, 0.97]];
+  return (
+    <svg style={{position: 'absolute', inset: 0, width: '100%', height: '100%'}}>
+      {labels.slice(0, 2).map((label, k) => {
+        const [a0, a1] = windows[k];
+        const p = interpolate(frame, [total * a0, total * (a0 + 0.12)], [0, 1], {extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp', easing: Easing.bezier(0.16, 1, 0.3, 1)});
+        const out = interpolate(frame, [total * a1 - 4, total * a1], [1, 0], {extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp'});
+        if (p <= 0 || out <= 0) return null;
+        const [x, y] = project([rx, ry, 0], yy, size, pts[k]);
+        const dir = k === 0 ? -1 : 1;                   // 0 — вверх, 1 — вниз
+        const y2 = y + dir * 300 * p;
+        const tx = Math.min(k === 0 ? 900 : 760, Math.max(160, x));
+        return (
+          <g key={k} opacity={out}>
+            <circle cx={x} cy={y} r={8} fill={color} />
+            <line x1={x} y1={y} x2={x} y2={y2} stroke={color} strokeWidth={3} />
+            <text x={tx} y={dir < 0 ? y2 - 24 : y2 + 56} fill={color} fontFamily={FONT} fontSize={48} fontWeight={500}
+              textAnchor="middle" opacity={p}>{label}</text>
+          </g>
+        );
+      })}
+    </svg>
   );
 };
 
@@ -285,25 +365,32 @@ const Callout: React.FC<{frame: number; total: number; color: string; size: numb
 
 export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?: View; tune?: MaterialTune;
   src2?: string; tune2?: MaterialTune; bg?: string; bgImage?: string; light?: Light3D; grain?: number; fade?: number;
-  ink?: string; size?: number; bgImage2?: string; poseA?: Pose2D; poseB?: Pose2D}> = (
+  ink?: string; size?: number; bgImage2?: string; poseA?: Pose2D; poseB?: Pose2D; labels?: string[]}> = (
   {src, scene, total, view, tune, src2, tune2, bg, bgImage, light, grain = 0, fade = 0, ink, size, bgImage2,
-    poseA, poseB}) => {
+    poseA, poseB, labels}) => {
   const {width, height} = useVideoConfig();
   const frame = useCurrentFrame();
   const obj = useModel(src);
   const obj2 = useModel(src2 ?? src);
   const L = light ?? {x: -1, y: 1, warm: false};
   const key = L.warm ? '#fff1de' : '#ffffff';
-  const trans = scene === 'spin' || scene === 'flip';
-  const segment = scene === 'two_colours' || scene === 'profile' || trans;
-  const back = scene === 'fly' ? 'transparent' : (bg ?? palette.paper);
+  const trans = scene === 'spin' || scene === 'flip' || scene === 'push' || scene === 'drop';
+  const segment = scene === 'two_colours' || scene === 'profile' || scene === 'hero_spin' || scene === 'float' || trans;
+  // пролёт и «влёт в фактуру» — поверх живого кадра A (прозрачно): 3D-чехол стартует ровно на чехле A
+  const clear = scene === 'fly' || scene === 'push';
+  const back = clear ? 'transparent' : (bg ?? palette.paper);
   // 3 кадра кросс-фейда реальный → 3D и 3D → реальный (раздел 2, механика п. 4)
-  const opacity = fade > 0 ? Math.min(interpolate(frame, [0, fade], [0, 1], {extrapolateRight: 'clamp'}),
+  let opacity = fade > 0 ? Math.min(interpolate(frame, [0, fade], [0, 1], {extrapolateRight: 'clamp'}),
     interpolate(frame, [total - fade, total], [1, 0], {extrapolateLeft: 'clamp'})) : 1;
+  if (scene === 'push') {
+    // кожа закрыла кадр → растворяется, под ней план B выходит из наезда (переход zoom у клипа B)
+    opacity = Math.min(interpolate(frame, [0, 2], [0, 1], {extrapolateRight: 'clamp'}),
+      interpolate(frame, [total * 0.6, total * 0.9], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}));
+  }
   const floor = segment ? (scene === 'profile' ? -0.5 : -0.46) : -0.5;
   return (
     <div style={{position: 'absolute', inset: 0, background: back, opacity}}>
-      {segment && bgImage ? (
+      {segment && bgImage && !clear ? (
         // фон — тот же мир: последний кадр соседнего реального плана, размытый (раздел 2, п. 6)
         <Img src={staticFile(bgImage)} style={{position: 'absolute', inset: 0, width: '100%', height: '100%',
           objectFit: 'cover'}} />
@@ -314,7 +401,7 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
           objectFit: 'cover', opacity: interpolate(frame, [total * 0.3, total * 0.7], [0, 1],
             {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})}} />
       ) : null}
-      {segment ? <div style={{position: 'absolute', inset: 0,
+      {segment && !clear ? <div style={{position: 'absolute', inset: 0,
         background: 'radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.16) 100%)'}} /> : null}
       <div style={{position: 'absolute', inset: 0, filter: segment ? 'blur(0.5px)' : undefined}}>
         <ThreeCanvas width={width} height={height} shadows camera={{fov: 30, position: [0, 0, 4]}}
@@ -323,7 +410,7 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
           <directionalLight position={[2.8 * L.x, 3 * Math.max(0.4, L.y), 3]} intensity={2.2} color={key} castShadow
             shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
           <directionalLight position={[-2.6 * L.x, 1, 2]} intensity={0.6} />
-          {trans ? (
+          {trans && !clear ? (
             // мягкая тень на плоскости фона за чехлом (руки в кадре держат чехол в воздухе — пола нет)
             <mesh position={[0, 0, -0.45]} receiveShadow>
               <planeGeometry args={[10, 10]} />
@@ -336,8 +423,8 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
               <shadowMaterial opacity={0.2} />
             </mesh>
           ) : null}
-          {obj && trans && poseA && poseB ? (
-            <TransitionModel obj={obj} kind={scene as 'spin' | 'flip'} A={poseA} B={poseB} frame={frame} total={total}
+          {obj && trans && poseA ? (
+            <TransitionModel obj={obj} kind={scene as TKind} A={poseA} B={poseB ?? poseA} frame={frame} total={total}
               tune={tune} fade={fade} />
           ) : null}
           {obj && !trans ? <Model obj={obj} scene={scene} total={total} frame={frame} view={view} tune={tune} slot={0}
@@ -347,8 +434,10 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
           ) : null}
         </ThreeCanvas>
       </div>
-      {segment ? <Grain amount={grain} seed={frame % 97} /> : null}
+      {segment && !clear ? <Grain amount={grain} seed={frame % 97} /> : null}
       {scene === 'profile' ? <Callout frame={frame} total={total} color={ink ?? palette.ink} size={size ?? 0.85} /> : null}
+      {scene === 'float' ? <FloatCallouts frame={frame} total={total} color={ink ?? palette.ink} size={size ?? 0.55}
+        labels={labels ?? ['Eco-leather', 'Hidden magnetic closure']} /> : null}
     </div>
   );
 };

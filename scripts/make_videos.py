@@ -143,6 +143,9 @@ def text_timeline(props: dict) -> list[str]:
     end = props.get("endFrame")
     if end:
         covered |= set(range(end["from"], end["from"] + end["durationInFrames"]))
+    for l in props.get("threeD") or []:
+        if l.get("labels"):                               # подписи выносок на 3D-сцене — тоже текст
+            covered |= set(range(l["from"], l["from"] + l["durationInFrames"]))
     errs, run, worst = [], 0, 0
     for f in range(props["durationInFrames"]):
         run = 0 if f in covered else run + 1
@@ -314,6 +317,8 @@ def main(argv=None) -> int:
         # fix-01 §1: ролики дня различаются — шаблон, который уже был сегодня, в конец очереди
         used_t = {r_["plan"].template for r_ in results if r_["plan"].purpose == purpose}
         order.sort(key=lambda t_: t_ in used_t)
+        if "t_push_through" in ctx.force3d:              # «влёт в фактуру» есть только там, где мир меняется
+            order.sort(key=lambda t_: not (worlds.TEMPLATES.get(t_, {}).get("change")))
         for tmpl in order:
             if tmpl in worlds.TEMPLATES:
                 built = worlds.build(ctx, tmpl, purpose, bpm_cycle[vi % len(bpm_cycle)])
@@ -339,42 +344,53 @@ def main(argv=None) -> int:
         targets = {}
         layers = p.props.get("threeD") or []
         for l in list(layers):
-            if l["type"] not in ("spin", "flip"):
+            if l["type"] not in ("spin", "flip", "push", "drop"):
                 continue
             ca, cb = p.props["clips"][l["clipA"]], p.props["clips"][l["clipB"]]
             fa = l["from"] - ca["from"]
             land = l["from"] + l["durationInFrames"] - 1
             fb = land - cb["from"]
+            need = l.get("poses", "AB")
             why = None
             try:
-                A = pose3d.case_pose(REMOTION / "public" / ca["src"], fa, l["color"], push_scale(ca, fa))
-                B = pose3d.case_pose(REMOTION / "public" / cb["src"], fb, l["color"], push_scale(cb, fb))
-                why = (A.get("why") and f"A: {A['why']}") or (B.get("why") and f"B: {B['why']}")
+                A = pose3d.case_pose(REMOTION / "public" / ca["src"], fa, l["color"], push_scale(ca, fa)) \
+                    if "A" in need else None
+                B = pose3d.case_pose(REMOTION / "public" / cb["src"], fb, l["color"], push_scale(cb, fb)) \
+                    if "B" in need else None
+                why = (A and A.get("why") and f"A: {A['why']}") or (B and B.get("why") and f"B: {B['why']}") or None
                 if not why:
                     ang = None
                     if vision_client is not None:
-                        ang = pose3d.ask_angles(vision_client, vision_usage, A["frame"], B["frame"], cfg["claude"]["model"])
+                        fa_img, fb_img = (A or B)["frame"], (B or A)["frame"]
+                        ang = pose3d.ask_angles(vision_client, vision_usage, fa_img, fb_img, cfg["claude"]["model"])
                         if not ang["confident"]:
                             why = "Claude не уверен в наклоне чехла"
                     if not why:
-                        l["poseA"] = pose3d.pose_for_3d(A, ang["a"] if ang else None)
-                        l["poseB"] = pose3d.pose_for_3d(B, ang["b"] if ang else None)
+                        if A:
+                            l["poseA"] = pose3d.pose_for_3d(A, ang["a"] if ang else None)
+                        if B:
+                            l["poseB"] = pose3d.pose_for_3d(B, ang["b"] if ang else None)
+                        l.setdefault("poseA", l.get("poseB"))
+                        l.setdefault("poseB", l.get("poseA"))
                         n = clip_no[0]
                         clip_no[0] += 1
-                        media.blurred_still(REMOTION / "public" / ca["src"], REMOTION / "public" / f"clips/tA_{n}.jpg", fa)
-                        media.blurred_still(REMOTION / "public" / cb["src"], REMOTION / "public" / f"clips/tB_{n}.jpg", fb)
-                        l["bgImage"], l["bgImage2"] = f"clips/tA_{n}.jpg", f"clips/tB_{n}.jpg"
-                        sl = media.scene_light(REMOTION / "public" / ca["src"])
+                        if l["type"] != "push":                  # «влёт в фактуру» идёт поверх живого кадра A
+                            src_a, ia = (ca, fa) if A else (cb, fb)
+                            media.blurred_still(REMOTION / "public" / src_a["src"], REMOTION / "public" / f"clips/tA_{n}.jpg", ia)
+                            media.blurred_still(REMOTION / "public" / cb["src"], REMOTION / "public" / f"clips/tB_{n}.jpg", fb)
+                            l["bgImage"], l["bgImage2"] = f"clips/tA_{n}.jpg", f"clips/tB_{n}.jpg"
+                        sl = media.scene_light(REMOTION / "public" / (ca if A else cb)["src"])
                         l["light"] = sl.get("light", {"x": -1, "y": 1, "warm": False})
                         l["grain"] = sl.get("grain", 0.05)
-                        targets[id(l)] = (B, l["color"], land - FADE_T)
-                        print(f"  3D-переход {l['scene']}: A {l['poseA']} → B {l['poseB']}", flush=True)
+                        if B:
+                            targets[id(l)] = (B, l["color"], land - FADE_T)
+                        print(f"  3D-переход {l['scene']}: A {l.get('poseA')} → B {l.get('poseB')}", flush=True)
             except Exception as e:                       # noqa: BLE001 — без перехода ролик всё равно собираем
                 why = f"ошибка: {e}"
             if why:
                 print(f"  3D-переход {l['scene']} убран: {why} — обычная склейка", flush=True)
                 layers.remove(l)
-                cb["transitionIn"] = {"type": "punch", "frames": 4}
+                cb["transitionIn"] = {"type": "zoom", "frames": 6} if l["type"] == "push" else {"type": "punch", "frames": 4}
                 if getattr(p, "three", None):
                     p.three["transition"] = None
                     p.three.setdefault("dropped", []).append(f"{l['scene']}: {why}")
@@ -505,9 +521,9 @@ def main(argv=None) -> int:
                 f0, f1 = l["from"], l["from"] + l["durationInFrames"]
                 if l["type"] == "fly":
                     idxs += [f0 + 3, f0 + 7, f0 + 10]
-                elif l["type"] in ("spin", "flip"):
+                elif l["type"] in ("spin", "flip", "push", "drop"):
                     idxs += list(range(f0 - 2, f1 + 3))         # переход — каждый кадр (раскадровка по одному)
-                elif l["type"] in ("two_colours", "profile"):
+                elif l["type"] in ("two_colours", "profile", "hero_spin", "float"):
                     # раскадровка 3D-плана: до, вход (кросс-фейд), середина, стоп, выход, после
                     idxs += [f0 - 2, f0 + 1, f0 + 4, (f0 + f1) // 2, f1 - 6, f1 - 2, f1 + 2]
                 else:
@@ -526,11 +542,19 @@ def main(argv=None) -> int:
         if vision_client is not None:
             try:
                 segs = (getattr(p, "three", {}) or {}).get("segment") or []
-                intent = ("A 3D model of the same case (rendered, not filmed) is used intentionally: a quick fly-through "
-                          "transition and/or a slow 3D turn on paper in the price card. " if getattr(p, "uses3d", False) else "") + \
+                tr = (getattr(p, "three", {}) or {}).get("transition")
+                intent = ("A 3D model of the same case (rendered, not filmed) is used intentionally: " + (
+                          {"fly": "a quick fly-through transition", "t_spin_match": "a 3D spin transition that lands on the real case",
+                           "t_flip_profile": "a 3D flip-to-edge transition that lands on the real case",
+                           "t_push_through": "the camera pushes into the leather texture to change location",
+                           "t_drop_in": "the case drops in and lands on the real case"}.get(tr, "") if tr else "")
+                          + (" and a slow 3D turn on paper in the price card" if p.props.get("endFrame") else "") + ". "
+                          if getattr(p, "uses3d", False) else "") + \
                     ("Short 3D shots inside the video are intentional: " + ", ".join(
                         {"s_two_colours": "both colours side by side (3D, text 'Two colours.')",
-                         "s_profile": "the case turning to its edge with a thin callout line (3D, text 'Ultra-slim.')"}[x]
+                         "s_profile": "the case turning to its edge with a thin callout line (3D, text 'Ultra-slim.')",
+                         "s_hero_spin": "the case slowly turning upright (3D)",
+                         "s_float_callouts": "the case floating with two labelled callout lines (3D)"}.get(x, x)
                         for x in segs) + ". They sit on a blurred frame of the same world, so they count as the same "
                         "location. " if segs else "") + \
                     {"p_gloves_pov": "one world: white gloves on grey; one colour; open → close → edge → on palm → loop",
