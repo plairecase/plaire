@@ -23,11 +23,12 @@ export const eyebrowStyle = (c: TextColor): React.CSSProperties => ({
 const HookScreen: React.FC<{s: TextScreen; color: TextColor}> = ({s, color}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
-  const out = disappear(frame, s.durationInFrames, motion.text_out_ms, fps);
+  // луп: текст держится до последнего кадра (последний кадр = кадр 0 с хуком)
+  const out = s.holdEnd ? 1 : disappear(frame, s.durationInFrames, motion.text_out_ms, fps);
   const words = s.text.split(' ');
   const eyeIn = s.animateIn ? appear(frame, 0, motion.text_in_ms, fps) : 1;
   // хук виден целиком с кадра 0 (обложка), но живой: мягко «оседает» 103 % → 100 %
-  const settle = s.animateIn ? 1 : 1.03 - 0.03 * appear(frame, 0, 600, fps);
+  const settle = s.animateIn || s.holdEnd ? 1 : 1.02 - 0.02 * appear(frame, 0, 600, fps);   // fix-01: 1.02 → 1.00
   const wordsStart = s.animateIn && s.eyebrow ? msToFrames(200, fps) : 0;
   return (
     <div style={{position: 'absolute', left: TEXT_LEFT, top: s.top ?? 300, width: TEXT_RIGHT - TEXT_LEFT, opacity: out,
@@ -82,11 +83,29 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor}> = ({s, color}) => 
   );
 };
 
+/** Выноска к слоту на открытом чехле (fix-01 §4): тонкая линия 300 px и точка, появляется после обложки. */
+const Callout: React.FC<{x: number; y: number; color: TextColor}> = ({x, y, color}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const p = appear(frame, msToFrames(350, fps), 500, fps);
+  if (p <= 0) return null;
+  const c = colorOf(color);
+  const len = 300 * p, dx = -Math.SQRT1_2, dy = -Math.SQRT1_2;
+  return (
+    <svg style={{position: 'absolute', inset: 0, width: '100%', height: '100%', filter: shadowOf(color) !== 'none'
+      ? 'drop-shadow(0 1px 3px rgba(0,0,0,0.45))' : undefined}}>
+      <circle cx={x} cy={y} r={8 * Math.min(1, p * 2)} fill={c} />
+      <line x1={x} y1={y} x2={x + dx * len} y2={y + dy * len} stroke={c} strokeWidth={3} />
+    </svg>
+  );
+};
+
 export const Hook: React.FC<{screens: TextScreen[]; color: TextColor}> = ({screens, color}) => (
   <>
     {screens.map((s, i) => (
       <Sequence key={i} from={s.from} durationInFrames={s.durationInFrames} layout="none">
         <HookScreen s={s} color={s.color ?? color} />
+        {s.callout ? <Callout x={s.callout.x} y={s.callout.y} color={s.color ?? color} /> : null}
       </Sequence>
     ))}
   </>

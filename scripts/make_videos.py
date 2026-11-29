@@ -101,6 +101,64 @@ def probe_ok(path: Path, tmpl: str) -> list[str]:
     return errs
 
 
+def audio_ok(path: Path) -> list[str]:
+    """fix-01 §8/§9: звук в первые 0.3 с, AAC ≥ 256 кбит/с, 48 кГц."""
+    errs = []
+    res = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries",
+                          "stream=codec_name,bit_rate,sample_rate", "-of", "json", str(path)],
+                         capture_output=True, text=True)
+    a = (json.loads(res.stdout or "{}").get("streams") or [{}])[0]
+    if a.get("codec_name") != "aac":
+        errs.append("аудио не AAC")
+    if int(a.get("bit_rate") or 0) < 256000:
+        errs.append(f"аудио {int(a.get('bit_rate') or 0) // 1000} кбит/с < 256")
+    if int(a.get("sample_rate") or 0) != 48000:
+        errs.append("аудио не 48 кГц")
+    st = subprocess.run(["ffmpeg", "-v", "info", "-t", "0.3", "-i", str(path), "-vn", "-af", "volumedetect",
+                         "-f", "null", "-"], capture_output=True, text=True).stderr
+    import re as _re
+    m = _re.search(r"max_volume:\s*(-?[\d.]+|-inf)", st)
+    if not m or m.group(1) == "-inf" or float(m.group(1)) < -40:
+        errs.append("тишина в первые 0.3 с")
+    return errs
+
+
+def ssim_frames(a, b) -> float:
+    import cv2
+    a, b = (cv2.cvtColor(cv2.resize(f, (270, 480)), cv2.COLOR_BGR2GRAY).astype(float) for f in (a, b))
+    c1, c2 = 6.5, 58.5
+    ma, mb, va, vb = a.mean(), b.mean(), a.var(), b.var()
+    cov = ((a - ma) * (b - mb)).mean()
+    return round(((2 * ma * mb + c1) * (2 * cov + c2)) / ((ma ** 2 + mb ** 2 + c1) * (va + vb + c2)), 3)
+
+
+def text_timeline(props: dict) -> list[str]:
+    """fix-01 §9: нет интервалов > 1.5 с без текста; нет «хвостов» (текст пропал раньше конца плана)."""
+    fps = props["fps"]
+    if props["template"] == "p_macro":
+        return []
+    covered = set()
+    for sc in props["screens"]:
+        covered |= set(range(sc["from"], sc["from"] + sc["durationInFrames"]))
+    end = props.get("endFrame")
+    if end:
+        covered |= set(range(end["from"], end["from"] + end["durationInFrames"]))
+    errs, run, worst = [], 0, 0
+    for f in range(props["durationInFrames"]):
+        run = 0 if f in covered else run + 1
+        worst = max(worst, run)
+    if worst > 1.5 * fps:
+        errs.append(f"{worst / fps:.1f} с без текста (больше 1.5 с)")
+    bounds = {c["from"] for c in props["clips"]} | {c["from"] + c["durationInFrames"] for c in props["clips"]}
+    for l in props.get("threeD") or []:
+        bounds |= {l["from"], l["from"] + l["durationInFrames"]}
+    for sc in props["screens"]:
+        e = sc["from"] + sc["durationInFrames"]
+        if e < props["durationInFrames"] - 1 and min(abs(e - b) for b in bounds) > 3 and e not in covered:
+            errs.append(f"«{sc['text']}» исчезает раньше конца плана")
+    return errs
+
+
 def _frames(video: Path, idxs: list[int]):
     import cv2
 
@@ -253,6 +311,9 @@ def main(argv=None) -> int:
         ctx.beats = track.beats if track else None
         order = list(cfg["templates"][style])
         rng.shuffle(order)                               # разные шаблоны день ото дня
+        # fix-01 §1: ролики дня различаются — шаблон, который уже был сегодня, в конец очереди
+        used_t = {r_["plan"].template for r_ in results if r_["plan"].purpose == purpose}
+        order.sort(key=lambda t_: t_ in used_t)
         for tmpl in order:
             if tmpl in worlds.TEMPLATES:
                 built = worlds.build(ctx, tmpl, purpose, bpm_cycle[vi % len(bpm_cycle)])
@@ -336,7 +397,7 @@ def main(argv=None) -> int:
             else:
                 media.cut(local_src[sg.name], sg.src_start, sg.src_dur, REMOTION / "public" / rel,
                           cfg["render"]["fps"], cfg["render"]["crf"], sg.hdr, sg.bbox, cfg["render"]["hdr_tonemap"],
-                          stabilize=sg.stabilize, reverse=sg.reverse)
+                          stabilize=sg.stabilize, reverse=sg.reverse, zoom=sg.zoom)
             clip["src"] = rel
             sg.out = rel
         # 3D-планы: фон, свет и зерно — по реальному плану перед ними (инструкция 3D, раздел 4)
@@ -389,6 +450,36 @@ def main(argv=None) -> int:
         final = mix.mux(silent, d / "_audio.wav", d / "video.mp4")
         errs = probe_ok(final, "promote" if p.purpose == "promote" else p.template)
         errs += tail_black(final)
+        errs += audio_ok(final)
+        errs += text_timeline(p.props)
+        sc0 = p.props["screens"][0] if p.props["screens"] else None
+        if not sc0 or sc0["from"] != 0 or sc0.get("animateIn"):
+            errs.append("хук не виден целиком на кадре 0")
+        endf = p.props.get("endFrame")
+        if endf and endf["durationInFrames"] > 0.2 * p.props["durationInFrames"] + 1:
+            errs.append(f"финал {endf['durationInFrames'] / p.props['durationInFrames'] * 100:.0f} % > 20 %")
+        # обложка = кадр 0 (fix-01 §2)
+        import cv2 as _cv2
+        fr0, _ = _frames(final, [0])
+        cover = d / "cover.jpg"
+        if fr0:
+            _cv2.imwrite(str(cover), fr0[0], [_cv2.IMWRITE_JPEG_QUALITY, 92])
+        # ролики дня различаются (fix-01 §1): ≤ 1 общего отрезка, разные первые планы и шаблоны, SSIM середины < 0.8
+        mid, _ = _frames(final, [p.props["durationInFrames"] // 2])
+        for prev in results:
+            q = prev["plan"]
+            shared = sum(1 for a in p.segments for b in q.segments if a.name == b.name and not a.reverse
+                         and not b.reverse and a.src_start < b.src_start + b.src_dur and b.src_start < a.src_start + a.src_dur)
+            if shared > 1:
+                errs.append(f"с роликом {prev['folder']} общих отрезков {shared} > 1")
+            if q.first_shot == p.first_shot:
+                errs.append(f"тот же первый план, что в {prev['folder']}")
+            if q.purpose == p.purpose and q.template == p.template and len(cfg["templates"]["premium"]) > 1:
+                errs.append(f"тот же шаблон, что в {prev['folder']}")
+            if mid and prev.get("mid") is not None:
+                ss = ssim_frames(mid[0], prev["mid"])
+                if ss >= 0.8:
+                    errs.append(f"середина похожа на {prev['folder']} (SSIM {ss:.2f} ≥ 0.8)")
         for lid, (target, color, idx) in landing_targets.items():
             res = pose3d.landing(final, idx, color, target)
             p.checks.setdefault("3d_landing", []).append(res)
@@ -446,6 +537,12 @@ def main(argv=None) -> int:
                           "p_studio_to_life": "studio paper, then ONE planned change to street with bare hands "
                                               "(text 'Made to carry.'), then back to the first frame (loop)"}.get(p.template, "")
                 vq = vision_check.check(sheet, p.purpose, vision_client, vision_usage, intent)
+                if cover.exists():
+                    cv = vision_check.check_cover(cover, p.props["screens"][0]["text"], vision_client, vision_usage)
+                    vq["cover"] = cv
+                    if not cv["hook_fully_visible"]:
+                        vq["pass"] = False
+                        vq["failed"] = vq.get("failed", []) + ["cover_hook_not_visible"]
                 if not vq["pass"]:
                     errs.append("визуально: " + ", ".join(vq["failed"]))
             except Exception as e:                       # noqa: BLE001 — нет ответа → не блокируем
@@ -457,7 +554,8 @@ def main(argv=None) -> int:
             {"props": p.props, "shots": getattr(p, "shots", []), "checks": p.checks, "visual": vq,
              "errors": errs}, ensure_ascii=False, indent=1, default=str))
         print(f"{name}: {p.duration_s:.1f} с, хук {p.hook_id}, ошибок {len(errs)}", flush=True)
-        return {"folder": name, "plan": p, "audio": audio, "errors": errs, "visual": vq}
+        return {"folder": name, "plan": p, "audio": audio, "errors": errs, "visual": vq,
+                "mid": mid[0] if mid else None, "cover": cover if cover.exists() else None}
 
     # визуальная проверка (Claude): нужен ключ; без него — только технические проверки
     vision_client = vision_usage = None
@@ -578,7 +676,10 @@ def main(argv=None) -> int:
             # решение владельца 28.11.2026: не прошедший проверку ролик всё равно кладём — с пометкой
             remote = r["folder"] + ("_CHECK" if r["errors"] else "")
             print(f"  на Диск {remote}", flush=True)
-            drive.upload(out_root / r["folder"] / "video.mp4", f"{dcfg['done']}/{folder}/{remote}/video.mp4")
+            # fix-01 §8: имя по схеме — версия с музыкой; clean-версию не делаем (решение владельца 27.11)
+            drive.upload(out_root / r["folder"] / "video.mp4", f"{dcfg['done']}/{folder}/{remote}/video_music.mp4")
+            if (out_root / r["folder"] / "cover.jpg").exists():
+                drive.upload(out_root / r["folder"] / "cover.jpg", f"{dcfg['done']}/{folder}/{remote}/cover.jpg")
             if r["errors"]:
                 note = out_root / r["folder"] / "qc.txt"
                 vis_issues = (r.get("visual") or {}).get("issues", [])
@@ -593,6 +694,26 @@ def main(argv=None) -> int:
     # --- отчёт
     hooks = {t["id"]: t for t in texts}
     L = [f"# Шаг 4. Тестовые ролики ({folder})", "", f"seed: `{seed}` (повторить тот же монтаж: run с этим seed)", ""]
+    # fix-01 §1: цифры по индексу и что доснять
+    from collections import Counter
+    sett = Counter(sh["shot"]["vision"].get("setting") for sh in shots)
+    wrld = Counter(sh["shot"]["vision"].get("world") for sh in shots)
+    L += ["## Индекс", f"- годных планов: {len(shots)}",
+          "- по сценам: " + ", ".join(f"{k} {sett.get(k, 0)}" for k in ("street", "hands", "pocket_bag", "wallet_before",
+                                                                       "studio", "indoor_lifestyle", "other")),
+          "- по мирам: " + ", ".join(f"{k} {n}" for k, n in wrld.most_common()),
+          f"- открытый чехол, видно 2 шт.: {sum(1 for sh in shots if sh['shot']['vision'].get('two_visible'))}",
+          f"- оба цвета в кадре: {sum(1 for sh in shots if sh['shot']['vision'].get('both_colors_in_frame'))}", ""]
+    if not sett.get("pocket_bag") or not sett.get("wallet_before") or not sett.get("street"):
+        L += ["## Что доснять (fix-01)",
+              "1. Рука достаёт чехол из кармана джинсов / куртки — 3–5 с, 2–3 дубля.",
+              "2. Чехол кладут в сумку / клатч — 3–5 с.",
+              "3. Улица вечером: чехол в руке, город на фоне (боке) — 3–5 с.",
+              "4. Презерватив в обычном кошельке, мятая упаковка крупно — 3–5 с.",
+              "5. Открытие магнита рукой крупно, со звуком щелчка (60 fps) — 2–3 с.",
+              "6. Чехол сбоку на уровне стола (показать толщину) — 3 с.",
+              "7. Открытый чехол, внутри видны оба презерватива, чехол целиком в кадре (fix-03).",
+              "Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.", ""]
     for r in results:
         p = r["plan"]
         a = r["audio"]

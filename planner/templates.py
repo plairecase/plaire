@@ -25,6 +25,7 @@ class Segment:
     bbox: list
     stabilize: bool = False           # ручная/дрожащая съёмка → стабилизация при нарезке
     reverse: bool = False             # проиграть задом наперёд (луп: последний кадр = первый)
+    zoom: tuple = (1.0, 0.0, 0.0)     # кадрирование fix-01 §7: (увеличение, x0, y0 окна в долях кадра 9:16)
     out: str = ""                     # clips/cN.mp4 — заполняет media.prepare
 
 
@@ -102,7 +103,7 @@ def seg(s: dict, start: float, dur: float) -> Segment:
     stab = v["setting"] in LIFESTYLE or (m.get("shake") or 0) > SHAKY
     return Segment(file_id=s["file"]["id"], name=s["file"]["name"], shot_id=s["shot"]["id"],
                    src_start=round(start, 3), src_dur=round(dur, 3), hdr=s["file"]["probe"]["hdr"],
-                   bbox=v["case_bbox"], stabilize=stab)
+                   bbox=v["case_bbox"], stabilize=stab, zoom=framing(s))
 
 
 def beat_grid(ctx: Ctx) -> list[float]:
@@ -125,14 +126,73 @@ def usable_len(s: dict, margin: float = 0.15) -> float:
 MEASURE = None          # функция (shot) → (верх, низ) по реальным кадрам; задаёт make_videos
 
 
-def bbox(s: dict) -> tuple[float, float]:
-    """Верх и низ предмета в кадре (0…1): замер по кадрам плана, иначе рамка от разметки."""
+def raw_bbox(s: dict) -> tuple[float, float]:
+    """Верх и низ предмета в исходном кадре (0…1): замер по кадрам плана, иначе рамка от разметки."""
     if MEASURE is not None:
         m = MEASURE(s)
         if m:
             return m
     x, y, w, h = s["shot"]["vision"]["case_bbox"]
     return y, y + h
+
+
+# fix-01 §7: премиум — чехол 55–65 % ширины кадра, центр на 0.45–0.50 высоты; макро — до 85 %;
+# увеличение не больше 1.5× (иначе мыло). Цвет и свет не трогаем — только кадр.
+FRAME_TARGET, FRAME_MACRO, ZOOM_MAX = 0.60, 0.85, 1.5
+
+
+def framing(s: dict) -> tuple[float, float, float]:
+    """(увеличение, x0, y0) окна внутри кадра 9:16 после заполнения; (1, 0, 0) — без кадрирования."""
+    v = s["shot"]["vision"]
+    pr = s["file"].get("probe", {})
+    try:
+        bx, by, bw, bh = [float(x) for x in v["case_bbox"]]
+    except (KeyError, TypeError, ValueError):
+        return (1.0, 0.0, 0.0)
+    top, bot = raw_bbox(s)
+    if bw <= 0 or bot <= top:
+        return (1.0, 0.0, 0.0)
+    ar = (pr.get("width") or 1080) / (pr.get("height") or 1920)
+    cx = bx + bw / 2
+    if ar > 9 / 16 + 1e-3:                       # горизонтальный исходник: заполнение режет бока
+        k = ar * 16 / 9
+        off = max(0.0, min(1 - 1 / k, cx - 0.5 / k))
+        wf, xc = bw * k, (cx - off) * k
+    else:
+        wf, xc = bw, cx
+    target = FRAME_MACRO if v.get("action") == "detail_macro" else FRAME_TARGET
+    z = min(ZOOM_MAX, max(1.0, target / max(wf, 1e-3)))
+    if z < 1.03:
+        return (1.0, 0.0, 0.0)
+    yc = (top + bot) / 2
+    x0 = min(max(xc - 0.5 / z, 0.0), 1 - 1 / z)
+    y0 = min(max(yc - 0.475 / z, 0.0), 1 - 1 / z)
+    return (round(z, 3), round(x0, 4), round(y0, 4))
+
+
+def case_center(s: dict) -> tuple[float, float]:
+    """Центр чехла в кадре ролика (0…1) — с учётом заполнения 9:16 и кадрирования."""
+    v = s["shot"]["vision"]
+    pr = s["file"].get("probe", {})
+    bx, by, bw, bh = [float(x) for x in v["case_bbox"]]
+    ar = (pr.get("width") or 1080) / (pr.get("height") or 1920)
+    cx = bx + bw / 2
+    if ar > 9 / 16 + 1e-3:
+        k = ar * 16 / 9
+        off = max(0.0, min(1 - 1 / k, cx - 0.5 / k))
+        cx = (cx - off) * k
+    z, x0, _ = framing(s)
+    top, bot = bbox(s)
+    return min(1.0, max(0.0, (cx - x0) * z if z > 1 else cx)), (top + bot) / 2
+
+
+def bbox(s: dict) -> tuple[float, float]:
+    """Верх и низ предмета в кадре ролика (0…1) — с учётом кадрирования framing()."""
+    top, bot = raw_bbox(s)
+    z, _, y0 = framing(s)
+    if z == 1.0:
+        return top, bot
+    return max(0.0, (top - y0) * z), min(1.0, (bot - y0) * z)
 
 
 # хук премиума занимает y 300…~560 (2 строки) из 1920 → чехол должен начинаться ниже

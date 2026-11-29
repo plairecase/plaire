@@ -52,8 +52,18 @@ def crop_filter(bbox: list) -> str:
             f"crop={W}:{H}:x='max(0,min(iw-{W},iw*{cx:.3f}-{W}/2))':y='(ih-{H})/2'")
 
 
+def zoom_filter(zoom) -> str:
+    """Кадрирование по чехлу (fix-01 §7): окно 1/z кадра → обратно в 1080×1920."""
+    z, x0, y0 = zoom or (1.0, 0.0, 0.0)
+    if z <= 1.0:
+        return ""
+    return (f",crop=trunc(iw/{z}/2)*2:trunc(ih/{z}/2)*2:trunc(iw*{x0}):trunc(ih*{y0}),"
+            f"scale={W}:{H}:flags=lanczos")
+
+
 def cut(src: Path, start: float, dur: float, out: Path, fps: int, crf: int, hdr: bool,
-        bbox: list, tonemap: str = "mobius", stabilize: bool = False, reverse: bool = False) -> Path:
+        bbox: list, tonemap: str = "mobius", stabilize: bool = False, reverse: bool = False,
+        zoom=None) -> Path:
     """Отрезок → клип 1080×1920. stabilize: двухпроходная стабилизация vidstab (дрожащая ручная съёмка)."""
     out.parent.mkdir(parents=True, exist_ok=True)
     tms = [TONEMAP[tonemap] + ","] if hdr else [""]
@@ -61,7 +71,7 @@ def cut(src: Path, start: float, dur: float, out: Path, fps: int, crf: int, hdr:
         tms.append("")                                   # запасной путь без zscale
     err = ""
     for tm in tms:
-        base = f"{tm}{band_crop(src, start + dur / 2)}{crop_filter(bbox)},fps={fps}"
+        base = f"{tm}{band_crop(src, start + dur / 2)}{crop_filter(bbox)}{zoom_filter(zoom)},fps={fps}"
         stab = ""
         if stabilize:
             trf = out.with_suffix(".trf")

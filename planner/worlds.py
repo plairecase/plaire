@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 
-from planner.templates import (Ctx, Plan, Segment, bbox, brand, check_item, frames, seg, text_color,
+from planner.templates import (Ctx, Plan, Segment, bbox, brand, case_center, check_item, frames, seg, text_color,
                                usable_len)
 
 COMPAT = {"open": {"open", "closing"}, "closed": {"closed", "opening"},
@@ -273,6 +273,38 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     hook = pick_hook(ctx, chosen[0][0], purpose, template)
     ban_words = tuple(w for sc_, w in (("s_profile", "slim"), ("s_two_colours", "colour"))
                       if any(x[0].get("three") == sc_ for x in chosen))
+    # тексты заранее (текст = план): нужно знать, какие планы останутся без текста
+    pre_txt = []
+    for i, (s, role, nb) in enumerate(chosen):
+        if i == 0:
+            eb = hook.get("eyebrow")
+            if "first_frame_explains_product" in ctx.qc_fail and not eb:
+                eb = "The condom case"                   # прошлая попытка: по первому кадру не понятно, что это
+            pre_txt.append({"text": hook["screens"][0], "eyebrow": eb, "id": hook["id"]})
+            continue
+        if s.get("three"):
+            pre_txt.append(None)                          # 3D-план: свой текст ниже
+            continue
+        if role == "second_color":
+            want_id = "p_sec_cognac" if v(s)["color"] == "cognac" else "p_sec_black"     # текст = цвет в кадре
+            tt = next((x for x in ctx.texts if x["id"] == want_id), None)
+        else:
+            tt = pick_text(ctx, role, used_texts, s, ban_words)
+        if tt:
+            used_texts.add(tt["id"])
+        pre_txt.append({"text": tt["screens"][0], "id": tt["id"], "action": tt.get("action")} if tt else None)
+    # fix-01 §4/§5: план без текста — не дольше 1.5 с; статичный первый план — не дольше 1.2 с
+    cap_nb = max(2, int(1.5 / ib + 1e-6))
+    for i, (s, role, nb) in enumerate(chosen):
+        if i > 0 and not s.get("three") and pre_txt[i] is None and nb > cap_nb:
+            chosen[i] = (s, role, cap_nb)
+    if v(chosen[0][0]).get("action") == "static" and chosen[0][2] * ib > 1.2 + 1e-6:
+        chosen[0] = (chosen[0][0], chosen[0][1], max(2, int(1.2 / ib + 1e-6)))
+        static_first = True
+    else:
+        static_first = False
+    if purpose == "organic":
+        loop_b = B - sum(nb for _, _, nb in chosen)        # освободившиеся доли — в луп
     t = 0.0
     seg3d_layers, clip_roles, after3d = [], [], []
     pal = brand()["palette"]
@@ -328,6 +360,8 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
                 "pushIn": [1.0, 1.05]}
         if i == 0:
             clip["transitionIn"] = {"type": "impact", "frames": 3}
+            if static_first:
+                clip["pushIn"] = [1.0, 1.10]               # fix-01 §5: статичный первый план — быстрее наезд
         if tr:
             clip["transitionIn"] = tr
             if tr["type"] == "zoom":
@@ -337,21 +371,8 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             sfx.append({"t": round(t + ib, 2), "kind": "magnet", "gain_db": -6})
         clips.append(clip)
         # текст = этот план (хук — на первом); исчезает вместе с планом
-        if i == 0:
-            eb = hook.get("eyebrow")
-            if "first_frame_explains_product" in ctx.qc_fail and not eb:
-                eb = "The condom case"                   # прошлая попытка: по первому кадру не понятно, что это
-            txt = {"text": hook["screens"][0], "eyebrow": eb, "id": hook["id"]}
-            tt = None
-        elif role == "second_color":
-            want_id = "p_sec_cognac" if v(s)["color"] == "cognac" else "p_sec_black"     # текст = цвет в кадре
-            tt = next((x for x in ctx.texts if x["id"] == want_id), None)
-        else:
-            tt = pick_text(ctx, role, used_texts, s, ban_words)
-        if i > 0:
-            txt = {"text": tt["screens"][0], "id": tt["id"], "action": tt.get("action")} if tt else None
+        txt = pre_txt[i]
         if txt:
-            used_texts.add(txt["id"])
             screens.append({"from": frames(t, fps), "durationInFrames": frames(t + d, fps) - frames(t, fps),
                             "text": txt["text"], "eyebrow": txt.get("eyebrow"), "animateIn": i > 0,
                             "role": role, "shot": s["shot"]["id"], "action": txt.get("action")})
@@ -372,6 +393,10 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
                       "transitionIn": {"type": "cut", "frames": 0} if lov else {"type": "punch", "frames": 4}})
         clip_roles.append("loop")
         after3d.append(bool(chosen[-1][0].get("three")))
+        # луп = первый план задом наперёд → на нём тот же хук; последний кадр с текстом = кадр 0 (бесшовно)
+        screens.append({"from": frames(t, fps), "durationInFrames": frames(t + ld, fps) - frames(t, fps),
+                        "text": pre_txt[0]["text"], "eyebrow": pre_txt[0].get("eyebrow"), "animateIn": False,
+                        "role": "loop", "shot": first["shot"]["id"], "action": None, "holdEnd": True})
         chosen.append((first, "loop", loop_b))
         t += ld
     else:
@@ -466,6 +491,10 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             else:
                 sc["top"] = 270                               # выше уже нельзя (интерфейс TikTok)
 
+    # fix-01 §4: на открытом чехле в премиуме — выноска к слоту (линия 300 px)
+    if screens and v(first).get("shows_inside"):
+        xc, yc = case_center(first)
+        screens[0]["callout"] = {"x": round(xc * 1080), "y": round(yc * 1920)}
     plan = Plan(template, "premium", {
         "template": template, "style": "premium", "fps": fps, "durationInFrames": frames(total, fps),
         "clips": clips, "screens": screens, "textColor": "white", "endFrame": end, "threeD": three}, segments, sfx,
@@ -560,6 +589,8 @@ def plan_qc(plan: Plan, ib: float) -> dict:
     text_ok = True
     clips = plan.props["clips"]
     for sc in plan.props["screens"][1:]:
+        if sc.get("role") == "loop":
+            continue                                       # луп = первый план, на нём хук
         if sc.get("action") not in ALLOWED.get(sc.get("role"), set()):
             text_ok = False
         end = sc["from"] + sc["durationInFrames"]

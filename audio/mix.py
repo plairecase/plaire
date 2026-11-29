@@ -36,11 +36,16 @@ def library(listing: list[dict]) -> dict[str, list[str]]:
 
 
 def pick(lib: dict, cues: list[dict], rng: random.Random) -> list[dict]:
+    """SFX на действия и склейки, но не чаще 1 на 1.5 с (fix-01 §8); акцент на кадре 0 остаётся."""
     out = []
-    for c in cues:
+    last = -10.0
+    for c in sorted(cues, key=lambda c: c["t"]):
+        if c["t"] > 0.3 and c["t"] - last < 1.5:
+            continue
         names = lib.get(c["kind"]) or (lib.get("whoosh") if c["kind"] == "magnet" else None)
         if names:
             out.append({**c, "file": rng.choice(sorted(names))})
+            last = c["t"]
     return out
 
 

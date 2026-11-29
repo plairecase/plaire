@@ -94,3 +94,10 @@ class Bank(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_hook_needs_benefit_fix01():
+    from qc import text_check as t
+    assert t.check_item({"kind": "hook", "style": "premium", "screens": ["Small case. Calm mind."]})
+    assert not t.check_item({"kind": "hook", "style": "premium", "screens": ["Your wallet crushes condoms."]})
+    assert not t.check_item({"kind": "hook", "style": "premium", "purpose": "promote", "screens": ["Introducing Plaire."]})

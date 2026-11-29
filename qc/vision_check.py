@@ -20,15 +20,16 @@ sys.path.insert(0, str(ROOT))
 
 CHECKS = ["text_readable", "text_not_cut", "case_visible", "no_filters_look", "no_black_endcard",
           "first_frame_explains_product", "hand_present", "shots_feel_continuous", "text_matches_shot",
-          "one_location", "looks_like_ad", "looks_cheap"]
+          "one_location", "looks_like_ad", "looks_cheap", "hook_states_benefit", "first_2s_has_motion"]
 SCHEMA = {
     "type": "object",
     "properties": {
         "issues": {"type": "array", "items": {"type": "string"}},
         **{k: {"type": "boolean"} for k in CHECKS},
+        "empty_background_ratio": {"type": "number"},
         "matches_style": {"type": "string", "enum": ["premium", "native"]},
     },
-    "required": ["issues", *CHECKS, "matches_style"],
+    "required": ["issues", *CHECKS, "empty_background_ratio", "matches_style"],
     "additionalProperties": False,
 }
 SYSTEM = """You are a strict senior TikTok / Instagram video editor reviewing an auto-edited 9:16 product video \
@@ -50,6 +51,11 @@ Judge only what frame 1 shows; do not require claims the text does not make.
 - one_location: the video stays in one "world" (same location / light / hands style); at most one meaningful change.
 - looks_like_ad: it looks like a catalogue ad rather than content a person would post.
 - looks_cheap: it looks cheap (clutter, bad cuts, unreadable text, blur).
+- hook_states_benefit: the first on-screen text (hook) names a benefit or a problem (e.g. wallet crushes condoms, \
+slim, holds 2, condom case) rather than a mood.
+- first_2s_has_motion: something visibly happens in the first 2 seconds (frames 1–2: a hand moves, the case opens/closes, \
+the camera moves) — not a static product lying still.
+- empty_background_ratio: 0–1, the average share of the frame that is empty background with nothing of interest.
 - matches_style: premium or native.
 - issues: short list of concrete problems, in Russian."""
 
@@ -76,7 +82,10 @@ def check(sheet: Path, purpose: str = "organic", client=None, usage=None, intent
                  "shots_feel_continuous", "text_matches_shot", "one_location"]
     if purpose == "organic":
         must_true += ["first_frame_explains_product"]
+    must_true += ["hook_states_benefit", "first_2s_has_motion"]                 # fix-01 §9
     fails = [k for k in must_true if not r.get(k)]
+    if float(r.get("empty_background_ratio", 0)) > 0.45:
+        fails.append("empty_background_ratio")
     if purpose == "organic" and r.get("looks_like_ad"):
         fails.append("looks_like_ad")
     if r.get("looks_cheap"):
@@ -84,6 +93,32 @@ def check(sheet: Path, purpose: str = "organic", client=None, usage=None, intent
     r["pass"] = not fails
     r["failed"] = fails
     return r
+
+
+COVER = {"type": "object", "properties": {"hook_fully_visible": {"type": "boolean"}, "issues": {"type": "array",
+         "items": {"type": "string"}}}, "required": ["hook_fully_visible", "issues"], "additionalProperties": False}
+
+
+def check_cover(cover: Path, hook_text: str, client=None, usage=None) -> dict:
+    """fix-01 §2/§9: обложка = кадр 0 — хук виден полностью, непрозрачный, читается."""
+    from analyze import vision as vis
+
+    client = client or vis.make_client()
+    data = base64.standard_b64encode(cover.read_bytes()).decode("ascii")
+    model = json.loads((ROOT / "config.json").read_text())["claude"]["model"]
+    resp = client.beta.messages.create(
+        model=model, max_tokens=500,
+        messages=[{"role": "user", "content": [
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": data}},
+            {"type": "text", "text": f"This is the cover (frame 0) of a 9:16 video. The hook text should read: "
+                                     f"\"{hook_text}\". Is the whole hook text visible, fully opaque (no fading or "
+                                     "half-transparent words), not cut by the edge or covered, and readable? "
+                                     "issues in Russian."}]}],
+        output_config={"effort": "low", "format": {"type": "json_schema", "schema": COVER}},
+        betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+    if usage:
+        usage.add(resp)
+    return json.loads("".join(b.text for b in resp.content if b.type == "text"))
 
 
 def main(argv=None) -> int:

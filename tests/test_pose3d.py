@@ -1,6 +1,11 @@
 """Поза чехла по кадру (3D-переходы): центр, размер, угол, уверенность."""
-import cv2
-import numpy as np
+import unittest
+
+try:
+    import cv2
+    import numpy as np
+except ImportError:                       # лёгкая проверка «Проверки» ставит не все пакеты
+    raise unittest.SkipTest("нет opencv")
 
 from analyze import pose3d
 

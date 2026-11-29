@@ -156,9 +156,33 @@ def check_screen(text: str, role: str = "screen") -> list[str]:
     return errs
 
 
+# fix-01 §3: хук говорит выгоду или проблему, а не настроение («Small case. Calm mind.» — нет)
+PROBLEM_WORDS = ("wallet", "crushed", "crush", "pocket", "carry", "carrying")
+
+
+def benefit_words() -> set[str]:
+    b = brand()["product"]
+    words_ = set(PROBLEM_WORDS) | {"condom", "condoms", "two", "2"}
+    for f in b["facts"] + b["colors"]:
+        words_ |= {w.lower().strip(".,") for w in f.replace("-", " ").split() if len(w) > 2}
+    words_ |= {"eco-leather", "leather", "magnetic", "slim", "holds", "cognac", "black", "colours"}
+    words_ -= {"hidden", "ultra", "midnight", "brown"}          # сами по себе выгоду не называют
+    return words_
+
+
+def states_benefit(item: dict) -> bool:
+    text = " ".join(item.get("screens") or []).lower().replace("-", " ")
+    toks = {w.strip(".,:;!?>|") for w in text.split()}
+    return bool(toks & benefit_words()) or "eco-leather" in " ".join(item.get("screens") or []).lower()
+
+
 def check_item(item: dict) -> list[str]:
     """Запись из texts.json: все экраны + eyebrow."""
     errs = []
+    # бренд-хук для promote (fix-02) — исключение; нативные хуки-форматы (fix-02) — не проверяем
+    if item.get("kind") == "hook" and item.get("style") == "premium" and item.get("purpose") != "promote" \
+            and not states_benefit(item):
+        errs.append("хук без выгоды/проблемы: нужно слово из фактов, «condom case» или wallet/crushed/pocket/carry")
     if item.get("style") not in ("premium", "native"):
         errs.append("style должен быть premium или native")
     screens = item.get("screens") or []

@@ -79,7 +79,7 @@ def test_feedback_drops_real_texts_and_adds_eyebrow():
     p = worlds.build(c, "p_gloves_pov", "organic")
     scr = p.props["screens"]
     assert scr[0]["eyebrow"]
-    assert all(sc.get("three") for sc in scr[1:])
+    assert all(sc.get("three") or sc["role"] == "loop" for sc in scr[1:])
 
 
 def test_3d_share_capped_at_slow_tempo():
@@ -110,3 +110,19 @@ def test_transitions_one_per_video_closed_case():
     l = next(l for l in p.props["threeD"] if l["type"] == "flip")
     roles = [s["role"] for s in p.shots if not s.get("three")]
     assert "profile" in (roles[l["clipA"]], roles[l["clipB"]])        # переворот — рядом с торцом
+
+
+def test_fix01_text_gaps_and_loop_hook():
+    p = worlds.build(ctx([]), "p_gloves_pov", "organic")
+    scr = p.props["screens"]
+    assert scr[-1]["role"] == "loop" and scr[-1]["text"] == scr[0]["text"] and scr[-1]["holdEnd"]
+    covered = set()
+    for sc in scr:
+        covered |= set(range(sc["from"], sc["from"] + sc["durationInFrames"]))
+    gap = run = 0
+    for f in range(p.props["durationInFrames"]):
+        run = 0 if f in covered else run + 1
+        gap = max(gap, run)
+    assert gap <= 45                                            # нет 1.5 с без текста
+    assert scr[0]["from"] == 0 and not scr[0]["animateIn"]     # хук на кадре 0
+    assert "callout" in scr[0]                                 # открытый чехол → выноска к слоту

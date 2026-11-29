@@ -26,6 +26,8 @@ export type TextScreen = {
   color?: TextColor;        // цвет по кадру под текстом (иначе общий textColor)
   plate?: boolean;          // тёмная плашка под текстом на пёстром/среднем фоне (fix-03)
   top?: number;             // y блока текста, px (по умолчанию 300; ниже чехла, если он высоко)
+  holdEnd?: boolean;        // луп: текст держится до последнего кадра
+  callout?: {x: number; y: number};   // выноска к слоту на открытом чехле, px
 };
 
 export type EndFrameSpec = {
