@@ -68,16 +68,16 @@ def case_mask(fr, color: str):
     return full, solidity
 
 
-def case_pose(clip: Path, idx: int, color: str, scale: float = 1.0) -> dict:
-    """Поза чехла на кадре idx клипа. scale — наезд кадра в ролике (pushIn) в этот момент."""
+def case_pose(clip: Path, idx: int, color: str, scale: float = 1.0, dy: float = 0.0) -> dict:
+    """Поза чехла на кадре idx клипа. scale — наезд кадра в ролике (pushIn) в этот момент, dy — сдвиг вниз, px."""
     import cv2
     import numpy as np
     fr = read_frame(clip, idx)
     mask, solidity = case_mask(fr, color)
     if mask is None:
         return {"ok": False, "why": "чехол не найден по цвету"}
-    if scale != 1.0:                                    # кадр в ролике увеличен вокруг центра
-        M = np.float32([[scale, 0, W / 2 * (1 - scale)], [0, scale, H / 2 * (1 - scale)]])
+    if scale != 1.0 or dy:                              # кадр в ролике увеличен вокруг центра и сдвинут
+        M = np.float32([[scale, 0, W / 2 * (1 - scale)], [0, scale, H / 2 * (1 - scale) + dy]])
         mask = cv2.warpAffine(mask, M, (W, H), flags=cv2.INTER_NEAREST)
         fr = cv2.warpAffine(fr, M, (W, H))
     area = float(mask.sum()) / (W * H)

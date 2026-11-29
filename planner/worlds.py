@@ -112,9 +112,12 @@ STRONG_HOOKS = {"p_hook_02", "p_hook_05", "p_hook_09", "p_hook_17", "p_hook_07",
 
 
 def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str) -> dict:
+    avoid = ctx.avoid_hooks
+    if not [t for t in ctx.texts if t["id"] in STRONG_HOOKS and t["id"] not in avoid]:
+        avoid = set()                                   # все сильные хуки уже были — начинаем круг заново
     pool = [t for t in ctx.texts if t.get("style") == "premium" and t.get("kind") == "hook"
             and t["id"] in STRONG_HOOKS
-            and t["id"] not in ctx.avoid_hooks and not check_item(t)
+            and t["id"] not in avoid and not check_item(t)
             and (purpose == "promote" or t.get("purpose") != "promote")       # бренд-хук — не в organic
             and (t.get("shot") != "both" or v(first).get("both_colors_in_frame"))]  # «два цвета» — только если оба в кадре
     # «Holds 2 / Two condoms» — только если в кадре видно обе штуки (fix-03, правило 2).
@@ -129,7 +132,8 @@ def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str) -> dict:
                 and t["id"] in ("p_hook_02", "p_hook_05", "p_hook_17", "p_hook_09")]
     if {"text_readable", "text_not_cut"} & ctx.qc_fail:              # прошлая попытка: текст нечитаем → короче
         pref = [t for t in pref if len(t["screens"][0]) <= 24] or pref
-    return ctx.rng.choice(pref or [t for t in pool if t.get("shot") != "inside"] or pool)
+    return ctx.rng.choice(pref or [t for t in pool if t.get("shot") != "inside"] or pool
+                          or [t for t in ctx.texts if t["id"] in ("p_hook_02", "p_hook_05")])
 
 
 # ------------------------------------------------------------------ сборка
@@ -502,6 +506,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             end["color"] = "ink"
             end["tagTop"] = 500
 
+    clip_shots = [s_["shot"]["id"] for s_, _, _ in chosen if not s_.get("three")]   # клип k ↔ план
     # цвет текста по зоне текста плана (fix-03): ink — только светло и спокойно, иначе белый (+ плашка на пёстром)
     for sc in screens:
         if sc.get("three"):
@@ -513,22 +518,38 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         # светлый фон (серая бумага, перчатки, небо) — тёмный текст; тёмный — белый с тенью
         sc["color"] = "ink" if lum > 0.55 else "white"
         sc["plate"] = False                       # плашки выглядят шаблонно (визуальная проверка) — без них
-        # текст не ложится на чехол и руки: если предмет высоко, текст уходит под него (в безопасной зоне)
+        # текст не ложится на чехол и руки: под него, а если и там нет места — кадр сдвигается вниз
         top, bot = bbox(sh)
-        block = 120 if not sc.get("eyebrow") else 180       # высота блока текста, px (1–2 строки)
-        if top * 1920 < 300 + block + 30:
-            y_below = int(bot * 1920 + 40)
-            if y_below + block <= 1248:
-                sc["top"] = y_below
-            elif top * 1920 > 300:
-                sc["top"] = 300
-            else:
-                sc["top"] = 270                               # выше уже нельзя (интерфейс TikTok)
+        lines = max(1, math.ceil(len(sc["text"]) / 17))
+        block = lines * 100 + (56 if sc.get("eyebrow") else 0)          # высота блока текста, px
+        need_top = (300 + block + 30) / 1920
+        if top >= need_top:
+            continue
+        y_below = int(bot * 1920 + 40)
+        if y_below + block <= 1248:
+            sc["top"] = y_below
+            continue
+        # сдвиг кадра вниз с увеличением (как у карточки), пока предмет не уйдёт под текст; ≤ 1.35×
+        shift_px, scale = 0.0, 1.0
+        for _ in range(16):
+            scale = 1 + 2 * shift_px / 1920 + 0.02
+            if 0.5 + (top - 0.5) * scale + shift_px / 1920 >= need_top or scale > 1.35:
+                break
+            shift_px += 30
+        for k, c in enumerate(clips):
+            if clip_shots[k] == sc["shot"] and c["from"] < sc["from"] + sc["durationInFrames"] \
+                    and sc["from"] < c["from"] + c["durationInFrames"]:
+                c["offsetY"] = round(shift_px)
+                c["pushIn"] = [round(scale * c["pushIn"][0], 3), round(scale * c["pushIn"][1], 3)]
+                c["roomFor"] = "text"
+        sc["top"] = 300
 
     # fix-01 §4: на открытом чехле в премиуме — выноска к слоту (линия 300 px)
     if screens and v(first).get("shows_inside"):
         xc, yc = case_center(first)
-        screens[0]["callout"] = {"x": round(xc * 1080), "y": round(yc * 1920)}
+        c0 = clips[0]
+        s0, off = c0.get("pushIn", [1, 1])[0], c0.get("offsetY", 0)
+        screens[0]["callout"] = {"x": round(540 + (xc * 1080 - 540) * s0), "y": round(960 + (yc * 1920 - 960) * s0 + off)}
     plan = Plan(template, "premium", {
         "template": template, "style": "premium", "fps": fps, "durationInFrames": frames(total, fps),
         "clips": clips, "screens": screens, "textColor": "white", "endFrame": end, "threeD": three}, segments, sfx,

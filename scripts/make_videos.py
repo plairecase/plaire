@@ -357,7 +357,14 @@ def main(argv=None) -> int:
                 continue
             top = int(sc.get("top") or 300)
             block = 200 if sc.get("eyebrow") else 140
-            g = cv2.cvtColor(fr[top:top + block, 120:960], cv2.COLOR_BGR2GRAY).astype(float)
+            sc_ = push_scale(clip, mid - clip["from"])
+            off = clip.get("offsetY", 0)
+            y0 = int(max(0, 960 + (top - 960 - off) / sc_))
+            y1 = int(min(1920, 960 + (top + block - 960 - off) / sc_))
+            x0, x1 = int(540 + (120 - 540) / sc_), int(540 + (960 - 540) / sc_)
+            if y1 - y0 < 10:
+                continue
+            g = cv2.cvtColor(fr[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY).astype(float)
             lum, detail = g.mean() / 255, g.std()
             sc["color"] = "ink" if lum > 0.62 and detail < 38 else "white"
             sc["measured"] = {"lum": round(lum, 2), "detail": round(detail, 1)}
@@ -381,9 +388,11 @@ def main(argv=None) -> int:
             need = l.get("poses", "AB")
             why = None
             try:
-                A = pose3d.case_pose(REMOTION / "public" / ca["src"], fa, l["color"], push_scale(ca, fa)) \
+                A = pose3d.case_pose(REMOTION / "public" / ca["src"], fa, l["color"], push_scale(ca, fa),
+                                     ca.get("offsetY", 0)) \
                     if "A" in need else None
-                B = pose3d.case_pose(REMOTION / "public" / cb["src"], fb, l["color"], push_scale(cb, fb)) \
+                B = pose3d.case_pose(REMOTION / "public" / cb["src"], fb, l["color"], push_scale(cb, fb),
+                                     cb.get("offsetY", 0)) \
                     if "B" in need else None
                 why = (A and A.get("why") and f"A: {A['why']}") or (B and B.get("why") and f"B: {B['why']}") or None
                 if not why:
@@ -392,7 +401,7 @@ def main(argv=None) -> int:
                         fa_img, fb_img = (A or B)["frame"], (B or A)["frame"]
                         ang = pose3d.ask_angles(vision_client, vision_usage, fa_img, fb_img, cfg["claude"]["model"])
                         if not ang["confident"]:
-                            why = "Claude не уверен в наклоне чехла"
+                            ang = None                       # наклон — по сужению лицевой стороны; попадание проверит 3d_landing
                     if not why:
                         if A:
                             l["poseA"] = pose3d.pose_for_3d(A, ang["a"] if ang else None)
