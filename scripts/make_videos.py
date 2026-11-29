@@ -366,7 +366,7 @@ def main(argv=None) -> int:
                 continue
             g = cv2.cvtColor(fr[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY).astype(float)
             lum, detail = g.mean() / 255, g.std()
-            sc["color"] = "ink" if lum > 0.62 and detail < 38 else "white"
+            sc["color"] = "ink" if lum > 0.6 else "white"
             sc["measured"] = {"lum": round(lum, 2), "detail": round(detail, 1)}
 
     def push_scale(clip: dict, f: int) -> float:
@@ -729,7 +729,8 @@ def main(argv=None) -> int:
                 ctx.avoid_first.add(p.first_shot)
             print(f"  попытка {attempt + 1} не прошла проверки: {'; '.join(r['errors'])}"
                   f" → в следующей учтём: {', '.join(sorted(ctx.qc_fail)) or '—'}", flush=True)
-            if best is None or len(r["errors"]) < len(best["errors"]):
+            score = lambda x: (len(x["errors"]), len((x.get("visual") or {}).get("failed", [])))
+            if best is None or score(r) < score(best):
                 best = r
         if best:
             best["attempts_total"] = len(tried)

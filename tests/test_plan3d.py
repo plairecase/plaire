@@ -25,7 +25,7 @@ def ctx(force):
              shot(5, "cognac", "static", "closed", "closed")]
     return Ctx(shots, texts, random.Random(1), 30, 8, models={"cognac": "models/cognac.glb", "black": "models/black.glb"},
                tunes={"cognac": {"tint": 0.85}}, force3d=force,
-               beats=[round(i * 0.5, 3) for i in range(60)])
+               beats=[round(i * 0.5, 3) for i in range(60)], auto_profile3d=False)
 
 
 def test_two_segments_inside_video():
@@ -56,6 +56,10 @@ def test_two_segments_inside_video():
 def test_no_3d_by_default():
     p = worlds.build(ctx([]), "p_gloves_pov", "organic")
     assert p is not None and not p.three["segment"]
+    c = ctx([])
+    c.auto_profile3d = True                                   # нет надёжного кадра с торцом → 3D s_profile
+    p = worlds.build(c, "p_gloves_pov", "organic")
+    assert p.three["segment"] == ["s_profile"]
 
 
 def test_3d_stays_in_main_world():

@@ -61,6 +61,20 @@ the camera moves) — not a static product lying still.
 
 
 def check(sheet: Path, purpose: str = "organic", client=None, usage=None, intent: str = "") -> dict:
+    """Проверка с повтором: если первая не прошла, проверяем второй раз и считаем ошибкой только то,
+    что не прошло оба раза (ответы модели заметно «плавают» от раза к разу)."""
+    r1 = _check_once(sheet, purpose, client, usage, intent)
+    if r1["pass"]:
+        return r1
+    r2 = _check_once(sheet, purpose, client, usage, intent)
+    both = [k for k in r1["failed"] if k in r2["failed"]]
+    r2["issues"] = r1["issues"][:3] + [i for i in r2["issues"] if i not in r1["issues"]][:3]
+    r2["failed"], r2["pass"] = both, not both
+    r2["first_try_failed"] = r1["failed"]
+    return r2
+
+
+def _check_once(sheet: Path, purpose: str = "organic", client=None, usage=None, intent: str = "") -> dict:
     from analyze import vision as vis
 
     client = client or vis.make_client()

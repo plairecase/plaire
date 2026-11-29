@@ -12,8 +12,9 @@ from analyze import pose3d
 
 def video(tmp_path, angle_ccw, color=(20, 20, 20), cut=False):
     fr = np.full((1920, 1080, 3), (205, 208, 210), np.uint8)
-    cx, cy = (60 if cut else 540), (60 if cut else 900)
-    box = cv2.boxPoints(((cx, cy), (380, 400), -angle_ccw)).astype(np.int32)
+    cx, cy = (60 if cut else 540), (960 if cut else 900)
+    size = (380, 2100) if cut else (380, 400)               # обрезан сверху, снизу и слева
+    box = cv2.boxPoints(((cx, cy), size, -angle_ccw)).astype(np.int32)
     cv2.fillPoly(fr, [box], color)
     p = tmp_path / f"v{angle_ccw}{cut}.mp4"
     vw = cv2.VideoWriter(str(p), cv2.VideoWriter_fourcc(*"mp4v"), 30, (1080, 1920))

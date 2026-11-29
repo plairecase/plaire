@@ -183,7 +183,12 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     else:
         ib = 60.0 / bpm_fallback
     bar = 4 * ib
-    scenes3d = [sc for sc in ctx.force3d if sc in SEG3D and W != "street_hands"
+    wanted = list(ctx.force3d)
+    # нет надёжного кадра с торцом (разметка «торец» на наших исходниках не подтверждается визуальной
+    # проверкой) → торец показывает 3D s_profile (инструкция 3D, раздел 6.3); в organic — один 3D-план
+    if "profile" in spec["steps"] and not any(x in SEG3D or x in TRANS3D for x in wanted) and ctx.auto_profile3d:
+        wanted.append("s_profile")
+    scenes3d = [sc for sc in wanted if sc in SEG3D and W != "street_hands"
                 and (ctx.models.get(C) if sc != "s_two_colours" else (ctx.models.get("black") and ctx.models.get("cognac")))]
     seg3d_s = sum(nb3d(ib, x) for x in scenes3d) * ib
     fits = [n for n in (4, 3, 5) if 7.0 <= n * bar <= 10.0]
@@ -522,7 +527,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         top, bot = bbox(sh)
         lines = max(1, math.ceil(len(sc["text"]) / 17))
         block = lines * 100 + (56 if sc.get("eyebrow") else 0)          # высота блока текста, px
-        need_top = (300 + block + 30) / 1920
+        need_top = (300 + block + 30) / 1920 + 0.04          # запас: чехол в плане двигается
         if top >= need_top:
             continue
         y_below = int(bot * 1920 + 40)
