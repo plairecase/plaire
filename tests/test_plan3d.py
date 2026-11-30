@@ -251,3 +251,19 @@ def test_calm_edit_has_no_effects():
             assert lc.get("freeze")
         assert p.checks["first_cut_s"] <= 1.5 and p.checks["max_shot_s"] <= 2.55
         assert "callout" not in p.props["screens"][0]
+
+
+def test_calm_loop_preroll_short_take():
+    """Короткий первый дубль: луп = стоп-кадр в начале + живой разбег в кадр 0 (шов без скачка)."""
+    for dur in (2.4, 3.0, 6.0):
+        c = ctx([])
+        c.calm, c.auto_profile3d = True, False
+        c.beats = [round(i * 60 / 123, 3) for i in range(90)]
+        c.shots[0]["shot"]["dur"] = dur
+        c.shots[0]["shot"]["end"] = c.shots[0]["shot"]["start"] + dur
+        p = worlds.build(c, "p_gloves_pov", "organic")
+        lc, ls = p.props["clips"][-1], p.segments[-1]
+        assert lc.get("preroll") and not lc.get("freeze") and not ls.reverse
+        assert abs(ls.src_start + ls.src_dur - p.segments[0].src_start) < 1e-3
+        assert ls.src_start >= c.shots[0]["shot"]["start"] + 0.15 - 1e-6
+        assert 0 <= lc["holdStart"] < lc["durationInFrames"]

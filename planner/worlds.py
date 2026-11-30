@@ -518,9 +518,12 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             src = s["shot"]["start"] + 0.15
             # спокойный монтаж: луп = живой «разбег» того же дубля прямо перед кадром 0 (без стоп-кадра и
             # обратного хода) — если в дубле хватает материала; разбег и план режутся одним куском (make_videos)
+            # если материала меньше, чем длина лупа (но ≥ 0.5 с): начало лупа стоит на первом кадре разбега
+            # (выглядит как спокойное начало плана), дальше живое движение в кадр 0
             pre = (loop_b * ib) if purpose == "organic" else 0.0
-            if ctx.calm and pre > 0 and s["shot"]["dur"] - 0.3 >= pre + d + 0.1:
-                src += pre
+            pre_avail = min(pre, s["shot"]["dur"] - 0.3 - d - 0.1)
+            if ctx.calm and pre > 0 and pre_avail >= min(pre, 0.5):
+                src += pre_avail
                 preroll = True
             else:
                 preroll = False
@@ -563,7 +566,8 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         lov = FADE3D / fps if chosen[-1][0].get("three") else 0.0    # луп заходит под растворяющийся 3D
         if preroll:
             # «разбег»: отрезок дубля прямо перед кадром 0, вперёд; последний кадр ролика → кадр 0 без шва
-            lp = seg(first, segments[0].src_start - ld - lov, ld + lov)
+            pa = min(ld + lov, pre_avail)
+            lp = seg(first, segments[0].src_start - pa, pa)
             lp.shot_id = first["shot"]["id"] + "#loop"
             segments.append(lp)
         else:
@@ -580,7 +584,8 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             # отъездом камеры к масштабу кадра 0; последний кадр ролика = первый (бесшовный луп)
             clips[-1].update({"freeze": True, "pushIn": [1.04, 1.0], "transitionIn": {"type": "cut", "frames": 0}})
             if preroll:                                     # живой разбег: тот же масштаб, что у кадра 0, без стоп-кадра
-                clips[-1].update({"freeze": False, "pushIn": [1.0, 1.0], "preroll": True})
+                clips[-1].update({"freeze": False, "pushIn": [1.0, 1.0], "preroll": True,
+                                  "holdStart": max(0, clips[-1]["durationInFrames"] - round(pa * fps))})
         clip_roles.append("loop")
         after3d.append(bool(chosen[-1][0].get("three")))
         # луп = первый план задом наперёд → на нём тот же хук; последний кадр с текстом = кадр 0 (бесшовно)

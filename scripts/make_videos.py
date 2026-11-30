@@ -537,7 +537,8 @@ def main(argv=None) -> int:
                   f"{' +стабилизация' if sg.stabilize else ''}{' (луп)' if sg.reverse else ''}", flush=True)
             if whole is not None and (sg is p.segments[0] or sg is pre_sg):
                 a, b = (n_pre, n_pre + round(sg.src_dur * fps_) + 2) if sg is p.segments[0] else (0, n_pre)
-                media.trim_frames(whole, a, b, REMOTION / "public" / rel, cfg["render"]["crf"])
+                media.trim_frames(whole, a, b, REMOTION / "public" / rel, cfg["render"]["crf"],
+                                  hold_start=0 if sg is p.segments[0] else int(clip.get("holdStart") or 0), fps=fps_)
             elif sg.reverse and p.segments[0].out:
                 # луп = обратный ход первого клипа: последний кадр ролика точно равен первому
                 media.reverse_head(REMOTION / "public" / p.segments[0].out, sg.src_dur,
