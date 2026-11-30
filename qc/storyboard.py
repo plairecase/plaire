@@ -11,7 +11,8 @@ import sys
 from pathlib import Path
 
 
-def storyboard(video: Path, out: Path, step: float = 0.2, cols: int = 10) -> dict:
+def storyboard(video: Path, out: Path, step: float = 0.2, cols: int = 10, t0: float = 0.0,
+               t1: float = 1e9) -> dict:
     import cv2
     import numpy as np
 
@@ -30,7 +31,7 @@ def storyboard(video: Path, out: Path, step: float = 0.2, cols: int = 10) -> dic
             if d > 28:
                 cuts.append(round(i / fps, 2))
         prev = small
-        if abs((i / fps) / step - round((i / fps) / step)) < 0.5 / fps / step:
+        if t0 <= i / fps < t1 and abs((i / fps) / step - round((i / fps) / step)) < 0.5 / fps / step:
             t = cv2.resize(fr, (162, 288))
             cv2.putText(t, f"{i / fps:.1f}s", (6, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 4)
             cv2.putText(t, f"{i / fps:.1f}s", (6, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
@@ -66,4 +67,7 @@ def storyboard(video: Path, out: Path, step: float = 0.2, cols: int = 10) -> dic
 
 
 if __name__ == "__main__":
-    print(storyboard(Path(sys.argv[1]), Path(sys.argv[2])))
+    # python -m qc.storyboard video.mp4 out.jpg [шаг_с] [от_с] [до_с]
+    a = [float(x) for x in sys.argv[3:6]]
+    print(storyboard(Path(sys.argv[1]), Path(sys.argv[2]), step=a[0] if a else 0.2,
+                     t0=a[1] if len(a) > 1 else 0.0, t1=a[2] if len(a) > 2 else 1e9))
