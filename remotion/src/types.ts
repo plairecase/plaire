@@ -21,6 +21,7 @@ export type ClipSpec = {
   fill?: boolean;           // кадр уменьшен на ровном фоне — сверху поле под текст
   fillColor?: string;       // цвет поля (по верхнему краю кадра)
   freeze?: boolean;         // луп спокойного монтажа: стоп-кадр (кадр 0 ролика)
+  preroll?: boolean;   // луп = живой разбег дубля перед кадром 0
 };
 
 export type TextScreen = {

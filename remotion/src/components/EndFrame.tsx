@@ -31,7 +31,7 @@ export const EndFrame: React.FC<{spec: EndFrameSpec}> = ({spec}) => {
             fontFamily: FONT,
             fontWeight: type.fine[0],
             fontSize: type.fine[1],
-            lineHeight: '32px',
+            lineHeight: '42px',
             color: c,
             textShadow: shadowOf(spec.color),
           }}

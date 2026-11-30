@@ -608,7 +608,7 @@ def main(argv=None) -> int:
         for prev in results:
             q = prev["plan"]
             shared = sum(1 for a in p.segments for b in q.segments if a.name == b.name and not a.reverse
-                         and not b.reverse and a.src_start < b.src_start + b.src_dur and b.src_start < a.src_start + a.src_dur)
+                         and not b.reverse and not a.shot_id.endswith("#loop") and not b.shot_id.endswith("#loop") and a.src_start < b.src_start + b.src_dur and b.src_start < a.src_start + a.src_dur)
             if shared > 1:
                 errs.append(f"с роликом {prev['folder']} общих отрезков {shared} > 1")
             if q.first_shot == p.first_shot:

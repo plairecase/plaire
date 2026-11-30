@@ -241,6 +241,13 @@ def test_calm_edit_has_no_effects():
             assert (cl.get("transitionIn") or {"type": "cut"})["type"] == "cut"
             assert not cl.get("cont")
         assert all(cl["pushIn"] in ([1.0, 1.04],) or cl.get("roomFor") or cl.get("fill") for cl in p.props["clips"][:-1])
-        assert p.props["clips"][-1].get("freeze")                                 # луп — стоп-кадр, не обратный ход
+        lc, ls = p.props["clips"][-1], p.segments[-1]
+        assert not ls.reverse or lc.get("freeze")                                 # луп — без обратного хода
+        if lc.get("preroll"):                                                     # живой разбег прямо перед кадром 0
+            assert not lc.get("freeze") and ls.shot_id.endswith("#loop")
+            assert abs(ls.src_start + ls.src_dur - p.segments[0].src_start) < 1e-3
+            assert lc["pushIn"][0] == lc["pushIn"][1] == p.props["clips"][0]["pushIn"][0]
+        else:
+            assert lc.get("freeze")
         assert p.checks["first_cut_s"] <= 1.5 and p.checks["max_shot_s"] <= 2.55
         assert "callout" not in p.props["screens"][0]

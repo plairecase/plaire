@@ -463,6 +463,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     t = 0.0
     seg3d_layers, clip_roles, after3d = [], [], []
     pal = brand()["palette"]
+    preroll = False                                        # луп = живой разбег дубля (спокойный монтаж)
     for i, (s, role, nb) in enumerate(chosen):
         d = nb * ib
         if s.get("three"):
@@ -515,6 +516,15 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         after3d.append(prev3d)
         if i == 0:
             src = s["shot"]["start"] + 0.15
+            # спокойный монтаж: луп = живой «разбег» того же дубля прямо перед кадром 0 (без стоп-кадра и
+            # обратного хода) — если в дубле хватает материала и он без стабилизации (иначе шов прыгнет)
+            pre = (loop_b * ib) if purpose == "organic" else 0.0
+            if ctx.calm and pre > 0 and not seg(s, src, d).stabilize \
+                    and s["shot"]["dur"] - 0.3 >= pre + d + 0.1:
+                src += pre
+                preroll = True
+            else:
+                preroll = False
         else:
             mid = s["shot"]["start"] + s["shot"]["dur"] / 2
             src = max(s["shot"]["start"] + 0.15, min(mid - (d + ov) / 2, s["shot"]["end"] - 0.15 - d - ov))
@@ -552,11 +562,17 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     if purpose == "organic":
         ld = loop_b * ib
         lov = FADE3D / fps if chosen[-1][0].get("three") else 0.0    # луп заходит под растворяющийся 3D
-        segments[0].src_dur = round(max(segments[0].src_dur, ld + lov + 0.05), 3)
-        segments.append(Segment(file_id=first["file"]["id"], name=first["file"]["name"],
-                                shot_id=first["shot"]["id"] + "#loop", src_start=segments[0].src_start,
-                                src_dur=round(ld + lov, 3), hdr=first["file"]["probe"]["hdr"],
-                                bbox=v(first)["case_bbox"], stabilize=segments[0].stabilize, reverse=True))
+        if preroll:
+            # «разбег»: отрезок дубля прямо перед кадром 0, вперёд; последний кадр ролика → кадр 0 без шва
+            lp = seg(first, segments[0].src_start - ld - lov, ld + lov)
+            lp.shot_id = first["shot"]["id"] + "#loop"
+            segments.append(lp)
+        else:
+            segments[0].src_dur = round(max(segments[0].src_dur, ld + lov + 0.05), 3)
+            segments.append(Segment(file_id=first["file"]["id"], name=first["file"]["name"],
+                                    shot_id=first["shot"]["id"] + "#loop", src_start=segments[0].src_start,
+                                    src_dur=round(ld + lov, 3), hdr=first["file"]["probe"]["hdr"],
+                                    bbox=v(first)["case_bbox"], stabilize=segments[0].stabilize, reverse=True))
         clips.append({"src": "", "from": frames(t - lov, fps), "durationInFrames": frames(t + ld, fps) - frames(t - lov, fps),
                       "pushIn": [1.08, 1.0],
                       "transitionIn": {"type": "cut", "frames": 0} if lov else {"type": "punch", "frames": 4}})
@@ -564,6 +580,8 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             # спокойный монтаж: без обратного хода (руки «назад» выглядят странно) — стоп-кадр кадра 0 с мягким
             # отъездом камеры к масштабу кадра 0; последний кадр ролика = первый (бесшовный луп)
             clips[-1].update({"freeze": True, "pushIn": [1.04, 1.0], "transitionIn": {"type": "cut", "frames": 0}})
+            if preroll:                                     # живой разбег: тот же масштаб, что у кадра 0, без стоп-кадра
+                clips[-1].update({"freeze": False, "pushIn": [1.0, 1.0], "preroll": True})
         clip_roles.append("loop")
         after3d.append(bool(chosen[-1][0].get("three")))
         # луп = первый план задом наперёд → на нём тот же хук; последний кадр с текстом = кадр 0 (бесшовно)
@@ -838,7 +856,8 @@ def plan_qc(plan: Plan, ib: float) -> dict:
         t += x["dur"] or 0
     return {
         "world": main, "world_share": round(share, 2), "world_changes": changes("world"),
-        "world_consistency": share >= 0.75 and changes("world") <= 1,
+        # «студия → жизнь» задуман с одной сменой мира (студия, потом улица): доля главного мира ≥ 60 %
+        "world_consistency": share >= (0.6 if "to_life" in plan.template else 0.75) and changes("world") <= 1,
         "hands_consistency": sum(1 for a, b in zip(hands_seq, hands_seq[1:]) if a != b) <= 1,
         "color_consistency": len(color_changes) <= 1 and all(b["both"] or b["role"] == "second_color" or a["both"]
                                                              for a, b in color_changes),
