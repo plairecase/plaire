@@ -374,7 +374,8 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             if loop_b * ib <= (0.6 if ctx.calm else 1.0) + 1e-6:
                 break
             if j > 0 and not s_.get("three") and pre_txt[j] is not None:
-                add = min(max_b - nb_, int((loop_b * ib - (0.6 if ctx.calm else 1.0)) / ib + 0.999))
+                cap_b = int(2.5 / ib + 1e-6) if ctx.calm else max_b      # спокойный монтаж: план до 2.5 с
+                add = min(cap_b - nb_, int((loop_b * ib - (0.6 if ctx.calm else 1.0)) / ib + 0.999))
                 if add > 0 and usable_len(s_) >= (nb_ + add) * ib:
                     chosen[j] = (s_, r_, nb_ + add)
                     loop_b -= add
@@ -422,6 +423,8 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         else:
             # продолжение дубля: самый длинный реальный план (в т. ч. хук), который делится на два отрезка
             nb_x = min(max_b, short_by())
+            if ctx.calm:
+                nb_x = min(nb_x, max(2, int(0.8 / ib + 1e-6)))     # понемногу, чтобы планы не росли скачком
             cands = [(j_, e) for j_, e in enumerate(chosen) if not e[0].get("three") and e[1] not in ("second_color", "both")
                      and (j_ < stop_k or purpose != "organic")
                      and pre_txt[j_] is not None                          # продолжаем только план с текстом
@@ -434,7 +437,13 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
                                                           or v(je[1][0])["action"] != "static",
                                                           je[1][0]["shot"]["dur"]))
             if ctx.calm:
-                # спокойный монтаж: не режем дубль — просто дольше держим тот же план (без склейки-«сбоя»)
+                # спокойный монтаж: не режем дубль — просто дольше держим тот же план (без склейки-«сбоя»);
+                # хук не удлиняем (первая склейка ≤ 1.5 с), план — не дольше 2.5 с
+                if j_ == 0 or (nb_ + nb_x) * ib > 2.5 + 1e-6:
+                    alt = [(k_, e) for k_, e in cands if k_ > 0 and (e[2] + nb_x) * ib <= 2.5 + 1e-6]
+                    if not alt:
+                        break
+                    j_, (x, r_, nb_) = alt[0]
                 if usable_len(x) >= (nb_ + nb_x) * ib:
                     chosen[j_] = (x, r_, nb_ + nb_x)
                     if purpose == "organic":
@@ -551,6 +560,10 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         clips.append({"src": "", "from": frames(t - lov, fps), "durationInFrames": frames(t + ld, fps) - frames(t - lov, fps),
                       "pushIn": [1.08, 1.0],
                       "transitionIn": {"type": "cut", "frames": 0} if lov else {"type": "punch", "frames": 4}})
+        if ctx.calm:
+            # спокойный монтаж: без обратного хода (руки «назад» выглядят странно) — стоп-кадр кадра 0 с мягким
+            # отъездом камеры к масштабу кадра 0; последний кадр ролика = первый (бесшовный луп)
+            clips[-1].update({"freeze": True, "pushIn": [1.04, 1.0], "transitionIn": {"type": "cut", "frames": 0}})
         clip_roles.append("loop")
         after3d.append(bool(chosen[-1][0].get("three")))
         # луп = первый план задом наперёд → на нём тот же хук; последний кадр с текстом = кадр 0 (бесшовно)

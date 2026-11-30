@@ -241,6 +241,6 @@ def test_calm_edit_has_no_effects():
             assert (cl.get("transitionIn") or {"type": "cut"})["type"] == "cut"
             assert not cl.get("cont")
         assert all(cl["pushIn"] in ([1.0, 1.04],) or cl.get("roomFor") or cl.get("fill") for cl in p.props["clips"][:-1])
-        loop = [s for s in p.shots if s["role"] == "loop"][0]
-        assert loop["dur"] <= 1.1, (bpm, loop["dur"])
+        assert p.props["clips"][-1].get("freeze")                                 # луп — стоп-кадр, не обратный ход
+        assert p.checks["first_cut_s"] <= 1.5 and p.checks["max_shot_s"] <= 2.55
         assert "callout" not in p.props["screens"][0]

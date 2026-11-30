@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, interpolate, OffthreadVideo, Sequence, staticFile, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Freeze, interpolate, OffthreadVideo, Sequence, staticFile, useCurrentFrame} from 'remotion';
 import type {ClipSpec} from '../types';
 import {easeIn} from './anim';
 
@@ -65,6 +65,22 @@ const Clip: React.FC<{clip: ClipSpec}> = ({clip}) => {
         transform: `translate(${tx}%, ${ty}%) translateY(${clip.offsetY ?? 0}px)`,
       }}
     >
+      {clip.freeze ? (
+        // луп в спокойном монтаже: последний кадр обратного клипа = кадр 0 ролика, держим его
+        <Freeze frame={Math.max(0, clip.durationInFrames - 1)}>
+      <OffthreadVideo
+          src={staticFile(clip.src)}
+          startFrom={clip.startFrom ?? 0}
+          muted
+          style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${scale})`,
+            // уменьшенный кадр на поле того же цвета: верхний край растворяется в поле, без шва
+            ...(clip.fillColor ? {
+              maskImage: 'linear-gradient(to bottom, transparent 0%, black 7%), linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%)',
+              WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 7%), linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%)',
+              maskComposite: 'intersect', WebkitMaskComposite: 'source-in'} : {})}}
+        />
+        </Freeze>
+      ) : (
       <OffthreadVideo
         src={staticFile(clip.src)}
         startFrom={clip.startFrom ?? 0}
@@ -76,6 +92,7 @@ const Clip: React.FC<{clip: ClipSpec}> = ({clip}) => {
             WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 7%), linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%)',
             maskComposite: 'intersect', WebkitMaskComposite: 'source-in'} : {})}}
       />
+      )}
     </AbsoluteFill>
   );
   // поле — на весь кадр и не сдвигается вместе с картинкой

@@ -20,6 +20,7 @@ export type ClipSpec = {
   punch?: boolean;          // вторая половина плана после резкого наезда
   fill?: boolean;           // кадр уменьшен на ровном фоне — сверху поле под текст
   fillColor?: string;       // цвет поля (по верхнему краю кадра)
+  freeze?: boolean;         // луп спокойного монтажа: стоп-кадр (кадр 0 ролика)
 };
 
 export type TextScreen = {
