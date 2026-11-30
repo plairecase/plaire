@@ -366,6 +366,7 @@ def main(argv=None) -> int:
             # конец плана под 3D (кросс-фейд) — допустим, лишь бы наезд был до начала 3D
             limit = min([a - c["from"] for a, b in busy if c["from"] < a < c["from"] + dur] + [dur])
             ok = c.get("role") not in ("loop", "card", None) and dur >= int(1.15 * fps) and not c.get("big") \
+                and not c.get("fill") \
                 and not any(a <= c["from"] < b for a, b in busy)
             if not ok:
                 out.append(c)

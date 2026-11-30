@@ -424,7 +424,11 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
                      and e[0]["shot"]["dur"] - 0.6 >= e[2] * ib + nb_x * ib + 0.2]
             if not cands or nb_x < 2:
                 break
-            j_, (x, r_, nb_) = max(cands, key=lambda je: (pre_txt[je[0]] is not None, je[1][0]["shot"]["dur"]))
+            # продолжаем живое действие (руки, движение), а не каталожный «лежит» (коробка)
+            j_, (x, r_, nb_) = max(cands, key=lambda je: (pre_txt[je[0]] is not None,
+                                                          v(je[1][0]).get("hands") in ("bare", "gloves")
+                                                          or v(je[1][0])["action"] != "static",
+                                                          je[1][0]["shot"]["dur"]))
             st, du = x["shot"]["start"], x["shot"]["dur"]
             cut_at = st + 0.15 + nb_ * ib + 0.1
             a = {**x, "shot": {**x["shot"], "id": x["shot"]["id"] + "#a", "start": st, "dur": cut_at - st, "end": cut_at}}
