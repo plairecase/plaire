@@ -27,23 +27,49 @@ from audio import music as music_mod           # noqa: E402
 
 WORK = ROOT / "work" / "studio"
 REMOTION = ROOT / "remotion"
-# длины планов, с (появление, макро тиснения, торец, прострочка, два цвета, финал) — подгоняются к долям
-TARGET = [2.4, 1.5, 1.5, 1.5, 2.1, 3.0]
+# 3D-планы (номера в SHOTS из Studio.tsx): 0 появление, 1 тиснение, 2 торец, 3 прострочка, 4 два цвета, 5 финал;
+# "street" — живой уличный кадр. Длины, с — подгоняются к долям музыки.
+ORDER_STREET = [(0, 2.4), (1, 1.5), (2, 1.5), ("street", 2.0), (4, 2.0), (5, 3.0)]
+ORDER_PLAIN = [(0, 2.4), (1, 1.5), (2, 1.5), (3, 1.5), (4, 2.1), (5, 3.0)]
+TARGET = [d for _, d in ORDER_PLAIN]
 
 
-def snap_cuts(beats: list[float], fps: int) -> tuple[list[int], int]:
+def snap_cuts(beats: list[float], fps: int, target: list[float] | None = None) -> tuple[list[int], int]:
     """Склейки — на ближайшие доли к целевым моментам; длина ролика — до доли после финала."""
+    target = target or TARGET
     cuts, t, prev = [], 0.0, 0.0
-    for d in TARGET[:-1]:
+    for d in target[:-1]:
         t += d
         cand = [b for b in beats if b > prev + 1.0] or [t]
         b = min(cand, key=lambda x: abs(x - t))
         cuts.append(b)
         prev, t = b, b
-    end_t = cuts[-1] + TARGET[-1]
+    end_t = cuts[-1] + target[-1]
     tail = [b for b in beats if b >= end_t - 0.25]
     end = tail[0] if tail else end_t
     return [round(c * fps) for c in cuts], round(end * fps)
+
+
+def build_segs(order: list, cuts: list[int], total: int, street_src: str | None, street_text: str | None) -> list[dict]:
+    bounds = [0, *cuts, total]
+    segs = []
+    for (kind, _), a, b in zip(order, bounds, bounds[1:]):
+        if kind == "street":
+            segs.append({"kind": "clip", "src": street_src, "from": a, "dur": b - a, "text": street_text})
+        else:
+            segs.append({"kind": "cgi", "shot": kind, "from": a, "dur": b - a})
+    return segs
+
+
+def pick_street(shots: list[dict], color: str) -> dict | None:
+    """Лучший уличный план того же цвета (иначе любого): чехол хорошо виден, высокий hero_score."""
+    st = [s for s in shots if s["shot"]["vision"].get("world") == "street_hands"]
+    same = [s for s in st if s["shot"]["vision"].get("color") == color]
+    pool = same or st
+    if not pool:
+        return None
+    return max(pool, key=lambda s: (s["shot"]["vision"].get("hero_score", 0),
+                                    s["shot"]["vision"].get("case_visible_ratio", 0)))
 
 
 def main(argv=None) -> int:
@@ -51,8 +77,11 @@ def main(argv=None) -> int:
     ap.add_argument("--colors", default="black,cognac")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--hook", default="")
+    ap.add_argument("--no-street", action="store_true", help="без уличного кадра")
     a = ap.parse_args(argv)
-    from scripts.make_videos import render         # тяжёлый импорт (cv2) — только при запуске
+    from scripts.make_videos import load_shots, render   # тяжёлый импорт (cv2) — только при запуске
+    from planner import media
+    from planner.templates import seg as plan_seg
     cfg = json.loads((ROOT / "config.json").read_text())
     dcfg = cfg["drive"]
     fps = cfg["render"]["fps"]
@@ -71,6 +100,14 @@ def main(argv=None) -> int:
     tunes = cfg.get("3d", {}).get("material", {})
     texts = json.loads((ROOT / "texts.json").read_text())
     items = texts.get("items", []) if isinstance(texts, dict) else texts
+    carry = next((t["screens"][0] for t in items if t.get("id") == "p_sec_carry"), "Made to carry.")
+    # уличные кадры из индекса исходников (только чтение)
+    index = {} if a.no_street else drive.read_json(f"{dcfg['state']}/clips_index.json", {})
+    shots = load_shots(index, cfg) if index else []
+    sizes = {f["name"]: f.get("size") for f in index.get("files", {}).values()}
+    fids = {f["name"]: f.get("id") for f in index.get("files", {}).values()}
+    clips_dir = REMOTION / "public" / "clips"
+    clips_dir.mkdir(parents=True, exist_ok=True)
     tagline = next((t["screens"][0] for t in items if t.get("screens") and "redesigned" in t["screens"][0]),
                    "The condom case, redesigned.")
 
@@ -100,11 +137,26 @@ def main(argv=None) -> int:
             except Exception as e:                        # noqa: BLE001 — битый трек пропускаем
                 print(f"  трек {name}: {e}", flush=True)
         beats = track.beats if track and track.beats else [k * 0.5 for k in range(40)]
-        cuts, total = snap_cuts(beats, fps)
+        st = pick_street(shots, col) if shots else None
+        order = ORDER_STREET if st else ORDER_PLAIN
+        cuts, total = snap_cuts(beats, fps, [d for _, d in order])
+        street_src = None
+        if st:
+            k = [x for x, _ in order].index("street")
+            dur = (([0, *cuts, total])[k + 1] - ([0, *cuts, total])[k]) / fps
+            sh = st["shot"]
+            start = max(sh["start"] + 0.15, sh["start"] + sh["dur"] / 2 - dur / 2)
+            sg = plan_seg(st, start, dur + 0.1)
+            src = drive.download(dcfg["sources"], st["file"]["name"], ROOT / "work" / "src" / st["file"]["name"],
+                                 sizes.get(st["file"]["name"]), fids.get(st["file"]["name"]))
+            street_src = f"clips/street_{col}.mp4"
+            media.cut(src, sg.src_start, sg.src_dur, REMOTION / "public" / street_src, fps, cfg["render"]["crf"],
+                      sg.hdr, sg.bbox, cfg["render"]["hdr_tonemap"], stabilize=sg.stabilize, zoom=sg.zoom)
+        segs = build_segs(order, cuts, total, street_src, carry)
         other = "cognac" if col == "black" else "black"
         props = {"fps": fps, "durationInFrames": total, "color": col, "model": f"models/{col}.glb",
                  "model2": f"models/{other}.glb", "tune": tunes.get(col), "tune2": tunes.get(other),
-                 "cuts": cuts, "tagline": tagline, "hook": a.hook or None}
+                 "segs": segs, "tagline": tagline, "hook": a.hook or None}
         name = f"{i:02d}_studio_{col}"
         d = out_root / name
         d.mkdir(parents=True, exist_ok=True)
@@ -129,7 +181,8 @@ def main(argv=None) -> int:
                        cwd=ROOT, check=True)
         shutil.copy2(d / "cover.jpg", sb / f"cover_{name}.jpg")
         (d / "caption_tiktok.txt").write_text(f"{tagline}\n\n#plaire\n")
-        report += [f"## {name}", f"- цвет {col}, {total / fps:.1f} с, склейки на долях: "
+        report += [f"## {name}", f"- монтаж: {' → '.join(('улица ' + st['file']['name']) if g['kind'] == 'clip' else '3D ' + str(g['shot']) for g in segs)}",
+                   f"- цвет {col}, {total / fps:.1f} с, склейки на долях: "
                    f"{', '.join(f'{c / fps:.2f}' for c in cuts)} с",
                    f"- музыка: {track.title if track else '—'} ({track.bpm if track else '—'} BPM, с {track.start_s if track else 0} с); "
                    f"{info.get('lufs')} LUFS, пик {info.get('true_peak')} dBTP",

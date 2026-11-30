@@ -1,7 +1,7 @@
 import React, {useMemo} from 'react';
 import {ThreeCanvas} from '@remotion/three';
 import {useThree} from '@react-three/fiber';
-import {AbsoluteFill, Easing, interpolate, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Easing, interpolate, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {DrawNow, MaterialTune, tuneMaterials, useModel} from '../components/Case3D';
 import {Wordmark} from '../components/Wordmark';
@@ -18,10 +18,14 @@ export type StudioProps = {
   model2: string;          // второй цвет (план «два цвета»)
   tune?: MaterialTune;
   tune2?: MaterialTune;
-  cuts: number[];          // кадры начала планов 2…6 (по долям музыки)
+  segs: Seg[];             // монтаж: 3D-планы и уличные кадры по очереди, склейки на долях музыки
   tagline: string;         // подпись под вордмарком (из texts.json)
   hook?: string;           // короткая строка в начале (необязательно)
 };
+
+/** 3D-план (номер в SHOTS) или живой уличный кадр (клип 1080×1920 в public/clips). */
+export type Seg = {kind: 'cgi'; shot: number; from: number; dur: number}
+  | {kind: 'clip'; src: string; from: number; dur: number; text?: string};
 
 const D = Math.PI / 180;
 const ease = Easing.bezier(0.33, 0, 0.2, 1);           // плавный проезд, без рывка в начале и конце
@@ -103,16 +107,30 @@ const Grain: React.FC<{seed: number}> = ({seed}) => (
   </svg>
 );
 
+/** Подпись на уличном кадре: по центру сверху, тем же шрифтом, что вордмарк-подпись; проявляется и гаснет. */
+const ClipText: React.FC<{text: string; total: number}> = ({text, total}) => {
+  const f = useCurrentFrame();
+  const op = Math.min(interpolate(f, [6, 16], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}),
+    interpolate(f, [total - 8, total - 2], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}));
+  return (
+    <div style={{position: 'absolute', top: 330, width: '100%', textAlign: 'center', opacity: op, fontFamily: FONT,
+      fontWeight: 400, fontSize: 54, color: '#f6f6f6', textShadow: '0 2px 18px rgba(0,0,0,0.55)'}}>{text}</div>
+  );
+};
+
 export const Studio: React.FC<StudioProps> = (p) => {
   const frame = useCurrentFrame();
   const {width, height, fps} = useVideoConfig();
   const obj = useModel(p.model);
   const obj2 = useModel(p.model2);
-  const bounds = [0, ...p.cuts, p.durationInFrames];
-  let k = 0;
-  while (k < SHOTS.length - 1 && frame >= bounds[k + 1]) k++;
+  const cur = p.segs.find((g) => frame >= g.from && frame < g.from + g.dur) ?? p.segs[p.segs.length - 1];
+  const cgi = p.segs.filter((g) => g.kind === 'cgi');
+  // на уличном кадре 3D не видно — держим соседний 3D-план (модель уже загружена, без пустых кадров)
+  const sg = (cur.kind === 'cgi' ? cur : [...cgi].reverse().find((g) => g.from < cur.from) ?? cgi[0]) as
+    Extract<Seg, {kind: 'cgi'}>;
+  const k = sg.shot;
   const s = SHOTS[k];
-  const f0 = bounds[k], f1 = bounds[k + 1];
+  const f0 = sg.from, f1 = sg.from + sg.dur;
   const t = ease(Math.min(1, Math.max(0, (frame - f0) / Math.max(1, f1 - f0 - 1))));
   const cam = lerp3(s.cam[0], s.cam[1], t);
   const look = lerp3(s.look[0], s.look[1], t);
@@ -127,7 +145,7 @@ export const Studio: React.FC<StudioProps> = (p) => {
   // финал: вордмарк и подпись проявляются (как в образцах — только бренд, без плашек)
   const heroIn = s.hero ? interpolate(local, [0.25 * (f1 - f0), 0.25 * (f1 - f0) + 0.6 * fps], [0, 1],
     {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.16, 1, 0.3, 1)}) : 0;
-  const hookOp = p.hook && k === 0 ? Math.min(
+  const hookOp = p.hook && k === 0 && cur.kind === 'cgi' ? Math.min(
     interpolate(local, [0.35 * fps, 0.75 * fps], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}),
     interpolate(local, [f1 - f0 - 0.5 * fps, f1 - f0 - 0.15 * fps], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}),
   ) : 0;
@@ -164,7 +182,17 @@ export const Studio: React.FC<StudioProps> = (p) => {
             <CaseModel obj={obj} tune={p.tune} rot={rot} pos={[0, s.hero ? -0.12 : 0, 0]} />
           ) : null}
         </ThreeCanvas>
-        {/* виньетка */}
+        {/* уличные кадры: чистая склейка в долю; цвет и контраст ближе к студии (темнее, плотнее) */}
+        {p.segs.map((g, i) => g.kind === 'clip' ? (
+          <Sequence key={`c${i}`} from={g.from} durationInFrames={g.dur} layout="none">
+            <AbsoluteFill style={{backgroundColor: '#050505'}}>
+              <OffthreadVideo src={staticFile(g.src)} muted style={{width: '100%', height: '100%', objectFit: 'cover',
+                filter: 'contrast(1.08) saturate(0.92) brightness(0.9)'}} />
+            </AbsoluteFill>
+            {g.text ? <ClipText text={g.text} total={g.dur} /> : null}
+          </Sequence>
+        ) : null)}
+        {/* виньетка — поверх и 3D, и уличных кадров */}
         <AbsoluteFill style={{background: 'radial-gradient(ellipse 90% 70% at 50% 50%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.55) 100%)'}} />
         {hookOp > 0 ? (
           <div style={{position: 'absolute', top: 330, width: '100%', textAlign: 'center', opacity: hookOp,

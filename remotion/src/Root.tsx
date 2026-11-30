@@ -40,7 +40,9 @@ export const Root: React.FC = () => (
       defaultProps={{model: 'models/black.glb', view: 'three_quarter' as View}} />
     <Composition id="studio-film" component={Studio} width={1080} height={1920} fps={30} durationInFrames={360}
       defaultProps={{fps: 30, durationInFrames: 360, color: 'black', model: 'models/black.glb', model2: 'models/cognac.glb',
-        cuts: [75, 120, 165, 210, 270], tagline: 'The condom case, redesigned.'} as StudioProps}
+        segs: [{kind: 'cgi', shot: 0, from: 0, dur: 75}, {kind: 'cgi', shot: 1, from: 75, dur: 45},
+          {kind: 'cgi', shot: 2, from: 120, dur: 45}, {kind: 'cgi', shot: 3, from: 165, dur: 45},
+          {kind: 'cgi', shot: 4, from: 210, dur: 60}, {kind: 'cgi', shot: 5, from: 270, dur: 90}], tagline: 'The condom case, redesigned.'} as StudioProps}
       calculateMetadata={({props}) => ({durationInFrames: props.durationInFrames, fps: props.fps})} />
   </>
 );
