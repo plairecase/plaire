@@ -784,6 +784,7 @@ def main(argv=None) -> int:
               tunes=c3.get("material", {}), force3d=[],
               calm=cfg.get("edit", {}).get("style") == "calm",
               auto_profile3d=cfg.get("edit", {}).get("style") != "calm",
+              trans3d_only=cfg.get("edit", {}).get("three_d") == "transitions",
               max3d_share=c3.get("max_share_of_duration", 0.3))
     skipped: list[str] = []
     bpm_cycle = cfg.get("beat_grid_bpm", [120])

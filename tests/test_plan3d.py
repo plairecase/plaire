@@ -285,3 +285,20 @@ def test_calm_never_shrinks_frame():
                     continue
                 if p is not None:
                     assert all(min(cl["pushIn"]) >= 1.0 for cl in p.props["clips"]), (tpl, bpm, purpose)
+
+
+def test_trans3d_only_has_only_transitions():
+    """3D только в переходах (владелец 30.11): ни 3D-планов, ни 3D-финала; пролёт на склейке разрешён."""
+    for tpl in ("p_gloves_pov", "p_studio_to_life"):
+        for purpose in ("organic", "promote"):
+            c = ctx(["s_two_colours", "s_profile"])
+            c.calm, c.auto_profile3d, c.trans3d_only = True, False, True
+            c.beats = [round(i * 60 / 123, 3) for i in range(90)]
+            try:
+                p = worlds.build(c, tpl, purpose)
+            except Exception:                              # noqa: BLE001 — шаблону не хватает планов в фикстуре
+                continue
+            if p is None:
+                continue
+            kinds = {l["type"] for l in p.props["threeD"]}
+            assert kinds <= {"fly", "spin", "flip", "push", "drop"}, (tpl, purpose, kinds)

@@ -372,6 +372,8 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
   const frame = useCurrentFrame();
   const obj = useModel(src);
   const obj2 = useModel(src2 ?? src);
+  const flyGhosts = useMemo(() => (scene === 'fly' && obj ? [0.3, 0.18, 0.09].map((o) => ghostClone(obj, o)) : null),
+    [scene, obj]);
   const L = light ?? {x: -1, y: 1, warm: false};
   const key = L.warm ? '#fff1de' : '#ffffff';
   const trans = scene === 'spin' || scene === 'flip' || scene === 'push' || scene === 'drop';
@@ -429,6 +431,10 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
           ) : null}
           {obj && !trans ? <Model obj={obj} scene={scene} total={total} frame={frame} view={view} tune={tune} slot={0}
             size={size} /> : null}
+          {/* пролёт: «шлейф» из 3 подкадров — смаз движения, как у быстрого переноса продукта в рекламе */}
+          {scene === 'fly' && flyGhosts ? flyGhosts.map((g, k) => (
+            <Model key={`fg${k}`} obj={g} scene={scene} total={total} frame={frame - 0.35 * (k + 1)} tune={undefined} />
+          )) : null}
           {scene === 'two_colours' && obj2 ? (
             <Model obj={obj2} scene={scene} total={total} frame={frame} tune={tune2} slot={1} size={size} />
           ) : null}

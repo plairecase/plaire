@@ -192,10 +192,11 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     else:
         ib = 60.0 / bpm_fallback
     bar = 4 * ib
-    wanted = list(ctx.force3d)
+    wanted = [] if ctx.trans3d_only else list(ctx.force3d)   # 3D только в переходах: никаких 3D-планов
     # нет надёжного кадра с торцом (разметка «торец» на наших исходниках не подтверждается визуальной
     # проверкой) → торец показывает 3D s_profile (инструкция 3D, раздел 6.3); в organic — один 3D-план
-    if "profile" in spec["steps"] and not any(x in SEG3D or x in TRANS3D for x in wanted) and ctx.auto_profile3d:
+    if "profile" in spec["steps"] and not any(x in SEG3D or x in TRANS3D for x in wanted) and ctx.auto_profile3d \
+            and not ctx.trans3d_only:
         wanted.append("s_profile")
     scenes3d = [sc for sc in wanted if sc in SEG3D and W != "street_hands"
                 and (ctx.models.get(C) if sc != "s_two_colours" else (ctx.models.get("black") and ctx.models.get("cognac")))]
@@ -636,7 +637,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             three.append(tl)
             trans_used = want_t[0]
             sfx.append({"t": round(tl["from"] / fps, 2), "kind": "whoosh", "gain_db": -6})
-    if model and not trans_used and not ctx.calm:
+    if model and not trans_used and (not ctx.calm or ctx.trans3d_only):
         seg_s = sum(l["durationInFrames"] for l in seg3d_layers) / fps
         cands = [k for k in range(1, len(clips)) if clip_roles[k] not in ("loop", "card") and not after3d[k]
                  and not any(l["afterClip"] == k for l in seg3d_layers)]
@@ -656,7 +657,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
                           "durationInFrames": fly})
             sfx.append({"t": round(max(0.0, (cut - 9) / fps), 2), "kind": "whoosh", "gain_db": -3})
             fly_used = True
-        if end:
+        if end and not ctx.trans3d_only:
             # финал promote: 3D-чехол медленно поворачивается на бумаге под вордмарком и ценой
             three.append({"type": "hero", "model": model, "tune": ctx.tunes.get(C), "from": end["from"],
                           "durationInFrames": end["durationInFrames"]})
