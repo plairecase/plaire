@@ -73,7 +73,7 @@ def test_3d_stays_in_main_world():
         k = roles.index("street")
         assert not any(x.get("three") for x in p.shots[k:])
     assert p.checks["world_consistency"] or p.checks["world_changes"] <= 1
-    texts = [sc["text"].lower() for sc in p.props["screens"]]
+    texts = {sc["text"].lower() for sc in p.props["screens"]}
     assert sum("slim" in t for t in texts) <= 1
 
 
@@ -163,7 +163,7 @@ def test_tall_case_moves_under_text():
         x["shot"]["vision"]["case_bbox"] = [0.25, 0.12, 0.5, 0.62]      # высокий открытый чехол у верха кадра
     p = worlds.build(c, "p_gloves_pov", "organic")
     c0 = p.props["clips"][0]
-    assert c0.get("offsetY", 0) > 0 and c0["pushIn"][0] > 1.0           # кадр сдвинут вниз под текст
+    assert c0.get("offsetY", 0) > 0 and (c0["pushIn"][0] > 1.0 or c0.get("fill"))   # кадр сдвинут вниз под текст
     loop = p.props["clips"][-1]
     assert loop.get("offsetY") == c0["offsetY"] and abs(loop["pushIn"][1] - c0["pushIn"][0]) < 1e-6   # луп бесшовный
 

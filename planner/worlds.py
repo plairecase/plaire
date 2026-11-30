@@ -107,11 +107,11 @@ def pick_text(ctx: Ctx, role: str, used: set, shot: dict | None = None, ban_word
 
 
 # fix-01 §3 + визуальная проверка: хуки, которые проверка считает выгодой/проблемой (не настроением)
-STRONG_HOOKS = {"p_hook_02", "p_hook_05", "p_hook_09", "p_hook_17", "p_hook_07", "p_hook_04",
+STRONG_HOOKS = {"p_hook_19", "p_hook_20", "p_hook_02", "p_hook_04", "p_hook_07",
                 "p_hook_03", "p_hook_10", "p_hook_13", "p_hook_16", "p_hook_01", "p_hook_18"}
 
 
-def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str) -> dict:
+def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str, ban_words: tuple = ()) -> dict:
     avoid = ctx.avoid_hooks
     if not [t for t in ctx.texts if t["id"] in STRONG_HOOKS and t["id"] not in avoid]:
         avoid = set()                                   # все сильные хуки уже были — начинаем круг заново
@@ -123,18 +123,21 @@ def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str) -> dict:
     # «Holds 2 / Two condoms» — только если в кадре видно обе штуки (fix-03, правило 2).
     # В текущих исходниках внутри виден один, поэтому хуки «про два» не берём, пока нет такого кадра.
     two_visible = bool(v(first).get("two_visible"))
-    if template == "p_studio_to_life":
-        pref = [t for t in pool if t["id"] == "p_hook_05"]                # «The condom case, redesigned.»
-    elif two_visible:
+    if two_visible:
         pref = [t for t in pool if t.get("shot") == "inside" and len(t["screens"]) == 1]
     else:
+        # проверка: «redesigned», «deserve better», «done right» — слоганы; нужна выгода или проблема
         pref = [t for t in pool if t.get("shot") != "inside" and len(t["screens"]) == 1
-                and t["id"] in ("p_hook_02", "p_hook_05", "p_hook_17", "p_hook_09")]
+                and t["id"] in ("p_hook_19", "p_hook_20", "p_hook_02", "p_hook_04")]
     if {"text_readable", "text_not_cut"} & ctx.qc_fail:              # прошлая попытка: текст нечитаем → короче
         pref = [t for t in pref if len(t["screens"][0]) <= 24] or pref
     # разбор: хук в 3 строки заставляет сдвигать и увеличивать кадр — чехол упирается в края; берём ≤ 2 строк
     pref = [t for t in pref if len(t["screens"][0]) <= 34] or pref
     pool = [t for t in pool if len(t["screens"][0]) <= 34] or pool
+    if ban_words:                                    # хук не повторяет текст 3D-плана (Ultra-slim, Two colours)
+        nob = lambda t: not any(w in " ".join(t["screens"]).lower() for w in ban_words)
+        pref = [t for t in pref if nob(t)] or pref
+        pool = [t for t in pool if nob(t)] or pool
     return ctx.rng.choice(pref or [t for t in pool if t.get("shot") != "inside"] or pool
                           or [t for t in ctx.texts if t["id"] in ("p_hook_02", "p_hook_05")])
 
@@ -312,10 +315,10 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     # 5. клипы и тексты
     segments, clips, screens, sfx = [], [], [], [{"t": 0.0, "kind": "click", "gain_db": -4}]
     used_texts = set()
-    hook = pick_hook(ctx, chosen[0][0], purpose, template)
     ban_words = tuple(w for sc_, ws in (("s_profile", ("slim",)), ("s_two_colours", ("colour",)),
                                         ("s_float_callouts", ("leather", "magnetic")), ("s_hero_spin", ("redesigned",)))
                       if any(x[0].get("three") == sc_ for x in chosen) for w in ws)
+    hook = pick_hook(ctx, chosen[0][0], purpose, template, ban_words)
     # тексты заранее (текст = план): нужно знать, какие планы останутся без текста
     pre_txt = []
     for i, (s, role, nb) in enumerate(chosen):
@@ -368,48 +371,54 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
                 if add > 0 and usable_len(s_) >= (nb_ + add) * ib:
                     chosen[j] = (s_, r_, nb_ + add)
                     loop_b -= add
-        # всё ещё длинный луп → добираем материал: свободный план того же мира/цвета или вторая половина
-        # уже взятого дубля (другой отрезок, без повтора кадров); без текста, ~1 с, не подряд с другим «без текста»
-        guard = 0
-        while loop_b * ib > 1.2 + 1e-6 and guard < 4:
-            guard += 1
-            nb_x = min(cap_nb, loop_b - max(2, int(0.7 / ib + 1e-6)))
-            if nb_x < 2:
-                break
-            d_x = nb_x * ib
-            spare = [x for x in pool if x not in used and x is not chosen[0][0] and usable_len(x) >= d_x]
-            new_entry, after = None, None
-            if spare:
-                x = max(spare, key=lambda x: (v(x).get("hands") in ("bare", "gloves"), v(x)["hero_score"]))
-                used.append(x)
-                new_entry = (x, "palm" if is_palm(x) else "close", nb_x)
-            else:
-                # самый длинный уже взятый дубль (не хук), который делится на два отрезка
-                cands = [(j, e) for j, e in enumerate(chosen) if j > 0 and not e[0].get("three")
-                         and e[0]["shot"]["dur"] - 0.6 >= e[2] * ib + d_x + 0.2]
-                if not cands:
-                    break
-                j, (x, r_, nb_) = max(cands, key=lambda je: je[1][0]["shot"]["dur"])
-                st, du = x["shot"]["start"], x["shot"]["dur"]
-                cut_at = st + 0.15 + nb_ * ib + 0.1
-                a = {**x, "shot": {**x["shot"], "id": x["shot"]["id"] + "#a", "start": st, "dur": cut_at - st, "end": cut_at}}
-                b = {**x, "shot": {**x["shot"], "id": x["shot"]["id"] + "#b", "start": cut_at,
-                                   "dur": st + du - cut_at, "end": st + du}}
-                chosen[j] = (a, r_, nb_)
-                new_entry, after = (b, r_, nb_x), j
-            # место: после плана с текстом, перед планом с текстом/3D (не два «без текста» подряд)
-            stop_k = next((k for k, (_, r_, _) in enumerate(chosen) if spec["change"] and r_ == spec["change"]["step"]),
-                          len(chosen))                      # только в основном мире, до смены мира
-            spots = [k for k in range(1, stop_k + 1)
-                     if pre_txt[k - 1] is not None and (k == len(chosen) or pre_txt[k] is not None or chosen[k][0].get("three"))]
-            if after is not None and (after + 1) in spots:
-                pos = after + 1
-            elif spots:
-                pos = spots[-1] if new_entry[1] == "palm" else spots[0]
-            else:
-                break
-            chosen.insert(pos, new_entry)
+    # всё ещё длинный луп (organic) или короткое тело promote (< 9 с с карточкой) → добираем материал:
+    # свободный план того же мира/цвета (без текста, ~1 с, не подряд с другим «без текста») или продолжение
+    # уже взятого дубля (другой отрезок того же действия, с тем же текстом — склейка наездом)
+    def short_by():
+        if purpose == "organic":
+            return loop_b - max(2, int(1.0 / ib + 1e-6))
+        return int(math.ceil(7.2 / ib)) - sum(nb for _, _, nb in chosen)
+
+    guard = 0
+    while short_by() >= 2 and guard < 5:
+        guard += 1
+        stop_k = next((k for k, (_, r_, _) in enumerate(chosen) if spec["change"] and r_ == spec["change"]["step"]),
+                      len(chosen))                          # только в основном мире, до смены мира
+        spots = [k for k in range(1, stop_k + 1)
+                 if pre_txt[k - 1] is not None and (k == len(chosen) or pre_txt[k] is not None or chosen[k][0].get("three"))]
+        nb_x = min(cap_nb, short_by())
+        spare = [x for x in pool if x not in used and x is not chosen[0][0] and usable_len(x) >= nb_x * ib]
+        def fits_at(x, k):                                # непрерывность: открыт/закрыт совпадает с соседями
+            a_, b_ = chosen[k - 1][0], (chosen[k][0] if k < len(chosen) else None)
+            ok_prev = a_.get("three") or v(x).get("start_state") in COMPAT.get(v(a_).get("end_state"), {v(x).get("start_state")})
+            ok_next = b_ is None or b_.get("three") or v(b_).get("start_state") in COMPAT.get(v(x).get("end_state"),
+                                                                                         {v(b_).get("start_state")})
+            return ok_prev and ok_next
+
+        options = [(x, k) for x in spare for k in spots if fits_at(x, k)] if nb_x >= 2 else []
+        if options:
+            x, pos = max(options, key=lambda xk: (v(xk[0]).get("hands") in ("bare", "gloves"),
+                                                  v(xk[0])["action"] != "static", v(xk[0])["hero_score"], xk[1]))
+            used.append(x)
+            chosen.insert(pos, (x, "palm" if is_palm(x) else "close", nb_x))
             pre_txt.insert(pos, None)
+        else:
+            # продолжение дубля: самый длинный реальный план (в т. ч. хук), который делится на два отрезка
+            nb_x = min(max_b, short_by())
+            cands = [(j_, e) for j_, e in enumerate(chosen) if j_ < stop_k and not e[0].get("three")
+                     and e[0]["shot"]["dur"] - 0.6 >= e[2] * ib + nb_x * ib + 0.2]
+            if not cands or nb_x < 2:
+                break
+            j_, (x, r_, nb_) = max(cands, key=lambda je: (pre_txt[je[0]] is not None, je[1][0]["shot"]["dur"]))
+            st, du = x["shot"]["start"], x["shot"]["dur"]
+            cut_at = st + 0.15 + nb_ * ib + 0.1
+            a = {**x, "shot": {**x["shot"], "id": x["shot"]["id"] + "#a", "start": st, "dur": cut_at - st, "end": cut_at}}
+            b = {**x, "shot": {**x["shot"], "id": x["shot"]["id"] + "#b", "start": cut_at,
+                               "dur": st + du - cut_at, "end": st + du}, "cont": True}
+            chosen[j_] = (a, r_, nb_)
+            chosen.insert(j_ + 1, (b, r_, nb_x))
+            pre_txt.insert(j_ + 1, pre_txt[j_])               # тот же текст — это то же действие
+        if purpose == "organic":
             loop_b -= nb_x
     t = 0.0
     seg3d_layers, clip_roles, after3d = [], [], []
@@ -425,7 +434,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             # размер 3D-чехла = размер чехла в соседнем реальном кадре (по замеру кадров)
             top_, bot_ = bbox(chosen[i - 1][0])
             real_s = max(0.2, bot_ - top_) * 1920 * 0.95 / 895
-            size = {"s_profile": round(min(1.05, max(0.7, real_s)), 2),
+            size = {"s_profile": round(min(1.15, max(0.95, real_s)), 2),   # крупнее: меньше пустого фона
                     "s_hero_spin": round(min(0.95, max(0.65, real_s)), 2),
                     "s_float_callouts": 0.55}.get(sc3, round(min(0.58, max(0.5, real_s * 0.7)), 2))
             layer = {"type": SEG3D[sc3]["layer"], "scene": sc3, "from": frames(t, fps), "size": size,
@@ -484,7 +493,9 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         clips.append(clip)
         # текст = этот план (хук — на первом); исчезает вместе с планом
         txt = pre_txt[i]
-        if txt:
+        if txt and i > 0 and txt is pre_txt[i - 1] and screens and screens[-1]["text"] == txt["text"]:
+            screens[-1]["durationInFrames"] = frames(t + d, fps) - screens[-1]["from"]   # продолжение дубля
+        elif txt:
             screens.append({"from": frames(t, fps), "durationInFrames": frames(t + d, fps) - frames(t, fps),
                             "text": txt["text"], "eyebrow": txt.get("eyebrow"), "animateIn": i > 0,
                             "role": role, "shot": s["shot"]["id"], "action": txt.get("action")})
@@ -612,12 +623,23 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             if 0.5 + (top - 0.5) * scale + shift_px / 1920 >= need_top or scale > 1.35:
                 break
             shift_px += 30
+        fill = False
+        if 0.5 + (top - 0.5) * scale + shift_px / 1920 < need_top and W in ("studio_paper", "gloves"):
+            # предмет слишком высокий: на ровном фоне (бумага, серый) кадр уменьшается и опускается,
+            # сверху — поле того же цвета под текст (разбор монтажа: текст не должен лежать на чехле)
+            for s_ in (0.9, 0.85, 0.8, 0.75):
+                sh = max(960 * (1 - s_), (need_top - 0.5 - (top - 0.5) * s_) * 1920)
+                if 0.5 + (bot - 0.5) * s_ + sh / 1920 <= 0.97:
+                    scale, shift_px, fill = s_, sh, True
+                    break
         for k, c in enumerate(clips):
             if clip_shots[k] == sc["shot"] and c["from"] < sc["from"] + sc["durationInFrames"] \
                     and sc["from"] < c["from"] + c["durationInFrames"]:
                 c["offsetY"] = round(shift_px)
                 c["pushIn"] = [round(scale * c["pushIn"][0], 3), round(scale * c["pushIn"][1], 3)]
                 c["roomFor"] = "text"
+                if fill:
+                    c["fill"] = True                           # цвет поля подберёт make_videos по кадру
         sc["top"] = 300
 
     # fix-01 §4: на открытом чехле в премиуме — выноска к слоту (линия 300 px)

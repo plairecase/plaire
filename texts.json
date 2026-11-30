@@ -537,6 +537,24 @@
         "Eco-leather. Ultra-slim."
       ],
       "action": "studio_closed"
+    },
+    {
+      "id": "p_hook_19",
+      "style": "premium",
+      "kind": "hook",
+      "shot": "any",
+      "screens": [
+        "No more crushed wrappers."
+      ]
+    },
+    {
+      "id": "p_hook_20",
+      "style": "premium",
+      "kind": "hook",
+      "shot": "any",
+      "screens": [
+        "Slim. Magnetic. Holds 2."
+      ]
     }
   ],
   "caption_ctas": [

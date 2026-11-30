@@ -18,6 +18,8 @@ export type ClipSpec = {
   startFrom?: number;       // с какого кадра клипа начинать (вторая половина плана после jump-zoom)
   role?: string;            // роль плана (для разбивки и проверок)
   punch?: boolean;          // вторая половина плана после резкого наезда
+  fill?: boolean;           // кадр уменьшен на ровном фоне — сверху поле под текст
+  fillColor?: string;       // цвет поля (по верхнему краю кадра)
 };
 
 export type TextScreen = {

@@ -332,7 +332,7 @@ def main(argv=None) -> int:
         order = list(cfg["templates"][style])
         rng.shuffle(order)                               # разные шаблоны день ото дня
         # fix-01 §1: ролики дня различаются — шаблон, который уже был сегодня, в конец очереди
-        used_t = {r_["plan"].template for r_ in results if r_["plan"].purpose == purpose}
+        used_t = {r_["plan"].template for r_ in results}      # ролики дня — из разных шаблонов, если можно
         order.sort(key=lambda t_: t_ in used_t)
         if "t_push_through" in ctx.force3d:              # «влёт в фактуру» есть только там, где мир меняется
             order.sort(key=lambda t_: not (worlds.TEMPLATES.get(t_, {}).get("change")))
@@ -397,6 +397,19 @@ def main(argv=None) -> int:
                     sc["callout"]["until"] = c["from"] + cut - sc["from"]
             p.sfx.append({"t": round((c["from"] + cut) / fps, 2), "kind": "click", "gain_db": -10})
         p.props["clips"] = out
+
+    def fill_colors(p):
+        """Поле над уменьшенным кадром — цвет верхнего края кадра (бумага/серый), без шва."""
+        import numpy as np
+        for c in p.props["clips"]:
+            if not c.get("fill") or not c.get("src"):
+                continue
+            try:
+                fr = pose3d.read_frame(REMOTION / "public" / c["src"], c["durationInFrames"] // 2)
+                b, g, r = (int(x) for x in np.median(fr[:40].reshape(-1, 3), axis=0))
+                c["fillColor"] = f"#{r:02x}{g:02x}{b:02x}"
+            except Exception:                            # noqa: BLE001
+                c["fillColor"] = "#e9e6e1"
 
     def text_colors(p):
         """Цвет текста — по кадру, который реально будет под текстом (после кадрирования и стабилизации):
@@ -550,6 +563,7 @@ def main(argv=None) -> int:
             if lum <= 0.55:
                 l["ink"] = "#ffffff"
             print(f"  3D {l.get('scene')}: фон {l['bg']}, свет {l['light']}, зерно {l['grain']}", flush=True)
+        fill_colors(p)
         text_colors(p)
         landing_targets = prep_transitions(p)
         punch_splits(p)
