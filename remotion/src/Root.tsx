@@ -1,6 +1,7 @@
 import React from 'react';
 import {CalculateMetadataFunction, Composition} from 'remotion';
 import {Video} from './compositions/Video';
+import {Studio, StudioProps} from './compositions/Studio';
 import {Case3D, MaterialTune, View} from './components/Case3D';
 import {loadFonts} from './fonts';
 import type {VideoProps} from './types';
@@ -37,5 +38,9 @@ export const Root: React.FC = () => (
       defaultProps={{...demo, template: 'n_statement', style: 'native'}} calculateMetadata={meta} />
     <Composition id="model-still" component={ModelStill} width={1080} height={1920} fps={30} durationInFrames={30}
       defaultProps={{model: 'models/black.glb', view: 'three_quarter' as View}} />
+    <Composition id="studio-film" component={Studio} width={1080} height={1920} fps={30} durationInFrames={360}
+      defaultProps={{fps: 30, durationInFrames: 360, color: 'black', model: 'models/black.glb', model2: 'models/cognac.glb',
+        cuts: [75, 120, 165, 210, 270], tagline: 'The condom case, redesigned.'} as StudioProps}
+      calculateMetadata={({props}) => ({durationInFrames: props.durationInFrames, fps: props.fps})} />
   </>
 );

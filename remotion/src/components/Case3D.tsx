@@ -18,7 +18,7 @@ export type View = 'top' | 'three_quarter' | 'edge' | 'back';
 /** Модель .glb: нормируем по наибольшей стороне, центрируем, Y вверх (раздел 8 инструкции). */
 export type MaterialTune = {roughness?: number | null; tint?: number; normalScale?: number | null};
 
-const tuneMaterials = (obj: THREE.Object3D, tune?: MaterialTune) => {
+export const tuneMaterials = (obj: THREE.Object3D, tune?: MaterialTune) => {
   if (!tune) return;
   obj.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
@@ -32,7 +32,7 @@ const tuneMaterials = (obj: THREE.Object3D, tune?: MaterialTune) => {
   });
 };
 
-const useModel = (src: string) => {
+export const useModel = (src: string) => {
   const [obj, setObj] = useState<THREE.Object3D | null>(null);
   const [handle] = useState(() => delayRender(`3D ${src}`));
   useEffect(() => {
@@ -72,7 +72,7 @@ const useModel = (src: string) => {
 
 /** Сцена рисуется только при смене кадра; модель, загруженная позже, иначе не попадёт в кадр
  *  (особенно в стоп-кадре). Принудительно перерисовываем и только потом отпускаем рендер. */
-const DrawNow: React.FC = () => {
+export const DrawNow: React.FC = () => {
   const advance = useThree((st) => st.advance);
   const [handle] = useState(() => delayRender('3D: первая отрисовка модели'));
   useEffect(() => {
