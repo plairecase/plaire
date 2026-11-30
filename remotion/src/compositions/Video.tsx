@@ -11,7 +11,7 @@ import type {VideoProps} from '../types';
 export const Video: React.FC<VideoProps> = (p) => (
   <AbsoluteFill style={{backgroundColor: '#000'}}>
     <ClipLayer clips={p.clips} />
-    {(p.threeD ?? []).map((l, i) => (
+    {(p.threeD ?? []).map((l, i) => l.type === 'fly' ? null : (
       <Sequence key={`3d${i}`} from={l.from} durationInFrames={l.durationInFrames} layout="none">
         <Case3D src={l.model} scene={l.type} total={l.durationInFrames} src2={l.model2} tune={l.tune}
           tune2={l.tune2} bg={l.bg} bgImage={l.bgImage} light={l.light} grain={l.grain} fade={l.fade} ink={l.ink}
@@ -20,6 +20,11 @@ export const Video: React.FC<VideoProps> = (p) => (
       </Sequence>
     ))}
     {p.style === 'premium' ? <Hook screens={p.screens} color={p.textColor} anim={p.textAnim} /> : <NativeText screens={p.screens} />}
+    {(p.threeD ?? []).map((l, i) => l.type !== 'fly' ? null : (
+      <Sequence key={`fly${i}`} from={l.from} durationInFrames={l.durationInFrames} layout="none">
+        <Case3D src={l.model} scene={l.type} total={l.durationInFrames} tune={l.tune} />
+      </Sequence>
+    ))}
     {p.endFrame ? (
       <Sequence from={p.endFrame.from} durationInFrames={p.endFrame.durationInFrames} layout="none">
         <EndFrame spec={p.endFrame} />

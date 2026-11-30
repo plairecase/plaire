@@ -99,7 +99,7 @@ const Model: React.FC<{obj: THREE.Object3D; scene: Scene3D; total: number; frame
   }, [obj, tune]);
   if (!clone) return null;
   const ease = Easing.bezier(0.16, 1, 0.3, 1);
-  let rotY = 0, rotX = 0.35, scale = 1, y = 0, z = 0;
+  let rotY = 0, rotX = 0.35, rotZ = 0, scale = 1, x = 0, y = 0, z = 0;
   if (scene === 'view') {
     // контрольный лист: фиксированные ракурсы
     const deg = Math.PI / 180;
@@ -151,16 +151,22 @@ const Model: React.FC<{obj: THREE.Object3D; scene: Scene3D; total: number; frame
     scale = size ?? 0.85;
     y = 0.0;
   } else {
-    // переход: чехол влетает, вращаясь, закрывает кадр в середине (там склейка) и пролетает сквозь камеру
-    const p = frame / Math.max(1, total);
-    rotY = p * Math.PI * 2.2;
-    rotX = 0.5 - p * 0.6;
-    // полностью закрывает кадр лишь 2–3 кадра (иначе читается как «пустая вставка»)
-    scale = interpolate(p, [0, 0.62, 0.8, 1], [0.25, 2.4, 6, 14], {easing: Easing.in(Easing.quad)});
-    z = 0;
+    // пролёт (правка владельца 30.11: «странный» — появлялся палочкой поверх настоящего чехла):
+    // чехол влетает из-за правого нижнего края, проносится у самой камеры (закрывает кадр на склейке,
+    // ≈ 70 % пролёта) и уходит за левый верхний край — как быстрый «вжух» продукта в рекламе
+    const p = Math.min(1, Math.max(0, frame / Math.max(1, total)));
+    const K = [0, 0.72, 1];
+    const opt = {easing: Easing.inOut(Easing.quad), extrapolateLeft: 'clamp' as const, extrapolateRight: 'clamp' as const};
+    x = interpolate(p, K, [1.05, 0.0, -1.1], opt);
+    y = interpolate(p, K, [-1.25, 0.0, 1.2], opt);
+    z = interpolate(p, K, [1.2, 3.25, 1.4], opt);
+    rotY = interpolate(p, K, [-0.9, 0.15, 0.9], opt);
+    rotX = interpolate(p, K, [0.5, 0.05, -0.4], opt);
+    rotZ = interpolate(p, K, [0.5, 0.1, -0.3], opt);
+    scale = 1.15;
   }
   return (
-    <group position={[0, y, z]} rotation={[rotX, rotY, 0]} scale={scale}>
+    <group position={[x, y, z]} rotation={[rotX, rotY, rotZ]} scale={scale}>
       <DrawNow />
       <primitive object={clone} />
     </group>
@@ -405,7 +411,8 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
       ) : null}
       {segment && !clear ? <div style={{position: 'absolute', inset: 0,
         background: 'radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.16) 100%)'}} /> : null}
-      <div style={{position: 'absolute', inset: 0, filter: segment ? 'blur(0.5px)' : undefined}}>
+      <div style={{position: 'absolute', inset: 0, filter: segment ? 'blur(0.5px)'
+        : scene === 'fly' ? `blur(${(10 * Math.sin(Math.PI * Math.min(1, frame / Math.max(1, total)))).toFixed(1)}px)` : undefined}}>
         <ThreeCanvas width={width} height={height} shadows camera={{fov: 30, position: [0, 0, 4]}}
           gl={{alpha: true, antialias: true, preserveDrawingBuffer: true}}>
           <ambientLight intensity={0.55} />
@@ -429,8 +436,8 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
             <TransitionModel obj={obj} kind={scene as TKind} A={poseA} B={poseB ?? poseA} frame={frame} total={total}
               tune={tune} fade={fade} />
           ) : null}
-          {obj && !trans ? <Model obj={obj} scene={scene} total={total} frame={frame} view={view} tune={tune} slot={0}
-            size={size} /> : null}
+          {obj && !trans ? <Model obj={obj} scene={scene} total={total} frame={frame} view={view}
+            tune={scene === 'fly' ? {...(tune ?? {}), normalScale: 0.3} : tune} slot={0} size={size} /> : null}
           {/* пролёт: «шлейф» из 3 подкадров — смаз движения, как у быстрого переноса продукта в рекламе */}
           {scene === 'fly' && flyGhosts ? flyGhosts.map((g, k) => (
             <Model key={`fg${k}`} obj={g} scene={scene} total={total} frame={frame - 0.35 * (k + 1)} tune={undefined} />
