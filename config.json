@@ -22,7 +22,8 @@
     "effort": "low",
     "price_in_per_m": 2.0,
     "price_out_per_m": 10.0,
-    "max_workers": 4
+    "max_workers": 4,
+    "max_usd_per_run": 0.25
   },
   "index": {
     "min_shot_s": 0.6,

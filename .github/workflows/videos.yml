@@ -18,6 +18,10 @@ on:
         type: choice
         options: [all, premium, promote]
         default: all
+      vision:
+        description: "Проверять ролики через Claude (тратит кредит Anthropic)"
+        type: boolean
+        default: false
       check_old:
         description: "Прогнать визуальную проверку на старых роликах теста 1450 (должны не пройти)"
         type: boolean
@@ -91,10 +95,12 @@ jobs:
           IN_ONLY: ${{ inputs.only || 'all' }}
           IN_SEED: ${{ inputs.seed }}
           IN_FORCE3D: ${{ inputs.force3d }}
+          IN_VISION: ${{ inputs.vision }}
         run: |
           args=(--mode test --only "$IN_ONLY")
           [ -n "$IN_SEED" ] && args+=(--seed "$IN_SEED")
           [ -n "$IN_FORCE3D" ] && args+=(--force3d "$IN_FORCE3D")
+          [ "$IN_VISION" = "true" ] || args+=(--no-vision)
           python -m scripts.make_videos "${args[@]}"
 
       - name: Превью (артефакт)

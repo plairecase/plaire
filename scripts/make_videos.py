@@ -226,6 +226,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", default="test", choices=["test", "daily"])
     ap.add_argument("--force", action="store_true", help="daily: пересобрать, даже если ролики дня уже есть")
+    ap.add_argument("--no-vision", action="store_true", help="без проверки Claude (тесты не тратят кредит)")
     ap.add_argument("--seed", type=int)
     ap.add_argument("--local", type=Path)
     ap.add_argument("--hdr-compare", action="store_true")
@@ -660,7 +661,10 @@ def main(argv=None) -> int:
                 cv2.imwrite(str(WORK / f"3d_{name}.jpg"), sheet3d,
                             [cv2.IMWRITE_JPEG_QUALITY, 85])
         vq = None
-        if vision_client is not None and vision_off["why"]:
+        cap = cfg["claude"].get("max_usd_per_run", 0.25)
+        if vision_usage is not None and vision_usage.cost_usd >= cap and not vision_off["why"]:
+            vision_off["why"] = f"лимит расходов на запуск ${cap:.2f}"        # кредит не уходит на повторы
+        if vision_off["why"] and (vision_client is not None or args.no_vision):
             errs.append(f"визуальная проверка не выполнена ({vision_off['why']}) — посмотрите ролик сами")
         elif vision_client is not None:
             try:
@@ -711,7 +715,9 @@ def main(argv=None) -> int:
     # визуальная проверка (Claude): нужен ключ; без него — только технические проверки
     vision_client = vision_usage = None
     vision_off = {"why": None}                          # кредит закончился → больше не спрашиваем Claude в этом запуске
-    if not args.local:
+    if args.no_vision:
+        vision_off["why"] = "тестовый запуск без Claude"
+    if not args.local and not args.no_vision:
         try:
             from analyze import vision as vis
             vision_client = vis.make_client()
