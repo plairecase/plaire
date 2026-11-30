@@ -101,6 +101,16 @@ def cut(src: Path, start: float, dur: float, out: Path, fps: int, crf: int, hdr:
     raise RuntimeError(f"нарезка {src.name} {start:.2f}+{dur:.2f}: {err}")
 
 
+def trim_frames(clip: Path, a: int, b: int, out: Path, crf: int) -> Path:
+    """Кадры [a, b) готового клипа — точно по кадрам (луп-разбег и первый план режутся из одного куска)."""
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(clip),
+                    "-vf", f"trim=start_frame={a}:end_frame={b},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=1",
+                    "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-pix_fmt", "yuv420p",
+                    "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+                    "-movflags", "+faststart", str(out)], check=True, timeout=300)
+    return out
+
+
 def reverse_head(clip: Path, dur: float, out: Path, crf: int) -> Path:
     """Первые dur секунд готового клипа задом наперёд (для бесшовного лупа)."""
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(clip), "-t", f"{dur:.3f}",

@@ -517,12 +517,28 @@ def main(argv=None) -> int:
         t1 = time.time()
         for sg in p.segments:
             get_src(sg.name)
+        # луп-разбег (спокойный монтаж): разбег и первый план режутся одним куском (одна стабилизация и
+        # кадрирование), потом делятся по кадру — шов лупа (последний кадр → кадр 0) без скачка
+        fps_ = cfg["render"]["fps"]
+        pre_sg = p.segments[-1] if p.segments and p.segments[-1].shot_id.endswith("#loop") \
+            and not p.segments[-1].reverse else None
+        whole = None
+        if pre_sg:
+            fs = p.segments[0]
+            whole = REMOTION / "public" / f"clips/w{clip_no[0]}.mp4"
+            media.cut(local_src[fs.name], pre_sg.src_start, pre_sg.src_dur + fs.src_dur, whole, fps_,
+                      cfg["render"]["crf"], fs.hdr, fs.bbox, cfg["render"]["hdr_tonemap"],
+                      stabilize=fs.stabilize, zoom=fs.zoom)
+            n_pre = round(pre_sg.src_dur * fps_)
         for sg, clip in zip(p.segments, p.props["clips"]):
             rel = f"clips/c{clip_no[0]}.mp4"
             clip_no[0] += 1
             print(f"  нарезка {rel}: {sg.name} {sg.src_start:.1f}+{sg.src_dur:.1f}"
                   f"{' +стабилизация' if sg.stabilize else ''}{' (луп)' if sg.reverse else ''}", flush=True)
-            if sg.reverse and p.segments[0].out:
+            if whole is not None and (sg is p.segments[0] or sg is pre_sg):
+                a, b = (n_pre, n_pre + round(sg.src_dur * fps_) + 2) if sg is p.segments[0] else (0, n_pre)
+                media.trim_frames(whole, a, b, REMOTION / "public" / rel, cfg["render"]["crf"])
+            elif sg.reverse and p.segments[0].out:
                 # луп = обратный ход первого клипа: последний кадр ролика точно равен первому
                 media.reverse_head(REMOTION / "public" / p.segments[0].out, sg.src_dur,
                                    REMOTION / "public" / rel, cfg["render"]["crf"])
@@ -532,6 +548,8 @@ def main(argv=None) -> int:
                           stabilize=sg.stabilize, reverse=sg.reverse, zoom=sg.zoom)
             clip["src"] = rel
             sg.out = rel
+        if whole is not None:
+            whole.unlink(missing_ok=True)
         # 3D-планы: фон, свет и зерно — по реальному плану перед ними (инструкция 3D, раздел 4)
         for l in p.props.get("threeD") or []:
             if "afterClip" not in l:

@@ -517,10 +517,9 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         if i == 0:
             src = s["shot"]["start"] + 0.15
             # спокойный монтаж: луп = живой «разбег» того же дубля прямо перед кадром 0 (без стоп-кадра и
-            # обратного хода) — если в дубле хватает материала и он без стабилизации (иначе шов прыгнет)
+            # обратного хода) — если в дубле хватает материала; разбег и план режутся одним куском (make_videos)
             pre = (loop_b * ib) if purpose == "organic" else 0.0
-            if ctx.calm and pre > 0 and not seg(s, src, d).stabilize \
-                    and s["shot"]["dur"] - 0.3 >= pre + d + 0.1:
+            if ctx.calm and pre > 0 and s["shot"]["dur"] - 0.3 >= pre + d + 0.1:
                 src += pre
                 preroll = True
             else:
