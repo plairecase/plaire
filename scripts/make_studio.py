@@ -61,11 +61,15 @@ def build_segs(order: list, cuts: list[int], total: int, street_src: str | None,
     return segs
 
 
-def pick_street(shots: list[dict], color: str) -> dict | None:
+def pick_street(shots: list[dict], color: str, prefer: list[str] | None = None) -> dict | None:
     """Лучший уличный план того же цвета (иначе любого): чехол хорошо виден, высокий hero_score."""
     st = [s for s in shots if s["shot"]["vision"].get("world") == "street_hands"]
     if not st:
         return None
+    for name in prefer or []:                  # кадры, выбранные по раскадровкам (config.json studio.street_prefer)
+        hit = [s for s in st if s["file"]["name"] == name]
+        if hit:
+            return max(hit, key=lambda s: s["shot"]["vision"].get("hero_score", 0))
     # настоящая улица важнее совпадения цвета (кадр «в постели/на ковре» под «Made to carry» не работает)
     return max(st, key=lambda s: (s["shot"]["vision"].get("setting") == "street",
                                   s["shot"]["vision"].get("color") == color,
@@ -138,7 +142,7 @@ def main(argv=None) -> int:
             except Exception as e:                        # noqa: BLE001 — битый трек пропускаем
                 print(f"  трек {name}: {e}", flush=True)
         beats = track.beats if track and track.beats else [k * 0.5 for k in range(40)]
-        st = pick_street(shots, col) if shots else None
+        st = pick_street(shots, col, cfg.get("studio", {}).get("street_prefer")) if shots else None
         order = ORDER_STREET if st else ORDER_PLAIN
         cuts, total = snap_cuts(beats, fps, [d for _, d in order])
         street_src = None
@@ -146,7 +150,8 @@ def main(argv=None) -> int:
             k = [x for x, _ in order].index("street")
             dur = (([0, *cuts, total])[k + 1] - ([0, *cuts, total])[k]) / fps
             sh = st["shot"]
-            start = max(sh["start"] + 0.15, sh["start"] + sh["dur"] / 2 - dur / 2)
+            # начало дубля, а не середина: в конце уличных дублей бывает чужой бренд (упаковка презерватива)
+            start = sh["start"] + 0.3 if sh["dur"] >= dur + 0.6 else sh["start"] + 0.15
             sg = plan_seg(st, start, dur + 0.1)
             src = drive.download(dcfg["sources"], st["file"]["name"], ROOT / "work" / "src" / st["file"]["name"],
                                  sizes.get(st["file"]["name"]), fids.get(st["file"]["name"]))

@@ -43,6 +43,7 @@ type Shot = {
   two?: boolean;                  // оба цвета
   reveal?: boolean;               // появление из темноты
   hero?: boolean;                 // финал с вордмарком
+  soft?: boolean;                 // лицо под скользящим углом: без верхнего света и блика (иначе выжигается в белое)
 };
 
 // чехол нормирован: высота 1.0, ширина 0.95, толщина 0.125; лицо смотрит на +Z; тиснение PLAIRE — справа внизу
@@ -55,7 +56,7 @@ const SHOTS: Shot[] = [
     rot: [[4, -12, 0], [4, -4, 0]], key: 0.6, rake: true},
   {   // 3. торец: толщина 1 см, камера едет вдоль ребра сверху вниз
     cam: [[-0.1, 0.45, 2.1], [-0.1, -0.15, 2.0]], look: [[0, 0.22, 0], [0, -0.2, 0]], fov: 30,
-    rot: [[4, 64, 0], [4, 58, 0]], key: 0.9, sweep: [1.8, -1.2]},
+    rot: [[4, 64, 0], [4, 58, 0]], key: 0.45, sweep: [1.8, -1.2], soft: true},
   {   // 4. угол и прострочка: медленный облёт
     cam: [[-0.7, 0.62, 1.7], [-0.5, 0.56, 1.6]], look: [[-0.3, 0.32, 0], [-0.26, 0.3, 0]], fov: 30,
     rot: [[8, -14, 0], [6, -4, 0]], key: 0.7, rake: true},
@@ -166,7 +167,7 @@ export const Studio: React.FC<StudioProps> = (p) => {
           opacity: s.reveal ? 0.25 + 0.75 * lightUp : 1}} />
         <ThreeCanvas width={width} height={height} camera={{fov: 30, position: [0, 0, 4]}}
           gl={{alpha: true, antialias: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping,
-            outputColorSpace: THREE.SRGBColorSpace, toneMappingExposure: black ? 1.35 : 1.0}}>
+            outputColorSpace: THREE.SRGBColorSpace, toneMappingExposure: black ? (s.soft ? 1.0 : 1.3) : 1.0}}>
           <Rig pos={cam} look={look} fov={s.fov} />
           <ambientLight intensity={0.06 + 0.08 * lightUp} />
           {/* основной свет сверху слева */}
@@ -176,9 +177,9 @@ export const Studio: React.FC<StudioProps> = (p) => {
           <directionalLight position={[-3, 1.2, -2.2]} intensity={black ? 6 : 3.2} color="#dfe8ff" />
           <directionalLight position={[3, 0.4, -2.0]} intensity={black ? 5 : 2.6} color={warm ? '#ffd9b0' : '#ffffff'} />
           {/* верхний мягкий свет: блик по коже (у чёрного без него лицо сливается с фоном) */}
-          <directionalLight position={[0.3, 3, 1.2]} intensity={black ? 2.2 : 0.8} />
+          <directionalLight position={[0.3, 3, 1.2]} intensity={(black ? 2.2 : 0.8) * (s.soft ? 0.1 : 1)} />
           {/* пробегающий блик по коже */}
-          <pointLight position={[sweepX, 0.6, 1.4]} intensity={(warm ? 4 : 6) * lightUp} distance={4} decay={2} />
+          <pointLight position={[sweepX, 0.6, 1.4]} intensity={(warm ? 4 : 6) * lightUp * (s.soft ? 0.25 : 1)} distance={4} decay={2} />
           {/* скользящий свет почти вдоль поверхности: проявляет тиснение и прострочку */}
           {s.rake ? <directionalLight position={[-2.5, 0.3, 0.35]} intensity={warm ? 2.4 : 3.4} /> : null}
           {s.two ? (
