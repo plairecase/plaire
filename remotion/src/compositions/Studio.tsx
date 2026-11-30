@@ -174,8 +174,10 @@ export const Studio: React.FC<StudioProps> = (p) => {
           <spotLight position={[-1.6, 2.2, 2.6]} angle={0.55} penumbra={1} intensity={(warm ? 26 : 34) * s.key * lightUp}
             color={warm ? '#fff0e0' : '#ffffff'} decay={1.6} />
           {/* контурный свет сзади с двух сторон — выделяет силуэт на тёмном фоне */}
-          <directionalLight position={[-3, 1.2, -2.2]} intensity={black ? 6 : 3.2} color="#dfe8ff" />
-          <directionalLight position={[3, 0.4, -2.0]} intensity={black ? 5 : 2.6} color={warm ? '#ffd9b0' : '#ffffff'} />
+          {/* на торце (лицо повернуто к правому контровому) правый почти гасим — иначе лицо выжигается в белое */}
+          <directionalLight position={[-3, 1.2, -2.2]} intensity={(black ? 6 : 3.2) * (s.soft ? 0.6 : 1)} color="#dfe8ff" />
+          <directionalLight position={[3, 0.4, -2.0]} intensity={(black ? 5 : 2.6) * (s.soft ? 0.08 : 1)}
+            color={warm ? '#ffd9b0' : '#ffffff'} />
           {/* верхний мягкий свет: блик по коже (у чёрного без него лицо сливается с фоном) */}
           <directionalLight position={[0.3, 3, 1.2]} intensity={(black ? 2.2 : 0.8) * (s.soft ? 0.1 : 1)} />
           {/* пробегающий блик по коже */}
