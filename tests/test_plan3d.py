@@ -227,3 +227,20 @@ def test_studio_plan_checks_pass_with_continuations():
         c.shots.append(shot(9, "cognac", "static", "closed", "closed", world="street_hands"))
         p = worlds.build(c, "p_studio_to_life", "organic")
         assert p.checks["world_consistency"] and p.checks["text_shot_match"], (bpm, p.checks, [x["role"] for x in p.shots])
+
+
+def test_calm_edit_has_no_effects():
+    for bpm in (89, 123):
+        c = ctx([])
+        c.calm, c.auto_profile3d = True, False
+        c.beats = [round(i * 60 / bpm, 3) for i in range(90)]
+        p = worlds.build(c, "p_gloves_pov", "organic")
+        assert p.props["textAnim"] == "fade"
+        assert not [l for l in p.props["threeD"] if l["type"] != "hero"]          # без 3D в organic
+        for cl in p.props["clips"][:-1]:
+            assert (cl.get("transitionIn") or {"type": "cut"})["type"] == "cut"
+            assert not cl.get("cont")
+        assert all(cl["pushIn"] in ([1.0, 1.04],) or cl.get("roomFor") or cl.get("fill") for cl in p.props["clips"][:-1])
+        loop = [s for s in p.shots if s["role"] == "loop"][0]
+        assert loop["dur"] <= 1.1, (bpm, loop["dur"])
+        assert "callout" not in p.props["screens"][0]

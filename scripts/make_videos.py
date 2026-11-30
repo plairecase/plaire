@@ -568,7 +568,8 @@ def main(argv=None) -> int:
         fill_colors(p)
         text_colors(p)
         landing_targets = prep_transitions(p)
-        punch_splits(p)
+        if p.props.get("textAnim") != "fade":
+            punch_splits(p)                                # спокойный монтаж — без резких наездов внутри плана
         timing["нарезка"] = timing.get("нарезка", 0) + time.time() - t1
         p.sfx = mix.pick(lib, p.sfx, rng)
         for c in p.sfx:
@@ -755,6 +756,8 @@ def main(argv=None) -> int:
     ctx = Ctx(shots, texts, rng, cfg["render"]["fps"], cfg["render"]["dissolve_frames"], models=models,
               avoid_hooks=set(ctx_avoid_hooks), avoid_first=set(ctx_avoid_first),
               tunes=c3.get("material", {}), force3d=[],
+              calm=cfg.get("edit", {}).get("style") == "calm",
+              auto_profile3d=cfg.get("edit", {}).get("style") != "calm",
               max3d_share=c3.get("max_share_of_duration", 0.3))
     skipped: list[str] = []
     bpm_cycle = cfg.get("beat_grid_bpm", [120])

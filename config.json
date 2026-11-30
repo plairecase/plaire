@@ -92,5 +92,9 @@
     "time_budget_min": 70,
     "daily_max_attempts": 3,
     "daily_budget_min": 40
+  },
+  "edit": {
+    "style": "calm",
+    "_note": "calm — спокойный монтаж: чистые склейки, медленный наезд, текст проявляется целиком, без 3D в organic; energetic — прежние эффекты"
   }
 }

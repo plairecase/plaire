@@ -367,10 +367,10 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         loop_b = B - sum(nb for _, _, nb in chosen)        # освободившиеся доли — в луп
         # луп не длиннее ~1 с: лишние доли — планам с текстом (до 2 с), иначе ролик «стоит» на повторе хука
         for j, (s_, r_, nb_) in enumerate(chosen):
-            if loop_b * ib <= 1.0 + 1e-6:
+            if loop_b * ib <= (0.6 if ctx.calm else 1.0) + 1e-6:
                 break
             if j > 0 and not s_.get("three") and pre_txt[j] is not None:
-                add = min(max_b - nb_, int((loop_b * ib - 1.0) / ib + 0.999))
+                add = min(max_b - nb_, int((loop_b * ib - (0.6 if ctx.calm else 1.0)) / ib + 0.999))
                 if add > 0 and usable_len(s_) >= (nb_ + add) * ib:
                     chosen[j] = (s_, r_, nb_ + add)
                     loop_b -= add
@@ -389,7 +389,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     # уже взятого дубля (другой отрезок того же действия, с тем же текстом — склейка наездом)
     def short_by():
         if purpose == "organic":
-            return loop_b - max(2, int(1.0 / ib + 1e-6))
+            return loop_b - max(2, int((0.6 if ctx.calm else 1.0) / ib + 1e-6))
         return int(math.ceil(7.4 / ib)) - sum(nb for _, _, nb in chosen)
 
     guard = 0
@@ -429,6 +429,14 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
                                                           v(je[1][0]).get("hands") in ("bare", "gloves")
                                                           or v(je[1][0])["action"] != "static",
                                                           je[1][0]["shot"]["dur"]))
+            if ctx.calm:
+                # спокойный монтаж: не режем дубль — просто дольше держим тот же план (без склейки-«сбоя»)
+                if usable_len(x) >= (nb_ + nb_x) * ib:
+                    chosen[j_] = (x, r_, nb_ + nb_x)
+                    if purpose == "organic":
+                        loop_b -= nb_x
+                    continue
+                break
             st, du = x["shot"]["start"], x["shot"]["dur"]
             cut_at = st + 0.15 + nb_ * ib + 0.1
             a = {**x, "shot": {**x["shot"], "id": x["shot"]["id"] + "#a", "start": st, "dur": cut_at - st, "end": cut_at}}
@@ -485,6 +493,8 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             # смена мира — на сильной доле, энергично; внутри мира — короткий толчок (match on action)
             changed = v(s).get("world") != v(chosen[i - 1][0]).get("world")
             tr = {"type": "zoom", "frames": 6} if changed else {"type": "punch", "frames": 4}
+            if ctx.calm:
+                tr = {"type": "cut", "frames": 0}          # спокойный монтаж: чистая склейка в долю
             if prev3d:
                 tr = {"type": "cut", "frames": 0}          # 3D растворяется поверх (кросс-фейд 3 кадра)
         ov = (tr["frames"] / fps) if tr and tr["type"] == "zoom" else (FADE3D / fps if prev3d else 0.0)
@@ -500,7 +510,9 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
                 "pushIn": [1.0, 1.05]}
         if s.get("cont"):
             clip["cont"] = True                               # продолжение того же дубля (склейка внутри действия)
-        if i == 0:
+        if ctx.calm:
+            clip["pushIn"] = [1.0, 1.04]                   # медленный наезд 1.00 → 1.04 (решение владельца 26.11)
+        elif i == 0:
             clip["transitionIn"] = {"type": "impact", "frames": 3}
             if static_first:
                 clip["pushIn"] = [1.0, 1.10]               # fix-01 §5: статичный первый план — быстрее наезд
@@ -585,7 +597,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             three.append(tl)
             trans_used = want_t[0]
             sfx.append({"t": round(tl["from"] / fps, 2), "kind": "whoosh", "gain_db": -6})
-    if model and not trans_used:
+    if model and not trans_used and not ctx.calm:
         seg_s = sum(l["durationInFrames"] for l in seg3d_layers) / fps
         cands = [k for k in range(1, len(clips)) if clip_roles[k] not in ("loop", "card") and not after3d[k]
                  and not any(l["afterClip"] == k for l in seg3d_layers)]
@@ -669,14 +681,15 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         sc["top"] = 300
 
     # fix-01 §4: на открытом чехле в премиуме — выноска к слоту (линия 300 px)
-    if screens and v(first).get("shows_inside"):
+    if screens and v(first).get("shows_inside") and not ctx.calm:
         xc, yc = case_center(first)
         c0 = clips[0]
         s0, off = c0.get("pushIn", [1, 1])[0], c0.get("offsetY", 0)
         screens[0]["callout"] = {"x": round(540 + (xc * 1080 - 540) * s0), "y": round(960 + (yc * 1920 - 960) * s0 + off)}
     plan = Plan(template, "premium", {
         "template": template, "style": "premium", "fps": fps, "durationInFrames": frames(total, fps),
-        "clips": clips, "screens": screens, "textColor": "white", "endFrame": end, "threeD": three}, segments, sfx,
+        "clips": clips, "screens": screens, "textColor": "white", "endFrame": end, "threeD": three,
+        "textAnim": "fade" if ctx.calm else "words"}, segments, sfx,
         hook["id"], total, C, first["shot"]["id"])
     plan.purpose, plan.bpm = purpose, round(60 / ib_beat, 1)
     plan.uses3d = bool(three)

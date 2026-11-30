@@ -19,7 +19,7 @@ export const Video: React.FC<VideoProps> = (p) => (
           labels={l.labels} />
       </Sequence>
     ))}
-    {p.style === 'premium' ? <Hook screens={p.screens} color={p.textColor} /> : <NativeText screens={p.screens} />}
+    {p.style === 'premium' ? <Hook screens={p.screens} color={p.textColor} anim={p.textAnim} /> : <NativeText screens={p.screens} />}
     {p.endFrame ? (
       <Sequence from={p.endFrame.from} durationInFrames={p.endFrame.durationInFrames} layout="none">
         <EndFrame spec={p.endFrame} />

@@ -20,15 +20,18 @@ export const eyebrowStyle = (c: TextColor): React.CSSProperties => ({
 });
 
 /** Премиум-хук: eyebrow + display Light 96, x 120, y ≈ 300. */
-const HookScreen: React.FC<{s: TextScreen; color: TextColor}> = ({s, color}) => {
+const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'fade'}> = ({s, color, anim}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   // луп: текст держится до последнего кадра (последний кадр = кадр 0 с хуком)
-  const out = s.holdEnd ? 1 : disappear(frame, s.durationInFrames, motion.text_out_ms, fps);
+  const fade = anim === 'fade';
+  // спокойный монтаж: фраза проявляется целиком за 300 мс, без подъёма и пословного каскада
+  const whole = fade && s.animateIn ? appear(frame, 0, 300, fps) : 1;
+  const out = (s.holdEnd ? 1 : disappear(frame, s.durationInFrames, fade ? 250 : motion.text_out_ms, fps)) * whole;
   const words = s.text.split(' ');
-  const eyeIn = s.animateIn ? appear(frame, 0, motion.text_in_ms, fps) : 1;
+  const eyeIn = s.animateIn && !fade ? appear(frame, 0, motion.text_in_ms, fps) : 1;
   // хук виден целиком с кадра 0 (обложка), но живой: мягко «оседает» 103 % → 100 %
-  const settle = s.animateIn || s.holdEnd ? 1 : 1.02 - 0.02 * appear(frame, 0, 600, fps);   // fix-01: 1.02 → 1.00
+  const settle = s.animateIn || s.holdEnd || fade ? 1 : 1.02 - 0.02 * appear(frame, 0, 600, fps);   // fix-01: 1.02 → 1.00
   const wordsStart = s.animateIn && s.eyebrow ? msToFrames(200, fps) : 0;
   const top = s.top ?? 300;
   return (
@@ -68,7 +71,7 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor}> = ({s, color}) => 
         }}
       >
         {words.map((w, i) => {
-          const p = s.animateIn
+          const p = s.animateIn && !fade
             ? appear(frame, wordsStart + msToFrames(motion.stagger_word_ms * i, fps), motion.text_in_ms, fps)
             : 1;
           return (
@@ -109,11 +112,11 @@ const Callout: React.FC<{x: number; y: number; color: TextColor; until?: number}
   );
 };
 
-export const Hook: React.FC<{screens: TextScreen[]; color: TextColor}> = ({screens, color}) => (
+export const Hook: React.FC<{screens: TextScreen[]; color: TextColor; anim?: 'words' | 'fade'}> = ({screens, color, anim}) => (
   <>
     {screens.map((s, i) => (
       <Sequence key={i} from={s.from} durationInFrames={s.durationInFrames} layout="none">
-        <HookScreen s={s} color={s.color ?? color} />
+        <HookScreen s={s} color={s.color ?? color} anim={anim} />
         {s.callout ? <Callout x={s.callout.x} y={s.callout.y} color={s.color ?? color} until={s.callout.until} /> : null}
       </Sequence>
     ))}
