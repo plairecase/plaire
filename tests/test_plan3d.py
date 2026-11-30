@@ -267,3 +267,21 @@ def test_calm_loop_preroll_short_take():
         assert abs(ls.src_start + ls.src_dur - p.segments[0].src_start) < 1e-3
         assert ls.src_start >= c.shots[0]["shot"]["start"] + 0.15 - 1e-6
         assert 0 <= lc["holdStart"] < lc["durationInFrames"]
+
+
+def test_calm_never_shrinks_frame():
+    """Кадр никогда не уменьшается (< 1.0): уменьшенный кадр давал «странные края» по бокам (владелец 30.11)."""
+    for tpl in ("p_gloves_pov", "p_studio_to_life"):
+        for bpm in (89, 123):
+            for purpose in ("organic", "promote"):
+                c = ctx([])
+                c.calm, c.auto_profile3d = True, False
+                c.beats = [round(i * 60 / bpm, 3) for i in range(90)]
+                for x in c.shots:                         # высокий чехол: текст сверху не помещается
+                    x["shot"]["vision"]["case_bbox"] = [0.25, 0.12, 0.5, 0.6]
+                try:
+                    p = worlds.build(c, tpl, purpose)
+                except Exception:                          # noqa: BLE001 — шаблону не хватает планов в фикстуре
+                    continue
+                if p is not None:
+                    assert all(min(cl["pushIn"]) >= 1.0 for cl in p.props["clips"]), (tpl, bpm, purpose)

@@ -702,13 +702,12 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             shift_px += 30
         fill = False
         if 0.5 + (top - 0.5) * scale + shift_px / 1920 < need_top and W in ("studio_paper", "gloves"):
-            # предмет слишком высокий: на ровном фоне (бумага, серый) кадр уменьшается и опускается,
-            # сверху — поле того же цвета под текст (разбор монтажа: текст не должен лежать на чехле)
-            for s_ in (0.9, 0.85, 0.8, 0.75):
-                sh = max(960 * (1 - s_), (need_top - 0.5 - (top - 0.5) * s_) * 1920)
-                if 0.5 + (bot - 0.5) * s_ + sh / 1920 <= 0.97:
-                    scale, shift_px, fill = s_, sh, True
-                    break
+            # предмет слишком высокий: на ровном фоне (бумага, серый) кадр только опускается (без уменьшения —
+            # уменьшенный кадр давал «странные края» по бокам, замечание владельца 30.11); сверху — поле цвета
+            # верхнего края кадра с плавным переходом. Чехол не уходит за нижний край (≤ 0.97 высоты)
+            sh = min((need_top - top) * 1920, (0.97 - bot) * 1920)
+            if sh > 40:
+                scale, shift_px, fill = 1.0, sh, True
         for k, c in enumerate(clips):
             if clip_shots[k] == sc["shot"] and c["from"] < sc["from"] + sc["durationInFrames"] \
                     and sc["from"] < c["from"] + c["durationInFrames"]:

@@ -410,6 +410,13 @@ def main(argv=None) -> int:
                 fr = pose3d.read_frame(REMOTION / "public" / c["src"], c["durationInFrames"] // 2)
                 b, g, r = (int(x) for x in np.median(fr[:40].reshape(-1, 3), axis=0))
                 c["fillColor"] = f"#{r:02x}{g:02x}{b:02x}"
+                # поле повторяет фон верхнего края по ширине (фон — градиент слева направо): 9 точек
+                stops = []
+                for j in range(9):
+                    x0 = int(j * fr.shape[1] / 9)
+                    bb, gg, rr = (int(x) for x in np.median(fr[:30, x0:x0 + fr.shape[1] // 9].reshape(-1, 3), axis=0))
+                    stops.append(f"#{rr:02x}{gg:02x}{bb:02x} {round((j + 0.5) * 100 / 9, 1)}%")
+                c["fillGradient"] = "linear-gradient(to right, " + ", ".join(stops) + ")"
             except Exception:                            # noqa: BLE001
                 c["fillColor"] = "#e9e6e1"
 

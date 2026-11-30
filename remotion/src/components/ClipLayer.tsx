@@ -8,6 +8,9 @@ import {easeIn} from './anim';
  *  push  — входящий план выталкивает текущий снизу вверх;
  *  whip  — быстрый свайп вбок с размытием движения;
  *  punch — прямая склейка с коротким толчком масштаба 112 % → 100 % (в бит). */
+// кадр, опущенный под текст: только верхний край растворяется в поле (по бокам кадр не уменьшен — без краёв)
+const FILL_MASK = 'linear-gradient(to bottom, transparent 0%, black 9%)';
+
 const Clip: React.FC<{clip: ClipSpec}> = ({clip}) => {
   const frame = useCurrentFrame();
   const total = clip.durationInFrames;
@@ -75,9 +78,7 @@ const Clip: React.FC<{clip: ClipSpec}> = ({clip}) => {
           style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${scale})`,
             // уменьшенный кадр на поле того же цвета: верхний край растворяется в поле, без шва
             ...(clip.fillColor ? {
-              maskImage: 'linear-gradient(to bottom, transparent 0%, black 7%), linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%)',
-              WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 7%), linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%)',
-              maskComposite: 'intersect', WebkitMaskComposite: 'source-in'} : {})}}
+              maskImage: FILL_MASK, WebkitMaskImage: FILL_MASK} : {})}}
         />
         </Freeze>
       ) : (
@@ -88,16 +89,14 @@ const Clip: React.FC<{clip: ClipSpec}> = ({clip}) => {
         style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${scale})`,
           // уменьшенный кадр на поле того же цвета: верхний край растворяется в поле, без шва
           ...(clip.fillColor ? {
-            maskImage: 'linear-gradient(to bottom, transparent 0%, black 7%), linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%)',
-            WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 7%), linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%)',
-            maskComposite: 'intersect', WebkitMaskComposite: 'source-in'} : {})}}
+            maskImage: FILL_MASK, WebkitMaskImage: FILL_MASK} : {})}}
       />
       )}
     </AbsoluteFill>
   );
   // поле — на весь кадр и не сдвигается вместе с картинкой
   return clip.fillColor ? (
-    <AbsoluteFill style={{backgroundColor: clip.fillColor, opacity}}>{inner}</AbsoluteFill>
+    <AbsoluteFill style={{backgroundColor: clip.fillColor, backgroundImage: clip.fillGradient, opacity}}>{inner}</AbsoluteFill>
   ) : inner;
 };
 
