@@ -1,0 +1,257 @@
+{
+ "props": {
+  "template": "p_gloves_pov",
+  "style": "premium",
+  "fps": 30,
+  "durationInFrames": 265,
+  "clips": [
+   {
+    "src": "clips/c26.mp4",
+    "from": 0,
+    "durationInFrames": 40,
+    "pushIn": [
+     1.301,
+     1.353
+    ],
+    "role": "inside",
+    "big": true,
+    "offsetY": 270,
+    "roomFor": "text"
+   },
+   {
+    "src": "clips/c27.mp4",
+    "from": 40,
+    "durationInFrames": 71,
+    "pushIn": [
+     1.0,
+     1.04
+    ],
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "role": "close",
+    "big": true,
+    "offsetY": 156,
+    "roomFor": "text",
+    "fill": true,
+    "fillColor": "#bdbbc4",
+    "fillGradient": "linear-gradient(to right, #c2c0c7 5.6%, #c3c0c8 16.7%, #c0bfc6 27.8%, #bebcc4 38.9%, #bcbac3 50.0%, #bcb9c2 61.1%, #bbb8c3 72.2%, #b7b6c0 83.3%, #b4b3bc 94.4%)"
+   },
+   {
+    "src": "clips/c28.mp4",
+    "from": 111,
+    "durationInFrames": 71,
+    "pushIn": [
+     1.364,
+     1.418
+    ],
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "role": "palm",
+    "big": true,
+    "offsetY": 330,
+    "roomFor": "text"
+   },
+   {
+    "src": "clips/c29.mp4",
+    "from": 182,
+    "durationInFrames": 30,
+    "pushIn": [
+     1.0,
+     1.04
+    ],
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "role": "close",
+    "big": true
+   },
+   {
+    "src": "clips/c30.mp4",
+    "from": 212,
+    "durationInFrames": 53,
+    "pushIn": [
+     1.55125,
+     1.55125
+    ],
+    "offsetY": 510,
+    "transitionIn": {
+     "type": "punch",
+     "frames": 4
+    },
+    "role": "card",
+    "big": true
+   }
+  ],
+  "screens": [
+   {
+    "from": 0,
+    "durationInFrames": 40,
+    "text": "Introducing Plaire.",
+    "eyebrow": "ECO-LEATHER CONDOM CASE",
+    "animateIn": false,
+    "role": "inside",
+    "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
+    "action": null,
+    "color": "ink",
+    "plate": false,
+    "top": 300,
+    "scrim": false,
+    "measured": {
+     "lum": 0.81,
+     "detail": 5.5
+    }
+   },
+   {
+    "from": 40,
+    "durationInFrames": 71,
+    "text": "Hidden magnetic closure.",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "close",
+    "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#3.20-6.41",
+    "action": "close",
+    "color": "ink",
+    "plate": false,
+    "top": 300,
+    "scrim": false,
+    "measured": {
+     "lum": 0.77,
+     "detail": 3.7
+    }
+   },
+   {
+    "from": 111,
+    "durationInFrames": 71,
+    "text": "Looks like a mini wallet.",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "palm",
+    "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#9.50-14.25",
+    "action": "palm",
+    "color": "ink",
+    "plate": false,
+    "top": 300,
+    "scrim": false,
+    "measured": {
+     "lum": 0.76,
+     "detail": 24.1
+    }
+   }
+  ],
+  "textColor": "white",
+  "endFrame": {
+   "from": 212,
+   "durationInFrames": 53,
+   "color": "ink",
+   "eyebrow": "The condom case",
+   "price": "€29",
+   "site": "PLAIRE.EU",
+   "shipping": "Free shipping to all EU countries",
+   "tagTop": 500
+  },
+  "threeD": [
+   {
+    "type": "fly",
+    "model": "models/black.glb",
+    "tune": {
+     "roughness": null,
+     "tint": 1.0,
+     "normalScale": null
+    },
+    "from": 102,
+    "durationInFrames": 12
+   }
+  ],
+  "textAnim": "fade"
+ },
+ "shots": [
+  {
+   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
+   "file": "IMG_1393.mov",
+   "role": "inside",
+   "world": "gloves",
+   "hands": "gloves",
+   "color": "black",
+   "inside": true,
+   "both": false,
+   "dur": 1.348,
+   "three": null
+  },
+  {
+   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#3.20-6.41",
+   "file": "IMG_1393.mov",
+   "role": "close",
+   "world": "gloves",
+   "hands": "gloves",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 2.359,
+   "three": null
+  },
+  {
+   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#9.50-14.25",
+   "file": "IMG_1293.mov",
+   "role": "palm",
+   "world": "gloves",
+   "hands": "gloves",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 2.359,
+   "three": null
+  },
+  {
+   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#14.25-19.00",
+   "file": "IMG_1293.mov",
+   "role": "close",
+   "world": "gloves",
+   "hands": "gloves",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 1.011,
+   "three": null
+  },
+  {
+   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#3.20-6.41",
+   "file": "IMG_1393.mov",
+   "role": "card",
+   "world": "gloves",
+   "hands": "gloves",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": null,
+   "three": null
+  }
+ ],
+ "checks": {
+  "world": "gloves",
+  "world_share": 1.0,
+  "world_changes": 0,
+  "world_consistency": true,
+  "hands_consistency": true,
+  "color_consistency": true,
+  "text_shot_match": true,
+  "inside_early": true,
+  "first_cut_s": 1.33,
+  "max_shot_s": 2.36,
+  "price_on_screen": true,
+  "3d_share": 0.05,
+  "3d_share_ok": true,
+  "3d_not_first": true,
+  "3d_transitions_ok": true
+ },
+ "visual": null,
+ "errors": [
+  "с роликом 01_p_gloves_pov_organic общих отрезков 4 > 1",
+  "тот же первый план, что в 01_p_gloves_pov_organic",
+  "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
+ ]
+}
