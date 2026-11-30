@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write   # раскадровки и лёгкие превью в ветку autoedit-reports
+  contents: write   # раскадровки в ветку autoedit-reports (без видео: репозиторий публичный)
 
 jobs:
   studio:
@@ -71,7 +71,7 @@ jobs:
           [ -n "$IN_SEED" ] && args+=(--seed "$IN_SEED")
           python -m scripts.make_studio "${args[@]}"
 
-      - name: Раскадровки и лёгкие превью в ветку autoedit-reports
+      - name: Раскадровки в ветку autoedit-reports
         if: always()
         run: |
           [ -d work/studio/sb ] || exit 0
@@ -80,12 +80,5 @@ jobs:
           git fetch -q origin autoedit-reports && git worktree add -q rep FETCH_HEAD && git -C rep checkout -q -B autoedit-reports
           rm -rf rep/studio && mkdir -p rep/studio
           cp work/studio/sb/* rep/studio/
-          # превью 720p для просмотра в чате (оригинал 1080p — на Диске)
-          for v in work/studio/out/*/video_music.mp4; do
-            [ -f "$v" ] || continue
-            n=$(basename "$(dirname "$v")")
-            ffmpeg -v error -y -i "$v" -vf scale=720:1280 -c:v libx264 -crf 26 -preset slow -c:a aac -b:a 128k \
-              -movflags +faststart "rep/studio/$n.mp4"
-          done
           cd rep && git add -A
           git commit -q -m "Студийный 3D $(date -u +%F\ %H:%M) (run ${{ github.run_id }})" && git push -q origin autoedit-reports || echo "нечего коммитить"
