@@ -659,7 +659,9 @@ def main(argv=None) -> int:
                 cv2.imwrite(str(WORK / f"3d_{name}.jpg"), sheet3d,
                             [cv2.IMWRITE_JPEG_QUALITY, 85])
         vq = None
-        if vision_client is not None:
+        if vision_client is not None and vision_off["why"]:
+            errs.append(f"визуальная проверка не выполнена ({vision_off['why']}) — посмотрите ролик сами")
+        elif vision_client is not None:
             try:
                 segs = (getattr(p, "three", {}) or {}).get("segment") or []
                 tr = (getattr(p, "three", {}) or {}).get("transition")
@@ -692,6 +694,8 @@ def main(argv=None) -> int:
             except Exception as e:                       # noqa: BLE001 — нет ответа → ролик всё равно собираем
                 print(f"  визуальная проверка: {e}", flush=True)
                 why = "закончился кредит Anthropic" if "credit balance" in str(e) else "API Claude не ответил"
+                if "credit balance" in str(e):
+                    vision_off["why"] = why
                 errs.append(f"визуальная проверка не выполнена ({why}) — посмотрите ролик сами")
         for tmp in (silent, d / "_audio.wav", silent.with_suffix(".props.json")):
             tmp.unlink(missing_ok=True)
@@ -705,6 +709,7 @@ def main(argv=None) -> int:
 
     # визуальная проверка (Claude): нужен ключ; без него — только технические проверки
     vision_client = vision_usage = None
+    vision_off = {"why": None}                          # кредит закончился → больше не спрашиваем Claude в этом запуске
     if not args.local:
         try:
             from analyze import vision as vis
@@ -859,8 +864,8 @@ def main(argv=None) -> int:
                 ctx.avoid_hooks.add(p.hook_id)                # хук не прошёл — в следующей попытке другой
             elif not r["errors"]:
                 ctx.avoid_hooks.add(p.hook_id)                # хорошие хуки не повторяем в другие ролики дня
-            if not r["errors"]:
-                best = r
+            if not r["errors"] or all(e.startswith("визуальная проверка не выполнена") for e in r["errors"]):
+                best = r                                  # без проверки Claude попытки ничего не изменят
                 break
             fails = set((r.get("visual") or {}).get("failed", []))
             ctx.qc_fail |= fails
