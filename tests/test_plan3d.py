@@ -208,3 +208,12 @@ def test_no_long_textless_runs_any_template():
                 assert worst <= 46, (tmpl, purpose, bpm, worst)
                 if purpose == "promote":
                     assert p.duration_s >= 8.7, (tmpl, bpm, p.duration_s)
+
+
+def test_holds2_hooks_never_without_two_visible():
+    c = ctx([])
+    c.avoid_hooks = {"p_hook_19", "p_hook_02", "p_hook_04", "p_hook_07", "p_hook_01", "p_hook_18"}
+    for _ in range(10):
+        p = worlds.build(c, "p_gloves_pov", "organic")
+        hook = next(t for t in c.texts if t["id"] == p.hook_id)
+        assert hook.get("shot") != "inside", p.hook_id

@@ -112,19 +112,20 @@ STRONG_HOOKS = {"p_hook_19", "p_hook_20", "p_hook_02", "p_hook_04", "p_hook_07",
 
 
 def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str, ban_words: tuple = ()) -> dict:
+    two_visible = bool(v(first).get("two_visible"))
+    # «Holds 2 / Two condoms» — только когда в кадре видно оба (fix-03); это правило не обходится никогда
+    allowed = lambda t: two_visible or t.get("shot") != "inside"
     avoid = ctx.avoid_hooks
-    if not [t for t in ctx.texts if t["id"] in STRONG_HOOKS and t["id"] not in avoid]:
+    if not [t for t in ctx.texts if t["id"] in STRONG_HOOKS and t["id"] not in avoid and allowed(t)]:
         avoid = set()                                   # все сильные хуки уже были — начинаем круг заново
     pool = [t for t in ctx.texts if t.get("style") == "premium" and t.get("kind") == "hook"
-            and t["id"] in STRONG_HOOKS
+            and t["id"] in STRONG_HOOKS and allowed(t)
             and t["id"] not in avoid and not check_item(t)
             and (purpose == "promote" or t.get("purpose") != "promote")       # бренд-хук — не в organic
             and (t.get("shot") != "both" or v(first).get("both_colors_in_frame"))]  # «два цвета» — только если оба в кадре
     # «Holds 2 / Two condoms» — только если в кадре видно обе штуки (fix-03, правило 2).
     # В текущих исходниках внутри виден один, поэтому хуки «про два» не берём, пока нет такого кадра.
-    two_visible = bool(v(first).get("two_visible"))
-    if not two_visible:                              # «Holds 2 / Two condoms» — только когда в кадре видно оба
-        pool = [t for t in pool if t.get("shot") != "inside"] or pool
+
     if two_visible:
         pref = [t for t in pool if t.get("shot") == "inside" and len(t["screens"]) == 1]
     else:
@@ -141,7 +142,7 @@ def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str, ban_words: tup
         pref = [t for t in pref if nob(t)] or pref
         pool = [t for t in pool if nob(t)] or pool
     return ctx.rng.choice(pref or [t for t in pool if t.get("shot") != "inside"] or pool
-                          or [t for t in ctx.texts if t["id"] in ("p_hook_02", "p_hook_05")])
+                          or [t for t in ctx.texts if t["id"] in ("p_hook_19", "p_hook_02")])
 
 
 # ------------------------------------------------------------------ сборка
@@ -305,7 +306,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
 
     # 4. promote: один план второго цвета (того же мира) + карточка
     second = None
-    if purpose == "promote":
+    if purpose == "promote" and not spec["change"]:      # со сменой мира второй цвет дал бы третий мир
         other_c = "cognac" if C == "black" else "black"
         both = [s for s in ctx.shots if v(s).get("world") == W and v(s).get("both_colors_in_frame")]
         oc = both or [s for s in in_world if v(s)["color"] == other_c and (is_inside(s) or v(s)["action"] == "open")]
@@ -417,7 +418,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         else:
             # продолжение дубля: самый длинный реальный план (в т. ч. хук), который делится на два отрезка
             nb_x = min(max_b, short_by())
-            cands = [(j_, e) for j_, e in enumerate(chosen) if j_ < stop_k and not e[0].get("three")
+            cands = [(j_, e) for j_, e in enumerate(chosen) if not e[0].get("three") and e[1] not in ("second_color", "both")
                      and pre_txt[j_] is not None                          # продолжаем только план с текстом
                      and e[0]["shot"]["dur"] - 0.6 >= e[2] * ib + nb_x * ib + 0.2]
             if not cands or nb_x < 2:
