@@ -210,8 +210,8 @@ def contact(video: Path, out: Path, n: int = 9, screens: list | None = None) -> 
     for i in range(n):
         f = int(i * (total - 1) / (n - 1))
         for sc in screens or []:
-            if sc.get("animateIn") and sc["from"] <= f < sc["from"] + 12 < sc["from"] + sc["durationInFrames"]:
-                f = sc["from"] + 12
+            if sc.get("animateIn") and sc["from"] <= f < sc["from"] + 18 < sc["from"] + sc["durationInFrames"]:
+                f = sc["from"] + 18
         cap.set(cv2.CAP_PROP_POS_FRAMES, f)
         ok, fr = cap.read()
         if ok:
@@ -365,7 +365,7 @@ def main(argv=None) -> int:
             dur = c["durationInFrames"]
             # конец плана под 3D (кросс-фейд) — допустим, лишь бы наезд был до начала 3D
             limit = min([a - c["from"] for a, b in busy if c["from"] < a < c["from"] + dur] + [dur])
-            ok = c.get("role") not in ("loop", "card", None) and dur >= int(1.15 * fps) \
+            ok = c.get("role") not in ("loop", "card", None) and dur >= int(1.15 * fps) and not c.get("big") \
                 and not any(a <= c["from"] < b for a, b in busy)
             if not ok:
                 out.append(c)

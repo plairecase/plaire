@@ -123,6 +123,8 @@ def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str, ban_words: tup
     # «Holds 2 / Two condoms» — только если в кадре видно обе штуки (fix-03, правило 2).
     # В текущих исходниках внутри виден один, поэтому хуки «про два» не берём, пока нет такого кадра.
     two_visible = bool(v(first).get("two_visible"))
+    if not two_visible:                              # «Holds 2 / Two condoms» — только когда в кадре видно оба
+        pool = [t for t in pool if t.get("shot") != "inside"] or pool
     if two_visible:
         pref = [t for t in pool if t.get("shot") == "inside" and len(t["screens"]) == 1]
     else:
@@ -371,13 +373,23 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
                 if add > 0 and usable_len(s_) >= (nb_ + add) * ib:
                     chosen[j] = (s_, r_, nb_ + add)
                     loop_b -= add
+    if purpose != "organic":                                 # promote: короткое тело — сначала удлиняем планы с текстом
+        deficit = int(math.ceil(7.4 / ib)) - sum(nb for _, _, nb in chosen)
+        for j, (s_, r_, nb_) in enumerate(chosen):
+            if deficit <= 0:
+                break
+            if j > 0 and not s_.get("three") and pre_txt[j] is not None:
+                add = min(max_b - nb_, deficit)
+                if add > 0 and usable_len(s_) >= (nb_ + add) * ib:
+                    chosen[j] = (s_, r_, nb_ + add)
+                    deficit -= add
     # всё ещё длинный луп (organic) или короткое тело promote (< 9 с с карточкой) → добираем материал:
     # свободный план того же мира/цвета (без текста, ~1 с, не подряд с другим «без текста») или продолжение
     # уже взятого дубля (другой отрезок того же действия, с тем же текстом — склейка наездом)
     def short_by():
         if purpose == "organic":
             return loop_b - max(2, int(1.0 / ib + 1e-6))
-        return int(math.ceil(7.2 / ib)) - sum(nb for _, _, nb in chosen)
+        return int(math.ceil(7.4 / ib)) - sum(nb for _, _, nb in chosen)
 
     guard = 0
     while short_by() >= 2 and guard < 5:
@@ -406,6 +418,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             # продолжение дубля: самый длинный реальный план (в т. ч. хук), который делится на два отрезка
             nb_x = min(max_b, short_by())
             cands = [(j_, e) for j_, e in enumerate(chosen) if j_ < stop_k and not e[0].get("three")
+                     and pre_txt[j_] is not None                          # продолжаем только план с текстом
                      and e[0]["shot"]["dur"] - 0.6 >= e[2] * ib + nb_x * ib + 0.2]
             if not cands or nb_x < 2:
                 break
@@ -594,6 +607,11 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     clip_shots = [s_["shot"]["id"] for s_, _, _ in chosen if not s_.get("three")]   # клип k ↔ план
     for k, c in enumerate(clips):
         c["role"] = clip_roles[k] if k < len(clip_roles) else None
+        sh_ = next((x for x, _, _ in chosen if not x.get("three") and x["shot"]["id"] == clip_shots[k]), None) \
+            if k < len(clip_shots) else None
+        if sh_ is not None:
+            tp_, bt_ = bbox(sh_)
+            c["big"] = (bt_ - tp_) * c.get("pushIn", [1, 1])[0] > 0.5   # крупный план: наезд зальёт кадр чехлом
     # цвет текста по зоне текста плана (fix-03): ink — только светло и спокойно, иначе белый (+ плашка на пёстром)
     for sc in screens:
         if sc.get("three"):

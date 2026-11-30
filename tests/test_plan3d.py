@@ -176,3 +176,35 @@ def test_loop_short_after_editor_review():
         p = worlds.build(c, "p_gloves_pov", "organic")
         loop = [s for s in p.shots if s["role"] == "loop"][0]
         assert loop["dur"] <= 1.4, (bpm, loop["dur"])           # луп не «стоит» на повторе хука
+
+
+def test_no_long_textless_runs_any_template():
+    for tmpl in ("p_gloves_pov", "p_studio_to_life"):
+        for purpose in ("organic", "promote"):
+            for bpm in (89, 123):
+                c = ctx([])
+                c.auto_profile3d = True
+                c.beats = [round(i * 60 / bpm, 3) for i in range(90)]
+                if tmpl == "p_studio_to_life":
+                    c.shots = [dict(x, shot={**x["shot"], "vision": {**x["shot"]["vision"], "world": "studio_paper"}})
+                               for x in c.shots]
+                    c.shots.append(shot(9, "cognac", "static", "closed", "closed", world="street_hands"))
+                p = worlds.build(c, tmpl, purpose)
+                if p is None:
+                    continue
+                covered = set()
+                for sc in p.props["screens"]:
+                    covered |= set(range(sc["from"], sc["from"] + sc["durationInFrames"]))
+                end = p.props.get("endFrame")
+                if end:
+                    covered |= set(range(end["from"], end["from"] + end["durationInFrames"]))
+                for l in p.props.get("threeD") or []:
+                    if l.get("labels"):
+                        covered |= set(range(l["from"], l["from"] + l["durationInFrames"]))
+                run = worst = 0
+                for f in range(p.props["durationInFrames"]):
+                    run = 0 if f in covered else run + 1
+                    worst = max(worst, run)
+                assert worst <= 46, (tmpl, purpose, bpm, worst)
+                if purpose == "promote":
+                    assert p.duration_s >= 8.7, (tmpl, bpm, p.duration_s)

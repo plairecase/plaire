@@ -147,10 +147,10 @@
       0.84,
       0
     ],
-    "text_in_ms": 700,
+    "text_in_ms": 380,
     "text_out_ms": 400,
     "text_rise_px": 24,
-    "stagger_word_ms": 70,
+    "stagger_word_ms": 55,
     "stagger_line_ms": 140,
     "push_in_scale": [
       1.0,
