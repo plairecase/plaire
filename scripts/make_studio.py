@@ -64,12 +64,13 @@ def build_segs(order: list, cuts: list[int], total: int, street_src: str | None,
 def pick_street(shots: list[dict], color: str) -> dict | None:
     """Лучший уличный план того же цвета (иначе любого): чехол хорошо виден, высокий hero_score."""
     st = [s for s in shots if s["shot"]["vision"].get("world") == "street_hands"]
-    same = [s for s in st if s["shot"]["vision"].get("color") == color]
-    pool = same or st
-    if not pool:
+    if not st:
         return None
-    return max(pool, key=lambda s: (s["shot"]["vision"].get("hero_score", 0),
-                                    s["shot"]["vision"].get("case_visible_ratio", 0)))
+    # настоящая улица важнее совпадения цвета (кадр «в постели/на ковре» под «Made to carry» не работает)
+    return max(st, key=lambda s: (s["shot"]["vision"].get("setting") == "street",
+                                  s["shot"]["vision"].get("color") == color,
+                                  s["shot"]["vision"].get("hero_score", 0),
+                                  s["shot"]["vision"].get("case_visible_ratio", 0)))
 
 
 def main(argv=None) -> int:

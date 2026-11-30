@@ -51,21 +51,26 @@ const SHOTS: Shot[] = [
     cam: [[0.0, 0.05, 3.9], [0.0, 0.02, 3.2]], look: [[0, 0, 0], [0, 0, 0]], fov: 30,
     rot: [[12, -42, 0], [10, -28, 0]], key: 1, reveal: true, sweep: [-2.2, 1.6]},
   {   // 2. макро: тиснение PLAIRE, камера скользит вдоль, скользящий свет
-    cam: [[0.42, -0.24, 0.95], [0.12, -0.3, 0.9]], look: [[0.26, -0.34, 0], [0.2, -0.35, 0]], fov: 30,
-    rot: [[0, -8, 0], [0, -4, 0]], key: 0.5, rake: true},
+    cam: [[0.5, -0.2, 1.55], [0.1, -0.26, 1.45]], look: [[0.24, -0.3, 0], [0.16, -0.31, 0]], fov: 30,
+    rot: [[4, -12, 0], [4, -4, 0]], key: 0.6, rake: true},
   {   // 3. торец: толщина 1 см, камера едет вдоль ребра сверху вниз
-    cam: [[-0.05, 0.42, 1.35], [-0.05, -0.2, 1.3]], look: [[0, 0.3, 0], [0, -0.28, 0]], fov: 30,
-    rot: [[0, 78, 0], [0, 74, 0]], key: 0.8, sweep: [1.8, -1.2]},
+    cam: [[-0.1, 0.45, 2.1], [-0.1, -0.15, 2.0]], look: [[0, 0.22, 0], [0, -0.2, 0]], fov: 30,
+    rot: [[4, 64, 0], [4, 58, 0]], key: 0.9, sweep: [1.8, -1.2]},
   {   // 4. угол и прострочка: медленный облёт
-    cam: [[-0.62, 0.62, 1.15], [-0.42, 0.56, 1.05]], look: [[-0.36, 0.38, 0], [-0.32, 0.36, 0]], fov: 30,
+    cam: [[-0.7, 0.62, 1.7], [-0.5, 0.56, 1.6]], look: [[-0.3, 0.32, 0], [-0.26, 0.3, 0]], fov: 30,
     rot: [[8, -14, 0], [6, -4, 0]], key: 0.7, rake: true},
   {   // 5. два цвета: лесенкой, медленный облёт
-    cam: [[0.25, 0.05, 3.6], [-0.2, 0.02, 3.4]], look: [[0, 0, 0], [0, 0, 0]], fov: 30,
+    cam: [[0.25, 0.05, 4.6], [-0.2, 0.02, 4.4]], look: [[0, 0, 0], [0, 0, 0]], fov: 30,
     rot: [[8, -24, 0], [8, -8, 0]], key: 1, two: true, sweep: [-1.6, 1.8]},
   {   // 6. герой: чехол встаёт лицом, вордмарк и подпись
-    cam: [[0, -0.02, 3.6], [0, -0.04, 3.35]], look: [[0, -0.12, 0], [0, -0.12, 0]], fov: 30,
+    cam: [[0, 0.0, 4.6], [0, 0.0, 4.3]], look: [[0, 0.05, 0], [0, 0.05, 0]], fov: 30,
     rot: [[6, -30, 0], [4, 8, 0]], key: 1, hero: true},
 ];
+
+/** Материал для студии: зерно кожи мягче (на крупных планах карта нормалей «под лупой» выглядит грубо),
+ *  у чёрного — чуть глаже, чтобы был блик. */
+const studioTune = (t: MaterialTune | undefined, black: boolean): MaterialTune =>
+  ({...(t ?? {}), normalScale: 0.3, roughness: black ? 0.38 : (t?.roughness ?? 0.45)});
 
 const Rig: React.FC<{pos: number[]; look: number[]; fov: number}> = ({pos, look, fov}) => {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
@@ -141,6 +146,7 @@ export const Studio: React.FC<StudioProps> = (p) => {
     easing: Easing.bezier(0.4, 0, 0.2, 1)}) : 1;
   const sweepX = s.sweep ? lerp(s.sweep[0], s.sweep[1], t) : -1.6;
   const warm = p.color === 'cognac';
+  const black = !warm;
   const glow = warm ? 'rgba(150, 82, 40, 0.42)' : 'rgba(120, 130, 150, 0.30)';
   // финал: вордмарк и подпись проявляются (как в образцах — только бренд, без плашек)
   const heroIn = s.hero ? interpolate(local, [0.25 * (f1 - f0), 0.25 * (f1 - f0) + 0.6 * fps], [0, 1],
@@ -160,26 +166,28 @@ export const Studio: React.FC<StudioProps> = (p) => {
           opacity: s.reveal ? 0.25 + 0.75 * lightUp : 1}} />
         <ThreeCanvas width={width} height={height} camera={{fov: 30, position: [0, 0, 4]}}
           gl={{alpha: true, antialias: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping,
-            outputColorSpace: THREE.SRGBColorSpace}}>
+            outputColorSpace: THREE.SRGBColorSpace, toneMappingExposure: black ? 1.35 : 1.0}}>
           <Rig pos={cam} look={look} fov={s.fov} />
           <ambientLight intensity={0.06 + 0.08 * lightUp} />
           {/* основной свет сверху слева */}
           <spotLight position={[-1.6, 2.2, 2.6]} angle={0.55} penumbra={1} intensity={(warm ? 26 : 34) * s.key * lightUp}
             color={warm ? '#fff0e0' : '#ffffff'} decay={1.6} />
           {/* контурный свет сзади с двух сторон — выделяет силуэт на тёмном фоне */}
-          <directionalLight position={[-3, 1.2, -2.2]} intensity={3.2} color="#dfe8ff" />
-          <directionalLight position={[3, 0.4, -2.0]} intensity={2.6} color={warm ? '#ffd9b0' : '#ffffff'} />
+          <directionalLight position={[-3, 1.2, -2.2]} intensity={black ? 6 : 3.2} color="#dfe8ff" />
+          <directionalLight position={[3, 0.4, -2.0]} intensity={black ? 5 : 2.6} color={warm ? '#ffd9b0' : '#ffffff'} />
+          {/* верхний мягкий свет: блик по коже (у чёрного без него лицо сливается с фоном) */}
+          <directionalLight position={[0.3, 3, 1.2]} intensity={black ? 2.2 : 0.8} />
           {/* пробегающий блик по коже */}
           <pointLight position={[sweepX, 0.6, 1.4]} intensity={(warm ? 4 : 6) * lightUp} distance={4} decay={2} />
           {/* скользящий свет почти вдоль поверхности: проявляет тиснение и прострочку */}
           {s.rake ? <directionalLight position={[-2.5, 0.3, 0.35]} intensity={warm ? 2.4 : 3.4} /> : null}
           {s.two ? (
             <>
-              {obj ? <CaseModel obj={obj} tune={p.tune} rot={[rot[0], rot[1] - 6, 0]} pos={[-0.3, -0.12, 0.15]} /> : null}
-              {obj2 ? <CaseModel obj={obj2} tune={p.tune2} rot={[rot[0], rot[1] + 6, 0]} pos={[0.3, 0.14, -0.2]} /> : null}
+              {obj ? <CaseModel obj={obj} tune={studioTune(p.tune, black)} rot={[rot[0], rot[1] - 6, 0]} pos={[-0.3, -0.12, 0.15]} /> : null}
+              {obj2 ? <CaseModel obj={obj2} tune={studioTune(p.tune2, !black)} rot={[rot[0], rot[1] + 6, 0]} pos={[0.3, 0.14, -0.2]} /> : null}
             </>
           ) : obj ? (
-            <CaseModel obj={obj} tune={p.tune} rot={rot} pos={[0, s.hero ? -0.12 : 0, 0]} />
+            <CaseModel obj={obj} tune={studioTune(p.tune, black)} rot={rot} pos={[0, s.hero ? -0.2 : 0, 0]} />
           ) : null}
         </ThreeCanvas>
         {/* уличные кадры: чистая склейка в долю; цвет и контраст ближе к студии (темнее, плотнее) */}
@@ -202,7 +210,7 @@ export const Studio: React.FC<StudioProps> = (p) => {
           <div style={{position: 'absolute', top: 330, width: '100%', display: 'flex', flexDirection: 'column',
             alignItems: 'center', opacity: heroIn, transform: `translateY(${(1 - heroIn) * 18}px)`}}>
             <Wordmark width={420} color="#f4f4f4" />
-            <div style={{marginTop: 30, fontFamily: FONT, fontWeight: 400, fontSize: 44, color: '#cfcfcf',
+            <div style={{marginTop: 34, fontFamily: FONT, fontWeight: 400, fontSize: 50, color: '#e6e6e6',
               letterSpacing: '0.01em'}}>{p.tagline}</div>
           </div>
         ) : null}
