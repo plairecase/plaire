@@ -217,3 +217,13 @@ def test_holds2_hooks_never_without_two_visible():
         p = worlds.build(c, "p_gloves_pov", "organic")
         hook = next(t for t in c.texts if t["id"] == p.hook_id)
         assert hook.get("shot") != "inside", p.hook_id
+
+
+def test_studio_plan_checks_pass_with_continuations():
+    for bpm in (89, 123):
+        c = ctx([])
+        c.beats = [round(i * 60 / bpm, 3) for i in range(90)]
+        c.shots = [dict(x, shot={**x["shot"], "vision": {**x["shot"]["vision"], "world": "studio_paper"}}) for x in c.shots[:3]]
+        c.shots.append(shot(9, "cognac", "static", "closed", "closed", world="street_hands"))
+        p = worlds.build(c, "p_studio_to_life", "organic")
+        assert p.checks["world_consistency"] and p.checks["text_shot_match"], (bpm, p.checks, [x["role"] for x in p.shots])

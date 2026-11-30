@@ -419,6 +419,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             # продолжение дубля: самый длинный реальный план (в т. ч. хук), который делится на два отрезка
             nb_x = min(max_b, short_by())
             cands = [(j_, e) for j_, e in enumerate(chosen) if not e[0].get("three") and e[1] not in ("second_color", "both")
+                     and (j_ < stop_k or purpose != "organic")
                      and pre_txt[j_] is not None                          # продолжаем только план с текстом
                      and e[0]["shot"]["dur"] - 0.6 >= e[2] * ib + nb_x * ib + 0.2]
             if not cands or nb_x < 2:
@@ -493,6 +494,8 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         segments.append(seg(s, src, d + ov))
         clip = {"src": "", "from": frames(t - ov, fps), "durationInFrames": frames(t + d, fps) - frames(t - ov, fps),
                 "pushIn": [1.0, 1.05]}
+        if s.get("cont"):
+            clip["cont"] = True                               # продолжение того же дубля (склейка внутри действия)
         if i == 0:
             clip["transitionIn"] = {"type": "impact", "frames": 3}
             if static_first:
@@ -789,7 +792,7 @@ def plan_qc(plan: Plan, ib: float) -> dict:
         if sc.get("action") not in ALLOWED.get(sc.get("role"), set()):
             text_ok = False
         end = sc["from"] + sc["durationInFrames"]
-        cuts_inside = [c["from"] for c in clips if sc["from"] < c["from"] < end - round(ib * fps)]
+        cuts_inside = [c["from"] for c in clips if sc["from"] < c["from"] < end - round(ib * fps) and not c.get("cont")]
         if cuts_inside:
             text_ok = False
     cuts = [c["from"] + (c.get("transitionIn", {}).get("frames", 0) if c.get("transitionIn", {}).get("type") == "zoom" else 0)

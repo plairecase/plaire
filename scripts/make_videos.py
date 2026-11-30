@@ -689,8 +689,10 @@ def main(argv=None) -> int:
                         vq["failed"] = vq.get("failed", []) + ["cover_hook_not_visible"]
                 if not vq["pass"]:
                     errs.append("визуально: " + ", ".join(vq["failed"]))
-            except Exception as e:                       # noqa: BLE001 — нет ответа → не блокируем
+            except Exception as e:                       # noqa: BLE001 — нет ответа → ролик всё равно собираем
                 print(f"  визуальная проверка: {e}", flush=True)
+                why = "закончился кредит Anthropic" if "credit balance" in str(e) else "API Claude не ответил"
+                errs.append(f"визуальная проверка не выполнена ({why}) — посмотрите ролик сами")
         for tmp in (silent, d / "_audio.wav", silent.with_suffix(".props.json")):
             tmp.unlink(missing_ok=True)
         (WORK / "plans").mkdir(exist_ok=True)
