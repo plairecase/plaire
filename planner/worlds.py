@@ -211,6 +211,10 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     ib = ib / sub
     B = bars * 4 * sub
     steps = list(spec["steps"])
+    if ctx.calm and "profile" in steps:
+        # кадр «торец» в исходниках не подтверждается (на нём не видно толщины) — «Ultra-slim» на нём выглядит
+        # ошибкой; в спокойном монтаже этот шаг пропускаем, пока нет настоящего кадра с торцом
+        steps.remove("profile")
     first_b = 3 if 3 * ib <= 1.5 + 1e-6 else 2
     if sub == 2:
         first_b = max(2, int(1.4 / ib + 1e-6))
