@@ -6,7 +6,7 @@
   "durationInFrames": 265,
   "clips": [
    {
-    "src": "clips/c17.mp4",
+    "src": "clips/c16.mp4",
     "from": 0,
     "durationInFrames": 40,
     "pushIn": [
@@ -19,7 +19,7 @@
     "roomFor": "text"
    },
    {
-    "src": "clips/c18.mp4",
+    "src": "clips/c17.mp4",
     "from": 40,
     "durationInFrames": 71,
     "pushIn": [
@@ -35,11 +35,11 @@
     "offsetY": 156,
     "roomFor": "text",
     "fill": true,
-    "fillColor": "#b9b8c2",
-    "fillGradient": "linear-gradient(to right, #bdbcc3 5.6%, #bdbcc3 16.7%, #bbbac1 27.8%, #b9b9c1 38.9%, #b9b8c1 50.0%, #b9b7c2 61.1%, #b7b5c1 72.2%, #b4b4c0 83.3%, #b1b1bd 94.4%)"
+    "fillColor": "#bdbac2",
+    "fillGradient": "linear-gradient(to right, #c4c1c6 5.6%, #c4c1c6 16.7%, #c1bfc4 27.8%, #bfbcc3 38.9%, #bcbac1 50.0%, #bbb8c0 61.1%, #bbb8c0 72.2%, #b9b7bf 83.3%, #b5b4bb 94.4%)"
    },
    {
-    "src": "clips/c19.mp4",
+    "src": "clips/c18.mp4",
     "from": 111,
     "durationInFrames": 71,
     "pushIn": [
@@ -56,7 +56,7 @@
     "roomFor": "text"
    },
    {
-    "src": "clips/c20.mp4",
+    "src": "clips/c19.mp4",
     "from": 182,
     "durationInFrames": 30,
     "pushIn": [
@@ -71,7 +71,7 @@
     "big": true
    },
    {
-    "src": "clips/c21.mp4",
+    "src": "clips/c20.mp4",
     "from": 212,
     "durationInFrames": 53,
     "pushIn": [
@@ -91,7 +91,7 @@
    {
     "from": 0,
     "durationInFrames": 40,
-    "text": "The condom case for your pocket.",
+    "text": "Wallets crush. This doesn't.",
     "eyebrow": null,
     "animateIn": false,
     "role": "inside",
@@ -109,7 +109,7 @@
    {
     "from": 40,
     "durationInFrames": 71,
-    "text": "Hidden magnetic closure.",
+    "text": "Closes with a magnet.",
     "eyebrow": null,
     "animateIn": true,
     "role": "close",
@@ -120,14 +120,14 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.76,
-     "detail": 3.6
+     "lum": 0.77,
+     "detail": 3.9
     }
    },
    {
     "from": 111,
     "durationInFrames": 71,
-    "text": "Fits in your palm.",
+    "text": "Discreet by design.",
     "eyebrow": null,
     "animateIn": true,
     "role": "palm",
@@ -138,8 +138,8 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.77,
-     "detail": 26.5
+     "lum": 0.75,
+     "detail": 1.7
     }
    }
   ],
@@ -250,8 +250,8 @@
  },
  "visual": null,
  "errors": [
-  "с роликом 01_p_gloves_pov_organic общих отрезков 4 > 1",
-  "тот же первый план, что в 01_p_gloves_pov_organic",
+  "с роликом 02_p_gloves_pov_organic общих отрезков 4 > 1",
+  "тот же первый план, что в 02_p_gloves_pov_organic",
   "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
  ]
 }

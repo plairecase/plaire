@@ -1,0 +1,246 @@
+{
+ "props": {
+  "template": "p_studio_to_life",
+  "style": "premium",
+  "fps": 30,
+  "durationInFrames": 242,
+  "clips": [
+   {
+    "src": "clips/c0.mp4",
+    "from": 0,
+    "durationInFrames": 40,
+    "pushIn": [
+     1.0,
+     1.04
+    ],
+    "role": "inside",
+    "big": true,
+    "offsetY": 190,
+    "roomFor": "text",
+    "fill": true,
+    "fillColor": "#e2d6cd",
+    "fillGradient": "linear-gradient(to right, #e0d7cd 5.6%, #e2d8cf 16.7%, #e5dbd0 27.8%, #e5dbd0 38.9%, #e3d7cd 50.0%, #e2d5cd 61.1%, #e0d3cb 72.2%, #dacdc5 83.3%, #cfc6bd 94.4%)"
+   },
+   {
+    "src": "clips/c1.mp4",
+    "from": 40,
+    "durationInFrames": 71,
+    "pushIn": [
+     1.0,
+     1.04
+    ],
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "role": "studio_closed",
+    "big": true,
+    "offsetY": 326,
+    "roomFor": "text",
+    "fill": true,
+    "fillColor": "#e9dfd6",
+    "fillGradient": "linear-gradient(to right, #e8dfd6 5.6%, #eae1d8 16.7%, #ebe2d9 27.8%, #ebe1d8 38.9%, #e9dfd6 50.0%, #e9ddd6 61.1%, #e8dbd3 72.2%, #e6dbd2 83.3%, #e1d7cd 94.4%)"
+   },
+   {
+    "src": "clips/c2.mp4",
+    "from": 111,
+    "durationInFrames": 71,
+    "pushIn": [
+     1.0,
+     1.04
+    ],
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "role": "street",
+    "big": false
+   },
+   {
+    "src": "clips/c3.mp4",
+    "from": 182,
+    "durationInFrames": 60,
+    "pushIn": [
+     1.0,
+     1.0
+    ],
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "freeze": false,
+    "preroll": true,
+    "holdStart": 0,
+    "role": "loop",
+    "big": true,
+    "offsetY": 190,
+    "roomFor": "text",
+    "fill": true,
+    "fillColor": "#e7ddd3",
+    "fillGradient": "linear-gradient(to right, #e6ddd5 5.6%, #e6ddd5 16.7%, #e7ded3 27.8%, #e7ded4 38.9%, #e7ddd4 50.0%, #e7ddd4 61.1%, #e6dbd2 72.2%, #e2d7ce 83.3%, #ded4cb 94.4%)"
+   }
+  ],
+  "screens": [
+   {
+    "from": 0,
+    "durationInFrames": 40,
+    "text": "Keep condoms flat, not crushed.",
+    "eyebrow": null,
+    "animateIn": false,
+    "role": "inside",
+    "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
+    "action": null,
+    "color": "ink",
+    "plate": false,
+    "top": 300,
+    "scrim": false,
+    "measured": {
+     "lum": 0.87,
+     "detail": 5.2
+    }
+   },
+   {
+    "from": 40,
+    "durationInFrames": 71,
+    "text": "Eco-leather. Ultra-slim.",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "studio_closed",
+    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+    "action": "studio_closed",
+    "color": "ink",
+    "plate": false,
+    "top": 300,
+    "scrim": false,
+    "measured": {
+     "lum": 0.89,
+     "detail": 2.8
+    }
+   },
+   {
+    "from": 111,
+    "durationInFrames": 71,
+    "text": "Pocket-ready.",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "street",
+    "shot": "1BMS5EAGd4BAw3FOQpg4uRgIpYOxE5UVP#0.00-4.84",
+    "action": "street",
+    "color": "white",
+    "plate": false,
+    "scrim": false,
+    "measured": {
+     "lum": 0.19,
+     "detail": 25.4
+    }
+   },
+   {
+    "from": 182,
+    "durationInFrames": 60,
+    "text": "Keep condoms flat, not crushed.",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "loop",
+    "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
+    "action": null,
+    "holdEnd": true,
+    "color": "ink",
+    "plate": false,
+    "top": 300,
+    "scrim": false,
+    "measured": {
+     "lum": 0.89,
+     "detail": 2.9
+    }
+   }
+  ],
+  "textColor": "white",
+  "endFrame": null,
+  "threeD": [
+   {
+    "type": "fly",
+    "model": "models/cognac.glb",
+    "tune": {
+     "roughness": 0.45,
+     "tint": 0.85,
+     "normalScale": 0.5
+    },
+    "from": 58,
+    "durationInFrames": 66
+   }
+  ],
+  "textAnim": "reveal"
+ },
+ "shots": [
+  {
+   "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
+   "file": "IMG_1440.MOV",
+   "role": "inside",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "cognac",
+   "inside": true,
+   "both": false,
+   "dur": 1.346,
+   "three": null
+  },
+  {
+   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+   "file": "IMG_1444.MOV",
+   "role": "studio_closed",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "cognac",
+   "inside": false,
+   "both": false,
+   "dur": 2.356,
+   "three": null
+  },
+  {
+   "shot": "1BMS5EAGd4BAw3FOQpg4uRgIpYOxE5UVP#0.00-4.84",
+   "file": "IMG_8801.MOV",
+   "role": "street",
+   "world": "street_hands",
+   "hands": "bare",
+   "color": "cognac",
+   "inside": false,
+   "both": false,
+   "dur": 2.356,
+   "three": null
+  },
+  {
+   "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
+   "file": "IMG_1440.MOV",
+   "role": "loop",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "cognac",
+   "inside": true,
+   "both": false,
+   "dur": 2.019,
+   "three": null
+  }
+ ],
+ "checks": {
+  "world": "studio_paper",
+  "world_share": 0.71,
+  "world_changes": 1,
+  "world_consistency": true,
+  "hands_consistency": true,
+  "color_consistency": true,
+  "text_shot_match": true,
+  "inside_early": true,
+  "first_cut_s": 1.33,
+  "max_shot_s": 2.36,
+  "price_on_screen": false,
+  "3d_share": 0.27,
+  "3d_share_ok": true,
+  "3d_not_first": true,
+  "3d_transitions_ok": true,
+  "loop_ssim": 0.971
+ },
+ "visual": null,
+ "errors": [
+  "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
+ ]
+}

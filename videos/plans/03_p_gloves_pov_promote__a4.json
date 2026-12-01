@@ -6,7 +6,7 @@
   "durationInFrames": 237,
   "clips": [
    {
-    "src": "clips/c30.mp4",
+    "src": "clips/c21.mp4",
     "from": 0,
     "durationInFrames": 44,
     "pushIn": [
@@ -19,7 +19,7 @@
     "roomFor": "text"
    },
    {
-    "src": "clips/c31.mp4",
+    "src": "clips/c22.mp4",
     "from": 44,
     "durationInFrames": 58,
     "pushIn": [
@@ -35,11 +35,11 @@
     "offsetY": 156,
     "roomFor": "text",
     "fill": true,
-    "fillColor": "#bfbcc3",
-    "fillGradient": "linear-gradient(to right, #c3c0c4 5.6%, #c3c0c6 16.7%, #c2bfc4 27.8%, #bfbcc2 38.9%, #bebbc2 50.0%, #bebbc3 61.1%, #bcb9c2 72.2%, #bab8c0 83.3%, #b6b5bc 94.4%)"
+    "fillColor": "#bab9c2",
+    "fillGradient": "linear-gradient(to right, #bcbbc2 5.6%, #bcbbc3 16.7%, #bbbac2 27.8%, #bab9c2 38.9%, #bab9c2 50.0%, #bab8c3 61.1%, #b9b7c3 72.2%, #b4b4c0 83.3%, #b1b1bd 94.4%)"
    },
    {
-    "src": "clips/c32.mp4",
+    "src": "clips/c23.mp4",
     "from": 102,
     "durationInFrames": 59,
     "pushIn": [
@@ -56,7 +56,7 @@
     "roomFor": "text"
    },
    {
-    "src": "clips/c33.mp4",
+    "src": "clips/c24.mp4",
     "from": 161,
     "durationInFrames": 29,
     "pushIn": [
@@ -71,7 +71,7 @@
     "big": true
    },
    {
-    "src": "clips/c34.mp4",
+    "src": "clips/c25.mp4",
     "from": 190,
     "durationInFrames": 47,
     "pushIn": [
@@ -91,7 +91,7 @@
    {
     "from": 0,
     "durationInFrames": 44,
-    "text": "The condom case for your pocket.",
+    "text": "Carry condoms without the crumple.",
     "eyebrow": null,
     "animateIn": false,
     "role": "inside",
@@ -109,7 +109,7 @@
    {
     "from": 44,
     "durationInFrames": 58,
-    "text": "Hidden magnetic closure.",
+    "text": "Closes with a magnet.",
     "eyebrow": null,
     "animateIn": true,
     "role": "close",
@@ -120,14 +120,14 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.77,
+     "lum": 0.76,
      "detail": 3.5
     }
    },
    {
     "from": 102,
     "durationInFrames": 59,
-    "text": "Looks like a mini wallet.",
+    "text": "Fits in your palm.",
     "eyebrow": null,
     "animateIn": true,
     "role": "palm",
@@ -138,8 +138,8 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.76,
-     "detail": 1.8
+     "lum": 0.74,
+     "detail": 1.9
     }
    }
   ],
@@ -251,8 +251,8 @@
  "visual": null,
  "errors": [
   "длительность 7.9 с вне 9–15 с",
-  "с роликом 01_p_gloves_pov_organic общих отрезков 4 > 1",
-  "тот же первый план, что в 01_p_gloves_pov_organic",
+  "с роликом 02_p_gloves_pov_organic общих отрезков 4 > 1",
+  "тот же первый план, что в 02_p_gloves_pov_organic",
   "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
  ]
 }
