@@ -948,12 +948,16 @@ def main(argv=None) -> int:
             tpl = covmod.pick_template(p.template, p.purpose, prev_tpl)
             hook = p.props["screens"][0]["text"] if p.props.get("screens") else ""
             txt = covmod.content(tpl, hook, rng, recent_keys)
-            rel = f"covers/{r['folder']}.png"
-            aspect = covmod.cutout(covmod.candidate_clips(p, REMOTION / "public"), p.color, REMOTION / "public" / rel)
-            if aspect is None:
-                print(f"  обложка {r['folder']}: нет кадра с целым чехлом — остаётся кадр 0", flush=True)
-                continue
-            pf = covmod.dump(WORK / f"cover_{r['folder']}.json", covmod.props(tpl, txt, rel, aspect, brand_cfg))
+            model = models.get(p.color)
+            rel, aspect = f"covers/{r['folder']}.png", None
+            if not model:                                 # без модели — вырезка чехла из кадра ролика
+                aspect = covmod.cutout(covmod.candidate_clips(p, REMOTION / "public"), p.color, REMOTION / "public" / rel)
+                if aspect is None:
+                    print(f"  обложка {r['folder']}: нет модели и кадра с целым чехлом — остаётся кадр 0", flush=True)
+                    continue
+            pf = covmod.dump(WORK / f"cover_{r['folder']}.json",
+                             covmod.props(tpl, txt, brand_cfg, model=model, tune=c3.get("material", {}).get(p.color),
+                                          color=p.color, cutout_rel=rel, aspect=aspect))
             png = out_root / r["folder"] / "cover.png"
             cmd = ["npx", "remotion", "still", "src/index.ts", "cover", str(png), f"--props={pf}", "--log=error"]
             if os.environ.get("REMOTION_BROWSER"):

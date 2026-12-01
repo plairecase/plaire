@@ -170,9 +170,15 @@ def candidate_clips(plan, public: Path) -> list[Path]:
     return out
 
 
-def props(tpl: str, txt: dict, cutout_rel: str, aspect: float, brand: dict) -> dict:
-    p = {"template": tpl, "eyebrow": txt["eyebrow"], "headline": txt.get("headline", []), "cutout": cutout_rel,
-         "cutoutAspect": aspect}
+def props(tpl: str, txt: dict, brand: dict, model: str | None = None, tune: dict | None = None,
+          color: str = "black", cutout_rel: str | None = None, aspect: float | None = None) -> dict:
+    """Чехол — 3D-модель (владелец 01.12: «можешь пользоваться 3д моделью, но сделай красивую графику»);
+    вырезка из кадра — только если модели нет."""
+    p = {"template": tpl, "eyebrow": txt["eyebrow"], "headline": txt.get("headline", [])}
+    if model:
+        p.update(model=model, tune=tune or None, warm=color == "cognac")
+    else:
+        p.update(cutout=cutout_rel, cutoutAspect=aspect)
     if tpl == "statement":
         p["callout"] = txt["callout"]
     if tpl == "loop":
