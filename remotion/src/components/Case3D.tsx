@@ -156,15 +156,18 @@ const Model: React.FC<{obj: THREE.Object3D; scene: Scene3D; total: number; frame
     // быстро наезжает на камеру — закрывает кадр на склейке (≈ 72 % пролёта) — и уходит за левый верхний край
     const p = Math.min(1, Math.max(0, frame / Math.max(1, total)));
     const K = FLY_K;
+    // после склейки чехол уходит сразу (ease-out): кадр закрыт целиком лишь 2–3 кадра — у чёрного чехла
+    // иначе ≈ 0.25 с чистого чёрного экрана, похоже на сбой (разбор 01.12)
+    const pe = p <= 0.8 ? p : 0.8 + 0.2 * Easing.out(Easing.cubic)((p - 0.8) / 0.2);
     const opt = {easing: Easing.inOut(Easing.quad), extrapolateLeft: 'clamp' as const, extrapolateRight: 'clamp' as const};
     // кадр 9:16 узкий: при проплыве чехол ≈ 60–65 % ширины кадра (камера z = 4, fov 30 → глубина ≈ −0.9…−0.5)
-    x = interpolate(p, K, [1.55, 0.04, -0.01, 0.0, -1.1], opt);
-    y = interpolate(p, K, [-2.1, -0.06, -0.02, 0.0, 1.2], opt);
-    z = interpolate(p, K, [-1.4, -0.95, -0.6, 3.25, 1.4], opt);
+    x = interpolate(pe, K, [1.55, 0.04, -0.01, 0.0, -1.1], opt);
+    y = interpolate(pe, K, [-2.1, -0.06, -0.02, 0.0, 1.2], opt);
+    z = interpolate(pe, K, [-1.4, -0.95, -0.6, 3.25, 1.4], opt);
     // на проплыве чехол медленно поворачивается — блик скользит по коже, видна фактура и тиснение
-    rotY = interpolate(p, K, [-1.1, -0.5, -0.15, 0.1, 0.9], opt);
-    rotX = interpolate(p, K, [0.45, 0.12, 0.08, 0.05, -0.4], opt);
-    rotZ = interpolate(p, K, [0.35, 0.04, 0.0, 0.05, -0.3], opt);
+    rotY = interpolate(pe, K, [-1.1, -0.5, -0.15, 0.1, 0.9], opt);
+    rotX = interpolate(pe, K, [0.45, 0.12, 0.08, 0.05, -0.4], opt);
+    rotZ = interpolate(pe, K, [0.35, 0.04, 0.0, 0.05, -0.3], opt);
     scale = 1.0;
   }
   return (

@@ -350,7 +350,7 @@ def test_style_lock_params():
     assert "const FLY_K = [0, 0.22, 0.72, 0.8, 1];" in case3d
     assert "toneMappingExposure: 1.15" in case3d and "normalScale: 0.3, roughness: 0.42" in case3d
     hook = (root / "remotion/src/components/Hook.tsx").read_text()
-    assert "damping: 13, stiffness: 150, mass: 0.7" in hook and "STAGGER_MS = 90" in hook
+    assert "damping: 13, stiffness: 150, mass: 0.7" in hook and "STAGGER_MS = 90, OUT_MS = 220" in hook
 
 
 def test_style_lock_plan():
