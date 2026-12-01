@@ -50,8 +50,8 @@ def pick(lib: dict, cues: list[dict], rng: random.Random) -> list[dict]:
         # нет звука магнита — тихий щелчок, а не случайный «вжух» (разбор 01.12)
         names = lib.get(c["kind"]) or (lib.get("click") if c["kind"] == "magnet" else
                                         lib.get("whoosh") if c["kind"] == "rise" else None)
-        if names and c["kind"] == "click":
-            # щелчок — короткий: без «нарастаний» и серий (charge…, x2, x3)
+        if names and (c["kind"] == "click" or c.get("force")):
+            # щелчок и звуки перехода — одиночные и короткие: без «нарастаний» и серий (charge…, x2, x3)
             names = [n for n in names if not any(w in n.lower() for w in ("charge", "x2", "x3", "riser", "build"))] or names
         if names:
             pref = [n for n in names if c.get("prefer") and any(w in n.lower() for w in c["prefer"])]

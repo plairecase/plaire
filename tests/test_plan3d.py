@@ -381,3 +381,19 @@ def test_hooks_unique_across_days():
             seen.append(p.hook_id)
             c.day_hooks.add(p.hook_id)
             c.avoid_hooks.add(p.hook_id)
+
+
+def test_fly_never_covers_hook():
+    """3D-пролёт не стоит на склейке хук → план 2 (хук остаётся чистым)."""
+    for tpl in ("p_gloves_pov", "p_studio_to_life"):
+        for bpm in (89, 123):
+            c = ctx([])
+            c.calm, c.auto_profile3d, c.trans3d_only = True, False, True
+            c.beats = [round(i * 60 / bpm, 3) for i in range(90)]
+            p = worlds.build(c, tpl, "organic")
+            if p is None:
+                continue
+            hook_end = p.props["clips"][1]["from"]
+            for l in p.props["threeD"]:
+                if l["type"] == "fly":
+                    assert l["from"] + round(0.8 * l["durationInFrames"]) > hook_end + 5, (tpl, bpm)
