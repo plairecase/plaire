@@ -6,7 +6,7 @@
   "durationInFrames": 201,
   "clips": [
    {
-    "src": "clips/c9.mp4",
+    "src": "clips/c13.mp4",
     "from": 0,
     "durationInFrames": 44,
     "pushIn": [
@@ -14,51 +14,35 @@
      1.04
     ],
     "role": "inside",
-    "big": false,
-    "offsetY": 227,
+    "big": true,
+    "offsetY": 246,
     "roomFor": "text",
     "fill": true,
-    "fillColor": "#d4c5bb",
-    "fillGradient": "linear-gradient(to right, #cfc2b8 5.6%, #d2c5bb 16.7%, #d4c7bb 27.8%, #d5c8bc 38.9%, #d6c7bb 50.0%, #d5c6bb 61.1%, #d4c5bb 72.2%, #cfc2b8 83.3%, #cdc0b6 94.4%)"
+    "fillColor": "#e6dcd3",
+    "fillGradient": "linear-gradient(to right, #e6dcd6 5.6%, #e6ddd5 16.7%, #e6ddd4 27.8%, #e6ddd4 38.9%, #e6dcd3 50.0%, #e6dcd3 61.1%, #e6dbd2 72.2%, #e2d8cf 83.3%, #dfd5cc 94.4%)"
    },
    {
-    "src": "clips/c10.mp4",
+    "src": "clips/c14.mp4",
     "from": 44,
-    "durationInFrames": 29,
+    "durationInFrames": 58,
     "pushIn": [
-     1.051,
-     1.072
+     1.0,
+     1.04
     ],
     "transitionIn": {
      "type": "cut",
      "frames": 0
     },
     "role": "studio_closed",
-    "big": false,
-    "offsetY": 30,
-    "roomFor": "text"
-   },
-   {
-    "src": "clips/c10.mp4",
-    "from": 73,
-    "durationInFrames": 29,
-    "pushIn": [
-     1.265,
-     1.286
-    ],
-    "transitionIn": {
-     "type": "cut",
-     "frames": 0
-    },
-    "role": "studio_closed",
-    "big": false,
-    "offsetY": 119,
+    "big": true,
+    "offsetY": 326,
     "roomFor": "text",
-    "startFrom": 29,
-    "punch": true
+    "fill": true,
+    "fillColor": "#e9dfd6",
+    "fillGradient": "linear-gradient(to right, #e8dfd6 5.6%, #ebe1d8 16.7%, #ece3da 27.8%, #ece2d9 38.9%, #ebe1d8 50.0%, #e9dfd6 61.1%, #e8dbd5 72.2%, #e5dad2 83.3%, #e1d7ce 94.4%)"
    },
    {
-    "src": "clips/c11.mp4",
+    "src": "clips/c15.mp4",
     "from": 102,
     "durationInFrames": 29,
     "pushIn": [
@@ -73,7 +57,7 @@
     "big": false
    },
    {
-    "src": "clips/c11.mp4",
+    "src": "clips/c15.mp4",
     "from": 131,
     "durationInFrames": 30,
     "pushIn": [
@@ -91,14 +75,14 @@
     "punch": true
    },
    {
-    "src": "clips/c12.mp4",
+    "src": "clips/c16.mp4",
     "from": 161,
     "durationInFrames": 40,
     "pushIn": [
      1.61375,
      1.61375
     ],
-    "offsetY": 570,
+    "offsetY": 600,
     "transitionIn": {
      "type": "punch",
      "frames": 4
@@ -115,15 +99,15 @@
     "eyebrow": "ECO-LEATHER CONDOM CASE",
     "animateIn": false,
     "role": "inside",
-    "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
+    "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
     "action": null,
     "color": "ink",
     "plate": false,
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.81,
-     "detail": 2.3
+     "lum": 0.89,
+     "detail": 3.0
     }
    },
    {
@@ -133,15 +117,15 @@
     "eyebrow": null,
     "animateIn": true,
     "role": "studio_closed",
-    "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#3.10-6.19",
+    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
     "action": "studio_closed",
     "color": "ink",
     "plate": false,
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.82,
-     "detail": 4.5
+     "lum": 0.89,
+     "detail": 3.0
     }
    },
    {
@@ -151,14 +135,14 @@
     "eyebrow": null,
     "animateIn": true,
     "role": "street",
-    "shot": "1ZeTBdL8TXdvsnZjMZFk40oVO2rV6vmDx#4.03-8.07",
+    "shot": "1BMS5EAGd4BAw3FOQpg4uRgIpYOxE5UVP#0.00-4.84",
     "action": "street",
     "color": "white",
     "plate": false,
-    "scrim": true,
+    "scrim": false,
     "measured": {
-     "lum": 0.36,
-     "detail": 32.9
+     "lum": 0.19,
+     "detail": 26.0
     }
    }
   ],
@@ -178,49 +162,49 @@
  },
  "shots": [
   {
-   "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
-   "file": "IMG_1386.MOV",
+   "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
+   "file": "IMG_1440.MOV",
    "role": "inside",
    "world": "studio_paper",
    "hands": "none",
-   "color": "black",
+   "color": "cognac",
    "inside": true,
    "both": false,
    "dur": 1.461,
    "three": null
   },
   {
-   "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#3.10-6.19",
-   "file": "IMG_1386.MOV",
+   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+   "file": "IMG_1444.MOV",
    "role": "studio_closed",
    "world": "studio_paper",
    "hands": "none",
-   "color": "black",
-   "inside": true,
-   "both": false,
-   "dur": 1.948,
-   "three": null
-  },
-  {
-   "shot": "1ZeTBdL8TXdvsnZjMZFk40oVO2rV6vmDx#4.03-8.07",
-   "file": "6796620381629818176.MP4",
-   "role": "street",
-   "world": "street_hands",
-   "hands": "bare",
-   "color": "black",
+   "color": "cognac",
    "inside": false,
    "both": false,
    "dur": 1.948,
    "three": null
   },
   {
-   "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
-   "file": "IMG_1386.MOV",
+   "shot": "1BMS5EAGd4BAw3FOQpg4uRgIpYOxE5UVP#0.00-4.84",
+   "file": "IMG_8801.MOV",
+   "role": "street",
+   "world": "street_hands",
+   "hands": "bare",
+   "color": "cognac",
+   "inside": false,
+   "both": false,
+   "dur": 1.948,
+   "three": null
+  },
+  {
+   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+   "file": "IMG_1444.MOV",
    "role": "card",
    "world": "studio_paper",
    "hands": "none",
-   "color": "black",
-   "inside": true,
+   "color": "cognac",
+   "inside": false,
    "both": false,
    "dur": null,
    "three": null
@@ -246,6 +230,8 @@
  "visual": null,
  "errors": [
   "длительность 6.7 с вне 9–15 с",
+  "с роликом 01_p_studio_to_life_organic общих отрезков 3 > 1",
+  "тот же первый план, что в 01_p_studio_to_life_organic",
   "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
  ]
 }

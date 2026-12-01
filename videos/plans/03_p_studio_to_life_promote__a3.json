@@ -3,10 +3,10 @@
   "template": "p_studio_to_life",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 243,
+  "durationInFrames": 227,
   "clips": [
    {
-    "src": "clips/c5.mp4",
+    "src": "clips/c17.mp4",
     "from": 0,
     "durationInFrames": 40,
     "pushIn": [
@@ -15,14 +15,14 @@
     ],
     "role": "inside",
     "big": true,
-    "offsetY": 190,
+    "offsetY": 246,
     "roomFor": "text",
     "fill": true,
-    "fillColor": "#e2d6cd",
-    "fillGradient": "linear-gradient(to right, #e0d7cd 5.6%, #e2d8cf 16.7%, #e5dbd0 27.8%, #e5dbd0 38.9%, #e3d7cd 50.0%, #e2d5cd 61.1%, #e0d3cb 72.2%, #dacdc5 83.3%, #cfc6bd 94.4%)"
+    "fillColor": "#e6dcd3",
+    "fillGradient": "linear-gradient(to right, #e6dcd6 5.6%, #e6ddd5 16.7%, #e6ddd3 27.8%, #e6ddd4 38.9%, #e6dcd3 50.0%, #e6dcd3 61.1%, #e5dbd2 72.2%, #e2d8cf 83.3%, #dfd5cc 94.4%)"
    },
    {
-    "src": "clips/c6.mp4",
+    "src": "clips/c18.mp4",
     "from": 40,
     "durationInFrames": 71,
     "pushIn": [
@@ -39,10 +39,10 @@
     "roomFor": "text",
     "fill": true,
     "fillColor": "#e9dfd6",
-    "fillGradient": "linear-gradient(to right, #e8ded6 5.6%, #eae1d8 16.7%, #ebe2d9 27.8%, #ebe1d8 38.9%, #e9dfd6 50.0%, #e9ded6 61.1%, #e8dbd4 72.2%, #e6dbd2 83.3%, #e1d7cd 94.4%)"
+    "fillGradient": "linear-gradient(to right, #e8ded5 5.6%, #e9dfd6 16.7%, #eae1d8 27.8%, #eae1d8 38.9%, #e9dfd6 50.0%, #e9ded5 61.1%, #e9dcd5 72.2%, #e7dad2 83.3%, #e0d6cd 94.4%)"
    },
    {
-    "src": "clips/c7.mp4",
+    "src": "clips/c19.mp4",
     "from": 111,
     "durationInFrames": 71,
     "pushIn": [
@@ -57,35 +57,28 @@
     "big": false
    },
    {
-    "src": "clips/c8.mp4",
+    "src": "clips/c20.mp4",
     "from": 182,
-    "durationInFrames": 61,
+    "durationInFrames": 45,
     "pushIn": [
-     1.0,
-     1.0
+     1.61375,
+     1.61375
     ],
+    "offsetY": 600,
     "transitionIn": {
-     "type": "cut",
-     "frames": 0
+     "type": "punch",
+     "frames": 4
     },
-    "freeze": false,
-    "preroll": true,
-    "holdStart": 0,
-    "role": "loop",
-    "big": true,
-    "offsetY": 190,
-    "roomFor": "text",
-    "fill": true,
-    "fillColor": "#e7ddd3",
-    "fillGradient": "linear-gradient(to right, #e6ddd5 5.6%, #e6ddd5 16.7%, #e7ded3 27.8%, #e7ded4 38.9%, #e7ddd4 50.0%, #e7ddd4 61.1%, #e6dbd2 72.2%, #e2d7ce 83.3%, #ded4cb 94.4%)"
+    "role": "card",
+    "big": true
    }
   ],
   "screens": [
    {
     "from": 0,
     "durationInFrames": 40,
-    "text": "No more crushed wrappers.",
-    "eyebrow": null,
+    "text": "Introducing Plaire.",
+    "eyebrow": "ECO-LEATHER CONDOM CASE",
     "animateIn": false,
     "role": "inside",
     "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
@@ -95,8 +88,8 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.87,
-     "detail": 5.2
+     "lum": 0.89,
+     "detail": 3.0
     }
    },
    {
@@ -130,32 +123,22 @@
     "plate": false,
     "scrim": false,
     "measured": {
-     "lum": 0.2,
-     "detail": 24.4
-    }
-   },
-   {
-    "from": 182,
-    "durationInFrames": 61,
-    "text": "No more crushed wrappers.",
-    "eyebrow": null,
-    "animateIn": true,
-    "role": "loop",
-    "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
-    "action": null,
-    "holdEnd": true,
-    "color": "ink",
-    "plate": false,
-    "top": 300,
-    "scrim": false,
-    "measured": {
-     "lum": 0.89,
-     "detail": 2.9
+     "lum": 0.19,
+     "detail": 24.7
     }
    }
   ],
   "textColor": "white",
-  "endFrame": null,
+  "endFrame": {
+   "from": 182,
+   "durationInFrames": 45,
+   "color": "ink",
+   "eyebrow": "The condom case",
+   "price": "€29",
+   "site": "PLAIRE.EU",
+   "shipping": "Free shipping to all EU countries",
+   "tagTop": 500
+  },
   "threeD": [
    {
     "type": "fly",
@@ -181,7 +164,7 @@
    "color": "cognac",
    "inside": true,
    "both": false,
-   "dur": 1.348,
+   "dur": 1.346,
    "three": null
   },
   {
@@ -193,7 +176,7 @@
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 2.359,
+   "dur": 2.356,
    "three": null
   },
   {
@@ -205,25 +188,25 @@
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 2.359,
+   "dur": 2.356,
    "three": null
   },
   {
-   "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
-   "file": "IMG_1440.MOV",
-   "role": "loop",
+   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+   "file": "IMG_1444.MOV",
+   "role": "card",
    "world": "studio_paper",
    "hands": "none",
    "color": "cognac",
-   "inside": true,
+   "inside": false,
    "both": false,
-   "dur": 2.022,
+   "dur": null,
    "three": null
   }
  ],
  "checks": {
   "world": "studio_paper",
-  "world_share": 0.71,
+  "world_share": 0.61,
   "world_changes": 1,
   "world_consistency": true,
   "hands_consistency": true,
@@ -232,15 +215,17 @@
   "inside_early": true,
   "first_cut_s": 1.33,
   "max_shot_s": 2.36,
-  "price_on_screen": false,
-  "3d_share": 0.27,
+  "price_on_screen": true,
+  "3d_share": 0.29,
   "3d_share_ok": true,
   "3d_not_first": true,
-  "3d_transitions_ok": true,
-  "loop_ssim": 0.982
+  "3d_transitions_ok": true
  },
  "visual": null,
  "errors": [
+  "длительность 7.6 с вне 9–15 с",
+  "с роликом 01_p_studio_to_life_organic общих отрезков 3 > 1",
+  "тот же первый план, что в 01_p_studio_to_life_organic",
   "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
  ]
 }
