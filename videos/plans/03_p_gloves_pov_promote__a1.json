@@ -6,7 +6,7 @@
   "durationInFrames": 237,
   "clips": [
    {
-    "src": "clips/c18.mp4",
+    "src": "clips/c9.mp4",
     "from": 0,
     "durationInFrames": 44,
     "pushIn": [
@@ -19,7 +19,7 @@
     "roomFor": "text"
    },
    {
-    "src": "clips/c19.mp4",
+    "src": "clips/c10.mp4",
     "from": 44,
     "durationInFrames": 58,
     "pushIn": [
@@ -35,11 +35,11 @@
     "offsetY": 156,
     "roomFor": "text",
     "fill": true,
-    "fillColor": "#bbbac3",
-    "fillGradient": "linear-gradient(to right, #bdbcc3 5.6%, #bebdc4 16.7%, #bdbcc3 27.8%, #bbbbc3 38.9%, #bbbac3 50.0%, #bbb9c4 61.1%, #b9b7c3 72.2%, #b4b4c0 83.3%, #b1b2bd 94.4%)"
+    "fillColor": "#c1bdc2",
+    "fillGradient": "linear-gradient(to right, #c5bfc4 5.6%, #c5c0c5 16.7%, #c3bec3 27.8%, #c1bdc2 38.9%, #c1bcc3 50.0%, #c1bbc2 61.1%, #bdb9c1 72.2%, #bbb8bf 83.3%, #b7b4bb 94.4%)"
    },
    {
-    "src": "clips/c20.mp4",
+    "src": "clips/c11.mp4",
     "from": 102,
     "durationInFrames": 59,
     "pushIn": [
@@ -56,7 +56,7 @@
     "roomFor": "text"
    },
    {
-    "src": "clips/c21.mp4",
+    "src": "clips/c12.mp4",
     "from": 161,
     "durationInFrames": 29,
     "pushIn": [
@@ -71,7 +71,7 @@
     "big": true
    },
    {
-    "src": "clips/c22.mp4",
+    "src": "clips/c13.mp4",
     "from": 190,
     "durationInFrames": 47,
     "pushIn": [
@@ -91,7 +91,7 @@
    {
     "from": 0,
     "durationInFrames": 44,
-    "text": "The condom case for your pocket.",
+    "text": "Wallets crush. This doesn't.",
     "eyebrow": null,
     "animateIn": false,
     "role": "inside",
@@ -120,14 +120,14 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.77,
-     "detail": 3.9
+     "lum": 0.78,
+     "detail": 3.6
     }
    },
    {
     "from": 102,
     "durationInFrames": 59,
-    "text": "Looks like a mini wallet.",
+    "text": "Discreet by design.",
     "eyebrow": null,
     "animateIn": true,
     "role": "palm",
@@ -138,8 +138,8 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.77,
-     "detail": 14.0
+     "lum": 0.79,
+     "detail": 21.1
     }
    }
   ],
@@ -251,7 +251,7 @@
  "visual": null,
  "errors": [
   "длительность 7.9 с вне 9–15 с",
-  "с роликом 02_p_gloves_pov_organic общих отрезков 5 > 1",
+  "с роликом 02_p_gloves_pov_organic общих отрезков 4 > 1",
   "тот же первый план, что в 02_p_gloves_pov_organic",
   "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
  ]

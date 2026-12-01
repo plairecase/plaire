@@ -6,7 +6,7 @@
   "durationInFrames": 265,
   "clips": [
    {
-    "src": "clips/c9.mp4",
+    "src": "clips/c14.mp4",
     "from": 0,
     "durationInFrames": 40,
     "pushIn": [
@@ -19,7 +19,7 @@
     "roomFor": "text"
    },
    {
-    "src": "clips/c10.mp4",
+    "src": "clips/c15.mp4",
     "from": 40,
     "durationInFrames": 71,
     "pushIn": [
@@ -35,11 +35,11 @@
     "offsetY": 156,
     "roomFor": "text",
     "fill": true,
-    "fillColor": "#b9b8c1",
-    "fillGradient": "linear-gradient(to right, #bdbcc3 5.6%, #bdbcc3 16.7%, #bbbac2 27.8%, #bab9c0 38.9%, #b9b8c1 50.0%, #b9b7c1 61.1%, #b7b5c1 72.2%, #b4b4c0 83.3%, #b1b1bd 94.4%)"
+    "fillColor": "#bebbc2",
+    "fillGradient": "linear-gradient(to right, #c3c0c6 5.6%, #c4c1c6 16.7%, #c2bfc4 27.8%, #bfbcc2 38.9%, #bdbac1 50.0%, #bcb9c1 61.1%, #bcb9c1 72.2%, #bab8bf 83.3%, #b5b4bb 94.4%)"
    },
    {
-    "src": "clips/c11.mp4",
+    "src": "clips/c16.mp4",
     "from": 111,
     "durationInFrames": 71,
     "pushIn": [
@@ -56,7 +56,7 @@
     "roomFor": "text"
    },
    {
-    "src": "clips/c12.mp4",
+    "src": "clips/c17.mp4",
     "from": 182,
     "durationInFrames": 30,
     "pushIn": [
@@ -71,7 +71,7 @@
     "big": true
    },
    {
-    "src": "clips/c13.mp4",
+    "src": "clips/c18.mp4",
     "from": 212,
     "durationInFrames": 53,
     "pushIn": [
@@ -91,7 +91,7 @@
    {
     "from": 0,
     "durationInFrames": 40,
-    "text": "Magnetic. Slim. Pocket-ready.",
+    "text": "The condom case for your pocket.",
     "eyebrow": null,
     "animateIn": false,
     "role": "inside",
@@ -109,7 +109,7 @@
    {
     "from": 40,
     "durationInFrames": 71,
-    "text": "Closes with a magnet.",
+    "text": "Hidden magnetic closure.",
     "eyebrow": null,
     "animateIn": true,
     "role": "close",
@@ -120,8 +120,8 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.76,
-     "detail": 3.6
+     "lum": 0.77,
+     "detail": 3.8
     }
    },
    {
@@ -138,8 +138,8 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.75,
-     "detail": 14.7
+     "lum": 0.8,
+     "detail": 21.6
     }
    }
   ],
