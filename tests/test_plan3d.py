@@ -302,3 +302,16 @@ def test_trans3d_only_has_only_transitions():
                 continue
             kinds = {l["type"] for l in p.props["threeD"]}
             assert kinds <= {"fly", "spin", "flip", "push", "drop"}, (tpl, purpose, kinds)
+
+
+def test_day_hooks_never_repeat():
+    """Ролики одного дня — с разными хуками, даже когда круг сильных хуков начинается заново."""
+    c = ctx([])
+    c.calm, c.auto_profile3d, c.trans3d_only = True, False, True
+    c.beats = [round(i * 60 / 123, 3) for i in range(90)]
+    first = worlds.build(c, "p_gloves_pov", "organic")
+    c.day_hooks.add(first.hook_id)
+    c.avoid_hooks = {t["id"] for t in c.texts}           # все хуки «уже были» в прошлые дни
+    for _ in range(5):
+        p = worlds.build(c, "p_gloves_pov", "organic")
+        assert p.hook_id != first.hook_id

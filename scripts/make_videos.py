@@ -920,6 +920,7 @@ def main(argv=None) -> int:
             results.append(best)
             ctx.avoid_first.add(best["plan"].first_shot)
             ctx.avoid_hooks.add(best["plan"].hook_id)        # хук ролика дня не повторяется в следующем
+            ctx.day_hooks.add(best["plan"].hook_id)
             ctx.avoid_color = best["plan"].color
     if not results:
         raise SystemExit("Не удалось собрать ни одного ролика: мало годных исходников для шаблонов «одного мира»")

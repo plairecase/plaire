@@ -157,9 +157,10 @@ const Model: React.FC<{obj: THREE.Object3D; scene: Scene3D; total: number; frame
     const p = Math.min(1, Math.max(0, frame / Math.max(1, total)));
     const K = FLY_K;
     const opt = {easing: Easing.inOut(Easing.quad), extrapolateLeft: 'clamp' as const, extrapolateRight: 'clamp' as const};
-    x = interpolate(p, K, [0.95, 0.05, -0.02, 0.0, -1.1], opt);
-    y = interpolate(p, K, [-1.3, -0.08, -0.02, 0.0, 1.2], opt);
-    z = interpolate(p, K, [0.5, 0.85, 1.15, 3.25, 1.4], opt);
+    // кадр 9:16 узкий: при проплыве чехол ≈ 60–65 % ширины кадра (камера z = 4, fov 30 → глубина ≈ −0.9…−0.5)
+    x = interpolate(p, K, [1.55, 0.04, -0.01, 0.0, -1.1], opt);
+    y = interpolate(p, K, [-2.1, -0.06, -0.02, 0.0, 1.2], opt);
+    z = interpolate(p, K, [-1.4, -0.9, -0.5, 3.25, 1.4], opt);
     rotY = interpolate(p, K, [-1.1, -0.42, -0.25, 0.1, 0.9], opt);
     rotX = interpolate(p, K, [0.45, 0.12, 0.08, 0.05, -0.4], opt);
     rotZ = interpolate(p, K, [0.35, 0.04, 0.0, 0.05, -0.3], opt);

@@ -117,7 +117,7 @@ def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str, ban_words: tup
     allowed = lambda t: two_visible or t.get("shot") != "inside"
     avoid = ctx.avoid_hooks
     if not [t for t in ctx.texts if t["id"] in STRONG_HOOKS and t["id"] not in avoid and allowed(t)]:
-        avoid = set()                                   # все сильные хуки уже были — начинаем круг заново
+        avoid = set(ctx.day_hooks)                      # все сильные хуки уже были — круг заново, но не хуки этого дня
     pool = [t for t in ctx.texts if t.get("style") == "premium" and t.get("kind") == "hook"
             and t["id"] in STRONG_HOOKS and allowed(t)
             and t["id"] not in avoid and not check_item(t)
@@ -141,6 +141,8 @@ def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str, ban_words: tup
         nob = lambda t: not any(w in " ".join(t["screens"]).lower() for w in ban_words)
         pref = [t for t in pref if nob(t)] or pref
         pool = [t for t in pool if nob(t)] or pool
+    fresh = lambda xs: [t for t in xs if t["id"] not in ctx.day_hooks] or xs     # ролики дня — с разными хуками
+    pref, pool = fresh(pref), fresh(pool)
     return ctx.rng.choice(pref or [t for t in pool if t.get("shot") != "inside"] or pool
                           or [t for t in ctx.texts if t["id"] in ("p_hook_19", "p_hook_02")])
 
