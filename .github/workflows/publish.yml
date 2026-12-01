@@ -1,19 +1,19 @@
 # Автопостинг: берёт ролики, которые владелец нажал «Опубликовать» во вкладке Claude
 # (Диск: _publish/queue), и публикует — Instagram Reels сразу, TikTok черновиком во «Входящих».
-# Монтаж не трогает. По расписанию — один ролик в слот 12:00 и 19:00 по Таллину.
+# Монтаж не трогает. Запускается сразу: сторож Google Apps Script (scripts/publish_watcher.gs) раз в минуту
+# смотрит очередь и вызывает action=run_all. Расписание ниже — запасной вариант, если сторож пропустит.
 name: Публикация
 
 on:
   schedule:
-    - cron: "50 9 * * *"      # 09:50 UTC ≈ 12:00 по Таллину зимой (GitHub запускает с задержкой)
-    - cron: "50 16 * * *"     # 16:50 UTC ≈ 19:00 по Таллину зимой
+    - cron: "40 9,15 * * *"   # запасной проход по очереди ≈ 11:40 и 17:40 по Таллину зимой
   workflow_dispatch:
     inputs:
       action:
         description: "run — один ролик из очереди; run_all — вся очередь сейчас; check — проверить доступы; tiktok_url — ссылка входа TikTok; tiktok_auth — завершить вход TikTok"
         type: choice
         options: [run, run_all, check, tiktok_url, tiktok_auth]
-        default: run
+        default: run_all
       code:
         description: "Только для tiktok_auth: адрес plaire.eu/?code=… целиком"
         type: string
@@ -54,7 +54,7 @@ jobs:
           IG_USER_ID: ${{ vars.IG_USER_ID }}
           TIKTOK_CLIENT_KEY: ${{ vars.TIKTOK_CLIENT_KEY || secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
-          IN_ACTION: ${{ inputs.action || 'run' }}
+          IN_ACTION: ${{ inputs.action || 'run_all' }}
           IN_CODE: ${{ inputs.code }}
         run: |
           case "$IN_ACTION" in
