@@ -531,6 +531,12 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         else:
             mid = s["shot"]["start"] + s["shot"]["dur"] / 2
             src = max(s["shot"]["start"] + 0.15, min(mid - (d + ov) / 2, s["shot"]["end"] - 0.15 - d - ov))
+            if ctx.calm:
+                # уникальность роликов (владелец 01.12): каждый раз другой отрезок дубля — около середины,
+                # где действие, со случайным сдвигом в пределах запаса
+                lo_, hi_ = s["shot"]["start"] + 0.15, s["shot"]["end"] - 0.15 - d - ov
+                if hi_ > lo_:
+                    src = min(hi_, max(lo_, src + ctx.rng.uniform(-0.35, 0.35) * (hi_ - lo_)))
         segments.append(seg(s, src, d + ov))
         clip = {"src": "", "from": frames(t - ov, fps), "durationInFrames": frames(t + d, fps) - frames(t - ov, fps),
                 "pushIn": [1.0, 1.05]}
@@ -593,6 +599,8 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         screens.append({"from": frames(t, fps), "durationInFrames": frames(t + ld, fps) - frames(t, fps),
                         "text": pre_txt[0]["text"], "eyebrow": pre_txt[0].get("eyebrow"), "animateIn": False,
                         "role": "loop", "shot": first["shot"]["id"], "action": None, "holdEnd": True})
+        if ctx.calm and ld >= 0.8:
+            screens[-1]["animateIn"] = True                # луп: хук снова выезжает и к концу стоит целиком (= кадр 0)
         chosen.append((first, "loop", loop_b))
         t += ld
     else:
@@ -645,17 +653,20 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         idx = street if street is not None else (2 if 2 in cands else (cands[0] if cands else None))
         # 3D не больше max_share длины (раздел 1); пролёт ≈ 0.4 с
         calm = bool({"looks_like_ad", "shots_feel_continuous"} & ctx.qc_fail)   # прошлая попытка: «реклама»/рваный
-        if idx is not None and not calm and (seg_s + 12 / fps) <= ctx.max3d_share * total + 1e-6:
+        if idx is not None and not calm and (seg_s + 1.4) <= ctx.max3d_share * total + 1e-6:
             # пролёт на сильной склейке в середине (для студия→улица — ровно на смене мира)
             cut = clips[idx]["from"] + (clips[idx].get("transitionIn", {}).get("frames", 0)
                                         if clips[idx].get("transitionIn", {}).get("type") == "zoom" else 0)
             if clips[idx].get("transitionIn", {}).get("type") == "zoom":
                 clips[idx]["transitionIn"] = {"type": "punch", "frames": 4}       # 3D заменяет зум-переход
                 clips[idx - 1].pop("transitionOut", None)
-            fly = 12                                       # кадр закрыт целиком на 8–10-м кадре — там склейка
-            three.append({"type": "fly", "model": model, "tune": ctx.tunes.get(C), "from": max(0, cut - 9),
+            # пролёт медленный (владелец 01.12: «зритель должен понять, что это чехол»): 1.4 с, кадр закрыт
+            # на 72 % длины — ровно на склейке; «вжух» — на наезде к камере
+            fly = round(1.4 * fps)
+            pre = round(0.72 * fly)
+            three.append({"type": "fly", "model": model, "tune": ctx.tunes.get(C), "from": max(0, cut - pre),
                           "durationInFrames": fly})
-            sfx.append({"t": round(max(0.0, (cut - 9) / fps), 2), "kind": "whoosh", "gain_db": -3})
+            sfx.append({"t": round(max(0.0, (cut - 5) / fps), 2), "kind": "whoosh", "gain_db": -3})
             fly_used = True
         if end and not ctx.trans3d_only:
             # финал promote: 3D-чехол медленно поворачивается на бумаге под вордмарком и ценой
@@ -728,7 +739,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     plan = Plan(template, "premium", {
         "template": template, "style": "premium", "fps": fps, "durationInFrames": frames(total, fps),
         "clips": clips, "screens": screens, "textColor": "white", "endFrame": end, "threeD": three,
-        "textAnim": "fade" if ctx.calm else "words"}, segments, sfx,
+        "textAnim": "reveal" if ctx.calm else "words"}, segments, sfx,
         hook["id"], total, C, first["shot"]["id"])
     plan.purpose, plan.bpm = purpose, round(60 / ib_beat, 1)
     plan.uses3d = bool(three)

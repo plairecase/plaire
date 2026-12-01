@@ -20,14 +20,19 @@ export const eyebrowStyle = (c: TextColor): React.CSSProperties => ({
 });
 
 /** Премиум-хук: eyebrow + display Light 96, x 120, y ≈ 300. */
-const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'fade'}> = ({s, color, anim}) => {
+const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'fade' | 'reveal'}> = ({s, color, anim}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   // луп: текст держится до последнего кадра (последний кадр = кадр 0 с хуком)
   const fade = anim === 'fade';
+  // анимация текста (просьба владельца 01.12): слова выезжают снизу из-под невидимой линии по очереди,
+  // уходят вверх за ту же линию; хук на кадре 0 стоит целиком (обложка и бесшовный луп)
+  const reveal = anim === 'reveal';
+  const IN_MS = 520, STAGGER_MS = 75, OUT_MS = 260;
+  const outP = reveal && !s.holdEnd ? disappear(frame, s.durationInFrames, OUT_MS, fps) : 1;
   // спокойный монтаж: фраза проявляется целиком за 300 мс, без подъёма и пословного каскада
   const whole = fade && s.animateIn ? appear(frame, 0, 300, fps) : 1;
-  const out = (s.holdEnd ? 1 : disappear(frame, s.durationInFrames, fade ? 250 : motion.text_out_ms, fps)) * whole;
+  const out = reveal ? 1 : (s.holdEnd ? 1 : disappear(frame, s.durationInFrames, fade ? 250 : motion.text_out_ms, fps)) * whole;
   const words = s.text.split(' ');
   const eyeIn = s.animateIn && !fade ? appear(frame, 0, motion.text_in_ms, fps) : 1;
   // хук виден целиком с кадра 0 (обложка), но живой: мягко «оседает» 103 % → 100 %
@@ -70,7 +75,19 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'f
           textWrap: 'balance',
         }}
       >
-        {words.map((w, i) => {
+        {reveal ? words.map((w, i) => {
+          // ease-out выезд слова снизу (100 % высоты строки → 0), лёгкое проявление; уход — вверх
+          const p = s.animateIn ? appear(frame, wordsStart + msToFrames(STAGGER_MS * i, fps), IN_MS, fps) : 1;
+          const yIn = (1 - p) * 105;
+          const yOut = (1 - outP) * -105;
+          return (
+            <span key={i} style={{display: 'inline-block', overflow: 'hidden', verticalAlign: 'top',
+              paddingBottom: '0.12em', marginBottom: '-0.12em', marginRight: '0.24em'}}>
+              <span style={{display: 'inline-block', transform: `translateY(${yIn + yOut}%)`,
+                opacity: Math.min(1, 0.25 + p * 0.75) * outP}}>{w}</span>
+            </span>
+          );
+        }) : words.map((w, i) => {
           const p = s.animateIn && !fade
             ? appear(frame, wordsStart + msToFrames(motion.stagger_word_ms * i, fps), motion.text_in_ms, fps)
             : 1;
@@ -112,7 +129,7 @@ const Callout: React.FC<{x: number; y: number; color: TextColor; until?: number}
   );
 };
 
-export const Hook: React.FC<{screens: TextScreen[]; color: TextColor; anim?: 'words' | 'fade'}> = ({screens, color, anim}) => (
+export const Hook: React.FC<{screens: TextScreen[]; color: TextColor; anim?: 'words' | 'fade' | 'reveal'}> = ({screens, color, anim}) => (
   <>
     {screens.map((s, i) => (
       <Sequence key={i} from={s.from} durationInFrames={s.durationInFrames} layout="none">

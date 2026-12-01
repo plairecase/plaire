@@ -235,7 +235,7 @@ def test_calm_edit_has_no_effects():
         c.calm, c.auto_profile3d = True, False
         c.beats = [round(i * 60 / bpm, 3) for i in range(90)]
         p = worlds.build(c, "p_gloves_pov", "organic")
-        assert p.props["textAnim"] == "fade"
+        assert p.props["textAnim"] == "reveal"
         assert not [l for l in p.props["threeD"] if l["type"] != "hero"]          # без 3D в organic
         for cl in p.props["clips"][:-1]:
             assert (cl.get("transitionIn") or {"type": "cut"})["type"] == "cut"

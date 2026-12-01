@@ -669,7 +669,8 @@ def main(argv=None) -> int:
             for l in p.props["threeD"]:
                 f0, f1 = l["from"], l["from"] + l["durationInFrames"]
                 if l["type"] == "fly":
-                    idxs += [f0 + 3, f0 + 7, f0 + 10]
+                    n_ = l["durationInFrames"]
+                    idxs += [f0 + round(n_ * k) for k in (0.12, 0.3, 0.5, 0.66, 0.72, 0.85)]
                 elif l["type"] in ("spin", "flip", "push", "drop"):
                     idxs += list(range(f0 - 2, f1 + 3))         # переход — каждый кадр (раскадровка по одному)
                 elif l["type"] in ("two_colours", "profile", "hero_spin", "float"):

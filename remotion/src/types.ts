@@ -86,5 +86,5 @@ export type VideoProps = {
   textColor: TextColor;
   endFrame?: EndFrameSpec | null;
   threeD?: Layer3D[];
-  textAnim?: 'words' | 'fade';   // fade — текст проявляется целиком (спокойный монтаж)
+  textAnim?: 'words' | 'fade' | 'reveal';   // fade — текст проявляется целиком (спокойный монтаж)
 };

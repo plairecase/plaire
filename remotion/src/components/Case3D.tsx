@@ -151,19 +151,19 @@ const Model: React.FC<{obj: THREE.Object3D; scene: Scene3D; total: number; frame
     scale = size ?? 0.85;
     y = 0.0;
   } else {
-    // пролёт (правка владельца 30.11: «странный» — появлялся палочкой поверх настоящего чехла):
-    // чехол влетает из-за правого нижнего края, проносится у самой камеры (закрывает кадр на склейке,
-    // ≈ 70 % пролёта) и уходит за левый верхний край — как быстрый «вжух» продукта в рекламе
+    // пролёт (правки владельца 30.11 и 01.12): чехол влетает из-за правого нижнего края, замедляется и
+    // ≈ 0.45 с спокойно плывёт в центре лицом с тиснением (зритель успевает понять, что это чехол), затем
+    // быстро наезжает на камеру — закрывает кадр на склейке (≈ 72 % пролёта) — и уходит за левый верхний край
     const p = Math.min(1, Math.max(0, frame / Math.max(1, total)));
-    const K = [0, 0.72, 1];
+    const K = FLY_K;
     const opt = {easing: Easing.inOut(Easing.quad), extrapolateLeft: 'clamp' as const, extrapolateRight: 'clamp' as const};
-    x = interpolate(p, K, [1.05, 0.0, -1.1], opt);
-    y = interpolate(p, K, [-1.25, 0.0, 1.2], opt);
-    z = interpolate(p, K, [1.2, 3.25, 1.4], opt);
-    rotY = interpolate(p, K, [-0.9, 0.15, 0.9], opt);
-    rotX = interpolate(p, K, [0.5, 0.05, -0.4], opt);
-    rotZ = interpolate(p, K, [0.5, 0.1, -0.3], opt);
-    scale = 1.15;
+    x = interpolate(p, K, [0.95, 0.05, -0.02, 0.0, -1.1], opt);
+    y = interpolate(p, K, [-1.3, -0.08, -0.02, 0.0, 1.2], opt);
+    z = interpolate(p, K, [0.5, 0.85, 1.15, 3.25, 1.4], opt);
+    rotY = interpolate(p, K, [-1.1, -0.42, -0.25, 0.1, 0.9], opt);
+    rotX = interpolate(p, K, [0.45, 0.12, 0.08, 0.05, -0.4], opt);
+    rotZ = interpolate(p, K, [0.35, 0.04, 0.0, 0.05, -0.3], opt);
+    scale = 1.0;
   }
   return (
     <group position={[x, y, z]} rotation={[rotX, rotY, rotZ]} scale={scale}>
@@ -172,6 +172,14 @@ const Model: React.FC<{obj: THREE.Object3D; scene: Scene3D; total: number; frame
     </group>
   );
 };
+
+/** Пролёт: ключевые моменты (доли длины): влёт, спокойный проплыв, наезд на камеру (склейка), уход. */
+const FLY_K = [0, 0.3, 0.62, 0.72, 1];
+const flyBlur = (p: number) => interpolate(p, [0, 0.25, 0.3, 0.62, 0.68, 0.72, 0.82, 1], [6, 2, 0, 0, 4, 10, 6, 2],
+  {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+/** Фон под пролётом мягко уходит в расфокус (глубина резкости), после склейки — обратно в резкость. */
+const flyBackdrop = (p: number) => interpolate(p, [0, 0.3, 0.72, 1], [0, 9, 9, 0],
+  {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
 
 // ---------------------------------------------------------------- 3D-переходы (этап 3)
 const TAN = Math.tan((15 * Math.PI) / 180);          // камера fov 30, z = 4
@@ -411,8 +419,14 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
       ) : null}
       {segment && !clear ? <div style={{position: 'absolute', inset: 0,
         background: 'radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.16) 100%)'}} /> : null}
+      {scene === 'fly' ? (
+        // живой план под пролётом уходит в расфокус и чуть темнеет — чехол читается как предмет перед камерой
+        <div style={{position: 'absolute', inset: 0, backdropFilter: `blur(${flyBackdrop(frame / Math.max(1, total)).toFixed(1)}px)`,
+          WebkitBackdropFilter: `blur(${flyBackdrop(frame / Math.max(1, total)).toFixed(1)}px)`,
+          background: `rgba(0,0,0,${(0.012 * flyBackdrop(frame / Math.max(1, total))).toFixed(3)})`}} />
+      ) : null}
       <div style={{position: 'absolute', inset: 0, filter: segment ? 'blur(0.5px)'
-        : scene === 'fly' ? `blur(${(10 * Math.sin(Math.PI * Math.min(1, frame / Math.max(1, total)))).toFixed(1)}px)` : undefined}}>
+        : scene === 'fly' ? `blur(${flyBlur(frame / Math.max(1, total)).toFixed(1)}px)` : undefined}}>
         <ThreeCanvas width={width} height={height} shadows camera={{fov: 30, position: [0, 0, 4]}}
           gl={{alpha: true, antialias: true, preserveDrawingBuffer: true}}>
           <ambientLight intensity={0.55} />
