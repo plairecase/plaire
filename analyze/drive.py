@@ -51,6 +51,15 @@ def list_files(folder: str) -> list[dict]:
     return json.loads(out or "[]")
 
 
+def list_dirs(folder: str) -> list[str]:
+    """Имена подпапок; если папки нет — пустой список."""
+    try:
+        out = _run("lsjson", f"{REMOTE}{folder}", "--dirs-only")
+    except DriveError:
+        return []
+    return [d["Name"] for d in json.loads(out or "[]")]
+
+
 def download(folder: str, name: str, dest: Path, size: int | None = None, file_id: str | None = None) -> Path:
     """Скачать файл; если в кеше уже лежит файл того же размера — не качать.
     Сначала по пути, при ошибке — по ID файла на Диске (не зависит от пробелов и спецсимволов в имени)."""

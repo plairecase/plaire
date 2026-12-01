@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Сборка роликов: план → нарезка → рендер Remotion (без звука) → звук clean → проверка → Диск.
 
-    python3 -m scripts.make_videos --mode test            # 2 тестовых ролика в Done/TEST_…
+    python3 -m scripts.make_videos --mode test            # ручной запуск: ролики в Done/<дата>/ (нумерация продолжается)
     python3 -m scripts.make_videos --mode test --seed 7   # воспроизвести монтаж
     python3 -m scripts.make_videos --local DIR            # без Диска (исходники из DIR, индекс из work/)
 
@@ -242,10 +242,12 @@ def main(argv=None) -> int:
     rng = random.Random(seed)
     now = tallinn_now()
     daily = args.mode == "daily"
-    folder = f"{now:%Y-%m-%d}" if daily else f"TEST_{now:%Y-%m-%d_%H%M}"
+    # владелец 02.12: «убери, что это ТЕСТ, мы уже запустились» — любой запуск кладёт ролики в Done/<дата>/;
+    # ручной запуск в тот же день продолжает нумерацию роликов (ничего не перезаписывает)
+    folder = f"{now:%Y-%m-%d}"
+    manifest_name = folder if daily else f"{folder}_{now:%H%M}_manual"
     if daily and not args.local and not args.force:
-        if drive.read_json(f"{dcfg['state']}/manifests/{folder}.json", None) or \
-                drive.read_json(f"{dcfg['done']}/{folder}/manifest.json", None):
+        if drive.read_json(f"{dcfg['state']}/manifests/{folder}.json", None):
             print(f"Ролики на {folder} уже есть в Done — повторно не собираю (force=true, чтобы пересобрать)")
             return 0
     if daily:                                             # ежедневно — быстрее: меньше попыток и время
@@ -802,7 +804,7 @@ def main(argv=None) -> int:
     bpm_cycle = cfg.get("beat_grid_bpm", [120])
     want = [(st, "organic") for st in ("premium", "native") for _ in range(cfg["style_mix"].get(st, 0))]
     is_promote_day = now.strftime("%a") in cfg.get("promote_days", [])
-    if (args.mode == "test" and not args.only == "premium") or is_promote_day:
+    if is_promote_day:                                    # ручной запуск = настоящие ролики: promote тоже по понедельникам
         want.append(("promote", "promote"))               # fix-02: promote по понедельникам (в тесте — всегда)
     if args.only != "all":                                # тест этапа 3D: один ролик
         want = [("premium", "organic")] if args.only == "premium" else [("promote", "promote")]
@@ -838,7 +840,7 @@ def main(argv=None) -> int:
 
     def manifest_item(i: int, r: dict) -> dict:
         p = r["plan"]
-        remote = f"{folder}/{i}"
+        remote = f"{folder}/{first_no + i - 1}"
         mu = (r.get("audio") or {}).get("music")
         return {
             "id": f"{now:%Y-%m-%d}_{i:02d}", "type": "video", "style": p.style, "template": p.template,
@@ -972,13 +974,16 @@ def main(argv=None) -> int:
         except Exception as e:                            # noqa: BLE001 — без обложки ролик всё равно уходит
             print(f"  обложка {r['folder']}: {e}", flush=True)
 
-    # --- на Диск (Done/<дата> или Done/TEST_…)
+    # --- на Диск (Done/<дата>/<номер>)
+    first_no = 1
     if not args.local:
+        nums = [int(n) for n in drive.list_dirs(f"{dcfg['done']}/{folder}") if n.isdigit()]
+        first_no = (max(nums) + 1) if nums else 1             # в этот день уже есть ролики — продолжаем нумерацию
         t = time.time()
         for r in results:
             # решение владельца 28.11.2026: не прошедший проверку ролик всё равно кладём — с пометкой
             # владелец 02.12: папка дня — только дата, внутри ролики по номерам; без qc.txt и без пометки _CHECK
-            remote = str(results.index(r) + 1)
+            remote = str(first_no + results.index(r))
             print(f"  на Диск {folder}/{remote}", flush=True)
             # fix-01 §8: имя по схеме — версия с музыкой; clean-версию не делаем (решение владельца 27.11)
             src_dir = out_root / r["folder"]
@@ -997,8 +1002,8 @@ def main(argv=None) -> int:
             drive.upload_dir(up, f"{dcfg['done']}/{folder}/{remote}")      # одной командой — быстрее
         manifest = {"date": f"{now:%Y-%m-%d}", "mode": args.mode, "run_id": os.environ.get("GITHUB_RUN_ID"),
                     "items": [manifest_item(i, r) for i, r in enumerate(results, 1)]}
-        drive.write_json(f"{dcfg['state']}/manifests/{folder}.json", manifest)   # в Done — только ролики
-        if daily:                                         # тест в used.json не пишем (раздел 11)
+        drive.write_json(f"{dcfg['state']}/manifests/{manifest_name}.json", manifest)   # в Done — только ролики
+        if True:                                          # ручные запуски — тоже настоящие ролики: в used.json
             used_all.setdefault("days", []).append({
                 "date": f"{now:%Y-%m-%d}", "hooks": [r["plan"].hook_id for r in results],
                 "texts": [x for r in results for x in getattr(r["plan"], "text_ids", [])],

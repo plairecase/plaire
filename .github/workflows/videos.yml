@@ -1,6 +1,6 @@
 # Шаг 4 фазы 1: тестовые ролики (премиум p_one_line + нативный n_statement) в Done/TEST_…
 # Запуск вручную: Actions → «Ролики (тест)» → Run workflow.
-name: Ролики (тест)
+name: Ролики (вручную)
 
 on:
   workflow_dispatch:
