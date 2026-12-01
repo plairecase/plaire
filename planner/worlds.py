@@ -68,6 +68,20 @@ def v(s: dict) -> dict:
 FLY_S, FLY_CUT = 2.2, 0.8     # пролёт 3D: длина, с; доля длины, на которой чехол закрывает кадр (склейка)
 
 
+def fresh_start(ctx: Ctx, s: dict, lo: float, hi: float, length: float, prefer: float | None = None) -> float:
+    """Начало отрезка в [lo, hi], меньше всего пересекающееся с отрезками этого дубля за последние дни
+    (used.json); при равенстве — ближе к prefer (середина действия) и немного случайно."""
+    recent = ctx.avoid_segments.get(s["file"]["id"], [])
+    prefer = lo if prefer is None else prefer
+    if not recent or hi <= lo:
+        return prefer
+    cands = [lo + (hi - lo) * k / 8 for k in range(9)] + [prefer]
+    def cost(a):
+        ov = sum(max(0.0, min(a + length, b1) - max(a, b0)) for b0, b1 in recent)
+        return (round(ov, 2), abs(a - prefer) + ctx.rng.random() * 0.05)
+    return min(cands, key=cost)
+
+
 # ------------------------------------------------------------------ роли планов
 def is_inside(s):
     return v(s).get("shows_inside") and v(s)["action"] in ("open", "insert", "rotate", "static", "reveal") \
@@ -541,12 +555,18 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         after3d.append(prev3d)
         if i == 0:
             src = s["shot"]["start"] + 0.15
+            if ctx.calm:
+                # уникальность по дням: начало хука — не с того же места дубля, что в последние дни
+                pre_ = (loop_b * ib) if purpose == "organic" else 0.0
+                room = s["shot"]["dur"] - 0.3 - d - 0.1 - pre_
+                if room > 0.15:
+                    src = fresh_start(ctx, s, src, src + room, pre_ + d)
             # спокойный монтаж: луп = живой «разбег» того же дубля прямо перед кадром 0 (без стоп-кадра и
             # обратного хода) — если в дубле хватает материала; разбег и план режутся одним куском (make_videos)
             # если материала меньше, чем длина лупа (но ≥ 0.5 с): начало лупа стоит на первом кадре разбега
             # (выглядит как спокойное начало плана), дальше живое движение в кадр 0
             pre = (loop_b * ib) if purpose == "organic" else 0.0
-            pre_avail = min(pre, s["shot"]["dur"] - 0.3 - d - 0.1)
+            pre_avail = min(pre, s["shot"]["end"] - 0.15 - d - 0.1 - src)
             if ctx.calm and pre > 0 and pre_avail >= min(pre, 0.5):
                 src += pre_avail
                 preroll = True
@@ -561,6 +581,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
                 lo_, hi_ = s["shot"]["start"] + 0.15, s["shot"]["end"] - 0.15 - d - ov
                 if hi_ > lo_:
                     src = min(hi_, max(lo_, src + ctx.rng.uniform(-0.35, 0.35) * (hi_ - lo_)))
+                    src = fresh_start(ctx, s, lo_, hi_, d + ov, prefer=src)
         segments.append(seg(s, src, d + ov))
         clip = {"src": "", "from": frames(t - ov, fps), "durationInFrames": frames(t + d, fps) - frames(t - ov, fps),
                 "pushIn": [1.0, 1.05]}

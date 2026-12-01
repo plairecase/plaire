@@ -792,9 +792,18 @@ def main(argv=None) -> int:
     week = [d for d in used_all.get("days", []) if d.get("date", "") >= f"{now - dt.timedelta(days=7):%Y-%m-%d}"]
     ctx_avoid_hooks = {h for d in week for h in d.get("hooks", [])}
     ctx_avoid_texts = {x for d in week for x in d.get("texts", [])}
+    ctx_avoid_segments: dict = {}                           # отрезки дублей последних 3 дней (уникальность кадров)
+    for d in recent:
+        for sg_ in d.get("segments", []):
+            try:
+                fid, rng_ = sg_.rsplit("#", 1)
+                a_, b_ = (float(x) for x in rng_.split("-"))
+                ctx_avoid_segments.setdefault(fid, []).append((a_, b_))
+            except ValueError:
+                continue
     ctx_avoid_first = {f for d in recent for f in d.get("first_shots", [])}
     ctx = Ctx(shots, texts, rng, cfg["render"]["fps"], cfg["render"]["dissolve_frames"], models=models,
-              avoid_hooks=set(ctx_avoid_hooks), avoid_first=set(ctx_avoid_first), avoid_texts=set(ctx_avoid_texts),
+              avoid_hooks=set(ctx_avoid_hooks), avoid_first=set(ctx_avoid_first), avoid_texts=set(ctx_avoid_texts), avoid_segments=ctx_avoid_segments,
               tunes=c3.get("material", {}), force3d=[],
               calm=cfg.get("edit", {}).get("style") == "calm",
               auto_profile3d=cfg.get("edit", {}).get("style") != "calm",

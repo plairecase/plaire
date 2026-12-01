@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 AUDIO_EXT = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".aif", ".aiff"}
+VIDEO_EXT = {".mp4", ".mov", ".m4v", ".webm"}          # звук из видео (скачанные из TikTok ролики в Music)
 
 
 @dataclass
@@ -25,7 +26,7 @@ class Track:
 
 
 def candidates(listing: list[dict], recent: set[str] | None = None) -> list[str]:
-    names = [f["Name"] for f in listing if Path(f["Name"]).suffix.lower() in AUDIO_EXT]
+    names = [f["Name"] for f in listing if Path(f["Name"]).suffix.lower() in AUDIO_EXT | VIDEO_EXT]
     fresh = [n for n in names if n not in (recent or set())]
     return fresh or names
 
@@ -35,6 +36,12 @@ def analyze(path: Path, length_s: float, rng: random.Random) -> Track:
     import librosa
     import numpy as np
 
+    if path.suffix.lower() in VIDEO_EXT:                 # видео → звуковая дорожка wav (librosa читает надёжно)
+        wav = path.with_suffix(".audio.wav")
+        if not wav.exists():
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(path), "-vn", "-ac", "2", "-ar", "44100", str(wav)],
+                           check=True, timeout=120)
+        path = wav
     y, sr = librosa.load(str(path), sr=22050, mono=True)
     dur = len(y) / sr
     tempo, beat_frames = librosa.beat.beat_track(y=y, sr=sr)

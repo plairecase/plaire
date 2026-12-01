@@ -418,3 +418,18 @@ def test_cover_templates_and_texts():
             assert not check_screen(text), text
             for x in t.get("list", []):
                 assert not check_screen(x), x
+
+
+def test_segments_avoid_previous_days():
+    """Уникальность кадров по дням: отрезок дубля выбирается подальше от отрезков прошлых дней (used.json)."""
+    c = ctx([])
+    c.calm, c.auto_profile3d, c.trans3d_only = True, False, True
+    c.beats = [round(i * 60 / 123, 3) for i in range(90)]
+    p1 = worlds.build(c, "p_gloves_pov", "organic")
+    for sg in p1.segments:
+        c.avoid_segments.setdefault(sg.file_id, []).append((sg.src_start, sg.src_start + sg.src_dur))
+    p2 = worlds.build(c, "p_gloves_pov", "organic")
+    same = sum(1 for a in p1.segments for b in p2.segments
+               if a.file_id == b.file_id and abs(a.src_start - b.src_start) < 0.05 and not a.shot_id.endswith("#loop"))
+    assert same < len(p1.segments) - 1, (same, [(s.file_id, s.src_start) for s in p1.segments],
+                                         [(s.file_id, s.src_start) for s in p2.segments])
