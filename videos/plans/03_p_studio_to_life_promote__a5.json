@@ -3,12 +3,12 @@
   "template": "p_studio_to_life",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 201,
+  "durationInFrames": 227,
   "clips": [
    {
-    "src": "clips/c26.mp4",
+    "src": "clips/c28.mp4",
     "from": 0,
-    "durationInFrames": 44,
+    "durationInFrames": 40,
     "pushIn": [
      1.0,
      1.04
@@ -19,12 +19,12 @@
     "roomFor": "text",
     "fill": true,
     "fillColor": "#e6dcd3",
-    "fillGradient": "linear-gradient(to right, #e6dcd6 5.6%, #e6ddd5 16.7%, #e6ddd4 27.8%, #e6ddd4 38.9%, #e6dcd3 50.0%, #e6dcd3 61.1%, #e6dbd2 72.2%, #e2d8cf 83.3%, #dfd5cc 94.4%)"
+    "fillGradient": "linear-gradient(to right, #e6dcd6 5.6%, #e6ddd5 16.7%, #e6ddd3 27.8%, #e6ddd4 38.9%, #e6dcd3 50.0%, #e6dcd3 61.1%, #e5dbd2 72.2%, #e2d8cf 83.3%, #dfd5cc 94.4%)"
    },
    {
-    "src": "clips/c27.mp4",
-    "from": 44,
-    "durationInFrames": 58,
+    "src": "clips/c29.mp4",
+    "from": 40,
+    "durationInFrames": 71,
     "pushIn": [
      1.0,
      1.04
@@ -35,19 +35,19 @@
     },
     "role": "studio_closed",
     "big": true,
-    "offsetY": 282,
+    "offsetY": 326,
     "roomFor": "text",
     "fill": true,
-    "fillColor": "#eadfd6",
-    "fillGradient": "linear-gradient(to right, #e8dfd6 5.6%, #ebe1d8 16.7%, #ebe2d9 27.8%, #ebe1d8 38.9%, #ebe1d8 50.0%, #e9ddd5 61.1%, #e8dbd3 72.2%, #e6dbd1 83.3%, #e2d8ce 94.4%)"
+    "fillColor": "#e9dfd6",
+    "fillGradient": "linear-gradient(to right, #e8ded5 5.6%, #eae1d8 16.7%, #ebe2d9 27.8%, #ebe1d8 38.9%, #e9dfd6 50.0%, #e9ded5 61.1%, #e8dbd4 72.2%, #e6dbd2 83.3%, #e2d7ce 94.4%)"
    },
    {
-    "src": "clips/c28.mp4",
-    "from": 102,
-    "durationInFrames": 29,
+    "src": "clips/c30.mp4",
+    "from": 111,
+    "durationInFrames": 71,
     "pushIn": [
      1.0,
-     1.0196610169491525
+     1.04
     ],
     "transitionIn": {
      "type": "cut",
@@ -57,27 +57,9 @@
     "big": false
    },
    {
-    "src": "clips/c28.mp4",
-    "from": 131,
-    "durationInFrames": 30,
-    "pushIn": [
-     1.203,
-     1.224
-    ],
-    "transitionIn": {
-     "type": "cut",
-     "frames": 0
-    },
-    "role": "street",
-    "big": false,
-    "startFrom": 29,
-    "offsetY": 103,
-    "punch": true
-   },
-   {
-    "src": "clips/c29.mp4",
-    "from": 161,
-    "durationInFrames": 40,
+    "src": "clips/c31.mp4",
+    "from": 182,
+    "durationInFrames": 45,
     "pushIn": [
      1.61375,
      1.61375
@@ -94,8 +76,8 @@
   "screens": [
    {
     "from": 0,
-    "durationInFrames": 44,
-    "text": "The condom case for your pocket.",
+    "durationInFrames": 40,
+    "text": "Your wallet crushes condoms.",
     "eyebrow": null,
     "animateIn": false,
     "role": "inside",
@@ -111,9 +93,9 @@
     }
    },
    {
-    "from": 44,
-    "durationInFrames": 58,
-    "text": "Soft eco-leather.",
+    "from": 40,
+    "durationInFrames": 71,
+    "text": "Eco-leather. Ultra-slim.",
     "eyebrow": null,
     "animateIn": true,
     "role": "studio_closed",
@@ -124,14 +106,14 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.9,
-     "detail": 2.5
+     "lum": 0.89,
+     "detail": 2.8
     }
    },
    {
-    "from": 102,
-    "durationInFrames": 59,
-    "text": "Made to carry.",
+    "from": 111,
+    "durationInFrames": 71,
+    "text": "Goes where you go.",
     "eyebrow": null,
     "animateIn": true,
     "role": "street",
@@ -141,15 +123,15 @@
     "plate": false,
     "scrim": true,
     "measured": {
-     "lum": 0.63,
-     "detail": 50.9
+     "lum": 0.6,
+     "detail": 47.6
     }
    }
   ],
   "textColor": "white",
   "endFrame": {
-   "from": 161,
-   "durationInFrames": 40,
+   "from": 182,
+   "durationInFrames": 45,
    "color": "ink",
    "eyebrow": "The condom case",
    "price": "€29",
@@ -157,7 +139,19 @@
    "shipping": "Free shipping to all EU countries",
    "tagTop": 500
   },
-  "threeD": [],
+  "threeD": [
+   {
+    "type": "fly",
+    "model": "models/cognac.glb",
+    "tune": {
+     "roughness": 0.45,
+     "tint": 0.85,
+     "normalScale": 0.5
+    },
+    "from": 58,
+    "durationInFrames": 66
+   }
+  ],
   "textAnim": "reveal"
  },
  "shots": [
@@ -170,7 +164,7 @@
    "color": "cognac",
    "inside": true,
    "both": false,
-   "dur": 1.461,
+   "dur": 1.348,
    "three": null
   },
   {
@@ -182,7 +176,7 @@
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 1.948,
+   "dur": 2.359,
    "three": null
   },
   {
@@ -194,7 +188,7 @@
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 1.948,
+   "dur": 2.359,
    "three": null
   },
   {
@@ -212,25 +206,25 @@
  ],
  "checks": {
   "world": "studio_paper",
-  "world_share": 0.64,
+  "world_share": 0.61,
   "world_changes": 1,
   "world_consistency": true,
   "hands_consistency": true,
   "color_consistency": true,
   "text_shot_match": true,
   "inside_early": true,
-  "first_cut_s": 1.47,
-  "max_shot_s": 1.95,
+  "first_cut_s": 1.33,
+  "max_shot_s": 2.36,
   "price_on_screen": true,
-  "3d_share": 0.0,
+  "3d_share": 0.29,
   "3d_share_ok": true,
   "3d_not_first": true,
   "3d_transitions_ok": true
  },
  "visual": null,
  "errors": [
-  "длительность 6.7 с вне 9–15 с",
-  "с роликом 01_p_studio_to_life_organic общих отрезков 2 > 1",
+  "длительность 7.6 с вне 9–15 с",
+  "с роликом 01_p_studio_to_life_organic общих отрезков 3 > 1",
   "тот же первый план, что в 01_p_studio_to_life_organic",
   "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
  ]

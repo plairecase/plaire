@@ -3,12 +3,12 @@
   "template": "p_gloves_pov",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 234,
+  "durationInFrames": 243,
   "clips": [
    {
     "src": "clips/c4.mp4",
     "from": 0,
-    "durationInFrames": 44,
+    "durationInFrames": 40,
     "pushIn": [
      1.176,
      1.223
@@ -20,8 +20,8 @@
    },
    {
     "src": "clips/c5.mp4",
-    "from": 44,
-    "durationInFrames": 73,
+    "from": 40,
+    "durationInFrames": 71,
     "pushIn": [
      1.0,
      1.04
@@ -35,13 +35,13 @@
     "offsetY": 156,
     "roomFor": "text",
     "fill": true,
-    "fillColor": "#bdbac3",
-    "fillGradient": "linear-gradient(to right, #c4c1c7 5.6%, #c4c1c8 16.7%, #c1bfc6 27.8%, #bebcc4 38.9%, #bcb9c2 50.0%, #bbb8c2 61.1%, #bbb7c2 72.2%, #b7b6bf 83.3%, #b4b3bc 94.4%)"
+    "fillColor": "#bfbcc3",
+    "fillGradient": "linear-gradient(to right, #c3c0c5 5.6%, #c3c0c6 16.7%, #c2bfc4 27.8%, #bfbcc2 38.9%, #bebbc2 50.0%, #bebbc2 61.1%, #bcb9c1 72.2%, #bab7bf 83.3%, #b5b4bc 94.4%)"
    },
    {
     "src": "clips/c6.mp4",
-    "from": 117,
-    "durationInFrames": 73,
+    "from": 111,
+    "durationInFrames": 71,
     "pushIn": [
      1.364,
      1.418
@@ -57,8 +57,23 @@
    },
    {
     "src": "clips/c7.mp4",
-    "from": 190,
-    "durationInFrames": 44,
+    "from": 182,
+    "durationInFrames": 30,
+    "pushIn": [
+     1.0,
+     1.04
+    ],
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "role": "close",
+    "big": true
+   },
+   {
+    "src": "clips/c8.mp4",
+    "from": 212,
+    "durationInFrames": 31,
     "pushIn": [
      1.176,
      1.176
@@ -69,7 +84,7 @@
     },
     "freeze": false,
     "preroll": true,
-    "holdStart": 4,
+    "holdStart": 1,
     "role": "loop",
     "big": true,
     "offsetY": 150,
@@ -79,8 +94,8 @@
   "screens": [
    {
     "from": 0,
-    "durationInFrames": 44,
-    "text": "Stop carrying loose condoms.",
+    "durationInFrames": 40,
+    "text": "Wallets crush. This doesn't.",
     "eyebrow": null,
     "animateIn": false,
     "role": "inside",
@@ -91,14 +106,14 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.79,
-     "detail": 6.2
+     "lum": 0.8,
+     "detail": 5.7
     }
    },
    {
-    "from": 44,
-    "durationInFrames": 73,
-    "text": "Hidden magnetic closure.",
+    "from": 40,
+    "durationInFrames": 71,
+    "text": "Closes with a magnet.",
     "eyebrow": null,
     "animateIn": true,
     "role": "close",
@@ -110,13 +125,13 @@
     "scrim": false,
     "measured": {
      "lum": 0.77,
-     "detail": 3.7
+     "detail": 3.5
     }
    },
    {
-    "from": 117,
-    "durationInFrames": 73,
-    "text": "Looks like a mini wallet.",
+    "from": 111,
+    "durationInFrames": 71,
+    "text": "Fits in your palm.",
     "eyebrow": null,
     "animateIn": true,
     "role": "palm",
@@ -127,14 +142,14 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.79,
-     "detail": 17.4
+     "lum": 0.77,
+     "detail": 26.7
     }
    },
    {
-    "from": 190,
-    "durationInFrames": 44,
-    "text": "Stop carrying loose condoms.",
+    "from": 212,
+    "durationInFrames": 31,
+    "text": "Wallets crush. This doesn't.",
     "eyebrow": null,
     "animateIn": true,
     "role": "loop",
@@ -147,7 +162,7 @@
     "scrim": false,
     "measured": {
      "lum": 0.81,
-     "detail": 6.0
+     "detail": 6.5
     }
    }
   ],
@@ -162,7 +177,7 @@
      "tint": 1.0,
      "normalScale": null
     },
-    "from": 64,
+    "from": 58,
     "durationInFrames": 66
    }
   ],
@@ -178,7 +193,7 @@
    "color": "black",
    "inside": true,
    "both": false,
-   "dur": 1.461,
+   "dur": 1.348,
    "three": null
   },
   {
@@ -190,7 +205,7 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 2.435,
+   "dur": 2.359,
    "three": null
   },
   {
@@ -202,7 +217,19 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 2.435,
+   "dur": 2.359,
+   "three": null
+  },
+  {
+   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#14.25-19.00",
+   "file": "IMG_1293.mov",
+   "role": "close",
+   "world": "gloves",
+   "hands": "gloves",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 1.011,
    "three": null
   },
   {
@@ -214,7 +241,7 @@
    "color": "black",
    "inside": true,
    "both": false,
-   "dur": 1.461,
+   "dur": 1.011,
    "three": null
   }
  ],
@@ -227,14 +254,14 @@
   "color_consistency": true,
   "text_shot_match": true,
   "inside_early": true,
-  "first_cut_s": 1.47,
-  "max_shot_s": 2.44,
+  "first_cut_s": 1.33,
+  "max_shot_s": 2.36,
   "price_on_screen": false,
-  "3d_share": 0.28,
+  "3d_share": 0.27,
   "3d_share_ok": true,
   "3d_not_first": true,
   "3d_transitions_ok": true,
-  "loop_ssim": 0.971
+  "loop_ssim": 0.959
  },
  "visual": null,
  "errors": [

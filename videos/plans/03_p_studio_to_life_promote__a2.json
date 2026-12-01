@@ -6,7 +6,7 @@
   "durationInFrames": 201,
   "clips": [
    {
-    "src": "clips/c12.mp4",
+    "src": "clips/c14.mp4",
     "from": 0,
     "durationInFrames": 44,
     "pushIn": [
@@ -22,7 +22,7 @@
     "fillGradient": "linear-gradient(to right, #e6dcd6 5.6%, #e6ddd5 16.7%, #e6ddd4 27.8%, #e6ddd4 38.9%, #e6dcd3 50.0%, #e6dcd3 61.1%, #e6dbd2 72.2%, #e2d8cf 83.3%, #dfd5cc 94.4%)"
    },
    {
-    "src": "clips/c13.mp4",
+    "src": "clips/c15.mp4",
     "from": 44,
     "durationInFrames": 58,
     "pushIn": [
@@ -39,10 +39,10 @@
     "roomFor": "text",
     "fill": true,
     "fillColor": "#e9dfd6",
-    "fillGradient": "linear-gradient(to right, #e8ded5 5.6%, #eae1d8 16.7%, #ebe2d9 27.8%, #ebe1d8 38.9%, #e9dfd6 50.0%, #e9ded6 61.1%, #e8dbd4 72.2%, #e6dbd2 83.3%, #e1d7cd 94.4%)"
+    "fillGradient": "linear-gradient(to right, #e8dfd6 5.6%, #ebe2d9 16.7%, #ece3da 27.8%, #ece2d9 38.9%, #ebe1d8 50.0%, #e9dfd6 61.1%, #e8dbd5 72.2%, #e5dbd2 83.3%, #e1d7ce 94.4%)"
    },
    {
-    "src": "clips/c14.mp4",
+    "src": "clips/c16.mp4",
     "from": 102,
     "durationInFrames": 29,
     "pushIn": [
@@ -57,7 +57,7 @@
     "big": false
    },
    {
-    "src": "clips/c14.mp4",
+    "src": "clips/c16.mp4",
     "from": 131,
     "durationInFrames": 30,
     "pushIn": [
@@ -71,11 +71,11 @@
     "role": "street",
     "big": false,
     "startFrom": 29,
-    "offsetY": 103,
+    "offsetY": 84,
     "punch": true
    },
    {
-    "src": "clips/c15.mp4",
+    "src": "clips/c17.mp4",
     "from": 161,
     "durationInFrames": 40,
     "pushIn": [
@@ -95,7 +95,7 @@
    {
     "from": 0,
     "durationInFrames": 44,
-    "text": "The condom case for your pocket.",
+    "text": "A slim home for your condoms.",
     "eyebrow": null,
     "animateIn": false,
     "role": "inside",
@@ -125,24 +125,24 @@
     "scrim": false,
     "measured": {
      "lum": 0.9,
-     "detail": 2.6
+     "detail": 2.7
     }
    },
    {
     "from": 102,
     "durationInFrames": 59,
-    "text": "Made to carry.",
+    "text": "Goes where you go.",
     "eyebrow": null,
     "animateIn": true,
     "role": "street",
-    "shot": "16x49qmlKM8dPjzC2RR5ZW4q7277S9kN7#5.39-10.78",
+    "shot": "1BMS5EAGd4BAw3FOQpg4uRgIpYOxE5UVP#0.00-4.84",
     "action": "street",
     "color": "white",
     "plate": false,
-    "scrim": true,
+    "scrim": false,
     "measured": {
-     "lum": 0.61,
-     "detail": 50.0
+     "lum": 0.19,
+     "detail": 27.8
     }
    }
   ],
@@ -186,8 +186,8 @@
    "three": null
   },
   {
-   "shot": "16x49qmlKM8dPjzC2RR5ZW4q7277S9kN7#5.39-10.78",
-   "file": "-6741131299191009673.MP4",
+   "shot": "1BMS5EAGd4BAw3FOQpg4uRgIpYOxE5UVP#0.00-4.84",
+   "file": "IMG_8801.MOV",
    "role": "street",
    "world": "street_hands",
    "hands": "bare",

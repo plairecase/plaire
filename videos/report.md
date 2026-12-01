@@ -1,6 +1,6 @@
-# Шаг 4. Тестовые ролики (TEST_2026-12-01_2147)
+# Шаг 4. Тестовые ролики (TEST_2026-12-01_2250)
 
-seed: `54421` (повторить тот же монтаж: run с этим seed)
+seed: `58200` (повторить тот же монтаж: run с этим seed)
 
 ## Индекс
 - годных планов: 14
@@ -20,30 +20,30 @@ seed: `54421` (повторить тот же монтаж: run с этим seed
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_p_studio_to_life_organic
-- organic, 8.1 с, 4 планов, цвет cognac, сетка 89 BPM
-- fix-03: мир studio_paper 71 %, смен мира 1 ✅ · руки ✅ · цвет ✅ · текст = план ✅ · внутри в первые 3 с ✅
+- organic, 7.8 с, 4 планов, цвет cognac, сетка 123 BPM
+- fix-03: мир studio_paper 69 %, смен мира 1 ✅ · руки ✅ · цвет ✅ · текст = план ✅ · внутри в первые 3 с ✅
 - планы: inside (studio_paper, cognac) → studio_closed (studio_paper, cognac) → street (street_hands, cognac, руки bare) → loop (studio_paper, cognac)
-- тексты: «Keep condoms flat, not crushed.» → «Eco-leather. Ultra-slim.» → «Pocket-ready.» → «Keep condoms flat, not crushed.»
-- 3D: переход fly, 3D-планы нет, финал нет, модель cognac, доля 3D 27 %
-- проверки: первая склейка 1.33 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.36 с, цена на экране: нет
-- текст: «Keep condoms flat, not crushed.» (`p_hook_25`)
-- исходники: IMG_1440.MOV, IMG_1444.MOV, IMG_8801.MOV
-- звук: музыка «ssstik.io_1795780819059», 89 BPM, с 7.9 с; -14.0 LUFS, пик -4.0 dBTP; SFX: click «phone tap 2.wav» 0.0 с, whoosh «soft whoosh 2.wav» 2.0 с, whoosh «swhoosh.wav» 3.5 с, click «gear click.wav» 3.7 с
-- попыток: 1 (взята 1-я); луп SSIM: 0.971
+- тексты: «Carry condoms without the crumple.» → «Soft eco-leather.» → «Pocket-ready.» → «Carry condoms without the crumple.»
+- 3D: переход fly, 3D-планы нет, финал нет, модель cognac, доля 3D 28 %
+- проверки: первая склейка 1.47 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.44 с, цена на экране: нет
+- текст: «Carry condoms without the crumple.» (`p_hook_24`)
+- исходники: -6741131299191009673.MP4, IMG_1440.MOV, IMG_1444.MOV
+- звук: музыка «ssstik.io_1795780760321», 123 BPM, с 0.0 с; -14.0 LUFS, пик -5.2 dBTP; SFX: click «phone tap 4.wav» 0.0 с, whoosh «soft whoosh 2.wav» 1.4 с, whoosh «air.wav» 2.2 с, whoosh «swoosh 2.wav» 3.7 с, click «gear click.wav» 3.9 с, whoosh «box slide 2.wav» 6.2 с
+- попыток: 1 (взята 1-я); луп SSIM: 0.981
 - визуально (Claude): —
 - проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
 
 ## 02_p_gloves_pov_organic
-- organic, 7.8 с, 4 планов, цвет black, сетка 123 BPM
+- organic, 8.1 с, 5 планов, цвет black, сетка 89 BPM
 - fix-03: мир gloves 100 %, смен мира 0 ✅ · руки ✅ · цвет ✅ · текст = план ✅ · внутри в первые 3 с ✅
-- планы: inside (gloves, black, руки gloves) → close (gloves, black, руки gloves) → palm (gloves, black, руки gloves) → loop (gloves, black, руки gloves)
-- тексты: «Stop carrying loose condoms.» → «Hidden magnetic closure.» → «Looks like a mini wallet.» → «Stop carrying loose condoms.»
-- 3D: переход fly, 3D-планы нет, финал нет, модель black, доля 3D 28 %
-- проверки: первая склейка 1.47 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.44 с, цена на экране: нет
-- текст: «Stop carrying loose condoms.» (`p_hook_22`)
+- планы: inside (gloves, black, руки gloves) → close (gloves, black, руки gloves) → palm (gloves, black, руки gloves) → close (gloves, black, руки gloves) → loop (gloves, black, руки gloves)
+- тексты: «Wallets crush. This doesn't.» → «Closes with a magnet.» → «Fits in your palm.» → «Wallets crush. This doesn't.»
+- 3D: переход fly, 3D-планы нет, финал нет, модель black, доля 3D 27 %
+- проверки: первая склейка 1.33 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.36 с, цена на экране: нет
+- текст: «Wallets crush. This doesn't.» (`p_hook_29`)
 - исходники: IMG_1293.mov, IMG_1393.mov
-- звук: музыка «ssstik.io_1795780760321», 123 BPM, с 0.0 с; -14.0 LUFS, пик -5.2 dBTP; SFX: click «phone tap 4.wav» 0.0 с, whoosh «air.wav» 2.2 с, whoosh «swoosh 2.wav» 3.7 с, click «phone tap 4.wav» 3.9 с
-- попыток: 1 (взята 1-я); луп SSIM: 0.971
+- звук: музыка «ssstik.io_1795780819059», 89 BPM, с 10.6 с; -14.0 LUFS, пик -4.0 dBTP; SFX: click «gear click.wav» 0.0 с, whoosh «box slide 1.wav» 1.3 с, whoosh «air.wav» 2.0 с, whoosh «swoosh 1.wav» 3.5 с, click «click.wav» 3.7 с, whoosh «box slide 1.wav» 6.0 с, whoosh «soft whoosh 1.wav» 7.0 с
+- попыток: 1 (взята 1-я); луп SSIM: 0.959
 - визуально (Claude): —
 - проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
 
@@ -51,19 +51,19 @@ seed: `54421` (повторить тот же монтаж: run с этим seed
 - promote, 8.8 с, 5 планов, цвет black, сетка 89 BPM
 - fix-03: мир gloves 100 %, смен мира 0 ✅ · руки ✅ · цвет ✅ · текст = план ✅ · внутри в первые 3 с ✅
 - планы: inside (gloves, black, руки gloves) → close (gloves, black, руки gloves) → palm (gloves, black, руки gloves) → close (gloves, black, руки gloves) → card (gloves, black, руки gloves)
-- тексты: «Wallets crush. This doesn't.» → «Closes with a magnet.» → «Discreet by design.»
+- тексты: «Magnetic. Slim. Pocket-ready.» → «Closes with a magnet.» → «Discreet by design.»
 - 3D: переход fly, 3D-планы нет, финал нет, модель black, доля 3D 25 %
 - проверки: первая склейка 1.33 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.36 с, цена на экране: да
-- текст: «Wallets crush. This doesn't.» (`p_hook_29`)
+- текст: «Magnetic. Slim. Pocket-ready.» (`p_hook_28`)
 - исходники: IMG_1293.mov, IMG_1393.mov
-- звук: музыка «ssstik.io_1795780819059», 89 BPM, с 10.6 с; -14.0 LUFS, пик -4.0 dBTP; SFX: click «phone tap 1.wav» 0.0 с, whoosh «air.wav» 2.0 с, whoosh «swoosh 2.wav» 3.5 с, click «tap.wav» 3.7 с
-- попыток: 6 (взята 3-я); луп SSIM: —
+- звук: музыка «ssstik.io_1795780819059», 89 BPM, с 5.2 с; -14.0 LUFS, пик -3.7 dBTP; SFX: click «tap.wav» 0.0 с, whoosh «air.wav» 1.3 с, whoosh «air.wav» 2.0 с, whoosh «swoosh 1.wav» 3.5 с, click «phone tap 4.wav» 3.7 с, whoosh «box slide 2.wav» 6.0 с
+- попыток: 6 (взята 1-я); луп SSIM: —
 - визуально (Claude): —
 - проверка: ❌ с роликом 02_p_gloves_pov_organic общих отрезков 4 > 1; тот же первый план, что в 02_p_gloves_pov_organic; визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
 
 ## Время
 
-- нарезка: 15.9 мин
-- рендер: 17.1 мин
-- загрузка на Диск: 2.1 мин
-- всего: 50.0 мин
+- нарезка: 17.5 мин
+- рендер: 17.7 мин
+- загрузка на Диск: 2.8 мин
+- всего: 47.0 мин

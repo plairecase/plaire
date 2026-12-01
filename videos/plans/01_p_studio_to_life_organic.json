@@ -3,12 +3,12 @@
   "template": "p_studio_to_life",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 242,
+  "durationInFrames": 234,
   "clips": [
    {
     "src": "clips/c0.mp4",
     "from": 0,
-    "durationInFrames": 40,
+    "durationInFrames": 44,
     "pushIn": [
      1.0,
      1.04
@@ -18,13 +18,13 @@
     "offsetY": 190,
     "roomFor": "text",
     "fill": true,
-    "fillColor": "#e2d6cd",
-    "fillGradient": "linear-gradient(to right, #e0d7cd 5.6%, #e2d8cf 16.7%, #e5dbd0 27.8%, #e5dbd0 38.9%, #e3d7cd 50.0%, #e2d5cd 61.1%, #e0d3cb 72.2%, #dacdc5 83.3%, #cfc6bd 94.4%)"
+    "fillColor": "#e4dacf",
+    "fillGradient": "linear-gradient(to right, #e3dacf 5.6%, #e4dbd1 16.7%, #e5dbd0 27.8%, #e6dcd1 38.9%, #e6dbd0 50.0%, #e4d7ce 61.1%, #e1d4cc 72.2%, #ddd0c8 83.3%, #d6ccc1 94.4%)"
    },
    {
     "src": "clips/c1.mp4",
-    "from": 40,
-    "durationInFrames": 71,
+    "from": 44,
+    "durationInFrames": 73,
     "pushIn": [
      1.0,
      1.04
@@ -35,16 +35,16 @@
     },
     "role": "studio_closed",
     "big": true,
-    "offsetY": 326,
+    "offsetY": 282,
     "roomFor": "text",
     "fill": true,
     "fillColor": "#e9dfd6",
-    "fillGradient": "linear-gradient(to right, #e8dfd6 5.6%, #eae1d8 16.7%, #ebe2d9 27.8%, #ebe1d8 38.9%, #e9dfd6 50.0%, #e9ddd6 61.1%, #e8dbd3 72.2%, #e6dbd2 83.3%, #e1d7cd 94.4%)"
+    "fillGradient": "linear-gradient(to right, #e8ded6 5.6%, #eae1d8 16.7%, #ebe2d9 27.8%, #ebe1d8 38.9%, #e9dfd6 50.0%, #e9ded5 61.1%, #e9dbd4 72.2%, #e6dbd3 83.3%, #e1d7cd 94.4%)"
    },
    {
     "src": "clips/c2.mp4",
-    "from": 111,
-    "durationInFrames": 71,
+    "from": 117,
+    "durationInFrames": 73,
     "pushIn": [
      1.0,
      1.04
@@ -58,8 +58,8 @@
    },
    {
     "src": "clips/c3.mp4",
-    "from": 182,
-    "durationInFrames": 60,
+    "from": 190,
+    "durationInFrames": 44,
     "pushIn": [
      1.0,
      1.0
@@ -76,15 +76,15 @@
     "offsetY": 190,
     "roomFor": "text",
     "fill": true,
-    "fillColor": "#e7ddd3",
-    "fillGradient": "linear-gradient(to right, #e6ddd5 5.6%, #e6ddd5 16.7%, #e7ded3 27.8%, #e7ded4 38.9%, #e7ddd4 50.0%, #e7ddd4 61.1%, #e6dbd2 72.2%, #e2d7ce 83.3%, #ded4cb 94.4%)"
+    "fillColor": "#e6dcd3",
+    "fillGradient": "linear-gradient(to right, #e6dcd6 5.6%, #e6ddd5 16.7%, #e6ddd4 27.8%, #e6ddd3 38.9%, #e6dcd3 50.0%, #e6dcd3 61.1%, #e5dbd2 72.2%, #e2d8cf 83.3%, #dfd5cc 94.4%)"
    }
   ],
   "screens": [
    {
     "from": 0,
-    "durationInFrames": 40,
-    "text": "Keep condoms flat, not crushed.",
+    "durationInFrames": 44,
+    "text": "Carry condoms without the crumple.",
     "eyebrow": null,
     "animateIn": false,
     "role": "inside",
@@ -95,14 +95,14 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.87,
-     "detail": 5.2
+     "lum": 0.88,
+     "detail": 4.4
     }
    },
    {
-    "from": 40,
-    "durationInFrames": 71,
-    "text": "Eco-leather. Ultra-slim.",
+    "from": 44,
+    "durationInFrames": 73,
+    "text": "Soft eco-leather.",
     "eyebrow": null,
     "animateIn": true,
     "role": "studio_closed",
@@ -113,31 +113,31 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.89,
-     "detail": 2.8
+     "lum": 0.9,
+     "detail": 2.5
     }
    },
    {
-    "from": 111,
-    "durationInFrames": 71,
+    "from": 117,
+    "durationInFrames": 73,
     "text": "Pocket-ready.",
     "eyebrow": null,
     "animateIn": true,
     "role": "street",
-    "shot": "1BMS5EAGd4BAw3FOQpg4uRgIpYOxE5UVP#0.00-4.84",
+    "shot": "16x49qmlKM8dPjzC2RR5ZW4q7277S9kN7#5.39-10.78",
     "action": "street",
     "color": "white",
     "plate": false,
-    "scrim": false,
+    "scrim": true,
     "measured": {
-     "lum": 0.19,
-     "detail": 25.4
+     "lum": 0.64,
+     "detail": 52.0
     }
    },
    {
-    "from": 182,
-    "durationInFrames": 60,
-    "text": "Keep condoms flat, not crushed.",
+    "from": 190,
+    "durationInFrames": 44,
+    "text": "Carry condoms without the crumple.",
     "eyebrow": null,
     "animateIn": true,
     "role": "loop",
@@ -165,7 +165,7 @@
      "tint": 0.85,
      "normalScale": 0.5
     },
-    "from": 58,
+    "from": 64,
     "durationInFrames": 66
    }
   ],
@@ -181,7 +181,7 @@
    "color": "cognac",
    "inside": true,
    "both": false,
-   "dur": 1.346,
+   "dur": 1.461,
    "three": null
   },
   {
@@ -193,19 +193,19 @@
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 2.356,
+   "dur": 2.435,
    "three": null
   },
   {
-   "shot": "1BMS5EAGd4BAw3FOQpg4uRgIpYOxE5UVP#0.00-4.84",
-   "file": "IMG_8801.MOV",
+   "shot": "16x49qmlKM8dPjzC2RR5ZW4q7277S9kN7#5.39-10.78",
+   "file": "-6741131299191009673.MP4",
    "role": "street",
    "world": "street_hands",
    "hands": "bare",
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 2.356,
+   "dur": 2.435,
    "three": null
   },
   {
@@ -217,27 +217,27 @@
    "color": "cognac",
    "inside": true,
    "both": false,
-   "dur": 2.019,
+   "dur": 1.461,
    "three": null
   }
  ],
  "checks": {
   "world": "studio_paper",
-  "world_share": 0.71,
+  "world_share": 0.69,
   "world_changes": 1,
   "world_consistency": true,
   "hands_consistency": true,
   "color_consistency": true,
   "text_shot_match": true,
   "inside_early": true,
-  "first_cut_s": 1.33,
-  "max_shot_s": 2.36,
+  "first_cut_s": 1.47,
+  "max_shot_s": 2.44,
   "price_on_screen": false,
-  "3d_share": 0.27,
+  "3d_share": 0.28,
   "3d_share_ok": true,
   "3d_not_first": true,
   "3d_transitions_ok": true,
-  "loop_ssim": 0.971
+  "loop_ssim": 0.981
  },
  "visual": null,
  "errors": [
