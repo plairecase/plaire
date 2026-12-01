@@ -40,9 +40,11 @@ from qc import vision_check                    # noqa: E402
 WORK = ROOT / "work"
 REMOTION = ROOT / "remotion"
 COMP_ID = {"p_one_line": "p-one-line", "n_statement": "n-statement", "p_organic": "p-one-line",
-           "p_gloves_pov": "p-one-line", "p_studio_to_life": "p-one-line"}
+           "p_gloves_pov": "p-one-line", "p_studio_to_life": "p-one-line", "p_street_pov": "p-one-line",
+           "p_life_pov": "p-one-line", "p_studio_pov": "p-one-line"}
 DUR_RANGE = {"p_one_line": (7, 12), "n_statement": (7, 10), "p_organic": (7, 10), "promote": (9, 15),
-             "p_gloves_pov": (7, 10), "p_studio_to_life": (7, 10)}
+             "p_gloves_pov": (7, 10), "p_studio_to_life": (7, 10), "p_street_pov": (7, 10), "p_life_pov": (7, 10),
+             "p_studio_pov": (7, 10)}
 
 
 def tallinn_now() -> dt.datetime:
@@ -337,7 +339,9 @@ def main(argv=None) -> int:
         rng.shuffle(order)                               # разные шаблоны день ото дня
         # fix-01 §1: ролики дня различаются — шаблон, который уже был сегодня, в конец очереди
         used_t = {r_["plan"].template for r_ in results}      # ролики дня — из разных шаблонов, если можно
-        order.sort(key=lambda t_: t_ in used_t)
+        # «на месяцы»: сначала шаблоны, которых не было сегодня, потом — реже всего встречавшиеся за неделю
+        week_t = [t_ for d_ in week for t_ in d_.get("templates", [])]
+        order.sort(key=lambda t_: (t_ in used_t, week_t.count(t_)))
         if "t_push_through" in ctx.force3d:              # «влёт в фактуру» есть только там, где мир меняется
             order.sort(key=lambda t_: not (worlds.TEMPLATES.get(t_, {}).get("change")))
         for tmpl in order:
@@ -804,6 +808,7 @@ def main(argv=None) -> int:
     ctx_avoid_first = {f for d in recent for f in d.get("first_shots", [])}
     ctx = Ctx(shots, texts, rng, cfg["render"]["fps"], cfg["render"]["dissolve_frames"], models=models,
               avoid_hooks=set(ctx_avoid_hooks), avoid_first=set(ctx_avoid_first), avoid_texts=set(ctx_avoid_texts), avoid_segments=ctx_avoid_segments,
+              new_from=cfg.get("edit", {}).get("new_worlds_from"),
               tunes=c3.get("material", {}), force3d=[],
               calm=cfg.get("edit", {}).get("style") == "calm",
               auto_profile3d=cfg.get("edit", {}).get("style") != "calm",

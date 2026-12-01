@@ -108,7 +108,15 @@ TEMPLATES = {
     "p_gloves_pov": {"world": "gloves", "steps": ["inside", "close", "profile", "palm"], "change": None},
     "p_studio_to_life": {"world": "studio_paper", "steps": ["inside", "studio_closed", "street"],
                          "change": {"step": "street", "world": "street_hands"}},
+    # «на месяцы» (владелец 02.12): та же схема, что у ролика 01 (хук на открытом чехле → закрытый → в руке/жизни),
+    # в любом мире, где из новых съёмок набралось ≥ 3 годных плана одного цвета; иначе шаблон просто пропускается
+    "p_street_pov": {"world": "street_hands", "steps": ["inside", "close", "palm"], "change": None},
+    "p_life_pov": {"world": "lifestyle_other", "steps": ["inside", "close", "palm"], "change": None},
+    "p_studio_pov": {"world": "studio_paper", "steps": ["inside", "studio_closed", "palm"], "change": None},
 }
+
+
+NEW_WORLD_TEMPLATES = ("p_street_pov", "p_life_pov", "p_studio_pov")
 
 
 def pick_text(ctx: Ctx, role: str, used: set, shot: dict | None = None, ban_words: tuple = ()) -> dict | None:
@@ -185,6 +193,9 @@ def build(ctx: Ctx, template: str, purpose: str = "organic", bpm_fallback: float
     fps = ctx.fps
     W = spec["world"]
     in_world = [s for s in ctx.shots if v(s).get("world") == W and v(s)["color"] in ("cognac", "black")]
+    if template in NEW_WORLD_TEMPLATES and ctx.new_from:
+        # новые миры — только из новых съёмок владельца (старые кадры этих миров в такой схеме не утверждались)
+        in_world = [s for s in in_world if (s["file"].get("indexed_at") or "") >= ctx.new_from]
     if not in_world:
         return None
 

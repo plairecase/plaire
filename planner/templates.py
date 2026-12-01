@@ -67,6 +67,7 @@ class Ctx:
     qc_fail: set = field(default_factory=set)    # что не прошло визуальную проверку в прошлых попытках слота
     auto_profile3d: bool = True                  # торец — 3D-планом, если нет надёжного реального
     calm: bool = False                           # спокойный монтаж (решение владельца 30.11): склейки, без эффектов
+    new_from: str | None = None                  # шаблоны новых миров — только из съёмок, размеченных с этой даты
     avoid_segments: dict = field(default_factory=dict)  # file_id → [(от, до)] отрезки дублей последних дней
     avoid_texts: set = field(default_factory=set)  # надписи кадров последних дней и уже готовых роликов дня
     day_hooks: set = field(default_factory=set)  # хуки уже готовых роликов этого запуска — не повторять никогда

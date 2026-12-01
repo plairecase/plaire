@@ -23,7 +23,9 @@
     "price_in_per_m": 2.0,
     "price_out_per_m": 10.0,
     "max_workers": 4,
-    "max_usd_per_run": 0.25
+    "max_usd_per_run": 0.25,
+    "max_usd_index_run": 1.0,
+    "_note_index": "разметка новых видео (Claude) — не больше $1 за утро; остальное доразметится на следующий день"
   },
   "index": {
     "min_shot_s": 0.6,
@@ -44,14 +46,20 @@
   "templates": {
     "premium": [
       "p_gloves_pov",
-      "p_studio_to_life"
+      "p_studio_to_life",
+      "p_street_pov",
+      "p_life_pov",
+      "p_studio_pov"
     ],
     "native": [
       "n_statement"
     ],
     "promote": [
       "p_gloves_pov",
-      "p_studio_to_life"
+      "p_studio_to_life",
+      "p_street_pov",
+      "p_life_pov",
+      "p_studio_pov"
     ],
     "disabled": {
       "p_organic": "смешивает миры (fix-03)",
@@ -99,7 +107,9 @@
     "style": "calm",
     "_note": "calm — спокойный монтаж: чистые склейки, медленный наезд, текст проявляется целиком, без 3D в organic; energetic — прежние эффекты",
     "three_d": "transitions",
-    "_note_3d": "transitions — 3D-модель только в переходах (пролёт чехла на склейке); без 3D-планов, 3D-финала и 3D-роликов (решение владельца 30.11)"
+    "_note_3d": "transitions — 3D-модель только в переходах (пролёт чехла на склейке); без 3D-планов, 3D-финала и 3D-роликов (решение владельца 30.11)",
+    "new_worlds_from": "2026-12-02",
+    "_note_new_worlds": "шаблоны p_street_pov / p_life_pov / p_studio_pov берут только съёмки, размеченные с этой даты (новые видео владельца)"
   },
   "studio": {
     "street_prefer": [

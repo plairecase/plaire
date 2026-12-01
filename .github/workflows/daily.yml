@@ -23,7 +23,7 @@ permissions:
 jobs:
   daily:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
 
@@ -62,6 +62,15 @@ jobs:
           GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
           GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
         run: bash scripts/setup_rclone.sh
+
+      - name: Разметить новые видео (только новые файлы из Videos)
+        # владелец 02.12: «система на месяцы, буду дополнять своими видео» — новые съёмки попадают в ролики сами.
+        # Claude размечает только новые файлы (лимит claude.max_usd_index_run); нет кредита — монтаж всё равно идёт
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python -m analyze.index 2>&1 | tail -40
 
       - name: Собрать ролики
         id: build

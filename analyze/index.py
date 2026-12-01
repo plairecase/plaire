@@ -339,7 +339,11 @@ def main(argv=None) -> int:
             todo.append(f)
 
     new_files = []
+    cap = cfg["claude"].get("max_usd_index_run", 1.0)
     for i, f in enumerate(todo, 1):
+        if usage is not None and usage.cost_usd >= cap:
+            errors.append(f"лимит разметки ${cap:.2f} за запуск — остальные {len(todo) - i + 1} файлов завтра")
+            break
         print(f"[{i}/{len(todo)}] {f['Name']}", flush=True)
         try:
             with timer.run("скачивание"):

@@ -15,6 +15,8 @@ from pathlib import Path
 
 # шаблон по ролику: первый подходящий, который не совпадает с предыдущей обложкой в профиле
 TEMPLATES_FOR = {"p_gloves_pov": ["loop", "statement"], "p_studio_to_life": ["statement", "loop"],
+                 "p_street_pov": ["statement", "loop"], "p_life_pov": ["statement", "loop"],
+                 "p_studio_pov": ["loop", "statement"],
                  "promote": ["objection"]}
 
 # заголовки и слова — из инструкции владельца (факты сайта), акцентное слово одно
