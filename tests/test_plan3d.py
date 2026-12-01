@@ -336,3 +336,31 @@ def test_texts_do_not_repeat_hook():
             if sc.get("role") == "loop":
                 continue
             assert not any(k in hook and k in sc["text"].lower() for k in keys), (hook, sc["text"])
+
+
+def test_style_lock_params():
+    """Закреплённая модель (docs/STYLE_LOCK.md, владелец 01.12): параметры меняются только по просьбе владельца."""
+    import json
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    assert (worlds.FLY_S, worlds.FLY_CUT) == (2.2, 0.8)
+    cfg = json.loads((root / "config.json").read_text())
+    assert cfg["edit"]["style"] == "calm" and cfg["edit"]["three_d"] == "transitions"
+    case3d = (root / "remotion/src/components/Case3D.tsx").read_text()
+    assert "const FLY_K = [0, 0.22, 0.72, 0.8, 1];" in case3d
+    assert "toneMappingExposure: 1.15" in case3d and "normalScale: 0.3, roughness: 0.42" in case3d
+    hook = (root / "remotion/src/components/Hook.tsx").read_text()
+    assert "damping: 13, stiffness: 150, mass: 0.7" in hook and "STAGGER_MS = 90" in hook
+
+
+def test_style_lock_plan():
+    """Ролик по образцу 01: спокойные склейки, наезд 1.00→1.04, один 3D-пролёт, текст reveal, живой луп."""
+    c = ctx([])
+    c.calm, c.auto_profile3d, c.trans3d_only = True, False, True
+    c.beats = [round(i * 60 / 123, 3) for i in range(90)]
+    p = worlds.build(c, "p_gloves_pov", "organic")
+    assert p.props["textAnim"] == "reveal"
+    assert [l["type"] for l in p.props["threeD"]] in ([], ["fly"])
+    assert all((cl.get("transitionIn") or {"type": "cut"})["type"] == "cut" for cl in p.props["clips"])
+    assert all(min(cl["pushIn"]) >= 1.0 for cl in p.props["clips"])
+    assert p.props["clips"][-1].get("preroll") or p.props["clips"][-1].get("freeze")
