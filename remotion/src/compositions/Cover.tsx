@@ -200,7 +200,8 @@ export const Cover: React.FC<CoverProps> = (p) => {
         <>
           <svg style={{position: 'absolute', inset: 0, width: '100%', height: '100%'}}>
             <line x1={dotX - 240} y1={dotY} x2={dotX} y2={dotY} stroke={palette.ink} strokeWidth={2} />
-            <circle cx={dotX} cy={dotY} r={7} fill={palette.ink} />
+            {/* точка видна и на чёрном, и на коньячном чехле: светлая с тонким контуром */}
+            <circle cx={dotX} cy={dotY} r={8} fill={palette.paper} stroke={palette.ink} strokeWidth={2} />
           </svg>
           <div style={{position: 'absolute', left: 120, top: dotY - 76, fontFamily: FONT}}>
             <div style={{fontSize: 26, fontWeight: 500, letterSpacing: '0.1em', color: palette.ink_muted}}>{p.callout.num}</div>
