@@ -320,3 +320,19 @@ def test_day_hooks_never_repeat():
     for _ in range(5):
         p = worlds.build(c, "p_gloves_pov", "organic")
         assert p.hook_id != first.hook_id
+
+
+def test_texts_do_not_repeat_hook():
+    """Тексты планов не повторяют слова хука (Eco-leather / Ultra-slim / Magnetic …)."""
+    keys = ("leather", "slim", "magnetic", "wallet", "holds", "pocket", "carry")
+    for seed in range(12):
+        c = ctx([])
+        c.rng.seed(seed)
+        c.calm, c.auto_profile3d, c.trans3d_only = True, False, True
+        c.beats = [round(i * 60 / 123, 3) for i in range(90)]
+        p = worlds.build(c, "p_gloves_pov", "organic")
+        hook = p.props["screens"][0]["text"].lower()
+        for sc in p.props["screens"][1:]:
+            if sc.get("role") == "loop":
+                continue
+            assert not any(k in hook and k in sc["text"].lower() for k in keys), (hook, sc["text"])

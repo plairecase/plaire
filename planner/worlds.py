@@ -342,6 +342,10 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
                                         ("s_float_callouts", ("leather", "magnetic")), ("s_hero_spin", ("redesigned",)))
                       if any(x[0].get("three") == sc_ for x in chosen) for w in ws)
     hook = pick_hook(ctx, chosen[0][0], purpose, template, ban_words)
+    # тексты планов не повторяют хук (разбор 01.12: хук «Eco-leather. Magnetic. Ultra-slim.» → «Eco-leather. Ultra-slim.»)
+    hook_low = " ".join(hook["screens"]).lower()
+    ban_words = ban_words + tuple(w for w in ("leather", "slim", "magnetic", "wallet", "holds", "pocket", "carry")
+                                  if w in hook_low)
     # тексты заранее (текст = план): нужно знать, какие планы останутся без текста
     pre_txt = []
     for i, (s, role, nb) in enumerate(chosen):
