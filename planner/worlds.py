@@ -669,7 +669,14 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         cands = [k for k in range(1, len(clips)) if clip_roles[k] not in ("loop", "card") and not after3d[k]
                  and not any(l["afterClip"] == k for l in seg3d_layers)]
         street = next((k for k in cands if clip_roles[k] == "street"), None)
-        idx = street if street is not None else (2 if 2 in cands else (cands[0] if cands else None))
+        # склейка для пролёта: у плана A должно хватить места на медленный влёт (FLY_S × FLY_CUT + 0.5 с);
+        # улица — если там хватает, иначе склейка с самым длинным планом A
+        need = round((FLY_S * FLY_CUT + 0.5) * fps)
+        room_of = lambda k: clips[k]["from"] - clips[k - 1]["from"]
+        if street is not None and room_of(street) >= need:
+            idx = street
+        else:
+            idx = max(cands, key=lambda k: (room_of(k) >= need, room_of(k), k == 2)) if cands else None
         # 3D не больше max_share длины (раздел 1); пролёт ≈ 0.4 с
         calm = bool({"looks_like_ad", "shots_feel_continuous"} & ctx.qc_fail)   # прошлая попытка: «реклама»/рваный
         if idx is not None and not calm and (seg_s + FLY_S) <= ctx.max3d_share * total + 1e-6:

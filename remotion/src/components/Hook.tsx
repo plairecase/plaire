@@ -60,7 +60,7 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'f
     ) : null}
     <div style={{position: 'absolute', left: TEXT_LEFT, top, width: TEXT_RIGHT - TEXT_LEFT, opacity: out,
       // рост от точки 30 % ширины: строка до 840 px остаётся в кадре и при 115 % (края 82…1048 px)
-      transform: `translateY(${-22 * breathe + 150 * depth}px) scale(${settle * (1 + 0.04 * breathe) * (1 + 0.15 * depth)})`,
+      transform: `translateY(${-22 * breathe + 70 * depth}px) scale(${settle * (1 + 0.04 * breathe) * (1 + 0.15 * depth)})`,
       transformOrigin: '30% top'}}>
       {s.eyebrow ? (
         <div
