@@ -244,7 +244,8 @@ def main(argv=None) -> int:
     daily = args.mode == "daily"
     folder = f"{now:%Y-%m-%d}" if daily else f"TEST_{now:%Y-%m-%d_%H%M}"
     if daily and not args.local and not args.force:
-        if drive.read_json(f"{dcfg['done']}/{folder}/manifest.json", None):
+        if drive.read_json(f"{dcfg['state']}/manifests/{folder}.json", None) or \
+                drive.read_json(f"{dcfg['done']}/{folder}/manifest.json", None):
             print(f"Ролики на {folder} уже есть в Done — повторно не собираю (force=true, чтобы пересобрать)")
             return 0
     if daily:                                             # ежедневно — быстрее: меньше попыток и время
@@ -825,10 +826,7 @@ def main(argv=None) -> int:
                 f"{prod['price']} · {prod['shipping_short']} · {prod['returns']}"
         else:
             cta_tt, cta_ig = f"Link in bio — {prod['site']}", ""
-        sound = ""
-        mu = (r.get("audio") or {}).get("music")
-        if mu:
-            sound = f"\n[sound: {mu['title']}, {mu['bpm']:.0f} BPM, from {mu['start_s']:.1f}s]"
+        sound = ""                                        # строку о звуке в подпись не пишем (владелец 02.12)
         tt = f"{hook}\n{facts}\n{cta_tt}\n#condomcase #plaire #ecoleather #everydaycarry{sound}"
         ig = f"{hook}\n{facts}\n" + (f"{cta_ig}\n" if cta_ig else "") + \
             f"Link in bio — {prod['site']}\n#condomcase #plaire #ecoleather #everydaycarry{sound}"
@@ -840,14 +838,14 @@ def main(argv=None) -> int:
 
     def manifest_item(i: int, r: dict) -> dict:
         p = r["plan"]
-        remote = r["folder"] + ("_CHECK" if r["errors"] else "")
+        remote = f"{folder}/{i}"
         mu = (r.get("audio") or {}).get("music")
         return {
             "id": f"{now:%Y-%m-%d}_{i:02d}", "type": "video", "style": p.style, "template": p.template,
             "purpose": p.purpose, "hook_id": p.hook_id, "duration_s": p.duration_s, "color": p.color,
             "world": getattr(p, "world", None), "beat_grid_bpm": p.bpm, "missing": getattr(p, "missing", []),
             "3d": {k: v for k, v in (getattr(p, "three", None) or {}).items() if k in ("transition", "segment", "model", "endcard")},
-            "files": {"music": f"{remote}/video_music.mp4", "cover": f"{remote}/cover.png" if r.get("cover_tpl") else f"{remote}/cover.jpg",
+            "files": {"music": f"{remote}/video_music.mp4", "cover": f"{remote}/cover.png" if r.get("cover_tpl") else None,
                       "caption_tiktok": f"{remote}/caption_tiktok.txt", "caption_instagram": f"{remote}/caption_instagram.txt"},
             "recommended_version": "music",
             "music": {"title": mu["title"], "bpm": mu["bpm"], "start_s": mu["start_s"]} if mu else None,
@@ -979,32 +977,27 @@ def main(argv=None) -> int:
         t = time.time()
         for r in results:
             # решение владельца 28.11.2026: не прошедший проверку ролик всё равно кладём — с пометкой
-            remote = r["folder"] + ("_CHECK" if r["errors"] else "")
-            print(f"  на Диск {remote}", flush=True)
+            # владелец 02.12: папка дня — только дата, внутри ролики по номерам; без qc.txt и без пометки _CHECK
+            remote = str(results.index(r) + 1)
+            print(f"  на Диск {folder}/{remote}", flush=True)
             # fix-01 §8: имя по схеме — версия с музыкой; clean-версию не делаем (решение владельца 27.11)
             src_dir = out_root / r["folder"]
             up = out_root / "_upload" / remote
             shutil.rmtree(up, ignore_errors=True)
             up.mkdir(parents=True)
             shutil.copy2(src_dir / "video.mp4", up / "video_music.mp4")
-            if (src_dir / "cover.jpg").exists():
-                shutil.copy2(src_dir / "cover.jpg", up / "cover.jpg")      # кадр 0 (запасная обложка)
             if (src_dir / "cover.png").exists():
-                shutil.copy2(src_dir / "cover.png", up / "cover.png")      # обложка по шаблону (основная)
+                shutil.copy2(src_dir / "cover.png", up / "cover.png")      # одна обложка — нарисованная (владелец 02.12)
             caps = captions(r)
             r["captions"] = caps
             (up / "caption_tiktok.txt").write_text(caps["tiktok"] + "\n", encoding="utf-8")
             (up / "caption_instagram.txt").write_text(caps["instagram"] + "\n", encoding="utf-8")
-            if r["errors"]:
-                vis_issues = (r.get("visual") or {}).get("issues", [])
-                (up / "qc.txt").write_text("Ролик НЕ прошёл проверку качества — посмотрите перед публикацией.\n\n"
-                                           "Причины:\n" + "\n".join(f"- {e}" for e in r["errors"])
-                                           + ("\n\nЗамечания визуальной проверки:\n" + "\n".join(f"- {i}" for i in vis_issues)
-                                              if vis_issues else "") + "\n", encoding="utf-8")
+            if r["errors"]:                               # причины — только в отчёте и манифесте (файла qc.txt нет)
+                print(f"  {folder}/{remote}: {'; '.join(r['errors'])}", flush=True)
             drive.upload_dir(up, f"{dcfg['done']}/{folder}/{remote}")      # одной командой — быстрее
         manifest = {"date": f"{now:%Y-%m-%d}", "mode": args.mode, "run_id": os.environ.get("GITHUB_RUN_ID"),
                     "items": [manifest_item(i, r) for i, r in enumerate(results, 1)]}
-        drive.write_json(f"{dcfg['done']}/{folder}/manifest.json", manifest)
+        drive.write_json(f"{dcfg['state']}/manifests/{folder}.json", manifest)   # в Done — только ролики
         if daily:                                         # тест в used.json не пишем (раздел 11)
             used_all.setdefault("days", []).append({
                 "date": f"{now:%Y-%m-%d}", "hooks": [r["plan"].hook_id for r in results],

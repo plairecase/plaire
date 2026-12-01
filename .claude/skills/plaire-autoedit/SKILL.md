@@ -527,7 +527,7 @@ plaire-autoedit/
 - Нет нативного стиля (решение владельца) → пункты fix-01 про нативный ролик не применяются.
 
 **29.11.2026 (решение владельца: сначала ежедневный запуск)**
-- **Ежедневно** — workflow «Ролики дня» (`daily.yml`), cron `17 6 * * *` (08:17 по Таллину зимой) + ручной запуск (`force` — пересобрать день). Папка `Done/ГГГГ-ММ-ДД/<ролик>[_CHECK]/`: `video_music.mp4`, `cover.jpg`, `caption_tiktok.txt`, `caption_instagram.txt`, `qc.txt` (если не прошёл) + `Done/ГГГГ-ММ-ДД/manifest.json` (раздел 10; `recommended_version: music`, `purpose`, `beat_grid_bpm`, `missing`, `3d`, `qc`). Если ролики дня уже есть — повторно не собирает.
+- **Ежедневно** — workflow «Ролики дня» (`daily.yml`), cron `17 6 * * *` (08:17 по Таллину зимой) + ручной запуск (`force` — пересобрать день). **С 02.12.2026:** `Done/ГГГГ-ММ-ДД/<номер>/`: `video_music.mp4`, `cover.png` (нарисованная обложка), `caption_tiktok.txt`, `caption_instagram.txt` — без `qc.txt`, `_CHECK`, `cover.jpg`; манифест — `_autoedit_state/manifests/ГГГГ-ММ-ДД.json`. Если ролики дня уже есть — повторно не собирает.
 - **Подписи**: первая строка — хук (+ «The slim condom case by Plaire.», если в хуке нет «condom case»), факты `Eco-leather. Holds 2. Hidden magnetic closure.`, CTA (цена — только в promote), `Link in bio — plaire.eu` (IG), 4 хэштега `#condomcase #plaire #ecoleather #everydaycarry`, строка `[sound: …]` для владельца. Проверка валидатором.
 - **used.json** (`_autoedit_state`): хуки, первые планы, шаблоны и отрезки дня; хуки и первые планы последних 3 дней не повторяются. Тест в used.json не пишет.
 - **Ежедневно быстрее**: до 3 попыток на ролик, бюджет 40 мин. **Сбой** → задача (issue) в GitHub со ссылкой и концом лога; сам запуск не красный.
