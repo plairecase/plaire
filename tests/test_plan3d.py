@@ -324,7 +324,7 @@ def test_day_hooks_never_repeat():
 
 def test_texts_do_not_repeat_hook():
     """Тексты планов не повторяют слова хука (Eco-leather / Ultra-slim / Magnetic …)."""
-    keys = ("leather", "slim", "magnetic", "wallet", "holds", "pocket", "carry")
+    keys = ("leather", "slim", "magnet", "wallet", "holds", "pocket", "carry")
     for seed in range(12):
         c = ctx([])
         c.rng.seed(seed)
