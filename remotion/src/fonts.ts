@@ -9,13 +9,27 @@ const FACES = [
   {file: 'fonts/TikTokSans-600-normal.ttf', weight: '600', stretch: '100%'},
 ];
 
+// Текст в роликах — как у Apple (владелец 01.12: «нужен как Apple motion»). SF Pro по лицензии нельзя использовать
+// вне устройств Apple — берём Inter Display (OFL, лицензия в public/fonts/Inter-LICENSE.txt), ближайший аналог.
+export const DISPLAY_FAMILY = 'Inter Display';
+const DISPLAY_FACES = [
+  {file: 'fonts/InterDisplay-Medium.woff2', weight: '500'},
+  {file: 'fonts/InterDisplay-SemiBold.woff2', weight: '600'},
+  {file: 'fonts/InterDisplay-Bold.woff2', weight: '700'},
+];
+
 let started = false;
 export const loadFonts = () => {
   if (started || typeof document === 'undefined') return;
   started = true;
   const handle = delayRender('TikTok Sans');
-  Promise.all(
-    FACES.map((f) =>
+  Promise.all([
+    ...DISPLAY_FACES.map((f) =>
+      new FontFace(DISPLAY_FAMILY, `url(${staticFile(f.file)}) format('woff2')`, {weight: f.weight})
+        .load()
+        .then((ff) => document.fonts.add(ff)),
+    ),
+    ...FACES.map((f) =>
       new FontFace(brand.type.font, `url(${staticFile(f.file)}) format('truetype')`, {
         weight: f.weight,
         stretch: f.stretch,
@@ -23,7 +37,7 @@ export const loadFonts = () => {
         .load()
         .then((ff) => document.fonts.add(ff)),
     ),
-  )
+  ])
     .then(() => continueRender(handle))
     .catch((e) => {
       // без шрифта рендер не продолжаем: другой шрифт запрещён

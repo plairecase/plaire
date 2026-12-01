@@ -1,6 +1,7 @@
 import React from 'react';
 import {Easing, interpolate, Sequence, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import {effects, FONT, motion, palette, TEXT_LEFT, TEXT_RIGHT, type} from '../brand';
+import {DISPLAY_FAMILY} from '../fonts';
 import type {TextColor, TextScreen} from '../types';
 import {appear, disappear, msToFrames} from './anim';
 
@@ -31,7 +32,7 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'f
   // анимация текста (просьба владельца 01.12): слова выезжают снизу из-под невидимой линии по очереди,
   // уходят вверх за ту же линию; хук на кадре 0 стоит целиком (обложка и бесшовный луп)
   const reveal = anim === 'reveal';
-  const STAGGER_MS = 90, OUT_MS = 220, OUT_STAGGER_MS = 25;   // уход ≤ 0.3 с до склейки — кадр не пустеет
+  const STAGGER_MS = 70, IN_MS = 650, OUT_MS = 260;   // Apple-motion; уход ≤ 0.3 с до склейки — кадр не пустеет
   // «больше motion» (владелец 01.12): фраза, пока стоит, медленно «дышит» — поднимается на 14 px и растёт
   // до 103 %; у лупа (последний кадр = кадр 0) — без дыхания, чтобы шов был незаметен
   // глубина (владелец 01.12): пока 3D-чехол плывёт, текст становится крупнее и опускается — чехол проходит
@@ -79,36 +80,37 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'f
           display: 'inline-block',
           background: s.plate ? 'rgba(18,18,18,0.85)' : undefined,
           padding: s.plate ? '16px 24px' : undefined,
-          fontFamily: FONT,
-          fontWeight: 500,          // fix-03/fix-01: тонкий текст на телефоне после сжатия не читается
-          fontSize: type.display[1],
+          // Apple-типографика (владелец 01.12): Inter Display SemiBold, плотный трекинг; ≈ 16 знаков в строке,
+          // как раньше (разметка текста в планировщике считает строки по 100 px)
+          fontFamily: reveal ? `'${DISPLAY_FAMILY}', ${FONT}` : FONT,
+          fontWeight: reveal ? 600 : 500,          // fix-03/fix-01: тонкий текст на телефоне после сжатия не читается
+          fontSize: reveal ? 92 : type.display[1],
           lineHeight: '100px',
-          letterSpacing: '-0.02em',
+          letterSpacing: reveal ? '-0.03em' : '-0.02em',
           color: colorOf(color),
           textShadow: s.plate ? 'none' : shadowOf(color),
           textWrap: 'balance',
         }}
       >
         {reveal ? words.map((w, i) => {
-          // слово выезжает снизу из-под линии с пружинкой (лёгкий перелёт и возврат), наклоном −8° → 0
-          // и расфокусом → резкость; уходит вверх по очереди (первое слово — первым)
-          const p = s.animateIn ? spring({frame: frame - wordsStart - msToFrames(STAGGER_MS * i, fps), fps,
-            config: {damping: 13, stiffness: 150, mass: 0.7}}) : 1;
-          const outStart = s.durationInFrames - msToFrames(OUT_MS + OUT_STAGGER_MS * (words.length - 1 - i), fps);
-          const q = s.holdEnd ? 0 : interpolate(frame, [outStart, outStart + msToFrames(OUT_MS, fps)], [0, 1],
-            {easing: Easing.in(Easing.cubic), extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
-          const bob = s.holdEnd ? 0 : 2.2 * Math.sin((frame + i * 9) / 11) * Math.min(1, p);   // слова «живые»
-          const y = (1 - p) * 110 - q * 115 + bob;
-          const rot = (1 - p) * 8 - q * 4;
-          const zoom = 1 + (1 - p) * 0.25 + q * 0.1;
-          const blur = Math.max(0, (1 - p) * 8) + q * 6;
+          // как в роликах Apple: слово плавно проявляется — подъём, расфокус → резкость, трекинг «собирается»;
+          // без пружины и наклона (ease-out expo, 650 мс, шаг 70 мс); уход — вся фраза вверх с расфокусом
+          const t0 = wordsStart + msToFrames(STAGGER_MS * i, fps);
+          const p = s.animateIn ? interpolate(frame, [t0, t0 + msToFrames(IN_MS, fps)], [0, 1],
+            {easing: Easing.bezier(0.16, 1, 0.3, 1), extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}) : 1;
+          const outStart = s.durationInFrames - msToFrames(OUT_MS, fps);
+          const q = s.holdEnd ? 0 : interpolate(frame, [outStart, s.durationInFrames], [0, 1],
+            {easing: Easing.bezier(0.7, 0, 0.84, 0), extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+          const y = (1 - p) * 38 - q * 28;                               // % высоты строки
+          const blur = (1 - p) * 14 + q * 10;
+          const zoom = 1 + (1 - p) * 0.06;
+          const track = (1 - p) * 0.06;                                  // em: буквы «собираются» к −0.03em
           return (
-            // маска только сверху/снизу (линия, из-под которой выезжает слово); по бокам не режем — слово с зумом целиком
-            <span key={i} style={{display: 'inline-block', clipPath: 'inset(0 -40% 0 -40%)', verticalAlign: 'top',
-              paddingBottom: '0.14em', marginBottom: '-0.14em', paddingRight: '0.06em', marginRight: '0.18em'}}>
-              <span style={{display: 'inline-block', transform: `translateY(${y}%) rotate(${rot}deg) scale(${zoom})`,
-                transformOrigin: 'left bottom', filter: blur > 0.2 ? `blur(${blur.toFixed(1)}px)` : undefined,
-                opacity: Math.min(1, 0.2 + p * 0.8) * (1 - q)}}>{w}</span>
+            <span key={i} style={{display: 'inline-block', verticalAlign: 'top', marginRight: '0.22em'}}>
+              <span style={{display: 'inline-block', transform: `translateY(${y}%) scale(${zoom})`,
+                transformOrigin: 'left bottom', letterSpacing: `${(-0.03 + track).toFixed(3)}em`,
+                filter: blur > 0.2 ? `blur(${blur.toFixed(1)}px)` : undefined,
+                opacity: p * (1 - q)}}>{w}</span>
             </span>
           );
         }) : words.map((w, i) => {
