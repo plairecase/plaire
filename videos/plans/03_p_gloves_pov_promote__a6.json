@@ -3,23 +3,23 @@
   "template": "p_gloves_pov",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 243,
+  "durationInFrames": 265,
   "clips": [
    {
-    "src": "clips/c4.mp4",
+    "src": "clips/c30.mp4",
     "from": 0,
     "durationInFrames": 40,
     "pushIn": [
-     1.176,
-     1.223
+     1.301,
+     1.353
     ],
     "role": "inside",
     "big": true,
-    "offsetY": 150,
+    "offsetY": 270,
     "roomFor": "text"
    },
    {
-    "src": "clips/c5.mp4",
+    "src": "clips/c31.mp4",
     "from": 40,
     "durationInFrames": 71,
     "pushIn": [
@@ -35,11 +35,11 @@
     "offsetY": 156,
     "roomFor": "text",
     "fill": true,
-    "fillColor": "#bbbac3",
-    "fillGradient": "linear-gradient(to right, #bcbbc2 5.6%, #bdbcc3 16.7%, #bcbcc3 27.8%, #bbbbc4 38.9%, #bbbac3 50.0%, #bbb9c3 61.1%, #b9b8c3 72.2%, #b6b4c0 83.3%, #b2b2be 94.4%)"
+    "fillColor": "#bcbac3",
+    "fillGradient": "linear-gradient(to right, #c4c1c7 5.6%, #c4c1c8 16.7%, #c0bfc6 27.8%, #bebdc3 38.9%, #bbbac1 50.0%, #bab9c1 61.1%, #b9b7c3 72.2%, #b7b6bf 83.3%, #b3b3bd 94.4%)"
    },
    {
-    "src": "clips/c6.mp4",
+    "src": "clips/c32.mp4",
     "from": 111,
     "durationInFrames": 71,
     "pushIn": [
@@ -56,7 +56,7 @@
     "roomFor": "text"
    },
    {
-    "src": "clips/c7.mp4",
+    "src": "clips/c33.mp4",
     "from": 182,
     "durationInFrames": 30,
     "pushIn": [
@@ -71,32 +71,28 @@
     "big": true
    },
    {
-    "src": "clips/c8.mp4",
+    "src": "clips/c34.mp4",
     "from": 212,
-    "durationInFrames": 31,
+    "durationInFrames": 53,
     "pushIn": [
-     1.176,
-     1.176
+     1.55125,
+     1.55125
     ],
+    "offsetY": 510,
     "transitionIn": {
-     "type": "cut",
-     "frames": 0
+     "type": "punch",
+     "frames": 4
     },
-    "freeze": false,
-    "preroll": true,
-    "holdStart": 1,
-    "role": "loop",
-    "big": true,
-    "offsetY": 150,
-    "roomFor": "text"
+    "role": "card",
+    "big": true
    }
   ],
   "screens": [
    {
     "from": 0,
     "durationInFrames": 40,
-    "text": "No more crushed wrappers.",
-    "eyebrow": null,
+    "text": "Introducing Plaire.",
+    "eyebrow": "ECO-LEATHER CONDOM CASE",
     "animateIn": false,
     "role": "inside",
     "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
@@ -106,8 +102,8 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.8,
-     "detail": 5.7
+     "lum": 0.81,
+     "detail": 5.5
     }
    },
    {
@@ -124,8 +120,8 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.76,
-     "detail": 3.2
+     "lum": 0.77,
+     "detail": 3.9
     }
    },
    {
@@ -142,32 +138,22 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.79,
-     "detail": 19.0
-    }
-   },
-   {
-    "from": 212,
-    "durationInFrames": 31,
-    "text": "No more crushed wrappers.",
-    "eyebrow": null,
-    "animateIn": true,
-    "role": "loop",
-    "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
-    "action": null,
-    "holdEnd": true,
-    "color": "ink",
-    "plate": false,
-    "top": 300,
-    "scrim": false,
-    "measured": {
-     "lum": 0.81,
-     "detail": 6.5
+     "lum": 0.76,
+     "detail": 1.5
     }
    }
   ],
   "textColor": "white",
-  "endFrame": null,
+  "endFrame": {
+   "from": 212,
+   "durationInFrames": 53,
+   "color": "ink",
+   "eyebrow": "The condom case",
+   "price": "€29",
+   "site": "PLAIRE.EU",
+   "shipping": "Free shipping to all EU countries",
+   "tagTop": 500
+  },
   "threeD": [
    {
     "type": "fly",
@@ -233,15 +219,15 @@
    "three": null
   },
   {
-   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
+   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#3.20-6.41",
    "file": "IMG_1393.mov",
-   "role": "loop",
+   "role": "card",
    "world": "gloves",
    "hands": "gloves",
    "color": "black",
-   "inside": true,
+   "inside": false,
    "both": false,
-   "dur": 1.011,
+   "dur": null,
    "three": null
   }
  ],
@@ -256,15 +242,16 @@
   "inside_early": true,
   "first_cut_s": 1.33,
   "max_shot_s": 2.36,
-  "price_on_screen": false,
-  "3d_share": 0.17,
+  "price_on_screen": true,
+  "3d_share": 0.16,
   "3d_share_ok": true,
   "3d_not_first": true,
-  "3d_transitions_ok": true,
-  "loop_ssim": 0.959
+  "3d_transitions_ok": true
  },
  "visual": null,
  "errors": [
+  "с роликом 01_p_gloves_pov_organic общих отрезков 5 > 1",
+  "тот же первый план, что в 01_p_gloves_pov_organic",
   "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
  ]
 }
