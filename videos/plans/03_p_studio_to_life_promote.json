@@ -1,0 +1,251 @@
+{
+ "props": {
+  "template": "p_studio_to_life",
+  "style": "premium",
+  "fps": 30,
+  "durationInFrames": 201,
+  "clips": [
+   {
+    "src": "clips/c22.mp4",
+    "from": 0,
+    "durationInFrames": 44,
+    "pushIn": [
+     1.0,
+     1.04
+    ],
+    "role": "inside",
+    "big": false,
+    "offsetY": 171,
+    "roomFor": "text",
+    "fill": true,
+    "fillColor": "#d4c5bb",
+    "fillGradient": "linear-gradient(to right, #cfc2b8 5.6%, #d2c5bb 16.7%, #d4c7bb 27.8%, #d5c8bc 38.9%, #d6c7bb 50.0%, #d5c6bb 61.1%, #d4c5bb 72.2%, #cfc2b8 83.3%, #cdc0b6 94.4%)"
+   },
+   {
+    "src": "clips/c23.mp4",
+    "from": 44,
+    "durationInFrames": 29,
+    "pushIn": [
+     1.051,
+     1.072
+    ],
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "role": "studio_closed",
+    "big": false,
+    "offsetY": 30,
+    "roomFor": "text"
+   },
+   {
+    "src": "clips/c23.mp4",
+    "from": 73,
+    "durationInFrames": 29,
+    "pushIn": [
+     1.265,
+     1.286
+    ],
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "role": "studio_closed",
+    "big": false,
+    "offsetY": 119,
+    "roomFor": "text",
+    "startFrom": 29,
+    "punch": true
+   },
+   {
+    "src": "clips/c24.mp4",
+    "from": 102,
+    "durationInFrames": 29,
+    "pushIn": [
+     1.0,
+     1.0196610169491525
+    ],
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "role": "street",
+    "big": false
+   },
+   {
+    "src": "clips/c24.mp4",
+    "from": 131,
+    "durationInFrames": 30,
+    "pushIn": [
+     1.203,
+     1.224
+    ],
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "role": "street",
+    "big": false,
+    "startFrom": 29,
+    "offsetY": 84,
+    "punch": true
+   },
+   {
+    "src": "clips/c25.mp4",
+    "from": 161,
+    "durationInFrames": 40,
+    "pushIn": [
+     1.61375,
+     1.61375
+    ],
+    "offsetY": 570,
+    "transitionIn": {
+     "type": "punch",
+     "frames": 4
+    },
+    "role": "card",
+    "big": true
+   }
+  ],
+  "screens": [
+   {
+    "from": 0,
+    "durationInFrames": 44,
+    "text": "Carry condoms without the crumple.",
+    "eyebrow": null,
+    "animateIn": false,
+    "role": "inside",
+    "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
+    "action": null,
+    "color": "ink",
+    "plate": false,
+    "top": 300,
+    "scrim": false,
+    "measured": {
+     "lum": 0.81,
+     "detail": 2.1
+    }
+   },
+   {
+    "from": 44,
+    "durationInFrames": 58,
+    "text": "Eco-leather. Ultra-slim.",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "studio_closed",
+    "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#3.10-6.19",
+    "action": "studio_closed",
+    "color": "ink",
+    "plate": false,
+    "top": 300,
+    "scrim": false,
+    "measured": {
+     "lum": 0.82,
+     "detail": 4.1
+    }
+   },
+   {
+    "from": 102,
+    "durationInFrames": 59,
+    "text": "Goes where you go.",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "street",
+    "shot": "1ZeTBdL8TXdvsnZjMZFk40oVO2rV6vmDx#4.03-8.07",
+    "action": "street",
+    "color": "white",
+    "plate": false,
+    "scrim": true,
+    "measured": {
+     "lum": 0.36,
+     "detail": 33.1
+    }
+   }
+  ],
+  "textColor": "white",
+  "endFrame": {
+   "from": 161,
+   "durationInFrames": 40,
+   "color": "ink",
+   "eyebrow": "The condom case",
+   "price": "€29",
+   "site": "PLAIRE.EU",
+   "shipping": "Free shipping to all EU countries",
+   "tagTop": 500
+  },
+  "threeD": [],
+  "textAnim": "reveal"
+ },
+ "shots": [
+  {
+   "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
+   "file": "IMG_1386.MOV",
+   "role": "inside",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "black",
+   "inside": true,
+   "both": false,
+   "dur": 1.461,
+   "three": null
+  },
+  {
+   "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#3.10-6.19",
+   "file": "IMG_1386.MOV",
+   "role": "studio_closed",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "black",
+   "inside": true,
+   "both": false,
+   "dur": 1.948,
+   "three": null
+  },
+  {
+   "shot": "1ZeTBdL8TXdvsnZjMZFk40oVO2rV6vmDx#4.03-8.07",
+   "file": "6796620381629818176.MP4",
+   "role": "street",
+   "world": "street_hands",
+   "hands": "bare",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 1.948,
+   "three": null
+  },
+  {
+   "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
+   "file": "IMG_1386.MOV",
+   "role": "card",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "black",
+   "inside": true,
+   "both": false,
+   "dur": null,
+   "three": null
+  }
+ ],
+ "checks": {
+  "world": "studio_paper",
+  "world_share": 0.64,
+  "world_changes": 1,
+  "world_consistency": true,
+  "hands_consistency": true,
+  "color_consistency": true,
+  "text_shot_match": true,
+  "inside_early": true,
+  "first_cut_s": 1.47,
+  "max_shot_s": 1.95,
+  "price_on_screen": true,
+  "3d_share": 0.0,
+  "3d_share_ok": true,
+  "3d_not_first": true,
+  "3d_transitions_ok": true
+ },
+ "visual": null,
+ "errors": [
+  "длительность 6.7 с вне 9–15 с",
+  "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
+ ]
+}

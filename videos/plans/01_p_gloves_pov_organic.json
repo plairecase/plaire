@@ -6,7 +6,7 @@
   "durationInFrames": 234,
   "clips": [
    {
-    "src": "clips/c4.mp4",
+    "src": "clips/c0.mp4",
     "from": 0,
     "durationInFrames": 44,
     "pushIn": [
@@ -19,7 +19,7 @@
     "roomFor": "text"
    },
    {
-    "src": "clips/c5.mp4",
+    "src": "clips/c1.mp4",
     "from": 44,
     "durationInFrames": 73,
     "pushIn": [
@@ -35,11 +35,11 @@
     "offsetY": 156,
     "roomFor": "text",
     "fill": true,
-    "fillColor": "#b9b8c2",
-    "fillGradient": "linear-gradient(to right, #bdbcc3 5.6%, #bdbcc3 16.7%, #bbbac2 27.8%, #b9b9c1 38.9%, #b9b8c1 50.0%, #b9b8c2 61.1%, #b7b5c1 72.2%, #b4b4c0 83.3%, #b1b1bd 94.4%)"
+    "fillColor": "#bebbc2",
+    "fillGradient": "linear-gradient(to right, #c4c0c6 5.6%, #c4c1c7 16.7%, #c2bfc4 27.8%, #bfbcc2 38.9%, #bdbac1 50.0%, #bcb9c1 61.1%, #bcb9c1 72.2%, #bab8bf 83.3%, #b5b4bb 94.4%)"
    },
    {
-    "src": "clips/c6.mp4",
+    "src": "clips/c2.mp4",
     "from": 117,
     "durationInFrames": 73,
     "pushIn": [
@@ -56,7 +56,7 @@
     "roomFor": "text"
    },
    {
-    "src": "clips/c7.mp4",
+    "src": "clips/c3.mp4",
     "from": 190,
     "durationInFrames": 44,
     "pushIn": [
@@ -80,7 +80,7 @@
    {
     "from": 0,
     "durationInFrames": 44,
-    "text": "No more crushed wrappers.",
+    "text": "Stop carrying loose condoms.",
     "eyebrow": null,
     "animateIn": false,
     "role": "inside",
@@ -98,7 +98,7 @@
    {
     "from": 44,
     "durationInFrames": 73,
-    "text": "Hidden magnetic closure.",
+    "text": "Closes with a magnet.",
     "eyebrow": null,
     "animateIn": true,
     "role": "close",
@@ -109,14 +109,14 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.76,
-     "detail": 3.7
+     "lum": 0.77,
+     "detail": 3.8
     }
    },
    {
     "from": 117,
     "durationInFrames": 73,
-    "text": "Looks like a mini wallet.",
+    "text": "Discreet by design.",
     "eyebrow": null,
     "animateIn": true,
     "role": "palm",
@@ -127,14 +127,14 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.78,
-     "detail": 24.1
+     "lum": 0.77,
+     "detail": 21.3
     }
    },
    {
     "from": 190,
     "durationInFrames": 44,
-    "text": "No more crushed wrappers.",
+    "text": "Stop carrying loose condoms.",
     "eyebrow": null,
     "animateIn": true,
     "role": "loop",
