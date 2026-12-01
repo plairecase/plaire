@@ -1,6 +1,6 @@
 {
  "props": {
-  "template": "p_gloves_pov",
+  "template": "p_studio_to_life",
   "style": "premium",
   "fps": 30,
   "durationInFrames": 234,
@@ -10,17 +10,56 @@
     "from": 0,
     "durationInFrames": 44,
     "pushIn": [
-     1.364,
-     1.418
+     1.0,
+     1.04
     ],
     "role": "inside",
-    "big": true,
-    "offsetY": 330,
-    "roomFor": "text"
+    "big": false,
+    "offsetY": 171,
+    "roomFor": "text",
+    "fill": true,
+    "fillColor": "#d2c5ba",
+    "fillGradient": "linear-gradient(to right, #d1c4b9 5.6%, #d3c6ba 16.7%, #d3c6ba 27.8%, #d3c6ba 38.9%, #d3c6ba 50.0%, #d3c4ba 61.1%, #d1c1b8 72.2%, #cdc0b6 83.3%, #cbbeb5 94.4%)"
    },
    {
     "src": "clips/c1.mp4",
     "from": 44,
+    "durationInFrames": 15,
+    "pushIn": [
+     1.051,
+     1.0596301369863013
+    ],
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "role": "studio_closed",
+    "big": false,
+    "offsetY": 30,
+    "roomFor": "text"
+   },
+   {
+    "src": "clips/c1.mp4",
+    "from": 59,
+    "durationInFrames": 58,
+    "pushIn": [
+     1.25,
+     1.272
+    ],
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "role": "studio_closed",
+    "big": false,
+    "offsetY": 118,
+    "roomFor": "text",
+    "startFrom": 15,
+    "punch": true
+   },
+   {
+    "src": "clips/c2.mp4",
+    "from": 117,
     "durationInFrames": 73,
     "pushIn": [
      1.0,
@@ -30,38 +69,16 @@
      "type": "cut",
      "frames": 0
     },
-    "role": "close",
-    "big": true,
-    "offsetY": 156,
-    "roomFor": "text",
-    "fill": true,
-    "fillColor": "#bdbbc3",
-    "fillGradient": "linear-gradient(to right, #c1bec5 5.6%, #c2bfc7 16.7%, #c0bfc6 27.8%, #bdbcc3 38.9%, #bcbac3 50.0%, #bcb9c3 61.1%, #bbb8c3 72.2%, #b7b6c0 83.3%, #b3b3bd 94.4%)"
-   },
-   {
-    "src": "clips/c2.mp4",
-    "from": 117,
-    "durationInFrames": 73,
-    "pushIn": [
-     1.364,
-     1.418
-    ],
-    "transitionIn": {
-     "type": "cut",
-     "frames": 0
-    },
-    "role": "palm",
-    "big": true,
-    "offsetY": 330,
-    "roomFor": "text"
+    "role": "street",
+    "big": false
    },
    {
     "src": "clips/c3.mp4",
     "from": 190,
     "durationInFrames": 44,
     "pushIn": [
-     1.364,
-     1.364
+     1.0,
+     1.0
     ],
     "transitionIn": {
      "type": "cut",
@@ -69,76 +86,78 @@
     },
     "freeze": false,
     "preroll": true,
-    "holdStart": 4,
+    "holdStart": 7,
     "role": "loop",
-    "big": true,
-    "offsetY": 330,
-    "roomFor": "text"
+    "big": false,
+    "offsetY": 171,
+    "roomFor": "text",
+    "fill": true,
+    "fillColor": "#d3c5ba",
+    "fillGradient": "linear-gradient(to right, #cdc2b8 5.6%, #d2c5ba 16.7%, #d4c7bb 27.8%, #d5c7bb 38.9%, #d5c6ba 50.0%, #d5c6bb 61.1%, #d3c4ba 72.2%, #cfc2b8 83.3%, #ccbfb5 94.4%)"
    }
   ],
   "screens": [
    {
     "from": 0,
     "durationInFrames": 44,
-    "text": "Stop keeping condoms in your wallet.",
+    "text": "No more crushed wrappers.",
     "eyebrow": null,
     "animateIn": false,
     "role": "inside",
-    "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
+    "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
     "action": null,
     "color": "ink",
     "plate": false,
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.8,
-     "detail": 5.4
+     "lum": 0.81,
+     "detail": 2.3
     }
    },
    {
     "from": 44,
     "durationInFrames": 73,
-    "text": "Hidden magnetic closure.",
+    "text": "Eco-leather. Ultra-slim.",
     "eyebrow": null,
     "animateIn": true,
-    "role": "close",
-    "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#3.20-6.41",
-    "action": "close",
+    "role": "studio_closed",
+    "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#3.10-6.19",
+    "action": "studio_closed",
     "color": "ink",
     "plate": false,
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.77,
-     "detail": 3.6
+     "lum": 0.82,
+     "detail": 4.2
     }
    },
    {
     "from": 117,
     "durationInFrames": 73,
-    "text": "Looks like a mini wallet.",
+    "text": "Made to carry.",
     "eyebrow": null,
     "animateIn": true,
-    "role": "palm",
-    "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#9.50-14.25",
-    "action": "palm",
-    "color": "ink",
+    "role": "street",
+    "shot": "1ZeTBdL8TXdvsnZjMZFk40oVO2rV6vmDx#4.03-8.07",
+    "action": "street",
+    "color": "white",
     "plate": false,
-    "top": 300,
-    "scrim": false,
+    "scrim": true,
     "measured": {
-     "lum": 0.76,
-     "detail": 22.7
+     "lum": 0.36,
+     "detail": 35.0
     }
    },
    {
     "from": 190,
     "durationInFrames": 44,
-    "text": "Stop keeping condoms in your wallet.",
+    "text": "No more crushed wrappers.",
     "eyebrow": null,
-    "animateIn": false,
+    "animateIn": true,
     "role": "loop",
-    "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
+    "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
     "action": null,
     "holdEnd": true,
     "color": "ink",
@@ -146,8 +165,8 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.81,
-     "detail": 4.8
+     "lum": 0.8,
+     "detail": 2.1
     }
    }
   ],
@@ -162,19 +181,19 @@
      "tint": 1.0,
      "normalScale": null
     },
-    "from": 108,
-    "durationInFrames": 12
+    "from": 87,
+    "durationInFrames": 42
    }
   ],
-  "textAnim": "fade"
+  "textAnim": "reveal"
  },
  "shots": [
   {
-   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
-   "file": "IMG_1393.mov",
+   "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
+   "file": "IMG_1386.MOV",
    "role": "inside",
-   "world": "gloves",
-   "hands": "gloves",
+   "world": "studio_paper",
+   "hands": "none",
    "color": "black",
    "inside": true,
    "both": false,
@@ -182,11 +201,23 @@
    "three": null
   },
   {
-   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#3.20-6.41",
-   "file": "IMG_1393.mov",
-   "role": "close",
-   "world": "gloves",
-   "hands": "gloves",
+   "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#3.10-6.19",
+   "file": "IMG_1386.MOV",
+   "role": "studio_closed",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "black",
+   "inside": true,
+   "both": false,
+   "dur": 2.435,
+   "three": null
+  },
+  {
+   "shot": "1ZeTBdL8TXdvsnZjMZFk40oVO2rV6vmDx#4.03-8.07",
+   "file": "6796620381629818176.MP4",
+   "role": "street",
+   "world": "street_hands",
+   "hands": "bare",
    "color": "black",
    "inside": false,
    "both": false,
@@ -194,23 +225,11 @@
    "three": null
   },
   {
-   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#9.50-14.25",
-   "file": "IMG_1293.mov",
-   "role": "palm",
-   "world": "gloves",
-   "hands": "gloves",
-   "color": "black",
-   "inside": false,
-   "both": false,
-   "dur": 2.435,
-   "three": null
-  },
-  {
-   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
-   "file": "IMG_1393.mov",
+   "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
+   "file": "IMG_1386.MOV",
    "role": "loop",
-   "world": "gloves",
-   "hands": "gloves",
+   "world": "studio_paper",
+   "hands": "none",
    "color": "black",
    "inside": true,
    "both": false,
@@ -219,9 +238,9 @@
   }
  ],
  "checks": {
-  "world": "gloves",
-  "world_share": 1.0,
-  "world_changes": 0,
+  "world": "studio_paper",
+  "world_share": 0.69,
+  "world_changes": 1,
   "world_consistency": true,
   "hands_consistency": true,
   "color_consistency": true,
@@ -230,11 +249,11 @@
   "first_cut_s": 1.47,
   "max_shot_s": 2.44,
   "price_on_screen": false,
-  "3d_share": 0.05,
+  "3d_share": 0.18,
   "3d_share_ok": true,
   "3d_not_first": true,
   "3d_transitions_ok": true,
-  "loop_ssim": 0.957
+  "loop_ssim": 0.995
  },
  "visual": null,
  "errors": [
