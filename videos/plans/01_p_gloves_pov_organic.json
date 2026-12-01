@@ -3,7 +3,7 @@
   "template": "p_gloves_pov",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 243,
+  "durationInFrames": 242,
   "clips": [
    {
     "src": "clips/c0.mp4",
@@ -35,8 +35,8 @@
     "offsetY": 156,
     "roomFor": "text",
     "fill": true,
-    "fillColor": "#bdbac3",
-    "fillGradient": "linear-gradient(to right, #c4c1c7 5.6%, #c4c1c8 16.7%, #c1bfc6 27.8%, #bebcc4 38.9%, #bcb9c1 50.0%, #bbb8c2 61.1%, #bbb7c2 72.2%, #b7b6bf 83.3%, #b4b3bc 94.4%)"
+    "fillColor": "#bdbbc2",
+    "fillGradient": "linear-gradient(to right, #c4c0c6 5.6%, #c4c1c7 16.7%, #c2bfc4 27.8%, #bfbcc3 38.9%, #bdbac1 50.0%, #bcb9c1 61.1%, #bbb8c0 72.2%, #bab7bf 83.3%, #b6b3bc 94.4%)"
    },
    {
     "src": "clips/c2.mp4",
@@ -73,7 +73,7 @@
    {
     "src": "clips/c4.mp4",
     "from": 212,
-    "durationInFrames": 31,
+    "durationInFrames": 30,
     "pushIn": [
      1.176,
      1.176
@@ -84,7 +84,7 @@
     },
     "freeze": false,
     "preroll": true,
-    "holdStart": 1,
+    "holdStart": 0,
     "role": "loop",
     "big": true,
     "offsetY": 150,
@@ -125,7 +125,7 @@
     "scrim": false,
     "measured": {
      "lum": 0.77,
-     "detail": 3.7
+     "detail": 3.9
     }
    },
    {
@@ -142,13 +142,13 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.79,
-     "detail": 16.7
+     "lum": 0.76,
+     "detail": 19.2
     }
    },
    {
     "from": 212,
-    "durationInFrames": 31,
+    "durationInFrames": 30,
     "text": "No more crushed wrappers.",
     "eyebrow": null,
     "animateIn": true,
@@ -177,8 +177,8 @@
      "tint": 1.0,
      "normalScale": null
     },
-    "from": 81,
-    "durationInFrames": 42
+    "from": 58,
+    "durationInFrames": 66
    }
   ],
   "textAnim": "reveal"
@@ -193,7 +193,7 @@
    "color": "black",
    "inside": true,
    "both": false,
-   "dur": 1.348,
+   "dur": 1.346,
    "three": null
   },
   {
@@ -205,7 +205,7 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 2.359,
+   "dur": 2.356,
    "three": null
   },
   {
@@ -217,7 +217,7 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 2.359,
+   "dur": 2.356,
    "three": null
   },
   {
@@ -229,7 +229,7 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 1.011,
+   "dur": 1.01,
    "three": null
   },
   {
@@ -241,7 +241,7 @@
    "color": "black",
    "inside": true,
    "both": false,
-   "dur": 1.011,
+   "dur": 1.01,
    "three": null
   }
  ],
@@ -257,7 +257,7 @@
   "first_cut_s": 1.33,
   "max_shot_s": 2.36,
   "price_on_screen": false,
-  "3d_share": 0.17,
+  "3d_share": 0.27,
   "3d_share_ok": true,
   "3d_not_first": true,
   "3d_transitions_ok": true,

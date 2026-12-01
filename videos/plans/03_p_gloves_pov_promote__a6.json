@@ -3,12 +3,12 @@
   "template": "p_gloves_pov",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 265,
+  "durationInFrames": 237,
   "clips": [
    {
-    "src": "clips/c30.mp4",
+    "src": "clips/c29.mp4",
     "from": 0,
-    "durationInFrames": 40,
+    "durationInFrames": 44,
     "pushIn": [
      1.301,
      1.353
@@ -19,9 +19,9 @@
     "roomFor": "text"
    },
    {
-    "src": "clips/c31.mp4",
-    "from": 40,
-    "durationInFrames": 71,
+    "src": "clips/c30.mp4",
+    "from": 44,
+    "durationInFrames": 58,
     "pushIn": [
      1.0,
      1.04
@@ -35,13 +35,13 @@
     "offsetY": 156,
     "roomFor": "text",
     "fill": true,
-    "fillColor": "#bcbac3",
-    "fillGradient": "linear-gradient(to right, #c4c1c7 5.6%, #c4c1c8 16.7%, #c0bfc6 27.8%, #bebdc3 38.9%, #bbbac1 50.0%, #bab9c1 61.1%, #b9b7c3 72.2%, #b7b6bf 83.3%, #b3b3bd 94.4%)"
+    "fillColor": "#bab9c2",
+    "fillGradient": "linear-gradient(to right, #bcbbc2 5.6%, #bdbcc3 16.7%, #bbbac3 27.8%, #bab9c2 38.9%, #bab9c2 50.0%, #b9b8c2 61.1%, #b7b5c1 72.2%, #b3b3bf 83.3%, #b1b1bd 94.4%)"
    },
    {
-    "src": "clips/c32.mp4",
-    "from": 111,
-    "durationInFrames": 71,
+    "src": "clips/c31.mp4",
+    "from": 102,
+    "durationInFrames": 59,
     "pushIn": [
      1.364,
      1.418
@@ -56,9 +56,9 @@
     "roomFor": "text"
    },
    {
-    "src": "clips/c33.mp4",
-    "from": 182,
-    "durationInFrames": 30,
+    "src": "clips/c32.mp4",
+    "from": 161,
+    "durationInFrames": 29,
     "pushIn": [
      1.0,
      1.04
@@ -71,9 +71,9 @@
     "big": true
    },
    {
-    "src": "clips/c34.mp4",
-    "from": 212,
-    "durationInFrames": 53,
+    "src": "clips/c33.mp4",
+    "from": 190,
+    "durationInFrames": 47,
     "pushIn": [
      1.55125,
      1.55125
@@ -90,7 +90,7 @@
   "screens": [
    {
     "from": 0,
-    "durationInFrames": 40,
+    "durationInFrames": 44,
     "text": "Introducing Plaire.",
     "eyebrow": "ECO-LEATHER CONDOM CASE",
     "animateIn": false,
@@ -102,13 +102,13 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.81,
-     "detail": 5.5
+     "lum": 0.8,
+     "detail": 4.9
     }
    },
    {
-    "from": 40,
-    "durationInFrames": 71,
+    "from": 44,
+    "durationInFrames": 58,
     "text": "Hidden magnetic closure.",
     "eyebrow": null,
     "animateIn": true,
@@ -120,13 +120,13 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.77,
-     "detail": 3.9
+     "lum": 0.76,
+     "detail": 3.7
     }
    },
    {
-    "from": 111,
-    "durationInFrames": 71,
+    "from": 102,
+    "durationInFrames": 59,
     "text": "Looks like a mini wallet.",
     "eyebrow": null,
     "animateIn": true,
@@ -139,14 +139,14 @@
     "scrim": false,
     "measured": {
      "lum": 0.76,
-     "detail": 1.5
+     "detail": 13.0
     }
    }
   ],
   "textColor": "white",
   "endFrame": {
-   "from": 212,
-   "durationInFrames": 53,
+   "from": 190,
+   "durationInFrames": 47,
    "color": "ink",
    "eyebrow": "The condom case",
    "price": "€29",
@@ -163,8 +163,8 @@
      "tint": 1.0,
      "normalScale": null
     },
-    "from": 81,
-    "durationInFrames": 42
+    "from": 59,
+    "durationInFrames": 54
    }
   ],
   "textAnim": "reveal"
@@ -179,7 +179,7 @@
    "color": "black",
    "inside": true,
    "both": false,
-   "dur": 1.348,
+   "dur": 1.461,
    "three": null
   },
   {
@@ -191,7 +191,7 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 2.359,
+   "dur": 1.948,
    "three": null
   },
   {
@@ -203,7 +203,7 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 2.359,
+   "dur": 1.948,
    "three": null
   },
   {
@@ -215,7 +215,7 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 1.011,
+   "dur": 0.974,
    "three": null
   },
   {
@@ -240,16 +240,17 @@
   "color_consistency": true,
   "text_shot_match": true,
   "inside_early": true,
-  "first_cut_s": 1.33,
-  "max_shot_s": 2.36,
+  "first_cut_s": 1.47,
+  "max_shot_s": 1.95,
   "price_on_screen": true,
-  "3d_share": 0.16,
+  "3d_share": 0.23,
   "3d_share_ok": true,
   "3d_not_first": true,
   "3d_transitions_ok": true
  },
  "visual": null,
  "errors": [
+  "длительность 7.9 с вне 9–15 с",
   "с роликом 01_p_gloves_pov_organic общих отрезков 5 > 1",
   "тот же первый план, что в 01_p_gloves_pov_organic",
   "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"

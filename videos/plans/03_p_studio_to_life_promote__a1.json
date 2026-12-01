@@ -6,7 +6,7 @@
   "durationInFrames": 202,
   "clips": [
    {
-    "src": "clips/c13.mp4",
+    "src": "clips/c9.mp4",
     "from": 0,
     "durationInFrames": 40,
     "pushIn": [
@@ -22,12 +22,12 @@
     "fillGradient": "linear-gradient(to right, #cdc2b8 5.6%, #d2c5bb 16.7%, #d4c7bb 27.8%, #d5c8bc 38.9%, #d6c7bb 50.0%, #d5c6bb 61.1%, #d4c5bb 72.2%, #d0c2b8 83.3%, #cdc0b5 94.4%)"
    },
    {
-    "src": "clips/c14.mp4",
+    "src": "clips/c10.mp4",
     "from": 40,
-    "durationInFrames": 51,
+    "durationInFrames": 30,
     "pushIn": [
      1.051,
-     1.093
+     1.075705882352941
     ],
     "transitionIn": {
      "type": "cut",
@@ -39,12 +39,31 @@
     "roomFor": "text"
    },
    {
-    "src": "clips/c15.mp4",
+    "src": "clips/c10.mp4",
+    "from": 70,
+    "durationInFrames": 21,
+    "pushIn": [
+     1.269,
+     1.291
+    ],
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "role": "studio_closed",
+    "big": false,
+    "offsetY": 119,
+    "roomFor": "text",
+    "startFrom": 30,
+    "punch": true
+   },
+   {
+    "src": "clips/c11.mp4",
     "from": 91,
-    "durationInFrames": 71,
+    "durationInFrames": 40,
     "pushIn": [
      1.0,
-     1.04
+     1.0225352112676056
     ],
     "transitionIn": {
      "type": "cut",
@@ -54,7 +73,25 @@
     "big": false
    },
    {
-    "src": "clips/c16.mp4",
+    "src": "clips/c11.mp4",
+    "from": 131,
+    "durationInFrames": 31,
+    "pushIn": [
+     1.207,
+     1.227
+    ],
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "role": "street",
+    "big": false,
+    "startFrom": 40,
+    "offsetY": 103,
+    "punch": true
+   },
+   {
+    "src": "clips/c12.mp4",
     "from": 162,
     "durationInFrames": 40,
     "pushIn": [
@@ -104,7 +141,7 @@
     "scrim": false,
     "measured": {
      "lum": 0.82,
-     "detail": 3.8
+     "detail": 4.3
     }
    },
    {
@@ -136,19 +173,7 @@
    "shipping": "Free shipping to all EU countries",
    "tagTop": 500
   },
-  "threeD": [
-   {
-    "type": "fly",
-    "model": "models/black.glb",
-    "tune": {
-     "roughness": null,
-     "tint": 1.0,
-     "normalScale": null
-    },
-    "from": 61,
-    "durationInFrames": 42
-   }
-  ],
+  "threeD": [],
   "textAnim": "reveal"
  },
  "shots": [
@@ -213,7 +238,7 @@
   "first_cut_s": 1.33,
   "max_shot_s": 2.36,
   "price_on_screen": true,
-  "3d_share": 0.21,
+  "3d_share": 0.0,
   "3d_share_ok": true,
   "3d_not_first": true,
   "3d_transitions_ok": true

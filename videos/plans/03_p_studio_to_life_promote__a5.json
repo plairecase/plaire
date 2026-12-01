@@ -3,12 +3,12 @@
   "template": "p_studio_to_life",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 201,
+  "durationInFrames": 202,
   "clips": [
    {
-    "src": "clips/c26.mp4",
+    "src": "clips/c25.mp4",
     "from": 0,
-    "durationInFrames": 44,
+    "durationInFrames": 40,
     "pushIn": [
      1.0,
      1.04
@@ -19,15 +19,15 @@
     "roomFor": "text",
     "fill": true,
     "fillColor": "#d4c5bb",
-    "fillGradient": "linear-gradient(to right, #cfc2b8 5.6%, #d2c5bb 16.7%, #d4c7bb 27.8%, #d5c8bc 38.9%, #d6c7bb 50.0%, #d5c6bb 61.1%, #d4c5bb 72.2%, #cfc2b8 83.3%, #cdc0b6 94.4%)"
+    "fillGradient": "linear-gradient(to right, #cdc2b8 5.6%, #d2c5bb 16.7%, #d4c7bb 27.8%, #d5c8bc 38.9%, #d6c7bb 50.0%, #d5c6bb 61.1%, #d4c5bb 72.2%, #d0c2b8 83.3%, #cdc0b5 94.4%)"
    },
    {
-    "src": "clips/c27.mp4",
-    "from": 44,
-    "durationInFrames": 15,
+    "src": "clips/c26.mp4",
+    "from": 40,
+    "durationInFrames": 30,
     "pushIn": [
      1.051,
-     1.0618620689655172
+     1.075705882352941
     ],
     "transitionIn": {
      "type": "cut",
@@ -39,12 +39,12 @@
     "roomFor": "text"
    },
    {
-    "src": "clips/c27.mp4",
-    "from": 59,
-    "durationInFrames": 43,
+    "src": "clips/c26.mp4",
+    "from": 70,
+    "durationInFrames": 21,
     "pushIn": [
-     1.253,
-     1.274
+     1.269,
+     1.291
     ],
     "transitionIn": {
      "type": "cut",
@@ -52,18 +52,18 @@
     },
     "role": "studio_closed",
     "big": false,
-    "offsetY": 118,
+    "offsetY": 119,
     "roomFor": "text",
-    "startFrom": 15,
+    "startFrom": 30,
     "punch": true
    },
    {
-    "src": "clips/c28.mp4",
-    "from": 102,
-    "durationInFrames": 59,
+    "src": "clips/c27.mp4",
+    "from": 91,
+    "durationInFrames": 40,
     "pushIn": [
      1.0,
-     1.04
+     1.0225352112676056
     ],
     "transitionIn": {
      "type": "cut",
@@ -73,8 +73,26 @@
     "big": false
    },
    {
-    "src": "clips/c29.mp4",
-    "from": 161,
+    "src": "clips/c27.mp4",
+    "from": 131,
+    "durationInFrames": 31,
+    "pushIn": [
+     1.207,
+     1.227
+    ],
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "role": "street",
+    "big": false,
+    "startFrom": 40,
+    "offsetY": 103,
+    "punch": true
+   },
+   {
+    "src": "clips/c28.mp4",
+    "from": 162,
     "durationInFrames": 40,
     "pushIn": [
      1.61375,
@@ -92,7 +110,7 @@
   "screens": [
    {
     "from": 0,
-    "durationInFrames": 44,
+    "durationInFrames": 40,
     "text": "Introducing Plaire.",
     "eyebrow": "ECO-LEATHER CONDOM CASE",
     "animateIn": false,
@@ -109,8 +127,8 @@
     }
    },
    {
-    "from": 44,
-    "durationInFrames": 58,
+    "from": 40,
+    "durationInFrames": 51,
     "text": "Eco-leather. Ultra-slim.",
     "eyebrow": null,
     "animateIn": true,
@@ -123,12 +141,12 @@
     "scrim": false,
     "measured": {
      "lum": 0.82,
-     "detail": 4.4
+     "detail": 4.1
     }
    },
    {
-    "from": 102,
-    "durationInFrames": 59,
+    "from": 91,
+    "durationInFrames": 71,
     "text": "Made to carry.",
     "eyebrow": null,
     "animateIn": true,
@@ -140,13 +158,13 @@
     "scrim": true,
     "measured": {
      "lum": 0.36,
-     "detail": 32.6
+     "detail": 33.2
     }
    }
   ],
   "textColor": "white",
   "endFrame": {
-   "from": 161,
+   "from": 162,
    "durationInFrames": 40,
    "color": "ink",
    "eyebrow": "The condom case",
@@ -155,19 +173,7 @@
    "shipping": "Free shipping to all EU countries",
    "tagTop": 500
   },
-  "threeD": [
-   {
-    "type": "fly",
-    "model": "models/black.glb",
-    "tune": {
-     "roughness": null,
-     "tint": 1.0,
-     "normalScale": null
-    },
-    "from": 72,
-    "durationInFrames": 42
-   }
-  ],
+  "threeD": [],
   "textAnim": "reveal"
  },
  "shots": [
@@ -180,7 +186,7 @@
    "color": "black",
    "inside": true,
    "both": false,
-   "dur": 1.461,
+   "dur": 1.348,
    "three": null
   },
   {
@@ -192,7 +198,7 @@
    "color": "black",
    "inside": true,
    "both": false,
-   "dur": 1.948,
+   "dur": 1.685,
    "three": null
   },
   {
@@ -204,7 +210,7 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 1.948,
+   "dur": 2.359,
    "three": null
   },
   {
@@ -222,17 +228,17 @@
  ],
  "checks": {
   "world": "studio_paper",
-  "world_share": 0.64,
+  "world_share": 0.56,
   "world_changes": 1,
-  "world_consistency": true,
+  "world_consistency": false,
   "hands_consistency": true,
   "color_consistency": true,
   "text_shot_match": true,
   "inside_early": true,
-  "first_cut_s": 1.47,
-  "max_shot_s": 1.95,
+  "first_cut_s": 1.33,
+  "max_shot_s": 2.36,
   "price_on_screen": true,
-  "3d_share": 0.21,
+  "3d_share": 0.0,
   "3d_share_ok": true,
   "3d_not_first": true,
   "3d_transitions_ok": true
@@ -240,6 +246,7 @@
  "visual": null,
  "errors": [
   "длительность 6.7 с вне 9–15 с",
+  "план: world_consistency",
   "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
  ]
 }

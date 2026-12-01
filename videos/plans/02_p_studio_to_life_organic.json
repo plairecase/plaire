@@ -39,7 +39,7 @@
     "roomFor": "text",
     "fill": true,
     "fillColor": "#e9dfd6",
-    "fillGradient": "linear-gradient(to right, #e8dfd6 5.6%, #ebe1d8 16.7%, #ebe2d9 27.8%, #ece2d9 38.9%, #ebe1d8 50.0%, #e9ded6 61.1%, #e8dbd4 72.2%, #e6dbd2 83.3%, #e1d7cd 94.4%)"
+    "fillGradient": "linear-gradient(to right, #e8ded5 5.6%, #eae1d8 16.7%, #ebe2d9 27.8%, #ebe1d8 38.9%, #e9dfd6 50.0%, #e9ded5 61.1%, #e8dbd4 72.2%, #e6dbd2 83.3%, #e2d7ce 94.4%)"
    },
    {
     "src": "clips/c7.mp4",
@@ -84,7 +84,7 @@
    {
     "from": 0,
     "durationInFrames": 44,
-    "text": "No more crushed wrappers.",
+    "text": "Eco-leather. Magnetic. Ultra-slim.",
     "eyebrow": null,
     "animateIn": false,
     "role": "inside",
@@ -114,7 +114,7 @@
     "scrim": false,
     "measured": {
      "lum": 0.89,
-     "detail": 2.8
+     "detail": 2.7
     }
    },
    {
@@ -131,13 +131,13 @@
     "scrim": true,
     "measured": {
      "lum": 0.61,
-     "detail": 50.6
+     "detail": 50.4
     }
    },
    {
     "from": 190,
     "durationInFrames": 44,
-    "text": "No more crushed wrappers.",
+    "text": "Eco-leather. Magnetic. Ultra-slim.",
     "eyebrow": null,
     "animateIn": true,
     "role": "loop",
@@ -165,8 +165,8 @@
      "tint": 0.85,
      "normalScale": 0.5
     },
-    "from": 87,
-    "durationInFrames": 42
+    "from": 64,
+    "durationInFrames": 66
    }
   ],
   "textAnim": "reveal"
@@ -233,7 +233,7 @@
   "first_cut_s": 1.47,
   "max_shot_s": 2.44,
   "price_on_screen": false,
-  "3d_share": 0.18,
+  "3d_share": 0.28,
   "3d_share_ok": true,
   "3d_not_first": true,
   "3d_transitions_ok": true,
