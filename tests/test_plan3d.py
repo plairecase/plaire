@@ -364,3 +364,20 @@ def test_style_lock_plan():
     assert all((cl.get("transitionIn") or {"type": "cut"})["type"] == "cut" for cl in p.props["clips"])
     assert all(min(cl["pushIn"]) >= 1.0 for cl in p.props["clips"])
     assert p.props["clips"][-1].get("preroll") or p.props["clips"][-1].get("freeze")
+
+
+def test_hooks_unique_across_days():
+    """Ежедневный запуск: 2 ролика в день, хуки не повторяются минимум 5 дней подряд (банк хуков-выгод)."""
+    c = ctx([])
+    c.calm, c.auto_profile3d, c.trans3d_only = True, False, True
+    c.beats = [round(i * 60 / 123, 3) for i in range(90)]
+    seen = []
+    for day in range(5):
+        c.day_hooks = set()
+        c.avoid_hooks = set(seen[-14:])
+        for _ in range(2):
+            p = worlds.build(c, "p_gloves_pov", "organic")
+            assert p.hook_id not in seen, (day, p.hook_id, seen)
+            seen.append(p.hook_id)
+            c.day_hooks.add(p.hook_id)
+            c.avoid_hooks.add(p.hook_id)

@@ -555,6 +555,132 @@
       "screens": [
         "Slim. Magnetic. Holds 2."
       ]
+    },
+    {
+      "id": "p_hook_21",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Your wallet crushes condoms."
+      ],
+      "shot": "any"
+    },
+    {
+      "id": "p_hook_22",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Stop carrying loose condoms."
+      ],
+      "shot": "any"
+    },
+    {
+      "id": "p_hook_24",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Carry condoms without the crumple."
+      ],
+      "shot": "any"
+    },
+    {
+      "id": "p_hook_25",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Keep condoms flat, not crushed."
+      ],
+      "shot": "any"
+    },
+    {
+      "id": "p_hook_26",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "A slim home for your condoms."
+      ],
+      "shot": "any"
+    },
+    {
+      "id": "p_hook_28",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Magnetic. Slim. Pocket-ready."
+      ],
+      "shot": "any"
+    },
+    {
+      "id": "p_hook_29",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Wallets crush. This doesn't."
+      ],
+      "shot": "any"
+    },
+    {
+      "id": "p_hook_30",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "The condom case for your pocket."
+      ],
+      "shot": "any"
+    },
+    {
+      "id": "p_sec_magnet2",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Closes with a magnet."
+      ],
+      "action": "close"
+    },
+    {
+      "id": "p_sec_wallet2",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Discreet by design."
+      ],
+      "action": "palm"
+    },
+    {
+      "id": "p_sec_wallet3",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Fits in your palm."
+      ],
+      "action": "palm"
+    },
+    {
+      "id": "p_sec_ecoslim2",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Soft eco-leather."
+      ],
+      "action": "studio_closed"
+    },
+    {
+      "id": "p_sec_carry2",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Pocket-ready."
+      ],
+      "action": "street"
+    },
+    {
+      "id": "p_sec_carry3",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Goes where you go."
+      ],
+      "action": "street"
     }
   ],
   "caption_ctas": [

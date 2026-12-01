@@ -106,12 +106,17 @@ def pick_text(ctx: Ctx, role: str, used: set, shot: dict | None = None, ban_word
     pool = [t for t in ctx.texts if t.get("style") == "premium" and t.get("kind") == "second"
             and t.get("action") == key and t["id"] not in used and not check_item(t)
             and not any(w in " ".join(t["screens"]).lower() for w in ban_words)]   # без повтора текста 3D-плана
+    pool = [t for t in pool if t["id"] not in ctx.avoid_texts] or pool   # не как в последние дни / в ролике дня
     return ctx.rng.choice(pool) if pool else None
 
 
 # fix-01 §3 + визуальная проверка: хуки, которые проверка считает выгодой/проблемой (не настроением)
 STRONG_HOOKS = {"p_hook_19", "p_hook_20", "p_hook_02", "p_hook_04", "p_hook_07",
-                "p_hook_03", "p_hook_10", "p_hook_13", "p_hook_16", "p_hook_01", "p_hook_18"}
+                "p_hook_03", "p_hook_10", "p_hook_13", "p_hook_16", "p_hook_01", "p_hook_18",
+                # ежедневный запуск (владелец 01.12: «текст должен быть уникальным») — ещё 8 хуков-выгод из фактов
+                "p_hook_21", "p_hook_22", "p_hook_24", "p_hook_25", "p_hook_26", "p_hook_28", "p_hook_29", "p_hook_30"}
+BENEFIT_HOOKS = ("p_hook_19", "p_hook_02", "p_hook_04", "p_hook_21", "p_hook_22", "p_hook_24", "p_hook_25",
+                 "p_hook_26", "p_hook_28", "p_hook_29", "p_hook_30")
 
 
 def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str, ban_words: tuple = ()) -> dict:
@@ -134,7 +139,7 @@ def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str, ban_words: tup
     else:
         # проверка: «redesigned», «deserve better», «done right» — слоганы; нужна выгода или проблема
         pref = [t for t in pool if t.get("shot") != "inside" and len(t["screens"]) == 1
-                and t["id"] in ("p_hook_19", "p_hook_20", "p_hook_02", "p_hook_04")]
+                and t["id"] in BENEFIT_HOOKS]
     if {"text_readable", "text_not_cut"} & ctx.qc_fail:              # прошлая попытка: текст нечитаем → короче
         pref = [t for t in pref if len(t["screens"][0]) <= 24] or pref
     # разбор: хук в 3 строки заставляет сдвигать и увеличивать кадр — чехол упирается в края; берём ≤ 2 строк
@@ -153,7 +158,7 @@ def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str, ban_words: tup
              and t["id"] in STRONG_HOOKS and allowed(t) and not check_item(t)
              and (purpose == "promote" or t.get("purpose") != "promote")
              and t.get("shot") != "both" and len(t["screens"]) == 1 and len(t["screens"][0]) <= 34]
-    best = [t for t in again if t["id"] in ("p_hook_19", "p_hook_02", "p_hook_04") and t["id"] not in ctx.day_hooks]
+    best = [t for t in again if t["id"] in BENEFIT_HOOKS and t["id"] not in ctx.day_hooks]
     if best or fresh(again):
         return ctx.rng.choice(best or fresh(again))
     return ctx.rng.choice(pref or [t for t in pool if t.get("shot") != "inside"] or pool
@@ -782,6 +787,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         "textAnim": "reveal" if ctx.calm else "words"}, segments, sfx,
         hook["id"], total, C, first["shot"]["id"])
     plan.purpose, plan.bpm = purpose, round(60 / ib_beat, 1)
+    plan.text_ids = [x["id"] for x in pre_txt[1:] if x and x.get("id")]      # надписи кадров (для used.json)
     plan.uses3d = bool(three)
     plan.three = {"transition": trans_used or ("fly" if fly_used else None),
                   "segment": [l["scene"] for l in seg3d_layers] or None, "model": C,

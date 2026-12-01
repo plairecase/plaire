@@ -91,7 +91,9 @@
     "max_attempts": 6,
     "time_budget_min": 70,
     "daily_max_attempts": 3,
-    "daily_budget_min": 40
+    "daily_budget_min": 40,
+    "daily_vision": false,
+    "_note_daily_vision": "false — ежедневный запуск без проверки Claude (не тратит кредит); true — с проверкой (≈ до $0.25 за запуск)"
   },
   "edit": {
     "style": "calm",

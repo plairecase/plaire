@@ -692,7 +692,9 @@ def main(argv=None) -> int:
         cap = cfg["claude"].get("max_usd_per_run", 0.25)
         if vision_usage is not None and vision_usage.cost_usd >= cap and not vision_off["why"]:
             vision_off["why"] = f"лимит расходов на запуск ${cap:.2f}"        # кредит не уходит на повторы
-        if vision_off["why"] and (vision_client is not None or args.no_vision):
+        if daily_quiet:
+            pass                                             # без Claude по настройке qc.daily_vision = false
+        elif vision_off["why"] and (vision_client is not None or args.no_vision):
             errs.append(f"визуальная проверка не выполнена ({vision_off['why']}) — посмотрите ролик сами")
         elif vision_client is not None:
             try:
@@ -743,6 +745,11 @@ def main(argv=None) -> int:
     # визуальная проверка (Claude): нужен ключ; без него — только технические проверки
     vision_client = vision_usage = None
     vision_off = {"why": None}                          # кредит закончился → больше не спрашиваем Claude в этом запуске
+    daily_quiet = args.mode == "daily" and not cfg["qc"].get("daily_vision", False)
+    if daily_quiet:
+        # ежедневный запуск без Claude (владелец 01.12 утвердил модель; кредит не тратим): ролики без визуальной
+        # проверки не помечаются _CHECK — _CHECK только при настоящих ошибках (техника, план монтажа, похожесть)
+        args.no_vision = True
     if args.no_vision:
         vision_off["why"] = "тестовый запуск без Claude"
     if not args.local and not args.no_vision:
@@ -778,10 +785,13 @@ def main(argv=None) -> int:
     # --- ролики дня: каждый слот — до 3 попыток (раздел 13)
     c3 = cfg.get("3d", {})
     models = {c: m for c, m in models.items() if c in c3.get("enabled_colors", ["black", "cognac"])}
-    ctx_avoid_hooks = {h for d in recent for h in d.get("hooks", [])}
+    # хуки и надписи не повторяются 7 дней (владелец 01.12: «текст должен быть уникальным»); первые планы — 3 дня
+    week = [d for d in used_all.get("days", []) if d.get("date", "") >= f"{now - dt.timedelta(days=7):%Y-%m-%d}"]
+    ctx_avoid_hooks = {h for d in week for h in d.get("hooks", [])}
+    ctx_avoid_texts = {x for d in week for x in d.get("texts", [])}
     ctx_avoid_first = {f for d in recent for f in d.get("first_shots", [])}
     ctx = Ctx(shots, texts, rng, cfg["render"]["fps"], cfg["render"]["dissolve_frames"], models=models,
-              avoid_hooks=set(ctx_avoid_hooks), avoid_first=set(ctx_avoid_first),
+              avoid_hooks=set(ctx_avoid_hooks), avoid_first=set(ctx_avoid_first), avoid_texts=set(ctx_avoid_texts),
               tunes=c3.get("material", {}), force3d=[],
               calm=cfg.get("edit", {}).get("style") == "calm",
               auto_profile3d=cfg.get("edit", {}).get("style") != "calm",
@@ -921,6 +931,7 @@ def main(argv=None) -> int:
             ctx.avoid_first.add(best["plan"].first_shot)
             ctx.avoid_hooks.add(best["plan"].hook_id)        # хук ролика дня не повторяется в следующем
             ctx.day_hooks.add(best["plan"].hook_id)
+            ctx.avoid_texts |= set(getattr(best["plan"], "text_ids", []))
             ctx.avoid_color = best["plan"].color
     if not results:
         raise SystemExit("Не удалось собрать ни одного ролика: мало годных исходников для шаблонов «одного мира»")
@@ -957,6 +968,7 @@ def main(argv=None) -> int:
         if daily:                                         # тест в used.json не пишем (раздел 11)
             used_all.setdefault("days", []).append({
                 "date": f"{now:%Y-%m-%d}", "hooks": [r["plan"].hook_id for r in results],
+                "texts": [x for r in results for x in getattr(r["plan"], "text_ids", [])],
                 "first_shots": [r["plan"].first_shot for r in results],
                 "templates": [r["plan"].template for r in results],
                 "segments": [f"{sg.file_id}#{sg.src_start:.2f}-{sg.src_start + sg.src_dur:.2f}"
