@@ -43,14 +43,14 @@ def pick(lib: dict, cues: list[dict], rng: random.Random) -> list[dict]:
     for c in sorted(cues, key=lambda c: c["t"]):
         if not c.get("force"):
             # обычные SFX — не чаще 1 на 1.5 с и не внутри звука 3D-перехода (там свой многослойный звук)
-            if c["t"] > 0.3 and c["t"] - last < 1.5:
+            if c["t"] > 0.3 and c["t"] - last < 0.8:      # владелец 01.12: звук почти на каждой склейке
                 continue
-            if any(abs(c["t"] - f["t"]) < 1.0 for f in forced):
+            if any(abs(c["t"] - f["t"]) < 0.5 for f in forced):
                 continue
         # нет звука магнита — тихий щелчок, а не случайный «вжух» (разбор 01.12)
         names = lib.get(c["kind"]) or (lib.get("click") if c["kind"] == "magnet" else
                                         lib.get("whoosh") if c["kind"] == "rise" else None)
-        if names and (c["kind"] == "click" or c.get("force")):
+        if names:
             # щелчок и звуки перехода — одиночные и короткие: без «нарастаний» и серий (charge…, x2, x3)
             names = [n for n in names if not any(w in n.lower() for w in ("charge", "riser", "build"))
                      and not re.search(r"x\s?\d", n.lower())] or names

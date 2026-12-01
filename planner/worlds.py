@@ -577,6 +577,10 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             if tr["type"] == "zoom":
                 clips[-1]["transitionOut"] = tr
                 sfx.append({"t": round(max(0.0, t - ov - 0.05), 2), "kind": "whoosh", "gain_db": -4})
+        if ctx.calm and i > 0:
+            # звук почти на каждой склейке (владелец 01.12): тихий мягкий «вжух» чуть до склейки
+            sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -11,
+                        "prefer": ("soft", "swish", "air", "slide")})
         if role == "close" and v(s)["action"] in ("close", "open"):
             sfx.append({"t": round(t + ib, 2), "kind": "magnet", "gain_db": -6})
         clips.append(clip)
@@ -617,6 +621,9 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             if preroll:                                     # живой разбег: тот же масштаб, что у кадра 0, без стоп-кадра
                 clips[-1].update({"freeze": False, "pushIn": [1.0, 1.0], "preroll": True,
                                   "holdStart": max(0, clips[-1]["durationInFrames"] - round(pa * fps))})
+        if ctx.calm:                                         # склейка в луп — тоже со звуком
+            sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -11,
+                        "prefer": ("soft", "swish", "air", "slide")})
         clip_roles.append("loop")
         after3d.append(bool(chosen[-1][0].get("three")))
         # луп = первый план задом наперёд → на нём тот же хук; последний кадр с текстом = кадр 0 (бесшовно)
