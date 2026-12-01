@@ -847,7 +847,7 @@ def main(argv=None) -> int:
             "purpose": p.purpose, "hook_id": p.hook_id, "duration_s": p.duration_s, "color": p.color,
             "world": getattr(p, "world", None), "beat_grid_bpm": p.bpm, "missing": getattr(p, "missing", []),
             "3d": {k: v for k, v in (getattr(p, "three", None) or {}).items() if k in ("transition", "segment", "model", "endcard")},
-            "files": {"music": f"{remote}/video_music.mp4", "cover": f"{remote}/cover.jpg",
+            "files": {"music": f"{remote}/video_music.mp4", "cover": f"{remote}/cover.png" if r.get("cover_tpl") else f"{remote}/cover.jpg",
                       "caption_tiktok": f"{remote}/caption_tiktok.txt", "caption_instagram": f"{remote}/caption_instagram.txt"},
             "recommended_version": "music",
             "music": {"title": mu["title"], "bpm": mu["bpm"], "start_s": mu["start_s"]} if mu else None,
@@ -936,6 +936,40 @@ def main(argv=None) -> int:
     if not results:
         raise SystemExit("Не удалось собрать ни одного ролика: мало годных исходников для шаблонов «одного мира»")
 
+    # --- обложки TikTok (инструкция владельца «covers v2», 01.12): отдельный PNG по шаблону, видео не меняется
+    from planner import cover as covmod
+    brand_cfg = json.loads((ROOT / "brand.json").read_text())
+    last_day = (used_all.get("days") or [{}])[-1] if daily else {}
+    prev_tpl = (last_day.get("covers") or [None])[-1]
+    recent_keys = {k for d in week for k in d.get("cover_keys", [])}
+    for r in results:
+        try:
+            p = r["plan"]
+            tpl = covmod.pick_template(p.template, p.purpose, prev_tpl)
+            hook = p.props["screens"][0]["text"] if p.props.get("screens") else ""
+            txt = covmod.content(tpl, hook, rng, recent_keys)
+            rel = f"covers/{r['folder']}.png"
+            aspect = covmod.cutout(covmod.candidate_clips(p, REMOTION / "public"), p.color, REMOTION / "public" / rel)
+            if aspect is None:
+                print(f"  обложка {r['folder']}: нет кадра с целым чехлом — остаётся кадр 0", flush=True)
+                continue
+            pf = covmod.dump(WORK / f"cover_{r['folder']}.json", covmod.props(tpl, txt, rel, aspect, brand_cfg))
+            png = out_root / r["folder"] / "cover.png"
+            cmd = ["npx", "remotion", "still", "src/index.ts", "cover", str(png), f"--props={pf}", "--log=error"]
+            if os.environ.get("REMOTION_BROWSER"):
+                cmd.append(f"--browser-executable={os.environ['REMOTION_BROWSER']}")
+            res = subprocess.run(cmd, cwd=REMOTION, capture_output=True, text=True, timeout=300)
+            if res.returncode != 0 or not png.exists():
+                print(f"  обложка {r['folder']}: {(res.stderr or res.stdout)[-300:]}", flush=True)
+                continue
+            shutil.copy2(png, WORK / f"covertpl_{r['folder']}.png")
+            r["cover_tpl"], r["cover_key"] = tpl, txt["_key"]
+            prev_tpl = tpl
+            recent_keys.add(txt["_key"])
+            print(f"  обложка {r['folder']}: {tpl} — {txt['_key']}", flush=True)
+        except Exception as e:                            # noqa: BLE001 — без обложки ролик всё равно уходит
+            print(f"  обложка {r['folder']}: {e}", flush=True)
+
     # --- на Диск (Done/<дата> или Done/TEST_…)
     if not args.local:
         t = time.time()
@@ -950,7 +984,9 @@ def main(argv=None) -> int:
             up.mkdir(parents=True)
             shutil.copy2(src_dir / "video.mp4", up / "video_music.mp4")
             if (src_dir / "cover.jpg").exists():
-                shutil.copy2(src_dir / "cover.jpg", up / "cover.jpg")
+                shutil.copy2(src_dir / "cover.jpg", up / "cover.jpg")      # кадр 0 (запасная обложка)
+            if (src_dir / "cover.png").exists():
+                shutil.copy2(src_dir / "cover.png", up / "cover.png")      # обложка по шаблону (основная)
             caps = captions(r)
             r["captions"] = caps
             (up / "caption_tiktok.txt").write_text(caps["tiktok"] + "\n", encoding="utf-8")
@@ -969,6 +1005,8 @@ def main(argv=None) -> int:
             used_all.setdefault("days", []).append({
                 "date": f"{now:%Y-%m-%d}", "hooks": [r["plan"].hook_id for r in results],
                 "texts": [x for r in results for x in getattr(r["plan"], "text_ids", [])],
+                "covers": [r.get("cover_tpl") for r in results if r.get("cover_tpl")],
+                "cover_keys": [r.get("cover_key") for r in results if r.get("cover_key")],
                 "first_shots": [r["plan"].first_shot for r in results],
                 "templates": [r["plan"].template for r in results],
                 "segments": [f"{sg.file_id}#{sg.src_start:.2f}-{sg.src_start + sg.src_dur:.2f}"

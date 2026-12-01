@@ -132,6 +132,7 @@ jobs:
           cp work/contact_*.jpg rep/videos/ 2>/dev/null || true
           cp work/3d_*.jpg rep/videos/ 2>/dev/null || true
           cp work/sb_*.jpg rep/videos/ 2>/dev/null || true
+          cp work/covertpl_*.png rep/videos/ 2>/dev/null || true
           cp work/hdr_compare.jpg rep/videos/ 2>/dev/null || true
           for c in work/out/*/*/cover.jpg; do [ -f "$c" ] && cp "$c" "rep/videos/cover_$(basename "$(dirname "$c")").jpg"; done
           mkdir -p rep/videos/plans && cp work/plans/*.json rep/videos/plans/ 2>/dev/null || true
