@@ -39,13 +39,20 @@ def pick(lib: dict, cues: list[dict], rng: random.Random) -> list[dict]:
     """SFX на действия и склейки, но не чаще 1 на 1.5 с (fix-01 §8); акцент на кадре 0 остаётся."""
     out = []
     last = -10.0
+    forced = [c for c in cues if c.get("force")]
     for c in sorted(cues, key=lambda c: c["t"]):
-        if c["t"] > 0.3 and c["t"] - last < 1.5:
-            continue
-        names = lib.get(c["kind"]) or (lib.get("whoosh") if c["kind"] == "magnet" else None)
+        if not c.get("force"):
+            # обычные SFX — не чаще 1 на 1.5 с и не внутри звука 3D-перехода (там свой многослойный звук)
+            if c["t"] > 0.3 and c["t"] - last < 1.5:
+                continue
+            if any(abs(c["t"] - f["t"]) < 1.0 for f in forced):
+                continue
+        names = lib.get(c["kind"]) or (lib.get("whoosh") if c["kind"] in ("magnet", "rise") else None)
         if names:
-            out.append({**c, "file": rng.choice(sorted(names))})
-            last = c["t"]
+            pref = [n for n in names if c.get("prefer") and any(w in n.lower() for w in c["prefer"])]
+            out.append({**c, "file": rng.choice(sorted(pref or names))})
+            if not c.get("force"):
+                last = c["t"]
     return out
 
 

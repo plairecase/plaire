@@ -690,7 +690,16 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
                 fly = round(pre / FLY_CUT)
             three.append({"type": "fly", "model": model, "tune": ctx.tunes.get(C), "from": max(0, cut - pre),
                           "durationInFrames": fly})
-            sfx.append({"t": round(max(0.0, (cut - 5) / fps), 2), "kind": "whoosh", "gain_db": -3})
+            # звук перехода (владелец 01.12): мягкий «вжух» на влёте, сильный — на наезде к камере, щелчок на склейке;
+            # остальные эффекты вокруг перехода убираем, чтобы не было каши
+            f0, f1 = (cut - pre) / fps, (cut - pre + fly) / fps
+            sfx[:] = [x for x in sfx if not (f0 - 0.3 <= x["t"] <= f1 + 0.2)]
+            sfx += [{"t": round(max(0.0, f0 + 0.05), 2), "kind": "whoosh", "gain_db": -9, "force": True,
+                     "prefer": ("soft", "air")},
+                    {"t": round(max(0.0, (cut - 6) / fps), 2), "kind": "whoosh", "gain_db": -2, "force": True,
+                     "prefer": ("swoosh", "swhoosh", "swish")},
+                    {"t": round(cut / fps + 0.03, 2), "kind": "click", "gain_db": -9, "force": True,
+                     "prefer": ("tap", "click")}]
             fly_used = True
         if end and not ctx.trans3d_only:
             # финал promote: 3D-чехол медленно поворачивается на бумаге под вордмарком и ценой

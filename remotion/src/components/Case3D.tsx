@@ -180,7 +180,7 @@ const FLY_K = [0, 0.22, 0.72, 0.8, 1];       // влёт 0.5 с · проплы�
 const flyBlur = (p: number) => interpolate(p, [0, 0.18, 0.22, 0.72, 0.76, 0.8, 0.88, 1], [6, 2, 0, 0, 4, 10, 6, 2],
   {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
 /** Фон под пролётом мягко уходит в расфокус (глубина резкости), после склейки — обратно в резкость. */
-const flyBackdrop = (p: number) => interpolate(p, [0, 0.22, 0.8, 1], [0, 9, 9, 0],
+export const flyBackdrop = (p: number) => interpolate(p, [0, 0.22, 0.8, 1], [0, 9, 9, 0],
   {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
 
 // ---------------------------------------------------------------- 3D-переходы (этап 3)
@@ -379,6 +379,17 @@ const Callout: React.FC<{frame: number; total: number; color: string; size: numb
   );
 };
 
+/** Расфокус живого плана под пролётом — отдельным слоем ПОД текстом: видео размыто, текст остаётся резким
+ *  (владелец 01.12: текст может быть сзади чехла, но должен читаться). */
+export const FlyBackdrop: React.FC<{total: number}> = ({total}) => {
+  const frame = useCurrentFrame();
+  const b = flyBackdrop(frame / Math.max(1, total));
+  return (
+    <div style={{position: 'absolute', inset: 0, backdropFilter: `blur(${b.toFixed(1)}px)`,
+      WebkitBackdropFilter: `blur(${b.toFixed(1)}px)`, background: `rgba(0,0,0,${(0.012 * b).toFixed(3)})`}} />
+  );
+};
+
 export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?: View; tune?: MaterialTune;
   src2?: string; tune2?: MaterialTune; bg?: string; bgImage?: string; light?: Light3D; grain?: number; fade?: number;
   ink?: string; size?: number; bgImage2?: string; poseA?: Pose2D; poseB?: Pose2D; labels?: string[]}> = (
@@ -421,12 +432,6 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
       ) : null}
       {segment && !clear ? <div style={{position: 'absolute', inset: 0,
         background: 'radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.16) 100%)'}} /> : null}
-      {scene === 'fly' ? (
-        // живой план под пролётом уходит в расфокус и чуть темнеет — чехол читается как предмет перед камерой
-        <div style={{position: 'absolute', inset: 0, backdropFilter: `blur(${flyBackdrop(frame / Math.max(1, total)).toFixed(1)}px)`,
-          WebkitBackdropFilter: `blur(${flyBackdrop(frame / Math.max(1, total)).toFixed(1)}px)`,
-          background: `rgba(0,0,0,${(0.012 * flyBackdrop(frame / Math.max(1, total))).toFixed(3)})`}} />
-      ) : null}
       <div style={{position: 'absolute', inset: 0, filter: segment ? 'blur(0.5px)'
         : scene === 'fly' ? `blur(${flyBlur(frame / Math.max(1, total)).toFixed(1)}px)` : undefined}}>
         <ThreeCanvas width={width} height={height} shadows camera={{fov: 30, position: [0, 0, 4]}}

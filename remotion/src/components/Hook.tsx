@@ -20,7 +20,10 @@ export const eyebrowStyle = (c: TextColor): React.CSSProperties => ({
 });
 
 /** Премиум-хук: eyebrow + display Light 96, x 120, y ≈ 300. */
-const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'fade' | 'reveal'}> = ({s, color, anim}) => {
+type Fly = {from: number; dur: number};
+
+const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'fade' | 'reveal'; flies?: Fly[]}> = (
+  {s, color, anim, flies}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   // луп: текст держится до последнего кадра (последний кадр = кадр 0 с хуком)
@@ -31,6 +34,11 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'f
   const STAGGER_MS = 90, OUT_MS = 300, OUT_STAGGER_MS = 45;
   // «больше motion» (владелец 01.12): фраза, пока стоит, медленно «дышит» — поднимается на 14 px и растёт
   // до 103 %; у лупа (последний кадр = кадр 0) — без дыхания, чтобы шов был незаметен
+  // глубина (владелец 01.12): пока 3D-чехол плывёт, текст становится крупнее и опускается — чехол проходит
+  // перед ним (текст сзади, но читается: перекрыта только нижняя часть); после склейки — обратно
+  const gf = s.from + frame;
+  const depth = Math.max(0, ...(flies ?? []).map((f) => interpolate((gf - f.from) / Math.max(1, f.dur),
+    [0, 0.22, 0.8, 1], [0, 1, 1, 0], {easing: Easing.inOut(Easing.cubic), extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})));
   const breathe = reveal && !s.holdEnd
     ? interpolate(frame, [0, s.durationInFrames], [0, 1], {easing: Easing.inOut(Easing.sin),
       extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}) : 0;
@@ -51,7 +59,9 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'f
         background: 'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.38) 35%, rgba(0,0,0,0.3) 65%, rgba(0,0,0,0) 100%)'}} />
     ) : null}
     <div style={{position: 'absolute', left: TEXT_LEFT, top, width: TEXT_RIGHT - TEXT_LEFT, opacity: out,
-      transform: `translateY(${-14 * breathe}px) scale(${settle * (1 + 0.03 * breathe)})`, transformOrigin: 'left top'}}>
+      // рост от точки 30 % ширины: строка до 840 px остаётся в кадре и при 115 % (края 82…1048 px)
+      transform: `translateY(${-22 * breathe + 150 * depth}px) scale(${settle * (1 + 0.04 * breathe) * (1 + 0.15 * depth)})`,
+      transformOrigin: '30% top'}}>
       {s.eyebrow ? (
         <div
           style={{
@@ -87,13 +97,16 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'f
           const outStart = s.durationInFrames - msToFrames(OUT_MS + OUT_STAGGER_MS * (words.length - 1 - i), fps);
           const q = s.holdEnd ? 0 : interpolate(frame, [outStart, outStart + msToFrames(OUT_MS, fps)], [0, 1],
             {easing: Easing.in(Easing.cubic), extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
-          const y = (1 - p) * 110 - q * 115;
+          const bob = s.holdEnd ? 0 : 2.2 * Math.sin((frame + i * 9) / 11) * Math.min(1, p);   // слова «живые»
+          const y = (1 - p) * 110 - q * 115 + bob;
           const rot = (1 - p) * 8 - q * 4;
+          const zoom = 1 + (1 - p) * 0.25 + q * 0.1;
           const blur = Math.max(0, (1 - p) * 8) + q * 6;
           return (
-            <span key={i} style={{display: 'inline-block', overflow: 'hidden', verticalAlign: 'top',
+            // маска только сверху/снизу (линия, из-под которой выезжает слово); по бокам не режем — слово с зумом целиком
+            <span key={i} style={{display: 'inline-block', clipPath: 'inset(0 -40% 0 -40%)', verticalAlign: 'top',
               paddingBottom: '0.14em', marginBottom: '-0.14em', paddingRight: '0.06em', marginRight: '0.18em'}}>
-              <span style={{display: 'inline-block', transform: `translateY(${y}%) rotate(${rot}deg)`,
+              <span style={{display: 'inline-block', transform: `translateY(${y}%) rotate(${rot}deg) scale(${zoom})`,
                 transformOrigin: 'left bottom', filter: blur > 0.2 ? `blur(${blur.toFixed(1)}px)` : undefined,
                 opacity: Math.min(1, 0.2 + p * 0.8) * (1 - q)}}>{w}</span>
             </span>
@@ -140,11 +153,12 @@ const Callout: React.FC<{x: number; y: number; color: TextColor; until?: number}
   );
 };
 
-export const Hook: React.FC<{screens: TextScreen[]; color: TextColor; anim?: 'words' | 'fade' | 'reveal'}> = ({screens, color, anim}) => (
+export const Hook: React.FC<{screens: TextScreen[]; color: TextColor; anim?: 'words' | 'fade' | 'reveal'; flies?: Fly[]}> = (
+  {screens, color, anim, flies}) => (
   <>
     {screens.map((s, i) => (
       <Sequence key={i} from={s.from} durationInFrames={s.durationInFrames} layout="none">
-        <HookScreen s={s} color={s.color ?? color} anim={anim} />
+        <HookScreen s={s} color={s.color ?? color} anim={anim} flies={flies} />
         {s.callout ? <Callout x={s.callout.x} y={s.callout.y} color={s.color ?? color} until={s.callout.until} /> : null}
       </Sequence>
     ))}

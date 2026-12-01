@@ -1,6 +1,6 @@
 import React from 'react';
 import {AbsoluteFill, Sequence} from 'remotion';
-import {Case3D} from '../components/Case3D';
+import {Case3D, FlyBackdrop} from '../components/Case3D';
 import {ClipLayer} from '../components/ClipLayer';
 import {EndFrame} from '../components/EndFrame';
 import {Hook} from '../components/Hook';
@@ -11,6 +11,11 @@ import type {VideoProps} from '../types';
 export const Video: React.FC<VideoProps> = (p) => (
   <AbsoluteFill style={{backgroundColor: '#000'}}>
     <ClipLayer clips={p.clips} />
+    {(p.threeD ?? []).map((l, i) => l.type !== 'fly' ? null : (
+      <Sequence key={`flyb${i}`} from={l.from} durationInFrames={l.durationInFrames} layout="none">
+        <FlyBackdrop total={l.durationInFrames} />
+      </Sequence>
+    ))}
     {(p.threeD ?? []).map((l, i) => l.type === 'fly' ? null : (
       <Sequence key={`3d${i}`} from={l.from} durationInFrames={l.durationInFrames} layout="none">
         <Case3D src={l.model} scene={l.type} total={l.durationInFrames} src2={l.model2} tune={l.tune}
@@ -19,7 +24,8 @@ export const Video: React.FC<VideoProps> = (p) => (
           labels={l.labels} />
       </Sequence>
     ))}
-    {p.style === 'premium' ? <Hook screens={p.screens} color={p.textColor} anim={p.textAnim} /> : <NativeText screens={p.screens} />}
+    {p.style === 'premium' ? <Hook screens={p.screens} color={p.textColor} anim={p.textAnim}
+      flies={(p.threeD ?? []).filter((l) => l.type === 'fly').map((l) => ({from: l.from, dur: l.durationInFrames}))} /> : <NativeText screens={p.screens} />}
     {(p.threeD ?? []).map((l, i) => l.type !== 'fly' ? null : (
       <Sequence key={`fly${i}`} from={l.from} durationInFrames={l.durationInFrames} layout="none">
         <Case3D src={l.model} scene={l.type} total={l.durationInFrames} tune={l.tune} />
