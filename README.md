@@ -37,7 +37,7 @@
 
 ## Правила
 
-- Система **ничего не публикует**. Она только кладёт файлы в `Done`.
+- Монтаж **ничего не публикует**. Он только кладёт файлы в `Done`. Публикацией занимается отдельный workflow «Публикация» (ниже).
 - На Диске она пишет только в `Done` и `_autoedit_state`. Исходники, `3D`, `SFX` и `Music` не трогает.
 - Секреты не попадают ни в код, ни в логи.
 
@@ -46,3 +46,20 @@
 - Все факты, цвета, шрифт и запреты — только в `brand.json`. Поменять факт = поправить один файл.
 - Банк хуков и CTA — `texts.json`. Добавили фразу → проверьте: `python3 -m qc.text_check`.
 - Проверить одну фразу: `python3 -m qc.text_check "Holds 2. Feels like nothing."`
+
+## Публикация (отдельно от монтажа)
+
+Во вкладке Claude «Plaire — публикации» кнопка «Опубликовать» кладёт задание в `Plaire/_publish/queue`.
+Workflow **«Публикация»** (`.github/workflows/publish.yml`, код `scripts/publish.py`) в 12:00 и 19:00 по Таллину
+берёт по одному ролику: Instagram Reels публикуется сразу, TikTok приходит черновиком во «Входящие» приложения.
+Результат — `Plaire/_publish/done/<id>.json`, вкладка показывает его сама.
+
+| где | имя | что |
+|---|---|---|
+| Secrets | `IG_ACCESS_TOKEN` | токен Instagram (Meta → приложение Plaire Autopost → Instagram API → Generate token) |
+| Secrets | `TIKTOK_CLIENT_SECRET` | Client secret приложения TikTok |
+| Variables | `TIKTOK_CLIENT_KEY` | Client key приложения TikTok (не секрет, нужен в ссылке входа) |
+
+Вход TikTok: Actions → Публикация → Run workflow → `tiktok_url` → открыть ссылку из лога → разрешить →
+скопировать адрес `plaire.eu/?code=…` → Run workflow → `tiktok_auth`, в поле code вставить адрес (код живёт несколько минут).
+Проверка без публикации: действие `check`. Опубликовать очередь сразу: `run_all`.
