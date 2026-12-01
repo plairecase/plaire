@@ -50,8 +50,10 @@
 ## Публикация (отдельно от монтажа)
 
 Во вкладке Claude «Plaire — публикации» кнопка «Опубликовать» кладёт задание в `Plaire/_publish/queue`.
-Workflow **«Публикация»** (`.github/workflows/publish.yml`, код `scripts/publish.py`) в 12:00 и 19:00 по Таллину
-берёт по одному ролику: Instagram Reels публикуется сразу, TikTok приходит черновиком во «Входящие» приложения.
+Сторож Google Apps Script (`scripts/publish_watcher.gs`, аккаунт plairecase) раз в минуту видит задание и запускает
+workflow **«Публикация»** (`.github/workflows/publish.yml`, код `scripts/publish.py`): Instagram Reels публикуется сразу,
+TikTok приходит черновиком во «Входящие» приложения. Ролик уходит через 1–3 минуты после нажатия.
+Запасной проход по очереди по расписанию ≈ 11:40 и 17:40 по Таллину.
 Результат — `Plaire/_publish/done/<id>.json`, вкладка показывает его сама.
 
 | где | имя | что |
