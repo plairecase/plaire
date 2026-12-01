@@ -141,8 +141,18 @@ def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str, ban_words: tup
         nob = lambda t: not any(w in " ".join(t["screens"]).lower() for w in ban_words)
         pref = [t for t in pref if nob(t)] or pref
         pool = [t for t in pool if nob(t)] or pool
-    fresh = lambda xs: [t for t in xs if t["id"] not in ctx.day_hooks] or xs     # ролики дня — с разными хуками
-    pref, pool = fresh(pref), fresh(pool)
+    # ролики одного дня — всегда с разными хуками: хук прошлых дней лучше, чем повтор хука сегодняшнего ролика
+    fresh = lambda xs: [t for t in xs if t["id"] not in ctx.day_hooks]
+    for c in (pref, [t for t in pool if t.get("shot") != "inside"], pool):
+        if fresh(c):
+            return ctx.rng.choice(fresh(c))
+    again = [t for t in ctx.texts if t.get("style") == "premium" and t.get("kind") == "hook"
+             and t["id"] in STRONG_HOOKS and allowed(t) and not check_item(t)
+             and (purpose == "promote" or t.get("purpose") != "promote")
+             and t.get("shot") != "both" and len(t["screens"]) == 1 and len(t["screens"][0]) <= 34]
+    best = [t for t in again if t["id"] in ("p_hook_19", "p_hook_02", "p_hook_04") and t["id"] not in ctx.day_hooks]
+    if best or fresh(again):
+        return ctx.rng.choice(best or fresh(again))
     return ctx.rng.choice(pref or [t for t in pool if t.get("shot") != "inside"] or pool
                           or [t for t in ctx.texts if t["id"] in ("p_hook_19", "p_hook_02")])
 

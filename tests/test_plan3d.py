@@ -315,3 +315,8 @@ def test_day_hooks_never_repeat():
     for _ in range(5):
         p = worlds.build(c, "p_gloves_pov", "organic")
         assert p.hook_id != first.hook_id
+    # прошлые дни заняли все, кроме сегодняшнего: всё равно другой хук (а не повтор сегодняшнего)
+    c.avoid_hooks = {t["id"] for t in c.texts if t["id"] != first.hook_id}
+    for _ in range(5):
+        p = worlds.build(c, "p_gloves_pov", "organic")
+        assert p.hook_id != first.hook_id
