@@ -65,6 +65,9 @@ def v(s: dict) -> dict:
     return s["shot"]["vision"]
 
 
+FLY_S, FLY_CUT = 2.2, 0.8     # пролёт 3D: длина, с; доля длины, на которой чехол закрывает кадр (склейка)
+
+
 # ------------------------------------------------------------------ роли планов
 def is_inside(s):
     return v(s).get("shows_inside") and v(s)["action"] in ("open", "insert", "rotate", "static", "reveal") \
@@ -665,17 +668,22 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         idx = street if street is not None else (2 if 2 in cands else (cands[0] if cands else None))
         # 3D не больше max_share длины (раздел 1); пролёт ≈ 0.4 с
         calm = bool({"looks_like_ad", "shots_feel_continuous"} & ctx.qc_fail)   # прошлая попытка: «реклама»/рваный
-        if idx is not None and not calm and (seg_s + 1.4) <= ctx.max3d_share * total + 1e-6:
+        if idx is not None and not calm and (seg_s + FLY_S) <= ctx.max3d_share * total + 1e-6:
             # пролёт на сильной склейке в середине (для студия→улица — ровно на смене мира)
             cut = clips[idx]["from"] + (clips[idx].get("transitionIn", {}).get("frames", 0)
                                         if clips[idx].get("transitionIn", {}).get("type") == "zoom" else 0)
             if clips[idx].get("transitionIn", {}).get("type") == "zoom":
                 clips[idx]["transitionIn"] = {"type": "punch", "frames": 4}       # 3D заменяет зум-переход
                 clips[idx - 1].pop("transitionOut", None)
-            # пролёт медленный (владелец 01.12: «зритель должен понять, что это чехол»): 1.4 с, кадр закрыт
-            # на 72 % длины — ровно на склейке; «вжух» — на наезде к камере
-            fly = round(1.4 * fps)
-            pre = round(0.72 * fly)
+            # пролёт медленный (владелец 01.12, дважды: «замедлить»): 2.2 с, чехол ≈ 1.1 с плывёт в кадре,
+            # кадр закрыт на 80 % длины — ровно на склейке; «вжух» — на наезде к камере.
+            # Влёт начинается не раньше чем через 0.5 с после начала плана A
+            fly = round(FLY_S * fps)
+            pre = round(FLY_CUT * fly)
+            room = cut - clips[idx - 1]["from"] - round(0.5 * fps)
+            if pre > room:
+                pre = max(round(1.0 * fps), room)
+                fly = round(pre / FLY_CUT)
             three.append({"type": "fly", "model": model, "tune": ctx.tunes.get(C), "from": max(0, cut - pre),
                           "durationInFrames": fly})
             sfx.append({"t": round(max(0.0, (cut - 5) / fps), 2), "kind": "whoosh", "gain_db": -3})

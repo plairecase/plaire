@@ -160,8 +160,9 @@ const Model: React.FC<{obj: THREE.Object3D; scene: Scene3D; total: number; frame
     // кадр 9:16 узкий: при проплыве чехол ≈ 60–65 % ширины кадра (камера z = 4, fov 30 → глубина ≈ −0.9…−0.5)
     x = interpolate(p, K, [1.55, 0.04, -0.01, 0.0, -1.1], opt);
     y = interpolate(p, K, [-2.1, -0.06, -0.02, 0.0, 1.2], opt);
-    z = interpolate(p, K, [-1.4, -0.9, -0.5, 3.25, 1.4], opt);
-    rotY = interpolate(p, K, [-1.1, -0.42, -0.25, 0.1, 0.9], opt);
+    z = interpolate(p, K, [-1.4, -0.95, -0.6, 3.25, 1.4], opt);
+    // на проплыве чехол медленно поворачивается — блик скользит по коже, видна фактура и тиснение
+    rotY = interpolate(p, K, [-1.1, -0.5, -0.15, 0.1, 0.9], opt);
     rotX = interpolate(p, K, [0.45, 0.12, 0.08, 0.05, -0.4], opt);
     rotZ = interpolate(p, K, [0.35, 0.04, 0.0, 0.05, -0.3], opt);
     scale = 1.0;
@@ -175,11 +176,11 @@ const Model: React.FC<{obj: THREE.Object3D; scene: Scene3D; total: number; frame
 };
 
 /** Пролёт: ключевые моменты (доли длины): влёт, спокойный проплыв, наезд на камеру (склейка), уход. */
-const FLY_K = [0, 0.3, 0.62, 0.72, 1];
-const flyBlur = (p: number) => interpolate(p, [0, 0.25, 0.3, 0.62, 0.68, 0.72, 0.82, 1], [6, 2, 0, 0, 4, 10, 6, 2],
+const FLY_K = [0, 0.22, 0.72, 0.8, 1];       // влёт 0.5 с · проплыв ≈ 1.1 с · наезд · уход
+const flyBlur = (p: number) => interpolate(p, [0, 0.18, 0.22, 0.72, 0.76, 0.8, 0.88, 1], [6, 2, 0, 0, 4, 10, 6, 2],
   {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
 /** Фон под пролётом мягко уходит в расфокус (глубина резкости), после склейки — обратно в резкость. */
-const flyBackdrop = (p: number) => interpolate(p, [0, 0.3, 0.72, 1], [0, 9, 9, 0],
+const flyBackdrop = (p: number) => interpolate(p, [0, 0.22, 0.8, 1], [0, 9, 9, 0],
   {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
 
 // ---------------------------------------------------------------- 3D-переходы (этап 3)
@@ -429,11 +430,28 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
       <div style={{position: 'absolute', inset: 0, filter: segment ? 'blur(0.5px)'
         : scene === 'fly' ? `blur(${flyBlur(frame / Math.max(1, total)).toFixed(1)}px)` : undefined}}>
         <ThreeCanvas width={width} height={height} shadows camera={{fov: 30, position: [0, 0, 4]}}
-          gl={{alpha: true, antialias: true, preserveDrawingBuffer: true}}>
-          <ambientLight intensity={0.55} />
-          <directionalLight position={[2.8 * L.x, 3 * Math.max(0.4, L.y), 3]} intensity={2.2} color={key} castShadow
-            shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
-          <directionalLight position={[-2.6 * L.x, 1, 2]} intensity={0.6} />
+          gl={{alpha: true, antialias: true, preserveDrawingBuffer: true,
+            ...(scene === 'fly' ? {toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.15} : {})}}>
+          {scene === 'fly' ? (
+            // студийный свет для пролёта (владелец 01.12: «добавь освещение»): мягкий верх, ключевой сверху
+            // слева, контровые сзади — светятся края и прострочка, и блик, который бежит по коже на проплыве
+            <>
+              <ambientLight intensity={0.22} />
+              <hemisphereLight args={['#ffffff', '#3a3a3a', 0.7]} />
+              <directionalLight position={[-2, 3, 3]} intensity={2.6} color={key} />
+              <directionalLight position={[-3, 1.5, -3]} intensity={3.6} color="#e8eeff" />
+              <directionalLight position={[3, 0.8, -3]} intensity={3.0} />
+              <pointLight position={[interpolate(frame / Math.max(1, total), [0.22, 0.72], [-1.6, 1.6],
+                {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}), 0.6, 0.5]} intensity={5} distance={6} decay={1.5} />
+            </>
+          ) : (
+            <>
+              <ambientLight intensity={0.55} />
+              <directionalLight position={[2.8 * L.x, 3 * Math.max(0.4, L.y), 3]} intensity={2.2} color={key} castShadow
+                shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
+              <directionalLight position={[-2.6 * L.x, 1, 2]} intensity={0.6} />
+            </>
+          )}
           {trans && !clear ? (
             // мягкая тень на плоскости фона за чехлом (руки в кадре держат чехол в воздухе — пола нет)
             <mesh position={[0, 0, -0.45]} receiveShadow>
@@ -452,7 +470,7 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
               tune={tune} fade={fade} />
           ) : null}
           {obj && !trans ? <Model obj={obj} scene={scene} total={total} frame={frame} view={view}
-            tune={scene === 'fly' ? {...(tune ?? {}), normalScale: 0.3} : tune} slot={0} size={size} /> : null}
+            tune={scene === 'fly' ? {...(tune ?? {}), normalScale: 0.3, roughness: 0.42} : tune} slot={0} size={size} /> : null}
           {/* пролёт: «шлейф» из 3 подкадров — смаз движения, как у быстрого переноса продукта в рекламе */}
           {scene === 'fly' && flyGhosts ? flyGhosts.map((g, k) => (
             <Model key={`fg${k}`} obj={g} scene={scene} total={total} frame={frame - 0.35 * (k + 1)} tune={undefined} />

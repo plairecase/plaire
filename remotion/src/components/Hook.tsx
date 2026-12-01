@@ -1,5 +1,5 @@
 import React from 'react';
-import {Sequence, useCurrentFrame, useVideoConfig} from 'remotion';
+import {Easing, interpolate, Sequence, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import {effects, FONT, motion, palette, TEXT_LEFT, TEXT_RIGHT, type} from '../brand';
 import type {TextColor, TextScreen} from '../types';
 import {appear, disappear, msToFrames} from './anim';
@@ -28,8 +28,12 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'f
   // анимация текста (просьба владельца 01.12): слова выезжают снизу из-под невидимой линии по очереди,
   // уходят вверх за ту же линию; хук на кадре 0 стоит целиком (обложка и бесшовный луп)
   const reveal = anim === 'reveal';
-  const IN_MS = 520, STAGGER_MS = 75, OUT_MS = 260;
-  const outP = reveal && !s.holdEnd ? disappear(frame, s.durationInFrames, OUT_MS, fps) : 1;
+  const STAGGER_MS = 90, OUT_MS = 300, OUT_STAGGER_MS = 45;
+  // «больше motion» (владелец 01.12): фраза, пока стоит, медленно «дышит» — поднимается на 14 px и растёт
+  // до 103 %; у лупа (последний кадр = кадр 0) — без дыхания, чтобы шов был незаметен
+  const breathe = reveal && !s.holdEnd
+    ? interpolate(frame, [0, s.durationInFrames], [0, 1], {easing: Easing.inOut(Easing.sin),
+      extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}) : 0;
   // спокойный монтаж: фраза проявляется целиком за 300 мс, без подъёма и пословного каскада
   const whole = fade && s.animateIn ? appear(frame, 0, 300, fps) : 1;
   const out = reveal ? 1 : (s.holdEnd ? 1 : disappear(frame, s.durationInFrames, fade ? 250 : motion.text_out_ms, fps)) * whole;
@@ -47,7 +51,7 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'f
         background: 'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.38) 35%, rgba(0,0,0,0.3) 65%, rgba(0,0,0,0) 100%)'}} />
     ) : null}
     <div style={{position: 'absolute', left: TEXT_LEFT, top, width: TEXT_RIGHT - TEXT_LEFT, opacity: out,
-      transform: `scale(${settle})`, transformOrigin: 'left top'}}>
+      transform: `translateY(${-14 * breathe}px) scale(${settle * (1 + 0.03 * breathe)})`, transformOrigin: 'left top'}}>
       {s.eyebrow ? (
         <div
           style={{
@@ -76,15 +80,22 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'f
         }}
       >
         {reveal ? words.map((w, i) => {
-          // ease-out выезд слова снизу (100 % высоты строки → 0), лёгкое проявление; уход — вверх
-          const p = s.animateIn ? appear(frame, wordsStart + msToFrames(STAGGER_MS * i, fps), IN_MS, fps) : 1;
-          const yIn = (1 - p) * 105;
-          const yOut = (1 - outP) * -105;
+          // слово выезжает снизу из-под линии с пружинкой (лёгкий перелёт и возврат), наклоном −8° → 0
+          // и расфокусом → резкость; уходит вверх по очереди (первое слово — первым)
+          const p = s.animateIn ? spring({frame: frame - wordsStart - msToFrames(STAGGER_MS * i, fps), fps,
+            config: {damping: 13, stiffness: 150, mass: 0.7}}) : 1;
+          const outStart = s.durationInFrames - msToFrames(OUT_MS + OUT_STAGGER_MS * (words.length - 1 - i), fps);
+          const q = s.holdEnd ? 0 : interpolate(frame, [outStart, outStart + msToFrames(OUT_MS, fps)], [0, 1],
+            {easing: Easing.in(Easing.cubic), extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+          const y = (1 - p) * 110 - q * 115;
+          const rot = (1 - p) * 8 - q * 4;
+          const blur = Math.max(0, (1 - p) * 8) + q * 6;
           return (
             <span key={i} style={{display: 'inline-block', overflow: 'hidden', verticalAlign: 'top',
-              paddingBottom: '0.12em', marginBottom: '-0.12em', marginRight: '0.24em'}}>
-              <span style={{display: 'inline-block', transform: `translateY(${yIn + yOut}%)`,
-                opacity: Math.min(1, 0.25 + p * 0.75) * outP}}>{w}</span>
+              paddingBottom: '0.14em', marginBottom: '-0.14em', paddingRight: '0.06em', marginRight: '0.18em'}}>
+              <span style={{display: 'inline-block', transform: `translateY(${y}%) rotate(${rot}deg)`,
+                transformOrigin: 'left bottom', filter: blur > 0.2 ? `blur(${blur.toFixed(1)}px)` : undefined,
+                opacity: Math.min(1, 0.2 + p * 0.8) * (1 - q)}}>{w}</span>
             </span>
           );
         }) : words.map((w, i) => {
