@@ -1,59 +1,89 @@
 {
  "props": {
-  "template": "p_gloves_pov",
+  "template": "p_street_pov",
   "style": "premium",
   "fps": 30,
   "durationInFrames": 226,
   "clips": [
    {
-    "src": "clips/c8.mp4",
+    "src": "clips/c23.mp4",
     "from": 0,
-    "durationInFrames": 38,
+    "durationInFrames": 19,
     "pushIn": [
-     1.176,
-     1.223
+     1.0,
+     1.02
     ],
-    "role": "inside",
-    "big": true,
-    "offsetY": 150,
-    "roomFor": "text"
+    "role": "street",
+    "big": false
    },
    {
-    "src": "clips/c9.mp4",
-    "from": 38,
-    "durationInFrames": 65,
+    "src": "clips/c23.mp4",
+    "from": 19,
+    "durationInFrames": 19,
     "pushIn": [
-     1.176,
-     1.223
+     1.204,
+     1.224
+    ],
+    "role": "street",
+    "big": false,
+    "startFrom": 19,
+    "offsetY": 84,
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "punch": true
+   },
+   {
+    "src": "clips/c24.mp4",
+    "from": 38,
+    "durationInFrames": 28,
+    "pushIn": [
+     1.0,
+     1.0172307692307692
     ],
     "transitionIn": {
      "type": "cut",
      "frames": 0
     },
     "role": "close",
-    "big": true,
-    "offsetY": 150,
-    "roomFor": "text"
+    "big": false
    },
    {
-    "src": "clips/c10.mp4",
+    "src": "clips/c24.mp4",
+    "from": 66,
+    "durationInFrames": 37,
+    "pushIn": [
+     1.2,
+     1.221
+    ],
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "role": "close",
+    "big": false,
+    "startFrom": 28,
+    "offsetY": 103,
+    "punch": true
+   },
+   {
+    "src": "clips/c25.mp4",
     "from": 103,
     "durationInFrames": 66,
     "pushIn": [
-     1.364,
-     1.418
+     1.0,
+     1.04
     ],
     "transitionIn": {
      "type": "cut",
      "frames": 0
     },
     "role": "palm",
-    "big": true,
-    "offsetY": 330,
-    "roomFor": "text"
+    "big": false
    },
    {
-    "src": "clips/c11.mp4",
+    "src": "clips/c26.mp4",
     "from": 169,
     "durationInFrames": 29,
     "pushIn": [
@@ -65,15 +95,15 @@
      "frames": 0
     },
     "role": "close",
-    "big": true
+    "big": false
    },
    {
-    "src": "clips/c12.mp4",
+    "src": "clips/c27.mp4",
     "from": 198,
     "durationInFrames": 28,
     "pushIn": [
-     1.176,
-     1.176
+     1.0,
+     1.0
     ],
     "transitionIn": {
      "type": "cut",
@@ -83,83 +113,77 @@
     "preroll": true,
     "holdStart": 0,
     "role": "loop",
-    "big": true,
-    "offsetY": 150,
-    "roomFor": "text"
+    "big": false
    }
   ],
   "screens": [
    {
     "from": 0,
     "durationInFrames": 38,
-    "text": "Your condoms deserve a case.",
+    "text": "Upgrade your everyday carry.",
     "eyebrow": null,
     "animateIn": false,
-    "role": "inside",
-    "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
+    "role": "street",
+    "shot": "1BMS5EAGd4BAw3FOQpg4uRgIpYOxE5UVP#0.00-4.84",
     "action": null,
-    "color": "ink",
+    "color": "white",
     "plate": false,
-    "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.8,
-     "detail": 6.3
+     "lum": 0.2,
+     "detail": 30.0
     }
    },
    {
     "from": 38,
     "durationInFrames": 65,
-    "text": "Magnetic close.",
+    "text": "Click. Closed.",
     "eyebrow": null,
     "animateIn": true,
     "role": "close",
-    "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#3.20-6.41",
+    "shot": "14CAB1HFMDXZv_kkfnYZfPjf5VyHMD09H#0.00-4.03",
     "action": "close",
-    "color": "ink",
+    "color": "white",
     "plate": false,
-    "top": 300,
-    "scrim": false,
+    "scrim": true,
     "measured": {
-     "lum": 0.78,
-     "detail": 5.0
+     "lum": 0.54,
+     "detail": 37.4
     }
    },
    {
     "from": 103,
     "durationInFrames": 66,
-    "text": "Fits in your palm.",
+    "text": "Discreet in your hand.",
     "eyebrow": null,
     "animateIn": true,
     "role": "palm",
-    "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#9.50-14.25",
+    "shot": "1BMS5EAGd4BAw3FOQpg4uRgIpYOxE5UVP#4.84-9.68",
     "action": "palm",
-    "color": "ink",
+    "color": "white",
     "plate": false,
-    "top": 300,
-    "scrim": false,
+    "scrim": true,
     "measured": {
-     "lum": 0.77,
-     "detail": 1.9
+     "lum": 0.63,
+     "detail": 55.2
     }
    },
    {
     "from": 198,
     "durationInFrames": 28,
-    "text": "Your condoms deserve a case.",
+    "text": "Upgrade your everyday carry.",
     "eyebrow": null,
     "animateIn": true,
     "role": "loop",
-    "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
+    "shot": "1BMS5EAGd4BAw3FOQpg4uRgIpYOxE5UVP#0.00-4.84",
     "action": null,
     "holdEnd": true,
-    "color": "ink",
+    "color": "white",
     "plate": false,
-    "top": 300,
-    "scrim": false,
+    "scrim": true,
     "measured": {
-     "lum": 0.8,
-     "detail": 6.0
+     "lum": 0.44,
+     "detail": 63.1
     }
    }
   ],
@@ -168,11 +192,11 @@
   "threeD": [
    {
     "type": "fly",
-    "model": "models/black.glb",
+    "model": "models/cognac.glb",
     "tune": {
-     "roughness": null,
-     "tint": 1.0,
-     "normalScale": null
+     "roughness": 0.45,
+     "tint": 0.85,
+     "normalScale": 0.5
     },
     "from": 118,
     "durationInFrames": 64
@@ -182,75 +206,75 @@
  },
  "shots": [
   {
-   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
-   "file": "IMG_1393.mov",
-   "role": "inside",
-   "world": "gloves",
-   "hands": "gloves",
-   "color": "black",
-   "inside": true,
+   "shot": "1BMS5EAGd4BAw3FOQpg4uRgIpYOxE5UVP#0.00-4.84",
+   "file": "IMG_8801.MOV",
+   "role": "street",
+   "world": "street_hands",
+   "hands": "bare",
+   "color": "cognac",
+   "inside": false,
    "both": false,
    "dur": 1.254,
    "three": null
   },
   {
-   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#3.20-6.41",
-   "file": "IMG_1393.mov",
+   "shot": "14CAB1HFMDXZv_kkfnYZfPjf5VyHMD09H#0.00-4.03",
+   "file": "4811470066641041424 2.MP4",
    "role": "close",
-   "world": "gloves",
-   "hands": "gloves",
-   "color": "black",
+   "world": "street_hands",
+   "hands": "none",
+   "color": "cognac",
    "inside": false,
    "both": false,
    "dur": 2.195,
    "three": null
   },
   {
-   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#9.50-14.25",
-   "file": "IMG_1293.mov",
+   "shot": "1BMS5EAGd4BAw3FOQpg4uRgIpYOxE5UVP#4.84-9.68",
+   "file": "IMG_8801.MOV",
    "role": "palm",
-   "world": "gloves",
-   "hands": "gloves",
-   "color": "black",
+   "world": "street_hands",
+   "hands": "bare",
+   "color": "cognac",
    "inside": false,
    "both": false,
    "dur": 2.195,
    "three": null
   },
   {
-   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#14.25-19.00",
-   "file": "IMG_1293.mov",
+   "shot": "16x49qmlKM8dPjzC2RR5ZW4q7277S9kN7#5.39-10.78",
+   "file": "-6741131299191009673.MP4",
    "role": "close",
-   "world": "gloves",
-   "hands": "gloves",
-   "color": "black",
+   "world": "street_hands",
+   "hands": "bare",
+   "color": "cognac",
    "inside": false,
    "both": false,
    "dur": 0.941,
    "three": null
   },
   {
-   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
-   "file": "IMG_1393.mov",
+   "shot": "1BMS5EAGd4BAw3FOQpg4uRgIpYOxE5UVP#0.00-4.84",
+   "file": "IMG_8801.MOV",
    "role": "loop",
-   "world": "gloves",
-   "hands": "gloves",
-   "color": "black",
-   "inside": true,
+   "world": "street_hands",
+   "hands": "bare",
+   "color": "cognac",
+   "inside": false,
    "both": false,
    "dur": 0.941,
    "three": null
   }
  ],
  "checks": {
-  "world": "gloves",
+  "world": "street_hands",
   "world_share": 1.0,
   "world_changes": 0,
   "world_consistency": true,
   "hands_consistency": true,
   "color_consistency": true,
   "text_shot_match": true,
-  "inside_early": true,
+  "inside_early": false,
   "first_cut_s": 1.27,
   "max_shot_s": 2.19,
   "price_on_screen": false,
@@ -258,10 +282,11 @@
   "3d_share_ok": true,
   "3d_not_first": true,
   "3d_transitions_ok": true,
-  "loop_ssim": 0.974
+  "loop_ssim": 0.922
  },
  "visual": null,
  "errors": [
+  "план: inside_early",
   "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
  ]
 }

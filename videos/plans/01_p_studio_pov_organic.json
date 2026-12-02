@@ -1,25 +1,28 @@
 {
  "props": {
-  "template": "p_gloves_pov",
+  "template": "p_studio_pov",
   "style": "premium",
   "fps": 30,
   "durationInFrames": 234,
   "clips": [
    {
-    "src": "clips/c4.mp4",
+    "src": "clips/c0.mp4",
     "from": 0,
     "durationInFrames": 44,
     "pushIn": [
-     1.176,
-     1.223
+     1.0,
+     1.04
     ],
     "role": "inside",
     "big": true,
-    "offsetY": 150,
-    "roomFor": "text"
+    "offsetY": 190,
+    "roomFor": "text",
+    "fill": true,
+    "fillColor": "#e2d5cd",
+    "fillGradient": "linear-gradient(to right, #e2d8cd 5.6%, #e4dad0 16.7%, #e4dacf 27.8%, #e4dacf 38.9%, #e2d5cd 50.0%, #e0d3cb 61.1%, #dccfc7 72.2%, #d4c9c1 83.3%, #ccc2b9 94.4%)"
    },
    {
-    "src": "clips/c5.mp4",
+    "src": "clips/c1.mp4",
     "from": 44,
     "durationInFrames": 73,
     "pushIn": [
@@ -30,38 +33,36 @@
      "type": "cut",
      "frames": 0
     },
-    "role": "close",
-    "big": true,
-    "offsetY": 156,
-    "roomFor": "text",
-    "fill": true,
-    "fillColor": "#bbbbc3",
-    "fillGradient": "linear-gradient(to right, #bdbcc3 5.6%, #bebdc4 16.7%, #bcbcc3 27.8%, #bcbbc4 38.9%, #bbbbc4 50.0%, #bbbac4 61.1%, #bab8c4 72.2%, #b4b4c0 83.3%, #b1b2bd 94.4%)"
+    "role": "palm",
+    "big": false
    },
    {
-    "src": "clips/c6.mp4",
+    "src": "clips/c2.mp4",
     "from": 117,
     "durationInFrames": 73,
     "pushIn": [
-     1.364,
-     1.418
+     1.0,
+     1.04
     ],
     "transitionIn": {
      "type": "cut",
      "frames": 0
     },
-    "role": "palm",
+    "role": "studio_closed",
     "big": true,
-    "offsetY": 330,
-    "roomFor": "text"
+    "offsetY": 326,
+    "roomFor": "text",
+    "fill": true,
+    "fillColor": "#eae1d8",
+    "fillGradient": "linear-gradient(to right, #e8dfd6 5.6%, #ebe2d9 16.7%, #ece3da 27.8%, #ece3da 38.9%, #ebe1d8 50.0%, #e9dfd6 61.1%, #e8dbd5 72.2%, #e5dbd2 83.3%, #e1d7ce 94.4%)"
    },
    {
-    "src": "clips/c7.mp4",
+    "src": "clips/c3.mp4",
     "from": 190,
     "durationInFrames": 44,
     "pushIn": [
-     1.176,
-     1.176
+     1.0,
+     1.0
     ],
     "transitionIn": {
      "type": "cut",
@@ -69,76 +70,78 @@
     },
     "freeze": false,
     "preroll": true,
-    "holdStart": 4,
+    "holdStart": 0,
     "role": "loop",
     "big": true,
-    "offsetY": 150,
-    "roomFor": "text"
+    "offsetY": 190,
+    "roomFor": "text",
+    "fill": true,
+    "fillColor": "#e5dbd2",
+    "fillGradient": "linear-gradient(to right, #e4dbd2 5.6%, #e5dcd3 16.7%, #e6ddd2 27.8%, #e6dcd3 38.9%, #e7ddd3 50.0%, #e6dcd2 61.1%, #e4d8cf 72.2%, #dfd5cc 83.3%, #dbd1c7 94.4%)"
    }
   ],
   "screens": [
    {
     "from": 0,
     "durationInFrames": 44,
-    "text": "Cognac Brown or Midnight Black.",
+    "text": "Carry condoms. Look classy.",
     "eyebrow": null,
     "animateIn": false,
     "role": "inside",
-    "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
+    "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
     "action": null,
     "color": "ink",
     "plate": false,
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.79,
-     "detail": 6.2
+     "lum": 0.86,
+     "detail": 6.1
     }
    },
    {
     "from": 44,
     "durationInFrames": 73,
-    "text": "Closed in one move.",
+    "text": "Low-key by design.",
     "eyebrow": null,
     "animateIn": true,
-    "role": "close",
-    "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#3.20-6.41",
-    "action": "close",
+    "role": "palm",
+    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+    "action": "palm",
     "color": "ink",
     "plate": false,
-    "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.77,
-     "detail": 4.0
+     "lum": 0.88,
+     "detail": 5.5
     }
    },
    {
     "from": 117,
     "durationInFrames": 73,
-    "text": "Discreet by design.",
+    "text": "Ultra-slim profile.",
     "eyebrow": null,
     "animateIn": true,
-    "role": "palm",
-    "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#9.50-14.25",
-    "action": "palm",
+    "role": "studio_closed",
+    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+    "action": "studio_closed",
     "color": "ink",
     "plate": false,
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.71,
-     "detail": 12.3
+     "lum": 0.89,
+     "detail": 3.0
     }
    },
    {
     "from": 190,
     "durationInFrames": 44,
-    "text": "Cognac Brown or Midnight Black.",
+    "text": "Carry condoms. Look classy.",
     "eyebrow": null,
     "animateIn": true,
     "role": "loop",
-    "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
+    "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
     "action": null,
     "holdEnd": true,
     "color": "ink",
@@ -146,8 +149,8 @@
     "top": 300,
     "scrim": false,
     "measured": {
-     "lum": 0.81,
-     "detail": 6.0
+     "lum": 0.89,
+     "detail": 3.5
     }
    }
   ],
@@ -156,11 +159,11 @@
   "threeD": [
    {
     "type": "fly",
-    "model": "models/black.glb",
+    "model": "models/cognac.glb",
     "tune": {
-     "roughness": null,
-     "tint": 1.0,
-     "normalScale": null
+     "roughness": 0.45,
+     "tint": 0.85,
+     "normalScale": 0.5
     },
     "from": 64,
     "durationInFrames": 66
@@ -170,48 +173,48 @@
  },
  "shots": [
   {
-   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
-   "file": "IMG_1393.mov",
+   "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
+   "file": "IMG_1440.MOV",
    "role": "inside",
-   "world": "gloves",
-   "hands": "gloves",
-   "color": "black",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "cognac",
    "inside": true,
    "both": false,
    "dur": 1.461,
    "three": null
   },
   {
-   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#3.20-6.41",
-   "file": "IMG_1393.mov",
-   "role": "close",
-   "world": "gloves",
-   "hands": "gloves",
-   "color": "black",
-   "inside": false,
-   "both": false,
-   "dur": 2.435,
-   "three": null
-  },
-  {
-   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#9.50-14.25",
-   "file": "IMG_1293.mov",
+   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+   "file": "IMG_1438.MOV",
    "role": "palm",
-   "world": "gloves",
-   "hands": "gloves",
-   "color": "black",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "cognac",
    "inside": false,
    "both": false,
    "dur": 2.435,
    "three": null
   },
   {
-   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
-   "file": "IMG_1393.mov",
+   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+   "file": "IMG_1444.MOV",
+   "role": "studio_closed",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "cognac",
+   "inside": false,
+   "both": false,
+   "dur": 2.435,
+   "three": null
+  },
+  {
+   "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
+   "file": "IMG_1440.MOV",
    "role": "loop",
-   "world": "gloves",
-   "hands": "gloves",
-   "color": "black",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "cognac",
    "inside": true,
    "both": false,
    "dur": 1.461,
@@ -219,7 +222,7 @@
   }
  ],
  "checks": {
-  "world": "gloves",
+  "world": "studio_paper",
   "world_share": 1.0,
   "world_changes": 0,
   "world_consistency": true,
@@ -234,11 +237,10 @@
   "3d_share_ok": true,
   "3d_not_first": true,
   "3d_transitions_ok": true,
-  "loop_ssim": 0.971
+  "loop_ssim": 0.977
  },
  "visual": null,
  "errors": [
-  "середина похожа на 01_p_studio_to_life_organic (SSIM 0.86 ≥ 0.8)",
   "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
  ]
 }
