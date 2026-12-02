@@ -254,6 +254,46 @@ def tt_check() -> str:
     return f"{(u.get('data') or {}).get('user', {}).get('display_name', '?')}"
 
 
+def tt_post(video: Path, caption: str) -> dict:
+    """Direct Post: ролик сразу появляется в профиле с описанием. Пока приложение TikTok не прошло
+    проверку, видимость только «Только я» (SELF_ONLY) — владелец переключает на «Все» в приложении."""
+    at = tt_access()
+    size = video.stat().st_size
+    if size > 64 * 1024 * 1024:
+        raise ApiError("видео больше 64 МБ — TikTok-загрузка одним куском не поддерживается")
+    info = http("POST", "https://open.tiktokapis.com/v2/post/publish/creator_info/query/",
+                headers={"Authorization": f"Bearer {at}"}, json_body={})
+    opts = (info.get("data") or {}).get("privacy_level_options") or []
+    privacy = "SELF_ONLY" if "SELF_ONLY" in opts or not opts else opts[-1]
+    init = http("POST", "https://open.tiktokapis.com/v2/post/publish/video/init/",
+                headers={"Authorization": f"Bearer {at}"},
+                json_body={"post_info": {"title": caption[:2200], "privacy_level": privacy,
+                                         "disable_comment": False, "disable_duet": False, "disable_stitch": False},
+                           "source_info": {"source": "FILE_UPLOAD", "video_size": size,
+                                           "chunk_size": size, "total_chunk_count": 1}})
+    d = init.get("data") or {}
+    if not d.get("upload_url"):
+        raise ApiError(f"TikTok не дал адрес загрузки: {init.get('error')}")
+    log(f"  TikTok: загружаю {size / 1e6:.1f} МБ (Direct Post, {privacy})")
+    http("PUT", d["upload_url"], data=video.read_bytes(), timeout=900, headers={
+        "Content-Type": "video/mp4", "Content-Range": f"bytes 0-{size - 1}/{size}"})
+    status, fail = None, None
+    for _ in range(40):
+        s = http("POST", "https://open.tiktokapis.com/v2/post/publish/status/fetch/",
+                 headers={"Authorization": f"Bearer {at}"}, json_body={"publish_id": d.get("publish_id")})
+        sd = s.get("data") or {}
+        status, fail = sd.get("status"), sd.get("fail_reason")
+        if status == "PUBLISH_COMPLETE":
+            break
+        if status == "FAILED":
+            raise ApiError(f"TikTok не опубликовал видео: {fail}")
+        time.sleep(6)
+    note = ("в профиле @plaire с видимостью «Только я» — откройте ролик → … → Настройки конфиденциальности → «Все»"
+            if privacy == "SELF_ONLY" else "опубликовано")
+    return {"ok": True, "publish_id": d.get("publish_id"), "status": status, "privacy": privacy,
+            "url": "https://www.tiktok.com/@plaire", "note": note}
+
+
 def tt_upload(video: Path) -> dict:
     at = tt_access()
     size = video.stat().st_size
@@ -315,7 +355,7 @@ def run(publish_all: bool) -> int:
                     if p == "instagram":
                         results[p] = ig_publish(video, job.get("caption_instagram") or "")
                     elif p == "tiktok":
-                        results[p] = tt_upload(video)
+                        results[p] = tt_post(video, job.get("caption_tiktok") or "")
                     else:
                         results[p] = {"ok": False, "error": "неизвестная площадка"}
                 except Exception as e:
@@ -357,7 +397,7 @@ def main() -> int:
         key, _ = tt_keys()
         log("Откройте ссылку, войдите в @plaire и разрешите доступ, потом скопируйте адрес plaire.eu/?code=… :")
         log("https://www.tiktok.com/v2/auth/authorize/?" + urllib.parse.urlencode({
-            "client_key": key, "scope": "user.info.basic,video.upload", "response_type": "code",
+            "client_key": key, "scope": "user.info.basic,video.upload,video.publish", "response_type": "code",
             "redirect_uri": TT_REDIRECT, "state": "plaire"}))
         return 0
     try:
