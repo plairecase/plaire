@@ -1,6 +1,6 @@
-# Шаг 4. Тестовые ролики (TEST_2026-12-02_0048)
+# Шаг 4. Тестовые ролики (2026-12-02)
 
-seed: `65333` (повторить тот же монтаж: run с этим seed)
+seed: `69763` (повторить тот же монтаж: run с этим seed)
 
 ## Индекс
 - годных планов: 14
@@ -20,50 +20,37 @@ seed: `65333` (повторить тот же монтаж: run с этим seed
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_p_studio_to_life_organic
-- organic, 7.8 с, 4 планов, цвет black, сетка 123 BPM
+- organic, 7.6 с, 4 планов, цвет black, сетка 126 BPM
 - fix-03: мир studio_paper 69 %, смен мира 1 ✅ · руки ✅ · цвет ✅ · текст = план ✅ · внутри в первые 3 с ✅
 - планы: inside (studio_paper, black) → studio_closed (studio_paper, black) → street (street_hands, black, руки bare) → loop (studio_paper, black)
-- тексты: «Your wallet crushes condoms.» → «Eco-leather. Ultra-slim.» → «Made to carry.» → «Your wallet crushes condoms.»
+- тексты: «Keep two ready.» → «Eco-leather. Ultra-slim.» → «Everyday carry.» → «Keep two ready.»
 - 3D: переход fly, 3D-планы нет, финал нет, модель black, доля 3D 28 %
-- проверки: первая склейка 1.47 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.44 с, цена на экране: нет
-- текст: «Your wallet crushes condoms.» (`p_hook_21`)
+- проверки: первая склейка 1.43 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.38 с, цена на экране: нет
+- текст: «Keep two ready.» (`p_hook_b067`)
 - исходники: 6796620381629818176.MP4, IMG_1386.MOV
-- звук: музыка «ssstik.io_1795780760321», 123 BPM, с 0.0 с; -14.0 LUFS, пик -5.7 dBTP; SFX: click «tap.wav» 0.0 с, whoosh «air.wav» 1.4 с, whoosh «soft whoosh 1.wav» 2.2 с, whoosh «swoosh 1.wav» 3.7 с, click «gear click.wav» 3.9 с, whoosh «air.wav» 6.2 с
-- попыток: 1 (взята 1-я); луп SSIM: 0.995
+- звук: музыка «ssstik.io_1795714331915.audio», 129 BPM, с 0.0 с; -14.1 LUFS, пик -1.0 dBTP; SFX: click «tap.wav» 0.0 с, click «phone tap 1.wav» 1.0 с, whoosh «air.wav» 2.1 с, whoosh «swoosh 2.wav» 3.6 с, click «phone tap 2.wav» 3.8 с, whoosh «soft whoosh 1.wav» 6.1 с
+- попыток: 1 (взята 1-я); луп SSIM: 0.994
 - визуально (Claude): —
 - проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
 
 ## 02_p_gloves_pov_organic
-- organic, 8.1 с, 5 планов, цвет black, сетка 89 BPM
+- organic, 7.5 с, 5 планов, цвет black, сетка 96 BPM
 - fix-03: мир gloves 100 %, смен мира 0 ✅ · руки ✅ · цвет ✅ · текст = план ✅ · внутри в первые 3 с ✅
 - планы: inside (gloves, black, руки gloves) → close (gloves, black, руки gloves) → palm (gloves, black, руки gloves) → close (gloves, black, руки gloves) → loop (gloves, black, руки gloves)
-- тексты: «Carry condoms without the crumple.» → «Closes with a magnet.» → «Fits in your palm.» → «Carry condoms without the crumple.»
-- 3D: переход fly, 3D-планы нет, финал нет, модель black, доля 3D 27 %
-- проверки: первая склейка 1.33 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.36 с, цена на экране: нет
-- текст: «Carry condoms without the crumple.» (`p_hook_24`)
+- тексты: «Your condoms deserve a case.» → «Magnetic close.» → «Fits in your palm.» → «Your condoms deserve a case.»
+- 3D: переход fly, 3D-планы нет, финал нет, модель black, доля 3D 28 %
+- проверки: первая склейка 1.27 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.19 с, цена на экране: нет
+- текст: «Your condoms deserve a case.» (`p_hook_b046`)
 - исходники: IMG_1293.mov, IMG_1393.mov
-- звук: музыка «ssstik.io_1795780819059», 89 BPM, с 7.9 с; -14.0 LUFS, пик -3.5 dBTP; SFX: click «phone tap 2.wav» 0.0 с, whoosh «soft whoosh 2.wav» 1.3 с, whoosh «air.wav» 2.0 с, whoosh «swoosh 2.wav» 3.5 с, click «phone tap 4.wav» 3.7 с, whoosh «air.wav» 6.0 с, whoosh «soft whoosh 2.wav» 7.0 с
-- попыток: 1 (взята 1-я); луп SSIM: 0.959
+- звук: музыка «ssstik.io_1795714360011.audio», 96 BPM, с 0.0 с; -14.0 LUFS, пик -2.4 dBTP; SFX: click «tap.wav» 0.0 с, whoosh «box slide 2.wav» 1.2 с, whoosh «air.wav» 3.4 с, whoosh «air.wav» 4.0 с, whoosh «swhoosh.wav» 5.4 с, click «tap.wav» 5.7 с, whoosh «box slide 2.wav» 6.5 с
+- попыток: 2 (взята 2-я); луп SSIM: 0.974
 - визуально (Claude): —
 - проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
 
-## 03_p_studio_to_life_promote
-- promote, 7.6 с, 4 планов, цвет cognac, сетка 89 BPM
-- fix-03: мир studio_paper 61 %, смен мира 1 ✅ · руки ✅ · цвет ✅ · текст = план ✅ · внутри в первые 3 с ✅
-- планы: inside (studio_paper, cognac) → studio_closed (studio_paper, cognac) → street (street_hands, cognac, руки bare) → card (studio_paper, cognac)
-- тексты: «A slim home for your condoms.» → «Soft eco-leather.» → «Pocket-ready.»
-- 3D: переход fly, 3D-планы нет, финал нет, модель cognac, доля 3D 28 %
-- проверки: первая склейка 1.33 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.36 с, цена на экране: да
-- текст: «A slim home for your condoms.» (`p_hook_26`)
-- исходники: -6741131299191009673.MP4, IMG_1440.MOV, IMG_1444.MOV
-- звук: музыка «ssstik.io_1795780819059», 89 BPM, с 5.2 с; -14.0 LUFS, пик -3.5 dBTP; SFX: click «click.wav» 0.0 с, whoosh «box slide 1.wav» 1.3 с, whoosh «air.wav» 2.0 с, whoosh «swoosh 2.wav» 3.5 с, click «phone tap 1.wav» 3.7 с
-- попыток: 6 (взята 3-я); луп SSIM: —
-- визуально (Claude): —
-- проверка: ❌ длительность 7.6 с вне 9–15 с; визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
-
+- Пропущены шаблоны (мало исходников): p_life_pov (organic), p_studio_pov (organic), p_street_pov (organic), p_life_pov (organic), p_studio_pov (organic), p_street_pov (organic), p_studio_pov (organic), p_life_pov (organic), p_street_pov (organic)
 ## Время
 
-- нарезка: 11.1 мин
-- рендер: 10.5 мин
-- загрузка на Диск: 0.3 мин
-- всего: 31.0 мин
+- нарезка: 5.7 мин
+- рендер: 7.3 мин
+- загрузка на Диск: 1.1 мин
+- всего: 26.1 мин
