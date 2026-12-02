@@ -59,7 +59,7 @@
 
 ## 4a. Папка в Done (владелец 02.12)
 
-- `Done/ГГГГ-ММ-ДД/1/`, `…/2/` (и `…/3/` по понедельникам): `video_music.mp4`, `cover.png`, `caption_tiktok.txt`,
+- `Done/ГГГГ-ММ-ДД/1/`, `…/2/` (ровно 2 в день; ручной запуск добавляет следующие номера): `video_music.mp4`, `cover.png`, `caption_tiktok.txt`,
   `caption_instagram.txt`. Без `qc.txt`, без пометки `_CHECK`, без `cover.jpg`, без `manifest.json`
   (манифест — в `_autoedit_state/manifests/ГГГГ-ММ-ДД.json`; причины ошибок — там и в отчёте).
 - В подписях нет строки `[sound: …]`.

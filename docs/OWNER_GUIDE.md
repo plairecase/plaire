@@ -9,7 +9,7 @@
    Если хотите подсказать — положите видео в подпапку `Videos/street`, `Videos/studio`, `Videos/gloves`
    или `Videos/life` (не обязательно). Кадры, где видно **оба** презерватива, — в `Videos/two`:
    только на них система ставит хуки «Holds 2 / Two condoms».
-2. Монтируются 2 ролика (по понедельникам + рекламный) по утверждённой модели (`docs/STYLE_LOCK.md`).
+2. Монтируются ровно 2 ролика в день по утверждённой модели (`docs/STYLE_LOCK.md`).
 3. Готовое — в **Done/ГГГГ-ММ-ДД/1**, **/2**: `video_music.mp4`, `cover.png`, `caption_tiktok.txt`,
    `caption_instagram.txt`.
 
