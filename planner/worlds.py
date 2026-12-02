@@ -110,7 +110,7 @@ TEMPLATES = {
                          "change": {"step": "street", "world": "street_hands"}},
     # «на месяцы» (владелец 02.12): та же схема, что у ролика 01 (хук на открытом чехле → закрытый → в руке/жизни),
     # в любом мире, где из новых съёмок набралось ≥ 3 годных плана одного цвета; иначе шаблон просто пропускается
-    "p_street_pov": {"world": "street_hands", "steps": ["inside", "close", "palm"], "change": None},
+    "p_street_pov": {"world": "street_hands", "steps": ["street", "close", "palm"], "change": None},
     "p_life_pov": {"world": "lifestyle_other", "steps": ["inside", "close", "palm"], "change": None},
     "p_studio_pov": {"world": "studio_paper", "steps": ["inside", "studio_closed", "palm"], "change": None},
 }
@@ -203,8 +203,10 @@ def build(ctx: Ctx, template: str, purpose: str = "organic", bpm_fallback: float
     colors = []
     for c in ("black", "cognac"):
         cw = [s for s in in_world if v(s)["color"] == c]
-        if not any(is_inside(s) for s in cw):
+        if spec["steps"][0] == "inside" and not any(is_inside(s) for s in cw):
             continue
+        if len(cw) < 3 and not spec["change"]:
+            continue                                     # «одного мира» — нужно ≥ 3 плана этого цвета
         if spec["change"]:
             other = [s for s in ctx.shots if v(s).get("world") == spec["change"]["world"] and v(s)["color"] == c]
             if not other:
@@ -296,6 +298,8 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             sc += 0.5                                   # тот же дубль — хорошо для непрерывности
         if s["shot"]["id"] in ctx.avoid_first and not used:
             sc -= 20
+        if s["shot"]["id"] in ctx.recent_shots or s["file"]["id"] in ctx.recent_shots:
+            sc -= 7                                     # 02.12: кадры вчерашних роликов — только если других нет
         # разбор монтажа: в середине ролика нужен кадр с действием и руками, а не каталожный «лежит»
         if v(s)["action"] == "static" and role not in ("inside",):
             sc -= 2

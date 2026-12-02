@@ -68,6 +68,7 @@ class Ctx:
     auto_profile3d: bool = True                  # торец — 3D-планом, если нет надёжного реального
     calm: bool = False                           # спокойный монтаж (решение владельца 30.11): склейки, без эффектов
     new_from: str | None = None                  # шаблоны новых миров — только из съёмок, размеченных с этой даты
+    recent_shots: set = field(default_factory=set)     # планы роликов последних 2 дней (штраф при выборе)
     avoid_segments: dict = field(default_factory=dict)  # file_id → [(от, до)] отрезки дублей последних дней
     avoid_texts: set = field(default_factory=set)  # надписи кадров последних дней и уже готовых роликов дня
     day_hooks: set = field(default_factory=set)  # хуки уже готовых роликов этого запуска — не повторять никогда

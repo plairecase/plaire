@@ -116,8 +116,11 @@ def thresholds(index: dict) -> dict:
     """Порог резкости — относительный: нижние 35 % библиотеки считаем мягкими (fix-03)."""
     vals = sorted(s["metrics"]["sharpness"] for f in index["files"].values() if not f.get("deleted")
                   for s in f["shots"])
-    soft = vals[int(len(vals) * 0.35)] if len(vals) >= 7 else 0     # fix-03: порог резкости строже
-    return {"sharp_min": soft}
+    # 02.12 (владелец: «видео одинаковые»): относительный порог 35 % выбрасывал нормальные кадры маленькой библиотеки;
+    # теперь — 10-й процентиль, но не ниже абсолютного пола (явно мыльные кадры отсекаются всё равно)
+    floor = 60.0
+    soft = vals[int(len(vals) * 0.10)] if len(vals) >= 7 else 0
+    return {"sharp_min": max(floor, soft)}
 
 
 def usable(s: dict, th: dict, cfg: dict) -> bool:

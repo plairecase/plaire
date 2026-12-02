@@ -59,10 +59,24 @@ def load_shots(index: dict, cfg: dict) -> list[dict]:
     th = thresholds(index)
     excl = set(cfg.get("exclude_sources", {}))
     out = []
+    seen_sig = set()
     for f in index["files"].values():
         if f.get("deleted") or f["name"] in excl:
             continue
+        sig = (f.get("size"), round((f.get("probe") or {}).get("duration") or 0, 1))
+        if f.get("size") and sig in seen_sig:
+            continue                                      # тот же файл под другим именем (… 2.MP4)
+        seen_sig.add(sig)
+        cut_ranges = (cfg.get("exclude_ranges") or {}).get(f["name"]) or []
         for s in f["shots"]:
+            for a_, b_ in cut_ranges:                     # запрещённый кусок дубля (чужой бренд и т. п.) — обрезаем план
+                if s["start"] < b_ and a_ < s["end"]:
+                    if s["start"] >= a_:
+                        s = None
+                        break
+                    s = dict(s, end=min(s["end"], a_), dur=round(min(s["end"], a_) - s["start"], 3))
+            if s is None or s["dur"] < 1.0:
+                continue
             if usable(s, th, cfg):
                 out.append({"shot": s, "file": f})
     return out
@@ -342,7 +356,8 @@ def main(argv=None) -> int:
         used_t = {r_["plan"].template for r_ in results}      # ролики дня — из разных шаблонов, если можно
         # «на месяцы»: сначала шаблоны, которых не было сегодня, потом — реже всего встречавшиеся за неделю
         week_t = [t_ for d_ in week for t_ in d_.get("templates", [])]
-        order.sort(key=lambda t_: (t_ in used_t, week_t.count(t_)))
+        used_w = {worlds.TEMPLATES.get(t_, {}).get("world") for t_ in used_t}   # ролики дня — из разных миров
+        order.sort(key=lambda t_: (t_ in used_t, worlds.TEMPLATES.get(t_, {}).get("world") in used_w, week_t.count(t_)))
         if "t_push_through" in ctx.force3d:              # «влёт в фактуру» есть только там, где мир меняется
             order.sort(key=lambda t_: not (worlds.TEMPLATES.get(t_, {}).get("change")))
         for tmpl in order:
@@ -815,6 +830,11 @@ def main(argv=None) -> int:
     ctx_avoid_hooks = lru_avoid("hooks", hook_pool)
     ctx_avoid_texts = lru_avoid("texts", text_pool, keep=0.4)
     used_captions = {x for d_ in hist for x in d_.get("captions", [])}
+    two_days = [d for d in hist if d.get("date", "") >= f"{now - dt.timedelta(days=2):%Y-%m-%d}"]
+    ctx_recent_shots = {x for d_ in two_days for x in d_.get("shots", [])}
+    for d_ in two_days:                                   # старые записи без «shots»: план = файл#отрезок
+        for sg_ in d_.get("segments", []):
+            ctx_recent_shots.add(sg_.split("#")[0])
     used_scenarios = {x for d_ in hist[-30:] for x in d_.get("scenarios", [])}
     ctx_avoid_segments: dict = {}                           # отрезки дублей последних 3 дней (уникальность кадров)
     for d in recent:
@@ -827,7 +847,7 @@ def main(argv=None) -> int:
                 continue
     ctx_avoid_first = {f for d in recent for f in d.get("first_shots", [])}
     ctx = Ctx(shots, texts, rng, cfg["render"]["fps"], cfg["render"]["dissolve_frames"], models=models,
-              avoid_hooks=set(ctx_avoid_hooks), avoid_first=set(ctx_avoid_first), avoid_texts=set(ctx_avoid_texts), avoid_segments=ctx_avoid_segments,
+              avoid_hooks=set(ctx_avoid_hooks), avoid_first=set(ctx_avoid_first), avoid_texts=set(ctx_avoid_texts), avoid_segments=ctx_avoid_segments, recent_shots=ctx_recent_shots,
               new_from=cfg.get("edit", {}).get("new_worlds_from"),
               tunes=c3.get("material", {}), force3d=[],
               calm=cfg.get("edit", {}).get("style") == "calm",
@@ -1054,6 +1074,7 @@ def main(argv=None) -> int:
                 "captions": [r.get("caption_key") for r in results if r.get("caption_key")],
                 "scenarios": [getattr(r["plan"], "signature", "") for r in results],
                 "first_shots": [r["plan"].first_shot for r in results],
+                "shots": [x["shot"] for r in results for x in r["plan"].shots if x.get("shot")],
                 "templates": [r["plan"].template for r in results],
                 "segments": [f"{sg.file_id}#{sg.src_start:.2f}-{sg.src_start + sg.src_dur:.2f}"
                              for r in results for sg in r["plan"].segments]})
