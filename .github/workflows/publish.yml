@@ -54,6 +54,7 @@ jobs:
           IG_USER_ID: ${{ vars.IG_USER_ID }}
           TIKTOK_CLIENT_KEY: ${{ vars.TIKTOK_CLIENT_KEY || secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_MODE: ${{ vars.TIKTOK_MODE }}
           IN_ACTION: ${{ inputs.action || 'run_all' }}
           IN_CODE: ${{ inputs.code }}
         run: |

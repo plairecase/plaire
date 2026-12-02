@@ -294,6 +294,20 @@ def tt_post(video: Path, caption: str) -> dict:
             "url": "https://www.tiktok.com/@plaire", "note": note}
 
 
+def tiktok(video: Path, caption: str) -> dict:
+    """По умолчанию черновик во «Входящих» (работает с открытым аккаунтом без проверки приложения).
+    TIKTOK_MODE=direct — прямая публикация; до проверки приложения TikTok разрешает её только
+    закрытым аккаунтам, поэтому при этой ошибке — автоматически черновик."""
+    if (os.environ.get("TIKTOK_MODE") or "inbox").strip().lower() == "direct":
+        try:
+            return tt_post(video, caption)
+        except ApiError as e:
+            if "unaudited_client" not in str(e):
+                raise
+            log("  TikTok: прямая публикация недоступна до проверки приложения — отправляю черновиком")
+    return tt_upload(video)
+
+
 def tt_upload(video: Path) -> dict:
     at = tt_access()
     size = video.stat().st_size
@@ -355,7 +369,7 @@ def run(publish_all: bool) -> int:
                     if p == "instagram":
                         results[p] = ig_publish(video, job.get("caption_instagram") or "")
                     elif p == "tiktok":
-                        results[p] = tt_post(video, job.get("caption_tiktok") or "")
+                        results[p] = tiktok(video, job.get("caption_tiktok") or "")
                     else:
                         results[p] = {"ok": False, "error": "неизвестная площадка"}
                 except Exception as e:
