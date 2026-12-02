@@ -333,6 +333,8 @@ def tt_upload(video: Path) -> dict:
         if status == "FAILED":
             raise ApiError(f"TikTok не принял видео: {(s.get('data') or {}).get('fail_reason')}")
         time.sleep(6)
+    if status not in ("SEND_TO_USER_INBOX", "PUBLISH_COMPLETE"):
+        raise ApiError(f"TikTok не подтвердил доставку черновика за 3 минуты (статус {status}, publish_id {d.get('publish_id')})")
     return {"ok": True, "publish_id": d.get("publish_id"), "status": status,
             "note": "черновик во «Входящих» TikTok — откройте приложение и нажмите «Опубликовать»"}
 
@@ -385,6 +387,37 @@ def run(publish_all: bool) -> int:
     return 1 if failed else 0
 
 
+def tiktok_diag(ids: list[str]) -> int:
+    key, secret = tt_keys()
+    tokens = load_tokens()
+    rt = (tokens.get("tiktok") or {}).get("refresh_token")
+    mask(rt)
+    resp = http("POST", "https://open.tiktokapis.com/v2/oauth/token/", form={
+        "client_key": key, "client_secret": secret, "grant_type": "refresh_token", "refresh_token": rt})
+    log(f"Права токена: {resp.get('scope')}")
+    at = tt_store(resp, tokens)
+    H = {"Authorization": f"Bearer {at}"}
+    try:
+        u = http("GET", "https://open.tiktokapis.com/v2/user/info/",
+                 params={"fields": "open_id,display_name,username,is_verified"}, headers=H)
+        log(f"Аккаунт: {json.dumps((u.get('data') or {}).get('user'), ensure_ascii=False)}")
+    except ApiError as e:
+        log(f"Аккаунт: {e}")
+    try:
+        ci = http("POST", "https://open.tiktokapis.com/v2/post/publish/creator_info/query/", headers=H, json_body={})
+        log(f"creator_info: {json.dumps(ci, ensure_ascii=False)[:800]}")
+    except ApiError as e:
+        log(f"creator_info: {e}")
+    for pid in ids:
+        try:
+            st = http("POST", "https://open.tiktokapis.com/v2/post/publish/status/fetch/", headers=H,
+                      json_body={"publish_id": pid})
+            log(f"Статус {pid}: {json.dumps(st, ensure_ascii=False)[:600]}")
+        except ApiError as e:
+            log(f"Статус {pid}: {e}")
+    return 0
+
+
 def check() -> int:
     bad = 0
     for name, fn in (("Instagram", ig_check), ("TikTok", tt_check)):
@@ -399,7 +432,7 @@ def check() -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("action", choices=["run", "check", "tiktok_auth", "tiktok_url"])
+    ap.add_argument("action", choices=["run", "check", "tiktok_auth", "tiktok_url", "tiktok_diag"])
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--code", default="")
     a = ap.parse_args()
@@ -407,6 +440,8 @@ def main() -> int:
         return run(a.all)
     if a.action == "check":
         return check()
+    if a.action == "tiktok_diag":
+        return tiktok_diag([x for x in a.code.split(",") if x.strip()])
     if a.action == "tiktok_url":
         key, _ = tt_keys()
         log("Откройте ссылку, войдите в @plaire и разрешите доступ, потом скопируйте адрес plaire.eu/?code=… :")

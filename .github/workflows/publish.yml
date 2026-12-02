@@ -12,7 +12,7 @@ on:
       action:
         description: "run — один ролик из очереди; run_all — вся очередь сейчас; check — проверить доступы; tiktok_url — ссылка входа TikTok; tiktok_auth — завершить вход TikTok"
         type: choice
-        options: [run, run_all, check, tiktok_url, tiktok_auth]
+        options: [run, run_all, check, tiktok_url, tiktok_auth, tiktok_diag]
         default: run_all
       code:
         description: "Только для tiktok_auth: адрес plaire.eu/?code=… целиком"
@@ -64,4 +64,5 @@ jobs:
             check)       python -m scripts.publish check ;;
             tiktok_url)  python -m scripts.publish tiktok_url ;;
             tiktok_auth) python -m scripts.publish tiktok_auth --code "$IN_CODE" ;;
+            tiktok_diag) python -m scripts.publish tiktok_diag --code "$IN_CODE" ;;
           esac
