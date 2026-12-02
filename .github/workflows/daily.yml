@@ -63,20 +63,17 @@ jobs:
           GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
         run: bash scripts/setup_rclone.sh
 
-      - name: Разметить новые видео (только новые файлы из Videos)
-        # владелец 02.12: «система на месяцы, буду дополнять своими видео» — новые съёмки попадают в ролики сами.
-        # Claude размечает только новые файлы (лимит claude.max_usd_index_run); нет кредита — монтаж всё равно идёт
+      - name: Разметить новые видео (только новые файлы из Videos, и подпапки)
+        # владелец 02.12: «полностью без Claude, автоматизируй» — разметка компьютерным зрением (index.labeler = auto);
+        # подсказка — подпапка в Videos (street / studio / gloves / life). Ошибка разметки не останавливает монтаж
         continue-on-error: true
         timeout-minutes: 30
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python -m analyze.index 2>&1 | tail -40
 
       - name: Собрать ролики
         id: build
         continue-on-error: true
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           IN_FORCE: ${{ inputs.force }}
         run: |
           args=(--mode daily)

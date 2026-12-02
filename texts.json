@@ -20,7 +20,8 @@
       "screens": [
         "Stop keeping condoms in your wallet."
       ],
-      "shot": "any"
+      "shot": "any",
+      "benefit": true
     },
     {
       "id": "p_hook_03",
@@ -38,7 +39,8 @@
       "screens": [
         "Eco-leather. Magnetic. Ultra-slim."
       ],
-      "shot": "any"
+      "shot": "any",
+      "benefit": true
     },
     {
       "id": "p_hook_05",
@@ -545,7 +547,8 @@
       "shot": "any",
       "screens": [
         "No more crushed wrappers."
-      ]
+      ],
+      "benefit": true
     },
     {
       "id": "p_hook_20",
@@ -563,7 +566,8 @@
       "screens": [
         "Your wallet crushes condoms."
       ],
-      "shot": "any"
+      "shot": "any",
+      "benefit": true
     },
     {
       "id": "p_hook_22",
@@ -572,7 +576,8 @@
       "screens": [
         "Stop carrying loose condoms."
       ],
-      "shot": "any"
+      "shot": "any",
+      "benefit": true
     },
     {
       "id": "p_hook_24",
@@ -581,7 +586,8 @@
       "screens": [
         "Carry condoms without the crumple."
       ],
-      "shot": "any"
+      "shot": "any",
+      "benefit": true
     },
     {
       "id": "p_hook_25",
@@ -590,7 +596,8 @@
       "screens": [
         "Keep condoms flat, not crushed."
       ],
-      "shot": "any"
+      "shot": "any",
+      "benefit": true
     },
     {
       "id": "p_hook_26",
@@ -599,7 +606,8 @@
       "screens": [
         "A slim home for your condoms."
       ],
-      "shot": "any"
+      "shot": "any",
+      "benefit": true
     },
     {
       "id": "p_hook_28",
@@ -608,7 +616,8 @@
       "screens": [
         "Magnetic. Slim. Pocket-ready."
       ],
-      "shot": "any"
+      "shot": "any",
+      "benefit": true
     },
     {
       "id": "p_hook_29",
@@ -617,7 +626,8 @@
       "screens": [
         "Wallets crush. This doesn't."
       ],
-      "shot": "any"
+      "shot": "any",
+      "benefit": true
     },
     {
       "id": "p_hook_30",
@@ -626,7 +636,8 @@
       "screens": [
         "The condom case for your pocket."
       ],
-      "shot": "any"
+      "shot": "any",
+      "benefit": true
     },
     {
       "id": "p_sec_magnet2",
@@ -679,6 +690,980 @@
       "kind": "second",
       "screens": [
         "Goes where you go."
+      ],
+      "action": "street"
+    },
+    {
+      "id": "p_hook_b001",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Wallets are no place for condoms."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b002",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Your wallet is crushing them."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b003",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Condoms hate your wallet."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b004",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "No more crushed condoms."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b005",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "No more wallet-worn wrappers."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b006",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Stop carrying condoms loose."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b007",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Your wallet wears them out."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b008",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Wallet condoms get crushed."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b009",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "A better place than your wallet."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b010",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Carry two. Feel nothing."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b011",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Carry condoms the smart way."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b012",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Carry condoms like a grown-up."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b013",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Carry protection in style."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b014",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "The condom case you'll keep."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b015",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "The condom case done quietly."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b016",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Meet the slim condom case."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b017",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "The slimmest way to carry condoms."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b018",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Carry condoms. Look classy."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b019",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Condoms, carried properly."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b020",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Discreet carry for condoms."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b021",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Your pocket deserves better."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b022",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Built for your pocket."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b023",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Pocket-ready protection."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b024",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Flat in your pocket."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b025",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "From pocket to night out."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b026",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Night out? Carry it here."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b027",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Date night carry, sorted."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b028",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Eco-leather for your condoms."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b029",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Soft eco-leather. Hidden magnet."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b030",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Ultra-slim. Eco-leather. Magnetic."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b031",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Hidden magnet. Ultra-slim."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b032",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "A mini wallet for condoms."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b033",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Mini wallet look. Condom inside."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b034",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Discreet. Slim. Eco-leather."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b035",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Holds 2. Fits your pocket."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b036",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Crushed wrappers? Not anymore."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b037",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Still keeping them in your wallet?"
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b038",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Where do you keep your condoms?"
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b039",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Your keys scratch your condoms."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b040",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Loose condoms get damaged."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b041",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Keep condoms off your keys."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b042",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "A home for your condoms."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b043",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "A safe spot for your condoms."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b044",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Give your condoms a case."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b045",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Condoms need a case too."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b046",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Your condoms deserve a case."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b047",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "The case your wallet needed."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b048",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Everyday carry, upgraded."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b049",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Upgrade your everyday carry."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b050",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Pocket essentials, upgraded."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b051",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Carry it. Forget it."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b052",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "So slim you forget it."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b053",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Fits where your wallet fits."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b054",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Slides into any jeans pocket."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b055",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Clutch-friendly carry."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b056",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Bag-friendly. Pocket-friendly."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b057",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Cognac Brown or Midnight Black."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b058",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Pick your color. Carry better."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b059",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Black, slim and discreet."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b060",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Cognac, soft and slim."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b061",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "The condom case, upgraded."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b062",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Finally, a proper condom case."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b063",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "A grown-up condom case."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b064",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "A condom case you're proud of."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b065",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Flat carry for condoms."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b066",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Keep them flat in your pocket."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b067",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Keep two ready."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b068",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Two is better than one."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b069",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Always carry two."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b070",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Carry two, quietly."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b071",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Wallet out, case in."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b072",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Swap the wallet slot for this."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b073",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Free up your wallet."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_hook_b074",
+      "style": "premium",
+      "kind": "hook",
+      "screens": [
+        "Your wallet will thank you."
+      ],
+      "shot": "any",
+      "benefit": true
+    },
+    {
+      "id": "p_sec_b001",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Shuts with a hidden magnet."
+      ],
+      "action": "close"
+    },
+    {
+      "id": "p_sec_b002",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "A magnet keeps it closed."
+      ],
+      "action": "close"
+    },
+    {
+      "id": "p_sec_b003",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Hidden magnet inside."
+      ],
+      "action": "close"
+    },
+    {
+      "id": "p_sec_b004",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Click. Closed."
+      ],
+      "action": "close"
+    },
+    {
+      "id": "p_sec_b005",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Closes quietly."
+      ],
+      "action": "close"
+    },
+    {
+      "id": "p_sec_b006",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "One hidden magnet."
+      ],
+      "action": "close"
+    },
+    {
+      "id": "p_sec_b007",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Magnetic close."
+      ],
+      "action": "close"
+    },
+    {
+      "id": "p_sec_b008",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Closed in one move."
+      ],
+      "action": "close"
+    },
+    {
+      "id": "p_sec_b009",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Palm-sized."
+      ],
+      "action": "palm"
+    },
+    {
+      "id": "p_sec_b010",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Low-key by design."
+      ],
+      "action": "palm"
+    },
+    {
+      "id": "p_sec_b011",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Nobody will know."
+      ],
+      "action": "palm"
+    },
+    {
+      "id": "p_sec_b012",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "A mini wallet look."
+      ],
+      "action": "palm"
+    },
+    {
+      "id": "p_sec_b013",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Small and discreet."
+      ],
+      "action": "palm"
+    },
+    {
+      "id": "p_sec_b014",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Discreet in your hand."
+      ],
+      "action": "palm"
+    },
+    {
+      "id": "p_sec_b015",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Pocket-sized."
+      ],
+      "action": "palm"
+    },
+    {
+      "id": "p_sec_b016",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Ultra-slim eco-leather."
+      ],
+      "action": "studio_closed"
+    },
+    {
+      "id": "p_sec_b017",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Slim. Soft. Eco-leather."
+      ],
+      "action": "studio_closed"
+    },
+    {
+      "id": "p_sec_b018",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Made of eco-leather."
+      ],
+      "action": "studio_closed"
+    },
+    {
+      "id": "p_sec_b019",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Eco-leather, ultra-slim."
+      ],
+      "action": "studio_closed"
+    },
+    {
+      "id": "p_sec_b020",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Clean lines. Eco-leather."
+      ],
+      "action": "studio_closed"
+    },
+    {
+      "id": "p_sec_b021",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Ultra-slim profile."
+      ],
+      "action": "studio_closed"
+    },
+    {
+      "id": "p_sec_b022",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Carry it anywhere."
+      ],
+      "action": "street"
+    },
+    {
+      "id": "p_sec_b023",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Ready when you are."
+      ],
+      "action": "street"
+    },
+    {
+      "id": "p_sec_b024",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Everyday carry."
+      ],
+      "action": "street"
+    },
+    {
+      "id": "p_sec_b025",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Out the door, ready."
+      ],
+      "action": "street"
+    },
+    {
+      "id": "p_sec_b026",
+      "style": "premium",
+      "kind": "second",
+      "screens": [
+        "Made for nights out."
       ],
       "action": "street"
     }

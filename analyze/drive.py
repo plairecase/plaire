@@ -51,6 +51,12 @@ def list_files(folder: str) -> list[dict]:
     return json.loads(out or "[]")
 
 
+def list_files_recursive(folder: str) -> list[dict]:
+    """Файлы папки вместе с подпапками: Name, Path (относительно папки), Size, ModTime, ID."""
+    out = _run("lsjson", f"{REMOTE}{folder}", "-R", "--files-only", "--fast-list")
+    return json.loads(out or "[]")
+
+
 def list_dirs(folder: str) -> list[str]:
     """Имена подпапок; если папки нет — пустой список."""
     try:

@@ -146,10 +146,10 @@ def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str, ban_words: tup
     # «Holds 2 / Two condoms» — только когда в кадре видно оба (fix-03); это правило не обходится никогда
     allowed = lambda t: two_visible or t.get("shot") != "inside"
     avoid = ctx.avoid_hooks
-    if not [t for t in ctx.texts if t["id"] in STRONG_HOOKS and t["id"] not in avoid and allowed(t)]:
+    if not [t for t in ctx.texts if (t["id"] in STRONG_HOOKS or t.get("benefit")) and t["id"] not in avoid and allowed(t)]:
         avoid = set(ctx.day_hooks)                      # все сильные хуки уже были — круг заново, но не хуки этого дня
     pool = [t for t in ctx.texts if t.get("style") == "premium" and t.get("kind") == "hook"
-            and t["id"] in STRONG_HOOKS and allowed(t)
+            and (t["id"] in STRONG_HOOKS or t.get("benefit")) and allowed(t)
             and t["id"] not in avoid and not check_item(t)
             and (purpose == "promote" or t.get("purpose") != "promote")       # бренд-хук — не в organic
             and (t.get("shot") != "both" or v(first).get("both_colors_in_frame"))]  # «два цвета» — только если оба в кадре
@@ -161,7 +161,7 @@ def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str, ban_words: tup
     else:
         # проверка: «redesigned», «deserve better», «done right» — слоганы; нужна выгода или проблема
         pref = [t for t in pool if t.get("shot") != "inside" and len(t["screens"]) == 1
-                and t["id"] in BENEFIT_HOOKS]
+                and (t["id"] in BENEFIT_HOOKS or t.get("benefit"))]
     if {"text_readable", "text_not_cut"} & ctx.qc_fail:              # прошлая попытка: текст нечитаем → короче
         pref = [t for t in pref if len(t["screens"][0]) <= 24] or pref
     # разбор: хук в 3 строки заставляет сдвигать и увеличивать кадр — чехол упирается в края; берём ≤ 2 строк
@@ -177,10 +177,10 @@ def pick_hook(ctx: Ctx, first: dict, purpose: str, template: str, ban_words: tup
         if fresh(c):
             return ctx.rng.choice(fresh(c))
     again = [t for t in ctx.texts if t.get("style") == "premium" and t.get("kind") == "hook"
-             and t["id"] in STRONG_HOOKS and allowed(t) and not check_item(t)
+             and (t["id"] in STRONG_HOOKS or t.get("benefit")) and allowed(t) and not check_item(t)
              and (purpose == "promote" or t.get("purpose") != "promote")
              and t.get("shot") != "both" and len(t["screens"]) == 1 and len(t["screens"][0]) <= 34]
-    best = [t for t in again if t["id"] in BENEFIT_HOOKS and t["id"] not in ctx.day_hooks]
+    best = [t for t in again if (t["id"] in BENEFIT_HOOKS or t.get("benefit")) and t["id"] not in ctx.day_hooks]
     if best or fresh(again):
         return ctx.rng.choice(best or fresh(again))
     return ctx.rng.choice(pref or [t for t in pool if t.get("shot") != "inside"] or pool
@@ -261,6 +261,8 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         # кадр «торец» в исходниках не подтверждается (на нём не видно толщины) — «Ultra-slim» на нём выглядит
         # ошибкой; в спокойном монтаже этот шаг пропускаем, пока нет настоящего кадра с торцом
         steps.remove("profile")
+    if ctx.calm and not spec["change"] and len(steps) >= 3 and ctx.rng.random() < 0.5:
+        steps[-1], steps[-2] = steps[-2], steps[-1]      # вариативный сценарий: порядок середины меняется по дням
     first_b = 3 if 3 * ib <= 1.5 + 1e-6 else 2
     if sub == 2:
         first_b = max(2, int(1.4 / ib + 1e-6))
@@ -269,6 +271,11 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     tail_min = 2 if purpose == "organic" else 0
     mid_total = min(B - first_b - tail_min, n_mid * max_b)
     mids = [mid_total // n_mid + (1 if i < mid_total % n_mid else 0) for i in range(n_mid)] if n_mid else []
+    if ctx.calm and n_mid >= 2 and ctx.rng.random() < 0.6:
+        a_, b_ = ctx.rng.sample(range(n_mid), 2)          # вариативный ритм: одна доля переходит между планами
+        if mids[a_] > 2:
+            mids[a_] -= 1
+            mids[b_] += 1
     if any(m < 2 for m in mids):
         return None
     slots = [first_b] + mids
@@ -830,6 +837,10 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         hook["id"], total, C, first["shot"]["id"])
     plan.purpose, plan.bpm = purpose, round(60 / ib_beat, 1)
     plan.text_ids = [x["id"] for x in pre_txt[1:] if x and x.get("id")]      # надписи кадров (для used.json)
+    fly_ = next((l["from"] for l in three if l["type"] == "fly"), -1)
+    plan.signature = "|".join([template, ",".join(x["shot"]["id"].split("#")[-1] + "@" + x["file"]["id"][-6:]
+                                                  for x, _, _ in chosen if not x.get("three")),
+                               ",".join(f"{sg.src_start:.1f}" for sg in segments), str(fly_ // 15)])
     plan.uses3d = bool(three)
     plan.three = {"transition": trans_used or ("fly" if fly_used else None),
                   "segment": [l["scene"] for l in seg3d_layers] or None, "model": C,

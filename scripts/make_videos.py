@@ -274,13 +274,14 @@ def main(argv=None) -> int:
     src_dir = WORK / "src"
     sizes = {f["name"]: f.get("size") for f in index["files"].values()}
     ids = {f["name"]: f.get("id") for f in index["files"].values()}
+    paths = {f["name"]: f.get("path") or f["name"] for f in index["files"].values()}   # файлы в подпапках Videos
     local_src: dict[str, Path] = {}
 
     def get_src(name: str) -> Path:
         if name not in local_src:
             print(f"  исходник {name}", flush=True)
             local_src[name] = (args.local / name) if args.local else \
-                drive.download(dcfg["sources"], name, src_dir / name, sizes.get(name), ids.get(name))
+                drive.download(dcfg["sources"], paths.get(name, name), src_dir / name, sizes.get(name), ids.get(name))
         return local_src[name]
 
     extents: dict[str, tuple | None] = {}
@@ -347,6 +348,10 @@ def main(argv=None) -> int:
         for tmpl in order:
             if tmpl in worlds.TEMPLATES:
                 built = worlds.build(ctx, tmpl, purpose, bpm_cycle[vi % len(bpm_cycle)])
+                for _ in range(4):                         # сценарий не повторяет прошлые (used.json «scenarios»)
+                    if not built or getattr(built, "signature", "") not in used_scenarios:
+                        break
+                    built = worlds.build(ctx, tmpl, purpose, bpm_cycle[vi % len(bpm_cycle)])
             elif tmpl == "p_organic":
                 built = BUILDERS[tmpl](ctx, purpose, bpm_cycle[vi % len(bpm_cycle)])
             else:
@@ -792,10 +797,25 @@ def main(argv=None) -> int:
     # --- ролики дня: каждый слот — до 3 попыток (раздел 13)
     c3 = cfg.get("3d", {})
     models = {c: m for c, m in models.items() if c in c3.get("enabled_colors", ["black", "cognac"])}
-    # хуки и надписи не повторяются 7 дней (владелец 01.12: «текст должен быть уникальным»); первые планы — 3 дня
+    # хуки, надписи, обложки, подписи и сценарии не повторяются за всю историю (владелец 02.12); когда банк
+    # кончается — берутся самые давние (LRU): свободными остаются ~30 % самых старых
     week = [d for d in used_all.get("days", []) if d.get("date", "") >= f"{now - dt.timedelta(days=7):%Y-%m-%d}"]
-    ctx_avoid_hooks = {h for d in week for h in d.get("hooks", [])}
-    ctx_avoid_texts = {x for d in week for x in d.get("texts", [])}
+    hist = used_all.get("days", [])
+
+    def lru_avoid(key: str, pool: list[str], keep: float = 0.3) -> set:
+        last = {}
+        for i_, d_ in enumerate(hist):
+            for x_ in d_.get(key, []):
+                last[x_] = i_
+        used_ = sorted((x for x in pool if x in last), key=lambda x: last[x])      # давние — первыми
+        free_need = max(2, int(len(pool) * keep)) - (len(pool) - len(used_))
+        return set(used_[max(0, free_need):]) if free_need > 0 else set(used_)
+    hook_pool = [t["id"] for t in texts if t.get("kind") == "hook" and t.get("style") == "premium"]
+    text_pool = [t["id"] for t in texts if t.get("kind") == "second"]
+    ctx_avoid_hooks = lru_avoid("hooks", hook_pool)
+    ctx_avoid_texts = lru_avoid("texts", text_pool, keep=0.4)
+    used_captions = {x for d_ in hist for x in d_.get("captions", [])}
+    used_scenarios = {x for d_ in hist[-30:] for x in d_.get("scenarios", [])}
     ctx_avoid_segments: dict = {}                           # отрезки дублей последних 3 дней (уникальность кадров)
     for d in recent:
         for sg_ in d.get("segments", []):
@@ -836,16 +856,24 @@ def main(argv=None) -> int:
         hook = " ".join(hooks_by_id[p.hook_id]["screens"]) if p.hook_id in hooks_by_id else p.props["screens"][0]["text"]
         if prod["keyword"] not in hook.lower():
             hook = f"{hook} The slim condom case by Plaire."      # «condom case» — в первой строке
-        facts = "Eco-leather. Holds 2. Hidden magnetic closure."
+        # уникальные подписи (владелец 02.12): строка фактов, призыв и хэштеги — из банка cover_texts.json,
+        # сочетание не повторяет прошлые (used.json «captions»)
+        import itertools
+        cb = json.loads((ROOT / "cover_texts.json").read_text(encoding="utf-8"))
+        combos = list(itertools.product(range(len(cb["fact_lines"])), range(len(cb["cta_tiktok"])),
+                                        range(len(cb["hashtags"]))))
+        fresh = [c for c in combos if "-".join(map(str, c)) not in used_captions] or combos
+        fi, ci, hi = rng.choice(fresh)
+        used_captions.add(f"{fi}-{ci}-{hi}")
+        r["caption_key"] = f"{fi}-{ci}-{hi}"
+        facts, tags = cb["fact_lines"][fi], cb["hashtags"][hi]
         if p.purpose == "promote":
             cta_tt, cta_ig = f"{prod['price']} · {prod['shipping_short']} · {prod['site']}", \
                 f"{prod['price']} · {prod['shipping_short']} · {prod['returns']}"
         else:
-            cta_tt, cta_ig = f"Link in bio — {prod['site']}", ""
-        sound = ""                                        # строку о звуке в подпись не пишем (владелец 02.12)
-        tt = f"{hook}\n{facts}\n{cta_tt}\n#condomcase #plaire #ecoleather #everydaycarry{sound}"
-        ig = f"{hook}\n{facts}\n" + (f"{cta_ig}\n" if cta_ig else "") + \
-            f"Link in bio — {prod['site']}\n#condomcase #plaire #ecoleather #everydaycarry{sound}"
+            cta_tt, cta_ig = cb["cta_tiktok"][ci], ""
+        tt = f"{hook}\n{facts}\n{cta_tt}\n{tags}"
+        ig = f"{hook}\n{facts}\n" + (f"{cta_ig}\n" if cta_ig else "") + f"Link in bio — {prod['site']}\n{tags}"
         screens = [sc["text"] for sc in p.props["screens"]]
         errs = text_check.check_caption(tt, "tiktok", screens) + text_check.check_caption(ig, "instagram", screens)
         if errs:
@@ -955,7 +983,7 @@ def main(argv=None) -> int:
     brand_cfg = json.loads((ROOT / "brand.json").read_text())
     last_day = (used_all.get("days") or [{}])[-1] if daily else {}
     prev_tpl = (last_day.get("covers") or [None])[-1]
-    recent_keys = {k for d in week for k in d.get("cover_keys", [])}
+    recent_keys = {k for d in hist for k in d.get("cover_keys", [])}       # обложки: без повторов за всю историю
     for r in results:
         try:
             p = r["plan"]
@@ -1023,11 +1051,13 @@ def main(argv=None) -> int:
                 "texts": [x for r in results for x in getattr(r["plan"], "text_ids", [])],
                 "covers": [r.get("cover_tpl") for r in results if r.get("cover_tpl")],
                 "cover_keys": [r.get("cover_key") for r in results if r.get("cover_key")],
+                "captions": [r.get("caption_key") for r in results if r.get("caption_key")],
+                "scenarios": [getattr(r["plan"], "signature", "") for r in results],
                 "first_shots": [r["plan"].first_shot for r in results],
                 "templates": [r["plan"].template for r in results],
                 "segments": [f"{sg.file_id}#{sg.src_start:.2f}-{sg.src_start + sg.src_dur:.2f}"
                              for r in results for sg in r["plan"].segments]})
-            used_all["days"] = used_all["days"][-30:]
+            used_all["days"] = used_all["days"][-400:]           # история на год: тексты не повторяются
             drive.write_json(f"{dcfg['state']}/used.json", used_all)
         timing["загрузка на Диск"] = time.time() - t
     timing["всего"] = time.time() - t0

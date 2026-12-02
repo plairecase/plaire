@@ -22,7 +22,7 @@ import sys
 import time
 from pathlib import Path
 
-from analyze import drive, probe, shots
+from analyze import autolabel, drive, probe, shots
 from analyze import vision as vis
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -68,8 +68,9 @@ def index_file(path: Path, meta: dict, cfg: dict, client, usage, frames_dir: Pat
         small = shots.to_gray(rgb)
         del rgb
     fid = meta.get("ID") or meta["Name"]
-    entry = {"name": meta["Name"], "id": fid, "size": meta.get("Size"), "modtime": meta.get("ModTime"),
-             "key": file_key(meta), "indexed_at": now(), "probe": info, "shots": []}
+    entry = {"name": meta["Name"], "path": meta.get("Path") or meta["Name"], "id": fid, "size": meta.get("Size"),
+             "modtime": meta.get("ModTime"), "key": file_key(meta), "indexed_at": now(), "probe": info, "shots": []}
+    hint = autolabel.world_hint(entry["path"])            # подпапка в Videos (street / studio / gloves / life)
     jobs = []
     for a, b in spans:
         sid = f"{fid}#{a:.2f}-{b:.2f}"
@@ -88,6 +89,14 @@ def index_file(path: Path, meta: dict, cfg: dict, client, usage, frames_dir: Pat
         entry["shots"].append(shot)
         jobs.append((shot, fpaths))
 
+    if client is None and jobs and cfg["index"].get("labeler", "auto") == "auto":
+        # без Claude (владелец 02.12): разметка компьютерным зрением по тем же трём кадрам
+        with timer.run("разметка (авто)"):
+            for s_, fp in jobs:
+                try:
+                    s_["vision"] = autolabel.label(fp, hint, s_["metrics"].get("sharpness"))
+                except Exception as e:                      # noqa: BLE001 — пишем в отчёт
+                    s_["vision_error"] = str(e)[:300]
     if client is not None and jobs:
         with timer.run("разметка Claude"):
             with cf.ThreadPoolExecutor(max_workers=cfg["claude"]["max_workers"]) as ex:
@@ -307,7 +316,10 @@ def main(argv=None) -> int:
 
     # ключ Claude
     client, usage, vision_on, errors = None, None, False, []
-    if not args.no_vision:
+    auto = cfg["index"].get("labeler", "auto") == "auto"
+    if auto:
+        vision_on = True                                  # размечает autolabel (без Claude)
+    elif not args.no_vision:
         try:
             client = vis.make_client()
             vis.check_key(client, cfg["claude"]["model"])
@@ -323,7 +335,7 @@ def main(argv=None) -> int:
             listing = [{"Name": p.name, "Size": p.stat().st_size, "ModTime": str(int(p.stat().st_mtime)),
                         "ID": p.name} for p in sorted(args.local.iterdir()) if p.is_file()]
         else:
-            listing = drive.list_files(dcfg["sources"])
+            listing = drive.list_files_recursive(dcfg["sources"])     # и подпапки (street / studio / …)
     videos = [f for f in listing if Path(f["Name"]).suffix.lower() in VIDEO_EXT]
     skipped = [f["Name"] for f in listing if f not in videos]
     live_ids = {f.get("ID") or f["Name"] for f in videos}
@@ -348,7 +360,8 @@ def main(argv=None) -> int:
         try:
             with timer.run("скачивание"):
                 local = (args.local / f["Name"]) if args.local else \
-                    drive.download(dcfg["sources"], f["Name"], src_dir / f"{len(new_files)}{Path(f['Name']).suffix}")
+                    drive.download(dcfg["sources"], f.get("Path") or f["Name"],
+                                   src_dir / f"{len(new_files)}{Path(f['Name']).suffix}", f.get("Size"), f.get("ID"))
             t0 = time.time()
             entry = index_file(local, f, cfg, client, usage, frames_dir, timer)
             print(f"    планов: {len(entry['shots'])}, {time.time() - t0:.0f} с", flush=True)

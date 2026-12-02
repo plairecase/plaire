@@ -19,20 +19,12 @@ TEMPLATES_FOR = {"p_gloves_pov": ["loop", "statement"], "p_studio_to_life": ["st
                  "p_studio_pov": ["loop", "statement"],
                  "promote": ["objection"]}
 
-# заголовки и слова — из инструкции владельца (факты сайта), акцентное слово одно
-STATEMENT_LINES = [
-    [[{"t": "Not in your "}], [{"t": "wallet", "accent": True}, {"t": " anymore."}]],
-    [[{"t": "The case they"}], [{"t": "notice", "accent": True}, {"t": "."}]],
-    [[{"t": "Finally, a"}], [{"t": "proper", "accent": True}, {"t": " case."}]],
-]
+# заголовки, слова и вопросы — из инструкции владельца и банка cover_texts.json (все прошли qc/text_check)
+_BANK = json.loads((Path(__file__).resolve().parent.parent / "cover_texts.json").read_text(encoding="utf-8"))
+STATEMENT_LINES = _BANK["statement"]
 ACCENTS = ("wallet", "crushed", "pocket", "condoms", "magnetic", "slim", "flat", "crumple", "home", "loose")
-LOOP_WORDS = ["Click.", "Again.", "Satisfying.", "Snap shut."]
-OBJECTIONS = [
-    {"q": [[{"t": "Why not just a"}], [{"t": "wallet?", "accent": True}]],
-     "list": ["No crushed packs", "Hidden magnetic closure", "Looks like a mini wallet"]},
-    {"q": [[{"t": "How many"}], [{"t": "fit?", "accent": True}]],
-     "list": ["Holds 2", "Stays flat", "Closes by magnet"]},
-]
+LOOP_WORDS = _BANK["loop"]
+OBJECTIONS = _BANK["objection"]
 
 
 def pick_template(template: str, purpose: str, prev: str | None) -> str:
