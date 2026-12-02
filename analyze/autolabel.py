@@ -21,6 +21,11 @@ SETTING = {"gloves": "hands", "studio_paper": "studio", "street_hands": "street"
            "packaging": "packaging"}
 
 
+def two_hint(path_in_videos: str) -> bool:
+    """Подпапка Videos/two (или «2», «два»): в кадре видно оба презерватива — можно хуки «Holds 2»."""
+    return any(p.lower() in ("two", "2", "два", "holds2") for p in Path(path_in_videos).parts[:-1])
+
+
 def world_hint(path_in_videos: str) -> str | None:
     """Подпапка в Videos → мир (street/…); файл в корне Videos — None."""
     parts = [p.lower() for p in Path(path_in_videos).parts[:-1]]
@@ -120,7 +125,7 @@ def _surroundings(fr, bbox):
     return hands, bg
 
 
-def label(frames: list[Path], hint: str | None = None, sharpness: float | None = None) -> dict:
+def label(frames: list[Path], hint: str | None = None, sharpness: float | None = None, two: bool = False) -> dict:
     import cv2
     import numpy as np
     from analyze import vision as vis
@@ -185,4 +190,6 @@ def label(frames: list[Path], hint: str | None = None, sharpness: float | None =
            "start_state": start_state, "end_state": end_state, "focus_ok": True}
     out = vis.validate(raw)
     out["labeler"] = "auto"
+    if two and out["shows_inside"]:
+        out["two_visible"] = True                                 # подсказка владельца: видно оба презерватива
     return out

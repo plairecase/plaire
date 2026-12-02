@@ -94,7 +94,8 @@ def index_file(path: Path, meta: dict, cfg: dict, client, usage, frames_dir: Pat
         with timer.run("разметка (авто)"):
             for s_, fp in jobs:
                 try:
-                    s_["vision"] = autolabel.label(fp, hint, s_["metrics"].get("sharpness"))
+                    s_["vision"] = autolabel.label(fp, hint, s_["metrics"].get("sharpness"),
+                                                   autolabel.two_hint(entry["path"]))
                 except Exception as e:                      # noqa: BLE001 — пишем в отчёт
                     s_["vision_error"] = str(e)[:300]
     if client is not None and jobs:

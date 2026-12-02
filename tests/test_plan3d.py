@@ -433,3 +433,13 @@ def test_segments_avoid_previous_days():
                if a.file_id == b.file_id and abs(a.src_start - b.src_start) < 0.05 and not a.shot_id.endswith("#loop"))
     assert same < len(p1.segments) - 1, (same, [(s.file_id, s.src_start) for s in p1.segments],
                                          [(s.file_id, s.src_start) for s in p2.segments])
+
+
+def test_two_hooks_only_when_two_visible():
+    """Хуки про «два» (two / 2) — только на кадре, где видно оба презерватива (правило fix-03)."""
+    import json, re
+    from pathlib import Path
+    items = json.loads((Path(__file__).resolve().parent.parent / "texts.json").read_text())["items"]
+    for x in items:
+        if x.get("kind") == "hook" and x.get("style") == "premium" and re.search(r"\btwo\b|\b2\b", " ".join(x["screens"]).lower()):
+            assert x.get("shot") == "inside", x["screens"]
