@@ -63,10 +63,6 @@ def load_shots(index: dict, cfg: dict) -> list[dict]:
         if f.get("deleted") or f["name"] in excl:
             continue
         for s in f["shots"]:
-            v_ = s.get("vision") or {}
-            if (v_.get("start_state") in ("open", "opening") or v_.get("end_state") in ("open", "opening")) \
-                    and not v_.get("shows_inside"):
-                continue                                  # открытый пустой чехол — не наш кадр (разбор 02.12)
             if usable(s, th, cfg):
                 out.append({"shot": s, "file": f})
     return out

@@ -462,7 +462,12 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
         spots = [k for k in range(1, stop_k + 1)
                  if pre_txt[k - 1] is not None and (k == len(chosen) or pre_txt[k] is not None or chosen[k][0].get("three"))]
         nb_x = min(cap_nb, short_by())
-        spare = [x for x in pool if x not in used and x is not chosen[0][0] and usable_len(x) >= nb_x * ib]
+        # запасной план без текста: не «открытый пустой чехол» (разбор 02.12: после перехода мелькал пустой чехол);
+        # глобально такие планы не отсекаем — разметка «открыт, внутри не видно» бывает и у нормальных кадров
+        empty_open = lambda x: (not v(x).get("shows_inside")
+                                and v(x).get("start_state") in ("open", "opening") and v(x).get("end_state") in ("open", "opening"))
+        spare = [x for x in pool if x not in used and x is not chosen[0][0] and usable_len(x) >= nb_x * ib
+                 and not empty_open(x)]
         def fits_at(x, k):                                # непрерывность: открыт/закрыт совпадает с соседями
             a_, b_ = chosen[k - 1][0], (chosen[k][0] if k < len(chosen) else None)
             ok_prev = a_.get("three") or v(x).get("start_state") in COMPAT.get(v(a_).get("end_state"), {v(x).get("start_state")})
