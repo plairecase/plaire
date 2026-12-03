@@ -70,7 +70,19 @@ BEATS = {
     "reaction_text":      {"need": "hero_closed", "sfx": None, "min_s": 1.0},
     "endcard":            {"need": "hero_closed", "sfx": None, "min_s": 1.0},
     "loop":               {"need": "any", "sfx": "whoosh", "min_s": 0.5},
+    # Apple motion (docs/apple-motion.md §5): биты a_*; 3D-биты держат реальный план под 3D (нет модели — виден он)
+    "a_introducing_open":  {"need": "hero_closed", "sfx": None, "min_s": 1.0},
+    "a_hero_show_footage": {"need": "hero_closed", "sfx": None, "min_s": 2.0, "detail_pull": True},
+    "a_hero_show_3d":      {"need": "hero_closed", "sfx": None, "min_s": 2.5, "three": "hero_reveal"},
+    "a_detail_light_line": {"need": "hero_closed", "sfx": None, "min_s": 1.5, "three": "light_line"},
+    "a_fact_single":       {"need": "any", "sfx": None, "min_s": 1.0},
+    "a_type_means_word":   {"need": "any", "sfx": None, "min_s": 1.0},
+    "a_context":           {"need": "any", "sfx": None, "min_s": 1.0},
+    "a_match_cut_pair":    {"need": "any", "sfx": None, "min_s": 1.0},
 }
+# луп Apple: резкая остановка (жёсткая склейка, 0.2–0.4 с без SFX, музыка −12 дБ) на кадр, совпадающий с кадром 0
+LOOP_ALIASES = {"a_hard_stop_loop": {"hard_stop": True}}
+MOTION_STYLES = ("apple", "native")
 
 # звук бита в сценарии → вид SFX в библиотеке (audio/mix.KINDS); None — звук не ставим
 SFX = {"magnet_click": "magnet", "click": "click", "magnet": "magnet", "snap": "magnet", "whoosh": "whoosh",

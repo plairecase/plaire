@@ -715,7 +715,8 @@ def main(argv=None) -> int:
         if getattr(p, "script", None) and p.audio_mode == "sfx_only":
             audio = mix.render(p.sfx, sfx_dir, p.duration_s, d / "_audio.wav")      # без музыки — только SFX
         else:
-            audio = music_mod.render(p.track, p.track_path, p.sfx, sfx_dir, p.duration_s, d / "_audio.wav")
+            audio = music_mod.render(p.track, p.track_path, p.sfx, sfx_dir, p.duration_s, d / "_audio.wav",
+                                     duck=getattr(p, "duck", None))
         final = mix.mux(silent, d / "_audio.wav", d / "video.mp4")
         errs = probe_ok(final, "promote" if p.purpose == "promote" else p.template)
         errs += tail_black(final)
@@ -758,6 +759,9 @@ def main(argv=None) -> int:
         mid, _ = _frames(final, [p.props["durationInFrames"] // 2])
         for prev in results:
             q = prev["plan"]
+            grp = lambda x: (getattr(x, "script", None) or {}).get("compare_group")       # noqa: E731
+            if grp(p) and grp(p) == grp(q):
+                continue                                 # тест: тот же сценарий в apple и native — сравнение рядом
             shared = sum(1 for a in p.segments for b in q.segments if a.name == b.name and not a.reverse
                          and not b.reverse and not a.shot_id.endswith("#loop") and not b.shot_id.endswith("#loop") and a.src_start < b.src_start + b.src_dur and b.src_start < a.src_start + a.src_dur)
             if shared > 1:
@@ -768,6 +772,9 @@ def main(argv=None) -> int:
                 vp_a, vp_b = p.script.get("visual_pack") or {}, q.script.get("visual_pack") or {}
                 if sum(vp_a.get(k_) != vp_b.get(k_) for k_ in set(vp_a) | set(vp_b)) < 3:
                     errs.append(f"визуальный пакет отличается от {prev['folder']} меньше чем в 3 полях")
+                tm_a, tm_b = set(getattr(p, "text_motion", []) or []), set(getattr(q, "text_motion", []) or [])
+                if tm_a and tm_b and len(tm_a ^ tm_b) < 3:
+                    errs.append(f"пресеты текста отличаются от {prev['folder']} меньше чем 3 (Apple motion §3.1)")
             elif q.purpose == p.purpose and q.template == p.template and len(cfg["templates"]["premium"]) > 1:
                 errs.append(f"тот же шаблон, что в {prev['folder']}")
             if mid and prev.get("mid") is not None:
@@ -1052,7 +1059,10 @@ def main(argv=None) -> int:
                 "cast": getattr(p, "cast", None), "montage_notes": p.notes,
                 "novelty_score": sc_.get("novelty_score"), "critic_scores": sc_.get("critic_scores"),
                 "weak": sc_.get("weak"), "ad_policy_check": p.purpose == "promote",
-                "pinned_comment": ((sc_.get("captions") or {}).get("pinned_comment") or "").strip() or None}
+                "pinned_comment": ((sc_.get("captions") or {}).get("pinned_comment") or "").strip() or None,
+                "motion_style": getattr(p, "motion_style", None), "text_motion": getattr(p, "text_motion", None),
+                "beats_timeline": [{"role": c.get("role"), "from_s": round(c["from"] / p.props["fps"], 2),
+                                    "dur_s": round(c["durationInFrames"] / p.props["fps"], 2)} for c in p.props["clips"]]}
 
     hooks_by_id = {t["id"]: t for t in texts}
     results = []

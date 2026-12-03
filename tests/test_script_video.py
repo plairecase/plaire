@@ -173,3 +173,23 @@ def test_camera_continues_motion_across_cut():
     assert clips[1]["camera"]["motionBlur"] == 6                                                # whip — с motion blur
     assert clips[1]["pushIn"][1] >= 1.04
     assert checks[0]["angle"] == 0.0
+
+
+def test_apple_beats_3d_detail_pull_and_hard_stop():
+    s = script()
+    s["beats"] = [s["beats"][0],
+                  {"n": 2, "beats": [4, 7], "role": "a_hero_show_footage", "shot_need": {"need": "open_inside"},
+                   "on_screen": "Slides right in."},
+                  {"n": 3, "beats": [8, 10], "role": "close_click", "shot_need": {"need": "close_click"}},
+                  {"n": 4, "beats": [11, 15], "role": "a_hero_show_3d", "shot_need": {"need": "close_click"}},
+                  {"n": 5, "beats": [16, 16], "role": "a_hard_stop_loop", "match_to": 1}]
+    c = ctx()
+    c.models = {"black": "models/black.glb"}
+    p = script_video.build(c, s, TRACK, motion_on=True)
+    clips = p.props["clips"]
+    assert clips[1]["detailPull"] and clips[1]["pushIn"] == [1.45, 1.0]          # деталь → целый чехол
+    assert any(l["type"] == "hero_reveal" for l in p.props["threeD"])            # 3D hero reveal поверх бита
+    t0, t1 = p.duck[0]
+    assert abs(t1 - t0 - 0.3) < 1e-6 and not [x for x in p.sfx if t0 - 0.1 <= x["t"] <= t1]   # тишина SFX
+    p0 = script_video.build(ctx(), s, TRACK, motion_on=False)                    # без флага — как раньше
+    assert not p0.props["threeD"] and "detailPull" not in p0.props["clips"][1]

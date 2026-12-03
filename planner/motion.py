@@ -294,8 +294,8 @@ def camera(clips: list[dict], flows: list[dict], fps: int, rng, style: str = "ap
                     drift = (round(drift[0] * vmax / n, 3), round(drift[1] * vmax / n, 3))
         if drift:
             cam["drift"] = list(drift)
-        if i > 0:
-            # наезд не у плана 0: его масштаб на кадре 0 = кадр лупа
+        if i > 0 and not c.get("detailPull"):
+            # наезд не у плана 0: его масштаб на кадре 0 = кадр лупа; у «детали → целого» свой отъезд
             c["pushIn"] = [round(s0, 3), round(s0 * rng.uniform(lo + 0.04, hi), 3)]
         if not cam["motionBlur"]:
             cam.pop("motionBlur")

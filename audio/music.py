@@ -81,8 +81,9 @@ def analyze(path: Path, length_s: float, rng: random.Random) -> Track:
 
 
 def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], sfx_dir: Path,
-           duration: float, out: Path) -> dict:
-    """Музыка (fade in 0.3 с / out 0.8 с) + SFX на 8 дБ тише, затем −14 LUFS / −1 dBTP."""
+           duration: float, out: Path, duck: list[tuple[float, float]] | None = None) -> dict:
+    """Музыка (fade in 0.3 с / out 0.8 с) + SFX на 8 дБ тише, затем −14 LUFS / −1 dBTP.
+    duck — окна «резкой остановки» (Apple motion §4.3): музыка на −12 дБ."""
     from audio import mix
 
     if not track or not track_path:
@@ -93,7 +94,9 @@ def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], s
                     "-i", str(track_path),
                     "-t", f"{duration:.3f}", "-af",
                     f"aresample=48000,aformat=channel_layouts=stereo,afade=t=in:d=0.3,"
-                    f"afade=t=out:st={max(0.0, duration - 0.8):.3f}:d=0.8", str(music)], check=True)
+                    f"afade=t=out:st={max(0.0, duration - 0.8):.3f}:d=0.8" + (
+                        ",volume='if(" + "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in duck) + ",0.251,1)':eval=frame"
+                        if duck else ""), str(music)], check=True)
     cues = [{**c, "gain_db": c.get("gain_db", -6) - 8} for c in sfx_cues]      # SFX тише музыки
     if cues:
         cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(music)]

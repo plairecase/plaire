@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 
 from agents import caster
-from agents.beats import BEATS, LAYOUTS, PACES, SFX, TEXT_ANIMS, reading_s, unknown, words_per_screen
+from agents.beats import BEATS, LOOP_ALIASES, LAYOUTS, PACES, SFX, TEXT_ANIMS, reading_s, unknown, words_per_screen
 from planner.templates import Plan, bbox, brand, frames, seg
 from planner.worlds import COMPAT, TRANS3D, _transition, v
 
@@ -121,6 +121,9 @@ def frame_of(c: dict) -> dict:
 
 def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     fps = ctx.fps
+    # луп Apple (a_hard_stop_loop) = обычный луп с резкой остановкой
+    script = {**script, "beats": [({**b, "role": "loop", **LOOP_ALIASES[b["role"]]} if b.get("role") in LOOP_ALIASES else b)
+                                  for b in (script.get("beats") or [])]}
     vp = script.get("visual_pack") or {}
     audio = script.get("audio") or {}
     mode = audio.get("mode") or vp.get("audio_mode") or "music"
@@ -158,6 +161,9 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                 "pull_out": [1.06, 1.0]}.get(b.get("motion") or "push_in", [1.0, 1.04])
         clip = {"src": "", "from": frames(t - ov, fps), "durationInFrames": frames(t + d, fps) - frames(t - ov, fps),
                 "pushIn": list(push), "role": b["role"]}
+        if motion_on and BEATS[b["role"]].get("detail_pull"):
+            # медленный показ на реальном кадре (§4.1): кроп на деталь 1.45× → весь чехол за план, кривая move
+            clip["pushIn"], clip["detailPull"] = [1.45, 1.0], True
         if tr:
             clip["transitionIn"] = tr
             if tr["type"] in ("zoom", "whip"):
@@ -186,6 +192,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         t += d
 
     # луп: живой разбег дубля бита 1 прямо перед его кадром 0 (последний кадр ролика = первый)
+    hard_stop = None
     loop = cast.get("loop")
     first = cast["chosen"][0]["shot"]
     if loop:
@@ -207,7 +214,11 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             clips.append({"src": "", "from": frames(t, fps), "durationInFrames": frames(t + ld, fps) - frames(t, fps),
                           "pushIn": [round(clips[0]["pushIn"][0] * 1.04, 3), clips[0]["pushIn"][0]], "freeze": True,
                           "transitionIn": {"type": "cut", "frames": 0}, "role": "loop", **frame_of(clips[0])})
-        if mode == "music":
+        if loop.get("hard_stop"):
+            # резкая остановка (§4.3): жёсткая склейка, 0.3 с без SFX, музыка −12 дБ
+            hard_stop = (round(t, 3), round(t + 0.3, 3))
+            sfx = [c for c in sfx if not hard_stop[0] - 0.1 <= c["t"] <= hard_stop[1]]
+        elif mode == "music":
             sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -11,
                         "prefer": ("soft", "swish", "air", "slide")})
         h = screens[0] if screens and screens[0]["from"] == 0 else None
@@ -236,6 +247,18 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             sfx.append({"t": round(tl["from"] / fps, 2), "kind": "whoosh", "gain_db": -6, "force": True})
         else:
             notes.append(f"3D-переход {kind3} не встал: нет склейки, где чехол закрыт в конце A и начале B")
+    # 3D-биты Apple (§5): hero reveal / линия света поверх реального плана того же бита (нет модели — виден план)
+    for k, c in enumerate(clips):
+        sc3 = BEATS.get(c.get("role"), {}).get("three")
+        if not sc3 or not motion_on:
+            continue
+        if k == 0:
+            notes.append(f"3D-бит {c['role']} не первым: первый кадр organic — реальный")
+        elif not model:
+            notes.append(f"нет 3D-модели цвета {C} — бит {c['role']} на реальном плане")
+        else:
+            three.append({"type": sc3, "model": model, "tune": ctx.tunes.get(C) if hasattr(ctx, "tunes") else None,
+                          "from": c["from"], "durationInFrames": c["durationInFrames"], "fade": 3})
 
     for sc in screens:                                     # цвет текста по зоне текста плана; уточнит make_videos
         sh = next(x for x, _, _ in chosen3 if x["shot"]["id"] == sc["shot"])
@@ -264,6 +287,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     plan.world = W
     plan.notes = notes
     plan.motion_style = mstyle if motion_on else None
+    plan.duck = [hard_stop] if hard_stop else None
     plan.text_motion = text_motion
     plan.signature = "|".join(["script", script["id"]] + [f"{sg.shot_id}@{sg.src_start:.1f}" for sg in segments])
     plan.uses3d = bool(three)
