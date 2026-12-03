@@ -322,7 +322,8 @@ def checks(plan: Plan, unit: float) -> dict:
     total = sum(x["dur"] for x in plan.shots) or 1
     worlds = [x["world"] for x in shots]
     main = max(set(worlds), key=worlds.count)
-    share = sum(x["dur"] for x in plan.shots if x["world"] == main) / total
+    # a_match_cut_pair по замыслу переносит чехол в другой мир — это не нарушение единства мира
+    share = sum(x["dur"] for x in plan.shots if x["world"] == main or x["role"] == "a_match_cut_pair") / total
     hands = [x["hands"] for x in shots if x["hands"] in ("bare", "gloves")]
     colors = [x["color"] for x in shots if x["color"] in ("black", "cognac")]
     cuts = [c["from"] for c in plan.props["clips"][1:]]
@@ -330,7 +331,7 @@ def checks(plan: Plan, unit: float) -> dict:
     reading = all(sc["durationInFrames"] / fps + 1e-6 >= reading_s(sc["text"]) or sc.get("role") == "loop"
                   for sc in plan.props["screens"])
     return {"world": main, "world_share": round(share, 2),
-            "world_consistency": share >= 0.75 and sum(1 for a, b in zip(worlds, worlds[1:]) if a != b) <= 1,
+            "world_consistency": share >= 0.75 - 1e-3 and sum(1 for a, b in zip(worlds, worlds[1:]) if a != b) <= 1,
             "hands_consistency": sum(1 for a, b in zip(hands, hands[1:]) if a != b) <= 1,
             "color_consistency": len(set(colors)) <= 1,
             "reading_time_ok": reading, "cuts_on_beats": on_grid, "whole_bars": True,

@@ -216,3 +216,15 @@ def test_readability_two_lines_not_word_count():
     assert any("строки на экране" in e for e in errs), errs
     s["beats"][2]["layout"] = "L3"
     assert not any("строки на экране" in e for e in script_video.validate(s, 0.6))
+
+
+def test_fast_tempo_short_screens_keep_accent():
+    # 152 BPM: доля 11.8 кадра, надпись 1.6 с — вход сжимается до 1 доли, акцент помещается (§7: без акцента ≤ 1.5 с)
+    from planner import motion
+    unit = 60 / 152
+    for seed in range(10):
+        sc = [{"from": 47 * k, "durationInFrames": 47, "text": t, "role": r}
+              for k, (t, r) in enumerate([("Black. Slim. / Yours.", "hook"), ("Hidden magnetic closure.", "answer"),
+                                          ("Ultra-slim. / Eco-leather.", "answer"), ("Black. Slim. / Yours.", "loop")])]
+        motion.assign(sc, "apple", unit, 30, random.Random(seed))
+        assert all(s["motion"]["accent"] for s in sc[1:3]), [s["motion"] for s in sc]

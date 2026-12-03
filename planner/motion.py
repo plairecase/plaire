@@ -149,7 +149,7 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
                 land = max(land, min(_next_beat(wait + ef, beat), int(cap + 0.5)))
             if land + need_after > n:
                 # короткая надпись (быстрый темп): вход сжимается до первой доли ≥ 0.4 с — место для акцента и выхода
-                lb = _next_beat(round(0.4 * fps), beat)
+                lb = _next_beat(round(0.4 * fps) - 1, beat)     # −1 кадр: доля 11.8 кадра не должна стать двумя
                 if lb < land:
                     land, ef = lb, lb
                     if PRESETS[enter].get("spring"):
@@ -190,20 +190,23 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
         # акцент: удар (scale_punch) — на ближайшую долю, если помещается; иначе сразу после паузы;
         # не помещается и так — короче (underline_draw); совсем нет места — без акцента
         a_start = a_land = None
-        for cand in ([accent, "underline_draw"] if accent and accent != "underline_draw" else [accent]):
-            if not cand:
+        cands = [accent, "underline_draw"] if accent and accent != "underline_draw" else [accent]
+        # сначала с обычной паузой 0.2–0.3 с, потом с минимальной (короткая надпись на быстром темпе)
+        for st0 in ([a_start0, land + 2] if i and a_start0 > land + 2 else [a_start0]):
+            for cand in cands:
+                if not cand:
+                    break
+                af = dur_frames(cand, fps)
+                st, ld = st0, st0 + af
+                if cand == "scale_punch":
+                    snap = _next_beat(ld, beat)
+                    if snap <= limit:
+                        st, ld = snap - af, snap
+                if ld <= limit:
+                    accent, a_start, a_land = cand, st, ld
+                    break
+            if a_start is not None:
                 break
-            af = dur_frames(cand, fps)
-            st, ld = a_start0, a_start0 + af
-            if cand == "scale_punch":
-                snap = _next_beat(ld, beat)
-                if snap <= limit:
-                    st, ld = snap - af, snap
-            if ld <= limit:
-                accent, a_start, a_land = cand, st, ld
-                break
-        else:
-            accent = None
         if a_start is None:
             accent = None
         sc["motion"] = {
