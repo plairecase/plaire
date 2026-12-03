@@ -59,7 +59,9 @@ const ScreenView: React.FC<{s: TextScreen}> = ({s}) => {
   const lines = s.text.split(' / ');
   const total = s.durationInFrames;
   // фраза целиком: появление (slide_up / none) и мягкий уход в последние 0.25 с (у лупа — без ухода)
-  const inP = s.animateIn && anim === 'slide_up' ? lerp(frame, 0, msToFrames(300, fps)) : 1;
+  // slide_up — фраза целиком поднимается на 8 px; у плашки L4 сама плашка проявляется за 200 мс вместе со словами
+  const inP = s.animateIn && anim === 'slide_up' ? lerp(frame, 0, msToFrames(300, fps))
+    : s.animateIn && layout === 'L4' ? lerp(frame, 0, msToFrames(200, fps)) : 1;
   const outP = s.holdEnd || anim === 'reveal' || anim === 'words' ? 1 : lerp(frame, total - msToFrames(250, fps), total, 1, 0);
   const top = s.top ?? (layout === 'L3' ? 330 : 300);
 
@@ -106,8 +108,8 @@ const ScreenView: React.FC<{s: TextScreen}> = ({s}) => {
   const isPlate = layout === 'L4';
   const native = layout === 'L3';
   const style: React.CSSProperties = native ? {
-    left: TEXT_LEFT, width: TEXT_RIGHT - TEXT_LEFT, textAlign: 'center', fontWeight: 600, fontSize: 64,
-    lineHeight: '74px', letterSpacing: '-0.015em', color: palette.on_photo, textShadow: effects.text_on_photo_shadow,
+    left: TEXT_LEFT, width: TEXT_RIGHT - TEXT_LEFT, textAlign: 'center', fontWeight: 600, fontSize: 70,
+    lineHeight: '80px', letterSpacing: '-0.015em', color: palette.on_photo, textShadow: effects.text_on_photo_shadow,
   } : isPlate ? {
     left: TEXT_LEFT, maxWidth: TEXT_RIGHT - TEXT_LEFT, fontWeight: 600, fontSize: 76, lineHeight: '96px',
     letterSpacing: '-0.025em', color: palette.on_photo, background: 'rgba(29,29,27,0.85)', padding: '24px 34px',

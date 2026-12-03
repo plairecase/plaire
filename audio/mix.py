@@ -96,8 +96,10 @@ def normalize(raw: Path, out: Path) -> dict:
     """−14 LUFS / −1 dBTP для редкой дорожки (SFX, живой звук): усиление по замеру + мягкий лимитер."""
     # Редкие SFX: loudnorm на таких дорожках промахивается. Ставим усиление по замеру
     # и мягкий лимитер на −1 dBTP, затем перепроверяем (до 3 итераций).
+    # Живой звук исходника (щелчки) — очень большой пик-фактор: при большом усилении сначала мягкий компрессор,
+    # иначе лимитер съедает громкость; до 6 итераций, лимитер с запасом под true peak −1 dBTP.
     cur = raw
-    for it in range(3):
+    for it in range(6):
         m = _measure(cur)
         try:
             gain = -14.0 - float(m["input_i"])
@@ -105,9 +107,10 @@ def normalize(raw: Path, out: Path) -> dict:
             break
         if abs(gain) <= 0.5 and float(m.get("input_tp", 0)) <= -1.0:
             break
+        comp = "acompressor=threshold=-30dB:ratio=3:attack=3:release=120:makeup=1," if gain > 6 else ""
         nxt = out.with_name(f"{out.stem}_it{it}.wav")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(cur), "-af",
-                        f"volume={gain:.2f}dB,alimiter=limit=0.83:attack=1:release=50:level=false",
+                        f"{comp}volume={gain:.2f}dB,alimiter=limit=0.78:attack=0.5:release=60:level=false",
                         "-ar", "48000", str(nxt)], check=True)
         if cur != raw:
             cur.unlink(missing_ok=True)

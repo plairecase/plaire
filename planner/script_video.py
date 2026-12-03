@@ -83,7 +83,7 @@ def _place_text(sc: dict, shot: dict, clips: list[dict], clip_idx: int, world: s
         sc["top"] = 1100 if bot * 1920 < 1080 else max(300, int(top * 1920) - 200)
         return
     lines = max(1, len(sc["text"].split(" / ")), math.ceil(len(sc["text"]) / (10 if layout == "L2" else 17)))
-    line_h = {"L2": 190, "L3": 74, "L4": 96}.get(layout, 100)
+    line_h = {"L2": 190, "L3": 80, "L4": 96}.get(layout, 100)
     block = lines * line_h + (48 if layout == "L4" else 0)
     base = 330 if layout == "L3" else 300
     need_top = (base + block + 30) / 1920 + 0.04

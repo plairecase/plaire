@@ -654,8 +654,8 @@ def main(argv=None) -> int:
         fill_colors(p)
         text_colors(p)
         landing_targets = prep_transitions(p)
-        if p.props.get("textAnim") != "fade":
-            punch_splits(p)                                # спокойный монтаж — без резких наездов внутри плана
+        if p.props.get("textAnim") != "fade" and not getattr(p, "script", None):
+            punch_splits(p)                                # ролик по сценарию — только монтаж сценария                                # спокойный монтаж — без резких наездов внутри плана
         timing["нарезка"] = timing.get("нарезка", 0) + time.time() - t1
         p.sfx = mix.pick(lib, p.sfx, rng)
         for c in p.sfx:
@@ -721,7 +721,11 @@ def main(argv=None) -> int:
                 errs.append(f"с роликом {prev['folder']} общих отрезков {shared} > 1")
             if q.first_shot == p.first_shot:
                 errs.append(f"тот же первый план, что в {prev['folder']}")
-            if q.purpose == p.purpose and q.template == p.template and len(cfg["templates"]["premium"]) > 1:
+            if getattr(p, "script", None) and getattr(q, "script", None):
+                vp_a, vp_b = p.script.get("visual_pack") or {}, q.script.get("visual_pack") or {}
+                if sum(vp_a.get(k_) != vp_b.get(k_) for k_ in set(vp_a) | set(vp_b)) < 3:
+                    errs.append(f"визуальный пакет отличается от {prev['folder']} меньше чем в 3 полях")
+            elif q.purpose == p.purpose and q.template == p.template and len(cfg["templates"]["premium"]) > 1:
                 errs.append(f"тот же шаблон, что в {prev['folder']}")
             if mid and prev.get("mid") is not None:
                 ss = ssim_frames(mid[0], prev["mid"])
@@ -935,6 +939,7 @@ def main(argv=None) -> int:
             tt, ig = cap.get("tiktok", "").strip(), cap.get("instagram", "").strip()
             screens = [sc["text"].replace(" / ", " ") for sc in p.props["screens"]]
             errs = text_check.check_caption(tt, "tiktok", screens) + text_check.check_caption(ig, "instagram", screens)
+            errs = [e for e in errs if not e.startswith("эмодзи")]      # спецификация агентов: эмодзи — только в подписях
             if "the slim condom case by plaire" in (tt + ig).lower():
                 errs.append("строка «The slim condom case by Plaire» запрещена")
             for line_ in (tt.splitlines()[:1] + ig.splitlines()[:1]):
@@ -1041,10 +1046,13 @@ def main(argv=None) -> int:
     scripts = json.loads(args.scripts.read_text(encoding="utf-8"))["scripts"] if args.scripts else []
     if scripts:
         want = [("premium", sc_.get("purpose", "organic")) for sc_ in scripts]
-        max_att = 1                                       # сценарий собирается однозначно: повтор ничего не даст
+        max_att = 2                                       # вторая попытка — только если 3D-переход не попал в план B
+    no3d: set = set()
 
     def make_script_plan(vi: int):
         sc_ = scripts[vi]
+        if sc_["id"] in no3d:                             # 3D-переход не попал в кадр B → склейка (замечание в отчёт)
+            sc_ = {**sc_, "visual_pack": {**(sc_.get("visual_pack") or {}), "transition_3d": None}}
         mode_ = (sc_.get("audio") or {}).get("mode") or (sc_.get("visual_pack") or {}).get("audio_mode") or "music"
         pick_framings()
         tries = max(1, len(all_tracks)) if mode_ == "music" else 1
@@ -1064,6 +1072,8 @@ def main(argv=None) -> int:
                 skipped.append(f"{sc_['id']}: {e}")
                 return None
         built.track, built.track_path = track, tpath
+        if sc_["id"] in no3d:
+            built.notes.append("3D-переход не попал в кадр B — заменён склейкой")
         print(f"  сценарий {sc_['id']}: " + "; ".join(f"бит {c['n']} {c['role']} → {c['file']} {c['in']:.2f}–{c['out']:.2f}"
                                                      for c in built.cast), flush=True)
         return built
@@ -1091,6 +1101,13 @@ def main(argv=None) -> int:
                 ctx.avoid_hooks.add(p.hook_id)                # хук не прошёл — в следующей попытке другой
             elif not r["errors"]:
                 ctx.avoid_hooks.add(p.hook_id)                # хорошие хуки не повторяем в другие ролики дня
+            if scripts:
+                if any(e.startswith("3D-переход не попал") for e in r["errors"]) and p.script["id"] not in no3d:
+                    no3d.add(p.script["id"])
+                    best = r
+                    continue
+                best = r if best is None or len(r["errors"]) <= len(best["errors"]) else best
+                break
             if not r["errors"] or all(e.startswith("визуальная проверка не выполнена") for e in r["errors"]):
                 best = r                                  # без проверки Claude попытки ничего не изменят
                 break
@@ -1240,7 +1257,11 @@ def main(argv=None) -> int:
                else "⚠️ без музыки (папка Music пустая); ") + snd
         L += [f"## {r['folder']}",
               f"- {p.purpose}, {p.duration_s:.1f} с, {len(p.segments)} планов, цвет {p.color}, сетка {p.bpm:.0f} BPM",
-              (f"- fix-03: мир {p.checks.get('world')} {int(p.checks.get('world_share', 0) * 100)} %, смен мира "
+              (f"- монтаж по сценарию: мир {p.checks.get('world')} {int(p.checks.get('world_share', 0) * 100)} % "
+               f"{'✅' if p.checks.get('world_consistency') else '❌'} · руки {'✅' if p.checks.get('hands_consistency') else '❌'}"
+               f" · цвет {'✅' if p.checks.get('color_consistency') else '❌'} · время чтения "
+               f"{'✅' if p.checks.get('reading_time_ok') else '❌'}" if getattr(p, "script", None) else
+               f"- fix-03: мир {p.checks.get('world')} {int(p.checks.get('world_share', 0) * 100)} %, смен мира "
                f"{p.checks.get('world_changes')} {'✅' if p.checks.get('world_consistency') else '❌'} · руки "
                f"{'✅' if p.checks.get('hands_consistency') else '❌'} · цвет {'✅' if p.checks.get('color_consistency') else '❌'}"
                f" · текст = план {'✅' if p.checks.get('text_shot_match') else '❌'} · внутри в первые 3 с "
