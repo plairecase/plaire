@@ -151,3 +151,25 @@ def test_motion_presets_hook_and_beats():
         assert sum(1 for x in p.text_motion if x in motion.HEAVY) <= 2
         assert all(a["overshoot"] <= (0.08 if a["spring"] == "magnet" else 0.03) for a in tl)
     assert motion.pick_accent("Hidden magnet. / Ultra-slim.", "slim") == 2
+
+
+def test_motion_qc_passes_on_built_plan_and_catches_bad_hook():
+    from planner import motion
+    p = script_video.build(ctx(), script(), TRACK, motion_on=True)
+    errs, _ = motion.qc(p.props, 30, p.unit, p.text_motion)
+    assert errs == [], errs
+    p.props["screens"][0]["motion"]["enter"]["preset"] = "blur_rise"
+    errs, _ = motion.qc(p.props, 30, p.unit, p.text_motion)
+    assert any("хук" in e for e in errs)
+
+
+def test_camera_continues_motion_across_cut():
+    from planner import motion
+    clips = [{"from": 0, "durationInFrames": 30, "pushIn": [1.0, 1.04]},
+             {"from": 30, "durationInFrames": 30, "pushIn": [1.0, 1.0], "transitionIn": {"type": "whip", "frames": 6}}]
+    flows = [{"start": (0, 0), "end": (3.0, 0.0)}, {"start": (0.0, 0.0), "end": (0, 0)}]
+    checks = motion.camera(clips, flows, 30, random.Random(1))
+    assert clips[1]["camera"]["drift"][0] > 0 and abs(clips[1]["camera"]["drift"][0]) <= 1.5   # в ту же сторону, ≤ 1.5 %/с
+    assert clips[1]["camera"]["motionBlur"] == 6                                                # whip — с motion blur
+    assert clips[1]["pushIn"][1] >= 1.04
+    assert checks[0]["angle"] == 0.0

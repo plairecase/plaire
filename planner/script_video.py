@@ -257,6 +257,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         f"{script['id']}:hook", total, C, first["shot"]["id"])
     plan.purpose = script.get("purpose", "organic")
     plan.bpm = round(bpm, 1)
+    plan.unit = unit                                       # длина доли сетки, с (посадки motion)
     plan.script = script
     plan.audio_mode = mode
     plan.text_ids = []

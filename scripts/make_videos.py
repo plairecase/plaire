@@ -266,6 +266,8 @@ def main(argv=None) -> int:
     ap.add_argument("--local", type=Path)
     ap.add_argument("--hdr-compare", action="store_true")
     ap.add_argument("--force3d", default="", help="3D-планы через запятую для теста этапа: s_two_colours,s_profile")
+    ap.add_argument("--motion", action="store_true",
+                    help="Apple motion (docs/apple-motion.md) в роликах по сценарию — тест до «ок» владельца")
     ap.add_argument("--scripts", help="агенты, этап 2: JSON со сценариями (файл или файл:id1,id2)")
     ap.add_argument("--only", default="all", choices=["all", "premium", "promote"],
                     help="собрать только один ролик (тест этапа 3D)")
@@ -602,6 +604,8 @@ def main(argv=None) -> int:
                     p.three.setdefault("dropped", []).append(f"{l['scene']}: {why}")
         return targets
 
+    motion_on = bool(args.motion or (cfg.get("motion") or {}).get("apple_enabled"))
+
     def produce(p, name: str) -> dict:
         """Нарезка → рендер → звук → проверки (техника, план fix-03, визуальная Claude)."""
         t1 = time.time()
@@ -641,6 +645,20 @@ def main(argv=None) -> int:
             sg.out = rel
         if whole is not None:
             whole.unlink(missing_ok=True)
+        if getattr(p, "motion_style", None):
+            # виртуальная камера: наезд по кривой move, дрейф продолжает движение конца прошлого плана (§4.1)
+            from planner import motion as motion_mod
+            flows = []
+            for clip in p.props["clips"]:
+                d_s = clip["durationInFrames"] / fps_
+                f = REMOTION / "public" / clip["src"]
+                try:
+                    flows.append({"start": motion_mod.flow_dir(f, 0, min(0.33, d_s), fps_),
+                                  "end": motion_mod.flow_dir(f, max(0, d_s - 0.33), d_s, fps_)})
+                except Exception as e:                   # noqa: BLE001
+                    print(f"  оптический поток {clip['src']}: {e}", flush=True)
+                    flows.append({})
+            p.cut_angles = motion_mod.camera(p.props["clips"], flows, fps_, rng, p.motion_style)
         # 3D-планы: фон, свет и зерно — по реальному плану перед ними (инструкция 3D, раздел 4)
         for l in p.props.get("threeD") or []:
             if "afterClip" not in l:
@@ -702,6 +720,26 @@ def main(argv=None) -> int:
         errs = probe_ok(final, "promote" if p.purpose == "promote" else p.template)
         errs += tail_black(final)
         errs += edge_bands(final, p.props.get("fps", 30))
+        if getattr(p, "motion_style", None):
+            # Apple motion: проверки §7 по таймлайну анимаций; timeline.json — в артефакт Actions, не в Done
+            from planner import motion as motion_mod
+            fps_m = p.props.get("fps", 30)
+            unit_m = getattr(p, "unit", None) or 0.5
+            m_errs, m_warns = motion_mod.qc(p.props, fps_m, unit_m, p.text_motion, getattr(p, "cut_angles", None))
+            errs += m_errs + motion_mod.static_runs(final, fps_m)
+            p.notes = list(getattr(p, "notes", []) or []) + m_warns
+            (WORK / f"timeline_{name}.json").write_text(json.dumps({
+                "motion_style": p.motion_style, "text_motion": p.text_motion,
+                "text": motion_mod.timeline(p.props["screens"], fps_m),
+                "camera": [{"clip": i, "from": c["from"], "frames": c["durationInFrames"], "pushIn": c.get("pushIn"),
+                            "curve": "move", **(c.get("camera") or {})} for i, c in enumerate(p.props["clips"])],
+                "cuts": getattr(p, "cut_angles", []), "render_s": round(timing.get("рендер", 0), 1)},
+                ensure_ascii=False, indent=1), encoding="utf-8")
+            try:
+                motion_mod.curves_png(json.loads((WORK / f"timeline_{name}.json").read_text(encoding="utf-8")),
+                                      p.props["durationInFrames"], fps_m, WORK / f"curves_{name}.png")
+            except Exception as e:                       # noqa: BLE001
+                print(f"  график кривых: {e}", flush=True)
         errs += audio_ok(final)
         errs += text_timeline(p.props)
         sc0 = p.props["screens"][0] if p.props["screens"] else None
@@ -1069,7 +1107,7 @@ def main(argv=None) -> int:
         for k_ in range(tries):
             track, tpath = next_track() if mode_ == "music" else (None, None)
             try:
-                built = script_video.build(ctx, sc_, track)
+                built = script_video.build(ctx, sc_, track, motion_on=motion_on)
                 break
             except script_video.ScriptError as e:
                 # сетка зависит от темпа трека: текст не успевают прочитать / длина вне рамок → другой трек

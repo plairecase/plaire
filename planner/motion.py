@@ -227,3 +227,244 @@ def spring_overshoot(name: str) -> float:
         return 0.0
     z = 1 - b
     return round(math.exp(-math.pi * z / math.sqrt(1 - z * z)), 4)
+
+
+# ── виртуальная камера и непрерывность движения (§4.1) ─────────────────────────────────────────────────
+
+def flow_dir(video: Path, start_s: float, end_s: float, fps: int = 30) -> tuple[float, float]:
+    """Среднее движение картинки (оптический поток Фарнебэка) на отрезке клипа → (dx, dy) в % кадра/с."""
+    import cv2
+    import numpy as np
+
+    cap = cv2.VideoCapture(str(video))
+    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    a, b = max(0, int(start_s * fps)), min(n - 1, int(end_s * fps))
+    frames = []
+    for i in range(a, b + 1, 2):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, i)
+        ok, f = cap.read()
+        if ok:
+            frames.append(cv2.cvtColor(cv2.resize(f, (135, 240)), cv2.COLOR_BGR2GRAY))
+    cap.release()
+    if len(frames) < 2:
+        return 0.0, 0.0
+    vs = []
+    for f0, f1 in zip(frames, frames[1:]):
+        fl = cv2.calcOpticalFlowFarneback(f0, f1, None, 0.5, 3, 15, 3, 5, 1.2, 0)
+        vs.append((float(np.median(fl[..., 0])), float(np.median(fl[..., 1]))))
+    dx, dy = (sum(v[k] for v in vs) / len(vs) for k in (0, 1))
+    step_s = 2 / fps
+    return round(dx / 135 * 100 / step_s, 3), round(dy / 240 * 100 / step_s, 3)
+
+
+def angle(a: tuple[float, float], b: tuple[float, float]) -> float | None:
+    """Угол между направлениями движения, град.; None — если одно из движений почти нулевое."""
+    na, nb = math.hypot(*a), math.hypot(*b)
+    if na < 0.3 or nb < 0.3:
+        return None
+    c = max(-1.0, min(1.0, (a[0] * b[0] + a[1] * b[1]) / (na * nb)))
+    return round(math.degrees(math.acos(c)), 1)
+
+
+def camera(clips: list[dict], flows: list[dict], fps: int, rng, style: str = "apple") -> list[dict]:
+    """Виртуальная камера на реальных планах: наезд 1.00 → 1.04–1.06 (кривая move) и дрейф, продолжающий
+    движение конца прошлого плана (≤ 1.5 % кадра/с). flows[i] = {"start": (dx, dy), "end": (dx, dy)} в % кадра/с.
+    → проверки склеек: [{"cut": i, "angle": град | None}]."""
+    tm = TOKENS["timing"]
+    lo, hi = tm["camera_push"]
+    vmax = tm["drift_max_pct_per_s"]
+    checks = []
+    for i, c in enumerate(clips):
+        if c.get("role") == "loop" or c.get("freeze"):
+            continue                                     # луп кончается кадром 0 — его камеру не трогаем
+        s0 = (c.get("pushIn") or [1.0, 1.0])[0]
+        cam = {"motionBlur": 6 if any((c.get(k) or {}).get("type") in ("push", "whip")
+                                      for k in ("transitionIn", "transitionOut")) else 0}
+        drift = None
+        if i > 0 and i - 1 < len(flows) and flows[i - 1].get("end"):
+            ex, ey = flows[i - 1]["end"]
+            own = flows[i].get("start", (0.0, 0.0)) if i < len(flows) else (0.0, 0.0)
+            v = math.hypot(ex, ey)
+            if v >= 0.3:
+                k = min(vmax, v) / v
+                # картинка B уже едет сама — добавляем столько, чтобы общее движение шло туда же
+                drift = (round(ex * k - own[0] * 0.5, 3), round(ey * k - own[1] * 0.5, 3))
+                n = math.hypot(*drift)
+                if n > vmax:
+                    drift = (round(drift[0] * vmax / n, 3), round(drift[1] * vmax / n, 3))
+        if drift:
+            cam["drift"] = list(drift)
+        if i > 0:
+            # наезд не у плана 0: его масштаб на кадре 0 = кадр лупа
+            c["pushIn"] = [round(s0, 3), round(s0 * rng.uniform(lo + 0.04, hi), 3)]
+        if not cam["motionBlur"]:
+            cam.pop("motionBlur")
+        c["camera"] = cam
+        if i > 0 and i - 1 < len(flows) and i < len(flows):
+            a_end = flows[i - 1].get("end", (0.0, 0.0))
+            ad = (clips[i - 1].get("camera") or {}).get("drift") or (0.0, 0.0)
+            a_end = (a_end[0] + ad[0], a_end[1] + ad[1])
+            b_start = flows[i].get("start", (0.0, 0.0))
+            b_tot = (b_start[0] + (drift or (0, 0))[0], b_start[1] + (drift or (0, 0))[1])
+            checks.append({"cut": i, "angle": angle(a_end, b_tot)})
+    return checks
+
+
+# ── проверки §7 (по timeline.json и плану) ──────────────────────────────────────────────────────────────
+
+def qc(props: dict, fps: int, unit: float, text_motion: list[str], cut_angles: list[dict] | None = None) -> tuple[list[str], list[str]]:
+    """→ (ошибки, предупреждения). Ошибки — пересборка; предупреждения — в отчёт."""
+    errs, warns = [], []
+    screens, clips = props.get("screens") or [], props.get("clips") or []
+    tl = timeline(screens, fps)
+    beat = unit * fps
+    if any(a["curve"] == "linear" for a in tl):
+        errs.append("motion: линейная кривая не у дрейфа камеры")
+    for a in tl:
+        lim = 0.08 if a["spring"] == "magnet" else 0.03
+        if a["overshoot"] > lim:
+            errs.append(f"motion: перелёт {a['preset']} {a['overshoot'] * 100:.1f} % > {lim * 100:.0f} %")
+    if screens:
+        m0 = screens[0].get("motion") or {}
+        if (m0.get("enter") or {}).get("preset") != "settle" or screens[0].get("from") != 0:
+            errs.append("motion: хук на кадре 0 — только settle")
+    for k, sc in enumerate(screens):
+        m = sc.get("motion")
+        if not m:
+            errs.append(f"motion: надпись {k + 1} без анимации")
+            continue
+        if k and m["enter"]["preset"] == "settle":
+            errs.append(f"motion: settle не у хука (надпись {k + 1})")
+        if not m.get("accent") and sc["durationInFrames"] > 1.5 * fps:
+            errs.append(f"motion: надпись {k + 1} без акцента дольше 1.5 с")
+        if not m.get("exit") and not sc.get("holdEnd") and k < len(screens) - 1:
+            errs.append(f"motion: надпись {k + 1} без выхода")
+        if k:
+            land = sc["from"] + m["enter"]["land"]
+            if abs(land - round(land / beat) * beat) > 1.0 + 1e-6:
+                errs.append(f"motion: посадка надписи {k + 1} не на долю ({land} кадр)")
+        a = m.get("accent")
+        if a and a["preset"] == "scale_punch":
+            al = sc["from"] + a["land"]
+            if abs(al - round(al / beat) * beat) > 1.0 + 1e-6:
+                warns.append(f"motion: удар акцента надписи {k + 1} не на долю (не хватило места)")
+    if len(set(text_motion)) < 4:
+        errs.append(f"motion: пресетов текста {len(set(text_motion))} < 4")
+    if sum(1 for p in set(text_motion) if p in HEAVY) > 2:
+        errs.append("motion: тяжёлых пресетов > 2")
+    depth = sum(1 for sc in screens if ((sc.get("motion") or {}).get("exit") or {}).get("preset") in ("depth_push", "hide_behind"))
+    if depth > 1:
+        errs.append("motion: выходов в глубину > 1")
+    # одновременно ≤ 3 элементов: надписи (слова фразы — один), переходы, 3D-слои
+    n_fr = props.get("durationInFrames", 0)
+    for f in range(0, n_fr, 2):
+        act = 0
+        for sc in screens:
+            m = sc.get("motion") or {}
+            rel = f - sc["from"]
+            if 0 <= rel < sc["durationInFrames"]:
+                parts = [m.get("enter"), m.get("accent"), m.get("exit")]
+                if any(p and p.get("start") is not None and p["start"] <= rel <= p.get("land", p.get("end", 0)) for p in parts):
+                    act += 1
+        for c in clips:
+            t = c.get("transitionIn") or {}
+            if t.get("type") not in (None, "cut") and c["from"] <= f < c["from"] + t.get("frames", 0):
+                act += 1
+        for l3 in props.get("threeD") or []:
+            if l3["from"] <= f < l3["from"] + l3["durationInFrames"]:
+                act += 1
+        if act > 3:
+            errs.append(f"motion: одновременно {act} анимаций на кадре {f}")
+            break
+    for c in clips:
+        if any((c.get(k) or {}).get("type") in ("push", "whip") for k in ("transitionIn", "transitionOut")) \
+                and not (c.get("camera") or {}).get("motionBlur"):
+            errs.append("motion: push/whip без motion blur")
+            break
+    for ca in cut_angles or []:
+        if ca["angle"] is not None and ca["angle"] >= 45:
+            warns.append(f"движение на склейке {ca['cut']}: угол {ca['angle']}° ≥ 45° (кадры едут в разные стороны)")
+    return errs, warns
+
+
+def static_runs(video: Path, fps: int = 30, limit_s: float = 1.0) -> list[str]:
+    """Нет статичных отрезков > 1.0 с (разница соседних кадров ≈ 0)."""
+    import cv2
+    import numpy as np
+
+    cap = cv2.VideoCapture(str(video))
+    prev, run, worst, t, step = None, 0, 0.0, 0, max(1, fps // 10)
+    i = 0
+    while True:
+        ok, f = cap.read()
+        if not ok:
+            break
+        if i % step == 0:
+            g = cv2.cvtColor(cv2.resize(f, (108, 192)), cv2.COLOR_BGR2GRAY).astype(np.float32)
+            if prev is not None:
+                if float(np.abs(g - prev).mean()) < 0.12:
+                    run += step
+                    worst = max(worst, run / fps)
+                else:
+                    run = 0
+            prev = g
+        i += 1
+    cap.release()
+    return [f"статичный отрезок {worst:.1f} с > {limit_s} с"] if worst > limit_s else []
+
+
+# ── график кривых для владельца (§8.8): время → значение, текст и камера ───────────────────────────────
+
+def bezier(p: list[float], x: float) -> float:
+    """CSS cubic-bezier(p) в точке x (как Easing.bezier)."""
+    x1, y1, x2, y2 = p
+    lo, hi = 0.0, 1.0
+    for _ in range(40):
+        t = (lo + hi) / 2
+        bx = 3 * (1 - t) ** 2 * t * x1 + 3 * (1 - t) * t * t * x2 + t ** 3
+        lo, hi = (t, hi) if bx < x else (lo, t)
+    t = (lo + hi) / 2
+    return 3 * (1 - t) ** 2 * t * y1 + 3 * (1 - t) * t * t * y2 + t ** 3
+
+
+def spring_x(name: str, t: float) -> float:
+    p = TOKENS["spring"][name]
+    w, z = 2 * math.pi / p["duration"], 1 - p["bounce"]
+    if t <= 0:
+        return 0.0
+    if z >= 1:
+        return 1 - (1 + w * t) * math.exp(-w * t)
+    wd = w * math.sqrt(1 - z * z)
+    return 1 - math.exp(-z * w * t) * (math.cos(wd * t) + z * w / wd * math.sin(wd * t))
+
+
+def curves_png(tl: dict, total_frames: int, fps: int, out: Path) -> Path:
+    """Полосы: каждая анимация текста (вход / акцент / выход) и наезд камеры каждого плана, 0 → 1 по времени."""
+    import cv2
+    import numpy as np
+
+    rows = [a for a in tl["text"] if a["part"] != "drift"] + [
+        {"element": f"cam{c['clip']}", "part": "camera", "preset": "push", "start": c["from"],
+         "land": c["from"] + c["frames"], "curve": "move", "spring": None} for c in tl["camera"]]
+    W, H, pad = 1400, 46, 170
+    img = np.full((H * len(rows) + 40, W, 3), 255, np.uint8)
+    sx = (W - pad - 20) / max(1, total_frames)
+    for k, a in enumerate(rows):
+        y0 = 30 + k * H
+        cv2.putText(img, f"{a['element']} {a['preset']}"[:22], (6, y0 + 28), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (40, 40, 40), 1)
+        cv2.line(img, (pad, y0 + H - 8), (W - 20, y0 + H - 8), (225, 225, 225), 1)
+        pts = []
+        dur = max(1, a["land"] - a["start"])
+        for f in np.linspace(a["start"], a["start"] + (dur * 1.6 if a["spring"] else dur), 80):
+            x = (f - a["start"]) / dur
+            v = spring_x(a["spring"], (f - a["start"]) / fps) if a["spring"] else bezier(TOKENS["ease"][a["curve"]], min(1, x))
+            if a["part"] == "exit":
+                v = 1 - v
+            pts.append((int(pad + f * sx), int(y0 + H - 8 - v * (H - 14))))
+        cv2.polylines(img, [np.array(pts, np.int32)], False, (23, 54, 125) if a["part"] != "camera" else (90, 90, 90), 2)
+    for s in range(0, int(total_frames / fps) + 1):                 # секунды
+        x = int(pad + s * fps * sx)
+        cv2.line(img, (x, 18), (x, img.shape[0] - 4), (200, 200, 200), 1)
+        cv2.putText(img, f"{s}s", (x + 2, 14), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (120, 120, 120), 1)
+    cv2.imwrite(str(out), img)
+    return out

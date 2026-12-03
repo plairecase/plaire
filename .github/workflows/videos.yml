@@ -22,6 +22,10 @@ on:
         description: "Агенты: файл сценариев (например agents/scripts/stage2_manual.json) — ролики по сценариям"
         required: false
         default: ""
+      motion:
+        description: "Apple motion (docs/apple-motion.md) в роликах по сценарию — тест до «ок» владельца"
+        type: boolean
+        default: false
       vision:
         description: "Проверять ролики через Claude (тратит кредит Anthropic)"
         type: boolean
@@ -100,12 +104,14 @@ jobs:
           IN_FORCE3D: ${{ inputs.force3d }}
           IN_VISION: ${{ inputs.vision }}
           IN_SCRIPTS: ${{ inputs.scripts }}
+          IN_MOTION: ${{ inputs.motion }}
         run: |
           args=(--mode test --only "$IN_ONLY")
           [ -n "$IN_SEED" ] && args+=(--seed "$IN_SEED")
           [ -n "$IN_FORCE3D" ] && args+=(--force3d "$IN_FORCE3D")
           [ "$IN_VISION" = "true" ] || args+=(--no-vision)
           [ -n "$IN_SCRIPTS" ] && args+=(--scripts "$IN_SCRIPTS")
+          [ "$IN_MOTION" = "true" ] && args+=(--motion)
           python -m scripts.make_videos "${args[@]}"
 
       - name: Превью (артефакт)
@@ -117,6 +123,8 @@ jobs:
             work/videos_report.md
             work/contact_*.jpg
             work/hdr_compare.jpg
+            work/timeline_*.json
+            work/curves_*.png
           if-no-files-found: ignore
           retention-days: 14
 

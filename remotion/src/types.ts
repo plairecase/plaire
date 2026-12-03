@@ -24,6 +24,8 @@ export type ClipSpec = {
   freeze?: boolean;         // луп спокойного монтажа: стоп-кадр (кадр 0 ролика)
   preroll?: boolean;   // луп = живой разбег дубля перед кадром 0
   holdStart?: number;  // луп-разбег: кадров стоп-кадра в начале (разбег короче лупа)
+  // виртуальная камера Apple motion: наезд по кривой move, линейный дрейф (% кадра/с, x/y), motion blur на переходах
+  camera?: {drift?: [number, number]; motionBlur?: number};
 };
 
 /** Apple-style motion текста (planner/motion.py → MotionText): кадры относительно начала экрана. */
