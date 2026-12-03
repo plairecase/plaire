@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import random
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -93,29 +94,66 @@ def render(cues: list[dict], sfx_dir: Path, duration: float, out: Path) -> dict:
 
 
 def normalize(raw: Path, out: Path) -> dict:
-    """−14 LUFS / −1 dBTP для редкой дорожки (SFX, живой звук): усиление по замеру + мягкий лимитер."""
-    # Редкие SFX: loudnorm на таких дорожках промахивается. Ставим усиление по замеру
-    # и мягкий лимитер на −1 dBTP, затем перепроверяем (до 3 итераций).
-    # Живой звук исходника (щелчки) — очень большой пик-фактор: при большом усилении сначала мягкий компрессор,
-    # иначе лимитер съедает громкость; до 6 итераций, лимитер с запасом под true peak −1 dBTP.
+    """−14 LUFS / −1 dBTP для редкой дорожки (SFX, живой звук): усиление по замеру + лимитер.
+
+    Живой звук исходника (щелчки на тишине) — огромный пик-фактор: громкость считается по блокам со щелчками,
+    и лимитер срезает ровно то, что добавляет усиление. Поэтому сначала один раз — компрессор с порогом от
+    замера (сколько нужно, чтобы пик-фактор стал ≤ 12 дБ), потом до 6 шагов «усиление + лимитер»
+    (лимитер на 192 кГц — ловит межсэмпловые пики, true peak)."""
+    m0 = _measure(raw)
     cur = raw
-    for it in range(6):
-        m = _measure(cur)
-        try:
-            gain = -14.0 - float(m["input_i"])
-        except (KeyError, ValueError):
-            break
-        if abs(gain) <= 0.5 and float(m.get("input_tp", 0)) <= -1.0:
-            break
-        comp = "acompressor=threshold=-30dB:ratio=3:attack=3:release=120:makeup=1," if gain > 6 else ""
-        nxt = out.with_name(f"{out.stem}_it{it}.wav")
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(cur), "-af",
-                        f"{comp}volume={gain:.2f}dB,alimiter=limit=0.78:attack=0.5:release=60:level=false",
-                        "-ar", "48000", str(nxt)], check=True)
-        if cur != raw:
-            cur.unlink(missing_ok=True)
-        cur = nxt
-    cur.replace(out)
+    try:
+        crest = float(m0["input_tp"]) - float(m0["input_i"])
+    except (KeyError, ValueError):
+        crest = 0.0
+    if crest > 12:
+        thr = max(-60.0, float(m0["input_i"]) - 8)
+        ratio = min(20.0, max(2.0, crest / 2))
+        pre = out.with_name(f"{out.stem}_cmp.wav")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-af",
+                        f"aresample=192000,acompressor=threshold={thr:.1f}dB:ratio={ratio:.1f}:attack=0.2:release=60:"
+                        f"knee=4,aresample=48000", "-ar", "48000", str(pre)], check=True)
+        cur = pre
+    base = cur
+    tmp = out.with_name(f"{out.stem}_try.wav")
+
+    def apply(g: float) -> tuple[float, float]:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(base), "-af",
+                        f"volume={g:.2f}dB,aresample=192000,alimiter=limit=0.7:attack=1:release=60:level=false,"
+                        f"aresample=48000", "-ar", "48000", str(tmp)], check=True)
+        m_ = _measure(tmp)
+        return float(m_["input_i"]), float(m_["input_tp"])
+
+    # поиск усиления: громкость после лимитера растёт с усилением монотонно, но медленнее — ищем от базы,
+    # без накопления (каждый шаг — заново из исходной дорожки), сначала шагами, потом делением пополам
+    try:
+        i_b = float(_measure(base)["input_i"])
+    except (KeyError, ValueError):
+        i_b = None
+    best = None
+    if i_b is not None and i_b > -70:
+        lo, hi = None, None
+        g = -14.0 - i_b
+        for _ in range(14):
+            i_, tp_ = apply(g)
+            if best is None or abs(i_ + 14) < abs(best[1] + 14):
+                best = (g, i_)
+                shutil.copy2(tmp, out)
+            if abs(i_ + 14) <= 0.4:
+                break
+            if i_ < -14:
+                lo = g
+                g = (g + hi) / 2 if hi is not None else g + max(1.0, (-14 - i_) * 2.5)
+            else:
+                hi = g
+                g = (g + lo) / 2 if lo is not None else g - max(1.0, (i_ + 14) * 1.5)
+            if g > 60:
+                break
+        tmp.unlink(missing_ok=True)
+    if best is None:
+        shutil.copy2(base, out)
+    if base != raw:
+        base.unlink(missing_ok=True)
     after = _measure(out)
     raw.unlink(missing_ok=True)
     return {"silent": False, "lufs": float(after.get("input_i", "nan")), "true_peak": float(after.get("input_tp", "nan"))}

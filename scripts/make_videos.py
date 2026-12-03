@@ -247,7 +247,7 @@ def main(argv=None) -> int:
     ap.add_argument("--local", type=Path)
     ap.add_argument("--hdr-compare", action="store_true")
     ap.add_argument("--force3d", default="", help="3D-планы через запятую для теста этапа: s_two_colours,s_profile")
-    ap.add_argument("--scripts", type=Path, help="агенты, этап 2: JSON со сценариями — ролик по каждому сценарию")
+    ap.add_argument("--scripts", help="агенты, этап 2: JSON со сценариями (файл или файл:id1,id2)")
     ap.add_argument("--only", default="all", choices=["all", "premium", "promote"],
                     help="собрать только один ролик (тест этапа 3D)")
     args = ap.parse_args(argv)
@@ -1043,7 +1043,12 @@ def main(argv=None) -> int:
             print(f"  раскадровка: {e}", flush=True)
 
     from planner import script_video
-    scripts = json.loads(args.scripts.read_text(encoding="utf-8"))["scripts"] if args.scripts else []
+    scripts = []
+    if args.scripts:                                     # «файл» или «файл:id1,id2» — только эти сценарии
+        sp_, _, ids_ = str(args.scripts).partition(":")
+        scripts = json.loads(Path(sp_).read_text(encoding="utf-8"))["scripts"]
+        if ids_:
+            scripts = [x for x in scripts if x["id"] in ids_.split(",")]
     if scripts:
         want = [("premium", sc_.get("purpose", "organic")) for sc_ in scripts]
         max_att = 2                                       # вторая попытка — только если 3D-переход не попал в план B
