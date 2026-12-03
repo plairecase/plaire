@@ -153,7 +153,15 @@ def write_test(state_dir: str) -> dict:
                 "no_quota": "storageQuotaExceeded" in err or "storage quota" in err.lower()}
     chk = rclone("lsjson", target)
     ok = chk.returncode == 0 and json.loads(chk.stdout or "[]") != []
-    return {"ok": ok, "step": "verify", "error": "" if ok else chk.stderr.strip()[-800:]}
+    # обновление 01, раздел 2.4: эмодзи, кириллица и € — запись → чтение с Диска → байт-в-байт
+    probe = "Plaire 👀👇🖤 — кириллица, ёЁ, €29 · ü é ñ · #mensstyle\n".encode("utf-8")
+    WORK.mkdir(parents=True, exist_ok=True)
+    loc, back = WORK / "utf8_probe.txt", WORK / "utf8_probe_back.txt"
+    loc.write_bytes(probe)
+    utf8 = rclone("copyto", str(loc), f"{REMOTE}{state_dir}/utf8_probe.txt").returncode == 0 \
+        and rclone("copyto", f"{REMOTE}{state_dir}/utf8_probe.txt", str(back)).returncode == 0 \
+        and back.exists() and back.read_bytes() == probe
+    return {"ok": ok, "step": "verify", "error": "" if ok else chk.stderr.strip()[-800:], "utf8_roundtrip": utf8}
 
 
 def sa_email() -> str | None:
@@ -290,6 +298,8 @@ def build_report(cfg: dict) -> tuple[str, dict, bool]:
     lines += ["", "## Проверка записи"]
     if wt["ok"]:
         lines.append(f"- ✅ Записал `{state_dir}/healthcheck.txt`. Писать в `Done` и `_autoedit_state` получится.")
+        lines.append("- " + ("✅ Текст с эмодзи, кириллицей и € записан и прочитан с Диска байт-в-байт."
+                             if wt.get("utf8_roundtrip") else "❌ Текст с эмодзи/кириллицей/€ вернулся с Диска не байт-в-байт."))
     elif wt.get("no_quota"):
         lines += ["- ❌ Читать получается, **записывать нет**: у сервисного аккаунта нет своего места на Диске "
                   "(ошибка `storageQuotaExceeded`). Google не даёт сервисным аккаунтам создавать файлы "

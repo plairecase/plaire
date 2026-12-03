@@ -127,3 +127,30 @@ def remove_video_folder(path: str) -> None:
     if not re.fullmatch(r"Done/\d{4}-\d{2}-\d{2}/\d{1,3}", path):
         raise DriveError(f"удалять можно только папку ролика Done/<дата>/<номер>, а не «{path}»")
     _run("purge", f"{REMOTE}{path}", "--drive-use-trash=true")
+
+
+UTF8_PROBE = "Plaire 👀👇🖤 — кириллица, ёЁ, €29 · ü é ñ · #mensstyle\n"
+
+
+def roundtrip_bytes(local: Path, path: str) -> tuple[bool, int, int]:
+    """Загрузить файл и прочитать его с Диска обратно: байт-в-байт совпадение (обновление 01, раздел 2.4).
+    → (совпало, байт локально, байт с Диска)."""
+    import tempfile
+
+    upload(local, path)
+    with tempfile.TemporaryDirectory() as td:
+        back = Path(td) / "back"
+        _run("copyto", f"{REMOTE}{path}", str(back))
+        a, b = local.read_bytes(), back.read_bytes()
+    return a == b, len(a), len(b)
+
+
+def verify_remote(local: Path, path: str) -> bool:
+    """Файл, уже лежащий на Диске, совпадает с локальным байт-в-байт (без повторной загрузки)."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as td:
+        back = Path(td) / "back"
+        _run("copyto", f"{REMOTE}{path}", str(back))
+        return back.read_bytes() == local.read_bytes()
+

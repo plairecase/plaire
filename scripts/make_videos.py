@@ -1264,6 +1264,16 @@ def main(argv=None) -> int:
                 shutil.copy2(src_dir / "cover.png", up / "cover.png")      # одна обложка — нарисованная (владелец 02.12)
             caps = captions(r)
             r["captions"] = caps
+            # обновление 01, раздел 2: длина по графемам (не режем), повторы с роликами дня и последними 10
+            from qc import captions as capqc
+            grp_ = lambda x: (getattr(x["plan"], "script", None) or {}).get("compare_group")       # noqa: E731
+            day_ = [{**q["captions"], "_where": f"{folder}/{first_no + results.index(q)}"} for q in results
+                    if q is not r and q.get("captions") and not (grp_(q) and grp_(q) == grp_(r))]
+            recent_ = [{**c_, "_where": "один из последних 10 роликов"}
+                       for d_ in used_all.get("days", [])[-10:] for c_ in d_.get("caption_texts", [])][-10:]
+            cap_errs = capqc.too_long(caps) + capqc.repeats(caps, day_ + recent_)
+            if cap_errs:
+                r["errors"] = list(r.get("errors") or []) + cap_errs
             (up / "caption_tiktok.txt").write_text(caps["tiktok"] + "\n", encoding="utf-8")
             (up / "caption_instagram.txt").write_text(caps["instagram"] + "\n", encoding="utf-8")
             if caps.get("pinned_comment"):
@@ -1271,6 +1281,12 @@ def main(argv=None) -> int:
             if r["errors"]:                               # причины — только в отчёте и манифесте (файла qc.txt нет)
                 print(f"  {folder}/{remote}: {'; '.join(r['errors'])}", flush=True)
             drive.upload_dir(up, f"{dcfg['done']}/{folder}/{remote}")      # одной командой — быстрее
+            for txt_ in sorted(up.glob("*.txt")):         # подписи на Диске — байт-в-байт как локально (эмодзи, €)
+                try:
+                    if not drive.verify_remote(txt_, f"{dcfg['done']}/{folder}/{remote}/{txt_.name}"):
+                        r["errors"] = list(r.get("errors") or []) + [f"{txt_.name} на Диске не совпал байт-в-байт"]
+                except drive.DriveError as e:
+                    print(f"  проверка {txt_.name}: {e}", flush=True)
         manifest = {"date": f"{now:%Y-%m-%d}", "mode": args.mode, "run_id": os.environ.get("GITHUB_RUN_ID"),
                     "items": [manifest_item(i, r) for i, r in enumerate(results, 1)]}
         drive.write_json(f"{dcfg['state']}/manifests/{manifest_name}.json", manifest)   # в Done — только ролики
@@ -1281,6 +1297,8 @@ def main(argv=None) -> int:
                 "covers": [r.get("cover_tpl") for r in results if r.get("cover_tpl")],
                 "cover_keys": [r.get("cover_key") for r in results if r.get("cover_key")],
                 "captions": [r.get("caption_key") for r in results if r.get("caption_key")],
+                "caption_texts": [{k_: (r.get("captions") or {}).get(k_) for k_ in ("tiktok", "instagram", "pinned_comment")}
+                                  for r in results if r.get("captions")],
                 "scenarios": [getattr(r["plan"], "signature", "") for r in results],
                 "first_shots": [r["plan"].first_shot for r in results],
                 "shots": [x["shot"] for r in results for x in r["plan"].shots if x.get("shot")],
