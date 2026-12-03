@@ -1,0 +1,70 @@
+# Агенты, этап 1: архив роликов (отпечатки) + калибровка порогов похожести.
+# Запуск вручную: Actions → «Архив роликов» → Run workflow. Пишет только _autoedit_state/archive/index.jsonl.
+name: Архив роликов
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: plaire-autoedit
+  cancel-in-progress: false
+
+permissions:
+  contents: read    # отчёт — только артефакт (репозиторий публичный)
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Установить ffmpeg и rclone
+        timeout-minutes: 20
+        run: bash scripts/install_tools.sh
+
+      - name: Кеш модели эмбеддингов
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-minilm-l6-v2
+
+      - name: Python-пакеты (+ эмбеддинги и spaCy)
+        run: |
+          pip install -q -r requirements.txt
+          pip install -q --extra-index-url https://download.pytorch.org/whl/cpu torch -r agents/requirements.txt
+          python -m spacy download -q en_core_web_sm || python -m spacy download en_core_web_sm
+
+      - name: Подключить Google Диск
+        env:
+          GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
+          GDRIVE_OAUTH_TOKEN: ${{ secrets.GDRIVE_OAUTH_TOKEN }}
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: bash scripts/setup_rclone.sh
+
+      - name: Архив
+        run: python -m agents.archivist update
+
+      - name: Калибровка порогов
+        run: python -m agents.archivist calibrate
+
+      - name: Отчёт (артефакт)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: archive-report
+          path: |
+            work/archive_report.md
+            work/calibration.md
+            work/thresholds.json
+            work/index.jsonl
+            work/archive_frames/*.jpg
+          if-no-files-found: ignore
+          retention-days: 14
