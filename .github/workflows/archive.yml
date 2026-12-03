@@ -38,7 +38,7 @@ jobs:
         run: |
           pip install -q -r requirements.txt
           pip install -q --extra-index-url https://download.pytorch.org/whl/cpu torch -r agents/requirements.txt
-          python -m spacy download -q en_core_web_sm || python -m spacy download en_core_web_sm
+          python -m spacy download en_core_web_sm || echo "spaCy-модель не скачалась — конструкции по словарю"
 
       - name: Подключить Google Диск
         env:
