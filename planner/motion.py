@@ -114,6 +114,8 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
         n = sc["durationInFrames"]
         meta = by_text.get(sc["text"], {})
         loop = sc.get("role") == "loop"
+        if i == 0:
+            sc.pop("enterAfter", None)
         # вход
         if i == 0:
             enter = "settle"
@@ -140,6 +142,11 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
             # место после посадки: пауза акцента (до 0.3 с) + короткий акцент + самый длинный выход
             need_after = round(tm["accent_delay_ms"][1] / 1000 * fps) + dur_frames("underline_draw", fps) \
                 + (dur_frames("split_reveal", fps) if not loop else 0) + 1
+            wait = sc.pop("enterAfter", 0)
+            if wait:
+                # 3D hero reveal: надпись садится, когда камера уже отъехала от макро (иначе чехол под текстом)
+                cap = math.floor(max(0, n - need_after) / beat) * beat
+                land = max(land, min(_next_beat(wait + ef, beat), int(cap + 0.5)))
             if land + need_after > n:
                 # короткая надпись (быстрый темп): вход сжимается до первой доли ≥ 0.4 с — место для акцента и выхода
                 lb = _next_beat(round(0.4 * fps), beat)

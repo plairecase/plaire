@@ -181,7 +181,8 @@ def test_apple_beats_3d_detail_pull_and_hard_stop():
                   {"n": 2, "beats": [4, 7], "role": "a_hero_show_footage", "shot_need": {"need": "open_inside"},
                    "on_screen": "Slides right in."},
                   {"n": 3, "beats": [8, 10], "role": "close_click", "shot_need": {"need": "close_click"}},
-                  {"n": 4, "beats": [11, 15], "role": "a_hero_show_3d", "shot_need": {"need": "close_click"}},
+                  {"n": 4, "beats": [11, 15], "role": "a_hero_show_3d", "shot_need": {"need": "close_click"},
+                   "on_screen": "Hidden magnet."},
                   {"n": 5, "beats": [16, 16], "role": "a_hard_stop_loop", "match_to": 1}]
     s["visual_pack"] = {**s["visual_pack"], "motion_style": "apple"}
     c = ctx()
@@ -190,6 +191,11 @@ def test_apple_beats_3d_detail_pull_and_hard_stop():
     clips = p.props["clips"]
     assert clips[1]["detailPull"] and clips[1]["pushIn"] == [1.45, 1.0]          # деталь → целый чехол
     assert any(l["type"] == "hero_reveal" for l in p.props["threeD"])            # 3D hero reveal поверх бита
+    l3 = next(l for l in p.props["threeD"] if l["type"] == "hero_reveal")
+    s3 = next(x for x in p.props["screens"] if x["from"] == l3["from"])
+    assert s3["motion"]["enter"]["land"] >= 0.43 * l3["durationInFrames"]       # надпись — после отъезда от макро
+    assert s3["color"] == "ink" and p.three["segment"] == ["hero_reveal"]
+    assert not any("enterAfter" in x for x in p.props["screens"])
     t0, t1 = p.duck[0]
     assert abs(t1 - t0 - 0.3) < 1e-6 and not [x for x in p.sfx if t0 - 0.1 <= x["t"] <= t1]   # тишина SFX
     p0 = script_video.build(ctx(), s, TRACK, motion_on=False)                    # без флага — как раньше

@@ -260,12 +260,19 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         else:
             three.append({"type": sc3, "model": model, "tune": ctx.tunes.get(C) if hasattr(ctx, "tunes") else None,
                           "from": c["from"], "durationInFrames": c["durationInFrames"], "fade": 3})
+            if sc3 == "hero_reveal":
+                # пружина smooth без перелёта: 75 % отъезда ≈ 0.43 длительности — до этого надписи нет
+                for sc in screens:
+                    if sc["from"] == c["from"]:
+                        sc["enterAfter"] = round(0.43 * c["durationInFrames"])
 
     for sc in screens:                                     # цвет текста по зоне текста плана; уточнит make_videos
         sh = next(x for x, _, _ in chosen3 if x["shot"]["id"] == sc["shot"])
         lum = sh["shot"]["metrics"].get("text_luma") or sh["shot"]["metrics"].get("luma_top") or 0.5
         sc["color"] = "ink" if lum > 0.55 else "white"
         sc["plate"] = sc.get("layout") == "L4"
+        if any(l["from"] == sc["from"] and l["type"] in ("hero_reveal", "light_line") for l in three):
+            sc["color"] = "ink"                            # Apple-3D: светлый фон бумага → камень
 
     # Apple-style motion текста (docs/apple-motion.md): только при включённом флаге или в тесте
     text_motion = []
@@ -291,7 +298,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     plan.text_motion = text_motion
     plan.signature = "|".join(["script", script["id"]] + [f"{sg.shot_id}@{sg.src_start:.1f}" for sg in segments])
     plan.uses3d = bool(three)
-    plan.three = {"transition": trans_used, "segment": None, "model": C,
+    plan.three = {"transition": trans_used, "segment": [l["type"] for l in three if l["type"] in ("hero_reveal", "light_line")] or None, "model": C,
                   "share": round(sum(l["durationInFrames"] for l in three) / fps / max(total, 0.1), 2),
                   "transitions": len(three), "endcard": None}
     plan.shots = [{"shot": s["shot"]["id"], "file": s["file"]["name"], "role": r, "world": v(s).get("world"),

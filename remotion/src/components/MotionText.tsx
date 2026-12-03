@@ -204,9 +204,18 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
     </div>
   );
 
+  // мягкая тень сверху на пёстром/светлом фоне под белым текстом (как в ScriptText; только apple)
+  const inP = e.preset === 'settle' ? 1 : prog(frame, e.start, e.land, 'enter');
+  const top = s.top ?? 300;
+  const scrim = s.scrim && !L.plate && m.style === 'apple' ? (
+    <div style={{position: 'absolute', left: 0, right: 0, top: Math.max(0, top - 160), height: 560,
+      opacity: 0.9 * inP * blockOpacity * (1 - split),
+      background: 'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.38) 35%, rgba(0,0,0,0.3) 65%, rgba(0,0,0,0) 100%)'}} />
+  ) : null;
+
   if (split > 0) {
     // split_reveal: строка «разрезается» по горизонтали, половины уходят вверх и вниз
-    return <>{block('inset(0 0 50% 0)', -60 * split)}{block('inset(50% 0 0 0)', 60 * split)}</>;
+    return <>{scrim}{block('inset(0 0 50% 0)', -60 * split)}{block('inset(50% 0 0 0)', 60 * split)}</>;
   }
-  return block();
+  return <>{scrim}{block()}</>;
 };

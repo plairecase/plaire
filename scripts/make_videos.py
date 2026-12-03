@@ -509,9 +509,10 @@ def main(argv=None) -> int:
         """Цвет текста — по кадру, который реально будет под текстом (после кадрирования и стабилизации):
         ink только на светлом спокойном фоне, иначе белый с тенью (fix-01 §3, fix-03)."""
         import cv2
+        apple3d = {l["from"] for l in p.props.get("threeD") or [] if l.get("type") in ("hero_reveal", "light_line")}
         for sc in p.props["screens"]:
-            if sc.get("three"):
-                continue
+            if sc.get("three") or sc["from"] in apple3d:
+                continue                                 # под текстом 3D на светлом фоне — цвет задал план
             mid = sc["from"] + sc["durationInFrames"] // 2
             clip = next((c for c in reversed(p.props["clips"]) if c["from"] <= mid < c["from"] + c["durationInFrames"]
                          and c.get("src")), None)
@@ -760,8 +761,8 @@ def main(argv=None) -> int:
         for prev in results:
             q = prev["plan"]
             grp = lambda x: (getattr(x, "script", None) or {}).get("compare_group")       # noqa: E731
-            if grp(p) and grp(p) == grp(q):
-                continue                                 # тест: тот же сценарий в apple и native — сравнение рядом
+            if grp(p) and grp(q):
+                continue                                 # тест сравнения (apple ↔ native): не ролики одного дня
             shared = sum(1 for a in p.segments for b in q.segments if a.name == b.name and not a.reverse
                          and not b.reverse and not a.shot_id.endswith("#loop") and not b.shot_id.endswith("#loop") and a.src_start < b.src_start + b.src_dur and b.src_start < a.src_start + a.src_dur)
             if shared > 1:
@@ -847,7 +848,9 @@ def main(argv=None) -> int:
                         {"s_two_colours": "both colours side by side (3D, text 'Two colours.')",
                          "s_profile": "the case turning to its edge with a thin callout line (3D, text 'Ultra-slim.')",
                          "s_hero_spin": "the case slowly turning upright (3D)",
-                         "s_float_callouts": "the case floating with two labelled callout lines (3D)"}.get(x, x)
+                         "s_float_callouts": "the case floating with two labelled callout lines (3D)",
+                         "hero_reveal": "the camera pulls out from a macro of the case edge to the whole case (3D, light studio)",
+                         "light_line": "a line of light travels along the case edge (3D, light studio)"}.get(x, x)
                         for x in segs) + ". They sit on a blurred frame of the same world, so they count as the same "
                         "location. " if segs else "") + \
                     {"p_gloves_pov": "one world: white gloves on grey; one colour; open → close → edge → on palm → loop",
