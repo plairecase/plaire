@@ -129,10 +129,10 @@
   },
   "_note_daily_count": "владелец 02.12: «в день по 2 ролика» — 2 обычных ролика каждый день, рекламный (promote) по понедельникам выключен",
   "agents": {
-    "_note": "агенты сценарист → критик → монтажёр (задание владельца v2, 03.12)",
-    "writer_model": "claude-sonnet-5-5",
-    "critic_model": "claude-opus-5-5",
-    "scout_model": "claude-sonnet-5-5",
+    "_note": "агенты сценарист → критик → монтажёр (задание v2 + бюджет ≤ $10/мес, 03.12). Opus не использовать.",
+    "writer_model": "claude-haiku-5-5",
+    "critic_model": "claude-haiku-5-5",
+    "scout_model": "claude-haiku-5-5",
     "budget_min": 8,
     "similarity": {
       "_calibrated": "03.12.2026: 48 пар хуков, 20 пар подписей (разметка Claude); хуки с эмбеддингами — 100 % / 100 %",
@@ -145,6 +145,54 @@
       "phash_last": 4,
       "structure_last": 10,
       "hashtags_last": 10
-    }
+    },
+    "vision_model": "claude-haiku-5-5",
+    "briefs_per_day": 4,
+    "max_tokens": {
+      "writer": 1500,
+      "critic": 1200,
+      "vision": 300,
+      "hooks": 400
+    },
+    "scout_every_days": 14,
+    "scout_max_searches": 5,
+    "batch_cron_utc": "17 19 * * *"
+  },
+  "pricing": {
+    "_checked": "2026-12-03, platform.claude.com/docs/en/about-claude/pricing",
+    "usd_per_mtok": {
+      "claude-haiku-5-5": {
+        "input": 0.1,
+        "output": 0.5,
+        "cache_write_5m": 0.125,
+        "cache_write_1h": 0.2,
+        "cache_read": 0.01,
+        "long_prompt_over": 100000,
+        "long": {
+          "input": 0.5,
+          "output": 2.5,
+          "cache_write_5m": 0.625,
+          "cache_write_1h": 1.0,
+          "cache_read": 0.05
+        }
+      },
+      "claude-sonnet-5-5": {
+        "input": 2.0,
+        "output": 10.0,
+        "cache_write_5m": 2.5,
+        "cache_write_1h": 4.0,
+        "cache_read": 0.1
+      }
+    },
+    "batch_discount": 0.5,
+    "batch_stacks_with_cache": true,
+    "web_search_per_1000": 10.0,
+    "image_tokens": "≈ ширина × высота / 750 (документация vision)"
+  },
+  "budget": {
+    "monthly_usd": 10.0,
+    "daily_soft_usd": 0.3,
+    "daily_hard_usd": 0.6,
+    "alert_at": 0.8
   }
 }
