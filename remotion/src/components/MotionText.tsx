@@ -50,12 +50,18 @@ const Accent: React.FC<{m: MotionSpec; frame: number; fps: number; children: Rea
     );
   }
   if (p === 'color_sweep') {
+    // слово перекрашивается слева направо: копия цветом акцента поверх, открывается маской.
+    // (не background-clip: text — он не красит буквы с собственным transform, напр. в letter_rise)
     const q = prog(frame, a.start, a.land, 'move') * 100;
     return (
-      <span style={{display: 'inline-block', color: 'transparent', textShadow: 'none',
-        backgroundImage: `linear-gradient(90deg, ${accentColor} ${q}%, ${color} ${q}%)`,
-        WebkitBackgroundClip: 'text', backgroundClip: 'text',
-        filter: dark ? undefined : 'drop-shadow(0 2px 8px rgba(0,0,0,0.45))'}}>{children}</span>
+      <span style={{position: 'relative', display: 'inline-block'}}>
+        {children}
+        {q > 0 ? (
+          <span aria-hidden style={{position: 'absolute', left: 0, top: 0, color: accentColor, textShadow: 'none',
+            whiteSpace: 'nowrap', clipPath: `inset(-0.3em ${(100 - q).toFixed(2)}% -0.3em 0)`,
+            filter: dark ? undefined : 'drop-shadow(0 2px 8px rgba(0,0,0,0.45))'}}>{children}</span>
+        ) : null}
+      </span>
     );
   }
   if (p === 'weight_pulse') {

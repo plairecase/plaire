@@ -261,7 +261,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             notes.append(f"нет 3D-модели цвета {C} — бит {c['role']} на реальном плане")
         else:
             three.append({"type": sc3, "model": model, "tune": ctx.tunes.get(C) if hasattr(ctx, "tunes") else None,
-                          "from": c["from"], "durationInFrames": c["durationInFrames"], "fade": 3})
+                          "from": c["from"], "durationInFrames": c["durationInFrames"], "fade": 0})
+            # склейка на долю без кросс-фейда: под 3D лежит другой дубль — 3 кадра растворения его «мигают»
             if sc3 == "hero_reveal":
                 # пружина smooth без перелёта: 75 % отъезда ≈ 0.43 длительности — до этого надписи нет
                 for sc in screens:
