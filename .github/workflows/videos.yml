@@ -18,6 +18,10 @@ on:
         type: choice
         options: [all, premium, promote]
         default: all
+      scripts:
+        description: "Агенты: файл сценариев (например agents/scripts/stage2_manual.json) — ролики по сценариям"
+        required: false
+        default: ""
       vision:
         description: "Проверять ролики через Claude (тратит кредит Anthropic)"
         type: boolean
@@ -95,11 +99,13 @@ jobs:
           IN_SEED: ${{ inputs.seed }}
           IN_FORCE3D: ${{ inputs.force3d }}
           IN_VISION: ${{ inputs.vision }}
+          IN_SCRIPTS: ${{ inputs.scripts }}
         run: |
           args=(--mode test --only "$IN_ONLY")
           [ -n "$IN_SEED" ] && args+=(--seed "$IN_SEED")
           [ -n "$IN_FORCE3D" ] && args+=(--force3d "$IN_FORCE3D")
           [ "$IN_VISION" = "true" ] || args+=(--no-vision)
+          [ -n "$IN_SCRIPTS" ] && args+=(--scripts "$IN_SCRIPTS")
           python -m scripts.make_videos "${args[@]}"
 
       - name: Превью (артефакт)

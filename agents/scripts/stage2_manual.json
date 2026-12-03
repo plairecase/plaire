@@ -1,0 +1,257 @@
+{
+ "_note": "Этап 2 (агенты): два сценария, написанные вручную, разных типов — проверка битов и монтажа по сценарию. Тексты и подписи — только факты из brand.json.",
+ "scripts": [
+  {
+   "id": "2026-12-03_m1",
+   "brief_id": "manual_stage2_a",
+   "type": "gift_asmr_behind",
+   "purpose": "organic",
+   "series": "click_of_the_day",
+   "structure": "asmr: unwrap → reveal → click → click",
+   "angle": "A gift you hear before you see: the hidden magnet clicks shut.",
+   "world": "gloves",
+   "color": "black",
+   "hook": {
+    "text": [
+     "Gift for him?",
+     "Sound on."
+    ],
+    "mechanic": "sound_first",
+    "alt": "Listen to this gift"
+   },
+   "beats": [
+    {
+     "n": 1,
+     "beats": [
+      1,
+      3
+     ],
+     "role": "gift_question",
+     "shot_need": {
+      "show": "white gloves open a black case on grey",
+      "need": "unwrap",
+      "hands": "gloves"
+     },
+     "on_screen": "Gift for him? / Sound on.",
+     "motion": "push_in"
+    },
+    {
+     "n": 2,
+     "beats": [
+      4,
+      6
+     ],
+     "role": "reveal",
+     "shot_need": {
+      "show": "case open, a wrapper slides inside",
+      "need": "open_inside",
+      "hands": "gloves"
+     },
+     "on_screen": "Slides right in.",
+     "transition_in": "cut_on_beat",
+     "motion": "push_in"
+    },
+    {
+     "n": 3,
+     "beats": [
+      7,
+      10
+     ],
+     "role": "close_click",
+     "shot_need": {
+      "show": "flap closes, magnet snaps",
+      "need": "close_click",
+      "hands": "gloves"
+     },
+     "on_screen": "Hidden magnet. / Hear that?",
+     "transition_in": "cut_on_beat",
+     "motion": "static"
+    },
+    {
+     "n": 4,
+     "beats": [
+      11,
+      13
+     ],
+     "role": "asmr_click",
+     "shot_need": {
+      "show": "case turns and closes again, second click",
+      "need": "close_click",
+      "hands": "gloves"
+     },
+     "on_screen": "Eco-leather.",
+     "transition_in": "cut_on_beat",
+     "motion": "pull_out"
+    },
+    {
+     "n": 5,
+     "beats": [
+      14,
+      16
+     ],
+     "role": "loop",
+     "match_to": 1
+    }
+   ],
+   "rehook_at_beat": 7,
+   "payoff": "The live click of the magnet closing, then back to the first frame",
+   "audio": {
+    "mode": "source",
+    "use_source_audio_on": [
+     "gift_question",
+     "reveal",
+     "close_click",
+     "asmr_click",
+     "loop"
+    ]
+   },
+   "visual_pack": {
+    "layout": "L3",
+    "text_anim": "slide_up",
+    "transition_3d": null,
+    "pace": "asmr",
+    "audio_mode": "source",
+    "cover_template": "statement"
+   },
+   "cover": {
+    "template": "statement",
+    "headline": "Gift for him? / Sound on.",
+    "accent": "Sound",
+    "eyebrow": "CONDOM CASE · HIDDEN MAGNET",
+    "callout": {
+     "num": "01",
+     "label": "Eco-leather"
+    },
+    "frame_from_beat": 4
+   },
+   "captions": {
+    "structure": "gift_nudge",
+    "tiktok": "a condom case as a gift? hear me out 🎁🔊\neco-leather, room for two, and a hidden magnet that clicks shut\n#condomcase #plaire #giftforhim #asmr",
+    "instagram": "A condom case is an underrated gift. Eco-leather outside, room for two inside, and a hidden magnetic closure you can hear in this video.\nFree EU shipping · Link in bio — plaire.eu\n#condomcase #giftforhim #giftideas #asmr",
+    "pinned_comment": "Cognac or black — which one would you gift? 👇"
+   },
+   "facts_used": [
+    "Hidden magnetic closure",
+    "Eco-leather",
+    "Holds 2",
+    "Free EU shipping"
+   ],
+   "needs_shoot": false,
+   "shoot_request": null
+  },
+  {
+   "id": "2026-12-03_m2",
+   "brief_id": "manual_stage2_b",
+   "type": "problem_solution",
+   "purpose": "organic",
+   "series": "walletcheck",
+   "structure": "objection_text → answer → answer → loop",
+   "angle": "Why not just a wallet? Because it bends and rubs the wrapper.",
+   "world": "studio_paper",
+   "color": "cognac",
+   "hook": {
+    "text": [
+     "Why not a wallet?"
+    ],
+    "mechanic": "objection",
+    "alt": "Your wallet is the problem"
+   },
+   "beats": [
+    {
+     "n": 1,
+     "beats": [
+      1,
+      3
+     ],
+     "role": "objection_text",
+     "shot_need": {
+      "show": "cognac case closed on light paper, slow turn",
+      "need": "hero_closed"
+     },
+     "on_screen": "Why not a wallet?",
+     "layout": "L1",
+     "motion": "push_in"
+    },
+    {
+     "n": 2,
+     "beats": [
+      4,
+      7
+     ],
+     "role": "answer",
+     "shot_need": {
+      "show": "case open, wrapper lies flat inside",
+      "need": "open_inside"
+     },
+     "on_screen": "This keeps it flat.",
+     "transition_in": "cut_on_beat",
+     "motion": "push_in"
+    },
+    {
+     "n": 3,
+     "beats": [
+      8,
+      11
+     ],
+     "role": "answer",
+     "shot_need": {
+      "show": "case closed, turning on paper",
+      "need": "hero_closed"
+     },
+     "on_screen": "Hidden magnet. / Ultra-slim.",
+     "transition_in": "cut_on_beat",
+     "motion": "pull_out"
+    },
+    {
+     "n": 4,
+     "beats": [
+      12,
+      16
+     ],
+     "role": "loop",
+     "match_to": 1
+    }
+   ],
+   "rehook_at_beat": 8,
+   "payoff": "The case drops in and lands closed — slim, shut, no wallet",
+   "audio": {
+    "mode": "music",
+    "use_source_audio_on": []
+   },
+   "visual_pack": {
+    "layout": "L4",
+    "text_anim": "words",
+    "transition_3d": "t_drop_in",
+    "pace": "medium",
+    "audio_mode": "music",
+    "cover_template": "statement"
+   },
+   "cover": {
+    "template": "statement",
+    "headline": "Your wallet / isn't a case.",
+    "accent": "wallet",
+    "eyebrow": "CONDOM CASE · ULTRA-SLIM",
+    "callout": {
+     "num": "01",
+     "label": "Hidden magnet"
+    },
+    "frame_from_beat": 1
+   },
+   "captions": {
+    "structure": "objection_answer",
+    "tiktok": "why your wallet makes a bad condom case 👀 it bends and rubs the wrapper every time you sit down\nthis one keeps it flat behind a hidden magnet → link in bio\n#condomcase #plaire #walletcheck #mensstyle",
+    "instagram": "Why your wallet makes a bad condom case: it bends and rubs the wrapper every time you sit down. Plaire gives it its own flat eco-leather place with a hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #walletcheck #mensstyle #pocketessentials",
+    "pinned_comment": "Wallet, pocket or case — where do you keep yours? 👇"
+   },
+   "facts_used": [
+    "Hidden magnetic closure",
+    "Ultra-slim",
+    "Eco-leather",
+    "Free EU shipping",
+    "14-day returns"
+   ],
+   "needs_shoot": false,
+   "shoot_request": null
+  }
+ ]
+}

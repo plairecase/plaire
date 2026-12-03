@@ -89,6 +89,11 @@ def render(cues: list[dict], sfx_dir: Path, duration: float, out: Path) -> dict:
     mix = "".join(f"[a{i}]" for i in range(len(cues)))
     fc = ";".join(parts) + f";{mix}amix=inputs={len(cues)}:normalize=0,apad,atrim=0:{duration:.3f}[out]"
     subprocess.run(cmd + ["-filter_complex", fc, "-map", "[out]", "-ar", "48000", str(raw)], check=True)
+    return normalize(raw, out)
+
+
+def normalize(raw: Path, out: Path) -> dict:
+    """−14 LUFS / −1 dBTP для редкой дорожки (SFX, живой звук): усиление по замеру + мягкий лимитер."""
     # Редкие SFX: loudnorm на таких дорожках промахивается. Ставим усиление по замеру
     # и мягкий лимитер на −1 dBTP, затем перепроверяем (до 3 итераций).
     cur = raw

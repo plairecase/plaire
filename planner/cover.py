@@ -186,3 +186,30 @@ def props(tpl: str, txt: dict, brand: dict, model: str | None = None, tune: dict
 def dump(path: Path, data: dict) -> Path:
     path.write_text(json.dumps(data, ensure_ascii=False))
     return path
+
+
+def from_script(cover: dict, hook: str, rng: random.Random, recent: set[str]) -> dict | None:
+    """Обложка по сценарию: шаблон и заголовок — от сценариста (« / » — перенос строки, `accent` — акцентное
+    слово). Шаблоны без материала (problem_solution, behind, photo …) пока рисуются как statement."""
+    tpl = cover.get("template")
+    head = (cover.get("headline") or "").strip()
+    if tpl == "loop" and cover.get("word"):
+        return {"eyebrow": "CONDOM CASE · MAGNETIC CLOSURE", "headline": [],
+                "word": [{"t": cover["word"], "accent": True}], "_key": cover["word"], "_tpl": "loop"}
+    if tpl == "objection" or not head:
+        return None
+    acc = (cover.get("accent") or "").lower()
+    lines = []
+    for ln in head.split(" / "):
+        parts = []
+        for w in ln.split(" "):
+            bare = w.strip(".,!?").lower()
+            hit = bool(acc) and bare == acc or (not acc and bare in ACCENTS)
+            if hit:
+                acc = acc or bare
+            parts.append({"t": w + " ", "accent": hit})
+        parts[-1]["t"] = parts[-1]["t"].rstrip()
+        lines.append(parts)
+    return {"eyebrow": cover.get("eyebrow") or "CONDOM CASE · ECO-LEATHER", "headline": lines,
+            "callout": cover.get("callout") or {"num": "01", "label": "Holds 2"},
+            "_key": "".join(p["t"] for ln in lines for p in ln), "_tpl": "statement"}

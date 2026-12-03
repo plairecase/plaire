@@ -38,6 +38,8 @@ export type TextScreen = {
   holdEnd?: boolean;        // луп: текст держится до последнего кадра
   callout?: {x: number; y: number; until?: number};   // выноска к слоту, px; until — кадр, до которого видна
   scrim?: boolean;          // мягкое затемнение сверху под белым текстом на пёстром фоне
+  layout?: 'L1' | 'L2' | 'L3' | 'L4' | 'L5';   // ролики по сценарию: раскладка текста (ScriptText)
+  anim?: 'none' | 'slide_up' | 'words' | 'reveal' | 'type_on';
 };
 
 export type EndFrameSpec = {
@@ -87,4 +89,5 @@ export type VideoProps = {
   endFrame?: EndFrameSpec | null;
   threeD?: Layer3D[];
   textAnim?: 'words' | 'fade' | 'reveal';   // fade — текст проявляется целиком (спокойный монтаж)
+  textMode?: 'script';      // ролик по сценарию агентов: текст рисует ScriptText (раскладки L1–L5)
 };

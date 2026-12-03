@@ -1,0 +1,128 @@
+"""Подбор кадров (раздел 8): сценарист пишет кадр по смыслу, конкретный план индекса выбирает код.
+
+1. Фильтр по `need`, миру, цвету, рукам, длине ≥ длины бита.
+2. Рейтинг: hero_score, свежесть (давно не бывший отрезок выше), непрерывность действия
+   (end_state → start_state соседних битов), тот же дубль — плюс.
+3. Перебор с возвратом: если для бита не нашлось плана — пробуем другие варианты для прошлых битов.
+   Нет ни одного варианта — сценарий `infeasible`, причина уходит в список съёмок.
+
+Проверка зрением (п. 3 раздела 8) — на этапе 3, вместе со сценаристом; здесь только код.
+"""
+from __future__ import annotations
+
+from agents.beats import BEATS, NEEDS
+
+COMPAT = {"open": {"open", "closing"}, "closed": {"closed", "opening"},
+          "opening": {"open", "opening"}, "closing": {"closed", "closing"}}
+EDGE = 0.15                       # край дубля, который не берём (мигание, рука входит в кадр)
+
+
+def v(s: dict) -> dict:
+    return s["shot"]["vision"]
+
+
+def need_of(beat: dict) -> str:
+    return (beat.get("shot_need") or {}).get("need") or BEATS.get(beat["role"], {}).get("need", "any")
+
+
+def candidates(beat: dict, shots: list[dict], color: str, world: str | None, dur: float) -> list[dict]:
+    sn = beat.get("shot_need") or {}
+    need = need_of(beat)
+    test = NEEDS.get(need)
+    if test is None:
+        raise ValueError(f"бит {beat['n']}: неизвестный need «{need}»")
+    w = sn.get("world") or world
+    out = []
+    for s in shots:
+        c = v(s).get("color")
+        if c != color and not (sn.get("case_optional") and c in (None, "none")):
+            continue
+        if w and v(s).get("world") != w:
+            continue
+        if sn.get("hands") and v(s).get("hands") != sn["hands"]:
+            continue
+        if v(s).get("focus_ok") is False:
+            continue
+        if s["shot"]["dur"] - 2 * EDGE < dur:
+            continue
+        if not test(s):
+            continue
+        out.append(s)
+    return out
+
+
+def overlap(ctx, s: dict, a: float, b: float) -> float:
+    return sum(max(0.0, min(b, y) - max(a, x)) for x, y in ctx.avoid_segments.get(s["file"]["id"], []))
+
+
+def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -> dict:
+    """→ {"ok", "why", "color", "world", "chosen": [{"beat", "shot", "src_start", "dur"}]}"""
+    from planner.worlds import fresh_start
+
+    beats = [b for b in script["beats"] if b["role"] != "loop"]
+    loop = next((b for b in script["beats"] if b["role"] == "loop"), None)
+    loop_s = (loop["beats"][1] - loop["beats"][0] + 1) * unit if loop else 0.0
+    world = script.get("world")
+    why_all = []
+    for C in colors:
+        pools = []
+        for i, b in enumerate(beats):
+            d = (b["beats"][1] - b["beats"][0] + 1) * unit
+            pools.append((b, d, candidates(b, shots, C, world, d)))
+        empty = [b for b, _, p in pools if not p]
+        if empty:
+            why_all.append(f"{C}: нет кадра для " + ", ".join(f"бита {b['n']} ({b['role']}: {need_of(b)})" for b in empty))
+            continue
+
+        def score(s, prev, used, first):
+            sc = v(s).get("hero_score", 0) / 3 + ctx.rng.random() * 0.8
+            if prev is not None:
+                a_, b_ = v(prev).get("end_state"), v(s).get("start_state")
+                if a_ and b_:
+                    sc += 2 if b_ in COMPAT.get(a_, set()) else -3
+                if prev["file"]["id"] == s["file"]["id"]:
+                    sc += 0.5                                   # тот же дубль — действие продолжается
+            if s["shot"]["id"] in ctx.recent_shots:
+                sc -= 2                                         # был в роликах последних 2 дней
+            if first and s["shot"]["id"] in ctx.avoid_first:
+                sc -= 6                                         # первый план — не как в последние дни
+            if world and v(s).get("world") != world:
+                sc -= 1
+            return sc
+
+        best = None
+
+        def dfs(i, prev, used, acc):
+            nonlocal best
+            if best is not None:
+                return
+            if i == len(pools):
+                best = list(acc)
+                return
+            b, d, pool = pools[i]
+            opts = sorted((s for s in pool if s["shot"]["id"] not in used),
+                          key=lambda s: score(s, prev, used, i == 0), reverse=True)[:4]
+            for s in opts:
+                acc.append((b, s, d))
+                dfs(i + 1, s, used | {s["shot"]["id"]}, acc)
+                acc.pop()
+
+        dfs(0, None, frozenset(), [])
+        if best is None:
+            why_all.append(f"{C}: кадры есть, но один и тот же план нужен двум битам")
+            continue
+        chosen = []
+        for i, (b, s, d) in enumerate(best):
+            st, en = s["shot"]["start"], s["shot"]["end"]
+            lo, hi = st + EDGE, en - EDGE - d
+            pre = 0.0
+            if i == 0 and loop and hi - loop_s >= lo:
+                pre = loop_s                                    # луп = живой разбег того же дубля перед кадром 0
+                lo += pre
+            mid = (lo + hi) / 2
+            src = fresh_start(ctx, s, lo, hi, d, prefer=mid) if hi > lo else lo
+            chosen.append({"beat": b, "shot": s, "src_start": round(src, 3), "dur": round(d, 3), "preroll": pre,
+                           "need": need_of(b), "fresh_overlap": round(overlap(ctx, s, src, src + d), 2)})
+        return {"ok": True, "why": None, "color": C, "world": world or v(chosen[0]["shot"]).get("world"),
+                "chosen": chosen, "loop": loop}
+    return {"ok": False, "why": "; ".join(why_all) or "нет годных планов", "chosen": []}

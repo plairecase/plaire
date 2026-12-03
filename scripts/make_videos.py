@@ -41,10 +41,10 @@ WORK = ROOT / "work"
 REMOTION = ROOT / "remotion"
 COMP_ID = {"p_one_line": "p-one-line", "n_statement": "n-statement", "p_organic": "p-one-line",
            "p_gloves_pov": "p-one-line", "p_studio_to_life": "p-one-line", "p_street_pov": "p-one-line",
-           "p_life_pov": "p-one-line", "p_studio_pov": "p-one-line"}
+           "p_life_pov": "p-one-line", "p_studio_pov": "p-one-line", "script": "p-one-line"}
 DUR_RANGE = {"p_one_line": (7, 12), "n_statement": (7, 10), "p_organic": (7, 10), "promote": (9, 15),
              "p_gloves_pov": (7, 10), "p_studio_to_life": (7, 10), "p_street_pov": (7, 10), "p_life_pov": (7, 10),
-             "p_studio_pov": (7, 10)}
+             "p_studio_pov": (7, 10), "script": (6, 15)}
 
 
 def tallinn_now() -> dt.datetime:
@@ -247,6 +247,7 @@ def main(argv=None) -> int:
     ap.add_argument("--local", type=Path)
     ap.add_argument("--hdr-compare", action="store_true")
     ap.add_argument("--force3d", default="", help="3D-планы через запятую для теста этапа: s_two_colours,s_profile")
+    ap.add_argument("--scripts", type=Path, help="агенты, этап 2: JSON со сценариями — ролик по каждому сценарию")
     ap.add_argument("--only", default="all", choices=["all", "premium", "promote"],
                     help="собрать только один ролик (тест этапа 3D)")
     args = ap.parse_args(argv)
@@ -670,7 +671,29 @@ def main(argv=None) -> int:
         print(f"  рендер {name}…", flush=True)
         silent = render(p.props, COMP_ID[p.template], d / "_silent.mp4", cfg)
         timing["рендер"] = timing.get("рендер", 0) + time.time() - t1
-        audio = music_mod.render(p.track, p.track_path, p.sfx, sfx_dir, p.duration_s, d / "_audio.wav")
+        if getattr(p, "script", None) and (p.src_audio or p.audio_mode != "music"):
+            # ролик по сценарию: живой звук исходника на нужных битах (audio_mode source / use_source_audio_on)
+            cues = []
+            for k_, c_ in enumerate(p.src_audio):
+                if not c_.get("has_audio"):
+                    continue
+                wav = music_mod.extract_source(local_src[c_["name"]], c_["src_start"], c_["dur"],
+                                               d / f"_src{k_}.wav")
+                if wav:
+                    cues.append({**c_, "path": wav})
+            if p.src_audio and not cues:
+                p.notes.append("живого звука в исходниках нет — только музыка/SFX")
+            trk = (p.track, p.track_path) if p.audio_mode == "music" else (None, None)
+            if not cues and trk[0] is not None:
+                audio = music_mod.render(trk[0], trk[1], p.sfx, sfx_dir, p.duration_s, d / "_audio.wav")
+            elif not cues:
+                audio = mix.render(p.sfx, sfx_dir, p.duration_s, d / "_audio.wav")
+            else:
+                audio = music_mod.render_mixed(trk[0], trk[1], p.sfx, sfx_dir, cues, p.duration_s, d / "_audio.wav")
+            for c_ in cues:
+                c_["path"].unlink(missing_ok=True)
+        else:
+            audio = music_mod.render(p.track, p.track_path, p.sfx, sfx_dir, p.duration_s, d / "_audio.wav")
         final = mix.mux(silent, d / "_audio.wav", d / "video.mp4")
         errs = probe_ok(final, "promote" if p.purpose == "promote" else p.template)
         errs += tail_black(final)
@@ -716,7 +739,7 @@ def main(argv=None) -> int:
             if ss < 0.85:
                 errs.append(f"луп разорван (SSIM {ss:.2f} < 0.85)")
         for k in ("world_consistency", "hands_consistency", "color_consistency", "text_shot_match", "inside_early",
-                  "3d_share_ok", "3d_not_first"):
+                  "3d_share_ok", "3d_not_first", "reading_time_ok", "cuts_on_beats"):
             if k in p.checks and not p.checks[k]:
                 errs.append(f"план: {k}")
         sheet = WORK / f"contact_{name}.jpg"
@@ -796,6 +819,7 @@ def main(argv=None) -> int:
         (WORK / "plans").mkdir(exist_ok=True)
         (WORK / "plans" / f"{name}.json").write_text(json.dumps(
             {"props": p.props, "shots": getattr(p, "shots", []), "checks": p.checks, "visual": vq,
+             "script": getattr(p, "script", None), "cast": getattr(p, "cast", None), "notes": p.notes,
              "errors": errs}, ensure_ascii=False, indent=1, default=str))
         print(f"{name}: {p.duration_s:.1f} с, хук {p.hook_id}, ошибок {len(errs)}", flush=True)
         return {"folder": name, "plan": p, "audio": audio, "errors": errs, "visual": vq,
@@ -905,6 +929,23 @@ def main(argv=None) -> int:
         """Подписи TikTok / Instagram (раздел 10): только факты из brand.json, проверка валидатором."""
         p = r["plan"]
         prod = text_check.brand()["product"]
+        if getattr(p, "script", None):
+            # ролик по сценарию: подписи написал сценарист — монтажёр их не меняет, только проверяет
+            cap = p.script.get("captions") or {}
+            tt, ig = cap.get("tiktok", "").strip(), cap.get("instagram", "").strip()
+            screens = [sc["text"].replace(" / ", " ") for sc in p.props["screens"]]
+            errs = text_check.check_caption(tt, "tiktok", screens) + text_check.check_caption(ig, "instagram", screens)
+            if "the slim condom case by plaire" in (tt + ig).lower():
+                errs.append("строка «The slim condom case by Plaire» запрещена")
+            for line_ in (tt.splitlines()[:1] + ig.splitlines()[:1]):
+                if line_.lower().startswith("plaire"):
+                    errs.append("подпись начинается с названия бренда")
+            if errs:
+                print(f"  подписи {r['folder']}: {'; '.join(errs)}", flush=True)
+            out_ = {"tiktok": tt, "instagram": ig, "errors": errs}
+            if cap.get("pinned_comment"):
+                out_["pinned_comment"] = cap["pinned_comment"].strip()
+            return out_
         hook = " ".join(hooks_by_id[p.hook_id]["screens"]) if p.hook_id in hooks_by_id else p.props["screens"][0]["text"]
         if prod["keyword"] not in hook.lower():
             hook = f"{hook} The slim condom case by Plaire."      # «condom case» — в первой строке
@@ -950,7 +991,20 @@ def main(argv=None) -> int:
             "qc": {"passed": not r["errors"], "errors": r["errors"], "vision_notes": (r.get("visual") or {}).get("issues", [])},
             "source_clips": [f"{sg.file_id}#{sg.src_start:.2f}-{sg.src_start + sg.src_dur:.2f}" for sg in p.segments],
             "metrics": {"tiktok": None, "instagram": None},
+            **(script_fields(p) if getattr(p, "script", None) else {}),
         }
+
+    def script_fields(p) -> dict:
+        sc_ = p.script
+        return {"script_id": sc_["id"], "brief_id": sc_.get("brief_id"), "type": sc_.get("type"),
+                "angle": sc_.get("angle"), "structure": sc_.get("structure"),
+                "hook_mechanic": (sc_.get("hook") or {}).get("mechanic"), "series": sc_.get("series"),
+                "visual_pack": sc_.get("visual_pack"), "audio_mode": p.audio_mode,
+                "rehook_at_beat": sc_.get("rehook_at_beat"), "payoff": sc_.get("payoff"),
+                "cast": getattr(p, "cast", None), "montage_notes": p.notes,
+                "novelty_score": sc_.get("novelty_score"), "critic_scores": sc_.get("critic_scores"),
+                "weak": sc_.get("weak"), "ad_policy_check": p.purpose == "promote",
+                "pinned_comment": ((sc_.get("captions") or {}).get("pinned_comment") or "").strip() or None}
 
     hooks_by_id = {t["id"]: t for t in texts}
     results = []
@@ -983,6 +1037,37 @@ def main(argv=None) -> int:
         except Exception as e:                            # noqa: BLE001
             print(f"  раскадровка: {e}", flush=True)
 
+    from planner import script_video
+    scripts = json.loads(args.scripts.read_text(encoding="utf-8"))["scripts"] if args.scripts else []
+    if scripts:
+        want = [("premium", sc_.get("purpose", "organic")) for sc_ in scripts]
+        max_att = 1                                       # сценарий собирается однозначно: повтор ничего не даст
+
+    def make_script_plan(vi: int):
+        sc_ = scripts[vi]
+        mode_ = (sc_.get("audio") or {}).get("mode") or (sc_.get("visual_pack") or {}).get("audio_mode") or "music"
+        pick_framings()
+        tries = max(1, len(all_tracks)) if mode_ == "music" else 1
+        for k_ in range(tries):
+            track, tpath = next_track() if mode_ == "music" else (None, None)
+            try:
+                built = script_video.build(ctx, sc_, track)
+                break
+            except script_video.ScriptError as e:
+                # сетка зависит от темпа трека: текст не успевают прочитать / длина вне рамок → другой трек
+                timing_ = any(w in str(e) for w in ("читается", "длина", "короче"))
+                if track is not None and timing_ and k_ + 1 < tries:
+                    print(f"  сценарий {sc_['id']}: на треке {track.title} ({track.bpm:.0f} BPM) не встаёт — {e}",
+                          flush=True)
+                    continue
+                print(f"  сценарий {sc_['id']} не собран: {e}", flush=True)
+                skipped.append(f"{sc_['id']}: {e}")
+                return None
+        built.track, built.track_path = track, tpath
+        print(f"  сценарий {sc_['id']}: " + "; ".join(f"бит {c['n']} {c['role']} → {c['file']} {c['in']:.2f}–{c['out']:.2f}"
+                                                     for c in built.cast), flush=True)
+        return built
+
     for vi, (style, purpose) in enumerate(want):
         ctx.force3d = force_slots[vi] if vi < len(force_slots) else (force_slots[-1] if force_slots else [])
         best = None
@@ -993,7 +1078,7 @@ def main(argv=None) -> int:
             if attempt and time.time() - t0 > budget_s:
                 print(f"  время на попытки вышло ({budget_s // 60} мин) — берём лучшую", flush=True)
                 break
-            p = make_plan(vi, style, purpose)
+            p = make_script_plan(vi) if scripts else make_plan(vi, style, purpose)
             if not p:
                 break
             wname = f"{len(results) + 1:02d}_{p.template}_{p.purpose}__a{attempt + 1}"
@@ -1043,6 +1128,10 @@ def main(argv=None) -> int:
             tpl = covmod.pick_template(p.template, p.purpose, prev_tpl)
             hook = p.props["screens"][0]["text"] if p.props.get("screens") else ""
             txt = covmod.content(tpl, hook, rng, recent_keys)
+            if getattr(p, "script", None):
+                # обложку задаёт сценарий: шаблон и заголовок (монтажёр текст не меняет)
+                txt = covmod.from_script(p.script.get("cover") or {}, hook, rng, recent_keys) or txt
+                tpl = txt.get("_tpl", tpl)
             model = models.get(p.color)
             rel, aspect = f"covers/{r['folder']}.png", None
             if not model:                                 # без модели — вырезка чехла из кадра ролика
@@ -1092,6 +1181,8 @@ def main(argv=None) -> int:
             r["captions"] = caps
             (up / "caption_tiktok.txt").write_text(caps["tiktok"] + "\n", encoding="utf-8")
             (up / "caption_instagram.txt").write_text(caps["instagram"] + "\n", encoding="utf-8")
+            if caps.get("pinned_comment"):
+                (up / "pinned_comment.txt").write_text(caps["pinned_comment"] + "\n", encoding="utf-8")
             if r["errors"]:                               # причины — только в отчёте и манифесте (файла qc.txt нет)
                 print(f"  {folder}/{remote}: {'; '.join(r['errors'])}", flush=True)
             drive.upload_dir(up, f"{dcfg['done']}/{folder}/{remote}")      # одной командой — быстрее
@@ -1164,7 +1255,10 @@ def main(argv=None) -> int:
               f"{'✅' if p.checks.get('cuts_on_beats', True) else '❌'}, целые такты {'✅' if p.checks.get('whole_bars', True) else '❌'}, "
               f"самый длинный план {p.checks.get('max_shot_s')} с, цена на экране: {'да' if p.checks.get('price_on_screen') else 'нет'}"
               + (f", не хватает: {', '.join(p.missing)}" if p.missing else ""),
-              f"- текст: «{' / '.join(hooks[p.hook_id]['screens'])}» (`{p.hook_id}`)",
+              (f"- текст: «{' / '.join(hooks[p.hook_id]['screens'])}» (`{p.hook_id}`)" if p.hook_id in hooks else
+               f"- сценарий `{p.script['id']}` ({p.script.get('type')}): {' → '.join(b['role'] for b in p.script['beats'])}; "
+               f"раскладка {p.script.get('visual_pack', {}).get('layout')}, анимация {p.script.get('visual_pack', {}).get('text_anim')}, "
+               f"звук {p.audio_mode}" + (f"; замечания монтажа: {'; '.join(p.notes)}" if p.notes else "")),
               f"- исходники: " + ", ".join(sorted({s.name for s in p.segments})),
               f"- звук: {snd}; SFX: " + (", ".join(f"{c['kind']} «{c['file']}» {c['t']:.1f} с" for c in p.sfx) or "нет"),
               f"- попыток: {r.get('attempts_total', r.get('attempts', 1))} (взята {r.get('attempts', 1)}-я); луп SSIM: {p.checks.get('loop_ssim', '—')}",
