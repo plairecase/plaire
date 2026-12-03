@@ -194,5 +194,9 @@
     "daily_soft_usd": 0.3,
     "daily_hard_usd": 0.6,
     "alert_at": 0.8
+  },
+  "motion": {
+    "apple_enabled": false,
+    "_note": "Apple-style motion (docs/apple-motion.md): включить только после «ок» владельца по тестовым роликам"
   }
 }

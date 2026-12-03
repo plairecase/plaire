@@ -18,12 +18,21 @@ const DISPLAY_FACES = [
   {file: 'fonts/InterDisplay-Bold.woff2', weight: '700'},
 ];
 
+// Переменный TikTok Sans (оси wdth 75–150, wght 300–900; латиница + €) — для пресетов width_morph / weight_morph
+// (docs/apple-motion.md §3). Google Fonts, OFL 1.1.
+export const VAR_FAMILY = 'TikTok Sans VF';
+const VAR_FACE = {file: 'fonts/TikTokSans-VF-latin.woff2', weight: '300 900', stretch: '75% 150%'};
+
 let started = false;
 export const loadFonts = () => {
   if (started || typeof document === 'undefined') return;
   started = true;
   const handle = delayRender('TikTok Sans');
   Promise.all([
+    new FontFace(VAR_FAMILY, `url(${staticFile(VAR_FACE.file)}) format('woff2')`,
+      {weight: VAR_FACE.weight, stretch: VAR_FACE.stretch})
+      .load()
+      .then((ff) => document.fonts.add(ff)),
     ...DISPLAY_FACES.map((f) =>
       new FontFace(DISPLAY_FAMILY, `url(${staticFile(f.file)}) format('woff2')`, {weight: f.weight})
         .load()

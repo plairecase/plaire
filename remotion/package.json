@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "scripts": {
     "studio": "remotion studio src/index.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:motion": "esbuild test/motion.test.ts --bundle --platform=node --log-level=warning --outfile=node_modules/.cache/motion.test.js && node node_modules/.cache/motion.test.js"
   },
   "dependencies": {
     "@react-three/fiber": "9.8.2",

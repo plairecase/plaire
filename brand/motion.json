@@ -1,0 +1,22 @@
+{
+  "_note": "Токены движения Apple-style (docs/apple-motion.md §2) — единственный источник кривых и пружин для remotion/src/motion/ и QC.",
+  "ease": {
+    "enter":  [0.16, 1, 0.3, 1],
+    "exit":   [0.7, 0, 0.84, 0],
+    "move":   [0.65, 0, 0.35, 1],
+    "settle": [0.22, 1, 0.36, 1]
+  },
+  "spring": {
+    "smooth": {"duration": 0.7,  "bounce": 0.0},
+    "snappy": {"duration": 0.5,  "bounce": 0.15},
+    "magnet": {"duration": 0.35, "bounce": 0.25}
+  },
+  "rest_threshold": 0.006,
+  "timing": {
+    "text_enter_ms": [500, 700], "text_exit_ms": [300, 400],
+    "word_stagger_ms": [60, 90], "letter_stagger_ms": [15, 25],
+    "overlap": [0.3, 0.5], "max_simultaneous": 3, "text_drift_pct_per_s": [0.3, 0.6],
+    "accent_delay_ms": [150, 300],
+    "camera_push": [1.00, 1.06], "drift_max_pct_per_s": 1.5
+  }
+}
