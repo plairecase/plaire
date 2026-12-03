@@ -323,8 +323,10 @@ def tt_upload(video: Path) -> dict:
     log(f"  TikTok: загружаю {size / 1e6:.1f} МБ")
     http("PUT", d["upload_url"], data=video.read_bytes(), timeout=900, headers={
         "Content-Type": "video/mp4", "Content-Range": f"bytes 0-{size - 1}/{size}"})
+    # ждём до 10 минут (100 × 6 с). Видео уже загружено: если TikTok ещё обрабатывает его — это не ошибка,
+    # черновик придёт позже (03.12 пришёл после 3 минут, а отчёт написал «ошибка»). Ошибка — только FAILED.
     status = None
-    for _ in range(30):
+    for _ in range(100):
         s = http("POST", "https://open.tiktokapis.com/v2/post/publish/status/fetch/",
                  headers={"Authorization": f"Bearer {at}"}, json_body={"publish_id": d.get("publish_id")})
         status = (s.get("data") or {}).get("status")
@@ -334,7 +336,10 @@ def tt_upload(video: Path) -> dict:
             raise ApiError(f"TikTok не принял видео: {(s.get('data') or {}).get('fail_reason')}")
         time.sleep(6)
     if status not in ("SEND_TO_USER_INBOX", "PUBLISH_COMPLETE"):
-        raise ApiError(f"TikTok не подтвердил доставку черновика за 3 минуты (статус {status}, publish_id {d.get('publish_id')})")
+        log(f"  TikTok: видео загружено, TikTok ещё обрабатывает его (статус {status}) — черновик придёт позже")
+        return {"ok": True, "publish_id": d.get("publish_id"), "status": status,
+                "note": "видео загружено, TikTok ещё обрабатывает — черновик придёт во «Входящие» TikTok; "
+                        "откройте приложение и нажмите «Опубликовать» (повторно не отправляйте — будет дубль)"}
     return {"ok": True, "publish_id": d.get("publish_id"), "status": status,
             "note": "черновик во «Входящих» TikTok — откройте приложение и нажмите «Опубликовать»"}
 
