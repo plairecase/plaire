@@ -1148,6 +1148,9 @@ def main(argv=None) -> int:
             except script_video.ScriptError as e:
                 # сетка зависит от темпа трека: текст не успевают прочитать / длина вне рамок → другой трек
                 timing_ = any(w in str(e) for w in ("читается", "длина", "короче"))
+                # длина бита = доли × темп: на медленном треке кадр может не хватить по длине → другой трек
+                # (не больше 6 попыток — если кадра такого вида нет вовсе, дальше перебирать бессмысленно)
+                timing_ = timing_ or ("нет кадров" in str(e) and k_ < 5)
                 if track is not None and timing_ and k_ + 1 < tries:
                     print(f"  сценарий {sc_['id']}: на треке {track.title} ({track.bpm:.0f} BPM) не встаёт — {e}",
                           flush=True)
