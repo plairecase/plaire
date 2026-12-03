@@ -255,7 +255,10 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         sc3 = BEATS.get(c.get("role"), {}).get("three")
         if not sc3 or not motion_on or mstyle != "apple":
             continue                                       # свет «край → заполнение» — приём apple, native на реальном плане
-        if k == 0:
+        if getattr(ctx, "trans3d_only", False):
+            # владелец 30.11 и 03.12: 3D-модель только в переходах — бит идёт на реальном плане
+            notes.append(f"3D-бит {c['role']}: 3D только в переходах (config edit.three_d) — на реальном плане")
+        elif k == 0:
             notes.append(f"3D-бит {c['role']} не первым: первый кадр organic — реальный")
         elif not model:
             notes.append(f"нет 3D-модели цвета {C} — бит {c['role']} на реальном плане")

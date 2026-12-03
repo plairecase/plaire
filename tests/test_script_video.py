@@ -200,6 +200,10 @@ def test_apple_beats_3d_detail_pull_and_hard_stop():
     assert abs(t1 - t0 - 0.3) < 1e-6 and not [x for x in p.sfx if t0 - 0.1 <= x["t"] <= t1]   # тишина SFX
     p0 = script_video.build(ctx(), s, TRACK, motion_on=False)                    # без флага — как раньше
     assert not p0.props["threeD"] and "detailPull" not in p0.props["clips"][1]
+    c2 = ctx()                                                                   # 3D только в переходах (config)
+    c2.models, c2.trans3d_only = {"black": "models/black.glb"}, True
+    p2 = script_video.build(c2, s, TRACK, motion_on=True)
+    assert not p2.props["threeD"] and any("только в переходах" in n for n in p2.notes)
 
 
 def test_readability_two_lines_not_word_count():
