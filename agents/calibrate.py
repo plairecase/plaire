@@ -73,5 +73,5 @@ def run(recs: list[dict], cfg: dict) -> int:
     WORK.mkdir(exist_ok=True)
     (WORK / "thresholds.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
     (WORK / "calibration.md").write_text("\n".join(L) + "\n", encoding="utf-8")
-    print("\n".join(L[:20]))
+    print("\n".join(x for x in L if x.startswith(("#", "- "))))
     return 0

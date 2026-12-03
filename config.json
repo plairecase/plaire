@@ -127,5 +127,24 @@
     ],
     "_note": "куски дублей, которые нельзя брать: чужой бренд (durex) в конце дубля с сумкой"
   },
-  "_note_daily_count": "владелец 02.12: «в день по 2 ролика» — 2 обычных ролика каждый день, рекламный (promote) по понедельникам выключен"
+  "_note_daily_count": "владелец 02.12: «в день по 2 ролика» — 2 обычных ролика каждый день, рекламный (promote) по понедельникам выключен",
+  "agents": {
+    "_note": "агенты сценарист → критик → монтажёр (задание владельца v2, 03.12)",
+    "writer_model": "claude-sonnet-5-5",
+    "critic_model": "claude-opus-5-5",
+    "scout_model": "claude-sonnet-5-5",
+    "budget_min": 8,
+    "similarity": {
+      "_calibrated": "03.12.2026: 48 пар хуков, 20 пар подписей (разметка Claude); хуки с эмбеддингами — 100 % / 100 %",
+      "hook_emb": 0.56,
+      "hook_tfidf": 0.24,
+      "caption_emb": null,
+      "caption_tfidf": 0.2,
+      "construction_days": 14,
+      "phash_hamming": 6,
+      "phash_last": 4,
+      "structure_last": 10,
+      "hashtags_last": 10
+    }
+  }
 }
