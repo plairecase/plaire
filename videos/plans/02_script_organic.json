@@ -3,47 +3,45 @@
   "template": "script",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 189,
+  "durationInFrames": 234,
   "clips": [
    {
     "src": "clips/c4.mp4",
     "from": 0,
-    "durationInFrames": 47,
+    "durationInFrames": 58,
     "pushIn": [
-     1.176,
-     1.223
+     1.083,
+     1.126
     ],
     "role": "a_introducing_open",
-    "offsetY": 150,
+    "offsetY": 60,
     "roomFor": "text",
     "camera": {}
    },
    {
     "src": "clips/c5.mp4",
-    "from": 47,
-    "durationInFrames": 48,
+    "from": 58,
+    "durationInFrames": 59,
     "pushIn": [
-     1.051,
-     1.1
+     1.0,
+     1.059
     ],
     "role": "open_inside",
     "transitionIn": {
      "type": "cut",
      "frames": 0
     },
-    "offsetY": 30,
-    "roomFor": "text",
     "camera": {}
    },
    {
     "src": "clips/c6.mp4",
-    "from": 95,
-    "durationInFrames": 47,
+    "from": 117,
+    "durationInFrames": 58,
     "pushIn": [
      1.0,
-     1.044
+     1.049
     ],
-    "role": "a_match_cut_pair",
+    "role": "a_detail_light_line",
     "transitionIn": {
      "type": "cut",
      "frames": 0
@@ -52,11 +50,11 @@
    },
    {
     "src": "clips/c7.mp4",
-    "from": 142,
-    "durationInFrames": 47,
+    "from": 175,
+    "durationInFrames": 59,
     "pushIn": [
-     1.223,
-     1.176
+     1.126,
+     1.083
     ],
     "freeze": true,
     "transitionIn": {
@@ -64,22 +62,22 @@
      "frames": 0
     },
     "role": "loop",
-    "offsetY": 150,
+    "offsetY": 60,
     "roomFor": "text"
    }
   ],
   "screens": [
    {
     "from": 0,
-    "durationInFrames": 47,
-    "text": "Black. Slim. / Yours.",
+    "durationInFrames": 58,
+    "text": "Holds 2. / Ultra-slim.",
     "eyebrow": null,
     "animateIn": false,
     "role": "a_introducing_open",
     "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
     "layout": "L1",
     "anim": "none",
-    "beatFrames": 12,
+    "beatFrames": 15,
     "top": 300,
     "color": "ink",
     "plate": false,
@@ -92,39 +90,39 @@
       "frames": 24
      },
      "accent": {
-      "preset": "underline_draw",
+      "preset": "width_morph",
       "word": 2,
-      "start": 6,
-      "land": 18
+      "start": 8,
+      "land": 32
      },
      "exit": {
-      "preset": "blur_out_up",
-      "start": 38,
-      "end": 47
+      "preset": "split_reveal",
+      "start": 44,
+      "end": 58
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.59
+      "pct_per_s": 0.58
      },
-     "stagger": 2.21
+     "stagger": 2.11
     },
     "scrim": false,
     "measured": {
      "lum": 0.84,
-     "detail": 5.4
+     "detail": 7.0
     }
    },
    {
-    "from": 47,
-    "durationInFrames": 48,
-    "text": "Hidden magnetic closure.",
+    "from": 58,
+    "durationInFrames": 59,
+    "text": "Hidden magnet.",
     "eyebrow": null,
     "animateIn": true,
     "role": "open_inside",
     "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#3.10-6.19",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 12,
+    "beatFrames": 15,
     "top": 300,
     "color": "ink",
     "plate": false,
@@ -132,79 +130,84 @@
      "style": "apple",
      "enter": {
       "preset": "line_wipe",
-      "start": 9,
-      "land": 24,
+      "start": 0,
+      "land": 15,
       "frames": 15
      },
-     "accent": null,
+     "accent": {
+      "preset": "scale_punch",
+      "word": 1,
+      "start": 29,
+      "land": 44
+     },
      "exit": {
       "preset": "blur_out_up",
-      "start": 39,
-      "end": 48
+      "start": 50,
+      "end": 59
      },
      "drift": {
       "dir": 1,
-      "pct_per_s": 0.5
+      "pct_per_s": 0.52
      },
-     "stagger": 1.88
+     "stagger": 1.83
     },
     "scrim": false,
     "measured": {
      "lum": 0.82,
-     "detail": 4.6
+     "detail": 4.7
     }
    },
    {
-    "from": 95,
-    "durationInFrames": 47,
-    "text": "Ultra-slim. / Eco-leather.",
+    "from": 117,
+    "durationInFrames": 58,
+    "text": "Midnight Black eco-leather.",
     "eyebrow": null,
     "animateIn": true,
-    "role": "a_match_cut_pair",
-    "shot": "1ZeTBdL8TXdvsnZjMZFk40oVO2rV6vmDx#4.03-8.07",
-    "layout": "L1",
+    "role": "a_detail_light_line",
+    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+    "layout": "L3",
     "anim": "reveal",
-    "beatFrames": 12,
-    "top": 300,
-    "color": "white",
+    "beatFrames": 15,
+    "top": 330,
+    "color": "ink",
     "plate": false,
     "motion": {
      "style": "apple",
      "enter": {
       "preset": "line_wipe",
-      "start": 9,
-      "land": 24,
+      "start": 0,
+      "land": 15,
       "frames": 15
      },
-     "accent": null,
+     "accent": {
+      "preset": "weight_pulse",
+      "word": 2,
+      "start": 20,
+      "land": 44
+     },
      "exit": {
-      "preset": "depth_push",
-      "start": 35,
-      "end": 47
+      "preset": "blur_out_up",
+      "start": 49,
+      "end": 58
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.38
+      "pct_per_s": 0.36
      },
-     "stagger": 2.0
-    },
-    "scrim": false,
-    "measured": {
-     "lum": 0.39,
-     "detail": 27.2
+     "stagger": 2.11
     }
    },
    {
-    "from": 142,
-    "durationInFrames": 47,
-    "text": "Black. Slim. / Yours.",
+    "from": 175,
+    "durationInFrames": 59,
+    "text": "Holds 2. / Ultra-slim.",
     "eyebrow": null,
     "animateIn": true,
     "role": "loop",
     "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 12,
+    "beatFrames": 15,
     "top": 300,
     "holdEnd": true,
     "color": "ink",
@@ -213,33 +216,46 @@
      "style": "apple",
      "enter": {
       "preset": "blur_rise",
-      "start": 6,
-      "land": 24,
+      "start": 11,
+      "land": 29,
       "frames": 18
      },
      "accent": {
       "preset": "scale_punch",
       "word": 2,
-      "start": 30,
-      "land": 45
+      "start": 35,
+      "land": 50
      },
      "exit": null,
      "drift": {
       "dir": 1,
       "pct_per_s": 0.0
      },
-     "stagger": 2.16
+     "stagger": 2.61
     },
     "scrim": false,
     "measured": {
      "lum": 0.84,
-     "detail": 5.3
+     "detail": 7.0
     }
    }
   ],
   "textColor": "white",
   "endFrame": null,
-  "threeD": [],
+  "threeD": [
+   {
+    "type": "light_line",
+    "model": "models/black.glb",
+    "tune": {
+     "roughness": null,
+     "tint": 1.0,
+     "normalScale": null
+    },
+    "from": 117,
+    "durationInFrames": 58,
+    "fade": 0
+   }
+  ],
   "textAnim": "reveal",
   "textMode": "script"
  },
@@ -253,7 +269,7 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 1.576,
+   "dur": 1.948,
    "three": null
   },
   {
@@ -265,19 +281,19 @@
    "color": "black",
    "inside": true,
    "both": false,
-   "dur": 1.576,
+   "dur": 1.948,
    "three": null
   },
   {
-   "shot": "1ZeTBdL8TXdvsnZjMZFk40oVO2rV6vmDx#4.03-8.07",
-   "file": "6796620381629818176.MP4",
-   "role": "a_match_cut_pair",
-   "world": "street_hands",
-   "hands": "bare",
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+   "file": "IMG_1384.MOV",
+   "role": "a_detail_light_line",
+   "world": "studio_paper",
+   "hands": "none",
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 1.576,
+   "dur": 1.948,
    "three": null
   },
   {
@@ -289,39 +305,39 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 1.576,
+   "dur": 1.948,
    "three": null
   }
  ],
  "checks": {
   "world": "studio_paper",
-  "world_share": 0.75,
-  "world_consistency": false,
+  "world_share": 1.0,
+  "world_consistency": true,
   "hands_consistency": true,
   "color_consistency": true,
   "reading_time_ok": true,
   "cuts_on_beats": true,
   "whole_bars": true,
-  "first_cut_s": 1.57,
-  "max_shot_s": 1.58,
+  "first_cut_s": 1.93,
+  "max_shot_s": 1.95,
   "price_on_screen": false,
-  "3d_share": 0.0,
+  "3d_share": 0.25,
   "3d_share_ok": true,
-  "loop_ssim": 0.994
+  "loop_ssim": 0.993
  },
  "visual": null,
  "script": {
-  "id": "TEST_apple_mix_apple",
+  "id": "2026-12-03_rich_black",
   "type": "premium_product",
   "purpose": "organic",
   "series": null,
-  "structure": "a_introducing_open → open_inside → a_match_cut_pair → a_hard_stop_loop",
-  "angle": "From the studio to the street in one match cut.",
+  "structure": "a_introducing_open → open_inside → a_detail_light_line → a_hard_stop_loop",
+  "angle": "Studio black: benefit hook, magnet, light line along the edge on a styled set.",
   "world": "studio_paper",
   "color": "black",
   "hook": {
    "text": [
-    "Black. Slim. / Yours."
+    "Holds 2. / Ultra-slim."
    ],
    "mechanic": "bold_claim"
   },
@@ -336,7 +352,7 @@
     "shot_need": {
      "need": "hero_closed"
     },
-    "on_screen": "Black. Slim. / Yours.",
+    "on_screen": "Holds 2. / Ultra-slim.",
     "layout": "L1"
    },
    {
@@ -349,7 +365,7 @@
     "shot_need": {
      "need": "open_inside"
     },
-    "on_screen": "Hidden magnetic closure."
+    "on_screen": "Hidden magnet."
    },
    {
     "n": 3,
@@ -357,12 +373,12 @@
      9,
      12
     ],
-    "role": "a_match_cut_pair",
+    "role": "a_detail_light_line",
     "shot_need": {
-     "need": "any",
-     "world": "street_hands"
+     "need": "hero_closed"
     },
-    "on_screen": "Ultra-slim. / Eco-leather."
+    "on_screen": "Midnight Black eco-leather.",
+    "layout": "L3"
    },
    {
     "n": 4,
@@ -382,30 +398,30 @@
    "layout": "L1",
    "text_anim": "reveal",
    "transition_3d": null,
-   "pace": "medium",
+   "pace": "slow",
    "audio_mode": "music",
    "cover_template": "statement",
    "motion_style": "apple"
   },
   "cover": {
    "template": "statement",
-   "headline": "Black. Slim. / Yours.",
-   "accent": "Slim",
+   "headline": "Holds 2. / Ultra-slim.",
+   "accent": "slim",
    "eyebrow": "CONDOM CASE · MIDNIGHT BLACK",
    "frame_from_beat": 1
   },
   "facts_used": [
-   "Hidden magnetic closure",
+   "Holds 2",
    "Ultra-slim",
+   "Hidden magnetic closure",
    "Eco-leather"
   ],
-  "compare_group": "TEST_apple_mix",
-  "brief_id": "apple_motion_test",
+  "brief_id": "rich_set_0312",
   "captions": {
    "structure": "one_liner",
-   "tiktok": "from desk to street in one cut — a black condom case, ultra-slim, eco-leather 🖤\n#condomcase #plaire #everydaycarry #designobjects",
-   "instagram": "Midnight Black: an ultra-slim eco-leather condom case with a hidden magnetic closure.\nFree EU shipping\nLink in bio — plaire.eu\n#condomcase #everydaycarry #designobjects",
-   "pinned_comment": "Black or cognac for everyday carry?"
+   "tiktok": "midnight black, ultra-slim, holds 2 🖤 a hidden magnet keeps it shut\n#condomcase #plaire #blackaesthetic #mensstyle",
+   "instagram": "Midnight Black eco-leather. Ultra-slim, holds 2, shuts with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensstyle #blackaesthetic",
+   "pinned_comment": "Black or cognac for you? 👇"
   }
  },
  "cast": [
@@ -415,9 +431,9 @@
    "need": "hero_closed",
    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
    "file": "IMG_1384.MOV",
-   "in": 1.301,
+   "in": 0.929,
    "out": 2.877,
-   "fresh_overlap": 1.4
+   "fresh_overlap": 1.77
   },
   {
    "n": 2,
@@ -425,28 +441,26 @@
    "need": "open_inside",
    "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#3.10-6.19",
    "file": "IMG_1386.MOV",
-   "in": 4.464,
+   "in": 4.092,
    "out": 6.04,
-   "fresh_overlap": 2.81
+   "fresh_overlap": 3.56
   },
   {
    "n": 3,
-   "role": "a_match_cut_pair",
-   "need": "any",
-   "shot": "1ZeTBdL8TXdvsnZjMZFk40oVO2rV6vmDx#4.03-8.07",
-   "file": "6796620381629818176.MP4",
-   "in": 6.341,
-   "out": 7.917,
-   "fresh_overlap": 1.13
+   "role": "a_detail_light_line",
+   "need": "hero_closed",
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+   "file": "IMG_1384.MOV",
+   "in": 3.957,
+   "out": 5.905,
+   "fresh_overlap": 1.71
   }
  ],
  "notes": [
   "motion: удар акцента надписи 4 не на долю (не хватило места)"
  ],
  "errors": [
-  "motion: надпись 2 без акцента дольше 1.5 с",
-  "motion: надпись 3 без акцента дольше 1.5 с",
-  "план: world_consistency",
+  "визуальный пакет отличается от 01_script_organic меньше чем в 3 полях",
   "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
  ]
 }
