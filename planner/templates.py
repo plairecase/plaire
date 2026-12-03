@@ -149,8 +149,72 @@ def raw_bbox(s: dict) -> tuple[float, float]:
 FRAME_TARGET, FRAME_MACRO, ZOOM_MAX = 0.60, 0.85, 1.2   # мягко: разметка ширины неточна, сильное увеличение режет чехол
 
 
+# владелец 03.12: «ролики те же» — кадр одного дубля каждый раз кадрируется по-новому (общий / средний /
+# крупный); make_videos выбирает вариант на ролик (давно не бывший) и кладёт сюда: shot id → (z, x0, y0)
+FRAMING_OVERRIDE: dict = {}
+ZOOM_VAR_MAX = 2.0          # из 4K: окно 1/2 кадра = 1080×1920 без потери резкости
+
+
 def framing(s: dict) -> tuple[float, float, float]:
     """(увеличение, x0, y0) окна внутри кадра 9:16 после заполнения; (1, 0, 0) — без кадрирования."""
+    o = FRAMING_OVERRIDE.get(s["shot"]["id"])
+    if o is not None:
+        return o
+    return base_framing(s)
+
+
+def _geom(s: dict):
+    """Чехол в кадре 9:16 после заполнения: (ширина, центр x, верх, низ) или None."""
+    v = s["shot"]["vision"]
+    pr = s["file"].get("probe", {})
+    try:
+        bx, by, bw, bh = [float(x) for x in v["case_bbox"]]
+    except (KeyError, TypeError, ValueError):
+        return None
+    top, bot = raw_bbox(s)
+    if bw <= 0 or bot <= top:
+        return None
+    ar = (pr.get("width") or 1080) / (pr.get("height") or 1920)
+    cx = bx + bw / 2
+    if ar > 9 / 16 + 1e-3:
+        k = ar * 16 / 9
+        off = max(0.0, min(1 - 1 / k, cx - 0.5 / k))
+        return bw * k, (cx - off) * k, top, bot
+    return bw, cx, top, bot
+
+
+def _window(z: float, xc: float, top: float, bot: float) -> tuple[float, float, float]:
+    yc = (top + bot) / 2
+    x0 = min(max(xc - 0.5 / z, 0.0), 1 - 1 / z)
+    y0 = min(yc - 0.475 / z, top - 0.28 / z)
+    y0 = min(max(y0, 0.0), 1 - 1 / z)
+    return (round(z, 3), round(x0, 4), round(y0, 4))
+
+
+def framing_variants(s: dict) -> list[tuple[float, float, float]]:
+    """Разные кадрирования одного плана: обычное + общий/средний/крупный, если чехол целиком остаётся
+    в кадре (ширина ≤ 85 %, высота ≤ 60 %) и хватает разрешения исходника."""
+    base = base_framing(s)
+    g = _geom(s)
+    if g is None:
+        return [base]
+    wf, xc, top, bot = g
+    pr = s["file"].get("probe", {})
+    short = min(pr.get("width") or 1080, pr.get("height") or 1920)
+    zres = min(ZOOM_VAR_MAX, max(ZOOM_MAX, ZOOM_MAX * short / 1080))      # 720p/1080p — до 1.2, 4K — до 2.0
+    out = [base]
+    for z in (1.0, 1.3, 1.6, 2.0):
+        if z > zres + 1e-6 or wf * z > 0.85 or (bot - top) * z > 0.6 or wf * z < 0.22:
+            continue
+        w = (1.0, 0.0, 0.0) if z == 1.0 else _window(z, xc, top, bot)
+        if w[0] > 1.0 and (bot - w[2]) * w[0] > 0.95:                   # низ чехла упёрся бы в подпись
+            continue
+        if all(abs(w[0] - o[0]) >= 0.2 for o in out):
+            out.append(w)
+    return out
+
+
+def base_framing(s: dict) -> tuple[float, float, float]:
     v = s["shot"]["vision"]
     pr = s["file"].get("probe", {})
     try:

@@ -357,7 +357,12 @@ def main(argv=None) -> int:
         # «на месяцы»: сначала шаблоны, которых не было сегодня, потом — реже всего встречавшиеся за неделю
         week_t = [t_ for d_ in week for t_ in d_.get("templates", [])]
         used_w = {worlds.TEMPLATES.get(t_, {}).get("world") for t_ in used_t}   # ролики дня — из разных миров
-        order.sort(key=lambda t_: (t_ in used_t, worlds.TEMPLATES.get(t_, {}).get("world") in used_w, week_t.count(t_)))
+        # владелец 03.12 «ролики те же, что вчера»: шаблон, который был недавно (вчера, сегодня утром), — в конец;
+        # первыми — те, что были давнее всего
+        last_t = {t_: i_ for i_, d_ in enumerate(hist) for t_ in d_.get("templates", [])}
+        order.sort(key=lambda t_: (t_ in used_t, worlds.TEMPLATES.get(t_, {}).get("world") in used_w,
+                                   last_t.get(t_, -1), week_t.count(t_)))
+        pick_framings()
         if "t_push_through" in ctx.force3d:              # «влёт в фактуру» есть только там, где мир меняется
             order.sort(key=lambda t_: not (worlds.TEMPLATES.get(t_, {}).get("change")))
         for tmpl in order:
@@ -378,6 +383,33 @@ def main(argv=None) -> int:
         return None
 
     clip_no = [0]
+
+    # кадрирование планов (владелец 03.12): каждый ролик — давно не бывший вариант (общий / средний / крупный)
+    last_fr = {x_: i_ for i_, d_ in enumerate(used_all.get("days", [])) for x_ in d_.get("framings", [])}
+
+    def fr_key(shot_id: str, z: float) -> str:
+        return f"{shot_id}@{z:.2f}"
+
+    def pick_framings():
+        from planner import templates as tp_
+        tp_.FRAMING_OVERRIDE.clear()
+        for s_ in shots:
+            sid = s_["shot"]["id"]
+            vs = tp_.framing_variants(s_)
+            if len(vs) < 2:
+                continue
+            rng.shuffle(vs)
+            vs.sort(key=lambda w_: last_fr.get(fr_key(sid, w_[0]), -1))      # давно не бывшие — первыми
+            tp_.FRAMING_OVERRIDE[sid] = vs[0]
+
+    def note_framings(p) -> list[str]:
+        out_ = []
+        for sg in p.segments:
+            k_ = fr_key(sg.shot_id.removesuffix("#loop"), (sg.zoom or (1.0,))[0])
+            if k_ not in out_:
+                out_.append(k_)
+            last_fr[k_] = len(used_all.get("days", [])) + 1      # в этом запуске — не повторять в следующем ролике
+        return out_
 
     def punch_splits(p):
         """Разбор монтажа: длинный план режется на два по доле музыки с резким наездом во второй половине
@@ -989,6 +1021,7 @@ def main(argv=None) -> int:
         if best:
             best["attempts_total"] = len(tried)
             finalize(best, best["base"], tried)
+            best["framings"] = note_framings(best["plan"])
             results.append(best)
             ctx.avoid_first.add(best["plan"].first_shot)
             ctx.avoid_hooks.add(best["plan"].hook_id)        # хук ролика дня не повторяется в следующем
@@ -1076,6 +1109,7 @@ def main(argv=None) -> int:
                 "first_shots": [r["plan"].first_shot for r in results],
                 "shots": [x["shot"] for r in results for x in r["plan"].shots if x.get("shot")],
                 "templates": [r["plan"].template for r in results],
+                "framings": [x for r in results for x in r.get("framings", [])],
                 "segments": [f"{sg.file_id}#{sg.src_start:.2f}-{sg.src_start + sg.src_dur:.2f}"
                              for r in results for sg in r["plan"].segments]})
             used_all["days"] = used_all["days"][-400:]           # история на год: тексты не повторяются

@@ -658,7 +658,8 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
             segments.append(Segment(file_id=first["file"]["id"], name=first["file"]["name"],
                                     shot_id=first["shot"]["id"] + "#loop", src_start=segments[0].src_start,
                                     src_dur=round(ld + lov, 3), hdr=first["file"]["probe"]["hdr"],
-                                    bbox=v(first)["case_bbox"], stabilize=segments[0].stabilize, reverse=True))
+                                    bbox=v(first)["case_bbox"], stabilize=segments[0].stabilize, reverse=True,
+                                    zoom=segments[0].zoom))
         clips.append({"src": "", "from": frames(t - lov, fps), "durationInFrames": frames(t + ld, fps) - frames(t - lov, fps),
                       "pushIn": [1.08, 1.0],
                       "transitionIn": {"type": "cut", "frames": 0} if lov else {"type": "punch", "frames": 4}})

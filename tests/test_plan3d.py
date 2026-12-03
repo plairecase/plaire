@@ -443,3 +443,22 @@ def test_two_hooks_only_when_two_visible():
     for x in items:
         if x.get("kind") == "hook" and x.get("style") == "premium" and re.search(r"\btwo\b|\b2\b", " ".join(x["screens"]).lower()):
             assert x.get("shot") == "inside", x["screens"]
+
+
+def test_framing_variants_keep_case_whole():
+    """03.12: разные кадрирования одного плана — чехол целиком в кадре, окно внутри кадра."""
+    from planner import templates as tp
+    s = {"shot": {"id": "x#0-3", "vision": {"case_bbox": [0.3, 0.35, 0.45, 0.3], "action": "rotate"}},
+         "file": {"probe": {"width": 2160, "height": 3840}}}
+    vs = tp.framing_variants(s)
+    assert len(vs) >= 2
+    for z, x0, y0 in vs:
+        assert 0 <= x0 <= 1 - 1 / z + 1e-6 and 0 <= y0 <= 1 - 1 / z + 1e-6
+        assert 0.45 * z <= 0.85 and 0.3 * z <= 0.6
+    tp.FRAMING_OVERRIDE["x#0-3"] = vs[-1]
+    try:
+        assert tp.framing(s) == vs[-1]
+    finally:
+        tp.FRAMING_OVERRIDE.clear()
+    small = dict(s, file={"probe": {"width": 720, "height": 1280}})
+    assert all(z <= tp.ZOOM_MAX + 1e-6 for z, _, _ in tp.framing_variants(small))   # 720p — без крупных планов

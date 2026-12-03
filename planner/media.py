@@ -61,6 +61,19 @@ def zoom_filter(zoom) -> str:
             f"scale={W}:{H}:flags=lanczos")
 
 
+def crop_zoom_filter(bbox: list, zoom) -> str:
+    """Заполнение 9:16 и кадрирование одной операцией: окно 1/z берётся из исходника в полном разрешении
+    (из 4K крупный план остаётся резким), потом — ровно 1080×1920."""
+    z, x0, y0 = zoom or (1.0, 0.0, 0.0)
+    if z <= 1.0:
+        return crop_filter(bbox)
+    cx = (bbox[0] + bbox[2] / 2) if bbox and bbox[2] > 0 else 0.5
+    zw, zh = int(round(W * z / 2)) * 2, int(round(H * z / 2)) * 2
+    return (f"scale={zw}:{zh}:force_original_aspect_ratio=increase:flags=lanczos,"
+            f"crop={zw}:{zh}:x='max(0,min(iw-{zw},iw*{cx:.3f}-{zw}/2))':y='(ih-{zh})/2',"
+            f"crop={W}:{H}:{int(round(zw * x0))}:{int(round(zh * y0))}")
+
+
 def cut(src: Path, start: float, dur: float, out: Path, fps: int, crf: int, hdr: bool,
         bbox: list, tonemap: str = "mobius", stabilize: bool = False, reverse: bool = False,
         zoom=None) -> Path:
@@ -71,7 +84,7 @@ def cut(src: Path, start: float, dur: float, out: Path, fps: int, crf: int, hdr:
         tms.append("")                                   # запасной путь без zscale
     err = ""
     for tm in tms:
-        base = f"{tm}{band_crop(src, start + dur / 2)}{crop_filter(bbox)}{zoom_filter(zoom)},fps={fps}"
+        base = f"{tm}{band_crop(src, start + dur / 2)}{crop_zoom_filter(bbox, zoom)},fps={fps}"
         stab = ""
         if stabilize:
             trf = out.with_suffix(".trf")
