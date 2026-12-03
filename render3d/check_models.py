@@ -61,9 +61,10 @@ def inspect(path: Path) -> dict:
 
 
 # ------------------------------------------------------------------ 2. кадры
-def render_view(model: str, view: str, tune: dict, out: Path) -> Path:
+def render_view(model: str, view: str, tune: dict, out: Path, angle: float | None = None) -> Path:
     props = out.with_suffix(".json")
-    props.write_text(json.dumps({"model": model, "view": view, "tune": tune}))
+    props.write_text(json.dumps({"model": model, "view": view, "tune": tune,
+                                 **({"angle": angle} if angle is not None else {})}))
     # кадр 20, а не 0: модели с текстурами нужно несколько кадров, чтобы отрисоваться
     cmd = ["npx", "remotion", "still", "src/index.ts", "model-still", str(out), f"--props={props}", "--frame=20",
            "--log=error"]
@@ -311,6 +312,22 @@ def main(argv=None) -> int:
                 tune["tint"] = round(tune.get("tint", 1.0) * 1.2, 3)
         if row:
             rows.append(row)
+        # модель с открытием (open-rig): та же 3/4 при 0°, 25° (выноски, финал), 90° и 150° — видно ли створку,
+        # подкладку и окно; без Claude, только в лист
+        if result is not None and "open-rig" in models.get(col, ""):
+            import cv2 as _cv
+            tiles = []
+            for ang in (0, 25, 90, 150):
+                pth = render_view(f"models/{col}.glb", "three_quarter", tune, WORK / f"{col}_open{ang}.png", angle=ang)
+                im = _cv.resize(_cv.imread(str(pth)), (270, 480))
+                _cv.rectangle(im, (0, 0), (270, 30), (255, 255, 255), -1)
+                _cv.putText(im, f"open {ang}", (8, 21), _cv.FONT_HERSHEY_SIMPLEX, 0.55, (20, 20, 20), 1, _cv.LINE_AA)
+                tiles.append(im)
+            tiles.append(np.full((480, 270, 3), 255, np.uint8))
+            orow = WORK / f"row_{col}_open.jpg"
+            _cv.imwrite(str(orow), np.hstack(tiles), [_cv.IMWRITE_JPEG_QUALITY, 88])
+            rows.append(orow)
+            L.append(f"- створка: 3/4 при 0°, 25°, 90°, 150° — в листе ({models[col]})")
         tunes[col] = tune
         if result is None:
             L.append(f"- ⚠️ проверку цвета {col} повторить после исправления рендера (3D пока не выключаю)")
