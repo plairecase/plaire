@@ -3,12 +3,12 @@
   "template": "script",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 307,
+  "durationInFrames": 265,
   "clips": [
    {
     "src": "clips/c0.mp4",
     "from": 0,
-    "durationInFrames": 61,
+    "durationInFrames": 53,
     "pushIn": [
      1.0,
      1.04
@@ -18,13 +18,13 @@
     "roomFor": "text",
     "fill": true,
     "camera": {},
-    "fillColor": "#e8ded5",
-    "fillGradient": "linear-gradient(to right, #e6ddd5 5.6%, #e8ded5 16.7%, #e8ded5 27.8%, #e9dfd6 38.9%, #eaded5 50.0%, #ebded5 61.1%, #e9dcd4 72.2%, #e6d9d1 83.3%, #dfd2c9 94.4%)"
+    "fillColor": "#ebe1d8",
+    "fillGradient": "linear-gradient(to right, #e9dfd6 5.6%, #ebe2d9 16.7%, #ece3da 27.8%, #ece3da 38.9%, #ece2d9 50.0%, #ebe1d8 61.1%, #e8ddd5 72.2%, #e5dbd2 83.3%, #e1d7ce 94.4%)"
    },
    {
     "src": "clips/c1.mp4",
-    "from": 61,
-    "durationInFrames": 77,
+    "from": 53,
+    "durationInFrames": 66,
     "pushIn": [
      1.841,
      1.27
@@ -41,11 +41,11 @@
    },
    {
     "src": "clips/c2.mp4",
-    "from": 138,
-    "durationInFrames": 92,
+    "from": 119,
+    "durationInFrames": 79,
     "pushIn": [
      1.0,
-     1.058
+     1.055
     ],
     "role": "a_hero_show_3d",
     "transitionIn": {
@@ -56,13 +56,15 @@
    },
    {
     "src": "clips/c3.mp4",
-    "from": 230,
-    "durationInFrames": 77,
+    "from": 198,
+    "durationInFrames": 67,
     "pushIn": [
-     1.04,
+     1.0,
      1.0
     ],
-    "freeze": true,
+    "preroll": true,
+    "freeze": false,
+    "holdStart": 0,
     "transitionIn": {
      "type": "cut",
      "frames": 0
@@ -71,14 +73,14 @@
     "offsetY": 326,
     "fill": true,
     "roomFor": "text",
-    "fillColor": "#e8ded5",
-    "fillGradient": "linear-gradient(to right, #e6ddd5 5.6%, #e8ded5 16.7%, #e8ded5 27.8%, #e9dfd6 38.9%, #eaded5 50.0%, #ebded5 61.1%, #e9dcd4 72.2%, #e6d9d1 83.3%, #dfd2c9 94.4%)"
+    "fillColor": "#ebe1d8",
+    "fillGradient": "linear-gradient(to right, #e9dfd6 5.6%, #ebe2d9 16.7%, #ece3da 27.8%, #ece3da 38.9%, #ece2d9 50.0%, #ebe1d8 61.1%, #e8ddd5 72.2%, #e5dbd2 83.3%, #e1d7ce 94.4%)"
    }
   ],
   "screens": [
    {
     "from": 0,
-    "durationInFrames": 61,
+    "durationInFrames": 53,
     "text": "Where do you keep yours?",
     "eyebrow": null,
     "animateIn": false,
@@ -86,7 +88,7 @@
     "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
     "layout": "L1",
     "anim": "none",
-    "beatFrames": 15,
+    "beatFrames": 13,
     "top": 300,
     "color": "ink",
     "plate": false,
@@ -99,31 +101,31 @@
       "frames": 24
      },
      "accent": {
-      "preset": "scale_punch",
+      "preset": "color_sweep",
       "word": 4,
-      "start": 16,
-      "land": 31
+      "start": 8,
+      "land": 23
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 52,
-      "end": 61
+      "start": 44,
+      "end": 53
      },
      "drift": {
       "dir": -1,
       "pct_per_s": 0.41
      },
-     "stagger": 1.81
+     "stagger": 2.55
     },
     "scrim": false,
     "measured": {
-     "lum": 0.89,
-     "detail": 3.4
+     "lum": 0.9,
+     "detail": 2.9
     }
    },
    {
-    "from": 61,
-    "durationInFrames": 77,
+    "from": 53,
+    "durationInFrames": 66,
     "text": "Holds 2.",
     "eyebrow": null,
     "animateIn": true,
@@ -131,44 +133,44 @@
     "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 15,
+    "beatFrames": 13,
     "top": 300,
-    "color": "white",
+    "color": "ink",
     "plate": false,
     "motion": {
      "style": "apple",
      "enter": {
-      "preset": "letter_rise",
-      "start": 13,
-      "land": 31,
+      "preset": "blur_rise",
+      "start": 8,
+      "land": 26,
       "frames": 18
      },
      "accent": {
-      "preset": "underline_draw",
+      "preset": "scale_punch",
       "word": 0,
       "start": 38,
-      "land": 50
+      "land": 53
      },
      "exit": {
-      "preset": "split_reveal",
-      "start": 63,
-      "end": 77
+      "preset": "blur_out_up",
+      "start": 57,
+      "end": 66
      },
      "drift": {
       "dir": 1,
-      "pct_per_s": 0.57
+      "pct_per_s": 0.37
      },
-     "stagger": 2.11
+     "stagger": 2.23
     },
-    "scrim": true,
+    "scrim": false,
     "measured": {
-     "lum": 0.86,
-     "detail": 32.6
+     "lum": 0.87,
+     "detail": 26.6
     }
    },
    {
-    "from": 138,
-    "durationInFrames": 92,
+    "from": 119,
+    "durationInFrames": 79,
     "text": "Hidden magnetic closure.",
     "eyebrow": null,
     "animateIn": true,
@@ -176,39 +178,39 @@
     "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
     "layout": "L3",
     "anim": "reveal",
-    "beatFrames": 15,
+    "beatFrames": 13,
     "top": 330,
     "color": "ink",
     "plate": false,
     "motion": {
      "style": "apple",
      "enter": {
-      "preset": "word_cascade",
-      "start": 31,
-      "land": 46,
-      "frames": 15
+      "preset": "letter_rise",
+      "start": 22,
+      "land": 40,
+      "frames": 18
      },
      "accent": {
-      "preset": "weight_pulse",
+      "preset": "underline_draw",
       "word": 1,
-      "start": 54,
-      "land": 78
+      "start": 49,
+      "land": 61
      },
      "exit": {
-      "preset": "depth_push",
-      "start": 80,
-      "end": 92
+      "preset": "blur_out_up",
+      "start": 70,
+      "end": 79
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.42
+      "pct_per_s": 0.47
      },
-     "stagger": 2.44
+     "stagger": 2.45
     }
    },
    {
-    "from": 230,
-    "durationInFrames": 77,
+    "from": 198,
+    "durationInFrames": 67,
     "text": "Where do you keep yours?",
     "eyebrow": null,
     "animateIn": true,
@@ -216,7 +218,7 @@
     "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 15,
+    "beatFrames": 13,
     "top": 300,
     "holdEnd": true,
     "color": "ink",
@@ -225,27 +227,27 @@
      "style": "apple",
      "enter": {
       "preset": "blur_rise",
-      "start": 13,
-      "land": 31,
+      "start": 8,
+      "land": 26,
       "frames": 18
      },
      "accent": {
       "preset": "scale_punch",
       "word": 4,
-      "start": 46,
-      "land": 61
+      "start": 38,
+      "land": 53
      },
      "exit": null,
      "drift": {
       "dir": 1,
       "pct_per_s": 0.0
      },
-     "stagger": 2.25
+     "stagger": 2.41
     },
     "scrim": false,
     "measured": {
      "lum": 0.89,
-     "detail": 3.2
+     "detail": 2.9
     }
    }
   ],
@@ -260,8 +262,8 @@
      "tint": 0.85,
      "normalScale": 0.5
     },
-    "from": 138,
-    "durationInFrames": 92,
+    "from": 119,
+    "durationInFrames": 79,
     "fade": 0
    }
   ],
@@ -278,7 +280,7 @@
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 2.044,
+   "dur": 1.764,
    "three": null
   },
   {
@@ -290,7 +292,7 @@
    "color": "cognac",
    "inside": true,
    "both": false,
-   "dur": 2.555,
+   "dur": 2.205,
    "three": null
   },
   {
@@ -302,7 +304,7 @@
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 3.066,
+   "dur": 2.646,
    "three": null
   },
   {
@@ -314,7 +316,7 @@
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 2.555,
+   "dur": 2.205,
    "three": null
   }
  ],
@@ -327,12 +329,12 @@
   "reading_time_ok": true,
   "cuts_on_beats": true,
   "whole_bars": true,
-  "first_cut_s": 2.03,
-  "max_shot_s": 3.07,
+  "first_cut_s": 1.77,
+  "max_shot_s": 2.65,
   "price_on_screen": false,
   "3d_share": 0.3,
   "3d_share_ok": true,
-  "loop_ssim": 0.998
+  "loop_ssim": 0.994
  },
  "visual": null,
  "script": {
@@ -438,9 +440,9 @@
    "need": "hero_closed",
    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
    "file": "IMG_1444.MOV",
-   "in": 0.15,
-   "out": 2.194,
-   "fresh_overlap": 6.53
+   "in": 2.774,
+   "out": 4.538,
+   "fresh_overlap": 6.67
   },
   {
    "n": 2,
@@ -448,9 +450,9 @@
    "need": "open_inside",
    "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
    "file": "IMG_1440.MOV",
-   "in": 1.448,
+   "in": 1.798,
    "out": 4.003,
-   "fresh_overlap": 6.95
+   "fresh_overlap": 5.85
   },
   {
    "n": 3,
@@ -459,8 +461,8 @@
    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
    "file": "IMG_1438.MOV",
    "in": 0.15,
-   "out": 3.216,
-   "fresh_overlap": 6.93
+   "out": 2.796,
+   "fresh_overlap": 5.67
   }
  ],
  "notes": [],

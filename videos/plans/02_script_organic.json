@@ -3,12 +3,12 @@
   "template": "script",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 223,
+  "durationInFrames": 228,
   "clips": [
    {
     "src": "clips/c4.mp4",
     "from": 0,
-    "durationInFrames": 56,
+    "durationInFrames": 57,
     "pushIn": [
      1.0,
      1.04
@@ -18,11 +18,11 @@
    },
    {
     "src": "clips/c5.mp4",
-    "from": 56,
-    "durationInFrames": 55,
+    "from": 57,
+    "durationInFrames": 57,
     "pushIn": [
      1.0,
-     1.056
+     1.048
     ],
     "role": "open_inside",
     "transitionIn": {
@@ -33,11 +33,11 @@
    },
    {
     "src": "clips/c6.mp4",
-    "from": 111,
-    "durationInFrames": 56,
+    "from": 114,
+    "durationInFrames": 57,
     "pushIn": [
      1.051,
-     1.103
+     1.096
     ],
     "role": "a_detail_light_line",
     "transitionIn": {
@@ -50,8 +50,8 @@
    },
    {
     "src": "clips/c7.mp4",
-    "from": 167,
-    "durationInFrames": 56,
+    "from": 171,
+    "durationInFrames": 57,
     "pushIn": [
      1.04,
      1.0
@@ -67,7 +67,7 @@
   "screens": [
    {
     "from": 0,
-    "durationInFrames": 56,
+    "durationInFrames": 57,
     "text": "Holds 2. / Ultra-slim.",
     "eyebrow": null,
     "animateIn": false,
@@ -90,19 +90,19 @@
      "accent": {
       "preset": "width_morph",
       "word": 2,
-      "start": 9,
-      "land": 33
+      "start": 6,
+      "land": 30
      },
      "exit": {
-      "preset": "split_reveal",
-      "start": 42,
-      "end": 56
+      "preset": "blur_out_up",
+      "start": 48,
+      "end": 57
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.42
+      "pct_per_s": 0.41
      },
-     "stagger": 2.37
+     "stagger": 2.25
     },
     "scrim": false,
     "measured": {
@@ -111,8 +111,8 @@
     }
    },
    {
-    "from": 56,
-    "durationInFrames": 55,
+    "from": 57,
+    "durationInFrames": 57,
     "text": "Hidden magnet.",
     "eyebrow": null,
     "animateIn": true,
@@ -137,21 +137,21 @@
       }
      },
      "accent": {
-      "preset": "color_sweep",
+      "preset": "underline_draw",
       "word": 1,
-      "start": 22,
-      "land": 37
+      "start": 20,
+      "land": 32
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 46,
-      "end": 55
+      "start": 48,
+      "end": 57
      },
      "drift": {
       "dir": 1,
-      "pct_per_s": 0.4
+      "pct_per_s": 0.34
      },
-     "stagger": 2.21
+     "stagger": 1.95
     },
     "scrim": false,
     "measured": {
@@ -160,8 +160,8 @@
     }
    },
    {
-    "from": 111,
-    "durationInFrames": 56,
+    "from": 114,
+    "durationInFrames": 57,
     "text": "Midnight Black eco-leather.",
     "eyebrow": null,
     "animateIn": true,
@@ -176,36 +176,32 @@
     "motion": {
      "style": "apple",
      "enter": {
-      "preset": "word_cascade",
+      "preset": "line_wipe",
       "start": 0,
       "land": 14,
-      "frames": 14,
-      "spring": {
-       "duration": 0.462,
-       "bounce": 0.15
-      }
+      "frames": 14
      },
      "accent": {
-      "preset": "weight_pulse",
+      "preset": "underline_draw",
       "word": 2,
-      "start": 21,
-      "land": 45
+      "start": 22,
+      "land": 34
      },
      "exit": {
-      "preset": "blur_out_up",
-      "start": 47,
-      "end": 56
+      "preset": "depth_push",
+      "start": 45,
+      "end": 57
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.51
+      "pct_per_s": 0.57
      },
-     "stagger": 2.33
+     "stagger": 1.91
     }
    },
    {
-    "from": 167,
-    "durationInFrames": 56,
+    "from": 171,
+    "durationInFrames": 57,
     "text": "Holds 2. / Ultra-slim.",
     "eyebrow": null,
     "animateIn": true,
@@ -222,27 +218,27 @@
      "style": "apple",
      "enter": {
       "preset": "blur_rise",
-      "start": 10,
-      "land": 28,
+      "start": 11,
+      "land": 29,
       "frames": 18
      },
      "accent": {
       "preset": "scale_punch",
       "word": 2,
-      "start": 36,
-      "land": 51
+      "start": 35,
+      "land": 50
      },
      "exit": null,
      "drift": {
       "dir": 1,
       "pct_per_s": 0.0
      },
-     "stagger": 2.18
+     "stagger": 2.35
     },
     "scrim": false,
     "measured": {
      "lum": 0.87,
-     "detail": 4.3
+     "detail": 4.2
     }
    }
   ],
@@ -257,8 +253,8 @@
      "tint": 1.0,
      "normalScale": null
     },
-    "from": 111,
-    "durationInFrames": 56,
+    "from": 114,
+    "durationInFrames": 57,
     "fade": 0
    }
   ],
@@ -275,7 +271,7 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 1.856,
+   "dur": 1.904,
    "three": null
   },
   {
@@ -287,7 +283,7 @@
    "color": "black",
    "inside": true,
    "both": false,
-   "dur": 1.856,
+   "dur": 1.904,
    "three": null
   },
   {
@@ -299,7 +295,7 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 1.856,
+   "dur": 1.904,
    "three": null
   },
   {
@@ -311,7 +307,7 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 1.856,
+   "dur": 1.904,
    "three": null
   }
  ],
@@ -324,12 +320,12 @@
   "reading_time_ok": true,
   "cuts_on_beats": true,
   "whole_bars": true,
-  "first_cut_s": 1.87,
-  "max_shot_s": 1.86,
+  "first_cut_s": 1.9,
+  "max_shot_s": 1.9,
   "price_on_screen": false,
   "3d_share": 0.25,
   "3d_share_ok": true,
-  "loop_ssim": 0.997
+  "loop_ssim": 0.993
  },
  "visual": null,
  "script": {
@@ -437,9 +433,9 @@
    "need": "hero_closed",
    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
    "file": "IMG_1384.MOV",
-   "in": 4.049,
+   "in": 4.001,
    "out": 5.905,
-   "fresh_overlap": 1.62
+   "fresh_overlap": 1.67
   },
   {
    "n": 2,
@@ -447,9 +443,9 @@
    "need": "open_inside",
    "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#3.10-6.19",
    "file": "IMG_1386.MOV",
-   "in": 4.184,
+   "in": 4.136,
    "out": 6.04,
-   "fresh_overlap": 3.37
+   "fresh_overlap": 3.47
   },
   {
    "n": 3,
@@ -457,9 +453,9 @@
    "need": "hero_closed",
    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
    "file": "IMG_1384.MOV",
-   "in": 1.021,
+   "in": 0.973,
    "out": 2.877,
-   "fresh_overlap": 1.68
+   "fresh_overlap": 1.73
   }
  ],
  "notes": [
