@@ -292,7 +292,11 @@ def main(argv=None) -> int:
             if real:
                 de = round(delta_e2000(mean_lab_real(real, bbox), lab3d(views)), 1)
             row = sheet_row(real, views, f"{col} attempt {attempt} dE={de}", WORK / f"row_{col}_{attempt}.jpg")
-            result = ask_claude(client, usage, row, cfg["claude"]) if client else {"match": None, "issues": []}
+            try:
+                result = ask_claude(client, usage, row, cfg["claude"]) if client else {"match": None, "issues": []}
+            except Exception as e:                       # noqa: BLE001 — нет денег на балансе API, сеть…
+                L.append(f"- Claude недоступен ({type(e).__name__}) — сравнение цвета только по ΔE, без зрения")
+                client, result = None, {"match": None, "issues": []}
             L.append(f"- попытка {attempt}: материал {tune}; ΔE2000 = {de}; Claude: совпадает = {result.get('match')}"
                      + (f"; {'; '.join(result.get('issues', [])[:3])}" if result.get("issues") else ""))
             ok = (result.get("match") is not False) and (de is None or de <= 6)
