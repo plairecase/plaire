@@ -5,9 +5,10 @@ import {continueRender, delayRender, Easing, Img, interpolate, staticFile, useCu
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {FONT, palette} from '../brand';
+import {appleSpring, ease as mease} from '../motion';
 
 export type Scene3D = 'hero' | 'fly' | 'view' | 'two_colours' | 'profile' | 'spin' | 'flip' | 'push' | 'drop'
-  | 'hero_spin' | 'float';
+  | 'hero_spin' | 'float' | 'hero_reveal' | 'light_line';
 type TKind = 'spin' | 'flip' | 'push' | 'drop';
 /** Поза чехла в кадре (пиксели 1080×1920, градусы) — из analyze/pose3d.py. */
 export type Pose2D = {cx: number; cy: number; h: number; roll: number; yaw: number; pitch: number};
@@ -120,6 +121,23 @@ const Model: React.FC<{obj: THREE.Object3D; scene: Scene3D; total: number; frame
     rotY = -0.6 + p * (200 * Math.PI) / 180;
     y = 0.01 * Math.sin(frame / 12);
     scale = size ?? 0.8;
+  } else if (scene === 'hero_reveal') {
+    // Apple motion §4.2: камера стартует в макро у края чехла и отъезжает до целого на пружине без перелёта
+    // (длительность = весь план, 2.5–3.5 с)
+    const fps = 30;
+    const sp = appleSpring({frame, fps, preset: {duration: Math.max(1.5, total / fps), bounce: 0}});
+    z = 2.35 * (1 - sp);
+    x = 0.18 * (1 - sp);
+    y = -0.05 + 0.08 * (1 - sp);
+    rotX = 0.32 - 0.1 * sp;
+    rotY = -0.85 + 0.45 * sp;
+    scale = size ?? 0.72;
+  } else if (scene === 'light_line') {
+    // линия света: чехол стоит почти на ребре (видно торец и лицевую сторону), свет едет вдоль края
+    rotX = 0.14;
+    rotY = 1.15;
+    y = 0.01 * Math.sin(frame / 14);
+    scale = size ?? 0.9;
   } else if (scene === 'float') {
     const [rx, ry, yy] = floatPose(frame);
     rotX = rx;
@@ -407,7 +425,15 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
   const L = light ?? {x: -1, y: 1, warm: false};
   const key = L.warm ? '#fff1de' : '#ffffff';
   const trans = scene === 'spin' || scene === 'flip' || scene === 'push' || scene === 'drop';
-  const segment = scene === 'two_colours' || scene === 'profile' || scene === 'hero_spin' || scene === 'float' || trans;
+  const apple = scene === 'hero_reveal' || scene === 'light_line';
+  const segment = scene === 'two_colours' || scene === 'profile' || scene === 'hero_spin' || scene === 'float' || trans || apple;
+  const fpsA = 30;
+  // свет «край → заполнение»: контровые сразу, заполняющий плавно включается за ~1 с после 0.3 с (кривая enter)
+  const fill = apple ? interpolate(frame, [0.3 * fpsA, 1.3 * fpsA], [0, 1],
+    {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: mease('enter')}) : 1;
+  // линия света едет вдоль ребра (кривая move), повторно не возвращается
+  const lineX = interpolate(frame, [0, total], [-1.1, 1.1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
+    easing: mease('move')});
   // пролёт и «влёт в фактуру» — поверх живого кадра A (прозрачно): 3D-чехол стартует ровно на чехле A
   const clear = scene === 'fly' || scene === 'push';
   const back = clear ? 'transparent' : (bg ?? palette.paper);
@@ -422,7 +448,15 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
   const floor = segment ? (scene === 'profile' ? -0.5 : -0.46) : -0.5;
   return (
     <div style={{position: 'absolute', inset: 0, background: back, opacity}}>
-      {segment && bgImage && !clear ? (
+      {apple ? (
+        // фон-градиент paper → stone, мягкая контактная тень (слои: фон, тень, чехол, текст)
+        <div style={{position: 'absolute', inset: 0,
+          background: `radial-gradient(ellipse at 50% 42%, ${palette.paper} 0%, ${palette.stone} 78%)`}} />
+      ) : null}
+      {apple ? <div style={{position: 'absolute', left: '28%', right: '28%', top: '61%', height: '5%', borderRadius: '50%',
+        background: 'radial-gradient(ellipse at center, rgba(0,0,0,0.22) 0%, rgba(0,0,0,0) 70%)', filter: 'blur(10px)',
+        opacity: fill}} /> : null}
+      {segment && bgImage && !clear && !apple ? (
         // фон — тот же мир: последний кадр соседнего реального плана, размытый (раздел 2, п. 6)
         <Img src={staticFile(bgImage)} style={{position: 'absolute', inset: 0, width: '100%', height: '100%',
           objectFit: 'cover'}} />
@@ -440,7 +474,19 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
         <ThreeCanvas width={width} height={height} shadows camera={{fov: 30, position: [0, 0, 4]}}
           gl={{alpha: true, antialias: true, preserveDrawingBuffer: true,
             ...(scene === 'fly' ? {toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.15} : {})}}>
-          {scene === 'fly' ? (
+          {apple ? (
+            <>
+              <ambientLight intensity={0.08 + 0.4 * fill} />
+              <directionalLight position={[-3, 1.6, -3]} intensity={3.4} color="#eef2ff" />
+              <directionalLight position={[3.2, 1.0, -2.6]} intensity={2.8} />
+              <directionalLight position={[0, 3.5, -2]} intensity={1.6} />
+              <directionalLight position={[-1.8, 2.4, 3.2]} intensity={2.2 * fill} color={key} castShadow
+                shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
+              {scene === 'light_line' ? (
+                <pointLight position={[lineX, 0.35, 0.55]} intensity={6} distance={1.6} decay={2} />
+              ) : null}
+            </>
+          ) : scene === 'fly' ? (
             // студийный свет для пролёта (владелец 01.12: «добавь освещение»): мягкий верх, ключевой сверху
             // слева, контровые сзади — светятся края и прострочка, и блик, который бежит по коже на проплыве
             <>

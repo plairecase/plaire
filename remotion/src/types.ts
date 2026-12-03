@@ -71,7 +71,9 @@ export type Layer3D = {
   // two_colours / profile — 3D-планы внутри ролика (s_two_colours, s_profile)
   // spin / flip — 3D-переходы t_spin_match / t_flip_profile (поза A → поза B)
   // push / drop — t_push_through / t_drop_in; hero_spin / float — s_hero_spin / s_float_callouts
-  type: 'fly' | 'hero' | 'two_colours' | 'profile' | 'spin' | 'flip' | 'push' | 'drop' | 'hero_spin' | 'float';
+  // hero_reveal / light_line — Apple motion §4.2: отъезд из макро со светом «край → заполнение», линия света по ребру
+  type: 'fly' | 'hero' | 'two_colours' | 'profile' | 'spin' | 'flip' | 'push' | 'drop' | 'hero_spin' | 'float'
+    | 'hero_reveal' | 'light_line';
   labels?: string[];         // подписи выносок (float)
   model: string;             // путь в public/, например models/cognac.glb
   model2?: string;           // второй чехол (two_colours)
