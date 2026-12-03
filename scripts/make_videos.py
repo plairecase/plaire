@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT))
 from analyze import drive                      # noqa: E402
 from analyze.index import thresholds, usable   # noqa: E402
 from audio import mix                          # noqa: E402
-from audio import lyrics as lyrics_mod, music as music_mod           # noqa: E402
+from audio import lyrics as lyrics_mod, music as music_mod, sfx_plan           # noqa: E402
 from planner import media                      # noqa: E402
 from analyze import pose3d                     # noqa: E402
 
@@ -718,6 +718,9 @@ def main(argv=None) -> int:
         if p.props.get("textAnim") != "fade" and not getattr(p, "script", None):
             punch_splits(p)                                # ролик по сценарию — только монтаж сценария                                # спокойный монтаж — без резких наездов внутри плана
         timing["нарезка"] = timing.get("нарезка", 0) + time.time() - t1
+        # больше уместного звука (владелец 04.12): надписи, акценты, блик — поверх склеек и действий
+        duck_ = getattr(p, "duck", None) or []
+        p.sfx = sfx_plan.enrich(p.props, p.sfx, p.props.get("fps", 30), hard_stop=duck_[0] if duck_ else None)
         p.sfx = mix.pick(lib, p.sfx, rng)
         for c in p.sfx:
             if not (sfx_dir / c["file"]).exists():

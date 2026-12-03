@@ -10,11 +10,18 @@ from pathlib import Path
 
 # классификация по имени файла (раздел 9 инструкции)
 KINDS = {
-    "whoosh": ("whoosh", "swoosh", "swish", "air", "wind", "swipe", "slide"),
+    "shutter": ("shutter",),                       # раньше «click»: затвор — для склеек-«щелчков» и вспышек
+    "whoosh": ("whoosh", "swoosh", "swish", "air", "wind", "swipe", "slide", "sweep"),
+    "pop": ("pop",),                               # появление надписи
     "click": ("click", "tap", "tick", "button"),
     "magnet": ("magnet", "snap", "clasp", "lock"),
     "rise": ("rise", "riser", "charge", "build"),
+    "hit": ("hit", "impact"),                      # удар на акценте/приземлении 3D — редко
+    "flicker": ("flicker", "flash", "digital"),    # блик, свет
 }
+# запасные виды, если своего нет в библиотеке
+FALLBACK = {"magnet": "click", "rise": "whoosh", "pop": "click", "tick": "click", "shutter": "click",
+            "hit": "click", "flicker": "shutter"}
 AUDIO_EXT = {".wav", ".mp3", ".m4a", ".aiff", ".aif", ".flac", ".ogg"}
 
 
@@ -36,30 +43,42 @@ def library(listing: list[dict]) -> dict[str, list[str]]:
     return lib
 
 
-def pick(lib: dict, cues: list[dict], rng: random.Random) -> list[dict]:
-    """SFX на действия и склейки, но не чаще 1 на 1.5 с (fix-01 §8); акцент на кадре 0 остаётся."""
-    out = []
-    last = -10.0
+# приоритет при тесноте: действие и склейка важнее надписи, надпись важнее мелкого акцента
+PRIORITY = {"magnet": 0, "click": 0, "hit": 0, "whoosh": 1, "shutter": 1, "rise": 1, "flicker": 2, "pop": 2, "tick": 3}
+
+
+def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 0.35) -> list[dict]:
+    """SFX на склейки, действия, появление надписей и акценты (владелец 04.12: «их должно быть много, но
+    уместных, чтобы держать фокус»): не чаще 1 на min_gap с; в тесноте остаётся более важный звук;
+    внутри звука 3D-перехода — только его слои. Один и тот же файл два раза подряд не ставим."""
     forced = [c for c in cues if c.get("force")]
-    for c in sorted(cues, key=lambda c: c["t"]):
-        if not c.get("force"):
-            # обычные SFX — не чаще 1 на 1.5 с и не внутри звука 3D-перехода (там свой многослойный звук)
-            if c["t"] > 0.3 and c["t"] - last < 0.8:      # владелец 01.12: звук почти на каждой склейке
-                continue
-            if any(abs(c["t"] - f["t"]) < 0.5 for f in forced):
-                continue
-        # нет звука магнита — тихий щелчок, а не случайный «вжух» (разбор 01.12)
-        names = lib.get(c["kind"]) or (lib.get("click") if c["kind"] == "magnet" else
-                                        lib.get("whoosh") if c["kind"] == "rise" else None)
+    rest = sorted((c for c in cues if not c.get("force")
+                   and not any(abs(c["t"] - f["t"]) < 0.4 for f in forced)),
+                  key=lambda c: (PRIORITY.get(c["kind"], 2), c["t"]))
+    keep: list[dict] = []
+    for c in rest:                                        # сначала важные, потом мелкие — в свободные места
+        if all(abs(c["t"] - k["t"]) >= min_gap or (c["t"] <= 0.3 and k["t"] <= 0.3) for k in keep):
+            keep.append(c)
+    out = []
+    prev_file = None
+    for c in sorted(forced + keep, key=lambda c: c["t"]):
+        kind = "click" if c["kind"] == "tick" else c["kind"]
+        names = lib.get(kind) or lib.get(FALLBACK.get(c["kind"], ""), None)
+        if c["kind"] == "tick" and names:                 # мелкий акцент — самые короткие щелчки
+            names = [n for n in names if any(w in n.lower() for w in ("tap", "click"))
+                     and "gear" not in n.lower() and "keyboard" not in n.lower()] or names
         if names:
             # щелчок и звуки перехода — одиночные и короткие: без «нарастаний» и серий (charge…, x2, x3)
-            names = [n for n in names if not any(w in n.lower() for w in ("charge", "riser", "build"))
+            names = [n for n in names if not any(w in n.lower() for w in ("charge", "riser", "build", "keyboard",
+                                                                          "crash", "swell"))
                      and not re.search(r"x\s?\d", n.lower())] or names
         if names:
             pref = [n for n in names if c.get("prefer") and any(w in n.lower() for w in c["prefer"])]
-            out.append({**c, "file": rng.choice(sorted(pref or names))})
-            if not c.get("force"):
-                last = c["t"]
+            pool = sorted(pref or names)
+            pool = [n for n in pool if n != prev_file] or pool
+            f = rng.choice(pool)
+            out.append({**c, "file": f})
+            prev_file = f
     return out
 
 

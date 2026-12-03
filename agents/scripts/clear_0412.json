@@ -1,0 +1,194 @@
+{
+  "_note": "04.12: владелец — «во 2 видео непонятно, что за продукт»: хук и надписи прямо называют чехол для презервативов (тексты из банка); 3D только в переходах — между двумя закрытыми планами.",
+  "scripts": [
+    {
+      "id": "2026-12-04_clear_cognac",
+      "type": "premium_product",
+      "purpose": "organic",
+      "series": null,
+      "structure": "a_introducing_open → a_fact_single → open_inside → a_hard_stop_loop",
+      "angle": "Hook names the product; 3D spin between two closed studio shots; it looks like a mini wallet; inside holds 2.",
+      "world": "studio_paper",
+      "color": "cognac",
+      "hook": {
+        "text": [
+          "Your condoms deserve better."
+        ],
+        "mechanic": "bold_claim"
+      },
+      "beats": [
+        {
+          "n": 1,
+          "beats": [
+            1,
+            4
+          ],
+          "role": "a_introducing_open",
+          "shot_need": {
+            "need": "hero_closed"
+          },
+          "on_screen": "Your condoms deserve better.",
+          "layout": "L1"
+        },
+        {
+          "n": 2,
+          "beats": [
+            5,
+            8
+          ],
+          "role": "a_fact_single",
+          "shot_need": {
+            "need": "hero_closed"
+          },
+          "on_screen": "Looks like a mini wallet."
+        },
+        {
+          "n": 3,
+          "beats": [
+            9,
+            14
+          ],
+          "role": "open_inside",
+          "shot_need": {
+            "need": "open_inside"
+          },
+          "on_screen": "Holds 2."
+        },
+        {
+          "n": 4,
+          "beats": [
+            15,
+            16
+          ],
+          "role": "a_hard_stop_loop",
+          "match_to": 1
+        }
+      ],
+      "audio": {
+        "mode": "music"
+      },
+      "visual_pack": {
+        "layout": "L1",
+        "text_anim": "reveal",
+        "transition_3d": "t_spin_match",
+        "pace": "slow",
+        "audio_mode": "music",
+        "cover_template": "statement",
+        "motion_style": "apple"
+      },
+      "cover": {
+        "template": "statement",
+        "headline": "Your condoms deserve better.",
+        "accent": "better",
+        "eyebrow": "CONDOM CASE · COGNAC BROWN",
+        "frame_from_beat": 1
+      },
+      "facts_used": [
+        "Holds 2",
+        "Eco-leather"
+      ],
+      "brief_id": "clear_0412",
+      "captions": {
+        "structure": "one_liner",
+        "tiktok": "your wallet was never the place for condoms 🤎 a slim eco-leather case that holds 2\n#condomcase #plaire #mensstyle",
+        "instagram": "The condom case that looks like a mini wallet. Eco-leather, holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensstyle",
+        "pinned_comment": "Where do you keep yours? 👇"
+      }
+    },
+    {
+      "id": "2026-12-04_clear_black",
+      "type": "premium_product",
+      "purpose": "organic",
+      "series": null,
+      "structure": "a_introducing_open → a_fact_single → open_inside → a_hard_stop_loop",
+      "angle": "Problem hook names the product; 3D flip between two closed studio shots; inside: two condoms, one slim case.",
+      "world": "studio_paper",
+      "color": "black",
+      "hook": {
+        "text": [
+          "Your wallet crushes condoms."
+        ],
+        "mechanic": "bold_claim"
+      },
+      "beats": [
+        {
+          "n": 1,
+          "beats": [
+            1,
+            4
+          ],
+          "role": "a_introducing_open",
+          "shot_need": {
+            "need": "hero_closed"
+          },
+          "on_screen": "Your wallet crushes condoms.",
+          "layout": "L1"
+        },
+        {
+          "n": 2,
+          "beats": [
+            5,
+            8
+          ],
+          "role": "a_fact_single",
+          "shot_need": {
+            "need": "hero_closed"
+          },
+          "on_screen": "Midnight Black eco-leather."
+        },
+        {
+          "n": 3,
+          "beats": [
+            9,
+            14
+          ],
+          "role": "open_inside",
+          "shot_need": {
+            "need": "open_inside"
+          },
+          "on_screen": "Two condoms. One slim case."
+        },
+        {
+          "n": 4,
+          "beats": [
+            15,
+            16
+          ],
+          "role": "a_hard_stop_loop",
+          "match_to": 1
+        }
+      ],
+      "audio": {
+        "mode": "music"
+      },
+      "visual_pack": {
+        "layout": "L1",
+        "text_anim": "reveal",
+        "transition_3d": "t_flip_profile",
+        "pace": "slow",
+        "audio_mode": "music",
+        "cover_template": "statement",
+        "motion_style": "apple"
+      },
+      "cover": {
+        "template": "statement",
+        "headline": "Your wallet crushes condoms.",
+        "accent": "crushes",
+        "eyebrow": "CONDOM CASE · MIDNIGHT BLACK",
+        "frame_from_beat": 1
+      },
+      "facts_used": [
+        "Holds 2",
+        "Ultra-slim",
+        "Eco-leather"
+      ],
+      "brief_id": "clear_0412",
+      "captions": {
+        "structure": "one_liner",
+        "tiktok": "two condoms, one slim case 🖤 midnight black eco-leather, shuts with a hidden magnet\n#condomcase #plaire #blackaesthetic",
+        "instagram": "Two condoms. One slim case. Midnight Black eco-leather with a hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensstyle #blackaesthetic",
+        "pinned_comment": "Black or cognac for you? 👇"
+      }
+    }
+  ]
+}

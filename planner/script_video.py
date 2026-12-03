@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 
 from agents import caster
-from agents.beats import BEATS, LOOP_ALIASES, LAYOUTS, PACES, SFX, TEXT_ANIMS, reading_s, screen_lines, unknown
+from agents.beats import BEATS, LOOP_ALIASES, TYPES, LAYOUTS, PACES, SFX, TEXT_ANIMS, reading_s, screen_lines, unknown
 from planner.templates import Plan, bbox, brand, frames, seg
 from planner.worlds import COMPAT, TRANS3D, _transition, v
 
@@ -73,6 +73,11 @@ def validate(script: dict, unit: float) -> list[str]:
         errs.append("текст бита 1 ≠ хук (хук целиком на кадре 0)")
     if beats[-1]["role"] == "loop" and beats[-1].get("match_to", 1) != 1:
         errs.append("луп сводится только к биту 1")
+    # владелец 04.12: «непонятно, что за продукт и для чего» — первые две надписи называют продукт
+    kw = (brand().get("product") or {}).get("keyword", "condom case").split()[0].lower()      # «condom»
+    first = " ".join((b.get("on_screen") or "") for b in beats[:2]).lower()
+    if script.get("type", "premium_product") in TYPES and kw not in first:
+        errs.append(f"в первых двух надписях нет слова «{kw}» — зритель не поймёт, что это за продукт и зачем")
     return errs
 
 
@@ -246,7 +251,15 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         if tl:
             three.append(tl)
             trans_used = kind3
-            sfx.append({"t": round(tl["from"] / fps, 2), "kind": "whoosh", "gain_db": -6, "force": True})
+            # звук перехода слоями, как у пролёта (владелец 01.12): мягкий «вжух» на старте, сильный — перед
+            # склейкой, щелчок на приземлении; прочие звуки внутри перехода убираем, чтобы не было каши
+            f0, f1 = tl["from"] / fps, (tl["from"] + tl["durationInFrames"]) / fps
+            cut_t = clips[tl["clipB"]]["from"] / fps
+            sfx[:] = [x for x in sfx if not (f0 - 0.2 <= x["t"] <= f1 + 0.1)]
+            sfx += [{"t": round(f0 + 0.03, 2), "kind": "whoosh", "gain_db": -9, "force": True, "prefer": ("soft", "air")},
+                    {"t": round(max(f0, cut_t - 0.15), 2), "kind": "whoosh", "gain_db": -4, "force": True,
+                     "prefer": ("swoosh", "swhoosh", "swish", "sweep")},
+                    {"t": round(f1 - 0.03, 2), "kind": "click", "gain_db": -7, "force": True, "prefer": ("tap", "click")}]
         else:
             notes.append(f"3D-переход {kind3} не встал: нет склейки, где чехол закрыт в конце A и начале B")
     mstyle = vp.get("motion_style") or ("apple" if script.get("type") == "premium_product" else "native")

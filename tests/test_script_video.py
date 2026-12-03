@@ -40,7 +40,7 @@ def script():
                 {"n": 1, "beats": [1, 3], "role": "problem_hook", "shot_need": {"need": "unwrap"},
                  "on_screen": "Why not a wallet?"},
                 {"n": 2, "beats": [4, 6], "role": "reveal_inside", "shot_need": {"need": "open_inside"},
-                 "on_screen": "Slides right in."},
+                 "on_screen": "A condom case."},
                 {"n": 3, "beats": [7, 10], "role": "close_click", "shot_need": {"need": "close_click"},
                  "on_screen": "Hidden magnet."},
                 {"n": 4, "beats": [11, 13], "role": "answer", "shot_need": {"need": "close_click"}, "on_screen": ""},
@@ -86,6 +86,13 @@ def test_only_allowed_types_series_paces_and_audio():
                   {"visual_pack": {"layout": "L3", "text_anim": "none", "pace": "very_slow"}}):
         with pytest.raises(script_video.ScriptError, match="не из|лишние поля"):
             script_video.build(ctx(), {**script(), **patch}, TRACK)
+
+
+def test_product_must_be_named_in_first_two_screens():
+    s = script()
+    assert not any("за продукт" in e for e in script_video.validate(s, 0.6))
+    s["beats"][1]["on_screen"] = "Slides right in."                          # «Why not a wallet?» + «Slides right in.»
+    assert any("за продукт" in e for e in script_video.validate(s, 0.6))       # — непонятно, что это (владелец 04.12)
 
 
 def test_manual_scripts_pass_whitelists():
@@ -179,7 +186,7 @@ def test_apple_beats_3d_detail_pull_and_hard_stop():
     s = script()
     s["beats"] = [s["beats"][0],
                   {"n": 2, "beats": [4, 7], "role": "a_hero_show_footage", "shot_need": {"need": "open_inside"},
-                   "on_screen": "Slides right in."},
+                   "on_screen": "A condom case."},
                   {"n": 3, "beats": [8, 10], "role": "close_click", "shot_need": {"need": "close_click"}},
                   {"n": 4, "beats": [11, 15], "role": "a_hero_show_3d", "shot_need": {"need": "close_click"},
                    "on_screen": "Hidden magnet."},

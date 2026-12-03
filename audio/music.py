@@ -82,7 +82,8 @@ def analyze(path: Path, length_s: float, rng: random.Random) -> Track:
 
 def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], sfx_dir: Path,
            duration: float, out: Path, duck: list[tuple[float, float]] | None = None) -> dict:
-    """Музыка (fade in 0.3 с / out 0.8 с) + SFX на 8 дБ тише, затем −14 LUFS / −1 dBTP.
+    """Музыка (fade in 0.3 с / out 0.8 с) + SFX (громкость из плана, музыка под ними приглушается),
+    затем −14 LUFS / −1 dBTP.
     duck — окна «резкой остановки» (Apple motion §4.3): музыка на −12 дБ."""
     from audio import mix
 
@@ -97,17 +98,22 @@ def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], s
                     f"afade=t=out:st={max(0.0, duration - 0.8):.3f}:d=0.8" + (
                         ",volume='if(" + "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in duck) + ",0.251,1)':eval=frame"
                         if duck else ""), str(music)], check=True)
-    cues = [{**c, "gain_db": c.get("gain_db", -6) - 8} for c in sfx_cues]      # SFX тише музыки
+    # владелец 04.12: SFX «вообще нет» — было на 14–20 дБ тише музыки и тонуло. Теперь громкость из плана
+    # (−4…−11 дБ к музыке, audio/sfx_plan.GAIN), а музыка на время звука приглушается на ~4–6 дБ
+    # (sidechain: слышно щелчок и «вжух», музыка не проваливается — отпускает за 0.25 с)
+    cues = [{**c, "gain_db": c.get("gain_db", -6)} for c in sfx_cues]
     if cues:
         cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(music)]
-        parts = ["[0:a]anull[m]"]
+        parts = []
         for i, c in enumerate(cues, 1):
             cmd += ["-i", str(sfx_dir / c["file"])]
             ms = int(c["t"] * 1000)
             parts.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:1.6,"
-                         f"afade=t=out:st=1.2:d=0.4,volume={c['gain_db']}dB,adelay={ms}|{ms}[s{i}]")
-        mixin = "[m]" + "".join(f"[s{i}]" for i in range(1, len(cues) + 1))
-        fc = ";".join(parts) + f";{mixin}amix=inputs={len(cues) + 1}:normalize=0:duration=first[out]"
+                         f"afade=t=out:st=1.2:d=0.4,volume={c['gain_db']}dB,adelay={ms}|{ms},apad[s{i}]")
+        sx = "".join(f"[s{i}]" for i in range(1, len(cues) + 1))
+        fc = (";".join(parts) + f";{sx}amix=inputs={len(cues)}:normalize=0:duration=longest,asplit=2[sx][sc];"
+              "[0:a][sc]sidechaincompress=threshold=0.02:ratio=3:attack=5:release=250:makeup=1[md];"
+              "[md][sx]amix=inputs=2:normalize=0:duration=first[out]")
         both = out.with_name(out.stem + "_both.wav")
         subprocess.run(cmd + ["-filter_complex", fc, "-map", "[out]", str(both)], check=True)
         music.unlink(missing_ok=True)
