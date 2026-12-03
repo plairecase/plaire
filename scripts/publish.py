@@ -155,12 +155,47 @@ def ig_check() -> str:
     return f"@{me.get('username', '?')}, публикаций за сутки: {used}"
 
 
-def ig_publish(video: Path, caption: str) -> dict:
+def cover_public_url(cover_id: str, jid: str) -> str | None:
+    """Обложка из папки ролика → JPEG 1080×1920 → `_publish/covers/<id>.jpg` с доступом по ссылке.
+    Instagram сам скачивает обложку по публичному адресу (cover_url)."""
+    import re
+    from PIL import Image
+    raw = drive_download_id(cover_id, WORK / f"{jid}_cover_src")
+    jpg = WORK / f"{jid}.jpg"
+    im = Image.open(raw).convert("RGB")
+    if im.size != (1080, 1920):
+        im = im.resize((1080, 1920), Image.LANCZOS)
+    im.save(jpg, "JPEG", quality=92, optimize=True)
+    raw.unlink(missing_ok=True)
+    rclone("copyto", str(jpg), f"{REMOTE}_publish/covers/{jid}.jpg")
+    jpg.unlink(missing_ok=True)
+    link = rclone("link", f"{REMOTE}_publish/covers/{jid}.jpg").strip()
+    m = re.search(r"[?&]id=([\w-]+)", link) or re.search(r"/d/([\w-]+)", link)
+    if not m:
+        raise RuntimeError(f"не понял ссылку на обложку: {link[:120]}")
+    return f"https://drive.usercontent.google.com/download?id={m.group(1)}&export=download"
+
+
+def ig_publish(video: Path, caption: str, cover_url: str | None = None) -> dict:
+    try:
+        return _ig_publish(video, caption, cover_url)
+    except ApiError as e:
+        if not cover_url:
+            raise
+        log(f"  Instagram с обложкой не прошёл ({str(e)[:200]}) — публикую без своей обложки")
+        r = _ig_publish(video, caption, None)
+        r["cover"] = "не принята Instagram"
+        return r
+
+
+def _ig_publish(video: Path, caption: str, cover_url: str | None) -> dict:
     token, base, user = ig_conf()
     size = video.stat().st_size
-    c = http("POST", f"{base}/{IG_VER}/{user}/media", form={
-        "media_type": "REELS", "upload_type": "resumable", "caption": caption[:2200],
-        "share_to_feed": "true", "access_token": token})
+    form = {"media_type": "REELS", "upload_type": "resumable", "caption": caption[:2200],
+            "share_to_feed": "true", "access_token": token}
+    if cover_url:
+        form["cover_url"] = cover_url
+    c = http("POST", f"{base}/{IG_VER}/{user}/media", form=form)
     cid, uri = c.get("id"), c.get("uri") or f"https://rupload.facebook.com/ig-api-upload/{IG_VER}/{c.get('id')}"
     if not cid:
         raise ApiError(f"Instagram не создал контейнер: {c}")
@@ -185,7 +220,7 @@ def ig_publish(video: Path, caption: str) -> dict:
         link = http("GET", f"{base}/{IG_VER}/{mid}", params={"fields": "permalink", "access_token": token}).get("permalink")
     except ApiError:
         pass
-    return {"ok": True, "media_id": mid, "url": link}
+    return {"ok": True, "media_id": mid, "url": link, "cover": "своя" if cover_url else "кадр из видео"}
 
 
 # ---------------- TikTok ----------------
@@ -365,11 +400,18 @@ def run(publish_all: bool) -> int:
         except Exception as e:
             results["download"] = {"ok": False, "error": str(e)}
             video = None
+        cover_url = None
+        if video and job.get("cover_id") and "instagram" in (job.get("platforms") or []):
+            try:
+                cover_url = cover_public_url(job["cover_id"], jid)
+                log("  обложка готова")
+            except Exception as e:
+                log(f"  обложка не подготовилась: {str(e)[:200]}")
         if video:
             for p in job.get("platforms") or []:
                 try:
                     if p == "instagram":
-                        results[p] = ig_publish(video, job.get("caption_instagram") or "")
+                        results[p] = ig_publish(video, job.get("caption_instagram") or "", cover_url)
                     elif p == "tiktok":
                         results[p] = tiktok(video, job.get("caption_tiktok") or "")
                     else:
