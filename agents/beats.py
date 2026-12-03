@@ -141,3 +141,43 @@ def reading_s(text: str) -> float:
 def words_per_screen(text: str) -> int:
     """Слов на одном экране; « / » — перенос строки внутри экрана."""
     return len([w for w in text.replace(" / ", " ").split() if w])
+
+
+# обновление 01 §2: читаемость вместо «≤ 6 слов» — не больше 2 строк на экран при размере раскладки
+# (размеры и ширина как в remotion ScriptText/MotionText; « / » — перенос строки; L5 «субтитры» — по 1–3 слова в такт)
+_LAYOUT_FONT = {"L1": (92, 840, -0.03), "L3": (70, 840, -0.015), "L4": (76, 772, -0.02), "L2": (190, 960, -0.04)}
+_FONT_CACHE: dict = {}
+
+
+def _text_w(s: str, px: int, track: float) -> float:
+    try:
+        from PIL import ImageFont
+        from pathlib import Path
+        f = _FONT_CACHE.get(px)
+        if f is None:
+            path = Path(__file__).resolve().parent.parent / "remotion/public/fonts/TikTokSans-600-normal.ttf"
+            f = _FONT_CACHE[px] = ImageFont.truetype(str(path), px)
+        return f.getlength(s) + track * px * len(s)
+    except Exception:                                    # noqa: BLE001 — без шрифта: средняя ширина знака 0.52 em
+        return len(s) * px * (0.52 + track)
+
+
+def screen_lines(text: str, layout: str = "L1") -> int:
+    """Сколько строк займёт надпись (жадный перенос по словам)."""
+    if layout == "L5":
+        return 1
+    px, width, track = _LAYOUT_FONT.get(layout, _LAYOUT_FONT["L1"])
+    if layout == "L2" and len(text) > 9:
+        px = 140
+    n = 0
+    for part in text.split(" / "):
+        cur = ""
+        n += 1
+        for w in part.split():
+            cand = f"{cur} {w}".strip()
+            if cur and _text_w(cand, px, track) > width:
+                n += 1
+                cur = w
+            else:
+                cur = cand
+    return n

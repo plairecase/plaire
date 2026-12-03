@@ -52,7 +52,8 @@
      "shot_need": {
       "need": "hero_closed"
      },
-     "on_screen": "Hidden magnetic closure. / Eco-leather."
+     "on_screen": "Hidden magnetic closure. / Eco-leather.",
+     "layout": "L3"
     },
     {
      "n": 4,

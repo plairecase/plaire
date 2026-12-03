@@ -200,3 +200,19 @@ def test_apple_beats_3d_detail_pull_and_hard_stop():
     assert abs(t1 - t0 - 0.3) < 1e-6 and not [x for x in p.sfx if t0 - 0.1 <= x["t"] <= t1]   # тишина SFX
     p0 = script_video.build(ctx(), s, TRACK, motion_on=False)                    # без флага — как раньше
     assert not p0.props["threeD"] and "detailPull" not in p0.props["clips"][1]
+
+
+def test_readability_two_lines_not_word_count():
+    # обновление 01 §2: не «≤ 6 слов», а ≤ 2 строк при размере раскладки
+    from agents.beats import screen_lines
+    assert screen_lines("Hidden magnetic closure. / Eco-leather.", "L1") == 3
+    assert screen_lines("Hidden magnetic closure. / Eco-leather.", "L3") == 2
+    s = script()
+    s["beats"][2]["beats"], s["beats"][3]["beats"] = [7, 12], [13, 13]
+    s["beats"][3]["role"] = "answer"
+    s["beats"][2]["on_screen"] = "Hidden magnetic closure. / Eco-leather."
+    s["beats"][2]["layout"] = "L1"
+    errs = script_video.validate(s, 0.6)
+    assert any("строки на экране" in e for e in errs), errs
+    s["beats"][2]["layout"] = "L3"
+    assert not any("строки на экране" in e for e in script_video.validate(s, 0.6))

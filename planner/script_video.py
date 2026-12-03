@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 
 from agents import caster
-from agents.beats import BEATS, LOOP_ALIASES, LAYOUTS, PACES, SFX, TEXT_ANIMS, reading_s, unknown, words_per_screen
+from agents.beats import BEATS, LOOP_ALIASES, LAYOUTS, PACES, SFX, TEXT_ANIMS, reading_s, screen_lines, unknown
 from planner.templates import Plan, bbox, brand, frames, seg
 from planner.worlds import COMPAT, TRANS3D, _transition, v
 
@@ -54,8 +54,10 @@ def validate(script: dict, unit: float) -> list[str]:
         d = (b_ - a_ + 1) * unit
         txt = b.get("on_screen") or ""
         if txt and b["role"] != "loop":
-            if words_per_screen(txt) > 6:
-                errs.append(f"бит {b['n']}: {words_per_screen(txt)} слов на экране > 6")
+            lay = b.get("layout") or (script.get("visual_pack") or {}).get("layout") or "L1"
+            nl = screen_lines(txt, "L1" if (b is beats[0] and lay == "L5") else lay)
+            if nl > 2:                                   # обновление 01 §2: читаемость, а не счёт слов
+                errs.append(f"бит {b['n']}: «{txt}» — {nl} строки на экране в {lay}, максимум 2 (сократить в сценарии)")
             if d + 1e-6 < reading_s(txt):
                 errs.append(f"бит {b['n']}: «{txt}» читается {reading_s(txt):.2f} с, а бит {d:.2f} с — сократить текст")
         if d + 1e-6 < BEATS.get(b["role"], {}).get("min_s", 0.5):
