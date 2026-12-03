@@ -1,6 +1,6 @@
 # Шаг 4. Тестовые ролики (2026-12-03)
 
-seed: `26783` (повторить тот же монтаж: run с этим seed)
+seed: `27746` (повторить тот же монтаж: run с этим seed)
 
 ## Индекс
 - годных планов: 21
@@ -26,29 +26,29 @@ seed: `26783` (повторить тот же монтаж: run с этим seed
 - тексты: «Ultra-slim condom case.» → «Look inside.» → «Hidden magnetic closure. / Eco-leather.» → «Ultra-slim condom case.»
 - 3D: переход нет, 3D-планы hero_reveal, финал нет, модель cognac, доля 3D 30 %
 - проверки: первая склейка 2.5 с, склейки на долях ✅, целые такты ✅, самый длинный план 3.76 с, цена на экране: нет
-- сценарий `TEST_apple_studio_apple` (premium_product): a_introducing_open → a_hero_show_footage → a_hero_show_3d → loop; раскладка L1, анимация reveal, звук music
+- сценарий `TEST_apple_studio_apple` (premium_product): a_introducing_open → a_hero_show_footage → a_hero_show_3d → loop; раскладка L1, анимация reveal, звук music; замечания монтажа: motion: удар акцента надписи 3 не на долю (не хватило места)
 - исходники: IMG_1438.MOV, IMG_1440.MOV, IMG_1444.MOV
-- звук: музыка «ssstik.io_1796313147311», 96 BPM, с 5.0 с; -14.0 LUFS, пик -3.4 dBTP; SFX: whoosh «air.wav» 2.4 с, whoosh «air.wav» 5.6 с
-- попыток: 1 (взята 1-я); луп SSIM: 0.988
+- звук: музыка «ssstik.io_1795714360011.audio», 96 BPM, с 0.0 с; -14.0 LUFS, пик -3.8 dBTP; SFX: whoosh «soft whoosh 1.wav» 2.4 с, whoosh «air.wav» 5.6 с
+- попыток: 1 (взята 1-я); луп SSIM: 0.997
 - визуально (Claude): —
 - проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
 
 ## 02_script_organic
-- organic, 8.2 с, 4 планов, цвет black, сетка 117 BPM
-- монтаж по сценарию: мир studio_paper 75 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
+- organic, 6.3 с, 4 планов, цвет black, сетка 152 BPM
+- монтаж по сценарию: мир studio_paper 75 % ❌ · руки ✅ · цвет ✅ · время чтения ✅
 - планы: a_introducing_open (studio_paper, black) → open_inside (studio_paper, black) → a_match_cut_pair (street_hands, black, руки bare) → loop (studio_paper, black)
 - тексты: «Black. Slim. / Yours.» → «Hidden magnetic closure.» → «Ultra-slim. / Eco-leather.» → «Black. Slim. / Yours.»
 - 3D: переход нет, 3D-планы нет, финал нет, модель black, доля 3D 0 %
-- проверки: первая склейка 2.03 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.04 с, цена на экране: нет
+- проверки: первая склейка 1.57 с, склейки на долях ✅, целые такты ✅, самый длинный план 1.58 с, цена на экране: нет
 - сценарий `TEST_apple_mix_apple` (premium_product): a_introducing_open → open_inside → a_match_cut_pair → loop; раскладка L1, анимация reveal, звук music; замечания монтажа: motion: удар акцента надписи 4 не на долю (не хватило места)
 - исходники: 6796620381629818176.MP4, IMG_1384.MOV, IMG_1386.MOV
-- звук: музыка «ssstik.io_1796313308723», 118 BPM, с 0.0 с; -14.0 LUFS, пик -2.3 dBTP; SFX: magnet «phone tap 2.wav» 3.2 с, whoosh «soft whoosh 1.wav» 4.0 с
-- попыток: 1 (взята 1-я); луп SSIM: 0.988
+- звук: музыка «ssstik.io_1796313245124», 152 BPM, с 3.2 с; -14.0 LUFS, пик -5.4 dBTP; SFX: magnet «phone tap 3.wav» 2.4 с
+- попыток: 1 (взята 1-я); луп SSIM: 0.994
 - визуально (Claude): —
-- проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
+- проверка: ❌ motion: надпись 2 без акцента дольше 1.5 с; motion: надпись 3 без акцента дольше 1.5 с; план: world_consistency; визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
 
 ## Время
 
-- нарезка: 2.9 мин
-- рендер: 4.7 мин
-- всего: 11.2 мин
+- нарезка: 4.2 мин
+- рендер: 6.2 мин
+- всего: 16.2 мин

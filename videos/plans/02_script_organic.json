@@ -3,12 +3,12 @@
   "template": "script",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 245,
+  "durationInFrames": 189,
   "clips": [
    {
     "src": "clips/c4.mp4",
     "from": 0,
-    "durationInFrames": 61,
+    "durationInFrames": 47,
     "pushIn": [
      1.176,
      1.223
@@ -20,11 +20,11 @@
    },
    {
     "src": "clips/c5.mp4",
-    "from": 61,
-    "durationInFrames": 62,
+    "from": 47,
+    "durationInFrames": 48,
     "pushIn": [
      1.051,
-     1.111
+     1.1
     ],
     "role": "open_inside",
     "transitionIn": {
@@ -37,11 +37,11 @@
    },
    {
     "src": "clips/c6.mp4",
-    "from": 123,
-    "durationInFrames": 61,
+    "from": 95,
+    "durationInFrames": 47,
     "pushIn": [
      1.0,
-     1.059
+     1.044
     ],
     "role": "a_match_cut_pair",
     "transitionIn": {
@@ -52,8 +52,8 @@
    },
    {
     "src": "clips/c7.mp4",
-    "from": 184,
-    "durationInFrames": 61,
+    "from": 142,
+    "durationInFrames": 47,
     "pushIn": [
      1.223,
      1.176
@@ -71,15 +71,15 @@
   "screens": [
    {
     "from": 0,
-    "durationInFrames": 61,
+    "durationInFrames": 47,
     "text": "Black. Slim. / Yours.",
     "eyebrow": null,
     "animateIn": false,
     "role": "a_introducing_open",
-    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
     "layout": "L1",
     "anim": "none",
-    "beatFrames": 15,
+    "beatFrames": 12,
     "top": 300,
     "color": "ink",
     "plate": false,
@@ -92,31 +92,31 @@
       "frames": 24
      },
      "accent": {
-      "preset": "color_sweep",
+      "preset": "underline_draw",
       "word": 2,
-      "start": 9,
-      "land": 24
+      "start": 6,
+      "land": 18
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 52,
-      "end": 61
+      "start": 38,
+      "end": 47
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.54
+      "pct_per_s": 0.59
      },
-     "stagger": 2.0
+     "stagger": 2.21
     },
     "scrim": false,
     "measured": {
-     "lum": 0.87,
-     "detail": 2.8
+     "lum": 0.84,
+     "detail": 5.4
     }
    },
    {
-    "from": 61,
-    "durationInFrames": 62,
+    "from": 47,
+    "durationInFrames": 48,
     "text": "Hidden magnetic closure.",
     "eyebrow": null,
     "animateIn": true,
@@ -124,7 +124,7 @@
     "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#3.10-6.19",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 15,
+    "beatFrames": 12,
     "top": 300,
     "color": "ink",
     "plate": false,
@@ -132,26 +132,21 @@
      "style": "apple",
      "enter": {
       "preset": "line_wipe",
-      "start": 0,
-      "land": 15,
+      "start": 9,
+      "land": 24,
       "frames": 15
      },
-     "accent": {
-      "preset": "scale_punch",
-      "word": 1,
-      "start": 31,
-      "land": 46
-     },
+     "accent": null,
      "exit": {
       "preset": "blur_out_up",
-      "start": 53,
-      "end": 62
+      "start": 39,
+      "end": 48
      },
      "drift": {
       "dir": 1,
-      "pct_per_s": 0.47
+      "pct_per_s": 0.5
      },
-     "stagger": 2.18
+     "stagger": 1.88
     },
     "scrim": false,
     "measured": {
@@ -160,8 +155,8 @@
     }
    },
    {
-    "from": 123,
-    "durationInFrames": 61,
+    "from": 95,
+    "durationInFrames": 47,
     "text": "Ultra-slim. / Eco-leather.",
     "eyebrow": null,
     "animateIn": true,
@@ -169,7 +164,7 @@
     "shot": "1ZeTBdL8TXdvsnZjMZFk40oVO2rV6vmDx#4.03-8.07",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 15,
+    "beatFrames": 12,
     "top": 300,
     "color": "white",
     "plate": false,
@@ -177,44 +172,39 @@
      "style": "apple",
      "enter": {
       "preset": "line_wipe",
-      "start": 0,
-      "land": 15,
+      "start": 9,
+      "land": 24,
       "frames": 15
      },
-     "accent": {
-      "preset": "underline_draw",
-      "word": 1,
-      "start": 22,
-      "land": 34
-     },
+     "accent": null,
      "exit": {
-      "preset": "blur_out_up",
-      "start": 52,
-      "end": 61
+      "preset": "depth_push",
+      "start": 35,
+      "end": 47
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.48
+      "pct_per_s": 0.38
      },
-     "stagger": 1.86
+     "stagger": 2.0
     },
-    "scrim": true,
+    "scrim": false,
     "measured": {
-     "lum": 0.36,
-     "detail": 33.0
+     "lum": 0.39,
+     "detail": 27.2
     }
    },
    {
-    "from": 184,
-    "durationInFrames": 61,
+    "from": 142,
+    "durationInFrames": 47,
     "text": "Black. Slim. / Yours.",
     "eyebrow": null,
     "animateIn": true,
     "role": "loop",
-    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 15,
+    "beatFrames": 12,
     "top": 300,
     "holdEnd": true,
     "color": "ink",
@@ -223,27 +213,27 @@
      "style": "apple",
      "enter": {
       "preset": "blur_rise",
-      "start": 13,
-      "land": 31,
+      "start": 6,
+      "land": 24,
       "frames": 18
      },
      "accent": {
       "preset": "scale_punch",
       "word": 2,
-      "start": 40,
-      "land": 55
+      "start": 30,
+      "land": 45
      },
      "exit": null,
      "drift": {
       "dir": 1,
       "pct_per_s": 0.0
      },
-     "stagger": 2.56
+     "stagger": 2.16
     },
     "scrim": false,
     "measured": {
-     "lum": 0.87,
-     "detail": 2.8
+     "lum": 0.84,
+     "detail": 5.3
     }
    }
   ],
@@ -255,7 +245,7 @@
  },
  "shots": [
   {
-   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
    "file": "IMG_1384.MOV",
    "role": "a_introducing_open",
    "world": "studio_paper",
@@ -263,7 +253,7 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 2.044,
+   "dur": 1.576,
    "three": null
   },
   {
@@ -275,7 +265,7 @@
    "color": "black",
    "inside": true,
    "both": false,
-   "dur": 2.044,
+   "dur": 1.576,
    "three": null
   },
   {
@@ -287,11 +277,11 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 2.044,
+   "dur": 1.576,
    "three": null
   },
   {
-   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
    "file": "IMG_1384.MOV",
    "role": "loop",
    "world": "studio_paper",
@@ -299,25 +289,25 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 2.044,
+   "dur": 1.576,
    "three": null
   }
  ],
  "checks": {
   "world": "studio_paper",
   "world_share": 0.75,
-  "world_consistency": true,
+  "world_consistency": false,
   "hands_consistency": true,
   "color_consistency": true,
   "reading_time_ok": true,
   "cuts_on_beats": true,
   "whole_bars": true,
-  "first_cut_s": 2.03,
-  "max_shot_s": 2.04,
+  "first_cut_s": 1.57,
+  "max_shot_s": 1.58,
   "price_on_screen": false,
   "3d_share": 0.0,
   "3d_share_ok": true,
-  "loop_ssim": 0.988
+  "loop_ssim": 0.994
  },
  "visual": null,
  "script": {
@@ -423,11 +413,11 @@
    "n": 1,
    "role": "a_introducing_open",
    "need": "hero_closed",
-   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
    "file": "IMG_1384.MOV",
-   "in": 3.861,
-   "out": 5.905,
-   "fresh_overlap": 1.81
+   "in": 1.301,
+   "out": 2.877,
+   "fresh_overlap": 1.4
   },
   {
    "n": 2,
@@ -435,9 +425,9 @@
    "need": "open_inside",
    "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#3.10-6.19",
    "file": "IMG_1386.MOV",
-   "in": 3.996,
+   "in": 4.464,
    "out": 6.04,
-   "fresh_overlap": 3.75
+   "fresh_overlap": 2.81
   },
   {
    "n": 3,
@@ -445,15 +435,18 @@
    "need": "any",
    "shot": "1ZeTBdL8TXdvsnZjMZFk40oVO2rV6vmDx#4.03-8.07",
    "file": "6796620381629818176.MP4",
-   "in": 5.873,
+   "in": 6.341,
    "out": 7.917,
-   "fresh_overlap": 2.06
+   "fresh_overlap": 1.13
   }
  ],
  "notes": [
   "motion: удар акцента надписи 4 не на долю (не хватило места)"
  ],
  "errors": [
+  "motion: надпись 2 без акцента дольше 1.5 с",
+  "motion: надпись 3 без акцента дольше 1.5 с",
+  "план: world_consistency",
   "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
  ]
 }
