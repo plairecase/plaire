@@ -3,23 +3,28 @@
   "template": "script",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 278,
+  "durationInFrames": 307,
   "clips": [
    {
     "src": "clips/c0.mp4",
     "from": 0,
-    "durationInFrames": 56,
+    "durationInFrames": 61,
     "pushIn": [
      1.0,
      1.04
     ],
     "role": "a_introducing_open",
-    "camera": {}
+    "offsetY": 326,
+    "roomFor": "text",
+    "fill": true,
+    "camera": {},
+    "fillColor": "#e8ded5",
+    "fillGradient": "linear-gradient(to right, #e6ddd5 5.6%, #e8ded5 16.7%, #e8ded5 27.8%, #e9dfd6 38.9%, #eaded5 50.0%, #ebded5 61.1%, #e9dcd4 72.2%, #e6d9d1 83.3%, #dfd2c9 94.4%)"
    },
    {
     "src": "clips/c1.mp4",
-    "from": 56,
-    "durationInFrames": 69,
+    "from": 61,
+    "durationInFrames": 77,
     "pushIn": [
      1.841,
      1.27
@@ -36,54 +41,52 @@
    },
    {
     "src": "clips/c2.mp4",
-    "from": 125,
-    "durationInFrames": 84,
+    "from": 138,
+    "durationInFrames": 92,
     "pushIn": [
      1.0,
-     1.041
+     1.058
     ],
     "role": "a_hero_show_3d",
     "transitionIn": {
      "type": "cut",
      "frames": 0
     },
-    "offsetY": 326,
-    "roomFor": "text",
-    "fill": true,
-    "camera": {},
-    "fillColor": "#e9dfd6",
-    "fillGradient": "linear-gradient(to right, #e8dfd6 5.6%, #e9dfd6 16.7%, #e9dfd6 27.8%, #ebe1d6 38.9%, #ebe1d8 50.0%, #ebded6 61.1%, #eaddd5 72.2%, #e7dad0 83.3%, #e0d4cc 94.4%)"
+    "camera": {}
    },
    {
     "src": "clips/c3.mp4",
-    "from": 209,
-    "durationInFrames": 69,
+    "from": 230,
+    "durationInFrames": 77,
     "pushIn": [
-     1.0,
+     1.04,
      1.0
     ],
-    "preroll": true,
-    "freeze": false,
-    "holdStart": 0,
+    "freeze": true,
     "transitionIn": {
      "type": "cut",
      "frames": 0
     },
-    "role": "loop"
+    "role": "loop",
+    "offsetY": 326,
+    "fill": true,
+    "roomFor": "text",
+    "fillColor": "#e8ded5",
+    "fillGradient": "linear-gradient(to right, #e6ddd5 5.6%, #e8ded5 16.7%, #e8ded5 27.8%, #e9dfd6 38.9%, #eaded5 50.0%, #ebded5 61.1%, #e9dcd4 72.2%, #e6d9d1 83.3%, #dfd2c9 94.4%)"
    }
   ],
   "screens": [
    {
     "from": 0,
-    "durationInFrames": 56,
+    "durationInFrames": 61,
     "text": "Where do you keep yours?",
     "eyebrow": null,
     "animateIn": false,
     "role": "a_introducing_open",
-    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
     "layout": "L1",
     "anim": "none",
-    "beatFrames": 14,
+    "beatFrames": 15,
     "top": 300,
     "color": "ink",
     "plate": false,
@@ -96,31 +99,31 @@
       "frames": 24
      },
      "accent": {
-      "preset": "color_sweep",
+      "preset": "scale_punch",
       "word": 4,
-      "start": 6,
-      "land": 21
+      "start": 16,
+      "land": 31
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 47,
-      "end": 56
+      "start": 52,
+      "end": 61
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.54
+      "pct_per_s": 0.41
      },
-     "stagger": 2.09
+     "stagger": 1.81
     },
     "scrim": false,
     "measured": {
-     "lum": 0.86,
-     "detail": 7.1
+     "lum": 0.89,
+     "detail": 3.4
     }
    },
    {
-    "from": 56,
-    "durationInFrames": 69,
+    "from": 61,
+    "durationInFrames": 77,
     "text": "Holds 2.",
     "eyebrow": null,
     "animateIn": true,
@@ -128,92 +131,92 @@
     "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 14,
+    "beatFrames": 15,
     "top": 300,
-    "color": "ink",
+    "color": "white",
     "plate": false,
     "motion": {
      "style": "apple",
      "enter": {
-      "preset": "blur_rise",
-      "start": 10,
-      "land": 28,
+      "preset": "letter_rise",
+      "start": 13,
+      "land": 31,
       "frames": 18
      },
      "accent": {
       "preset": "underline_draw",
       "word": 0,
-      "start": 35,
-      "land": 47
+      "start": 38,
+      "land": 50
      },
      "exit": {
-      "preset": "blur_out_up",
-      "start": 60,
-      "end": 69
+      "preset": "split_reveal",
+      "start": 63,
+      "end": 77
      },
      "drift": {
       "dir": 1,
-      "pct_per_s": 0.49
+      "pct_per_s": 0.57
      },
-     "stagger": 2.03
+     "stagger": 2.11
     },
-    "scrim": false,
+    "scrim": true,
     "measured": {
-     "lum": 0.87,
-     "detail": 30.1
+     "lum": 0.86,
+     "detail": 32.6
     }
    },
    {
-    "from": 125,
-    "durationInFrames": 84,
+    "from": 138,
+    "durationInFrames": 92,
     "text": "Hidden magnetic closure.",
     "eyebrow": null,
     "animateIn": true,
     "role": "a_hero_show_3d",
-    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
     "layout": "L3",
     "anim": "reveal",
-    "beatFrames": 14,
+    "beatFrames": 15,
     "top": 330,
     "color": "ink",
     "plate": false,
     "motion": {
      "style": "apple",
      "enter": {
-      "preset": "tracking_settle",
-      "start": 21,
-      "land": 42,
-      "frames": 21
+      "preset": "word_cascade",
+      "start": 31,
+      "land": 46,
+      "frames": 15
      },
      "accent": {
-      "preset": "scale_punch",
+      "preset": "weight_pulse",
       "word": 1,
-      "start": 55,
-      "land": 70
+      "start": 54,
+      "land": 78
      },
      "exit": {
-      "preset": "blur_out_up",
-      "start": 75,
-      "end": 84
+      "preset": "depth_push",
+      "start": 80,
+      "end": 92
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.34
+      "pct_per_s": 0.42
      },
-     "stagger": 2.11
+     "stagger": 2.44
     }
    },
    {
-    "from": 209,
-    "durationInFrames": 69,
+    "from": 230,
+    "durationInFrames": 77,
     "text": "Where do you keep yours?",
     "eyebrow": null,
     "animateIn": true,
     "role": "loop",
-    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 14,
+    "beatFrames": 15,
     "top": 300,
     "holdEnd": true,
     "color": "ink",
@@ -222,27 +225,27 @@
      "style": "apple",
      "enter": {
       "preset": "blur_rise",
-      "start": 10,
-      "land": 28,
+      "start": 13,
+      "land": 31,
       "frames": 18
      },
      "accent": {
       "preset": "scale_punch",
       "word": 4,
-      "start": 41,
-      "land": 56
+      "start": 46,
+      "land": 61
      },
      "exit": null,
      "drift": {
       "dir": 1,
       "pct_per_s": 0.0
      },
-     "stagger": 2.17
+     "stagger": 2.25
     },
     "scrim": false,
     "measured": {
      "lum": 0.89,
-     "detail": 3.3
+     "detail": 3.2
     }
    }
   ],
@@ -257,8 +260,8 @@
      "tint": 0.85,
      "normalScale": 0.5
     },
-    "from": 125,
-    "durationInFrames": 84,
+    "from": 138,
+    "durationInFrames": 92,
     "fade": 0
    }
   ],
@@ -267,15 +270,15 @@
  },
  "shots": [
   {
-   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
-   "file": "IMG_1438.MOV",
+   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+   "file": "IMG_1444.MOV",
    "role": "a_introducing_open",
    "world": "studio_paper",
    "hands": "none",
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 1.856,
+   "dur": 2.044,
    "three": null
   },
   {
@@ -287,31 +290,31 @@
    "color": "cognac",
    "inside": true,
    "both": false,
-   "dur": 2.32,
+   "dur": 2.555,
    "three": null
   },
   {
-   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
-   "file": "IMG_1444.MOV",
+   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+   "file": "IMG_1438.MOV",
    "role": "a_hero_show_3d",
    "world": "studio_paper",
    "hands": "none",
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 2.784,
+   "dur": 3.066,
    "three": null
   },
   {
-   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
-   "file": "IMG_1438.MOV",
+   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+   "file": "IMG_1444.MOV",
    "role": "loop",
    "world": "studio_paper",
    "hands": "none",
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 2.32,
+   "dur": 2.555,
    "three": null
   }
  ],
@@ -324,12 +327,12 @@
   "reading_time_ok": true,
   "cuts_on_beats": true,
   "whole_bars": true,
-  "first_cut_s": 1.87,
-  "max_shot_s": 2.78,
+  "first_cut_s": 2.03,
+  "max_shot_s": 3.07,
   "price_on_screen": false,
   "3d_share": 0.3,
   "3d_share_ok": true,
-  "loop_ssim": 0.989
+  "loop_ssim": 0.998
  },
  "visual": null,
  "script": {
@@ -433,11 +436,11 @@
    "n": 1,
    "role": "a_introducing_open",
    "need": "hero_closed",
-   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
-   "file": "IMG_1438.MOV",
-   "in": 2.666,
-   "out": 4.522,
-   "fresh_overlap": 4.89
+   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+   "file": "IMG_1444.MOV",
+   "in": 0.15,
+   "out": 2.194,
+   "fresh_overlap": 6.53
   },
   {
    "n": 2,
@@ -445,19 +448,19 @@
    "need": "open_inside",
    "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
    "file": "IMG_1440.MOV",
-   "in": 1.683,
+   "in": 1.448,
    "out": 4.003,
-   "fresh_overlap": 6.19
+   "fresh_overlap": 6.95
   },
   {
    "n": 3,
    "role": "a_hero_show_3d",
    "need": "hero_closed",
-   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
-   "file": "IMG_1444.MOV",
+   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+   "file": "IMG_1438.MOV",
    "in": 0.15,
-   "out": 2.934,
-   "fresh_overlap": 9.42
+   "out": 3.216,
+   "fresh_overlap": 6.93
   }
  ],
  "notes": [],
