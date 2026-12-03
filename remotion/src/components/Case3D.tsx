@@ -43,7 +43,10 @@ export const useModel = (src: string) => {
       staticFile(src),
       (g) => {
         const root = g.scene;
-        const box = new THREE.Box3().setFromObject(root);
+        // рамка по вершинам в текущей позе (риг: закрыт, 0°). Без precise three.js берёт boundingBox геометрии,
+        // а он у morph targets включает все цели до 180° — чехол выходил вдвое меньше и ложился плашмя (03.12)
+        root.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(root, true);
         const size = box.getSize(new THREE.Vector3());
         const center = box.getCenter(new THREE.Vector3());
         const s = 1 / Math.max(size.x, size.y, size.z);
