@@ -1,6 +1,6 @@
 # Шаг 4. Тестовые ролики (2026-12-03)
 
-seed: `6807` (повторить тот же монтаж: run с этим seed)
+seed: `7953` (повторить тот же монтаж: run с этим seed)
 
 ## Индекс
 - годных планов: 21
@@ -21,35 +21,35 @@ seed: `6807` (повторить тот же монтаж: run с этим seed)
 
 ## 01_script_organic
 - organic, 10.4 с, 5 планов, цвет black, сетка 92 BPM
-- fix-03: мир gloves 100 %, смен мира None ✅ · руки ✅ · цвет ✅ · текст = план ❌ · внутри в первые 3 с ❌
+- монтаж по сценарию: мир gloves 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
 - планы: gift_question (gloves, black, руки gloves) → reveal (gloves, black, руки gloves) → close_click (gloves, black, руки gloves) → asmr_click (gloves, black, руки gloves) → loop (gloves, black, руки gloves)
 - тексты: «Gift for him? / Sound on.» → «Slides right in.» → «Hidden magnet. / Hear that?» → «Eco-leather.» → «Gift for him? / Sound on.»
 - 3D: переход нет, 3D-планы нет, финал нет, модель black, доля 3D 0 %
 - проверки: первая склейка 1.97 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.61 с, цена на экране: нет
 - сценарий `2026-12-03_m1` (gift_asmr_behind): gift_question → reveal → close_click → asmr_click → loop; раскладка L3, анимация slide_up, звук source
 - исходники: IMG_1293.mov, IMG_1393.mov
-- звук: ⚠️ без музыки (папка Music пустая); -18.0 LUFS, пик 0.1 dBTP; SFX: click «gear click.wav» 1.0 с, click «phone tap 3.wav» 2.9 с, click «phone tap 3.wav» 5.2 с, click «shutter clicks 2.wav» 7.5 с
+- звук: ⚠️ без музыки (папка Music пустая); -21.3 LUFS, пик -6.2 dBTP; SFX: нет
 - попыток: 1 (взята 1-я); луп SSIM: 0.94
 - визуально (Claude): —
 - проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
 
 ## 02_script_organic
 - organic, 7.8 с, 4 планов, цвет cognac, сетка 123 BPM
-- fix-03: мир studio_paper 100 %, смен мира None ✅ · руки ✅ · цвет ✅ · текст = план ❌ · внутри в первые 3 с ❌
+- монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
 - планы: objection_text (studio_paper, cognac) → answer (studio_paper, cognac) → answer (studio_paper, cognac) → loop (studio_paper, cognac)
 - тексты: «Why not a wallet?» → «This keeps it flat.» → «Hidden magnet. / Ultra-slim.» → «Why not a wallet?»
 - 3D: переход t_drop_in, 3D-планы нет, финал нет, модель cognac, доля 3D 6 %
 - проверки: первая склейка 1.47 с, склейки на долях ✅, целые такты ✅, самый длинный план 1.95 с, цена на экране: нет
 - сценарий `2026-12-03_m2` (problem_solution): objection_text → answer → answer → loop; раскладка L4, анимация words, звук music
 - исходники: IMG_1438.MOV, IMG_1440.MOV, IMG_1444.MOV
-- звук: музыка «ssstik.io_1795780760321», 123 BPM, с 0.0 с; -14.0 LUFS, пик -5.6 dBTP; SFX: click «phone tap 4.wav» 1.0 с, whoosh «soft whoosh 2.wav» 3.3 с, whoosh «box slide 1.wav» 5.3 с
+- звук: музыка «ssstik.io_1795780760321», 123 BPM, с 0.0 с; -14.0 LUFS, пик -5.4 dBTP; SFX: whoosh «soft whoosh 2.wav» 1.4 с, whoosh «soft whoosh 1.wav» 3.3 с, whoosh «soft whoosh 2.wav» 5.3 с
 - попыток: 1 (взята 1-я); луп SSIM: 0.995
 - визуально (Claude): —
-- проверка: ❌ тот же шаблон, что в 01_script_organic; 3D-переход не попал в план B (IoU 0.617 < 0.8 или угол > 5°); визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
+- проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
 
 ## Время
 
-- нарезка: 4.1 мин
-- рендер: 1.9 мин
-- загрузка на Диск: 2.1 мин
-- всего: 14.0 мин
+- нарезка: 4.0 мин
+- рендер: 2.0 мин
+- загрузка на Диск: 5.0 мин
+- всего: 16.0 мин

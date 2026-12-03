@@ -8,29 +8,17 @@
    {
     "src": "clips/c5.mp4",
     "from": 0,
-    "durationInFrames": 29,
+    "durationInFrames": 44,
     "pushIn": [
      1.0,
-     1.0263636363636364
-    ],
-    "role": "objection_text"
-   },
-   {
-    "src": "clips/c5.mp4",
-    "from": 29,
-    "durationInFrames": 15,
-    "pushIn": [
-     1.211,
-     1.232
+     1.04
     ],
     "role": "objection_text",
-    "startFrom": 29,
-    "offsetY": 103,
-    "transitionIn": {
-     "type": "cut",
-     "frames": 0
-    },
-    "punch": true
+    "offsetY": 282,
+    "roomFor": "text",
+    "fill": true,
+    "fillColor": "#ebe1d8",
+    "fillGradient": "linear-gradient(to right, #e8dfd6 5.6%, #ece2d9 16.7%, #ece3da 27.8%, #ede4db 38.9%, #ece2d9 50.0%, #ebe1d8 61.1%, #e8ded6 72.2%, #e5dbd2 83.3%, #e1d7ce 94.4%)"
    },
    {
     "src": "clips/c6.mp4",
@@ -48,8 +36,8 @@
     "offsetY": 230,
     "roomFor": "text",
     "fill": true,
-    "fillColor": "#e1d6cd",
-    "fillGradient": "linear-gradient(to right, #e1d7cd 5.6%, #e4dacf 16.7%, #e5dbd0 27.8%, #e4dacf 38.9%, #e2d6cd 50.0%, #e1d4cc 61.1%, #ddd0c8 72.2%, #d4cac3 83.3%, #ccc2ba 94.4%)"
+    "fillColor": "#e6ddd3",
+    "fillGradient": "linear-gradient(to right, #e6dcd4 5.6%, #e6ddd4 16.7%, #e6ddd2 27.8%, #e6ddd4 38.9%, #e7ddd4 50.0%, #e7ddd4 61.1%, #e5dad2 72.2%, #e1d7ce 83.3%, #ded4cb 94.4%)"
    },
    {
     "src": "clips/c7.mp4",
@@ -63,12 +51,7 @@
     "transitionIn": {
      "type": "cut",
      "frames": 0
-    },
-    "offsetY": 326,
-    "roomFor": "text",
-    "fill": true,
-    "fillColor": "#e9ded6",
-    "fillGradient": "linear-gradient(to right, #e7ded6 5.6%, #e8dfd6 16.7%, #e9dfd6 27.8%, #e9dfd6 38.9%, #ebdfd6 50.0%, #ebded6 61.1%, #eaddd5 72.2%, #e6d9d0 83.3%, #dfd4cb 94.4%)"
+    }
    },
    {
     "src": "clips/c8.mp4",
@@ -86,7 +69,7 @@
      "frames": 0
     },
     "role": "loop",
-    "offsetY": 0
+    "offsetY": 282
    }
   ],
   "screens": [
@@ -97,7 +80,7 @@
     "eyebrow": null,
     "animateIn": false,
     "role": "objection_text",
-    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
     "layout": "L1",
     "anim": "none",
     "beatFrames": 15,
@@ -106,8 +89,8 @@
     "plate": false,
     "scrim": false,
     "measured": {
-     "lum": 0.88,
-     "detail": 5.6
+     "lum": 0.9,
+     "detail": 2.8
     }
    },
    {
@@ -126,8 +109,8 @@
     "plate": true,
     "scrim": false,
     "measured": {
-     "lum": 0.86,
-     "detail": 5.6
+     "lum": 0.89,
+     "detail": 3.0
     }
    },
    {
@@ -137,7 +120,7 @@
     "eyebrow": null,
     "animateIn": true,
     "role": "answer",
-    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
     "layout": "L4",
     "anim": "words",
     "beatFrames": 15,
@@ -147,7 +130,7 @@
     "scrim": false,
     "measured": {
      "lum": 0.89,
-     "detail": 3.1
+     "detail": 3.0
     }
    },
    {
@@ -157,7 +140,7 @@
     "eyebrow": null,
     "animateIn": true,
     "role": "loop",
-    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
     "layout": "L1",
     "anim": "reveal",
     "beatFrames": 15,
@@ -167,8 +150,8 @@
     "plate": false,
     "scrim": false,
     "measured": {
-     "lum": 0.91,
-     "detail": 3.2
+     "lum": 0.9,
+     "detail": 3.1
     }
    }
   ],
@@ -219,20 +202,20 @@
      "frames": 0
     },
     "poseB": {
-     "cx": 590.0,
-     "cy": 1400.2,
-     "h": 529.2,
-     "w": 528.4,
-     "roll": 6.3,
+     "cx": 497.8,
+     "cy": 956.1,
+     "h": 478.1,
+     "w": 494.9,
+     "roll": -9.6,
      "yaw": 0.0,
      "pitch": 0.0
     },
     "poseA": {
-     "cx": 590.0,
-     "cy": 1400.2,
-     "h": 529.2,
-     "w": 528.4,
-     "roll": 6.3,
+     "cx": 497.8,
+     "cy": 956.1,
+     "h": 478.1,
+     "w": 494.9,
+     "roll": -9.6,
      "yaw": 0.0,
      "pitch": 0.0
     },
@@ -241,7 +224,7 @@
     "light": {
      "x": -1.0,
      "y": 1.0,
-     "warm": true
+     "warm": false
     },
     "grain": 0.03
    }
@@ -251,8 +234,8 @@
  },
  "shots": [
   {
-   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
-   "file": "IMG_1438.MOV",
+   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+   "file": "IMG_1444.MOV",
    "role": "objection_text",
    "world": "studio_paper",
    "hands": "none",
@@ -275,8 +258,8 @@
    "three": null
   },
   {
-   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
-   "file": "IMG_1444.MOV",
+   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+   "file": "IMG_1438.MOV",
    "role": "answer",
    "world": "studio_paper",
    "hands": "none",
@@ -287,8 +270,8 @@
    "three": null
   },
   {
-   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
-   "file": "IMG_1438.MOV",
+   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+   "file": "IMG_1444.MOV",
    "role": "loop",
    "world": "studio_paper",
    "hands": "none",
@@ -315,9 +298,9 @@
   "3d_share_ok": true,
   "3d_landing": [
    {
-    "ok": false,
-    "iou": 0.617,
-    "angle_diff": 0.3
+    "ok": true,
+    "iou": 0.941,
+    "angle_diff": 0.0
    }
   ],
   "loop_ssim": 0.995
@@ -442,11 +425,11 @@
    "n": 1,
    "role": "objection_text",
    "need": "hero_closed",
-   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
-   "file": "IMG_1438.MOV",
-   "in": 3.061,
-   "out": 4.522,
-   "fresh_overlap": 0.79
+   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+   "file": "IMG_1444.MOV",
+   "in": 3.077,
+   "out": 4.538,
+   "fresh_overlap": 2.53
   },
   {
    "n": 2,
@@ -454,25 +437,23 @@
    "need": "open_inside",
    "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
    "file": "IMG_1440.MOV",
-   "in": 2.055,
-   "out": 4.003,
-   "fresh_overlap": 2.86
+   "in": 0.388,
+   "out": 2.336,
+   "fresh_overlap": 3.18
   },
   {
    "n": 3,
    "role": "answer",
    "need": "hero_closed",
-   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
-   "file": "IMG_1444.MOV",
-   "in": 0.455,
-   "out": 2.403,
-   "fresh_overlap": 1.68
+   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+   "file": "IMG_1438.MOV",
+   "in": 0.15,
+   "out": 2.098,
+   "fresh_overlap": 2.15
   }
  ],
  "notes": [],
  "errors": [
-  "тот же шаблон, что в 01_script_organic",
-  "3D-переход не попал в план B (IoU 0.617 < 0.8 или угол > 5°)",
   "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
  ]
 }
