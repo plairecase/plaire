@@ -477,7 +477,7 @@ plaire-autoedit/
 **26.11.2026**
 - Вход на Диск — токен rclone (`GDRIVE_OAUTH_TOKEN`), без Google Cloud. Исходники — `Videos`, образцы — `Reference`, 3D — `Plaire／3D`. `IMG_7072.MOV` исключён (чужой бренд в кадре).
 - Наезд камеры 1.00 → 1.04. В фактах есть «14-day returns».
-- Репозиторий `plaire` публичный (бесплатные минуты Actions). Секреты только в GitHub Secrets.
+- Репозиторий `plaire` публичный (бесплатные минуты Actions). Секреты только в GitHub Secrets. (03.12: стал приватным — см. ниже.)
 
 **27.11.2026**
 - **Версия clean не нужна.** На Диск кладётся один файл `video.mp4` с музыкой из `Music` (+ SFX на 8 дБ тише). Если `Music` пустая — ролик собирается без музыки, в отчёте предупреждение.
@@ -539,3 +539,15 @@ plaire-autoedit/
 **30.11.2026 (решение владельца)**
 - **Ежедневный запуск «Ролики дня» на паузе** до досъёмки по списку (качество упирается в исходники). Workflow выключен в GitHub (Actions → «Ролики дня» → Enable workflow — включить снова). После досъёмки: переиндексировать исходники («Индекс клипов»), тест, затем включить.
 - Расход Claude: тесты по умолчанию без Claude (`vision` в «Ролики (тест)»), в ежедневном запуске — не больше $0.25 за запуск (`config.json → claude.max_usd_per_run`).
+
+**03.12.2026 (агенты: обновление 01, Apple motion; главнее разделов выше)**
+- **Репозиторий приватный** (владелец 03.12). Минуты Actions теперь считаются по лимиту плана: тестовые прогоны — только по делу.
+- **Без ASMR** (обновление 01, раздел 1): типы роликов `premium_product`, `problem_solution`, `gift_behind`; серии `walletcheck`, `packing_order_n`; темп slow / medium / fast; звук `music` или `sfx_only` (щелчок магнита — SFX). Живой звук исходника не используется. Значения вне списков — сценарий не монтируется (`agents/beats.unknown`).
+- **Подписи** (раздел 2): файлы UTF-8 без BOM, ничего не обрезается — длина по графемам до записи (`qc/captions.py`), длиннее — сценарий обратно; подписи и закреплённые комментарии ролика не повторяют ролики дня и последние 10 (похожесть ≥ 0.8 — ошибка в отчёте); после загрузки `.txt` сверяются с Диском байт-в-байт; проверка Диска (`drive_check.yml`) пишет и читает текст с эмодзи, кириллицей и €. Сломанные эмодзи и «#mensstyl» во вкладке публикаций — из фрагмента поиска Диска (`contentSnippet`), а не из файлов: файлы в Done целые; вкладку и `publish.py` не меняем (только чтение), владелец знает.
+- **Apple motion** — `docs/apple-motion.md` (главнее этого файла в своей части), карта кода — `docs/architecture.md`. Флаг `config.motion.apple_enabled = false` до «ок» владельца; тест — «Ролики (вручную)» с `motion = true` и `scripts = agents/scripts/apple_motion_test.json` (ролики идут в артефакт Actions, не в Done).
+  - токены `brand/motion.json` + `remotion/src/motion/` (`appleSpring`, кривые), тест `npm run test:motion`;
+  - пресеты текста — `planner/motion.py` (что и когда, посадки на доли) → `remotion/src/components/MotionText.tsx` (как); шрифт — переменный TikTok Sans (`TikTokSans-VF-latin.woff2`, оси wdth/wght);
+  - виртуальная камера (наезд по кривой move, дрейф продолжает движение прошлого плана по оптическому потоку), motion blur (`@remotion/motion-blur`) только на кадрах push/whip;
+  - 3D `hero_reveal` (свет «край → заполнение») и `light_line` — только в стиле apple; биты `a_*` в `agents/beats.py`, резкая остановка — тишина SFX 0.3 с и музыка −12 дБ;
+  - проверки раздела 7 — `motion.qc` + `static_runs`, `timeline_*.json` и `curves_*.png` — в артефакт Actions;
+  - ещё не сделано: `word_roll`, `morph_to_next`, `follow_object`, `counter_roll`, `snap_together`, `hide_behind`, `kinetic_burst`, `mask_up` у ценника, выноски к якорям рига и открытие створки (нужен `plaire-3d-open-rig.md` и модель с анимацией).
