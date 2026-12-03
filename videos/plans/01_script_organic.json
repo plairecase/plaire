@@ -1,0 +1,528 @@
+{
+ "props": {
+  "template": "script",
+  "style": "premium",
+  "fps": 30,
+  "durationInFrames": 313,
+  "clips": [
+   {
+    "src": "clips/c0.mp4",
+    "from": 0,
+    "durationInFrames": 29,
+    "pushIn": [
+     1.364,
+     1.390542372881356
+    ],
+    "role": "gift_question",
+    "offsetY": 330,
+    "roomFor": "text"
+   },
+   {
+    "src": "clips/c0.mp4",
+    "from": 29,
+    "durationInFrames": 30,
+    "pushIn": [
+     1.641,
+     1.669
+    ],
+    "role": "gift_question",
+    "offsetY": 438,
+    "roomFor": "text",
+    "startFrom": 29,
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "punch": true
+   },
+   {
+    "src": "clips/c1.mp4",
+    "from": 59,
+    "durationInFrames": 29,
+    "pushIn": [
+     1.0,
+     1.02
+    ],
+    "role": "reveal",
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    }
+   },
+   {
+    "src": "clips/c1.mp4",
+    "from": 88,
+    "durationInFrames": 29,
+    "pushIn": [
+     1.204,
+     1.224
+    ],
+    "role": "reveal",
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "startFrom": 29,
+    "offsetY": 97,
+    "punch": true
+   },
+   {
+    "src": "clips/c2.mp4",
+    "from": 117,
+    "durationInFrames": 39,
+    "pushIn": [
+     1.364,
+     1.364
+    ],
+    "role": "close_click",
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "offsetY": 330,
+    "roomFor": "text"
+   },
+   {
+    "src": "clips/c2.mp4",
+    "from": 156,
+    "durationInFrames": 40,
+    "pushIn": [
+     1.61,
+     1.637
+    ],
+    "role": "close_click",
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "offsetY": 436,
+    "roomFor": "text",
+    "startFrom": 39,
+    "punch": true
+   },
+   {
+    "src": "clips/c3.mp4",
+    "from": 196,
+    "durationInFrames": 29,
+    "pushIn": [
+     1.446,
+     1.405
+    ],
+    "role": "asmr_click",
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "offsetY": 330,
+    "roomFor": "text"
+   },
+   {
+    "src": "clips/c3.mp4",
+    "from": 225,
+    "durationInFrames": 29,
+    "pushIn": [
+     1.658,
+     1.686
+    ],
+    "role": "asmr_click",
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "offsetY": 464,
+    "roomFor": "text",
+    "startFrom": 29,
+    "punch": true
+   },
+   {
+    "src": "clips/c4.mp4",
+    "from": 254,
+    "durationInFrames": 59,
+    "pushIn": [
+     1.364,
+     1.364
+    ],
+    "preroll": true,
+    "freeze": false,
+    "holdStart": 0,
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "role": "loop",
+    "offsetY": 330
+   }
+  ],
+  "screens": [
+   {
+    "from": 0,
+    "durationInFrames": 59,
+    "text": "Gift for him? / Sound on.",
+    "eyebrow": null,
+    "animateIn": false,
+    "role": "gift_question",
+    "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#9.50-14.25",
+    "layout": "L3",
+    "anim": "none",
+    "beatFrames": 20,
+    "top": 330,
+    "color": "ink",
+    "plate": false,
+    "scrim": false,
+    "measured": {
+     "lum": 0.75,
+     "detail": 2.3
+    }
+   },
+   {
+    "from": 59,
+    "durationInFrames": 58,
+    "text": "Slides right in.",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "reveal",
+    "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
+    "layout": "L3",
+    "anim": "slide_up",
+    "beatFrames": 20,
+    "top": 330,
+    "color": "ink",
+    "plate": false,
+    "scrim": false,
+    "measured": {
+     "lum": 0.78,
+     "detail": 7.8
+    }
+   },
+   {
+    "from": 117,
+    "durationInFrames": 79,
+    "text": "Hidden magnet. / Hear that?",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "close_click",
+    "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#3.20-6.41",
+    "layout": "L3",
+    "anim": "slide_up",
+    "beatFrames": 20,
+    "top": 330,
+    "color": "ink",
+    "plate": false,
+    "scrim": false,
+    "measured": {
+     "lum": 0.77,
+     "detail": 3.3
+    }
+   },
+   {
+    "from": 196,
+    "durationInFrames": 58,
+    "text": "Eco-leather.",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "asmr_click",
+    "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#14.25-19.00",
+    "layout": "L3",
+    "anim": "slide_up",
+    "beatFrames": 20,
+    "top": 330,
+    "color": "white",
+    "plate": false,
+    "scrim": true,
+    "measured": {
+     "lum": 0.5,
+     "detail": 80.9
+    }
+   },
+   {
+    "from": 254,
+    "durationInFrames": 59,
+    "text": "Gift for him? / Sound on.",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "loop",
+    "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#9.50-14.25",
+    "layout": "L3",
+    "anim": "reveal",
+    "beatFrames": 20,
+    "top": 330,
+    "holdEnd": true,
+    "color": "ink",
+    "plate": false,
+    "scrim": false,
+    "measured": {
+     "lum": 0.74,
+     "detail": 20.4
+    }
+   }
+  ],
+  "textColor": "white",
+  "endFrame": null,
+  "threeD": [],
+  "textAnim": "reveal",
+  "textMode": "script"
+ },
+ "shots": [
+  {
+   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#9.50-14.25",
+   "file": "IMG_1293.mov",
+   "role": "gift_question",
+   "world": "gloves",
+   "hands": "gloves",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 1.957,
+   "three": null
+  },
+  {
+   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
+   "file": "IMG_1393.mov",
+   "role": "reveal",
+   "world": "gloves",
+   "hands": "gloves",
+   "color": "black",
+   "inside": true,
+   "both": false,
+   "dur": 1.957,
+   "three": null
+  },
+  {
+   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#3.20-6.41",
+   "file": "IMG_1393.mov",
+   "role": "close_click",
+   "world": "gloves",
+   "hands": "gloves",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 2.609,
+   "three": null
+  },
+  {
+   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#14.25-19.00",
+   "file": "IMG_1293.mov",
+   "role": "asmr_click",
+   "world": "gloves",
+   "hands": "gloves",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 1.957,
+   "three": null
+  },
+  {
+   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#9.50-14.25",
+   "file": "IMG_1293.mov",
+   "role": "loop",
+   "world": "gloves",
+   "hands": "gloves",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 1.957,
+   "three": null
+  }
+ ],
+ "checks": {
+  "world": "gloves",
+  "world_share": 1.0,
+  "world_consistency": true,
+  "hands_consistency": true,
+  "color_consistency": true,
+  "reading_time_ok": true,
+  "cuts_on_beats": true,
+  "whole_bars": true,
+  "first_cut_s": 1.97,
+  "max_shot_s": 2.61,
+  "price_on_screen": false,
+  "3d_share": 0.0,
+  "3d_share_ok": true,
+  "loop_ssim": 0.94
+ },
+ "visual": null,
+ "script": {
+  "id": "2026-12-03_m1",
+  "brief_id": "manual_stage2_a",
+  "type": "gift_asmr_behind",
+  "purpose": "organic",
+  "series": "click_of_the_day",
+  "structure": "asmr: unwrap → reveal → click → click",
+  "angle": "A gift you hear before you see: the hidden magnet clicks shut.",
+  "world": "gloves",
+  "color": "black",
+  "hook": {
+   "text": [
+    "Gift for him?",
+    "Sound on."
+   ],
+   "mechanic": "sound_first",
+   "alt": "Listen to this gift"
+  },
+  "beats": [
+   {
+    "n": 1,
+    "beats": [
+     1,
+     3
+    ],
+    "role": "gift_question",
+    "shot_need": {
+     "show": "white gloves open a black case on grey",
+     "need": "unwrap",
+     "hands": "gloves"
+    },
+    "on_screen": "Gift for him? / Sound on.",
+    "motion": "push_in"
+   },
+   {
+    "n": 2,
+    "beats": [
+     4,
+     6
+    ],
+    "role": "reveal",
+    "shot_need": {
+     "show": "case open, a wrapper slides inside",
+     "need": "open_inside",
+     "hands": "gloves"
+    },
+    "on_screen": "Slides right in.",
+    "transition_in": "cut_on_beat",
+    "motion": "push_in"
+   },
+   {
+    "n": 3,
+    "beats": [
+     7,
+     10
+    ],
+    "role": "close_click",
+    "shot_need": {
+     "show": "flap closes, magnet snaps",
+     "need": "close_click",
+     "hands": "gloves"
+    },
+    "on_screen": "Hidden magnet. / Hear that?",
+    "transition_in": "cut_on_beat",
+    "motion": "static"
+   },
+   {
+    "n": 4,
+    "beats": [
+     11,
+     13
+    ],
+    "role": "asmr_click",
+    "shot_need": {
+     "show": "case turns and closes again, second click",
+     "need": "close_click",
+     "hands": "gloves"
+    },
+    "on_screen": "Eco-leather.",
+    "transition_in": "cut_on_beat",
+    "motion": "pull_out"
+   },
+   {
+    "n": 5,
+    "beats": [
+     14,
+     16
+    ],
+    "role": "loop",
+    "match_to": 1
+   }
+  ],
+  "rehook_at_beat": 7,
+  "payoff": "The live click of the magnet closing, then back to the first frame",
+  "audio": {
+   "mode": "source",
+   "use_source_audio_on": [
+    "gift_question",
+    "reveal",
+    "close_click",
+    "asmr_click",
+    "loop"
+   ]
+  },
+  "visual_pack": {
+   "layout": "L3",
+   "text_anim": "slide_up",
+   "transition_3d": null,
+   "pace": "asmr",
+   "audio_mode": "source",
+   "cover_template": "statement"
+  },
+  "cover": {
+   "template": "statement",
+   "headline": "Gift for him? / Sound on.",
+   "accent": "Sound",
+   "eyebrow": "CONDOM CASE · HIDDEN MAGNET",
+   "callout": {
+    "num": "01",
+    "label": "Eco-leather"
+   },
+   "frame_from_beat": 4
+  },
+  "captions": {
+   "structure": "gift_nudge",
+   "tiktok": "a condom case as a gift? hear me out 🎁🔊\neco-leather, room for two, and a hidden magnet that clicks shut\n#condomcase #plaire #giftforhim #asmr",
+   "instagram": "A condom case is an underrated gift. Eco-leather outside, room for two inside, and a hidden magnetic closure you can hear in this video.\nFree EU shipping · Link in bio — plaire.eu\n#condomcase #giftforhim #giftideas #asmr",
+   "pinned_comment": "Cognac or black — which one would you gift? 👇"
+  },
+  "facts_used": [
+   "Hidden magnetic closure",
+   "Eco-leather",
+   "Holds 2",
+   "Free EU shipping"
+  ],
+  "needs_shoot": false,
+  "shoot_request": null
+ },
+ "cast": [
+  {
+   "n": 1,
+   "role": "gift_question",
+   "need": "unwrap",
+   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#9.50-14.25",
+   "file": "IMG_1293.mov",
+   "in": 12.143,
+   "out": 14.1,
+   "fresh_overlap": 3.34
+  },
+  {
+   "n": 2,
+   "role": "reveal",
+   "need": "open_inside",
+   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
+   "file": "IMG_1393.mov",
+   "in": 1.097,
+   "out": 3.054,
+   "fresh_overlap": 4.64
+  },
+  {
+   "n": 3,
+   "role": "close_click",
+   "need": "close_click",
+   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#3.20-6.41",
+   "file": "IMG_1393.mov",
+   "in": 3.501,
+   "out": 6.11,
+   "fresh_overlap": 9.87
+  },
+  {
+   "n": 4,
+   "role": "asmr_click",
+   "need": "close_click",
+   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#14.25-19.00",
+   "file": "IMG_1293.mov",
+   "in": 14.4,
+   "out": 16.357,
+   "fresh_overlap": 1.18
+  }
+ ],
+ "notes": [],
+ "errors": [
+  "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
+ ]
+}
