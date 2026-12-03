@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {FONT, palette} from '../brand';
 import {appleSpring, ease as mease} from '../motion';
+import {setLook, StudioSet} from './StudioSet';
 
 export type Scene3D = 'hero' | 'fly' | 'view' | 'two_colours' | 'profile' | 'spin' | 'flip' | 'push' | 'drop'
   | 'hero_spin' | 'float' | 'hero_reveal' | 'light_line';
@@ -413,9 +414,10 @@ export const FlyBackdrop: React.FC<{total: number}> = ({total}) => {
 
 export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?: View; tune?: MaterialTune;
   src2?: string; tune2?: MaterialTune; bg?: string; bgImage?: string; light?: Light3D; grain?: number; fade?: number;
-  ink?: string; size?: number; bgImage2?: string; poseA?: Pose2D; poseB?: Pose2D; labels?: string[]}> = (
+  ink?: string; size?: number; bgImage2?: string; poseA?: Pose2D; poseB?: Pose2D; labels?: string[];
+  set?: 'rich' | 'plain'}> = (
   {src, scene, total, view, tune, src2, tune2, bg, bgImage, light, grain = 0, fade = 0, ink, size, bgImage2,
-    poseA, poseB, labels}) => {
+    poseA, poseB, labels, set}) => {
   const {width, height} = useVideoConfig();
   const frame = useCurrentFrame();
   const obj = useModel(src);
@@ -446,6 +448,15 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
       interpolate(frame, [total * 0.6, total * 0.9], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}));
   }
   const floor = segment ? (scene === 'profile' ? -0.5 : -0.46) : -0.5;
+  // насыщенная площадка (владелец 03.12): у отдельных 3D-планов и финала; не у переходов поверх живого кадра
+  const rich = set !== 'plain' && !clear && !trans && (segment || scene === 'hero');
+  // верх подиума — под низом чехла в позе сцены (нет подиума — чехол парит / два чехла лесенкой)
+  // (низ чехла: y позы − половина высоты × масштаб; −0.01 — запас на лёгкое парение sin)
+  const PLINTH: Partial<Record<Scene3D, number>> = {hero_reveal: -0.385, light_line: -0.425, hero_spin: -0.385,
+    profile: -0.5, hero: -0.565};
+  const plinthTop = PLINTH[scene] ?? null;
+  const floorY = rich ? (plinthTop !== null ? plinthTop - 0.34 : floor - 0.12) : floor;
+  const look = setLook(/black/i.test(src) ? 'black' : 'cognac');
   return (
     <div style={{position: 'absolute', inset: 0, background: back, opacity}}>
       {apple ? (
@@ -453,10 +464,10 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
         <div style={{position: 'absolute', inset: 0,
           background: `radial-gradient(ellipse at 50% 42%, ${palette.paper} 0%, ${palette.stone} 78%)`}} />
       ) : null}
-      {apple ? <div style={{position: 'absolute', left: '28%', right: '28%', top: '61%', height: '5%', borderRadius: '50%',
+      {apple && !rich ? <div style={{position: 'absolute', left: '28%', right: '28%', top: '61%', height: '5%', borderRadius: '50%',
         background: 'radial-gradient(ellipse at center, rgba(0,0,0,0.22) 0%, rgba(0,0,0,0) 70%)', filter: 'blur(10px)',
         opacity: fill}} /> : null}
-      {segment && bgImage && !clear && !apple ? (
+      {segment && bgImage && !clear && !apple && !rich ? (
         // фон — тот же мир: последний кадр соседнего реального плана, размытый (раздел 2, п. 6)
         <Img src={staticFile(bgImage)} style={{position: 'absolute', inset: 0, width: '100%', height: '100%',
           objectFit: 'cover'}} />
@@ -513,7 +524,17 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
               <shadowMaterial opacity={0.1} />
             </mesh>
           ) : null}
-          {scene !== 'fly' && !trans ? (
+          {rich ? <StudioSet floorY={floorY} plinthTop={plinthTop} look={look} clearFront={scene === 'float'} /> : null}
+          {rich ? (
+            // мягкий заполняющий свет площадки и тени от объектов (ключ сверху слева, как у реальных съёмок)
+            <>
+              <hemisphereLight args={['#fffaf2', '#b9ab98', 0.35]} />
+              <directionalLight position={[-1.6, 3.2, 2.4]} intensity={1.1} color={key} castShadow
+                shadow-mapSize-width={2048} shadow-mapSize-height={2048} shadow-camera-left={-2} shadow-camera-right={2}
+                shadow-camera-top={2} shadow-camera-bottom={-2} shadow-bias={-0.0004} shadow-radius={6} />
+            </>
+          ) : null}
+          {scene !== 'fly' && !trans && !rich ? (
             <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, floor, 0]} receiveShadow>
               <planeGeometry args={[10, 10]} />
               <shadowMaterial opacity={0.2} />

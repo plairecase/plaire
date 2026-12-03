@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT))
 from analyze import drive                      # noqa: E402
 from analyze.index import thresholds, usable   # noqa: E402
 from audio import mix                          # noqa: E402
-from audio import music as music_mod           # noqa: E402
+from audio import lyrics as lyrics_mod, music as music_mod           # noqa: E402
 from planner import media                      # noqa: E402
 from analyze import pose3d                     # noqa: E402
 
@@ -46,6 +46,10 @@ DUR_RANGE = {"p_one_line": (7, 12), "n_statement": (7, 10), "p_organic": (7, 10)
              "p_gloves_pov": (7, 10), "p_studio_to_life": (7, 10), "p_street_pov": (7, 10), "p_life_pov": (7, 10),
              "p_studio_pov": (7, 10), "script": (6, 15)}
 
+
+
+# 3D-планы на насыщенной площадке (remotion/src/components/StudioSet.tsx; переходы поверх живого кадра — нет)
+RICH_SET = {"hero_reveal", "light_line", "two_colours", "profile", "hero_spin", "float", "hero"}
 
 def tallinn_now() -> dt.datetime:
     try:
@@ -357,7 +361,18 @@ def main(argv=None) -> int:
             try:
                 path = music_dir / name if args.local else drive.download(dcfg["music"], name, music_dir / name,
                                                                          file_id=mids.get(name))
-                return music_mod.analyze(path, 13.0, rng), path
+                tr_ = music_mod.analyze(path, 13.0, rng)
+                # Whisper: что спето в куске, который пойдёт в ролик; мат и откровенное — трек не берём
+                try:
+                    ly = lyrics_mod.check(path, tr_.start_s, 16.0)
+                except Exception as e:                   # noqa: BLE001
+                    ly = {"skipped": str(e)[:80]}
+                tr_.lyrics = ly
+                if ly.get("explicit"):
+                    broken.add(name)
+                    print(f"  трек {name}: в словах {', '.join(ly['explicit'])} — не берём", flush=True)
+                    continue
+                return tr_, path
             except Exception as e:                       # noqa: BLE001 — битый трек пропускаем
                 broken.add(name)
                 print(f"  трек {name}: {e}", flush=True)
@@ -687,6 +702,8 @@ def main(argv=None) -> int:
             if not l.get("bg"):
                 l["bg"] = sl.get("bg", "#d9d8d4")
             lum = sl.get("lum", 0.8) if l["bg"] == sl.get("bg") else 0.95
+            if l.get("set", "rich") == "rich" and l.get("type") in RICH_SET:
+                lum = 0.85                               # насыщенная площадка: светлый травертин → текст ink
             for sc in p.props["screens"]:
                 if sc.get("three") == l.get("scene"):
                     sc["color"] = "ink" if lum > 0.55 else "white"
@@ -722,6 +739,13 @@ def main(argv=None) -> int:
         errs = probe_ok(final, "promote" if p.purpose == "promote" else p.template)
         errs += tail_black(final)
         errs += edge_bands(final, p.props.get("fps", 30))
+        # HyperFrames: независимый взгляд на готовый файл — склейки и где на кадре текст (замечания в отчёт)
+        try:
+            from qc import hf_check
+            hf = hf_check.check(final, p.props)
+            p.hf = hf
+        except Exception as e:                           # noqa: BLE001 — проверка не должна ронять ролик
+            print(f"  HyperFrames: {e}", flush=True)
         if getattr(p, "motion_style", None):
             # Apple motion: проверки §7 по таймлайну анимаций; timeline.json — в артефакт Actions, не в Done
             from planner import motion as motion_mod
@@ -851,8 +875,9 @@ def main(argv=None) -> int:
                          "s_float_callouts": "the case floating with two labelled callout lines (3D)",
                          "hero_reveal": "the camera pulls out from a macro of the case edge to the whole case (3D, light studio)",
                          "light_line": "a line of light travels along the case edge (3D, light studio)"}.get(x, x)
-                        for x in segs) + ". They sit on a blurred frame of the same world, so they count as the same "
-                        "location. " if segs else "") + \
+                        for x in segs) + ". They are staged on a light studio set (travertine plinth, stone blocks, "
+                        "ceramic and brass spheres, a vase with a dried branch, linen) — an intentional product still life, "
+                        "not a location change. " if segs else "") + \
                     {"p_gloves_pov": "one world: white gloves on grey; one colour; open → close → edge → on palm → loop",
                           "p_studio_to_life": "studio paper, then ONE planned change to street with bare hands "
                                               "(text 'Made to carry.'), then back to the first frame (loop)"}.get(p.template, "")
@@ -1342,7 +1367,10 @@ def main(argv=None) -> int:
         a = r["audio"]
         snd = "тишина" if a.get("silent") else f"{a['lufs']:.1f} LUFS, пик {a['true_peak']:.1f} dBTP"
         mu = a.get("music")
-        snd = (f"музыка «{mu['title']}», {mu['bpm']:.0f} BPM, с {mu['start_s']:.1f} с; " if mu
+        ly = (mu or {}).get("lyrics") or {}
+        voc = ("" if not mu else f"слова (Whisper): «{ly['text'][:80]}»; " if ly.get("vocals") else
+               "слов нет (Whisper); " if "vocals" in ly else f"Whisper: {ly['skipped']}; " if ly.get("skipped") else "")
+        snd = (f"музыка «{mu['title']}», {mu['bpm']:.0f} BPM, с {mu['start_s']:.1f} с; " + voc if mu
                else "⚠️ без музыки (папка Music пустая); ") + snd
         L += [f"## {r['folder']}",
               f"- {p.purpose}, {p.duration_s:.1f} с, {len(p.segments)} планов, цвет {p.color}, сетка {p.bpm:.0f} BPM",
@@ -1371,6 +1399,8 @@ def main(argv=None) -> int:
                f"звук {p.audio_mode}" + (f"; замечания монтажа: {'; '.join(p.notes)}" if p.notes else "")),
               f"- исходники: " + ", ".join(sorted({s.name for s in p.segments})),
               f"- звук: {snd}; SFX: " + (", ".join(f"{c['kind']} «{c['file']}» {c['t']:.1f} с" for c in p.sfx) or "нет"),
+              (f"- HyperFrames: " + ("; ".join(n_.replace("HyperFrames: ", "") for n_ in p.hf.get("notes", []))
+                                     or p.hf.get("skipped", "—")) if getattr(p, "hf", None) else "- HyperFrames: —"),
               f"- попыток: {r.get('attempts_total', r.get('attempts', 1))} (взята {r.get('attempts', 1)}-я); луп SSIM: {p.checks.get('loop_ssim', '—')}",
               "- визуально (Claude): " + ("—" if not r.get("visual") else
                                           ("✅" if r["visual"]["pass"] else "❌ " + ", ".join(r["visual"]["failed"]))

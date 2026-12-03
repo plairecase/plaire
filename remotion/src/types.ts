@@ -75,6 +75,7 @@ export type Layer3D = {
   type: 'fly' | 'hero' | 'two_colours' | 'profile' | 'spin' | 'flip' | 'push' | 'drop' | 'hero_spin' | 'float'
     | 'hero_reveal' | 'light_line';
   labels?: string[];         // подписи выносок (float)
+  set?: 'rich' | 'plain';    // площадка 3D-плана: rich — натюрморт (по умолчанию), plain — прежний фон
   model: string;             // путь в public/, например models/cognac.glb
   model2?: string;           // второй чехол (two_colours)
   tune?: {roughness?: number | null; tint?: number; normalScale?: number | null};

@@ -1,0 +1,197 @@
+{
+ "_note": "03.12: новые ролики — 3D на насыщенной площадке, Whisper (слова в музыке), HyperFrames (проверка готового ролика). Apple motion — тест (артефакт Actions).",
+ "scripts": [
+  {
+   "id": "2026-12-03_rich_cognac",
+   "type": "premium_product",
+   "purpose": "organic",
+   "series": null,
+   "structure": "a_introducing_open → a_hero_show_footage → a_hero_show_3d → a_hard_stop_loop",
+   "angle": "Studio: question hook, inside, 3D reveal on a styled set.",
+   "world": "studio_paper",
+   "color": "cognac",
+   "hook": {
+    "text": [
+     "Where do you keep yours?"
+    ],
+    "mechanic": "question"
+   },
+   "beats": [
+    {
+     "n": 1,
+     "beats": [
+      1,
+      4
+     ],
+     "role": "a_introducing_open",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "Where do you keep yours?",
+     "layout": "L1"
+    },
+    {
+     "n": 2,
+     "beats": [
+      5,
+      9
+     ],
+     "role": "a_hero_show_footage",
+     "shot_need": {
+      "need": "open_inside"
+     },
+     "on_screen": "Holds 2."
+    },
+    {
+     "n": 3,
+     "beats": [
+      10,
+      15
+     ],
+     "role": "a_hero_show_3d",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "Hidden magnetic closure.",
+     "layout": "L3"
+    },
+    {
+     "n": 4,
+     "beats": [
+      16,
+      20
+     ],
+     "role": "a_hard_stop_loop",
+     "match_to": 1
+    }
+   ],
+   "audio": {
+    "mode": "music"
+   },
+   "visual_pack": {
+    "layout": "L1",
+    "text_anim": "reveal",
+    "transition_3d": null,
+    "pace": "slow",
+    "audio_mode": "music",
+    "cover_template": "statement",
+    "motion_style": "apple"
+   },
+   "cover": {
+    "template": "statement",
+    "headline": "Where do you / keep yours?",
+    "accent": "yours",
+    "eyebrow": "CONDOM CASE · HOLDS 2",
+    "frame_from_beat": 1
+   },
+   "facts_used": [
+    "Holds 2",
+    "Hidden magnetic closure"
+   ],
+   "brief_id": "rich_set_0312",
+   "captions": {
+    "structure": "question",
+    "tiktok": "where do you keep yours? 🤔 this one holds 2 behind a hidden magnetic closure\n#condomcase #plaire #edc #pocketessentials",
+    "instagram": "Where do you keep yours? Plaire holds 2 and closes with a hidden magnet — cognac eco-leather.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #edc #pocketessentials",
+    "pinned_comment": "Pocket, wallet or bag — tell us 👇"
+   }
+  },
+  {
+   "id": "2026-12-03_rich_black",
+   "type": "premium_product",
+   "purpose": "organic",
+   "series": null,
+   "structure": "a_introducing_open → open_inside → a_detail_light_line → a_hard_stop_loop",
+   "angle": "Studio black: benefit hook, magnet, light line along the edge on a styled set.",
+   "world": "studio_paper",
+   "color": "black",
+   "hook": {
+    "text": [
+     "Holds 2. / Ultra-slim."
+    ],
+    "mechanic": "bold_claim"
+   },
+   "beats": [
+    {
+     "n": 1,
+     "beats": [
+      1,
+      4
+     ],
+     "role": "a_introducing_open",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "Holds 2. / Ultra-slim.",
+     "layout": "L1"
+    },
+    {
+     "n": 2,
+     "beats": [
+      5,
+      8
+     ],
+     "role": "open_inside",
+     "shot_need": {
+      "need": "open_inside"
+     },
+     "on_screen": "Hidden magnet."
+    },
+    {
+     "n": 3,
+     "beats": [
+      9,
+      12
+     ],
+     "role": "a_detail_light_line",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "Midnight Black eco-leather.",
+     "layout": "L3"
+    },
+    {
+     "n": 4,
+     "beats": [
+      13,
+      16
+     ],
+     "role": "a_hard_stop_loop",
+     "match_to": 1
+    }
+   ],
+   "audio": {
+    "mode": "music"
+   },
+   "visual_pack": {
+    "layout": "L1",
+    "text_anim": "reveal",
+    "transition_3d": null,
+    "pace": "slow",
+    "audio_mode": "music",
+    "cover_template": "statement",
+    "motion_style": "apple"
+   },
+   "cover": {
+    "template": "statement",
+    "headline": "Holds 2. / Ultra-slim.",
+    "accent": "slim",
+    "eyebrow": "CONDOM CASE · MIDNIGHT BLACK",
+    "frame_from_beat": 1
+   },
+   "facts_used": [
+    "Holds 2",
+    "Ultra-slim",
+    "Hidden magnetic closure",
+    "Eco-leather"
+   ],
+   "brief_id": "rich_set_0312",
+   "captions": {
+    "structure": "one_liner",
+    "tiktok": "midnight black, ultra-slim, holds 2 🖤 a hidden magnet keeps it shut\n#condomcase #plaire #blackaesthetic #mensstyle",
+    "instagram": "Midnight Black eco-leather. Ultra-slim, holds 2, shuts with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensstyle #blackaesthetic",
+    "pinned_comment": "Black or cognac for you? 👇"
+   }
+  }
+ ]
+}

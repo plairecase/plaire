@@ -125,4 +125,5 @@ def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], s
         after = mix._measure(out)
     music.unlink(missing_ok=True)
     return {"silent": False, "lufs": float(after["input_i"]), "true_peak": float(after["input_tp"]),
-            "music": {"file": track.file, "title": track.title, "bpm": track.bpm, "start_s": track.start_s}}
+            "music": {"file": track.file, "title": track.title, "bpm": track.bpm, "start_s": track.start_s,
+                      "lyrics": getattr(track, "lyrics", None)}}

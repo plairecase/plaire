@@ -52,6 +52,24 @@ jobs:
           pip install -q -r requirements.txt
           cd remotion && npm ci --no-audit --no-fund && npx remotion browser ensure
 
+      # Whisper — слова в музыке (мат → трек не берём); HyperFrames — проверка готового ролика (склейки, текст).
+      # Не встало — ролики делаются как раньше, без этих проверок.
+      - name: Whisper и HyperFrames
+        continue-on-error: true
+        env:
+          HYPERFRAMES_NO_TELEMETRY: "1"
+          DO_NOT_TRACK: "1"
+        run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q openai-whisper==20250625
+          npm i -g hyperframes@0.10.10
+
+      - name: Кеш модели Whisper
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/whisper
+          key: whisper-base-v1
+
       - name: Кеш исходников (не качать с Диска заново)
         uses: actions/cache@v4
         with:

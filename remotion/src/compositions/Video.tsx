@@ -22,7 +22,7 @@ export const Video: React.FC<VideoProps> = (p) => (
         <Case3D src={l.model} scene={l.type} total={l.durationInFrames} src2={l.model2} tune={l.tune}
           tune2={l.tune2} bg={l.bg} bgImage={l.bgImage} light={l.light} grain={l.grain} fade={l.fade} ink={l.ink}
           size={l.size} bgImage2={l.bgImage2} poseA={l.poseA} poseB={l.poseB}
-          labels={l.labels} />
+          labels={l.labels} set={l.set} />
       </Sequence>
     ))}
     {p.textMode === 'script' ? <ScriptText screens={p.screens} /> : p.style === 'premium' ? <Hook screens={p.screens} color={p.textColor} anim={p.textAnim}
