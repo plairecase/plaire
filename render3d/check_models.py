@@ -226,13 +226,14 @@ def main(argv=None) -> int:
     from analyze import drive
     models = {}
     if not a.local:
-        for f in drive.list_files(dcfg["models3d"]):
+        from render3d.pick import pick_models
+        listing = drive.list_files(dcfg["models3d"])
+        for col, f in pick_models(listing).items():
+            drive.download(dcfg["models3d"], f["Name"], REMOTION / "public" / "models" / f"{col}.glb", f.get("Size"), f.get("ID"))
+            models[col] = f["Name"]
+        for f in listing:
             n = f["Name"].lower()
-            col = "cognac" if "cognac" in n else ("black" if "black" in n else None)
-            if n.endswith(".glb") and col:
-                drive.download(dcfg["models3d"], f["Name"], REMOTION / "public" / "models" / f"{col}.glb", f.get("Size"), f.get("ID"))
-                models[col] = f["Name"]
-            elif n.endswith((".zip", ".json")) or "keyframes" in n:
+            if n.endswith((".zip", ".json")) or "keyframes" in n:
                 print(f"⚠️ {f['Name']}: это не готовая модель .glb")
     else:
         for p in (REMOTION / "public" / "models").glob("*.glb"):

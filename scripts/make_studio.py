@@ -96,12 +96,10 @@ def main(argv=None) -> int:
     (REMOTION / "public" / "models").mkdir(parents=True, exist_ok=True)
 
     # модели (только чтение из Plaire／3D)
-    for f in drive.list_files(dcfg["models3d"]):
-        n = f["Name"].lower()
-        col = "cognac" if "cognac" in n else ("black" if "black" in n else None)
-        if n.endswith(".glb") and col:
-            drive.download(dcfg["models3d"], f["Name"], REMOTION / "public" / "models" / f"{col}.glb", f.get("Size"),
-                           f.get("ID"))
+    from render3d.pick import pick_models
+    for col, f in pick_models(drive.list_files(dcfg["models3d"])).items():
+        drive.download(dcfg["models3d"], f["Name"], REMOTION / "public" / "models" / f"{col}.glb", f.get("Size"),
+                       f.get("ID"))
     tunes = cfg.get("3d", {}).get("material", {})
     texts = json.loads((ROOT / "texts.json").read_text())
     items = texts.get("items", []) if isinstance(texts, dict) else texts

@@ -930,14 +930,12 @@ def main(argv=None) -> int:
     models: dict[str, str] = {}
     try:
         mlist = [] if args.local else drive.list_files(dcfg["models3d"])
-        for f in mlist:
-            if not f["Name"].lower().endswith(".glb"):
-                continue
-            col = "cognac" if "cognac" in f["Name"].lower() else ("black" if "black" in f["Name"].lower() else None)
-            if col:
-                dst = REMOTION / "public" / "models" / f"{col}.glb"
-                drive.download(dcfg["models3d"], f["Name"], dst, f.get("Size"), f.get("ID"))
-                models[col] = f"models/{col}.glb"
+        from render3d.pick import pick_models
+        for col, f in pick_models(mlist).items():      # риг с открытием, если есть (plaire-3d-open-rig.md)
+            dst = REMOTION / "public" / "models" / f"{col}.glb"
+            drive.download(dcfg["models3d"], f["Name"], dst, f.get("Size"), f.get("ID"))
+            models[col] = f"models/{col}.glb"
+            print(f"  3D {col}: {f['Name']}", flush=True)
         if args.local and (REMOTION / "public" / "models").exists():
             for p3 in (REMOTION / "public" / "models").glob("*.glb"):
                 col = "cognac" if "cognac" in p3.name else ("black" if "black" in p3.name else None)

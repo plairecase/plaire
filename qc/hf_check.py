@@ -15,8 +15,11 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from agents.beats import screen_lines
+
 ENV = {**os.environ, "HYPERFRAMES_NO_TELEMETRY": "1", "HF_CLI_TELEMETRY_DISABLED": "1", "DO_NOT_TRACK": "1"}
 SAFE_X = (120, 960)
+LINE_H = {"L1": 104, "L3": 84, "L4": 96, "L2": 190}      # как в MotionText/ScriptText
 TOL_PX = 20
 
 
@@ -55,7 +58,11 @@ def check(video: Path, props: dict) -> dict:
     m = _measure("cuts", str(video))
     if m.get("ok"):
         found = [float(c["t"] if isinstance(c, dict) else c) for c in m.get("cuts", [])]
-        extra = [t for t in found if not any(abs(t - p) <= w + 2 / fps for p, w in planned)]
+        # Apple-3D (hero_reveal, light_line): свет «край → заполнение» включается за 0.3–1.3 с — это не склейка
+        ramps = [(l["from"] / fps, (l["from"] + l["durationInFrames"]) / fps) for l in props.get("threeD", [])
+                 if l.get("type") in ("hero_reveal", "light_line")]
+        extra = [t for t in found if not any(abs(t - p) <= w + 2 / fps for p, w in planned)
+                 and not any(a < t <= min(b, a + 1.4) for a, b in ramps)]
         hit = sum(1 for p, w in planned if any(abs(t - p) <= w + 2 / fps for t in found))
         res["cuts"] = {"planned": len(planned), "matched": hit, "extra": [round(t, 2) for t in extra]}
         notes.append(f"HyperFrames: склейки по плану найдены {hit}/{len(planned)}"
@@ -76,8 +83,12 @@ def check(video: Path, props: dict) -> dict:
         land = (mo.get("enter") or {}).get("land", 0)
         end = (mo.get("exit") or {}).get("start", sc["durationInFrames"])
         t = (sc["from"] + (land + end) / 2) / fps
+        # полоса ровно под надпись: строки по раскладке × высота строки (+ поля) — не захватывает чехол
+        # и предметы площадки ниже (иначе «3 строки» и «вне безопасной зоны» на ровном тексте, 03.12)
         top = int(sc.get("top") or 300)
-        y0, y1 = max(0, top - 60), min(1920, top + 420)
+        lay = sc.get("layout") or "L1"
+        n = screen_lines(sc["text"], lay)
+        y0, y1 = max(0, top - 30), min(1920, top + n * LINE_H.get(lay, 104) + 30)
         roi = f"0,{int(y0 * k)},{w},{int((y1 - y0) * k)}"
         r = _measure("ink", str(video), "--at", f"{t:.2f}", "--roi", roi)
         if not r.get("ok") or not r.get("ink"):

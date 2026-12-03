@@ -29,12 +29,10 @@ def main() -> int:
     brand = json.loads((ROOT / "brand.json").read_text())
     (REMOTION / "public" / "models").mkdir(parents=True, exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
-    for f in drive.list_files(cfg["drive"]["models3d"]):
-        n = f["Name"].lower()
-        col = "cognac" if "cognac" in n else ("black" if "black" in n else None)
-        if n.endswith(".glb") and col:
-            drive.download(cfg["drive"]["models3d"], f["Name"], REMOTION / "public" / "models" / f"{col}.glb",
-                           f.get("Size"), f.get("ID"))
+    from render3d.pick import pick_models
+    for col, f in pick_models(drive.list_files(cfg["drive"]["models3d"])).items():
+        drive.download(cfg["drive"]["models3d"], f["Name"], REMOTION / "public" / "models" / f"{col}.glb",
+                       f.get("Size"), f.get("ID"))
     tunes = cfg.get("3d", {}).get("material", {})
     rng = random.Random(7)
     jobs = [("statement", "black", "No more crushed wrappers."), ("statement", "cognac", "Your wallet crushes condoms."),

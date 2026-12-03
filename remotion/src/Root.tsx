@@ -25,9 +25,9 @@ const demo: VideoProps = {
   endFrame: null,
 };
 
-type ModelStillProps = {model: string; view: View; tune?: MaterialTune};
-const ModelStill: React.FC<ModelStillProps> = ({model, view, tune}) => (
-  <Case3D src={model} scene="view" total={1} view={view} tune={tune} />
+type ModelStillProps = {model: string; view: View; tune?: MaterialTune; angle?: number};
+const ModelStill: React.FC<ModelStillProps> = ({model, view, tune, angle}) => (
+  <Case3D src={model} scene="view" total={1} view={view} tune={tune} angle={angle} />
 );
 
 // Шаблоны фазы 1. Новый шаблон = новая Composition + функция в planner/templates.py.

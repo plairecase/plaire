@@ -4,6 +4,7 @@ import {useThree} from '@react-three/fiber';
 import {continueRender, delayRender, Easing, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {FONT, palette} from '../brand';
 import {appleSpring, ease as mease} from '../motion';
 import {setLook, StudioSet} from './StudioSet';
@@ -58,8 +59,18 @@ export const useModel = (src: string) => {
         root.traverse((o) => {
           if ((o as THREE.Mesh).isMesh) {
             (o as THREE.Mesh).castShadow = true;
+            (o as THREE.Mesh).receiveShadow = true;
+            // скользящие ракурсы: кожа не «мылится» (plaire-3d-open-rig.md, настройка рендера)
+            const mats = ([] as THREE.Material[]).concat((o as THREE.Mesh).material as THREE.Material);
+            for (const m of mats) {
+              for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap'] as const) {
+                const t = (m as THREE.MeshStandardMaterial)[k];
+                if (t) t.anisotropy = 8;
+              }
+            }
           }
         });
+        wrap.userData.clips = g.animations;      // риг: клип Open (время, с = угол / 100)
         setObj(wrap);
         continueRender(handle);
       },
@@ -88,8 +99,40 @@ export const DrawNow: React.FC = () => {
   return null;
 };
 
+/** Отражения окружения (металл магнитов, фольга) и мягкие тени — обязательны для рига, иначе модель
+ *  выглядит пластиком (plaire-3d-open-rig.md). intensity — доля окружения (Apple: растёт со светом «край → заполнение»). */
+export const RigEnv: React.FC<{intensity?: number}> = ({intensity = 0.6}) => {
+  const gl = useThree((st) => st.gl);
+  const scene = useThree((st) => st.scene);
+  const tex = useMemo(() => {
+    const pm = new THREE.PMREMGenerator(gl);
+    const t = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    pm.dispose();
+    return t;
+  }, [gl]);
+  gl.shadowMap.type = THREE.PCFSoftShadowMap;
+  scene.environment = tex;
+  scene.environmentIntensity = intensity;
+  return null;
+};
+
+/** Тон-маппинг рига: ACES, экспозиция 1.0, вывод sRGB. */
+export const RIG_GL = {toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.0,
+  outputColorSpace: THREE.SRGBColorSpace};
+
+/** Угол створки (°) по сцене: выноски — приоткрыт на 25°, чтобы было видно, что открывается; финал — медленно
+ *  приоткрывается до 25° под вордмарком; остальное — закрыт (0° = старая модель один в один). */
+export const openAngle = (scene: Scene3D, frame: number, total: number, angle?: number): number => {
+  if (angle != null) return angle;
+  if (scene === 'float') return 25;
+  if (scene === 'hero') return interpolate(frame, [total * 0.35, total], [0, 25],
+    {easing: Easing.bezier(0.16, 1, 0.3, 1), extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  return 0;
+};
+
 const Model: React.FC<{obj: THREE.Object3D; scene: Scene3D; total: number; frame: number; view?: View;
-  tune?: MaterialTune; slot?: number; size?: number}> = ({obj, scene, total, frame, view, tune, slot = 0, size}) => {
+  tune?: MaterialTune; slot?: number; size?: number; angle?: number}> = (
+  {obj, scene, total, frame, view, tune, slot = 0, size, angle}) => {
   const clone = useMemo(() => {
     const c = obj.clone(true);
     c.traverse((o) => {
@@ -99,6 +142,20 @@ const Model: React.FC<{obj: THREE.Object3D; scene: Scene3D; total: number; frame
     tuneMaterials(c, tune);
     return c;
   }, [obj, tune]);
+  // риг: створка по номеру кадра (action.time, без delta — кадры воспроизводимы)
+  const rig = useMemo(() => {
+    const clip = (obj.userData.clips as THREE.AnimationClip[] | undefined)?.find((k) => k.name === 'Open');
+    if (!clip) return null;
+    const mixer = new THREE.AnimationMixer(clone);
+    const action = mixer.clipAction(clip);
+    action.play();
+    action.paused = true;
+    return {mixer, action};
+  }, [obj, clone]);
+  if (rig) {
+    rig.action.time = THREE.MathUtils.clamp(openAngle(scene, frame, total, angle), 0, 180) / 100;
+    rig.mixer.update(0);
+  }
   if (!clone) return null;
   const ease = Easing.bezier(0.16, 1, 0.3, 1);
   let rotY = 0, rotX = 0.35, rotZ = 0, scale = 1, x = 0, y = 0, z = 0;
@@ -415,9 +472,9 @@ export const FlyBackdrop: React.FC<{total: number}> = ({total}) => {
 export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?: View; tune?: MaterialTune;
   src2?: string; tune2?: MaterialTune; bg?: string; bgImage?: string; light?: Light3D; grain?: number; fade?: number;
   ink?: string; size?: number; bgImage2?: string; poseA?: Pose2D; poseB?: Pose2D; labels?: string[];
-  set?: 'rich' | 'plain'}> = (
+  set?: 'rich' | 'plain'; angle?: number}> = (
   {src, scene, total, view, tune, src2, tune2, bg, bgImage, light, grain = 0, fade = 0, ink, size, bgImage2,
-    poseA, poseB, labels, set}) => {
+    poseA, poseB, labels, set, angle}) => {
   const {width, height} = useVideoConfig();
   const frame = useCurrentFrame();
   const obj = useModel(src);
@@ -456,7 +513,9 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
     profile: -0.5, hero: -0.565};
   const plinthTop = PLINTH[scene] ?? null;
   const floorY = rich ? (plinthTop !== null ? plinthTop - 0.34 : floor - 0.12) : floor;
-  const look = setLook(/black/i.test(src) ? 'black' : 'cognac');
+  const isBlack = /black/i.test(src);
+  const look = setLook(isBlack ? 'black' : 'cognac');
+  const dk = isBlack ? 0.45 : 1;
   return (
     <div style={{position: 'absolute', inset: 0, background: back, opacity}}>
       {apple ? (
@@ -483,18 +542,21 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
       <div style={{position: 'absolute', inset: 0, filter: segment ? 'blur(0.5px)'
         : scene === 'fly' ? `blur(${flyBlur(frame / Math.max(1, total)).toFixed(1)}px)` : undefined}}>
         <ThreeCanvas width={width} height={height} shadows camera={{fov: 30, position: [0, 0, 4]}}
-          gl={{alpha: true, antialias: true, preserveDrawingBuffer: true,
-            ...(scene === 'fly' ? {toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.15} : {})}}>
+          gl={{alpha: true, antialias: true, preserveDrawingBuffer: true, ...RIG_GL,
+            ...(scene === 'fly' ? {toneMappingExposure: 1.15} : {})}}>
+          <RigEnv intensity={(apple ? 0.08 + 0.22 * fill : 0.3) * (apple && isBlack ? 0.3 : 1)} />
           {apple ? (
             <>
+              {/* чёрная кожа: контровые и линия света слабее — иначе блик заливает лицевую сторону и
+                  «Midnight Black» выглядит серебристо-серым (ролик 03.12) */}
               <ambientLight intensity={0.08 + 0.4 * fill} />
-              <directionalLight position={[-3, 1.6, -3]} intensity={3.4} color="#eef2ff" />
-              <directionalLight position={[3.2, 1.0, -2.6]} intensity={2.8} />
-              <directionalLight position={[0, 3.5, -2]} intensity={1.6} />
-              <directionalLight position={[-1.8, 2.4, 3.2]} intensity={2.2 * fill} color={key} castShadow
+              <directionalLight position={[-3, 1.6, -3]} intensity={3.4 * dk} color="#eef2ff" />
+              <directionalLight position={[3.2, 1.0, -2.6]} intensity={2.8 * dk} />
+              <directionalLight position={[0, 3.5, -2]} intensity={1.6 * dk} />
+              <directionalLight position={[-1.8, 2.4, 3.2]} intensity={2.2 * fill * (isBlack ? 0.7 : 1)} color={key} castShadow
                 shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
               {scene === 'light_line' ? (
-                <pointLight position={[lineX, 0.35, 0.55]} intensity={6} distance={1.6} decay={2} />
+                <pointLight position={[lineX, 0.35, 0.55]} intensity={6 * dk * dk} distance={1.6} decay={2} />
               ) : null}
             </>
           ) : scene === 'fly' ? (
@@ -511,7 +573,7 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
             </>
           ) : (
             <>
-              <ambientLight intensity={0.55} />
+              <ambientLight intensity={0.3} />
               <directionalLight position={[2.8 * L.x, 3 * Math.max(0.4, L.y), 3]} intensity={2.2} color={key} castShadow
                 shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
               <directionalLight position={[-2.6 * L.x, 1, 2]} intensity={0.6} />
@@ -528,7 +590,7 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
           {rich ? (
             // мягкий заполняющий свет площадки и тени от объектов (ключ сверху слева, как у реальных съёмок)
             <>
-              <hemisphereLight args={['#fffaf2', '#b9ab98', 0.35]} />
+              <hemisphereLight args={['#fffaf2', '#b9ab98', 0.12]} />
               <directionalLight position={[-1.6, 3.2, 2.4]} intensity={1.1} color={key} castShadow
                 shadow-mapSize-width={2048} shadow-mapSize-height={2048} shadow-camera-left={-2} shadow-camera-right={2}
                 shadow-camera-top={2} shadow-camera-bottom={-2} shadow-bias={-0.0004} shadow-radius={6} />
@@ -544,7 +606,7 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
             <TransitionModel obj={obj} kind={scene as TKind} A={poseA} B={poseB ?? poseA} frame={frame} total={total}
               tune={tune} fade={fade} />
           ) : null}
-          {obj && !trans ? <Model obj={obj} scene={scene} total={total} frame={frame} view={view}
+          {obj && !trans ? <Model obj={obj} scene={scene} total={total} frame={frame} view={view} angle={angle}
             tune={scene === 'fly' ? {...(tune ?? {}), normalScale: 0.3, roughness: 0.42} : tune} slot={0} size={size} /> : null}
           {/* пролёт: «шлейф» из 3 подкадров — смаз движения, как у быстрого переноса продукта в рекламе */}
           {scene === 'fly' && flyGhosts ? flyGhosts.map((g, k) => (

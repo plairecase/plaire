@@ -30,14 +30,18 @@ const look = (s: TextScreen): Look => {
 };
 
 const Accent: React.FC<{m: MotionSpec; frame: number; fps: number; children: React.ReactNode; base: number;
-  dark: boolean; color: string}> = ({m, frame, fps, children, base, dark, color}) => {
+  dark: boolean; color: string; len?: number}> = ({m, frame, fps, children, base, dark, color, len = 6}) => {
   const a = m.accent!;
   const p = a.preset;
   const accentColor = dark ? palette.cognac : palette.tan;   // cognac на светлом, tan на тёмном
   if (p === 'scale_punch') {
     const sp = frame < a.start ? 0 : appleSpring({frame, fps, preset: 'snappy', delay: a.start});
-    const sc = frame < a.start ? 1 : 1.12 - 0.12 * sp;
-    return <span style={{display: 'inline-block', transform: `scale(${sc})`, transformOrigin: '50% 70%'}}>{children}</span>;
+    // 1.06, не 1.12: длинное слово при 1.12 съедало пробелы с обеих сторон («Hiddenmagneticclosure», 03.12)
+    const sc = frame < a.start ? 1 : 1.06 - 0.06 * sp;
+    // слово раздвигает соседей на свой прирост (≈ 0.55em на букву) — пробелы не съедаются
+    const pad = ((sc - 1) / 2) * 0.55 * len;
+    return <span style={{display: 'inline-block', transform: `scale(${sc})`, transformOrigin: '50% 70%',
+      margin: `0 ${pad.toFixed(3)}em`}}>{children}</span>;
   }
   if (p === 'underline_draw') {
     const q = prog(frame, a.start, a.land, 'enter');
@@ -99,16 +103,18 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
   let blockOpacity = 1;
   let blockBlur = 0;
   let blockY = 0;
-  let letterSpacing: string | undefined;
 
   if (e.preset === 'settle') {
     // хук: уже на месте с кадра 0, посадка 1.02 → 1.00 (без прозрачности и размытия)
     blockScale *= 1.02 - 0.02 * appleSpring({frame, fps, preset: 'smooth'});
   }
+  // разрядка «сходится»: строка растянута по ширине (scaleX, пробелы растут вместе со словами), без letter-spacing —
+  // иначе строка на входе шире блока и переносится в 3 строки поверх чехла (ролик 03.12). До входа текста нет.
+  let trackX = 1;
   if (e.preset === 'tracking_settle') {
     const q = prog(frame, e.start, e.land, 'enter');
-    letterSpacing = `${(0.35 * (1 - q) - 0.02).toFixed(3)}em`;
-    blockOpacity *= 0.6 + 0.4 * q;
+    trackX = 1 + 0.12 * (1 - q);
+    blockOpacity *= frame < e.start ? 0 : 0.6 + 0.4 * q;
   }
 
   // выход
@@ -160,7 +166,7 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
     }
     const isAccent = m.accent && m.accent.word === i;
     const inner = isAccent
-      ? <Accent m={m} frame={frame} fps={fps} base={L.weight} dark={dark} color={color}>{node}</Accent>
+      ? <Accent m={m} frame={frame} fps={fps} base={L.weight} dark={dark} color={color} len={w.length}>{node}</Accent>
       : node;
     const el = <span style={st}>{inner}</span>;
     return wrapMask
@@ -184,7 +190,9 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
     }
     return (
       <div key={li}>
-        <div style={{position: 'relative', display: 'inline-block'}}>
+        <div style={{position: 'relative', display: 'inline-block',
+          ...(trackX > 1.0005 ? {transform: `scaleX(${trackX.toFixed(4)})`,
+            transformOrigin: L.style.textAlign === 'center' ? '50% 50%' : '0% 50%'} : {})}}>
         <div style={lineClip}>
           {ws.map((w, wi) => {
             const i = k++;
@@ -200,7 +208,7 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
   const block = (clip?: string, dy = 0) => (
     <div style={{position: 'absolute', top: s.top ?? 300, fontFamily: `'${VAR_FAMILY}', sans-serif`, fontWeight: L.weight,
       color: L.plate ? palette.on_photo : color, textShadow: L.plate ? undefined : shadowOf(s.color ?? 'white'),
-      textWrap: 'balance', ...L.style, letterSpacing: letterSpacing ?? L.style.letterSpacing,
+      textWrap: 'balance', ...L.style, letterSpacing: L.style.letterSpacing,
       opacity: blockOpacity * (split ? 1 - split : 1),
       transform: `translate(${driftPx.toFixed(2)}px, ${(blockY + dy).toFixed(2)}px) scale(${blockScale.toFixed(4)})`,
       transformOrigin: L.style.textAlign === 'center' ? '50% 50%' : '0% 50%',
