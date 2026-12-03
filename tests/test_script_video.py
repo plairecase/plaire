@@ -33,7 +33,7 @@ def ctx():
 
 
 def script():
-    """Сценарий «вопрос → внутри → щелчок → луп» на кадрах перчаток (музыка, живой звук только на щелчке)."""
+    """Сценарий «вопрос → внутри → щелчок → луп» на кадрах перчаток (музыка, щелчок магнита — SFX)."""
     return {"id": "t1", "type": "problem_solution", "purpose": "organic", "structure": "problem_hook → reveal_inside → proof → loop",
             "world": "gloves", "color": "black", "hook": {"text": ["Why not a wallet?"], "mechanic": "objection"},
             "beats": [
@@ -45,7 +45,7 @@ def script():
                  "on_screen": "Hidden magnet."},
                 {"n": 4, "beats": [11, 13], "role": "answer", "shot_need": {"need": "close_click"}, "on_screen": ""},
                 {"n": 5, "beats": [14, 16], "role": "loop", "match_to": 1}],
-            "audio": {"mode": "music", "use_source_audio_on": ["close_click"]},
+            "audio": {"mode": "music"},
             "visual_pack": {"layout": "L4", "text_anim": "words", "transition_3d": None, "pace": "medium"},
             "captions": {"tiktok": "x #condomcase #plaire #walletcheck"}}
 
@@ -61,7 +61,8 @@ def test_script_builds_on_beat_grid_with_loop():
     assert sc[-1]["holdEnd"] and sc[-1]["text"] == sc[0]["text"]       # луп → тот же хук
     assert p.segments[-1].shot_id.endswith("#loop") and not p.segments[-1].reverse
     assert all(p.checks[k] for k in ("world_consistency", "reading_time_ok", "cuts_on_beats"))
-    assert [c["t"] for c in p.src_audio] == [3.6]                       # живой звук только на щелчке
+    assert not hasattr(p, "src_audio")                                  # живой звук исходника не берём
+    assert [c["t"] for c in p.sfx if c["kind"] == "magnet"] == [2.79, 4.92]  # щелчок магнита — SFX
 
 
 def test_text_too_long_for_beat_is_rejected():
@@ -78,17 +79,16 @@ def test_missing_footage_is_infeasible():
         script_video.build(ctx(), s, TRACK)
 
 
-def test_asmr_is_banned_by_owner():
-    # владелец 03.12: «больше не надо делать ASMR видео»
-    for patch in ({"structure": "asmr: click → click → slow_open → click"},
-                  {"audio": {"mode": "source"}}, {"series": "click_of_the_day"},
-                  {"visual_pack": {"layout": "L3", "text_anim": "none", "pace": "asmr"}},
-                  {"captions": {"tiktok": "click #condomcase #plaire #asmr"}}):
-        with pytest.raises(script_video.ScriptError, match="ASMR|asmr"):
+def test_only_allowed_types_series_paces_and_audio():
+    # обновление 01: 3 типа, серии walletcheck / packing_order_n, темп slow/medium/fast, звук music / sfx_only
+    for patch in ({"type": "old_type"}, {"audio": {"mode": "source"}}, {"series": "click_series"},
+                  {"audio": {"mode": "music", "use_source_audio_on": ["close_click"]}},
+                  {"visual_pack": {"layout": "L3", "text_anim": "none", "pace": "very_slow"}}):
+        with pytest.raises(script_video.ScriptError, match="не из|лишние поля"):
             script_video.build(ctx(), {**script(), **patch}, TRACK)
 
 
-def test_manual_scripts_have_no_asmr():
+def test_manual_scripts_pass_whitelists():
+    from agents.beats import unknown
     for s in json.loads((ROOT / "agents/scripts/stage2_manual.json").read_text())["scripts"]:
-        from agents.beats import banned
-        assert not banned(s), s["id"]
+        assert not unknown(s), s["id"]

@@ -1,5 +1,5 @@
 {
- "_note": "Этап 2 (агенты): сценарий, написанный вручную, — проверка битов и монтажа по сценарию. ASMR-сценарий удалён (владелец 03.12: «больше не надо делать ASMR видео»).",
+ "_note": "Этап 2 (агенты): сценарий, написанный вручную, — проверка битов и монтажа по сценарию.",
  "scripts": [
   {
    "id": "2026-12-03_m2",
@@ -77,8 +77,7 @@
    "rehook_at_beat": 8,
    "payoff": "The case drops in and lands closed — slim, shut, no wallet",
    "audio": {
-    "mode": "music",
-    "use_source_audio_on": []
+    "mode": "music"
    },
    "visual_pack": {
     "layout": "L4",

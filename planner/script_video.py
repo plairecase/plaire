@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 
 from agents import caster
-from agents.beats import BEATS, LAYOUTS, PACES, SFX, TEXT_ANIMS, banned, reading_s, words_per_screen
+from agents.beats import BEATS, LAYOUTS, PACES, SFX, TEXT_ANIMS, reading_s, unknown, words_per_screen
 from planner.templates import Plan, bbox, brand, frames, seg
 from planner.worlds import COMPAT, TRANS3D, _transition, v
 
@@ -39,7 +39,7 @@ def grid_unit(beats: list | None, pace: str) -> tuple[float, float]:
 
 
 def validate(script: dict, unit: float) -> list[str]:
-    errs = banned(script)
+    errs = unknown(script)
     beats = script.get("beats") or []
     if not beats:
         return ["нет битов"]
@@ -118,7 +118,7 @@ def build(ctx, script: dict, track=None) -> Plan:
     vp = script.get("visual_pack") or {}
     audio = script.get("audio") or {}
     mode = audio.get("mode") or vp.get("audio_mode") or "music"
-    pace = vp.get("pace", "medium")
+    pace = vp.get("pace") or vp.get("pacing") or "medium"
     unit, bpm = grid_unit(track.beats if (track and mode == "music") else None, pace)
     errs = validate(script, unit)
     if errs:
@@ -135,15 +135,8 @@ def build(ctx, script: dict, track=None) -> Plan:
     anim = vp.get("text_anim", "reveal")
     if layout0 not in LAYOUTS or anim not in TEXT_ANIMS:
         raise ScriptError(f"неизвестная раскладка/анимация {layout0}/{anim}")
-    calm = pace in ("slow", "asmr", "medium")
-    src_on = set(map(str, audio.get("use_source_audio_on") or []))
-
-    def wants_source(b):
-        if mode == "source":
-            return True
-        return bool(src_on & {str(b["n"]), b["role"], str(b.get("sfx"))})
-
-    clips, segments, screens, sfx, src_audio, chosen3 = [], [], [], [], [], []
+    calm = pace in ("slow", "medium")
+    clips, segments, screens, sfx, chosen3 = [], [], [], [], []
     t = 0.0
     for i, ch in enumerate(cast["chosen"]):
         b, s, d = ch["beat"], ch["shot"], ch["dur"]
@@ -165,17 +158,12 @@ def build(ctx, script: dict, track=None) -> Plan:
                 clips[-1]["transitionOut"] = tr
         clips.append(clip)
         chosen3.append((s, b["role"], round(d / unit)))
-        live = wants_source(b)
-        if live:
-            src_audio.append({"name": s["file"]["name"], "file_id": s["file"]["id"], "src_start": round(ch["src_start"], 3),
-                              "dur": round(d, 3), "t": round(t, 3),
-                              "has_audio": bool((s["file"].get("probe") or {}).get("has_audio"))})
         kind = SFX.get(b.get("sfx"), None) if "sfx" in b else BEATS[b["role"]]["sfx"]
-        if kind and not live:
+        if kind:
             at = t + (d * 0.55 if kind == "magnet" else 0.0)
             sfx.append({"t": round(at, 2), "kind": kind, "gain_db": -6 if kind == "magnet" else -9,
                         "prefer": ("soft", "swish", "air", "slide") if kind == "whoosh" else None})
-        if i > 0 and mode == "music" and not live and not kind:
+        if i > 0 and mode == "music" and not kind:
             sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -11,
                         "prefer": ("soft", "swish", "air", "slide")})
         txt = b.get("on_screen")
@@ -205,10 +193,6 @@ def build(ctx, script: dict, track=None) -> Plan:
                           "pushIn": list(clips[0]["pushIn"][:1] * 2), "preroll": True, "freeze": False, "holdStart": 0,
                           "transitionIn": {"type": "cut", "frames": 0}, "role": "loop",
                           "offsetY": clips[0].get("offsetY", 0)})
-            if wants_source(loop) or mode == "source":
-                src_audio.append({"name": first["file"]["name"], "file_id": first["file"]["id"],
-                                  "src_start": round(segments[0].src_start - ld, 3), "dur": round(ld, 3), "t": round(t, 3),
-                                  "has_audio": bool((first["file"].get("probe") or {}).get("has_audio"))})
         else:
             # дубль короткий: обратный ход первого плана, стоп-кадр кадра 0 (как в спокойном монтаже)
             segments[0].src_dur = round(max(segments[0].src_dur, ld + 0.05), 3)
@@ -263,7 +247,6 @@ def build(ctx, script: dict, track=None) -> Plan:
     plan.bpm = round(bpm, 1)
     plan.script = script
     plan.audio_mode = mode
-    plan.src_audio = src_audio
     plan.text_ids = []
     plan.world = W
     plan.notes = notes

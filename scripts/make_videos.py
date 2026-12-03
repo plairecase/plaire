@@ -671,27 +671,8 @@ def main(argv=None) -> int:
         print(f"  рендер {name}…", flush=True)
         silent = render(p.props, COMP_ID[p.template], d / "_silent.mp4", cfg)
         timing["рендер"] = timing.get("рендер", 0) + time.time() - t1
-        if getattr(p, "script", None) and (p.src_audio or p.audio_mode != "music"):
-            # ролик по сценарию: живой звук исходника на нужных битах (audio_mode source / use_source_audio_on)
-            cues = []
-            for k_, c_ in enumerate(p.src_audio):
-                if not c_.get("has_audio"):
-                    continue
-                wav = music_mod.extract_source(local_src[c_["name"]], c_["src_start"], c_["dur"],
-                                               d / f"_src{k_}.wav")
-                if wav:
-                    cues.append({**c_, "path": wav})
-            if p.src_audio and not cues:
-                p.notes.append("живого звука в исходниках нет — только музыка/SFX")
-            trk = (p.track, p.track_path) if p.audio_mode == "music" else (None, None)
-            if not cues and trk[0] is not None:
-                audio = music_mod.render(trk[0], trk[1], p.sfx, sfx_dir, p.duration_s, d / "_audio.wav")
-            elif not cues:
-                audio = mix.render(p.sfx, sfx_dir, p.duration_s, d / "_audio.wav")
-            else:
-                audio = music_mod.render_mixed(trk[0], trk[1], p.sfx, sfx_dir, cues, p.duration_s, d / "_audio.wav")
-            for c_ in cues:
-                c_["path"].unlink(missing_ok=True)
+        if getattr(p, "script", None) and p.audio_mode == "sfx_only":
+            audio = mix.render(p.sfx, sfx_dir, p.duration_s, d / "_audio.wav")      # без музыки — только SFX
         else:
             audio = music_mod.render(p.track, p.track_path, p.sfx, sfx_dir, p.duration_s, d / "_audio.wav")
         final = mix.mux(silent, d / "_audio.wav", d / "video.mp4")
