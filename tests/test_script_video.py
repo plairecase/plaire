@@ -126,3 +126,28 @@ def test_edge_bands_detects_black_strip(tmp_path):
     write(tmp_path / "bad.mp4", True)
     assert edge_bands(tmp_path / "ok.mp4") == []
     assert edge_bands(tmp_path / "bad.mp4")
+
+
+def test_motion_presets_hook_and_beats():
+    from planner import motion
+    for style in ("apple", "native"):
+        s_ = script()
+        s_["visual_pack"] = {**s_["visual_pack"], "motion_style": style}
+        p = script_video.build(ctx(), s_, TRACK, motion_on=True)
+        sc = p.props["screens"]
+        assert p.motion_style == style
+        if style == "native":
+            assert set(p.text_motion) <= motion.NATIVE_OK, p.text_motion
+        m0 = sc[0]["motion"]
+        assert m0["enter"]["preset"] == "settle"                         # хук: только settle, виден с кадра 0
+        assert sc[0]["from"] == 0 and not sc[0]["animateIn"]
+        beat = 0.6 * 30
+        for s in sc[1:]:
+            land = s["from"] + s["motion"]["enter"]["land"]
+            assert abs(land / beat - round(land / beat)) * beat <= 1, (s["text"], land)   # посадка на долю ±1 кадр
+        tl = motion.timeline(sc, 30)
+        assert all(a["curve"] != "linear" for a in tl)
+        assert len(p.text_motion) >= 4
+        assert sum(1 for x in p.text_motion if x in motion.HEAVY) <= 2
+        assert all(a["overshoot"] <= (0.08 if a["spring"] == "magnet" else 0.03) for a in tl)
+    assert motion.pick_accent("Hidden magnet. / Ultra-slim.", "slim") == 2

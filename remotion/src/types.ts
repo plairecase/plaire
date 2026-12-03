@@ -26,6 +26,16 @@ export type ClipSpec = {
   holdStart?: number;  // луп-разбег: кадров стоп-кадра в начале (разбег короче лупа)
 };
 
+/** Apple-style motion текста (planner/motion.py → MotionText): кадры относительно начала экрана. */
+export type MotionSpec = {
+  style: 'apple' | 'native';
+  enter: {preset: string; start: number; land: number; frames: number};
+  accent: {preset: string; word: number; start: number; land: number} | null;
+  exit: {preset: string; start: number; end: number} | null;
+  drift: {dir: number; pct_per_s: number};
+  stagger: number;
+};
+
 export type TextScreen = {
   from: number;
   durationInFrames: number;
@@ -40,6 +50,7 @@ export type TextScreen = {
   scrim?: boolean;          // мягкое затемнение сверху под белым текстом на пёстром фоне
   layout?: 'L1' | 'L2' | 'L3' | 'L4' | 'L5';   // ролики по сценарию: раскладка текста (ScriptText)
   anim?: 'none' | 'slide_up' | 'words' | 'reveal' | 'type_on';
+  motion?: MotionSpec;      // Apple-style motion (docs/apple-motion.md), при config.motion.apple_enabled или тесте
 };
 
 export type EndFrameSpec = {

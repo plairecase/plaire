@@ -5,6 +5,7 @@ import {DISPLAY_FAMILY} from '../fonts';
 import type {TextScreen} from '../types';
 import {msToFrames} from './anim';
 import {colorOf, shadowOf} from './Hook';
+import {MotionText} from './MotionText';
 
 /** Текст роликов по сценарию (агенты, этап 2). Шрифт — Inter Display (решение владельца 03.12: Apple-стиль
  *  остаётся), меняются раскладка и анимация из визуального пакета сценария:
@@ -138,7 +139,7 @@ export const ScriptText: React.FC<{screens: TextScreen[]}> = ({screens}) => (
   <>
     {screens.map((s, i) => (
       <Sequence key={i} from={s.from} durationInFrames={s.durationInFrames} layout="none">
-        <ScreenView s={s} />
+        {s.motion ? <MotionText s={s} /> : <ScreenView s={s} />}
       </Sequence>
     ))}
   </>

@@ -119,7 +119,7 @@ def frame_of(c: dict) -> dict:
     return {k: c[k] for k in ("offsetY", "fill", "roomFor") if k in c}
 
 
-def build(ctx, script: dict, track=None) -> Plan:
+def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     fps = ctx.fps
     vp = script.get("visual_pack") or {}
     audio = script.get("audio") or {}
@@ -243,6 +243,13 @@ def build(ctx, script: dict, track=None) -> Plan:
         sc["color"] = "ink" if lum > 0.55 else "white"
         sc["plate"] = sc.get("layout") == "L4"
 
+    # Apple-style motion текста (docs/apple-motion.md): только при включённом флаге или в тесте
+    text_motion = []
+    mstyle = vp.get("motion_style") or ("apple" if script.get("type") == "premium_product" else "native")
+    if motion_on and screens:
+        from planner import motion as motion_mod
+        text_motion = motion_mod.assign(screens, mstyle, unit, fps, ctx.rng, script.get("beats"))
+
     plan = Plan("script", "premium", {
         "template": "script", "style": "premium", "fps": fps, "durationInFrames": frames(total, fps),
         "clips": clips, "screens": screens, "textColor": "white", "endFrame": None, "threeD": three,
@@ -255,6 +262,8 @@ def build(ctx, script: dict, track=None) -> Plan:
     plan.text_ids = []
     plan.world = W
     plan.notes = notes
+    plan.motion_style = mstyle if motion_on else None
+    plan.text_motion = text_motion
     plan.signature = "|".join(["script", script["id"]] + [f"{sg.shot_id}@{sg.src_start:.1f}" for sg in segments])
     plan.uses3d = bool(three)
     plan.three = {"transition": trans_used, "segment": None, "model": C,
