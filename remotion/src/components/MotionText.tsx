@@ -140,7 +140,7 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
       st = {...st, transform: `translateY(${(1 - p) * 110}%)`};
       wrapMask = true;
     } else if (e.preset === 'word_cascade') {
-      const p = frame < t0 ? 0 : appleSpring({frame, fps, preset: 'snappy', delay: t0});
+      const p = frame < t0 ? 0 : appleSpring({frame, fps, preset: e.spring ?? 'snappy', delay: t0});
       st = {...st, opacity: Math.min(1, p * 2), transform: `translateY(${-(1 - p) * 20}px)`};
     } else if (e.preset === 'letter_rise') {
       const step = Math.max(0.5, (18 / 1000) * fps);

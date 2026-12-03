@@ -125,6 +125,7 @@ jobs:
             work/hdr_compare.jpg
             work/timeline_*.json
             work/curves_*.png
+            work/video_*.mp4
           if-no-files-found: ignore
           retention-days: 14
 

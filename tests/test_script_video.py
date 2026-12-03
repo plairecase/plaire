@@ -183,6 +183,7 @@ def test_apple_beats_3d_detail_pull_and_hard_stop():
                   {"n": 3, "beats": [8, 10], "role": "close_click", "shot_need": {"need": "close_click"}},
                   {"n": 4, "beats": [11, 15], "role": "a_hero_show_3d", "shot_need": {"need": "close_click"}},
                   {"n": 5, "beats": [16, 16], "role": "a_hard_stop_loop", "match_to": 1}]
+    s["visual_pack"] = {**s["visual_pack"], "motion_style": "apple"}
     c = ctx()
     c.models = {"black": "models/black.glb"}
     p = script_video.build(c, s, TRACK, motion_on=True)

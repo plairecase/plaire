@@ -247,11 +247,12 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             sfx.append({"t": round(tl["from"] / fps, 2), "kind": "whoosh", "gain_db": -6, "force": True})
         else:
             notes.append(f"3D-переход {kind3} не встал: нет склейки, где чехол закрыт в конце A и начале B")
+    mstyle = vp.get("motion_style") or ("apple" if script.get("type") == "premium_product" else "native")
     # 3D-биты Apple (§5): hero reveal / линия света поверх реального плана того же бита (нет модели — виден план)
     for k, c in enumerate(clips):
         sc3 = BEATS.get(c.get("role"), {}).get("three")
-        if not sc3 or not motion_on:
-            continue
+        if not sc3 or not motion_on or mstyle != "apple":
+            continue                                       # свет «край → заполнение» — приём apple, native на реальном плане
         if k == 0:
             notes.append(f"3D-бит {c['role']} не первым: первый кадр organic — реальный")
         elif not model:
@@ -268,7 +269,6 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
 
     # Apple-style motion текста (docs/apple-motion.md): только при включённом флаге или в тесте
     text_motion = []
-    mstyle = vp.get("motion_style") or ("apple" if script.get("type") == "premium_product" else "native")
     if motion_on and screens:
         from planner import motion as motion_mod
         text_motion = motion_mod.assign(screens, mstyle, unit, fps, ctx.rng, script.get("beats"))

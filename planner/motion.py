@@ -120,16 +120,34 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
         elif loop:
             enter = "blur_rise" if style == "apple" else "word_cascade"
         else:
-            enter = meta.get("motion") if meta.get("motion") in PRESETS and PRESETS[meta["motion"]]["kind"] == "enter" \
-                else ent_pool[(i - 1) % len(ent_pool)]
+            if meta.get("motion") in PRESETS and PRESETS[meta["motion"]]["kind"] == "enter":
+                enter = meta["motion"]                      # сценарист заказал пресет
+            else:
+                # по кругу пула, но так, чтобы после посадки на долю осталось место для акцента и выхода
+                k0 = (i - 1) % len(ent_pool)
+                order = ent_pool[k0:] + ent_pool[:k0]
+                room = n - 15 - round(0.2 * fps) - dur_frames("underline_draw", fps)
+                fits = [e for e in order if _next_beat(dur_frames(e, fps), beat) <= room]
+                enter = fits[0] if fits else min(order, key=lambda e: dur_frames(e, fps))
             if style == "native" and enter not in NATIVE_OK:
                 enter = "word_cascade"
         ef = dur_frames(enter, fps)
+        espring = None
         if i == 0:
             land = ef                                       # хук уже на месте: лёгкая посадка scale 1.02 → 1.00
         else:
             land = _next_beat(ef, beat)                     # встаёт ровно на долю
-            land = min(land, max(ef, n - 2))
+            # место после посадки: пауза акцента (до 0.3 с) + короткий акцент + самый длинный выход
+            need_after = round(tm["accent_delay_ms"][1] / 1000 * fps) + dur_frames("underline_draw", fps) \
+                + (dur_frames("split_reveal", fps) if not loop else 0) + 1
+            if land + need_after > n:
+                # короткая надпись (быстрый темп): вход сжимается до первой доли ≥ 0.4 с — место для акцента и выхода
+                lb = _next_beat(round(0.4 * fps), beat)
+                if lb < land:
+                    land, ef = lb, lb
+                    if PRESETS[enter].get("spring"):
+                        sp = TOKENS["spring"][PRESETS[enter]["spring"]]
+                        espring = {"duration": round(lb / fps / 1.01, 3), "bounce": sp["bounce"]}
         e_start = max(0, land - ef)
         # слово-акцент
         widx = pick_accent(sc["text"], meta.get("accent"))
@@ -161,7 +179,7 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
                 exit_ = "blur_out_up"
         xf = dur_frames(exit_, fps) if exit_ else 0
         x_start = n - xf
-        limit = x_start - 1 if exit_ else n - 2
+        limit = x_start if exit_ else n - 2
         # акцент: удар (scale_punch) — на ближайшую долю, если помещается; иначе сразу после паузы;
         # не помещается и так — короче (underline_draw); совсем нет места — без акцента
         a_start = a_land = None
@@ -183,7 +201,7 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
             accent = None
         sc["motion"] = {
             "style": style,
-            "enter": {"preset": enter, "start": e_start, "land": land, "frames": ef},
+            "enter": {"preset": enter, "start": e_start, "land": land, "frames": ef, **({"spring": espring} if espring else {})},
             "accent": {"preset": accent, "word": widx, "start": a_start, "land": a_land} if accent else None,
             "exit": {"preset": exit_, "start": x_start, "end": n} if exit_ else None,
             # луп кончается как кадр 0 — без бокового дрейфа (живёт микро-масштабом)

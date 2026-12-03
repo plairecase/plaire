@@ -1233,9 +1233,19 @@ def main(argv=None) -> int:
         except Exception as e:                            # noqa: BLE001 — без обложки ролик всё равно уходит
             print(f"  обложка {r['folder']}: {e}", flush=True)
 
+    # --- тест Apple motion до «ок» владельца: ролики — в артефакт Actions, не в Done (не попадут в публикации),
+    #     состояние (used.json, manifests) не трогаем
+    motion_test = bool(args.motion and not (cfg.get("motion") or {}).get("apple_enabled"))
+    if motion_test:
+        for r in results:
+            src_dir = out_root / r["folder"]
+            if (src_dir / "video.mp4").exists():
+                shutil.copy2(src_dir / "video.mp4", WORK / f"video_{r['folder']}.mp4")
+        print("  тест Apple motion: ролики в артефакте Actions (videos-preview), в Done не кладутся", flush=True)
+
     # --- на Диск (Done/<дата>/<номер>)
     first_no = 1
-    if not args.local:
+    if not args.local and not motion_test:
         nums = [int(n) for n in drive.list_dirs(f"{dcfg['done']}/{folder}") if n.isdigit()]
         first_no = (max(nums) + 1) if nums else 1             # в этот день уже есть ролики — продолжаем нумерацию
         t = time.time()
