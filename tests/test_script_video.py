@@ -32,39 +32,63 @@ def ctx():
     return Ctx(SHOTS, [], random.Random(1), 30, 6)
 
 
-def script(i=0):
-    return json.loads((ROOT / "agents/scripts/stage2_manual.json").read_text())["scripts"][i]
+def script():
+    """Сценарий «вопрос → внутри → щелчок → луп» на кадрах перчаток (музыка, живой звук только на щелчке)."""
+    return {"id": "t1", "type": "problem_solution", "purpose": "organic", "structure": "problem_hook → reveal_inside → proof → loop",
+            "world": "gloves", "color": "black", "hook": {"text": ["Why not a wallet?"], "mechanic": "objection"},
+            "beats": [
+                {"n": 1, "beats": [1, 3], "role": "problem_hook", "shot_need": {"need": "unwrap"},
+                 "on_screen": "Why not a wallet?"},
+                {"n": 2, "beats": [4, 6], "role": "reveal_inside", "shot_need": {"need": "open_inside"},
+                 "on_screen": "Slides right in."},
+                {"n": 3, "beats": [7, 10], "role": "close_click", "shot_need": {"need": "close_click"},
+                 "on_screen": "Hidden magnet."},
+                {"n": 4, "beats": [11, 13], "role": "answer", "shot_need": {"need": "close_click"}, "on_screen": ""},
+                {"n": 5, "beats": [14, 16], "role": "loop", "match_to": 1}],
+            "audio": {"mode": "music", "use_source_audio_on": ["close_click"]},
+            "visual_pack": {"layout": "L4", "text_anim": "words", "transition_3d": None, "pace": "medium"},
+            "captions": {"tiktok": "x #condomcase #plaire #walletcheck"}}
 
 
-def test_asmr_script_builds_with_live_sound_and_loop():
-    p = script_video.build(ctx(), script(0), None)
-    assert p.audio_mode == "source" and len(p.src_audio) == 5          # живой звук на всех битах + луп
+TRACK = Track("x", "x", 100.0, 0.0, [round(i * 0.6, 3) for i in range(40)])
+
+
+def test_script_builds_on_beat_grid_with_loop():
+    p = script_video.build(ctx(), script(), TRACK)
+    assert abs(p.duration_s - 9.6) < 0.05                               # 16 долей × 0.6 с
     sc = p.props["screens"]
     assert sc[0]["from"] == 0 and not sc[0]["animateIn"]               # хук целиком с кадра 0
     assert sc[-1]["holdEnd"] and sc[-1]["text"] == sc[0]["text"]       # луп → тот же хук
     assert p.segments[-1].shot_id.endswith("#loop") and not p.segments[-1].reverse
     assert all(p.checks[k] for k in ("world_consistency", "reading_time_ok", "cuts_on_beats"))
-    assert not p.sfx                                                    # живой звук вместо SFX
+    assert [c["t"] for c in p.src_audio] == [3.6]                       # живой звук только на щелчке
 
 
 def test_text_too_long_for_beat_is_rejected():
-    s = script(0)
+    s = script()
     s["beats"][1]["on_screen"] = "This sentence has far too many words here"
     with pytest.raises(script_video.ScriptError, match="слов на экране|читается"):
-        script_video.build(ctx(), s, None)
+        script_video.build(ctx(), s, TRACK)
 
 
 def test_missing_footage_is_infeasible():
-    s = script(0)
+    s = script()
     s["beats"][1]["shot_need"]["need"] = "open_shows_2"                 # «видно 2 шт.» — такого кадра нет
     with pytest.raises(script_video.ScriptError, match="нет кадр"):
-        script_video.build(ctx(), s, None)
+        script_video.build(ctx(), s, TRACK)
 
 
-def test_grid_follows_music_beats():
-    tr = Track("x", "x", 100.0, 0.0, [round(i * 0.6, 3) for i in range(40)])
-    s = script(0)
-    s["audio"] = {"mode": "music", "use_source_audio_on": ["close_click"]}
-    p = script_video.build(ctx(), s, tr)
-    assert abs(p.duration_s - 9.6) < 0.05                               # 16 долей × 0.6 с
-    assert [c["t"] for c in p.src_audio] == [3.6]                       # живой звук только на щелчке
+def test_asmr_is_banned_by_owner():
+    # владелец 03.12: «больше не надо делать ASMR видео»
+    for patch in ({"structure": "asmr: click → click → slow_open → click"},
+                  {"audio": {"mode": "source"}}, {"series": "click_of_the_day"},
+                  {"visual_pack": {"layout": "L3", "text_anim": "none", "pace": "asmr"}},
+                  {"captions": {"tiktok": "click #condomcase #plaire #asmr"}}):
+        with pytest.raises(script_video.ScriptError, match="ASMR|asmr"):
+            script_video.build(ctx(), {**script(), **patch}, TRACK)
+
+
+def test_manual_scripts_have_no_asmr():
+    for s in json.loads((ROOT / "agents/scripts/stage2_manual.json").read_text())["scripts"]:
+        from agents.beats import banned
+        assert not banned(s), s["id"]

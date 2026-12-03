@@ -117,3 +117,13 @@ def upload_dir(local: Path, path: str) -> None:
     """Папка целиком одной командой rclone copy (меньше запросов к Диску — меньше упора в лимиты)."""
     _check_writable(path)
     _run("copy", str(local), f"{REMOTE}{path}")
+
+
+def remove_video_folder(path: str) -> None:
+    """Удалить папку одного ролика Done/<дата>/<номер> (в корзину Диска — можно восстановить).
+    Только по прямой просьбе владельца; ничего, кроме папки ролика в Done, удалить нельзя."""
+    import re
+
+    if not re.fullmatch(r"Done/\d{4}-\d{2}-\d{2}/\d{1,3}", path):
+        raise DriveError(f"удалять можно только папку ролика Done/<дата>/<номер>, а не «{path}»")
+    _run("purge", f"{REMOTE}{path}", "--drive-use-trash=true")

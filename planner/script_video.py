@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 
 from agents import caster
-from agents.beats import BEATS, LAYOUTS, PACES, SFX, TEXT_ANIMS, reading_s, words_per_screen
+from agents.beats import BEATS, LAYOUTS, PACES, SFX, TEXT_ANIMS, banned, reading_s, words_per_screen
 from planner.templates import Plan, bbox, brand, frames, seg
 from planner.worlds import COMPAT, TRANS3D, _transition, v
 
@@ -39,7 +39,7 @@ def grid_unit(beats: list | None, pace: str) -> tuple[float, float]:
 
 
 def validate(script: dict, unit: float) -> list[str]:
-    errs = []
+    errs = banned(script)
     beats = script.get("beats") or []
     if not beats:
         return ["нет битов"]

@@ -1,0 +1,42 @@
+# Убрать ролики из Done по просьбе владельца: папки Done/<дата>/<номер> уходят в корзину Диска
+# (их можно восстановить), записи — из манифестов дня. Ничего, кроме папок роликов в Done, не трогает.
+name: Убрать ролики из Done
+
+on:
+  workflow_dispatch:
+    inputs:
+      folders:
+        description: "Папки роликов через запятую, например 2026-12-03/3,2026-12-03/5"
+        required: true
+
+concurrency:
+  group: plaire-autoedit
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  remove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Установить rclone
+        timeout-minutes: 20
+        run: bash scripts/install_tools.sh
+      - name: Подключить Google Диск
+        env:
+          GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
+          GDRIVE_OAUTH_TOKEN: ${{ secrets.GDRIVE_OAUTH_TOKEN }}
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: bash scripts/setup_rclone.sh
+      - name: Убрать
+        env:
+          IN_FOLDERS: ${{ inputs.folders }}
+        run: python -m scripts.remove_videos "$IN_FOLDERS"

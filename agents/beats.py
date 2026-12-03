@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+import re
+
 # need → проверка плана индекса (shot = запись clips_index: shot["vision"])
 def _v(s: dict) -> dict:
     return s["shot"]["vision"]
@@ -52,7 +54,6 @@ BEATS = {
     "reveal_inside":      {"need": "open_inside", "sfx": "magnet", "min_s": 1.0},
     "open_inside":        {"need": "open_inside", "sfx": "magnet", "min_s": 1.0},
     "close_click":        {"need": "close_click", "sfx": "magnet", "min_s": 1.0},
-    "asmr_click":         {"need": "close_click", "sfx": "magnet", "min_s": 1.0},
     "slow_open":          {"need": "open_action", "sfx": None, "min_s": 1.2},
     "profile_slim":       {"need": "profile", "sfx": None, "min_s": 1.0},
     "proof_pocket":       {"need": "pocket", "sfx": "whoosh", "min_s": 1.0},
@@ -81,8 +82,33 @@ TYPES = ("premium_product", "problem_solution", "gift_asmr_behind")
 LAYOUTS = ("L1", "L2", "L3", "L4", "L5")
 TEXT_ANIMS = ("none", "slide_up", "words", "reveal", "type_on")
 TRANS3D = (None, "t_spin_match", "t_flip_profile", "t_push_through", "t_drop_in", "t_open_reveal")
-AUDIO_MODES = ("music", "source", "sfx_only")
-PACES = {"slow": 96, "medium": 112, "fast": 128, "asmr": 92}     # темп без музыки, BPM
+AUDIO_MODES = ("music", "sfx_only")          # "source" (ASMR) — запрещён владельцем 03.12
+PACES = {"slow": 96, "medium": 112, "fast": 128}     # темп без музыки, BPM
+
+# владелец 03.12: «больше не надо делать ASMR видео» — ASMR не планируется и не монтируется
+# (структуры asmr, темп asmr, серия click_of_the_day, ролик целиком на живом звуке, #asmr)
+BANNED = {"structure_words": ("asmr",), "paces": ("asmr",), "series": ("click_of_the_day",),
+          "audio_modes": ("source",), "hashtags": ("#asmr",)}
+
+
+def banned(script: dict) -> list[str]:
+    """Нарушения запретов владельца (ASMR) в сценарии."""
+    vp = script.get("visual_pack") or {}
+    mode = (script.get("audio") or {}).get("mode") or vp.get("audio_mode")
+    caps = " ".join(str(v) for v in (script.get("captions") or {}).values()).lower()
+    out = []
+    if any(w in (script.get("structure") or "").lower() for w in BANNED["structure_words"]):
+        out.append("ASMR-структура запрещена (владелец 03.12)")
+    if vp.get("pace") in BANNED["paces"]:
+        out.append("темп asmr запрещён (владелец 03.12)")
+    if script.get("series") in BANNED["series"]:
+        out.append(f"серия {script['series']} (ASMR) запрещена (владелец 03.12)")
+    if mode in BANNED["audio_modes"]:
+        out.append("ролик целиком на живом звуке (ASMR) запрещён — музыка или SFX; живой звук только на отдельных битах")
+    for h in BANNED["hashtags"]:
+        if re.search(re.escape(h) + r"\b", caps):
+            out.append(f"хэштег {h} запрещён (владелец 03.12)")
+    return out
 
 
 def reading_s(text: str) -> float:
