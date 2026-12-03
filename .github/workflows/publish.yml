@@ -40,6 +40,8 @@ jobs:
           command -v rclone >/dev/null || (curl -fsSL --retry 3 -o /tmp/rc.zip https://downloads.rclone.org/rclone-current-linux-amd64.zip \
             && unzip -q /tmp/rc.zip -d /tmp && sudo cp /tmp/rclone-*-linux-amd64/rclone /usr/local/bin/)
           rclone version | head -1
+      - name: Pillow (обложки)
+        run: pip install -q pillow
       - name: Подключить Google Диск
         env:
           GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
