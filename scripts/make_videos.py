@@ -272,6 +272,8 @@ def main(argv=None) -> int:
     ap.add_argument("--force3d", default="", help="3D-планы через запятую для теста этапа: s_two_colours,s_profile")
     ap.add_argument("--motion", action="store_true",
                     help="Apple motion (docs/apple-motion.md) в роликах по сценарию — тест до «ок» владельца")
+    ap.add_argument("--to-drive", action="store_true",
+                    help="тест Apple motion: всё равно положить ролики в Done (владелец попросил)")
     ap.add_argument("--scripts", help="агенты, этап 2: JSON со сценариями (файл или файл:id1,id2)")
     ap.add_argument("--only", default="all", choices=["all", "premium", "promote"],
                     help="собрать только один ролик (тест этапа 3D)")
@@ -1264,7 +1266,7 @@ def main(argv=None) -> int:
 
     # --- тест Apple motion до «ок» владельца: ролики — в артефакт Actions, не в Done (не попадут в публикации),
     #     состояние (used.json, manifests) не трогаем
-    motion_test = bool(args.motion and not (cfg.get("motion") or {}).get("apple_enabled"))
+    motion_test = bool(args.motion and not (cfg.get("motion") or {}).get("apple_enabled") and not args.to_drive)
     if motion_test:
         for r in results:
             src_dir = out_root / r["folder"]

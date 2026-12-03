@@ -26,6 +26,10 @@ on:
         description: "Apple motion (docs/apple-motion.md) в роликах по сценарию — тест до «ок» владельца"
         type: boolean
         default: false
+      to_drive:
+        description: "Тест Apple motion: всё равно положить ролики в Done на Диске (по просьбе владельца)"
+        type: boolean
+        default: false
       vision:
         description: "Проверять ролики через Claude (тратит кредит Anthropic)"
         type: boolean
@@ -123,6 +127,7 @@ jobs:
           IN_VISION: ${{ inputs.vision }}
           IN_SCRIPTS: ${{ inputs.scripts }}
           IN_MOTION: ${{ inputs.motion }}
+          IN_TO_DRIVE: ${{ inputs.to_drive }}
         run: |
           args=(--mode test --only "$IN_ONLY")
           [ -n "$IN_SEED" ] && args+=(--seed "$IN_SEED")
@@ -130,6 +135,7 @@ jobs:
           [ "$IN_VISION" = "true" ] || args+=(--no-vision)
           [ -n "$IN_SCRIPTS" ] && args+=(--scripts "$IN_SCRIPTS")
           [ "$IN_MOTION" = "true" ] && args+=(--motion)
+          [ "$IN_TO_DRIVE" = "true" ] && args+=(--to-drive)
           python -m scripts.make_videos "${args[@]}"
 
       - name: Превью (артефакт)
