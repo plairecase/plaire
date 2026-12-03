@@ -200,6 +200,25 @@ def tail_black(video: Path) -> list[str]:
     return ["чёрные кадры в конце"] if dark else []
 
 
+def edge_bands(video: Path, fps: int = 30) -> list[str]:
+    """Нет чёрных полос у верхнего / нижнего края (сдвинутый план без поля открывает чёрное), кадр каждые 0.5 с."""
+    import cv2
+
+    cap = cv2.VideoCapture(str(video))
+    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    cap.release()
+    fr, _ = _frames(video, list(range(0, max(1, n), max(1, fps // 2))))
+    bad = []
+    for k, f in enumerate(fr):
+        g = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY)
+        h = g.shape[0]
+        e = max(8, h // 60)
+        body = g[h // 5: 4 * h // 5].mean()
+        if body > 35 and any(b.mean() < 6 and b.std() < 3 for b in (g[:e], g[-e:])):   # ровный чёрный, не тень
+            bad.append(round(k * 0.5, 1))
+    return [f"чёрная полоса у края кадра на {', '.join(map(str, bad[:5]))} с"] if bad else []
+
+
 def loop_ssim(video: Path) -> float:
     """SSIM первого и последнего кадра (без зоны текста), для лупа ≥ 0.85."""
     import cv2
@@ -466,6 +485,10 @@ def main(argv=None) -> int:
         for c in p.props["clips"]:
             if not c.get("fill") or not c.get("src"):
                 continue
+            c0 = p.props["clips"][0]
+            if c.get("role") == "loop" and c0.get("fillColor"):   # луп заканчивается кадром 0 — то же поле
+                c["fillColor"], c["fillGradient"] = c0["fillColor"], c0.get("fillGradient")
+                continue
             try:
                 fr = pose3d.read_frame(REMOTION / "public" / c["src"], c["durationInFrames"] // 2)
                 b, g, r = (int(x) for x in np.median(fr[:40].reshape(-1, 3), axis=0))
@@ -678,6 +701,7 @@ def main(argv=None) -> int:
         final = mix.mux(silent, d / "_audio.wav", d / "video.mp4")
         errs = probe_ok(final, "promote" if p.purpose == "promote" else p.template)
         errs += tail_black(final)
+        errs += edge_bands(final, p.props.get("fps", 30))
         errs += audio_ok(final)
         errs += text_timeline(p.props)
         sc0 = p.props["screens"][0] if p.props["screens"] else None

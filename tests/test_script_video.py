@@ -92,3 +92,37 @@ def test_manual_scripts_pass_whitelists():
     from agents.beats import unknown
     for s in json.loads((ROOT / "agents/scripts/stage2_manual.json").read_text())["scripts"]:
         assert not unknown(s), s["id"]
+
+
+def test_loop_repeats_first_clip_framing():
+    # луп повторяет кадрирование кадра 0: сдвиг под текст и поле над ним (иначе сверху чёрная полоса)
+    sh = [dict(s) for s in SHOTS]
+    sh[0] = shot("a", 9.5, 4.75, action="reveal", end_state="open", case_bbox=[0.25, 0.12, 0.75, 0.6], world="studio_paper")
+    sh = [shot(s["file"]["id"], s["shot"]["start"], s["shot"]["dur"], **{**s["shot"]["vision"], "world": "studio_paper"})
+          if i else s for i, s in enumerate(sh)]
+    sc = {**script(), "world": "studio_paper"}
+    p = script_video.build(Ctx(sh, [], random.Random(1), 30, 6), sc, TRACK)
+    c0, cl = p.props["clips"][0], p.props["clips"][-1]
+    assert cl["role"] == "loop"
+    assert c0.get("offsetY"), "кадр 0 должен сдвигаться под текст в этом тесте"
+    for k in ("offsetY", "fill"):
+        assert cl.get(k) == c0.get(k), k
+
+
+def test_edge_bands_detects_black_strip(tmp_path):
+    import cv2
+    import numpy as np
+    from scripts.make_videos import edge_bands
+
+    def write(path, band):
+        vw = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), 30, (108, 192))
+        for _ in range(30):
+            f = np.full((192, 108, 3), 200, np.uint8)
+            if band:
+                f[:28] = 0
+            vw.write(f)
+        vw.release()
+    write(tmp_path / "ok.mp4", False)
+    write(tmp_path / "bad.mp4", True)
+    assert edge_bands(tmp_path / "ok.mp4") == []
+    assert edge_bands(tmp_path / "bad.mp4")

@@ -113,6 +113,12 @@ def _place_text(sc: dict, shot: dict, clips: list[dict], clip_idx: int, world: s
         c["fill"] = True
 
 
+def frame_of(c: dict) -> dict:
+    """Кадрирование плана, которое луп повторяет за кадром 0: сдвиг под текст и поле цвета фона над ним
+    (без поля сдвинутый план открывает чёрное сверху)."""
+    return {k: c[k] for k in ("offsetY", "fill", "roomFor") if k in c}
+
+
 def build(ctx, script: dict, track=None) -> Plan:
     fps = ctx.fps
     vp = script.get("visual_pack") or {}
@@ -191,8 +197,7 @@ def build(ctx, script: dict, track=None) -> Plan:
             segments.append(lp)
             clips.append({"src": "", "from": frames(t, fps), "durationInFrames": frames(t + ld, fps) - frames(t, fps),
                           "pushIn": list(clips[0]["pushIn"][:1] * 2), "preroll": True, "freeze": False, "holdStart": 0,
-                          "transitionIn": {"type": "cut", "frames": 0}, "role": "loop",
-                          "offsetY": clips[0].get("offsetY", 0)})
+                          "transitionIn": {"type": "cut", "frames": 0}, "role": "loop", **frame_of(clips[0])})
         else:
             # дубль короткий: обратный ход первого плана, стоп-кадр кадра 0 (как в спокойном монтаже)
             segments[0].src_dur = round(max(segments[0].src_dur, ld + 0.05), 3)
@@ -200,8 +205,8 @@ def build(ctx, script: dict, track=None) -> Plan:
             lp.shot_id, lp.reverse = first["shot"]["id"] + "#loop", True
             segments.append(lp)
             clips.append({"src": "", "from": frames(t, fps), "durationInFrames": frames(t + ld, fps) - frames(t, fps),
-                          "pushIn": [1.04, 1.0], "freeze": True, "transitionIn": {"type": "cut", "frames": 0},
-                          "role": "loop"})
+                          "pushIn": [round(clips[0]["pushIn"][0] * 1.04, 3), clips[0]["pushIn"][0]], "freeze": True,
+                          "transitionIn": {"type": "cut", "frames": 0}, "role": "loop", **frame_of(clips[0])})
         if mode == "music":
             sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -11,
                         "prefer": ("soft", "swish", "air", "slide")})
