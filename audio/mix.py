@@ -47,10 +47,11 @@ def library(listing: list[dict]) -> dict[str, list[str]]:
 PRIORITY = {"magnet": 0, "click": 0, "hit": 0, "whoosh": 1, "shutter": 1, "rise": 1, "flicker": 2, "pop": 2, "tick": 3}
 
 
-def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 0.35) -> list[dict]:
-    """SFX на склейки, действия, появление надписей и акценты (владелец 04.12: «их должно быть много, но
-    уместных, чтобы держать фокус»): не чаще 1 на min_gap с; в тесноте остаётся более важный звук;
-    внутри звука 3D-перехода — только его слои. Один и тот же файл два раза подряд не ставим."""
+def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 0.6) -> list[dict]:
+    """SFX на склейки, закрытие и 3D-переходы (владелец 04.12: «много, но уместных»; 04.12 (2): «перебор» —
+    в меру): не чаще 1 на min_gap с; в тесноте остаётся более важный звук; внутри 3D-перехода — только его
+    слои. Магнит = короткий щелчок + тихий низкий удар под ним (в библиотеке нет «магнита» — так он весомее).
+    Один и тот же файл два раза подряд не ставим."""
     forced = [c for c in cues if c.get("force")]
     rest = sorted((c for c in cues if not c.get("force")
                    and not any(abs(c["t"] - f["t"]) < 0.4 for f in forced)),
@@ -76,9 +77,17 @@ def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 0.35)
             pref = [n for n in names if c.get("prefer") and any(w in n.lower() for w in c["prefer"])]
             pool = sorted(pref or names)
             pool = [n for n in pool if n != prev_file] or pool
+            if c["kind"] == "magnet" and not lib.get("magnet"):
+                pool = [n for n in pool if n.lower().startswith(("click", "gear click", "tap"))
+                        and n != prev_file] or pool
             f = rng.choice(pool)
             out.append({**c, "file": f})
             prev_file = f
+            low = [n for n in lib.get("hit", []) if any(w in n.lower() for w in ("808", "end hit"))
+                   and "crash" not in n.lower()]
+            if c["kind"] == "magnet" and not lib.get("magnet") and low:
+                out.append({**c, "kind": "hit", "file": sorted(low)[0], "gain_db": c.get("gain_db", -5) - 12,
+                            "layer": True})
     return out
 
 

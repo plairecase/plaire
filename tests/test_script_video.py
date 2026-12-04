@@ -62,7 +62,7 @@ def test_script_builds_on_beat_grid_with_loop():
     assert p.segments[-1].shot_id.endswith("#loop") and not p.segments[-1].reverse
     assert all(p.checks[k] for k in ("world_consistency", "reading_time_ok", "cuts_on_beats"))
     assert not hasattr(p, "src_audio")                                  # живой звук исходника не берём
-    assert [c["t"] for c in p.sfx if c["kind"] == "magnet"] == [2.79, 4.92]  # щелчок магнита — SFX
+    assert [c["t"] for c in p.sfx if c["kind"] == "magnet"] == [4.92]   # магнит — только на закрытии (04.12)
 
 
 def test_text_too_long_for_beat_is_rejected():

@@ -1,32 +1,26 @@
-"""Где ещё нужен звук (владелец 04.12: «SFX должно быть много, но уместных, чтобы держать фокус зрителя»).
+"""Звук на надписях (владелец 04.12: «SFX должно быть много, но уместных»; 04.12 (2): «сейчас перебор SFX» —
+«вжух» на переходах, магнит при закрытии, в меру, но чтобы держать фокус).
 
-Монтаж уже ставит звук на склейки (whoosh), действия (магнит, щелчок) и 3D-переходы. Здесь добавляются
-мелкие звуки на то, что происходит с текстом на экране:
-- надпись появилась (кроме хука на кадре 0) — короткий «pop» в момент посадки;
-- акцент слова (подчёркивание, удар, перекраска) — тихий «tick» на посадке акцента;
-- линия света по чехлу — «flicker».
-Частоту и приоритет решает audio.mix.pick (не чаще 1 на 0.35 с; действие важнее надписи).
+Монтаж ставит звук на склейки (тихий whoosh), закрытие чехла (магнит) и 3D-переходы (whoosh + магнит).
+Здесь — только один короткий «pop» на главной надписи (последняя перед лупом, обычно ответ/факт) и «flicker»
+на линии света. Частоту решает audio.mix.pick (не чаще 1 на 0.6 с; действие важнее надписи).
 """
 from __future__ import annotations
 
 # громкость относительно музыки, дБ (музыка под звуком приглушается, audio.music.render)
-GAIN = {"whoosh": -7, "magnet": -4, "click": -5, "shutter": -8, "pop": -8, "tick": -11, "hit": -6,
+GAIN = {"whoosh": -9, "magnet": -5, "click": -7, "shutter": -9, "pop": -10, "tick": -13, "hit": -6,
         "flicker": -10, "rise": -9}
 
 
 def enrich(props: dict, cues: list[dict], fps: int, hard_stop: tuple[float, float] | None = None) -> list[dict]:
     out = list(cues)
-    for sc in props.get("screens", []):
-        if not sc.get("text") or sc.get("role") == "loop":
-            continue
-        m = sc.get("motion") or {}
-        e = m.get("enter") or {}
-        if sc["from"] > 0 and e.get("preset") != "settle":
-            land = sc["from"] + (e.get("land") if e else round(0.2 * fps)) + (sc.get("enterAfter") or 0)
-            out.append({"t": round(land / fps, 2), "kind": "pop", "gain_db": GAIN["pop"]})
-        a = m.get("accent") or {}
-        if a.get("land") is not None:
-            out.append({"t": round((sc["from"] + a["land"]) / fps, 2), "kind": "tick", "gain_db": GAIN["tick"]})
+    texts = [sc for sc in props.get("screens", []) if sc.get("text") and sc.get("role") != "loop" and sc["from"] > 0
+             and ((sc.get("motion") or {}).get("enter") or {}).get("preset") != "settle"]
+    if texts:                                             # одна надпись со звуком — главная (последняя)
+        sc = texts[-1]
+        e = (sc.get("motion") or {}).get("enter") or {}
+        land = sc["from"] + (e.get("land") if e else round(0.2 * fps)) + (sc.get("enterAfter") or 0)
+        out.append({"t": round(land / fps, 2), "kind": "pop", "gain_db": GAIN["pop"]})
     for l in props.get("threeD", []):
         if l.get("type") == "light_line":
             out.append({"t": round((l["from"] + 0.35 * l["durationInFrames"]) / fps, 2), "kind": "flicker",

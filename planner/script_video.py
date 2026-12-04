@@ -178,12 +178,18 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         clips.append(clip)
         chosen3.append((s, b["role"], round(d / unit)))
         kind = SFX.get(b.get("sfx"), None) if "sfx" in b else BEATS[b["role"]]["sfx"]
+        # владелец 04.12 (2): магнит — на закрытии; открытие/показ внутри — без звука (было «перебор SFX»)
+        vs = s["shot"]["vision"]
+        closing = b["role"] == "close_click" or vs.get("action") == "close" or (
+            vs.get("start_state") in ("open", "closing") and vs.get("end_state") == "closed")
+        if kind == "magnet" and not closing:
+            kind = None
         if kind:
             at = t + (d * 0.55 if kind == "magnet" else 0.0)
-            sfx.append({"t": round(at, 2), "kind": kind, "gain_db": -6 if kind == "magnet" else -9,
+            sfx.append({"t": round(at, 2), "kind": kind, "gain_db": -5 if kind == "magnet" else -9,
                         "prefer": ("soft", "swish", "air", "slide") if kind == "whoosh" else None})
         if i > 0 and mode == "music" and not kind:
-            sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -11,
+            sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -13,
                         "prefer": ("soft", "swish", "air", "slide")})
         txt = b.get("on_screen")
         if txt:
@@ -226,7 +232,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             hard_stop = (round(t, 3), round(t + 0.3, 3))
             sfx = [c for c in sfx if not hard_stop[0] - 0.1 <= c["t"] <= hard_stop[1]]
         elif mode == "music":
-            sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -11,
+            sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -13,
                         "prefer": ("soft", "swish", "air", "slide")})
         h = screens[0] if screens and screens[0]["from"] == 0 else None
         if h:
@@ -251,15 +257,17 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         if tl:
             three.append(tl)
             trans_used = kind3
-            # звук перехода слоями, как у пролёта (владелец 01.12): мягкий «вжух» на старте, сильный — перед
-            # склейкой, щелчок на приземлении; прочие звуки внутри перехода убираем, чтобы не было каши
+            # звук перехода (владелец 04.12 (2)): «вжух» на перелёте (тихий разгон + основной перед склейкой) и
+            # магнитный щелчок, когда чехол встаёт в позу B; прочие звуки внутри перехода убираем
             f0, f1 = tl["from"] / fps, (tl["from"] + tl["durationInFrames"]) / fps
             cut_t = clips[tl["clipB"]]["from"] / fps
-            sfx[:] = [x for x in sfx if not (f0 - 0.2 <= x["t"] <= f1 + 0.1)]
-            sfx += [{"t": round(f0 + 0.03, 2), "kind": "whoosh", "gain_db": -9, "force": True, "prefer": ("soft", "air")},
-                    {"t": round(max(f0, cut_t - 0.15), 2), "kind": "whoosh", "gain_db": -4, "force": True,
+            sfx[:] = [x for x in sfx if not (f0 - 0.3 <= x["t"] <= f1 + 0.3)]
+            sfx += [{"t": round(f0 + 0.03, 2), "kind": "whoosh", "gain_db": -12, "force": True, "prefer": ("soft", "air")},
+                    {"t": round(max(f0, cut_t - 0.15), 2), "kind": "whoosh", "gain_db": -5, "force": True,
                      "prefer": ("swoosh", "swhoosh", "swish", "sweep")},
-                    {"t": round(f1 - 0.03, 2), "kind": "click", "gain_db": -7, "force": True, "prefer": ("tap", "click")}]
+                    {"t": round(f1 - 0.03, 2), "kind": "magnet", "gain_db": -6, "force": True}]
+            if kind3 == "t_push_through":                 # влёт в кожу — приземления нет, магнит не к месту
+                sfx[:] = [x for x in sfx if not (x.get("force") and x["kind"] == "magnet")]
         else:
             notes.append(f"3D-переход {kind3} не встал: нет склейки, где чехол закрыт в конце A и начале B")
     mstyle = vp.get("motion_style") or ("apple" if script.get("type") == "premium_product" else "native")
@@ -347,7 +355,9 @@ def checks(plan: Plan, unit: float) -> dict:
     reading = all(sc["durationInFrames"] / fps + 1e-6 >= reading_s(sc["text"]) or sc.get("role") == "loop"
                   for sc in plan.props["screens"])
     return {"world": main, "world_share": round(share, 2),
-            "world_consistency": share >= 0.75 - 1e-3 and sum(1 for a, b in zip(worlds, worlds[1:]) if a != b) <= 1,
+            # «влёт в фактуру» (t_push_through) — разрешённая смена мира: студия → улица через кожу чехла
+            "world_consistency": (share >= 0.75 - 1e-3 or plan.three.get("transition") == "t_push_through")
+                                 and sum(1 for a, b in zip(worlds, worlds[1:]) if a != b) <= 1,
             "hands_consistency": sum(1 for a, b in zip(hands, hands[1:]) if a != b) <= 1,
             "color_consistency": len(set(colors)) <= 1,
             "reading_time_ok": reading, "cuts_on_beats": on_grid, "whole_bars": True,
