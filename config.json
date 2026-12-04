@@ -200,5 +200,10 @@
   "motion": {
     "apple_enabled": false,
     "_note": "Apple-style motion (docs/apple-motion.md): включить только после «ок» владельца по тестовым роликам"
+  },
+  "daily": {
+    "format": "studio3d",
+    "motion": true,
+    "_note": "владелец 04.12: «студийные видео с 3D-переходами очень хорошие — закрепи такой формат» (planner/daily_format.py); format = null — старые шаблоны"
   }
 }

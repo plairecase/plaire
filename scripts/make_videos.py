@@ -1136,6 +1136,17 @@ def main(argv=None) -> int:
         scripts = json.loads(Path(sp_).read_text(encoding="utf-8"))["scripts"]
         if ids_:
             scripts = [x for x in scripts if x["id"] in ids_.split(",")]
+    daily_cfg = cfg.get("daily") or {}
+    if not scripts and args.mode == "daily" and daily_cfg.get("format") == "studio3d" and args.only == "all" \
+            and not args.force3d:
+        # закреплённый формат (владелец 04.12): студия, 3D-поворот/переворот между закрытыми планами, открытый чехол
+        from planner import daily_format
+        scripts = daily_format.scripts_for(now.date())
+        print("  формат дня: studio3d — " + "; ".join(f"{x['color']}: {x['beats'][0]['on_screen']} "
+                                                       f"({x['visual_pack']['transition_3d']})" for x in scripts),
+              flush=True)
+        if daily_cfg.get("motion"):
+            motion_on = True                              # движение текста как в образцах (Done/2026-12-04/4, 8, 11, 12)
     if scripts:
         want = [("premium", sc_.get("purpose", "organic")) for sc_ in scripts]
         max_att = 3                                       # ещё попытки — только если 3D-переход не попал в план B

@@ -239,3 +239,29 @@ def test_fast_tempo_short_screens_keep_accent():
                                           ("Ultra-slim. / Eco-leather.", "answer"), ("Black. Slim. / Yours.", "loop")])]
         motion.assign(sc, "apple", unit, 30, random.Random(seed))
         assert all(s["motion"]["accent"] for s in sc[1:3]), [s["motion"] for s in sc]
+
+
+def test_daily_studio3d_format_two_distinct_valid_scripts():
+    """Закреплённый формат (владелец 04.12): 2 сценария в день, продукт назван в хуке, 3D-переход поворот/ребро,
+    пакеты отличаются ≥ 3 полями, подписи проходят проверку, по дням тексты меняются."""
+    import datetime as dt
+    from agents.beats import LOOP_ALIASES
+    from planner import daily_format
+    from qc import text_check
+    seen = set()
+    for k in range(7):
+        sc = daily_format.scripts_for(dt.date(2026, 12, 5) + dt.timedelta(k))
+        assert [s["color"] for s in sc] == ["cognac", "black"]
+        a, b = (s["visual_pack"] for s in sc)
+        assert sum(a.get(x) != b.get(x) for x in set(a) | set(b)) >= 3
+        assert {a["transition_3d"], b["transition_3d"]} == {"t_spin_match", "t_flip_profile"}
+        for s in sc:
+            s2 = {**s, "beats": [({**x, "role": "loop", **LOOP_ALIASES[x["role"]]} if x["role"] in LOOP_ALIASES else x)
+                                 for x in s["beats"]]}
+            assert script_video.validate(s2, 0.55) == []
+            screens = [x["on_screen"] for x in s["beats"] if x.get("on_screen")]
+            for pl in ("tiktok", "instagram"):
+                assert [e for e in text_check.check_caption(s["captions"][pl], pl, screens)
+                        if not e.startswith("эмодзи")] == []
+            seen.add(s["beats"][0]["on_screen"])
+    assert len(seen) >= 6                                   # хуки по кругу, не один и тот же
