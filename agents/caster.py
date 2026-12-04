@@ -120,7 +120,13 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                 pre = loop_s                                    # луп = живой разбег того же дубля перед кадром 0
                 lo += pre
             mid = (lo + hi) / 2
-            src = fresh_start(ctx, s, lo, hi, d, prefer=mid) if hi > lo else lo
+            align = (b.get("shot_need") or {}).get("align")
+            if align == "start":                                # чехол ещё закрыт в начале дубля (3D садится сюда)
+                src = lo
+            elif align == "end":                                # чехол уже закрыт в конце дубля (3D взлетает отсюда)
+                src = max(lo, hi)
+            else:
+                src = fresh_start(ctx, s, lo, hi, d, prefer=mid) if hi > lo else lo
             chosen.append({"beat": b, "shot": s, "src_start": round(src, 3), "dur": round(d, 3), "preroll": pre,
                            "need": need_of(b), "fresh_overlap": round(overlap(ctx, s, src, src + d), 2)})
         return {"ok": True, "why": None, "color": C, "world": world or v(chosen[0]["shot"]).get("world"),

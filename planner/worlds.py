@@ -898,8 +898,8 @@ def _transition(kind, ctx, chosen, clips, clip_roles, after3d, seg3d_layers, scr
         changed = v(a_shot).get("world") != v(b_shot).get("world")
         if kind == "t_push_through" and not changed:
             continue                                       # «влёт в фактуру» — только на смене мира
-        if kind != "t_push_through" and changed:
-            continue                                       # остальные — внутри одного мира
+        # поворот / переворот через ребро — и между мирами (студия ↔ улица): владелец 04.12 — «уличные кадры с 3D-
+        # переходом на чехол»; чехол закрыт с обеих сторон, попадание в позу B проверяет 3d_landing
         cut = clips[k]["from"]
         if kind == "t_push_through":
             start = cut - int(round(0.6 * Df))             # кожа закрывает кадр ровно на склейке
