@@ -132,6 +132,39 @@ def mean_lab_3d(path: Path) -> np.ndarray:
     return _lab(im)[m].mean(0) if m.any() else np.array([50.0, 0, 0])
 
 
+def _lin(bgr):
+    """Средний цвет в линейном RGB (как material.color в three.js)."""
+    c = np.asarray(bgr, dtype=float) / 255.0
+    lin = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    return lin.reshape(-1, 3).mean(0)[::-1]                    # BGR → RGB
+
+
+def rgb_real(path: Path, bbox: list) -> np.ndarray:
+    import cv2
+    im = cv2.imread(str(path))
+    h, w = im.shape[:2]
+    x, y, bw, bh = bbox if bbox and bbox[2] > 0 else (0.3, 0.3, 0.4, 0.4)
+    cx, cy = x + bw / 2, y + bh / 2
+    return _lin(im[int((cy - bh * 0.25) * h): int((cy + bh * 0.25) * h), int((cx - bw * 0.25) * w): int((cx + bw * 0.25) * w)])
+
+
+def rgb_3d(views: dict) -> np.ndarray:
+    import cv2
+    out = []
+    for v in ("top", "three_quarter"):
+        im = cv2.imread(str(views[v]))
+        d = np.abs(im.astype(int) - im[10, 10].astype(int)).sum(2)
+        m = cv2.erode((d > 90).astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool)
+        out.append(_lin(im[m]) if m.any() else np.ones(3) * 0.2)
+    return (out[0] + out[1]) / 2
+
+
+def hue_diff(l1, l2) -> float:
+    """Разница оттенка (угол в плоскости a/b, градусы) — «краснее / желтее», отдельно от светлоты."""
+    h1, h2 = math.degrees(math.atan2(l1[2], l1[1])), math.degrees(math.atan2(l2[2], l2[1]))
+    return abs((h1 - h2 + 180) % 360 - 180)
+
+
 def delta_e2000(l1, l2) -> float:
     L1, a1, b1 = l1
     L2, a2, b2 = l2
@@ -288,20 +321,28 @@ def main(argv=None) -> int:
                 L.append(f"- попытка {attempt}: ❌ рендер пустой (модель не отрисовалась) — это ошибка рендера, не модели")
                 result = None
                 break
-            de = None
+            de, dh = None, None
             if real:
                 de = round(delta_e2000(mean_lab_real(real, bbox), lab3d(views)), 1)
+                dh = round(hue_diff(mean_lab_real(real, bbox), lab3d(views)), 1)
             row = sheet_row(real, views, f"{col} attempt {attempt} dE={de}", WORK / f"row_{col}_{attempt}.jpg")
             try:
                 result = ask_claude(client, usage, row, cfg["claude"]) if client else {"match": None, "issues": []}
             except Exception as e:                       # noqa: BLE001 — нет денег на балансе API, сеть…
                 L.append(f"- Claude недоступен ({type(e).__name__}) — сравнение цвета только по ΔE, без зрения")
                 client, result = None, {"match": None, "issues": []}
-            L.append(f"- попытка {attempt}: материал {tune}; ΔE2000 = {de}; Claude: совпадает = {result.get('match')}"
+            L.append(f"- попытка {attempt}: материал {tune}; ΔE2000 = {de}; оттенок ±{dh}°; Claude: совпадает = {result.get('match')}"
                      + (f"; {'; '.join(result.get('issues', [])[:3])}" if result.get("issues") else ""))
-            ok = (result.get("match") is not False) and (de is None or de <= 6)
+            ok = (result.get("match") is not False) and (de is None or de <= 6) and (dh is None or dh <= 6)
             if ok:
                 break
+            if real and dh is not None and dh > 6:
+                # оттенок (краснее/желтее реального): множитель цвета по каналам, красный — опорный
+                # (светлоту правит tint ниже); только 3D, исходники не трогаем
+                k = rgb_real(real, bbox) / np.maximum(rgb_3d(views), 1e-4)
+                k = k / max(k[0], 1e-4)
+                prev = tune.get("rgb") or [1.0, 1.0, 1.0]
+                tune["rgb"] = [round(float(min(1.6, max(0.05, prev[i] * k[i]))), 3) for i in range(3)]
             # подстройка только 3D (исходники не трогаем): блеск, фактура, светлота эко-кожи
             if result.get("too_shiny"):
                 tune["roughness"] = 0.72
