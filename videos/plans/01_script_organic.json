@@ -3,31 +3,26 @@
   "template": "script",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 223,
+  "durationInFrames": 234,
   "clips": [
    {
     "src": "clips/c10.mp4",
     "from": 0,
-    "durationInFrames": 56,
+    "durationInFrames": 58,
     "pushIn": [
      1.0,
      1.04
     ],
     "role": "a_introducing_open",
-    "offsetY": 326,
-    "roomFor": "text",
-    "fill": true,
-    "camera": {},
-    "fillColor": "#ebe1d8",
-    "fillGradient": "linear-gradient(to right, #e9dfd6 5.6%, #ebe2d9 16.7%, #ece3da 27.8%, #ece3da 38.9%, #ece2d9 50.0%, #ebe1d8 61.1%, #e9ddd6 72.2%, #e5dbd2 83.3%, #e1d7ce 94.4%)"
+    "camera": {}
    },
    {
     "src": "clips/c11.mp4",
-    "from": 56,
-    "durationInFrames": 83,
+    "from": 58,
+    "durationInFrames": 88,
     "pushIn": [
      1.0,
-     1.06
+     1.057
     ],
     "role": "a_context",
     "transitionIn": {
@@ -38,11 +33,11 @@
    },
    {
     "src": "clips/c12.mp4",
-    "from": 139,
-    "durationInFrames": 56,
+    "from": 146,
+    "durationInFrames": 59,
     "pushIn": [
      1.0,
-     1.054
+     1.053
     ],
     "role": "a_fact_single",
     "transitionIn": {
@@ -51,15 +46,15 @@
     },
     "camera": {
      "drift": [
-      0.886,
-      1.21
+      -0.915,
+      0.792
      ]
     }
    },
    {
     "src": "clips/c13.mp4",
-    "from": 195,
-    "durationInFrames": 28,
+    "from": 205,
+    "durationInFrames": 29,
     "pushIn": [
      1.0,
      1.0
@@ -71,26 +66,21 @@
      "type": "cut",
      "frames": 0
     },
-    "role": "loop",
-    "offsetY": 326,
-    "fill": true,
-    "roomFor": "text",
-    "fillColor": "#ebe1d8",
-    "fillGradient": "linear-gradient(to right, #e9dfd6 5.6%, #ebe2d9 16.7%, #ece3da 27.8%, #ece3da 38.9%, #ece2d9 50.0%, #ebe1d8 61.1%, #e9ddd6 72.2%, #e5dbd2 83.3%, #e1d7ce 94.4%)"
+    "role": "loop"
    }
   ],
   "screens": [
    {
     "from": 0,
-    "durationInFrames": 56,
+    "durationInFrames": 58,
     "text": "Stop carrying condoms loose.",
     "eyebrow": null,
     "animateIn": false,
     "role": "a_introducing_open",
-    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
     "layout": "L1",
     "anim": "none",
-    "beatFrames": 14,
+    "beatFrames": 15,
     "top": 300,
     "color": "ink",
     "plate": false,
@@ -103,31 +93,31 @@
       "frames": 24
      },
      "accent": {
-      "preset": "weight_pulse",
+      "preset": "underline_draw",
       "word": 1,
-      "start": 6,
-      "land": 30
+      "start": 7,
+      "land": 19
      },
      "exit": {
-      "preset": "split_reveal",
-      "start": 42,
-      "end": 56
+      "preset": "blur_out_up",
+      "start": 49,
+      "end": 58
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.55
+      "pct_per_s": 0.42
      },
-     "stagger": 2.67
+     "stagger": 2.35
     },
     "scrim": false,
     "measured": {
-     "lum": 0.9,
-     "detail": 2.9
+     "lum": 0.86,
+     "detail": 7.1
     }
    },
    {
-    "from": 56,
-    "durationInFrames": 83,
+    "from": 58,
+    "durationInFrames": 88,
     "text": "Hidden magnetic closure.",
     "eyebrow": null,
     "animateIn": true,
@@ -135,44 +125,44 @@
     "shot": "1BMS5EAGd4BAw3FOQpg4uRgIpYOxE5UVP#0.00-4.84",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 14,
+    "beatFrames": 15,
     "top": 300,
     "color": "white",
     "plate": false,
     "motion": {
      "style": "apple",
      "enter": {
-      "preset": "mask_up",
-      "start": 12,
-      "land": 28,
-      "frames": 16
+      "preset": "tracking_settle",
+      "start": 8,
+      "land": 29,
+      "frames": 21
      },
      "accent": {
-      "preset": "color_sweep",
+      "preset": "scale_punch",
       "word": 1,
-      "start": 33,
-      "land": 48
+      "start": 43,
+      "land": 58
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 74,
-      "end": 83
+      "start": 79,
+      "end": 88
      },
      "drift": {
       "dir": 1,
-      "pct_per_s": 0.36
+      "pct_per_s": 0.57
      },
-     "stagger": 2.42
+     "stagger": 2.14
     },
     "scrim": true,
     "measured": {
-     "lum": 0.24,
-     "detail": 44.9
+     "lum": 0.21,
+     "detail": 36.4
     }
    },
    {
-    "from": 139,
-    "durationInFrames": 56,
+    "from": 146,
+    "durationInFrames": 59,
     "text": "Holds 2. Ultra-slim.",
     "eyebrow": null,
     "animateIn": true,
@@ -180,17 +170,21 @@
     "shot": "14CAB1HFMDXZv_kkfnYZfPjf5VyHMD09H#0.00-4.03",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 14,
+    "beatFrames": 15,
     "top": 300,
     "color": "white",
     "plate": false,
     "motion": {
      "style": "apple",
      "enter": {
-      "preset": "line_wipe",
+      "preset": "word_cascade",
       "start": 0,
-      "land": 14,
-      "frames": 14
+      "land": 15,
+      "frames": 15,
+      "spring": {
+       "duration": 0.495,
+       "bounce": 0.15
+      }
      },
      "accent": {
       "preset": "width_morph",
@@ -199,33 +193,33 @@
       "land": 46
      },
      "exit": {
-      "preset": "blur_out_up",
+      "preset": "depth_push",
       "start": 47,
-      "end": 56
+      "end": 59
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.4
+      "pct_per_s": 0.36
      },
-     "stagger": 2.1
+     "stagger": 1.95
     },
     "scrim": true,
     "measured": {
-     "lum": 0.55,
-     "detail": 40.9
+     "lum": 0.59,
+     "detail": 23.0
     }
    },
    {
-    "from": 195,
-    "durationInFrames": 28,
+    "from": 205,
+    "durationInFrames": 29,
     "text": "Stop carrying condoms loose.",
     "eyebrow": null,
     "animateIn": true,
     "role": "loop",
-    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 14,
+    "beatFrames": 15,
     "top": 300,
     "holdEnd": true,
     "color": "ink",
@@ -235,8 +229,8 @@
      "enter": {
       "preset": "blur_rise",
       "start": 0,
-      "land": 14,
-      "frames": 14
+      "land": 15,
+      "frames": 15
      },
      "accent": null,
      "exit": null,
@@ -244,12 +238,12 @@
       "dir": 1,
       "pct_per_s": 0.0
      },
-     "stagger": 2.56
+     "stagger": 2.19
     },
     "scrim": false,
     "measured": {
      "lum": 0.89,
-     "detail": 2.6
+     "detail": 4.2
     }
    }
   ],
@@ -261,15 +255,15 @@
  },
  "shots": [
   {
-   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
-   "file": "IMG_1444.MOV",
+   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+   "file": "IMG_1438.MOV",
    "role": "a_introducing_open",
    "world": "studio_paper",
    "hands": "none",
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 1.856,
+   "dur": 1.948,
    "three": null
   },
   {
@@ -281,7 +275,7 @@
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 2.784,
+   "dur": 2.922,
    "three": null
   },
   {
@@ -293,19 +287,19 @@
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 1.856,
+   "dur": 1.948,
    "three": null
   },
   {
-   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
-   "file": "IMG_1444.MOV",
+   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+   "file": "IMG_1438.MOV",
    "role": "loop",
    "world": "studio_paper",
    "hands": "none",
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 0.928,
+   "dur": 0.974,
    "three": null
   }
  ],
@@ -318,12 +312,12 @@
   "reading_time_ok": true,
   "cuts_on_beats": true,
   "whole_bars": true,
-  "first_cut_s": 1.87,
-  "max_shot_s": 2.78,
+  "first_cut_s": 1.93,
+  "max_shot_s": 2.92,
   "price_on_screen": false,
   "3d_share": 0.0,
   "3d_share_ok": true,
-  "loop_ssim": 0.995
+  "loop_ssim": 0.992
  },
  "visual": null,
  "script": {
@@ -431,11 +425,11 @@
    "n": 1,
    "role": "a_introducing_open",
    "need": "hero_closed",
-   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
-   "file": "IMG_1444.MOV",
-   "in": 2.682,
-   "out": 4.538,
-   "fresh_overlap": 16.4
+   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+   "file": "IMG_1438.MOV",
+   "in": 2.574,
+   "out": 4.522,
+   "fresh_overlap": 14.15
   },
   {
    "n": 2,
@@ -444,8 +438,8 @@
    "shot": "1BMS5EAGd4BAw3FOQpg4uRgIpYOxE5UVP#0.00-4.84",
    "file": "IMG_8801.MOV",
    "in": 0.15,
-   "out": 2.934,
-   "fresh_overlap": 5.14
+   "out": 3.072,
+   "fresh_overlap": 8.34
   },
   {
    "n": 3,
@@ -453,14 +447,13 @@
    "need": "street",
    "shot": "14CAB1HFMDXZv_kkfnYZfPjf5VyHMD09H#0.00-4.03",
    "file": "4811470066641041424 2.MP4",
-   "in": 2.027,
-   "out": 3.883,
-   "fresh_overlap": 1.89
+   "in": 0.15,
+   "out": 2.098,
+   "fresh_overlap": 3.16
   }
  ],
  "notes": [
-  "3D-переход не попал в кадр B — заменён склейкой",
-  "движение на склейке 2: угол 79.3° ≥ 45° (кадры едут в разные стороны)"
+  "3D-переход не попал в кадр B — заменён склейкой"
  ],
  "errors": [
   "план: world_consistency",
