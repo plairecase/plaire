@@ -405,6 +405,14 @@ def run(publish_all: bool) -> int:
         except Exception as e:
             results["download"] = {"ok": False, "error": str(e)}
             video = None
+        import re as _re
+        moji = _re.compile("[\u00c3\u00c2][\u0080-\u00ff]|\u00f0[\u0080-\u00bf]|\u00e2\u20ac|\ufffd")
+        bad_caps = [k for k in ("caption_instagram", "caption_tiktok") if moji.search(job.get(k) or "")]
+        if bad_caps:
+            results["caption"] = {"ok": False, "error": "в описании испорченные символы — исправьте текст во вкладке и опубликуйте снова"}
+            log(f"  описание испорчено ({', '.join(bad_caps)}) — не публикую")
+            video.unlink(missing_ok=True) if video else None
+            video = None
         cover_url = None
         if video and job.get("cover_id") and "instagram" in (job.get("platforms") or []):
             try:
