@@ -606,9 +606,11 @@ def main(argv=None) -> int:
                             # фоны — резкие кадры A и B: размытие, наезд камеры и вспышку на смене рисует
                             # Case3D по ходу перехода (владелец 04.12: «переходы профессиональнее, под TikTok»)
                             media.blurred_still(REMOTION / "public" / src_a["src"], REMOTION / "public" / f"clips/tA_{n}.jpg", ia,
-                                                push_scale(src_a, ia), src_a.get("offsetY", 0), sharp=True)
+                                                push_scale(src_a, ia), src_a.get("offsetY", 0), sharp=True,
+                                                erase=l["color"])
                             media.blurred_still(REMOTION / "public" / cb["src"], REMOTION / "public" / f"clips/tB_{n}.jpg", fb,
-                                                push_scale(cb, fb), cb.get("offsetY", 0), sharp=True)
+                                                push_scale(cb, fb), cb.get("offsetY", 0), sharp=True,
+                                                erase=l["color"])
                             l["bgImage"], l["bgImage2"] = f"clips/tA_{n}.jpg", f"clips/tB_{n}.jpg"
                             l["bgSharp"] = True
                         sl = media.scene_light(REMOTION / "public" / (ca if A else cb)["src"])

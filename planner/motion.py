@@ -141,21 +141,24 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
                 enter = "word_cascade"
         ef = dur_frames(enter, fps)
         espring = None
+        off = sc["from"]
+        # доли — по таймлайну ролика: надпись после 3D-перехода начинается не на доле (с посадкой 3D)
+        nb = lambda x: _next_beat(off + x, beat) - off                       # noqa: E731
         if i == 0:
             land = ef                                       # хук уже на месте: лёгкая посадка scale 1.02 → 1.00
         else:
-            land = _next_beat(ef, beat)                     # встаёт ровно на долю
+            land = nb(ef)                                   # встаёт ровно на долю
             # место после посадки: пауза акцента (до 0.3 с) + короткий акцент + самый длинный выход
             need_after = round(tm["accent_delay_ms"][1] / 1000 * fps) + dur_frames("underline_draw", fps) \
                 + (dur_frames("split_reveal", fps) if not loop else 0) + 1
             wait = sc.pop("enterAfter", 0)
             if wait:
                 # 3D hero reveal: надпись садится, когда камера уже отъехала от макро (иначе чехол под текстом)
-                cap = math.floor(max(0, n - need_after) / beat) * beat
-                land = max(land, min(_next_beat(wait + ef, beat), int(cap + 0.5)))
+                cap = int(math.floor((off + max(0, n - need_after)) / beat) * beat + 0.5) - off
+                land = max(land, min(nb(wait + ef), cap))
             if land + need_after > n:
                 # короткая надпись (быстрый темп): вход сжимается до первой доли ≥ 0.4 с — место для акцента и выхода
-                lb = _next_beat(round(0.4 * fps) - 1, beat)     # −1 кадр: доля 11.8 кадра не должна стать двумя
+                lb = nb(round(0.4 * fps) - 1)                   # −1 кадр: доля 11.8 кадра не должна стать двумя
                 if lb < land:
                     land, ef = lb, lb
                     if PRESETS[enter].get("spring"):
@@ -207,7 +210,7 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
                 af = dur_frames(cand, fps)
                 st, ld = st0, st0 + af
                 if cand == "scale_punch":
-                    snap = _next_beat(ld, beat)
+                    snap = nb(ld)
                     if snap <= limit:
                         st, ld = snap - af, snap
                 if ld <= limit:

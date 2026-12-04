@@ -230,11 +230,13 @@ def scene_light(clip: Path) -> dict:
 
 
 def blurred_still(clip: Path, out: Path, idx: int | None = None, scale: float = 1.0, dy: float = 0.0,
-                  sharp: bool = False) -> dict:
+                  sharp: bool = False, erase: str | None = None) -> dict:
     """Кадр реального плана (по умолчанию последний), размытый ~40 px, — фон 3D в том же мире (раздел 2, п. 6).
     scale / dy — наезд и сдвиг плана в ролике в этот момент: размытый чехол на фоне лежит ровно под реальным
     (иначе на посадке 3D видна «вторая» размытая копия чехла в другом месте).
-    sharp — записать резкий кадр 1080×1920 (размытие, наезд и свет рисует Remotion по ходу перехода)."""
+    sharp — записать резкий кадр 1080×1920 (размытие, наезд и свет рисует Remotion по ходу перехода).
+    erase — цвет чехла: стереть настоящий чехол с фона (заливка окружающим фоном), чтобы 3D-чехол «взлетал»
+    с места, а не отклеивался от своего резкого двойника, и садился на пустое место (владелец 04.12)."""
     import cv2
     import numpy as np
     cap = cv2.VideoCapture(str(clip))
@@ -250,6 +252,9 @@ def blurred_still(clip: Path, out: Path, idx: int | None = None, scale: float = 
         fr = cv2.warpAffine(fr, M, (1080, 1920), borderMode=cv2.BORDER_REPLICATE)
     if sharp and fr.shape[:2] != (1920, 1080):
         fr = cv2.resize(fr, (1080, 1920), interpolation=cv2.INTER_AREA)
+    if erase:
+        fr = cv2.resize(fr, (1080, 1920), interpolation=cv2.INTER_AREA) if fr.shape[:2] != (1920, 1080) else fr
+        fr = erase_case(fr, erase)
     sharp_fr = fr
     h, w = fr.shape[:2]
     small = cv2.resize(fr, (w // 4, h // 4), interpolation=cv2.INTER_AREA)
@@ -261,3 +266,42 @@ def blurred_still(clip: Path, out: Path, idx: int | None = None, scale: float = 
     cv2.imwrite(str(out), sharp_fr if sharp else big, [cv2.IMWRITE_JPEG_QUALITY, 92])
     L = cv2.cvtColor(big, cv2.COLOR_BGR2LAB)[..., 0]
     return {"lum_top": round(float(L[int(h * 0.12):int(h * 0.3)].mean()) / 255, 3)}
+
+
+def erase_case(fr, color: str):
+    """Чехол (маска analyze.pose3d.case_mask) закрашивается фоном — только на ровном фоне (студийная бумага):
+    плавная заливка нормированной свёрткой (цвет и градиент света вокруг, без полос). На пёстром фоне (улица,
+    чехол в руках) не трогаем — пустые руки с пятном хуже, чем размытый чехол. Нет маски — кадр как есть."""
+    import cv2
+    import numpy as np
+    from analyze import pose3d
+    m, _ = pose3d.case_mask(fr, color)
+    if m is None or m.sum() < 500:
+        return fr
+    m = cv2.dilate(m.astype(np.uint8) * 255, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (101, 101)))
+    ring = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (121, 121))) & ~m
+    # пёстрый фон = мелкая фактура (верхние частоты светлоты) или разные цвета вокруг; свет и тень на бумаге —
+    # плавные и бесцветные (замер 04.12: студия 0.7–1.5 / ≤ 1.6, улица у фонтана 8.3 / 25)
+    lab = cv2.cvtColor(fr, cv2.COLOR_BGR2LAB).astype(np.float32)
+    hp = float(np.abs(lab[..., 0] - cv2.GaussianBlur(lab[..., 0], (0, 0), 12))[ring > 0].mean())
+    if hp > 3 or float(lab[ring > 0][:, 1:].std(axis=0).max()) > 5:
+        return fr                                          # фон пёстрый — не стираем
+    h, w = fr.shape[:2]
+    sm = cv2.resize(fr, (w // 8, h // 8), interpolation=cv2.INTER_AREA).astype(np.float32)
+    keep = (cv2.resize(m, (w // 8, h // 8), interpolation=cv2.INTER_NEAREST) == 0).astype(np.float32)
+    # заливка от краёв внутрь: всё шире свёртка, каждый раз дозаполняем, где набралось достаточно соседей
+    fill = sm * keep[..., None]
+    done = keep.copy()
+    for sg in (3, 6, 12, 24, 48):
+        num = cv2.GaussianBlur(sm * keep[..., None], (0, 0), sg)
+        den = cv2.GaussianBlur(keep, (0, 0), sg)
+        ok = (den > 0.02) & (done == 0)
+        fill[ok] = num[ok] / den[ok, None]
+        done[ok] = 1
+    if done.min() == 0:
+        return fr
+    fill = cv2.GaussianBlur(np.where(keep[..., None] > 0, sm, fill), (0, 0), 4)
+    fill = cv2.resize(fill, (w, h), interpolation=cv2.INTER_CUBIC)
+    fill += np.random.default_rng(0).normal(0, 1.2, fill.shape).astype(np.float32)   # зерно, без «пластика»
+    a = cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), 14)[..., None]
+    return np.clip(fill * a + fr.astype(np.float32) * (1 - a), 0, 255).astype(np.uint8)

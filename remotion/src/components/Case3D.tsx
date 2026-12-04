@@ -536,9 +536,9 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
   const pB = poseB ?? poseA;
   const camOrigin = cam && poseA && pB ? `${lerp(poseA.cx, pB.cx, u3).toFixed(1)}px ${lerp(poseA.cy, pB.cy, u3).toFixed(1)}px`
     : '50% 50%';
-  const blurA = cam ? 28 * Math.pow(Math.min(1, u3 / 0.5), 1.6) : 0;
-  const blurB = !cam ? 0 : frame <= T3 ? 10 + 18 * Math.pow(Math.min(1, Math.max(0, (1 - u3) / 0.5)), 1.6)
-    : 10 * Math.max(0, 1 - (frame - T3) / Math.max(1, fade));
+  // настоящий чехол на фонах стёрт (planner/media.erase_case) — фон может быть резким и на взлёте, и на посадке
+  const blurA = cam ? 26 * Math.pow(Math.min(1, u3 / 0.5), 1.4) : 0;
+  const blurB = !cam ? 0 : 26 * Math.pow(Math.min(1, Math.max(0, (1 - u3) / 0.5)), 2.2);
   const swapB = cam ? interpolate(u3, [0.44, 0.56], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}) : 0;
   const flash = cam ? 0.2 * Math.exp(-Math.pow((u3 - 0.5) / 0.09, 2)) : 0;
   const bgFilter = (b: number) => [b > 0.3 ? `blur(${b.toFixed(1)}px)` : '', flash > 0.005 ? `brightness(${(1 + flash).toFixed(3)})` : '']
