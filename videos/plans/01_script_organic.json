@@ -3,12 +3,12 @@
   "template": "script",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 228,
+  "durationInFrames": 223,
   "clips": [
    {
-    "src": "clips/c0.mp4",
+    "src": "clips/c10.mp4",
     "from": 0,
-    "durationInFrames": 57,
+    "durationInFrames": 56,
     "pushIn": [
      1.0,
      1.04
@@ -19,32 +19,15 @@
     "fill": true,
     "camera": {},
     "fillColor": "#ebe1d8",
-    "fillGradient": "linear-gradient(to right, #e9dfd6 5.6%, #ebe2d9 16.7%, #ece3da 27.8%, #ede3da 38.9%, #ece2d9 50.0%, #ebe1d8 61.1%, #e8dcd5 72.2%, #e5dbd2 83.3%, #e1d7ce 94.4%)"
+    "fillGradient": "linear-gradient(to right, #e9dfd6 5.6%, #ebe2d9 16.7%, #ece3da 27.8%, #ece3da 38.9%, #ece2d9 50.0%, #ebe1d8 61.1%, #e9ddd6 72.2%, #e5dbd2 83.3%, #e1d7ce 94.4%)"
    },
    {
-    "src": "clips/c1.mp4",
-    "from": 57,
-    "durationInFrames": 57,
-    "pushIn": [
-     1.176,
-     1.234
-    ],
-    "role": "a_fact_single",
-    "transitionIn": {
-     "type": "cut",
-     "frames": 0
-    },
-    "offsetY": 150,
-    "roomFor": "text",
-    "camera": {}
-   },
-   {
-    "src": "clips/c2.mp4",
-    "from": 114,
-    "durationInFrames": 86,
+    "src": "clips/c11.mp4",
+    "from": 56,
+    "durationInFrames": 83,
     "pushIn": [
      1.0,
-     1.056
+     1.06
     ],
     "role": "a_context",
     "transitionIn": {
@@ -54,8 +37,28 @@
     "camera": {}
    },
    {
-    "src": "clips/c3.mp4",
-    "from": 200,
+    "src": "clips/c12.mp4",
+    "from": 139,
+    "durationInFrames": 56,
+    "pushIn": [
+     1.0,
+     1.054
+    ],
+    "role": "a_fact_single",
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "camera": {
+     "drift": [
+      0.886,
+      1.21
+     ]
+    }
+   },
+   {
+    "src": "clips/c13.mp4",
+    "from": 195,
     "durationInFrames": 28,
     "pushIn": [
      1.0,
@@ -73,14 +76,14 @@
     "fill": true,
     "roomFor": "text",
     "fillColor": "#ebe1d8",
-    "fillGradient": "linear-gradient(to right, #e9dfd6 5.6%, #ebe2d9 16.7%, #ece3da 27.8%, #ede3da 38.9%, #ece2d9 50.0%, #ebe1d8 61.1%, #e8dcd5 72.2%, #e5dbd2 83.3%, #e1d7ce 94.4%)"
+    "fillGradient": "linear-gradient(to right, #e9dfd6 5.6%, #ebe2d9 16.7%, #ece3da 27.8%, #ece3da 38.9%, #ece2d9 50.0%, #ebe1d8 61.1%, #e9ddd6 72.2%, #e5dbd2 83.3%, #e1d7ce 94.4%)"
    }
   ],
   "screens": [
    {
     "from": 0,
-    "durationInFrames": 46,
-    "text": "Condoms, carried right.",
+    "durationInFrames": 56,
+    "text": "Stop carrying condoms loose.",
     "eyebrow": null,
     "animateIn": false,
     "role": "a_introducing_open",
@@ -100,80 +103,31 @@
       "frames": 24
      },
      "accent": {
-      "preset": "scale_punch",
+      "preset": "weight_pulse",
       "word": 1,
-      "start": 14,
-      "land": 29
+      "start": 6,
+      "land": 30
      },
      "exit": {
-      "preset": "blur_out_up",
-      "start": 37,
-      "end": 46
+      "preset": "split_reveal",
+      "start": 42,
+      "end": 56
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.34
+      "pct_per_s": 0.55
      },
-     "stagger": 2.28
+     "stagger": 2.67
     },
     "scrim": false,
     "measured": {
-     "lum": 0.89,
-     "detail": 3.0
+     "lum": 0.9,
+     "detail": 2.9
     }
    },
    {
-    "from": 69,
-    "durationInFrames": 45,
-    "text": "Ultra-slim eco-leather.",
-    "eyebrow": null,
-    "animateIn": true,
-    "role": "a_fact_single",
-    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
-    "layout": "L1",
-    "anim": "reveal",
-    "beatFrames": 14,
-    "top": 300,
-    "color": "ink",
-    "plate": false,
-    "motion": {
-     "style": "apple",
-     "enter": {
-      "preset": "word_cascade",
-      "start": 0,
-      "land": 14,
-      "frames": 14,
-      "spring": {
-       "duration": 0.462,
-       "bounce": 0.15
-      }
-     },
-     "accent": {
-      "preset": "color_sweep",
-      "word": 1,
-      "start": 19,
-      "land": 34
-     },
-     "exit": {
-      "preset": "blur_out_up",
-      "start": 36,
-      "end": 45
-     },
-     "drift": {
-      "dir": 1,
-      "pct_per_s": 0.41
-     },
-     "stagger": 2.25
-    },
-    "scrim": false,
-    "measured": {
-     "lum": 0.91,
-     "detail": 2.4
-    }
-   },
-   {
-    "from": 114,
-    "durationInFrames": 86,
+    "from": 56,
+    "durationInFrames": 83,
     "text": "Hidden magnetic closure.",
     "eyebrow": null,
     "animateIn": true,
@@ -188,38 +142,83 @@
     "motion": {
      "style": "apple",
      "enter": {
-      "preset": "letter_rise",
-      "start": 11,
-      "land": 29,
-      "frames": 18
+      "preset": "mask_up",
+      "start": 12,
+      "land": 28,
+      "frames": 16
      },
      "accent": {
-      "preset": "weight_pulse",
+      "preset": "color_sweep",
       "word": 1,
-      "start": 34,
-      "land": 58
+      "start": 33,
+      "land": 48
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 77,
-      "end": 86
+      "start": 74,
+      "end": 83
      },
      "drift": {
-      "dir": -1,
-      "pct_per_s": 0.34
+      "dir": 1,
+      "pct_per_s": 0.36
      },
-     "stagger": 1.87
+     "stagger": 2.42
     },
-    "scrim": false,
+    "scrim": true,
     "measured": {
-     "lum": 0.2,
-     "detail": 23.6
+     "lum": 0.24,
+     "detail": 44.9
     }
    },
    {
-    "from": 200,
+    "from": 139,
+    "durationInFrames": 56,
+    "text": "Holds 2. Ultra-slim.",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "a_fact_single",
+    "shot": "14CAB1HFMDXZv_kkfnYZfPjf5VyHMD09H#0.00-4.03",
+    "layout": "L1",
+    "anim": "reveal",
+    "beatFrames": 14,
+    "top": 300,
+    "color": "white",
+    "plate": false,
+    "motion": {
+     "style": "apple",
+     "enter": {
+      "preset": "line_wipe",
+      "start": 0,
+      "land": 14,
+      "frames": 14
+     },
+     "accent": {
+      "preset": "width_morph",
+      "word": 2,
+      "start": 22,
+      "land": 46
+     },
+     "exit": {
+      "preset": "blur_out_up",
+      "start": 47,
+      "end": 56
+     },
+     "drift": {
+      "dir": -1,
+      "pct_per_s": 0.4
+     },
+     "stagger": 2.1
+    },
+    "scrim": true,
+    "measured": {
+     "lum": 0.55,
+     "detail": 40.9
+    }
+   },
+   {
+    "from": 195,
     "durationInFrames": 28,
-    "text": "Condoms, carried right.",
+    "text": "Stop carrying condoms loose.",
     "eyebrow": null,
     "animateIn": true,
     "role": "loop",
@@ -245,7 +244,7 @@
       "dir": 1,
       "pct_per_s": 0.0
      },
-     "stagger": 2.59
+     "stagger": 2.56
     },
     "scrim": false,
     "measured": {
@@ -256,80 +255,7 @@
   ],
   "textColor": "white",
   "endFrame": null,
-  "threeD": [
-   {
-    "type": "spin",
-    "scene": "t_spin_match",
-    "model": "models/cognac.glb",
-    "tune": {
-     "roughness": 0.45,
-     "tint": 0.85,
-     "normalScale": 0.5,
-     "hue": 14.7,
-     "sat": 1.08
-    },
-    "from": 43,
-    "durationInFrames": 29,
-    "fade": 3,
-    "clipA": 0,
-    "clipB": 1,
-    "poses": "AB",
-    "color": "cognac",
-    "ink": "#121212",
-    "restoreScreens": [
-     [
-      0,
-      0,
-      57
-     ],
-     [
-      1,
-      57,
-      57
-     ],
-     [
-      2,
-      114,
-      86
-     ],
-     [
-      3,
-      200,
-      28
-     ]
-    ],
-    "restoreClip": {
-     "type": "cut",
-     "frames": 0
-    },
-    "poseA": {
-     "cx": 394.9,
-     "cy": 1498.3,
-     "h": 565.6,
-     "w": 568.8,
-     "roll": -22.8,
-     "yaw": 0.0,
-     "pitch": 0.0
-    },
-    "poseB": {
-     "cx": 409.8,
-     "cy": 994.5,
-     "h": 706.6,
-     "w": 731.2,
-     "roll": -9.2,
-     "yaw": 0.0,
-     "pitch": 0.0
-    },
-    "bgImage": "clips/tA_4.jpg",
-    "bgImage2": "clips/tB_4.jpg",
-    "light": {
-     "x": -1.0,
-     "y": 1.0,
-     "warm": true
-    },
-    "grain": 0.03
-   }
-  ],
+  "threeD": [],
   "textAnim": "reveal",
   "textMode": "script"
  },
@@ -343,19 +269,7 @@
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 1.904,
-   "three": null
-  },
-  {
-   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
-   "file": "IMG_1438.MOV",
-   "role": "a_fact_single",
-   "world": "studio_paper",
-   "hands": "none",
-   "color": "cognac",
-   "inside": false,
-   "both": false,
-   "dur": 1.904,
+   "dur": 1.856,
    "three": null
   },
   {
@@ -367,7 +281,19 @@
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 2.856,
+   "dur": 2.784,
+   "three": null
+  },
+  {
+   "shot": "14CAB1HFMDXZv_kkfnYZfPjf5VyHMD09H#0.00-4.03",
+   "file": "4811470066641041424 2.MP4",
+   "role": "a_fact_single",
+   "world": "street_hands",
+   "hands": "none",
+   "color": "cognac",
+   "inside": false,
+   "both": false,
+   "dur": 1.856,
    "three": null
   },
   {
@@ -379,12 +305,12 @@
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 0.952,
+   "dur": 0.928,
    "three": null
   }
  ],
  "checks": {
-  "world": "studio_paper",
+  "world": "street_hands",
   "world_share": 0.62,
   "world_consistency": false,
   "hands_consistency": true,
@@ -392,19 +318,12 @@
   "reading_time_ok": true,
   "cuts_on_beats": true,
   "whole_bars": true,
-  "first_cut_s": 1.9,
-  "max_shot_s": 2.86,
+  "first_cut_s": 1.87,
+  "max_shot_s": 2.78,
   "price_on_screen": false,
-  "3d_share": 0.13,
+  "3d_share": 0.0,
   "3d_share_ok": true,
-  "3d_landing": [
-   {
-    "ok": true,
-    "iou": 0.953,
-    "angle_diff": 0.1
-   }
-  ],
-  "loop_ssim": 0.985
+  "loop_ssim": 0.995
  },
  "visual": null,
  "script": {
@@ -414,15 +333,15 @@
   "audio": {
    "mode": "music"
   },
-  "brief_id": "street2_0412",
-  "id": "2026-12-04_street2_cognac",
-  "structure": "a_introducing_open → a_fact_single → a_context → a_hard_stop_loop",
-  "angle": "Studio hero → 3D spin into a second studio shot → cut to hands opening it by a fountain.",
+  "brief_id": "street3_0412",
+  "id": "2026-12-04_street3_cognac",
+  "structure": "a_introducing_open → a_context → a_fact_single → a_hard_stop_loop",
+  "angle": "Studio hero → 3D spin lands on the real case held by a fountain → hands open it → open on a beach table.",
   "world": "studio_paper",
   "color": "cognac",
   "hook": {
    "text": [
-    "Condoms, carried right."
+    "Stop carrying condoms loose."
    ],
    "mechanic": "bold_claim"
   },
@@ -438,34 +357,35 @@
      "need": "hero_closed",
      "world": "studio_paper"
     },
-    "on_screen": "Condoms, carried right.",
+    "on_screen": "Stop carrying condoms loose.",
     "layout": "L1"
    },
    {
     "n": 2,
     "beats": [
      5,
-     8
-    ],
-    "role": "a_fact_single",
-    "shot_need": {
-     "need": "hero_closed",
-     "world": "studio_paper"
-    },
-    "on_screen": "Ultra-slim eco-leather."
-   },
-   {
-    "n": 3,
-    "beats": [
-     9,
-     14
+     10
     ],
     "role": "a_context",
     "shot_need": {
      "need": "open_action",
-     "world": "street_hands"
+     "world": "street_hands",
+     "align": "start"
     },
     "on_screen": "Hidden magnetic closure."
+   },
+   {
+    "n": 3,
+    "beats": [
+     11,
+     14
+    ],
+    "role": "a_fact_single",
+    "shot_need": {
+     "need": "street",
+     "world": "street_hands"
+    },
+    "on_screen": "Holds 2. Ultra-slim."
    },
    {
     "n": 4,
@@ -481,7 +401,7 @@
   "visual_pack": {
    "layout": "L1",
    "text_anim": "reveal",
-   "transition_3d": "t_spin_match",
+   "transition_3d": null,
    "pace": "slow",
    "audio_mode": "music",
    "cover_template": "statement",
@@ -489,8 +409,8 @@
   },
   "cover": {
    "template": "statement",
-   "headline": "Condoms, carried right.",
-   "accent": "right",
+   "headline": "Stop carrying condoms loose.",
+   "accent": "loose",
    "eyebrow": "CONDOM CASE · COGNAC BROWN",
    "frame_from_beat": 1
   },
@@ -501,9 +421,9 @@
   ],
   "captions": {
    "structure": "one_liner",
-   "tiktok": "from the studio to the street 🤎 cognac eco-leather condom case, hidden magnet, holds 2\n#condomcase #plaire #edc",
-   "instagram": "Out of the studio, into your day. Cognac eco-leather, hidden magnetic closure, holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry",
-   "pinned_comment": "Pocket or bag — where does yours go? 👇"
+   "tiktok": "no more loose condoms in your pocket 🤎 cognac eco-leather case with a hidden magnetic closure\n#condomcase #plaire #edc",
+   "instagram": "Stop carrying condoms loose. Cognac eco-leather case — hidden magnetic closure, holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry",
+   "pinned_comment": "Fountain or beach — where would you take it? 👇"
   }
  },
  "cast": [
@@ -513,34 +433,36 @@
    "need": "hero_closed",
    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
    "file": "IMG_1444.MOV",
-   "in": 2.634,
+   "in": 2.682,
    "out": 4.538,
-   "fresh_overlap": 14.98
+   "fresh_overlap": 16.4
   },
   {
    "n": 2,
-   "role": "a_fact_single",
-   "need": "hero_closed",
-   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
-   "file": "IMG_1438.MOV",
-   "in": 0.15,
-   "out": 2.054,
-   "fresh_overlap": 11.51
-  },
-  {
-   "n": 3,
    "role": "a_context",
    "need": "open_action",
    "shot": "1BMS5EAGd4BAw3FOQpg4uRgIpYOxE5UVP#0.00-4.84",
    "file": "IMG_8801.MOV",
-   "in": 1.832,
-   "out": 4.688,
-   "fresh_overlap": 4.17
+   "in": 0.15,
+   "out": 2.934,
+   "fresh_overlap": 5.14
+  },
+  {
+   "n": 3,
+   "role": "a_fact_single",
+   "need": "street",
+   "shot": "14CAB1HFMDXZv_kkfnYZfPjf5VyHMD09H#0.00-4.03",
+   "file": "4811470066641041424 2.MP4",
+   "in": 2.027,
+   "out": 3.883,
+   "fresh_overlap": 1.89
   }
  ],
- "notes": [],
+ "notes": [
+  "3D-переход не попал в кадр B — заменён склейкой",
+  "движение на склейке 2: угол 79.3° ≥ 45° (кадры едут в разные стороны)"
+ ],
  "errors": [
-  "motion: посадка надписи 2 не на долю (83 кадр)",
   "план: world_consistency",
   "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
  ]
