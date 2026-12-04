@@ -20,8 +20,14 @@ export type View = 'top' | 'three_quarter' | 'edge' | 'back';
 
 /** Модель .glb: нормируем по наибольшей стороне, центрируем, Y вверх (раздел 8 инструкции). */
 // rgb — множитель цвета кожи по каналам (линейный, только material.color): подгонка оттенка 3D к реальному кадру
+// hue / sat — сдвиг оттенка (°) и насыщенность только 3D-слоя (белый блик среды разбавляет цвет кожи, краской
+// его не убрать); подбирает render3d/check_models по реальному кадру. Реальные кадры не трогаем (§9)
 export type MaterialTune = {roughness?: number | null; tint?: number; normalScale?: number | null;
-  rgb?: [number, number, number] | null};
+  rgb?: [number, number, number] | null; hue?: number | null; sat?: number | null};
+
+export const gradeFilter = (tune?: MaterialTune): string =>
+  [tune?.hue ? `hue-rotate(${tune.hue.toFixed(1)}deg)` : '', tune?.sat && tune.sat !== 1 ? `saturate(${tune.sat.toFixed(2)})` : '']
+    .filter(Boolean).join(' ');
 
 export const tuneMaterials = (obj: THREE.Object3D, tune?: MaterialTune) => {
   if (!tune) return;
@@ -546,8 +552,9 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
       ) : null}
       {segment && !clear ? <div style={{position: 'absolute', inset: 0,
         background: 'radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.16) 100%)'}} /> : null}
-      <div style={{position: 'absolute', inset: 0, filter: segment ? 'blur(0.5px)'
-        : scene === 'fly' ? `blur(${flyBlur(frame / Math.max(1, total)).toFixed(1)}px)` : undefined}}>
+      <div style={{position: 'absolute', inset: 0, filter: [segment ? 'blur(0.5px)'
+        : scene === 'fly' ? `blur(${flyBlur(frame / Math.max(1, total)).toFixed(1)}px)` : '',
+        rich ? '' : gradeFilter(tune)].filter(Boolean).join(' ') || undefined}}>
         <ThreeCanvas width={width} height={height} shadows camera={{fov: 30, position: [0, 0, 4]}}
           gl={{alpha: true, antialias: true, preserveDrawingBuffer: true, ...RIG_GL,
             ...(scene === 'fly' ? {toneMappingExposure: 1.15} : {})}}>
