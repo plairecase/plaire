@@ -345,8 +345,8 @@ def main(argv=None) -> int:
                 # его не убрать — сдвиг оттенка и насыщенность 3D-слоя (Case3D gradeFilter), реальные кадры не трогаем
                 (hr, sr), (h3, s3) = hls_real(real, bbox), hls_3d(views)
                 dh_ = (hr - h3 + 180) % 360 - 180
-                tune["hue"] = round(max(-30.0, min(30.0, (tune.get("hue") or 0.0) + dh_)), 1)
-                tune["sat"] = round(max(0.7, min(1.8, (tune.get("sat") or 1.0) * (sr / max(s3, 1e-3)))), 2)
+                tune["hue"] = round(float(max(-30.0, min(30.0, (tune.get("hue") or 0.0) + dh_))), 1)
+                tune["sat"] = round(float(max(0.7, min(1.8, (tune.get("sat") or 1.0) * (sr / max(s3, 1e-3))))), 2)
             # подстройка только 3D (исходники не трогаем): блеск, фактура, светлота эко-кожи
             if result.get("too_shiny"):
                 tune["roughness"] = 0.72

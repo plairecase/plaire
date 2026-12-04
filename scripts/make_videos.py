@@ -1156,7 +1156,6 @@ def main(argv=None) -> int:
             track, tpath = next_track() if mode_ == "music" else (None, None)
             try:
                 built = script_video.build(ctx, sc_, track, motion_on=motion_on)
-                break
             except script_video.ScriptError as e:
                 # сетка зависит от темпа трека: текст не успевают прочитать / длина вне рамок → другой трек
                 timing_ = any(w in str(e) for w in ("читается", "длина", "короче"))
@@ -1170,6 +1169,13 @@ def main(argv=None) -> int:
                 print(f"  сценарий {sc_['id']} не собран: {e}", flush=True)
                 skipped.append(f"{sc_['id']}: {e}")
                 return None
+            # 3D-переход не встал из-за выбора кадров (случайный подбор дал склейку не «закрыт → закрыт») —
+            # пробуем ещё раз: подбор кадров другой (до 6 раз), потом — склейка с замечанием
+            if ((sc_.get("visual_pack") or {}).get("transition_3d") and k_ < 5 and k_ + 1 < tries
+                    and any("не встал: нет склейки" in n for n in built.notes)):
+                print(f"  сценарий {sc_['id']}: 3D-переход не встал в этот подбор кадров — ещё попытка", flush=True)
+                continue
+            break
         built.track, built.track_path = track, tpath
         if sc_["id"] in no3d:
             built.notes.append("3D-переход не попал в кадр B — заменён склейкой")
