@@ -1,6 +1,6 @@
 # Шаг 4. Тестовые ролики (2026-12-04)
 
-seed: `64456` (повторить тот же монтаж: run с этим seed)
+seed: `66090` (повторить тот же монтаж: run с этим seed)
 
 ## Индекс
 - годных планов: 21
@@ -21,22 +21,22 @@ seed: `64456` (повторить тот же монтаж: run с этим seed
 
 ## 01_script_organic
 - organic, 7.6 с, 4 планов, цвет cognac, сетка 126 BPM
-- монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
+- монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ❌
 - планы: a_introducing_open (studio_paper, cognac) → a_fact_single (studio_paper, cognac) → open_inside (studio_paper, cognac) → loop (studio_paper, cognac)
 - тексты: «Your condoms deserve better.» → «Looks like a mini wallet.» → «Holds 2.» → «Your condoms deserve better.»
-- 3D: переход нет, 3D-планы нет, финал нет, модель cognac, доля 3D 0 %
+- 3D: переход t_spin_match, 3D-планы нет, финал нет, модель cognac, доля 3D 13 %
 - проверки: первая склейка 1.9 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.86 с, цена на экране: нет
-- сценарий `2026-12-04_clear_cognac` (premium_product): a_introducing_open → a_fact_single → open_inside → loop; раскладка L1, анимация reveal, звук music; замечания монтажа: 3D-переход не попал в кадр B — заменён склейкой
+- сценарий `2026-12-04_clear_cognac` (premium_product): a_introducing_open → a_fact_single → open_inside → loop; раскладка L1, анимация reveal, звук music
 - исходники: IMG_1438.MOV, IMG_1440.MOV, IMG_1444.MOV
-- звук: музыка «ssstik.io_1795714331915.audio», 129 BPM, с 0.0 с; слов нет (Whisper); -14.6 LUFS, пик -1.5 dBTP; SFX: tick «tap.wav» 1.1 с, whoosh «soft whoosh 2.wav» 1.8 с, pop «pop.wav» 2.4 с, tick «phone tap 3.wav» 3.3 с, pop «pop.wav» 4.8 с, magnet «tap.wav» 5.4 с
-- HyperFrames: склейки по плану найдены 3/3
-- попыток: 3 (взята 3-я); луп SSIM: 0.985
+- звук: музыка «ssstik.io_1795714331915.audio», 129 BPM, с 0.0 с; слов нет (Whisper); -15.0 LUFS, пик -1.5 dBTP; SFX: tick «click.wav» 1.0 с, whoosh «air.wav» 1.5 с, whoosh «swoosh 1.wav» 1.8 с, click «phone tap 3.wav» 2.4 с, tick «phone tap 2.wav» 3.4 с, pop «pop.wav» 4.8 с, magnet «gear click.wav» 5.4 с
+- HyperFrames: склейки по плану найдены 2/3, лишние склейки/вспышки на 1.53 с; надпись 2 «Looks like a mini wallet.» видна в 3 строки (или фон пёстрый)
+- попыток: 1 (взята 1-я); луп SSIM: 0.991
 - визуально (Claude): —
-- проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами; подпись tiktok похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8)
+- проверка: ❌ motion: посадка надписи 2 не на долю (83 кадр); план: reading_time_ok; визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами; подпись tiktok похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись tiktok похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8)
 
 ## Время
 
-- нарезка: 7.4 мин
-- рендер: 6.1 мин
-- загрузка на Диск: 0.2 мин
-- всего: 21.1 мин
+- нарезка: 2.6 мин
+- рендер: 3.1 мин
+- загрузка на Диск: 0.4 мин
+- всего: 10.3 мин
