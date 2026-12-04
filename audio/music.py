@@ -82,9 +82,8 @@ def analyze(path: Path, length_s: float, rng: random.Random) -> Track:
 
 def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], sfx_dir: Path,
            duration: float, out: Path, duck: list[tuple[float, float]] | None = None) -> dict:
-    """Музыка (fade in 0.3 с / out 0.8 с) + SFX (громкость из плана, музыка под ними приглушается),
-    затем −14 LUFS / −1 dBTP.
-    duck — окна «резкой остановки» (Apple motion §4.3): музыка на −12 дБ."""
+    """Музыка (fade in 0.3 с / out 0.8 с, дальше ровно) + SFX (громкость из плана), затем −14 LUFS / −1 dBTP.
+    duck — окна «резкой остановки» (Apple motion §4.3): музыка на −6 дБ."""
     from audio import mix
 
     if not track or not track_path:
@@ -96,11 +95,12 @@ def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], s
                     "-t", f"{duration:.3f}", "-af",
                     f"aresample=48000,aformat=channel_layouts=stereo,afade=t=in:d=0.3,"
                     f"afade=t=out:st={max(0.0, duration - 0.8):.3f}:d=0.8" + (
-                        ",volume='if(" + "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in duck) + ",0.251,1)':eval=frame"
+                        # резкая остановка (Apple §4.3): −6 дБ (было −12 — владелец 04.12: «музыка волнами»)
+                        ",volume='if(" + "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in duck) + ",0.5,1)':eval=frame"
                         if duck else ""), str(music)], check=True)
-    # владелец 04.12: SFX «вообще нет» — было на 14–20 дБ тише музыки и тонуло. Теперь громкость из плана
-    # (−4…−11 дБ к музыке, audio/sfx_plan.GAIN), а музыка на время звука приглушается на ~4–6 дБ
-    # (sidechain: слышно щелчок и «вжух», музыка не проваливается — отпускает за 0.25 с)
+    # владелец 04.12: SFX «вообще нет» — были на 14–20 дБ тише музыки; громкость теперь из плана (audio/sfx_plan.GAIN).
+    # Владелец 04.12 (3): «музыка волнами, то громче, то тише» — приглушение музыки под каждым звуком (sidechain)
+    # убрано: музыка ровная, звуки просто ложатся сверху
     cues = [{**c, "gain_db": c.get("gain_db", -6)} for c in sfx_cues]
     if cues:
         cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(music)]
@@ -111,9 +111,7 @@ def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], s
             parts.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:1.6,"
                          f"afade=t=out:st=1.2:d=0.4,volume={c['gain_db']}dB,adelay={ms}|{ms},apad[s{i}]")
         sx = "".join(f"[s{i}]" for i in range(1, len(cues) + 1))
-        fc = (";".join(parts) + f";{sx}amix=inputs={len(cues)}:normalize=0:duration=longest,asplit=2[sx][sc];"
-              "[0:a][sc]sidechaincompress=threshold=0.02:ratio=3:attack=5:release=250:makeup=1[md];"
-              "[md][sx]amix=inputs=2:normalize=0:duration=first[out]")
+        fc = (";".join(parts) + f";[0:a]{sx}amix=inputs={len(cues) + 1}:normalize=0:duration=first[out]")
         both = out.with_name(out.stem + "_both.wav")
         subprocess.run(cmd + ["-filter_complex", fc, "-map", "[out]", str(both)], check=True)
         music.unlink(missing_ok=True)

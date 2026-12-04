@@ -228,7 +228,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                           "pushIn": [round(clips[0]["pushIn"][0] * 1.04, 3), clips[0]["pushIn"][0]], "freeze": True,
                           "transitionIn": {"type": "cut", "frames": 0}, "role": "loop", **frame_of(clips[0])})
         if loop.get("hard_stop"):
-            # резкая остановка (§4.3): жёсткая склейка, 0.3 с без SFX, музыка −12 дБ
+            # резкая остановка (§4.3): жёсткая склейка, 0.3 с без SFX, музыка −6 дБ
             hard_stop = (round(t, 3), round(t + 0.3, 3))
             sfx = [c for c in sfx if not hard_stop[0] - 0.1 <= c["t"] <= hard_stop[1]]
         elif mode == "music":
@@ -355,9 +355,7 @@ def checks(plan: Plan, unit: float) -> dict:
     reading = all(sc["durationInFrames"] / fps + 1e-6 >= reading_s(sc["text"]) or sc.get("role") == "loop"
                   for sc in plan.props["screens"])
     return {"world": main, "world_share": round(share, 2),
-            # «влёт в фактуру» (t_push_through) — разрешённая смена мира: студия → улица через кожу чехла
-            "world_consistency": (share >= 0.75 - 1e-3 or plan.three.get("transition") == "t_push_through")
-                                 and sum(1 for a, b in zip(worlds, worlds[1:]) if a != b) <= 1,
+            "world_consistency": share >= 0.75 - 1e-3 and sum(1 for a, b in zip(worlds, worlds[1:]) if a != b) <= 1,
             "hands_consistency": sum(1 for a, b in zip(hands, hands[1:]) if a != b) <= 1,
             "color_consistency": len(set(colors)) <= 1,
             "reading_time_ok": reading, "cuts_on_beats": on_grid, "whole_bars": True,

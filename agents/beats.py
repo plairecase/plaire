@@ -108,7 +108,7 @@ HASHTAG_POOLS = {
 TYPE_MIN_PER_WEEK = 3                         # каждый тип ≥ 3 из 14 роликов за 7 дней, если выполнимо
 LAYOUTS = ("L1", "L2", "L3", "L4", "L5")
 TEXT_ANIMS = ("none", "slide_up", "words", "reveal", "type_on")
-TRANS3D = (None, "t_spin_match", "t_flip_profile", "t_push_through", "t_drop_in", "t_open_reveal")
+TRANS3D = (None, "t_spin_match", "t_flip_profile", "t_drop_in", "t_open_reveal")   # t_push_through выключен 04.12
 AUDIO_MODES = ("music", "sfx_only")          # щелчок магнита — SFX из библиотеки (SFX), живой звук исходника не берём
 PACES = {"slow": 96, "medium": 112, "fast": 128}     # темп без музыки, BPM
 

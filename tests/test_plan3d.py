@@ -142,17 +142,12 @@ def test_stage4_plans_and_transitions():
     p = worlds.build(ctx(["s_hero_spin"]), "p_gloves_pov", "organic")
     l = next(l for l in p.props["threeD"] if l["type"] == "hero_spin")
     assert 1.4 <= l["durationInFrames"] / 30 <= 2.1 and p.checks["text_shot_match"]
-    # «влёт в фактуру» — только на смене мира (студия → улица)
+    # «влёт в фактуру» выключен (владелец 04.12: «вообще непонятно, что происходит») — даже на смене мира его нет
     c = ctx(["t_push_through"])
     c.shots = [dict(x, shot={**x["shot"], "vision": {**x["shot"]["vision"], "world": "studio_paper"}}) for x in c.shots]
     c.shots.append(shot(9, "cognac", "static", "closed", "closed", world="street_hands"))
     p = worlds.build(c, "p_studio_to_life", "organic")
-    tl = [l for l in p.props["threeD"] if l["type"] == "push"]
-    assert tl
-    if tl:
-        roles = [s["role"] for s in p.shots if not s.get("three")]
-        assert roles[tl[0]["clipB"]] == "street" and p.props["clips"][tl[0]["clipB"]]["transitionIn"]["type"] == "zoom"
-    assert worlds.build(ctx(["t_push_through"]), "p_gloves_pov", "organic").three["transition"] != "t_push_through"
+    assert not [l for l in p.props["threeD"] if l["type"] == "push"]
     p = worlds.build(ctx(["t_drop_in"]), "p_gloves_pov", "organic")
     assert p.three["transition"] == "t_drop_in"
 
