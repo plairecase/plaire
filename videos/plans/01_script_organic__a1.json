@@ -3,28 +3,26 @@
   "template": "script",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 301,
+  "durationInFrames": 212,
   "clips": [
    {
     "src": "clips/c0.mp4",
     "from": 0,
-    "durationInFrames": 75,
+    "durationInFrames": 53,
     "pushIn": [
-     1.176,
-     1.223
+     1.0,
+     1.04
     ],
     "role": "a_introducing_open",
-    "offsetY": 150,
-    "roomFor": "text",
     "camera": {}
    },
    {
     "src": "clips/c1.mp4",
-    "from": 75,
-    "durationInFrames": 75,
+    "from": 53,
+    "durationInFrames": 53,
     "pushIn": [
      1.0,
-     1.058
+     1.046
     ],
     "role": "a_fact_single",
     "transitionIn": {
@@ -35,16 +33,16 @@
     "roomFor": "text",
     "fill": true,
     "camera": {},
-    "fillColor": "#e9ded6",
-    "fillGradient": "linear-gradient(to right, #e7ded5 5.6%, #e8dfd6 16.7%, #e9dfd6 27.8%, #e9dfd6 38.9%, #ebdfd6 50.0%, #ebded6 61.1%, #eaddd5 72.2%, #e6d9cf 83.3%, #dfd4cb 94.4%)"
+    "fillColor": "#e8ddd5",
+    "fillGradient": "linear-gradient(to right, #e6ddd5 5.6%, #e7ddd6 16.7%, #e8ded6 27.8%, #e9dfd4 38.9%, #eadfd5 50.0%, #ebded5 61.1%, #e9dcd4 72.2%, #e4d7ce 83.3%, #ddd0c7 94.4%)"
    },
    {
     "src": "clips/c2.mp4",
-    "from": 150,
-    "durationInFrames": 113,
+    "from": 106,
+    "durationInFrames": 79,
     "pushIn": [
      1.27,
-     1.321
+     1.323
     ],
     "role": "open_inside",
     "transitionIn": {
@@ -57,11 +55,11 @@
    },
    {
     "src": "clips/c3.mp4",
-    "from": 263,
-    "durationInFrames": 38,
+    "from": 185,
+    "durationInFrames": 27,
     "pushIn": [
-     1.176,
-     1.176
+     1.0,
+     1.0
     ],
     "preroll": true,
     "freeze": false,
@@ -70,15 +68,13 @@
      "type": "cut",
      "frames": 0
     },
-    "role": "loop",
-    "offsetY": 150,
-    "roomFor": "text"
+    "role": "loop"
    }
   ],
   "screens": [
    {
     "from": 0,
-    "durationInFrames": 69,
+    "durationInFrames": 43,
     "text": "Your condoms deserve better.",
     "eyebrow": null,
     "animateIn": false,
@@ -86,7 +82,7 @@
     "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
     "layout": "L1",
     "anim": "none",
-    "beatFrames": 19,
+    "beatFrames": 13,
     "top": 300,
     "color": "ink",
     "plate": false,
@@ -99,31 +95,31 @@
       "frames": 24
      },
      "accent": {
-      "preset": "scale_punch",
+      "preset": "color_sweep",
       "word": 2,
-      "start": 23,
-      "land": 38
+      "start": 8,
+      "land": 23
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 60,
-      "end": 69
+      "start": 34,
+      "end": 43
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.42
+      "pct_per_s": 0.43
      },
-     "stagger": 2.36
+     "stagger": 2.08
     },
     "scrim": false,
     "measured": {
-     "lum": 0.89,
-     "detail": 4.4
+     "lum": 0.86,
+     "detail": 7.0
     }
    },
    {
-    "from": 82,
-    "durationInFrames": 68,
+    "from": 63,
+    "durationInFrames": 43,
     "text": "Looks like a mini wallet.",
     "eyebrow": null,
     "animateIn": true,
@@ -131,44 +127,44 @@
     "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 19,
+    "beatFrames": 13,
     "top": 300,
     "color": "ink",
     "plate": false,
     "motion": {
      "style": "apple",
      "enter": {
-      "preset": "word_cascade",
-      "start": 4,
-      "land": 19,
-      "frames": 15
+      "preset": "line_wipe",
+      "start": 0,
+      "land": 13,
+      "frames": 13
      },
      "accent": {
       "preset": "underline_draw",
       "word": 4,
-      "start": 26,
-      "land": 38
+      "start": 19,
+      "land": 31
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 59,
-      "end": 68
+      "start": 34,
+      "end": 43
      },
      "drift": {
       "dir": 1,
       "pct_per_s": 0.59
      },
-     "stagger": 1.9
+     "stagger": 2.3
     },
     "scrim": false,
     "measured": {
      "lum": 0.89,
-     "detail": 3.1
+     "detail": 3.4
     }
    },
    {
-    "from": 150,
-    "durationInFrames": 113,
+    "from": 106,
+    "durationInFrames": 79,
     "text": "Holds 2.",
     "eyebrow": null,
     "animateIn": true,
@@ -176,44 +172,44 @@
     "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 19,
+    "beatFrames": 13,
     "top": 300,
     "color": "ink",
     "plate": false,
     "motion": {
      "style": "apple",
      "enter": {
-      "preset": "mask_up",
-      "start": 3,
-      "land": 19,
-      "frames": 16
+      "preset": "line_wipe",
+      "start": 11,
+      "land": 26,
+      "frames": 15
      },
      "accent": {
-      "preset": "weight_pulse",
+      "preset": "underline_draw",
       "word": 0,
-      "start": 25,
-      "land": 49
+      "start": 31,
+      "land": 43
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 104,
-      "end": 113
+      "start": 70,
+      "end": 79
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.57
+      "pct_per_s": 0.3
      },
-     "stagger": 2.25
+     "stagger": 2.03
     },
     "scrim": false,
     "measured": {
-     "lum": 0.89,
-     "detail": 2.9
+     "lum": 0.9,
+     "detail": 2.4
     }
    },
    {
-    "from": 263,
-    "durationInFrames": 38,
+    "from": 185,
+    "durationInFrames": 27,
     "text": "Your condoms deserve better.",
     "eyebrow": null,
     "animateIn": true,
@@ -221,7 +217,7 @@
     "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 19,
+    "beatFrames": 13,
     "top": 300,
     "holdEnd": true,
     "color": "ink",
@@ -230,27 +226,22 @@
      "style": "apple",
      "enter": {
       "preset": "blur_rise",
-      "start": 1,
-      "land": 19,
-      "frames": 18
+      "start": 0,
+      "land": 13,
+      "frames": 13
      },
-     "accent": {
-      "preset": "scale_punch",
-      "word": 2,
-      "start": 21,
-      "land": 36
-     },
+     "accent": null,
      "exit": null,
      "drift": {
       "dir": 1,
       "pct_per_s": 0.0
      },
-     "stagger": 2.37
+     "stagger": 2.15
     },
     "scrim": false,
     "measured": {
-     "lum": 0.91,
-     "detail": 2.5
+     "lum": 0.88,
+     "detail": 4.5
     }
    }
   ],
@@ -266,8 +257,8 @@
      "tint": 0.85,
      "normalScale": 0.5
     },
-    "from": 66,
-    "durationInFrames": 19,
+    "from": 40,
+    "durationInFrames": 26,
     "fade": 3,
     "clipA": 0,
     "clipB": 1,
@@ -278,22 +269,22 @@
      [
       0,
       0,
-      75
+      53
      ],
      [
       1,
-      75,
-      75
+      53,
+      53
      ],
      [
       2,
-      150,
-      113
+      106,
+      79
      ],
      [
       3,
-      263,
-      38
+      185,
+      27
      ]
     ],
     "restoreClip": {
@@ -301,20 +292,20 @@
      "frames": 0
     },
     "poseA": {
-     "cx": 432.6,
-     "cy": 1050.1,
-     "h": 804.3,
-     "w": 813.2,
-     "roll": 40.2,
+     "cx": 529.7,
+     "cy": 1000.7,
+     "h": 527.4,
+     "w": 529.7,
+     "roll": 39.0,
      "yaw": 0.0,
      "pitch": 0.0
     },
     "poseB": {
-     "cx": 608.4,
-     "cy": 1381.8,
-     "h": 497.5,
-     "w": 495.6,
-     "roll": 8.0,
+     "cx": 602.6,
+     "cy": 1387.4,
+     "h": 501.2,
+     "w": 498.8,
+     "roll": 7.4,
      "yaw": 0.0,
      "pitch": 0.0
     },
@@ -323,7 +314,7 @@
     "light": {
      "x": -1.0,
      "y": 1.0,
-     "warm": true
+     "warm": false
     },
     "grain": 0.03
    }
@@ -341,7 +332,7 @@
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 2.508,
+   "dur": 1.764,
    "three": null
   },
   {
@@ -353,7 +344,7 @@
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 2.508,
+   "dur": 1.764,
    "three": null
   },
   {
@@ -365,7 +356,7 @@
    "color": "cognac",
    "inside": true,
    "both": false,
-   "dur": 3.762,
+   "dur": 2.646,
    "three": null
   },
   {
@@ -377,7 +368,7 @@
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 1.254,
+   "dur": 0.882,
    "three": null
   }
  ],
@@ -387,22 +378,22 @@
   "world_consistency": true,
   "hands_consistency": true,
   "color_consistency": true,
-  "reading_time_ok": true,
+  "reading_time_ok": false,
   "cuts_on_beats": true,
   "whole_bars": true,
-  "first_cut_s": 2.5,
-  "max_shot_s": 3.76,
+  "first_cut_s": 1.77,
+  "max_shot_s": 2.65,
   "price_on_screen": false,
-  "3d_share": 0.06,
+  "3d_share": 0.12,
   "3d_share_ok": true,
   "3d_landing": [
    {
     "ok": false,
-    "iou": 0.586,
-    "angle_diff": 3.2
+    "iou": 0.59,
+    "angle_diff": 3.8
    }
   ],
-  "loop_ssim": 0.985
+  "loop_ssim": 0.992
  },
  "visual": null,
  "script": {
@@ -507,9 +498,9 @@
    "need": "hero_closed",
    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
    "file": "IMG_1438.MOV",
-   "in": 2.014,
+   "in": 2.758,
    "out": 4.522,
-   "fresh_overlap": 8.91
+   "fresh_overlap": 7.47
   },
   {
    "n": 2,
@@ -518,8 +509,8 @@
    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
    "file": "IMG_1444.MOV",
    "in": 0.15,
-   "out": 2.658,
-   "fresh_overlap": 8.95
+   "out": 1.914,
+   "fresh_overlap": 5.7
   },
   {
    "n": 3,
@@ -527,17 +518,16 @@
    "need": "open_inside",
    "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
    "file": "IMG_1440.MOV",
-   "in": 0.241,
-   "out": 4.003,
-   "fresh_overlap": 11.66
+   "in": 0.15,
+   "out": 2.796,
+   "fresh_overlap": 10.49
   }
  ],
- "notes": [
-  "motion: удар акцента надписи 4 не на долю (не хватило места)"
- ],
+ "notes": [],
  "errors": [
-  "motion: посадка надписи 2 не на долю (101 кадр)",
-  "3D-переход не попал в план B (IoU 0.586 < 0.8 или угол > 5°)",
+  "motion: посадка надписи 2 не на долю (76 кадр)",
+  "3D-переход не попал в план B (IoU 0.59 < 0.8 или угол > 5°)",
+  "план: reading_time_ok",
   "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
  ]
 }

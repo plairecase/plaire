@@ -3,65 +3,63 @@
   "template": "script",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 212,
+  "durationInFrames": 223,
   "clips": [
    {
-    "src": "clips/c9.mp4",
+    "src": "clips/c5.mp4",
     "from": 0,
-    "durationInFrames": 53,
+    "durationInFrames": 56,
     "pushIn": [
-     1.176,
-     1.223
+     1.0,
+     1.04
     ],
     "role": "a_introducing_open",
-    "offsetY": 150,
-    "roomFor": "text",
     "camera": {}
    },
    {
-    "src": "clips/c10.mp4",
-    "from": 53,
-    "durationInFrames": 53,
+    "src": "clips/c6.mp4",
+    "from": 56,
+    "durationInFrames": 55,
     "pushIn": [
-     1.083,
-     1.135
+     1.0,
+     1.042
     ],
     "role": "a_fact_single",
     "transitionIn": {
      "type": "cut",
      "frames": 0
     },
-    "offsetY": 60,
+    "offsetY": 326,
     "roomFor": "text",
-    "camera": {}
+    "fill": true,
+    "camera": {},
+    "fillColor": "#e8ddd5",
+    "fillGradient": "linear-gradient(to right, #e6ddd4 5.6%, #e7ddd6 16.7%, #e8ded6 27.8%, #e9dfd4 38.9%, #eadfd4 50.0%, #ebded5 61.1%, #e9dcd4 72.2%, #e4d7cf 83.3%, #ddd2c8 94.4%)"
    },
    {
-    "src": "clips/c11.mp4",
-    "from": 106,
-    "durationInFrames": 79,
+    "src": "clips/c7.mp4",
+    "from": 111,
+    "durationInFrames": 84,
     "pushIn": [
-     1.0,
-     1.042
+     1.27,
+     1.346
     ],
     "role": "open_inside",
     "transitionIn": {
      "type": "cut",
      "frames": 0
     },
-    "offsetY": 171,
+    "offsetY": 240,
     "roomFor": "text",
-    "fill": true,
-    "camera": {},
-    "fillColor": "#d3c6bb",
-    "fillGradient": "linear-gradient(to right, #d1c5ba 5.6%, #d3c6bb 16.7%, #d5c8bc 27.8%, #d5c8bc 38.9%, #d5c7bb 50.0%, #d4c6bb 61.1%, #d3c4ba 72.2%, #cec1b7 83.3%, #ccbfb5 94.4%)"
+    "camera": {}
    },
    {
-    "src": "clips/c12.mp4",
-    "from": 185,
-    "durationInFrames": 27,
+    "src": "clips/c8.mp4",
+    "from": 195,
+    "durationInFrames": 28,
     "pushIn": [
-     1.176,
-     1.176
+     1.0,
+     1.0
     ],
     "preroll": true,
     "freeze": false,
@@ -70,23 +68,21 @@
      "type": "cut",
      "frames": 0
     },
-    "role": "loop",
-    "offsetY": 150,
-    "roomFor": "text"
+    "role": "loop"
    }
   ],
   "screens": [
    {
     "from": 0,
-    "durationInFrames": 43,
-    "text": "Your wallet crushes condoms.",
+    "durationInFrames": 45,
+    "text": "Your condoms deserve better.",
     "eyebrow": null,
     "animateIn": false,
     "role": "a_introducing_open",
-    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
     "layout": "L1",
     "anim": "none",
-    "beatFrames": 13,
+    "beatFrames": 14,
     "top": 300,
     "color": "ink",
     "plate": false,
@@ -99,133 +95,129 @@
       "frames": 24
      },
      "accent": {
-      "preset": "scale_punch",
-      "word": 3,
-      "start": 11,
-      "land": 26
+      "preset": "underline_draw",
+      "word": 2,
+      "start": 7,
+      "land": 19
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 34,
-      "end": 43
+      "start": 36,
+      "end": 45
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.45
+      "pct_per_s": 0.42
      },
-     "stagger": 2.65
+     "stagger": 1.92
     },
     "scrim": false,
     "measured": {
      "lum": 0.87,
-     "detail": 2.8
+     "detail": 7.0
     }
    },
    {
-    "from": 63,
-    "durationInFrames": 43,
-    "text": "Midnight Black eco-leather.",
+    "from": 67,
+    "durationInFrames": 44,
+    "text": "Looks like a mini wallet.",
     "eyebrow": null,
     "animateIn": true,
     "role": "a_fact_single",
-    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
+    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 13,
+    "beatFrames": 14,
     "top": 300,
     "color": "ink",
     "plate": false,
     "motion": {
      "style": "apple",
      "enter": {
-      "preset": "word_cascade",
+      "preset": "line_wipe",
       "start": 0,
-      "land": 13,
-      "frames": 13,
-      "spring": {
-       "duration": 0.429,
-       "bounce": 0.15
-      }
+      "land": 14,
+      "frames": 14
      },
      "accent": {
-      "preset": "underline_draw",
-      "word": 2,
-      "start": 22,
-      "land": 34
+      "preset": "color_sweep",
+      "word": 4,
+      "start": 20,
+      "land": 35
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 34,
-      "end": 43
+      "start": 35,
+      "end": 44
      },
      "drift": {
       "dir": 1,
-      "pct_per_s": 0.46
+      "pct_per_s": 0.56
      },
-     "stagger": 2.24
+     "stagger": 1.83
     },
     "scrim": false,
     "measured": {
-     "lum": 0.83,
-     "detail": 6.8
+     "lum": 0.89,
+     "detail": 3.4
     }
    },
    {
-    "from": 106,
-    "durationInFrames": 79,
-    "text": "Two condoms. One slim case.",
+    "from": 111,
+    "durationInFrames": 84,
+    "text": "Holds 2.",
     "eyebrow": null,
     "animateIn": true,
     "role": "open_inside",
-    "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
+    "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 13,
+    "beatFrames": 14,
     "top": 300,
     "color": "ink",
     "plate": false,
     "motion": {
      "style": "apple",
      "enter": {
-      "preset": "letter_rise",
-      "start": 8,
-      "land": 26,
+      "preset": "blur_rise",
+      "start": 10,
+      "land": 28,
       "frames": 18
      },
      "accent": {
       "preset": "weight_pulse",
-      "word": 1,
-      "start": 32,
-      "land": 56
+      "word": 0,
+      "start": 33,
+      "land": 57
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 70,
-      "end": 79
+      "start": 75,
+      "end": 84
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.4
+      "pct_per_s": 0.57
      },
-     "stagger": 2.08
+     "stagger": 2.42
     },
     "scrim": false,
     "measured": {
-     "lum": 0.81,
-     "detail": 2.2
+     "lum": 0.9,
+     "detail": 2.4
     }
    },
    {
-    "from": 185,
-    "durationInFrames": 27,
-    "text": "Your wallet crushes condoms.",
+    "from": 195,
+    "durationInFrames": 28,
+    "text": "Your condoms deserve better.",
     "eyebrow": null,
     "animateIn": true,
     "role": "loop",
-    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 13,
+    "beatFrames": 14,
     "top": 300,
     "holdEnd": true,
     "color": "ink",
@@ -235,8 +227,8 @@
      "enter": {
       "preset": "blur_rise",
       "start": 0,
-      "land": 13,
-      "frames": 13
+      "land": 14,
+      "frames": 14
      },
      "accent": null,
      "exit": null,
@@ -244,12 +236,12 @@
       "dir": 1,
       "pct_per_s": 0.0
      },
-     "stagger": 2.19
+     "stagger": 2.48
     },
     "scrim": false,
     "measured": {
-     "lum": 0.86,
-     "detail": 3.5
+     "lum": 0.89,
+     "detail": 4.4
     }
    }
   ],
@@ -259,40 +251,40 @@
    {
     "type": "flip",
     "scene": "t_flip_profile",
-    "model": "models/black.glb",
+    "model": "models/cognac.glb",
     "tune": {
-     "roughness": null,
-     "tint": 1.0,
-     "normalScale": null
+     "roughness": 0.45,
+     "tint": 0.85,
+     "normalScale": 0.5
     },
-    "from": 40,
-    "durationInFrames": 26,
+    "from": 42,
+    "durationInFrames": 28,
     "fade": 3,
     "clipA": 0,
     "clipB": 1,
     "poses": "AB",
-    "color": "black",
+    "color": "cognac",
     "ink": "#121212",
     "restoreScreens": [
      [
       0,
       0,
-      53
+      56
      ],
      [
       1,
-      53,
-      53
+      56,
+      55
      ],
      [
       2,
-      106,
-      79
+      111,
+      84
      ],
      [
       3,
-      185,
-      27
+      195,
+      28
      ]
     ],
     "restoreClip": {
@@ -300,29 +292,29 @@
      "frames": 0
     },
     "poseA": {
-     "cx": 575.1,
-     "cy": 1012.3,
-     "h": 922.6,
-     "w": 936.9,
-     "roll": -26.6,
+     "cx": 535.3,
+     "cy": 1001.6,
+     "h": 528.9,
+     "w": 530.4,
+     "roll": 38.1,
      "yaw": 0.0,
      "pitch": 0.0
     },
     "poseB": {
-     "cx": 638.8,
-     "cy": 966.2,
-     "h": 594.9,
-     "w": 619.5,
-     "roll": 17.3,
+     "cx": 600.6,
+     "cy": 1388.8,
+     "h": 502.1,
+     "w": 501.4,
+     "roll": 7.4,
      "yaw": 0.0,
      "pitch": 0.0
     },
-    "bgImage": "clips/tA_13.jpg",
-    "bgImage2": "clips/tB_13.jpg",
+    "bgImage": "clips/tA_9.jpg",
+    "bgImage2": "clips/tB_9.jpg",
     "light": {
      "x": -1.0,
      "y": 1.0,
-     "warm": true
+     "warm": false
     },
     "grain": 0.03
    }
@@ -332,51 +324,51 @@
  },
  "shots": [
   {
-   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
-   "file": "IMG_1384.MOV",
+   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+   "file": "IMG_1438.MOV",
    "role": "a_introducing_open",
    "world": "studio_paper",
    "hands": "none",
-   "color": "black",
+   "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 1.764,
+   "dur": 1.856,
    "three": null
   },
   {
-   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
-   "file": "IMG_1384.MOV",
+   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+   "file": "IMG_1444.MOV",
    "role": "a_fact_single",
    "world": "studio_paper",
    "hands": "none",
-   "color": "black",
+   "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 1.764,
+   "dur": 1.856,
    "three": null
   },
   {
-   "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
-   "file": "IMG_1386.MOV",
+   "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
+   "file": "IMG_1440.MOV",
    "role": "open_inside",
    "world": "studio_paper",
    "hands": "none",
-   "color": "black",
+   "color": "cognac",
    "inside": true,
    "both": false,
-   "dur": 2.646,
+   "dur": 2.784,
    "three": null
   },
   {
-   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
-   "file": "IMG_1384.MOV",
+   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+   "file": "IMG_1438.MOV",
    "role": "loop",
    "world": "studio_paper",
    "hands": "none",
-   "color": "black",
+   "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 0.882,
+   "dur": 0.928,
    "three": null
   }
  ],
@@ -386,36 +378,36 @@
   "world_consistency": true,
   "hands_consistency": true,
   "color_consistency": true,
-  "reading_time_ok": true,
+  "reading_time_ok": false,
   "cuts_on_beats": true,
   "whole_bars": true,
-  "first_cut_s": 1.77,
-  "max_shot_s": 2.65,
+  "first_cut_s": 1.87,
+  "max_shot_s": 2.78,
   "price_on_screen": false,
-  "3d_share": 0.12,
+  "3d_share": 0.13,
   "3d_share_ok": true,
   "3d_landing": [
    {
-    "ok": true,
-    "iou": 0.918,
-    "angle_diff": 0.1
+    "ok": false,
+    "iou": 0.591,
+    "angle_diff": 0.3
    }
   ],
-  "loop_ssim": 0.997
+  "loop_ssim": 0.993
  },
  "visual": null,
  "script": {
-  "id": "2026-12-04_clear_black",
+  "id": "2026-12-04_clear_cognac",
   "type": "premium_product",
   "purpose": "organic",
   "series": null,
   "structure": "a_introducing_open → a_fact_single → open_inside → a_hard_stop_loop",
-  "angle": "Problem hook names the product; 3D flip between two closed studio shots; inside: two condoms, one slim case.",
+  "angle": "Hook names the product; 3D spin between two closed studio shots; it looks like a mini wallet; inside holds 2.",
   "world": "studio_paper",
-  "color": "black",
+  "color": "cognac",
   "hook": {
    "text": [
-    "Your wallet crushes condoms."
+    "Your condoms deserve better."
    ],
    "mechanic": "bold_claim"
   },
@@ -430,7 +422,7 @@
     "shot_need": {
      "need": "hero_closed"
     },
-    "on_screen": "Your wallet crushes condoms.",
+    "on_screen": "Your condoms deserve better.",
     "layout": "L1"
    },
    {
@@ -443,7 +435,7 @@
     "shot_need": {
      "need": "hero_closed"
     },
-    "on_screen": "Midnight Black eco-leather."
+    "on_screen": "Looks like a mini wallet."
    },
    {
     "n": 3,
@@ -455,7 +447,7 @@
     "shot_need": {
      "need": "open_inside"
     },
-    "on_screen": "Two condoms. One slim case."
+    "on_screen": "Holds 2."
    },
    {
     "n": 4,
@@ -482,22 +474,21 @@
   },
   "cover": {
    "template": "statement",
-   "headline": "Your wallet crushes condoms.",
-   "accent": "crushes",
-   "eyebrow": "CONDOM CASE · MIDNIGHT BLACK",
+   "headline": "Your condoms deserve better.",
+   "accent": "better",
+   "eyebrow": "CONDOM CASE · COGNAC BROWN",
    "frame_from_beat": 1
   },
   "facts_used": [
    "Holds 2",
-   "Ultra-slim",
    "Eco-leather"
   ],
   "brief_id": "clear_0412",
   "captions": {
    "structure": "one_liner",
-   "tiktok": "two condoms, one slim case 🖤 midnight black eco-leather, shuts with a hidden magnet\n#condomcase #plaire #blackaesthetic",
-   "instagram": "Two condoms. One slim case. Midnight Black eco-leather with a hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensstyle #blackaesthetic",
-   "pinned_comment": "Black or cognac for you? 👇"
+   "tiktok": "your wallet was never the place for condoms 🤎 a slim eco-leather case that holds 2\n#condomcase #plaire #mensstyle",
+   "instagram": "The condom case that looks like a mini wallet. Eco-leather, holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensstyle",
+   "pinned_comment": "Where do you keep yours? 👇"
   }
  },
  "cast": [
@@ -505,37 +496,38 @@
    "n": 1,
    "role": "a_introducing_open",
    "need": "hero_closed",
-   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
-   "file": "IMG_1384.MOV",
-   "in": 4.141,
-   "out": 5.905,
-   "fresh_overlap": 3.29
+   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+   "file": "IMG_1438.MOV",
+   "in": 2.666,
+   "out": 4.522,
+   "fresh_overlap": 7.94
   },
   {
    "n": 2,
    "role": "a_fact_single",
    "need": "hero_closed",
-   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
-   "file": "IMG_1384.MOV",
+   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+   "file": "IMG_1444.MOV",
    "in": 0.15,
-   "out": 1.914,
-   "fresh_overlap": 3.43
+   "out": 2.006,
+   "fresh_overlap": 6.16
   },
   {
    "n": 3,
    "role": "open_inside",
    "need": "open_inside",
-   "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
-   "file": "IMG_1386.MOV",
-   "in": 0.299,
-   "out": 2.945,
-   "fresh_overlap": 7.46
+   "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
+   "file": "IMG_1440.MOV",
+   "in": 0.15,
+   "out": 2.934,
+   "fresh_overlap": 11.05
   }
  ],
  "notes": [],
  "errors": [
-  "motion: посадка надписи 2 не на долю (76 кадр)",
-  "визуальный пакет отличается от 01_script_organic меньше чем в 3 полях",
+  "motion: посадка надписи 2 не на долю (81 кадр)",
+  "3D-переход не попал в план B (IoU 0.591 < 0.8 или угол > 5°)",
+  "план: reading_time_ok",
   "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
  ]
 }
