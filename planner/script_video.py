@@ -157,9 +157,10 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     for i, ch in enumerate(cast["chosen"]):
         b, s, d = ch["beat"], ch["shot"], ch["dur"]
         # владелец 04.12: «переходы профессиональнее, под TikTok» — в спокойном темпе вместо голой склейки
-        # по очереди наезд сквозь склейку (zoom_blur) и свайп со смазом (whip); склейка по-прежнему на доле.
+        # наезд сквозь склейку (zoom_blur); склейка по-прежнему на доле. Свайп (whip) с CameraMotionBlur
+        # давал на склейке чёрную полосу со «ступеньками» (проверка 04.12) — не ставим.
         # Склейку, которую закрывает 3D-переход, planner/worlds.py потом заменит на cut.
-        tin = b.get("transition_in") or (("zoom_blur" if i % 2 else "whip") if calm else "punch")
+        tin = b.get("transition_in") or ("zoom_blur" if calm else "punch")
         tr = None
         if i > 0:
             tr = {"cut_on_beat": {"type": "cut", "frames": 0}, "cut": {"type": "cut", "frames": 0},
