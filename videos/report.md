@@ -1,6 +1,6 @@
 # Шаг 4. Тестовые ролики (2026-12-04)
 
-seed: `37573` (повторить тот же монтаж: run с этим seed)
+seed: `41124` (повторить тот же монтаж: run с этим seed)
 
 ## Индекс
 - годных планов: 21
@@ -20,38 +20,38 @@ seed: `37573` (повторить тот же монтаж: run с этим seed
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_script_organic
-- organic, 12.5 с, 4 планов, цвет cognac, сетка 96 BPM
+- organic, 7.1 с, 4 планов, цвет cognac, сетка 136 BPM
 - монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
-- планы: a_introducing_open (studio_paper, cognac) → a_hero_show_footage (studio_paper, cognac) → a_hero_show_3d (studio_paper, cognac) → loop (studio_paper, cognac)
-- тексты: «Where do you keep yours?» → «Holds 2.» → «Hidden magnetic closure.» → «Where do you keep yours?»
+- планы: a_introducing_open (studio_paper, cognac) → a_fact_single (studio_paper, cognac) → open_inside (studio_paper, cognac) → loop (studio_paper, cognac)
+- тексты: «Your condoms deserve better.» → «Looks like a mini wallet.» → «Holds 2.» → «Your condoms deserve better.»
 - 3D: переход нет, 3D-планы нет, финал нет, модель cognac, доля 3D 0 %
-- проверки: первая склейка 2.5 с, склейки на долях ✅, целые такты ✅, самый длинный план 3.76 с, цена на экране: нет
-- сценарий `2026-12-03_trans3d_cognac` (premium_product): a_introducing_open → a_hero_show_footage → a_hero_show_3d → loop; раскладка L1, анимация reveal, звук music; замечания монтажа: 3D-переход t_spin_match не встал: нет склейки, где чехол закрыт в конце A и начале B; 3D-бит a_hero_show_3d: 3D только в переходах (config edit.three_d) — на реальном плане
+- проверки: первая склейка 1.77 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.65 с, цена на экране: нет
+- сценарий `2026-12-04_clear_cognac` (premium_product): a_introducing_open → a_fact_single → open_inside → loop; раскладка L1, анимация reveal, звук music; замечания монтажа: 3D-переход не попал в кадр B — заменён склейкой
 - исходники: IMG_1438.MOV, IMG_1440.MOV, IMG_1444.MOV
-- звук: музыка «ssstik.io_1795714360011.audio», 96 BPM, с 0.0 с; слов нет (Whisper); -14.0 LUFS, пик -3.8 dBTP; SFX: whoosh «air.wav» 2.4 с, whoosh «box slide 1.wav» 5.6 с
-- HyperFrames: склейки по плану найдены 3/3
-- попыток: 1 (взята 1-я); луп SSIM: 0.988
+- звук: музыка «ssstik.io_1796313092113», 136 BPM, с 21.5 с; слова (Whisper): «1. Dope the Dope the Dope the Dope the Dope the Dope the Dope the Dope the Dope »; -14.0 LUFS, пик -1.6 dBTP; SFX: tick «phone tap 4.wav» 0.7 с, whoosh «soft whoosh 2.wav» 1.7 с, pop «pop.wav» 2.2 с, tick «phone tap 2.wav» 2.8 с, pop «pop.wav» 4.4 с, magnet «tap.wav» 5.0 с, tick «phone tap 1.wav» 5.4 с
+- HyperFrames: склейки по плану найдены 3/3; надпись 2 «Looks like a mini wallet.» видна в 3 строки (или фон пёстрый)
+- попыток: 2 (взята 2-я); луп SSIM: 0.984
 - визуально (Claude): —
 - проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
 
 ## 02_script_organic
-- organic, 7.4 с, 4 планов, цвет black, сетка 129 BPM
+- organic, 7.1 с, 4 планов, цвет black, сетка 136 BPM
 - монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
-- планы: a_introducing_open (studio_paper, black) → open_inside (studio_paper, black) → a_detail_light_line (studio_paper, black) → loop (studio_paper, black)
-- тексты: «Holds 2. / Ultra-slim.» → «Hidden magnet.» → «Midnight Black eco-leather.» → «Holds 2. / Ultra-slim.»
-- 3D: переход нет, 3D-планы нет, финал нет, модель black, доля 3D 0 %
-- проверки: первая склейка 1.87 с, склейки на долях ✅, целые такты ✅, самый длинный план 1.86 с, цена на экране: нет
-- сценарий `2026-12-03_trans3d_black` (premium_product): a_introducing_open → open_inside → a_detail_light_line → loop; раскладка L1, анимация reveal, звук music; замечания монтажа: 3D-переход t_flip_profile не встал: нет склейки, где чехол закрыт в конце A и начале B; 3D-бит a_detail_light_line: 3D только в переходах (config edit.three_d) — на реальном плане; motion: удар акцента надписи 4 не на долю (не хватило места)
+- планы: a_introducing_open (studio_paper, black) → a_fact_single (studio_paper, black) → open_inside (studio_paper, black) → loop (studio_paper, black)
+- тексты: «Your wallet crushes condoms.» → «Midnight Black eco-leather.» → «Two condoms. One slim case.» → «Your wallet crushes condoms.»
+- 3D: переход t_flip_profile, 3D-планы нет, финал нет, модель black, доля 3D 12 %
+- проверки: первая склейка 1.77 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.65 с, цена на экране: нет
+- сценарий `2026-12-04_clear_black` (premium_product): a_introducing_open → a_fact_single → open_inside → loop; раскладка L1, анимация reveal, звук music
 - исходники: IMG_1384.MOV, IMG_1386.MOV
-- звук: музыка «ssstik.io_1796313035331», 129 BPM, с 21.9 с; слов нет (Whisper); -14.0 LUFS, пик -6.1 dBTP; SFX: magnet «phone tap 1.wav» 2.9 с
-- HyperFrames: склейки по плану найдены 3/3
-- попыток: 1 (взята 1-я); луп SSIM: 0.985
+- звук: музыка «ssstik.io_1796313378281», 144 BPM, с 3.4 с; слов нет (Whisper); -14.3 LUFS, пик -1.5 dBTP; SFX: tick «phone tap 2.wav» 0.9 с, whoosh «soft whoosh 1.wav» 1.4 с, whoosh «swhoosh.wav» 1.6 с, click «gear click.wav» 2.2 с, tick «phone tap 4.wav» 3.2 с, pop «pop.wav» 4.4 с, magnet «tap.wav» 5.0 с, tick «click.wav» 5.4 с
+- HyperFrames: склейки по плану найдены 2/3; надпись 1 «Your wallet crushes condoms.» видна в 3 строки (или фон пёстрый); надпись 2 «Midnight Black eco-leather.» видна в 3 строки (или фон пёстрый)
+- попыток: 1 (взята 1-я); луп SSIM: 0.997
 - визуально (Claude): —
-- проверка: ❌ визуальный пакет отличается от 01_script_organic меньше чем в 3 полях; визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
+- проверка: ❌ motion: посадка надписи 2 не на долю (76 кадр); визуальный пакет отличается от 01_script_organic меньше чем в 3 полях; визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами; подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8)
 
 ## Время
 
-- нарезка: 4.0 мин
-- рендер: 2.5 мин
-- загрузка на Диск: 3.7 мин
-- всего: 21.9 мин
+- нарезка: 7.3 мин
+- рендер: 6.3 мин
+- загрузка на Диск: 1.3 мин
+- всего: 26.1 мин
