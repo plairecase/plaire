@@ -169,6 +169,7 @@ jobs:
           cp work/videos_report.md rep/videos/report.md
           cp work/contact_*.jpg rep/videos/ 2>/dev/null || true
           cp work/3d_*.jpg rep/videos/ 2>/dev/null || true
+          cp work/land_*.jpg rep/videos/ 2>/dev/null || true
           cp work/sb_*.jpg rep/videos/ 2>/dev/null || true
           cp work/covertpl_*.png rep/videos/ 2>/dev/null || true
           cp work/hdr_compare.jpg rep/videos/ 2>/dev/null || true

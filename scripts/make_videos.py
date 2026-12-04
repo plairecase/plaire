@@ -812,7 +812,8 @@ def main(argv=None) -> int:
                 if ss >= 0.8:
                     errs.append(f"середина похожа на {prev['folder']} (SSIM {ss:.2f} ≥ 0.8)")
         for lid, (target, color, idx) in landing_targets.items():
-            res = pose3d.landing(final, idx, color, target)
+            # картинка посадки — в отчёт (видно, куда сел 3D-чехол и где чехол в плане B)
+            res = pose3d.landing(final, idx, color, target, debug=WORK / f"land_{name}.jpg")
             p.checks.setdefault("3d_landing", []).append(res)
             print(f"  3d_landing: IoU {res['iou']}, угол {res.get('angle_diff')}°", flush=True)
             if not res["ok"]:
@@ -1135,13 +1136,17 @@ def main(argv=None) -> int:
             scripts = [x for x in scripts if x["id"] in ids_.split(",")]
     if scripts:
         want = [("premium", sc_.get("purpose", "organic")) for sc_ in scripts]
-        max_att = 2                                       # вторая попытка — только если 3D-переход не попал в план B
+        max_att = 3                                       # ещё попытки — только если 3D-переход не попал в план B
     no3d: set = set()
+    alt3d: dict = {}                                      # id сценария → другой 3D-переход (первый не сел)
+    ALT3D = {"t_spin_match": "t_flip_profile", "t_flip_profile": "t_spin_match"}
 
     def make_script_plan(vi: int):
         sc_ = scripts[vi]
         if sc_["id"] in no3d:                             # 3D-переход не попал в кадр B → склейка (замечание в отчёт)
             sc_ = {**sc_, "visual_pack": {**(sc_.get("visual_pack") or {}), "transition_3d": None}}
+        elif sc_["id"] in alt3d:                          # первый переход не сел → пробуем другой (поворот ↔ ребро)
+            sc_ = {**sc_, "visual_pack": {**(sc_.get("visual_pack") or {}), "transition_3d": alt3d[sc_["id"]]}}
         mode_ = (sc_.get("audio") or {}).get("mode") or (sc_.get("visual_pack") or {}).get("audio_mode") or "music"
         pick_framings()
         tries = max(1, len(all_tracks)) if mode_ == "music" else 1
@@ -1195,7 +1200,13 @@ def main(argv=None) -> int:
                 ctx.avoid_hooks.add(p.hook_id)                # хорошие хуки не повторяем в другие ролики дня
             if scripts:
                 if any(e.startswith("3D-переход не попал") for e in r["errors"]) and p.script["id"] not in no3d:
-                    no3d.add(p.script["id"])
+                    sid_ = p.script["id"]
+                    cur_ = alt3d.get(sid_) or (scripts[vi].get("visual_pack") or {}).get("transition_3d")
+                    if sid_ not in alt3d and cur_ in ALT3D:
+                        alt3d[sid_] = ALT3D[cur_]
+                        print(f"  3D-переход {cur_} не сел в план B — пробуем {ALT3D[cur_]}", flush=True)
+                    else:
+                        no3d.add(sid_)
                     best = r
                     continue
                 best = r if best is None or len(r["errors"]) <= len(best["errors"]) else best

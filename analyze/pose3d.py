@@ -150,8 +150,9 @@ def ask_angles(client, usage, frA, frB, model: str) -> dict:
     return r
 
 
-def landing(final_video: Path, idx: int, color: str, target: dict) -> dict:
-    """3d_landing: маска 3D-чехла в кадре ролика idx против маски чехла плана B (раздел 7)."""
+def landing(final_video: Path, idx: int, color: str, target: dict, debug: Path | None = None) -> dict:
+    """3d_landing: маска 3D-чехла в кадре ролика idx против маски чехла плана B (раздел 7).
+    debug — картинка для отчёта: кадр ролика, контур 3D-чехла (зелёный) и чехла плана B (красный)."""
     import numpy as np
     p = case_pose(final_video, idx, color)
     if "mask" not in p:
@@ -159,6 +160,18 @@ def landing(final_video: Path, idx: int, color: str, target: dict) -> dict:
     a, b = p["mask"].astype(bool), target["mask"].astype(bool)
     iou = float((a & b).sum()) / max(1.0, float((a | b).sum()))
     d = abs(((p["roll"] - target["roll"]) + 45) % 90 - 45)
+    if debug is not None:
+        try:
+            import cv2
+            img = p["frame"].copy()
+            for m_, col in ((b, (0, 0, 255)), (a, (0, 200, 0))):
+                cs, _ = cv2.findContours(m_.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+                cv2.drawContours(img, cs, -1, col, 6)
+            side = np.hstack([cv2.resize(img, (540, 960)), cv2.resize(target["frame"], (540, 960))])
+            cv2.putText(side, f"IoU {iou:.2f}  roll {d:.1f}", (20, 50), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 0, 255), 3)
+            cv2.imwrite(str(debug), side, [cv2.IMWRITE_JPEG_QUALITY, 85])
+        except Exception:                                # noqa: BLE001 — картинка для отчёта не обязательна
+            pass
     return {"ok": iou >= 0.8 and d <= 5, "iou": round(iou, 3), "angle_diff": round(d, 1)}
 
 
