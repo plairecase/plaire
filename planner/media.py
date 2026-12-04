@@ -229,8 +229,10 @@ def scene_light(clip: Path) -> dict:
             "light": {"x": x, "y": y, "warm": bool(warm)}, "grain": grain}
 
 
-def blurred_still(clip: Path, out: Path, idx: int | None = None) -> dict:
-    """Кадр реального плана (по умолчанию последний), размытый ~40 px, — фон 3D в том же мире (раздел 2, п. 6)."""
+def blurred_still(clip: Path, out: Path, idx: int | None = None, scale: float = 1.0, dy: float = 0.0) -> dict:
+    """Кадр реального плана (по умолчанию последний), размытый ~40 px, — фон 3D в том же мире (раздел 2, п. 6).
+    scale / dy — наезд и сдвиг плана в ролике в этот момент: размытый чехол на фоне лежит ровно под реальным
+    (иначе на посадке 3D видна «вторая» размытая копия чехла в другом месте)."""
     import cv2
     import numpy as np
     cap = cv2.VideoCapture(str(clip))
@@ -240,6 +242,10 @@ def blurred_still(clip: Path, out: Path, idx: int | None = None) -> dict:
     cap.release()
     if not ok:
         raise RuntimeError(f"нет кадра в {clip.name}")
+    if scale != 1.0 or dy:
+        fr = cv2.resize(fr, (1080, 1920), interpolation=cv2.INTER_AREA)
+        M = np.float32([[scale, 0, 540 * (1 - scale)], [0, scale, 960 * (1 - scale) + dy]])
+        fr = cv2.warpAffine(fr, M, (1080, 1920), borderMode=cv2.BORDER_REPLICATE)
     h, w = fr.shape[:2]
     small = cv2.resize(fr, (w // 4, h // 4), interpolation=cv2.INTER_AREA)
     small = cv2.GaussianBlur(small, (0, 0), 10)                 # 10 px на 1/4 ≈ 40 px в кадре

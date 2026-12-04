@@ -91,7 +91,8 @@
       "cognac": {
         "roughness": 0.45,
         "tint": 0.85,
-        "normalScale": 0.5
+        "normalScale": 0.5,
+        "rgb": [1.0, 1.0, 0.3]
       }
     }
   },

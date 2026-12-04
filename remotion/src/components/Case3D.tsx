@@ -19,7 +19,9 @@ export type Light3D = {x: number; y: number; warm: boolean};
 export type View = 'top' | 'three_quarter' | 'edge' | 'back';
 
 /** Модель .glb: нормируем по наибольшей стороне, центрируем, Y вверх (раздел 8 инструкции). */
-export type MaterialTune = {roughness?: number | null; tint?: number; normalScale?: number | null};
+// rgb — множитель цвета кожи по каналам (линейный, только material.color): подгонка оттенка 3D к реальному кадру
+export type MaterialTune = {roughness?: number | null; tint?: number; normalScale?: number | null;
+  rgb?: [number, number, number] | null};
 
 export const tuneMaterials = (obj: THREE.Object3D, tune?: MaterialTune) => {
   if (!tune) return;
@@ -30,6 +32,8 @@ export const tuneMaterials = (obj: THREE.Object3D, tune?: MaterialTune) => {
     if (name.includes('metal') || name.includes('magnet') || m.metalness > 0.5) return;   // магниты не трогаем
     if (tune.roughness != null) m.roughness = tune.roughness;
     if (tune.tint != null && tune.tint !== 1) m.color.multiplyScalar(tune.tint);
+    // оттенок — только кожа и торец (подкладка и окошко своего цвета)
+    if (tune.rgb && !/lining|window/.test(name)) m.color.multiply(new THREE.Color(...tune.rgb));
     if (tune.normalScale != null && m.normalMap) m.normalScale.setScalar(tune.normalScale);
     m.needsUpdate = true;
   });

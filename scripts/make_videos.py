@@ -600,8 +600,10 @@ def main(argv=None) -> int:
                         clip_no[0] += 1
                         if l["type"] != "push":                  # «влёт в фактуру» идёт поверх живого кадра A
                             src_a, ia = (ca, fa) if A else (cb, fb)
-                            media.blurred_still(REMOTION / "public" / src_a["src"], REMOTION / "public" / f"clips/tA_{n}.jpg", ia)
-                            media.blurred_still(REMOTION / "public" / cb["src"], REMOTION / "public" / f"clips/tB_{n}.jpg", fb)
+                            media.blurred_still(REMOTION / "public" / src_a["src"], REMOTION / "public" / f"clips/tA_{n}.jpg", ia,
+                                                push_scale(src_a, ia), src_a.get("offsetY", 0))
+                            media.blurred_still(REMOTION / "public" / cb["src"], REMOTION / "public" / f"clips/tB_{n}.jpg", fb,
+                                                push_scale(cb, fb), cb.get("offsetY", 0))
                             l["bgImage"], l["bgImage2"] = f"clips/tA_{n}.jpg", f"clips/tB_{n}.jpg"
                         sl = media.scene_light(REMOTION / "public" / (ca if A else cb)["src"])
                         l["light"] = sl.get("light", {"x": -1, "y": 1, "warm": False})
