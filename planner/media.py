@@ -229,10 +229,12 @@ def scene_light(clip: Path) -> dict:
             "light": {"x": x, "y": y, "warm": bool(warm)}, "grain": grain}
 
 
-def blurred_still(clip: Path, out: Path, idx: int | None = None, scale: float = 1.0, dy: float = 0.0) -> dict:
+def blurred_still(clip: Path, out: Path, idx: int | None = None, scale: float = 1.0, dy: float = 0.0,
+                  sharp: bool = False) -> dict:
     """Кадр реального плана (по умолчанию последний), размытый ~40 px, — фон 3D в том же мире (раздел 2, п. 6).
     scale / dy — наезд и сдвиг плана в ролике в этот момент: размытый чехол на фоне лежит ровно под реальным
-    (иначе на посадке 3D видна «вторая» размытая копия чехла в другом месте)."""
+    (иначе на посадке 3D видна «вторая» размытая копия чехла в другом месте).
+    sharp — записать резкий кадр 1080×1920 (размытие, наезд и свет рисует Remotion по ходу перехода)."""
     import cv2
     import numpy as np
     cap = cv2.VideoCapture(str(clip))
@@ -246,6 +248,9 @@ def blurred_still(clip: Path, out: Path, idx: int | None = None, scale: float = 
         fr = cv2.resize(fr, (1080, 1920), interpolation=cv2.INTER_AREA)
         M = np.float32([[scale, 0, 540 * (1 - scale)], [0, scale, 960 * (1 - scale) + dy]])
         fr = cv2.warpAffine(fr, M, (1080, 1920), borderMode=cv2.BORDER_REPLICATE)
+    if sharp and fr.shape[:2] != (1920, 1080):
+        fr = cv2.resize(fr, (1080, 1920), interpolation=cv2.INTER_AREA)
+    sharp_fr = fr
     h, w = fr.shape[:2]
     small = cv2.resize(fr, (w // 4, h // 4), interpolation=cv2.INTER_AREA)
     small = cv2.GaussianBlur(small, (0, 0), 10)                 # 10 px на 1/4 ≈ 40 px в кадре
@@ -253,6 +258,6 @@ def blurred_still(clip: Path, out: Path, idx: int | None = None, scale: float = 
     # немного светлее и спокойнее: 3D-чехол должен читаться на фоне (тёмный чехол на сером терялся)
     big = cv2.addWeighted(big, 0.82, np.full_like(big, 235), 0.18, 0)
     out.parent.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(out), big, [cv2.IMWRITE_JPEG_QUALITY, 90])
+    cv2.imwrite(str(out), sharp_fr if sharp else big, [cv2.IMWRITE_JPEG_QUALITY, 92])
     L = cv2.cvtColor(big, cv2.COLOR_BGR2LAB)[..., 0]
     return {"lum_top": round(float(L[int(h * 0.12):int(h * 0.3)].mean()) / 255, 3)}

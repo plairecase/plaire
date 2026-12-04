@@ -925,6 +925,7 @@ def _transition(kind, ctx, chosen, clips, clip_roles, after3d, seg3d_layers, scr
     _, k, cut, start, land = max(cands)
     # склейку закрывает 3D; после «влёта в фактуру» план B выходит из наезда
     orig_tin = dict(clips[k].get("transitionIn") or {"type": "punch", "frames": 4})
+    orig_tout = clips[k - 1].get("transitionOut")
     clips[k]["transitionIn"] = {"type": "zoom", "frames": 6} if kind == "t_push_through" else {"type": "cut", "frames": 0}
     clips[k - 1].pop("transitionOut", None)
     # текст: текст A уходит со стартом перехода, текст B появляется, когда чехол приземлился
@@ -940,7 +941,7 @@ def _transition(kind, ctx, chosen, clips, clip_roles, after3d, seg3d_layers, scr
     return {"type": TRANS3D[kind]["layer"], "scene": kind, "model": model, "tune": ctx.tunes.get(C),
             "from": start, "durationInFrames": land - start, "fade": FADE3D, "clipA": k - 1, "clipB": k, "poses": poses,
             "color": C, "ink": pal.get("ink", "#1d1d1b"), "restoreScreens": restore,
-            "restoreClip": orig_tin}
+            "restoreClip": orig_tin, "restoreClipOut": orig_tout}
 
 
 # ------------------------------------------------------------------ проверки fix-03 по плану монтажа

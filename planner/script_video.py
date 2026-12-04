@@ -156,12 +156,16 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     t = 0.0
     for i, ch in enumerate(cast["chosen"]):
         b, s, d = ch["beat"], ch["shot"], ch["dur"]
-        tin = b.get("transition_in") or ("cut_on_beat" if calm else "punch")
+        # владелец 04.12: «переходы профессиональнее, под TikTok» — в спокойном темпе вместо голой склейки
+        # по очереди наезд сквозь склейку (zoom_blur) и свайп со смазом (whip); склейка по-прежнему на доле.
+        # Склейку, которую закрывает 3D-переход, planner/worlds.py потом заменит на cut.
+        tin = b.get("transition_in") or (("zoom_blur" if i % 2 else "whip") if calm else "punch")
         tr = None
         if i > 0:
             tr = {"cut_on_beat": {"type": "cut", "frames": 0}, "cut": {"type": "cut", "frames": 0},
                   "punch": {"type": "punch", "frames": 4}, "zoom": {"type": "zoom", "frames": 6},
-                  "whip": {"type": "whip", "frames": 6}}.get(tin, {"type": "cut", "frames": 0})
+                  "whip": {"type": "whip", "frames": 6},
+                  "zoom_blur": {"type": "zoom_blur", "frames": 6}}.get(tin, {"type": "cut", "frames": 0})
         ov = tr["frames"] / fps if tr and tr["type"] in ("zoom", "whip") else 0.0
         segments.append(seg(s, max(s["shot"]["start"] + caster.EDGE, ch["src_start"] - ov), d + ov))
         push = {"punch_in": [1.0, 1.10], "static": [1.0, 1.0], "push_in": [1.0, 1.04],
@@ -175,6 +179,11 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             clip["transitionIn"] = tr
             if tr["type"] in ("zoom", "whip"):
                 clips[-1]["transitionOut"] = tr
+                if tr["type"] == "whip":                    # свайп — с настоящим размытием движения (§4.3)
+                    clip["camera"] = {"motionBlur": 6}
+                    clips[-1].setdefault("camera", {})["motionBlur"] = 6
+            elif tr["type"] == "zoom_blur":
+                clips[-1]["transitionOut"] = {"type": "zoom_blur", "frames": 4}   # разгон в наезд до склейки
         clips.append(clip)
         chosen3.append((s, b["role"], round(d / unit)))
         kind = SFX.get(b.get("sfx"), None) if "sfx" in b else BEATS[b["role"]]["sfx"]
@@ -350,7 +359,10 @@ def checks(plan: Plan, unit: float) -> dict:
     share = sum(x["dur"] for x in plan.shots if x["world"] == main or x["role"] == "a_match_cut_pair") / total
     hands = [x["hands"] for x in shots if x["hands"] in ("bare", "gloves")]
     colors = [x["color"] for x in shots if x["color"] in ("black", "cognac")]
-    cuts = [c["from"] for c in plan.props["clips"][1:]]
+    # у свайпа/наезда с перекрытием склейка — в конце перекрытия (план B начат раньше на frames)
+    cuts = [c["from"] + ((c.get("transitionIn") or {}).get("frames", 0)
+                         if (c.get("transitionIn") or {}).get("type") in ("zoom", "whip") else 0)
+            for c in plan.props["clips"][1:]]
     on_grid = all(abs(f / fps / unit - round(f / fps / unit)) * unit * fps <= 1.01 for f in cuts)
     reading = all(sc["durationInFrames"] / fps + 1e-6 >= reading_s(sc["text"]) or sc.get("role") == "loop"
                   for sc in plan.props["screens"])

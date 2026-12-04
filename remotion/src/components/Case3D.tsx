@@ -485,9 +485,9 @@ export const FlyBackdrop: React.FC<{total: number}> = ({total}) => {
 export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?: View; tune?: MaterialTune;
   src2?: string; tune2?: MaterialTune; bg?: string; bgImage?: string; light?: Light3D; grain?: number; fade?: number;
   ink?: string; size?: number; bgImage2?: string; poseA?: Pose2D; poseB?: Pose2D; labels?: string[];
-  set?: 'rich' | 'plain'; angle?: number}> = (
+  set?: 'rich' | 'plain'; angle?: number; bgSharp?: boolean}> = (
   {src, scene, total, view, tune, src2, tune2, bg, bgImage, light, grain = 0, fade = 0, ink, size, bgImage2,
-    poseA, poseB, labels, set, angle}) => {
+    poseA, poseB, labels, set, angle, bgSharp}) => {
   const {width, height} = useVideoConfig();
   const frame = useCurrentFrame();
   const obj = useModel(src);
@@ -526,11 +526,30 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
     profile: -0.5, hero: -0.565};
   const plinthTop = PLINTH[scene] ?? null;
   const floorY = rich ? (plinthTop !== null ? plinthTop - 0.34 : floor - 0.12) : floor;
+  // «камера» 3D-перехода (владелец 04.12: «переходы профессиональнее, под TikTok»): фоны A/B резкие на стыках
+  // с живыми планами; к середине — наезд 1 → 1.12 на чехол, размытие фона и вспышка света, на пике — смена фона
+  // A → B за ~4 кадра (не долгий «мыльный» наплыв); к посадке камера и фон возвращаются ровно в кадр B
+  const cam = trans && !clear && !!bgSharp && !!poseA;
+  const T3 = Math.max(1, total - 1 - fade);                // кадр, где чехол уже в позе B
+  const u3 = Math.min(1, Math.max(0, frame / T3));
+  const zoom = cam ? 1 + 0.12 * Math.sin(Math.PI * u3) : 1;
+  const pB = poseB ?? poseA;
+  const camOrigin = cam && poseA && pB ? `${lerp(poseA.cx, pB.cx, u3).toFixed(1)}px ${lerp(poseA.cy, pB.cy, u3).toFixed(1)}px`
+    : '50% 50%';
+  const blurA = cam ? 28 * Math.pow(Math.min(1, u3 / 0.5), 1.6) : 0;
+  const blurB = !cam ? 0 : frame <= T3 ? 10 + 18 * Math.pow(Math.min(1, Math.max(0, (1 - u3) / 0.5)), 1.6)
+    : 10 * Math.max(0, 1 - (frame - T3) / Math.max(1, fade));
+  const swapB = cam ? interpolate(u3, [0.44, 0.56], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}) : 0;
+  const flash = cam ? 0.2 * Math.exp(-Math.pow((u3 - 0.5) / 0.09, 2)) : 0;
+  const bgFilter = (b: number) => [b > 0.3 ? `blur(${b.toFixed(1)}px)` : '', flash > 0.005 ? `brightness(${(1 + flash).toFixed(3)})` : '']
+    .filter(Boolean).join(' ') || undefined;
   const isBlack = /black/i.test(src);
   const look = setLook(isBlack ? 'black' : 'cognac');
   const dk = isBlack ? 0.45 : 1;
   return (
-    <div style={{position: 'absolute', inset: 0, background: back, opacity}}>
+    <div style={{position: 'absolute', inset: 0, background: back, opacity, overflow: 'hidden'}}>
+      <div style={{position: 'absolute', inset: 0, transform: zoom > 1.0005 ? `scale(${zoom.toFixed(4)})` : undefined,
+        transformOrigin: camOrigin}}>
       {apple ? (
         // фон-градиент paper → stone, мягкая контактная тень (слои: фон, тень, чехол, текст)
         <div style={{position: 'absolute', inset: 0,
@@ -539,12 +558,23 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
       {apple && !rich ? <div style={{position: 'absolute', left: '28%', right: '28%', top: '61%', height: '5%', borderRadius: '50%',
         background: 'radial-gradient(ellipse at center, rgba(0,0,0,0.22) 0%, rgba(0,0,0,0) 70%)', filter: 'blur(10px)',
         opacity: fill}} /> : null}
-      {segment && bgImage && !clear && !apple && !rich ? (
+      {cam && bgImage ? (
+        <>
+          <Img src={staticFile(bgImage)} style={{position: 'absolute', inset: 0, width: '100%', height: '100%',
+            objectFit: 'cover', filter: bgFilter(blurA)}} />
+          {bgImage2 ? <Img src={staticFile(bgImage2)} style={{position: 'absolute', inset: 0, width: '100%', height: '100%',
+            objectFit: 'cover', opacity: swapB, filter: bgFilter(blurB)}} /> : null}
+          {/* лёгкая светлая вуаль по мере размытия: 3D-чехол читается на пёстром фоне */}
+          <div style={{position: 'absolute', inset: 0, background: 'rgb(238,236,232)',
+            opacity: 0.16 * Math.max(blurA * (1 - swapB), blurB * swapB) / 28}} />
+        </>
+      ) : null}
+      {segment && bgImage && !clear && !apple && !rich && !cam ? (
         // фон — тот же мир: последний кадр соседнего реального плана, размытый (раздел 2, п. 6)
         <Img src={staticFile(bgImage)} style={{position: 'absolute', inset: 0, width: '100%', height: '100%',
           objectFit: 'cover'}} />
       ) : null}
-      {trans && bgImage2 ? (
+      {trans && bgImage2 && !cam ? (
         // переход: фон плавно от фона A к фону B
         <Img src={staticFile(bgImage2)} style={{position: 'absolute', inset: 0, width: '100%', height: '100%',
           objectFit: 'cover', opacity: interpolate(frame, [total * 0.3, total * 0.7], [0, 1],
@@ -630,6 +660,7 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
             <Model obj={obj2} scene={scene} total={total} frame={frame} tune={tune2} slot={1} size={size} />
           ) : null}
         </ThreeCanvas>
+      </div>
       </div>
       {segment && !clear ? <Grain amount={grain} seed={frame % 97} /> : null}
       {scene === 'profile' ? <Callout frame={frame} total={total} color={ink ?? palette.ink} size={size ?? 0.85} /> : null}

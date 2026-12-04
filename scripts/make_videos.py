@@ -603,11 +603,14 @@ def main(argv=None) -> int:
                         clip_no[0] += 1
                         if l["type"] != "push":                  # «влёт в фактуру» идёт поверх живого кадра A
                             src_a, ia = (ca, fa) if A else (cb, fb)
+                            # фоны — резкие кадры A и B: размытие, наезд камеры и вспышку на смене рисует
+                            # Case3D по ходу перехода (владелец 04.12: «переходы профессиональнее, под TikTok»)
                             media.blurred_still(REMOTION / "public" / src_a["src"], REMOTION / "public" / f"clips/tA_{n}.jpg", ia,
-                                                push_scale(src_a, ia), src_a.get("offsetY", 0))
+                                                push_scale(src_a, ia), src_a.get("offsetY", 0), sharp=True)
                             media.blurred_still(REMOTION / "public" / cb["src"], REMOTION / "public" / f"clips/tB_{n}.jpg", fb,
-                                                push_scale(cb, fb), cb.get("offsetY", 0))
+                                                push_scale(cb, fb), cb.get("offsetY", 0), sharp=True)
                             l["bgImage"], l["bgImage2"] = f"clips/tA_{n}.jpg", f"clips/tB_{n}.jpg"
+                            l["bgSharp"] = True
                         sl = media.scene_light(REMOTION / "public" / (ca if A else cb)["src"])
                         l["light"] = sl.get("light", {"x": -1, "y": 1, "warm": False})
                         l["grain"] = sl.get("grain", 0.05)
@@ -620,6 +623,8 @@ def main(argv=None) -> int:
                 print(f"  3D-переход {l['scene']} убран: {why} — обычная склейка", flush=True)
                 layers.remove(l)
                 cb["transitionIn"] = l.get("restoreClip") or {"type": "punch", "frames": 4}
+                if l.get("restoreClipOut"):
+                    ca["transitionOut"] = l["restoreClipOut"]
                 for i_, f_, d_ in l.get("restoreScreens", []):    # текст снова живёт весь свой план
                     p.props["screens"][i_]["from"], p.props["screens"][i_]["durationInFrames"] = f_, d_
                 if getattr(p, "three", None):

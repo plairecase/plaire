@@ -9,7 +9,10 @@ import {easeIn} from './anim';
  *  zoom  — входящий план из 125 % и размытия, резко садится на место;
  *  push  — входящий план выталкивает текущий снизу вверх;
  *  whip  — быстрый свайп вбок с размытием движения;
- *  punch — прямая склейка с коротким толчком масштаба 112 % → 100 % (в бит). */
+ *  punch — прямая склейка с коротким толчком масштаба 112 % → 100 % (в бит);
+ *  zoom_blur — TikTok-наезд сквозь склейку (владелец 04.12: «переходы профессиональнее, под TikTok»):
+ *    уходящий план разгоняется в наезд 1 → 1.32 с размытием и вспышкой света, жёсткая склейка ровно на доле,
+ *    входящий выходит из того же наезда 1.32 → 1 и тормозит — без перекрытия и двойной экспозиции. */
 // кадр, опущенный под текст: только верхний край растворяется в поле (по бокам кадр не уменьшен — без краёв)
 const FILL_MASK = 'linear-gradient(to bottom, transparent 0%, black 9%)';
 
@@ -52,7 +55,23 @@ const Clip: React.FC<{clip: ClipSpec}> = ({clip}) => {
         ? interpolate(frame, [0, hit], [1, 1.12], {extrapolateRight: 'clamp'})
         : interpolate(frame, [hit, total], [1.12, 1.05], {easing: easeIn, extrapolateRight: 'clamp'}));
   }
+  let bright = 1;
+  if (tin && tin.type === 'zoom_blur' && frame < tin.frames) {
+    // выход из наезда: быстро в начале, мягкая посадка (кривая enter)
+    const p = interpolate(frame, [0, tin.frames], [0, 1], {easing: ease('enter'), extrapolateRight: 'clamp'});
+    scale *= 1 + 0.32 * (1 - p);
+    blur = Math.max(blur, 22 * (1 - p));
+    bright = 1 + 0.22 * (1 - p);
+  }
   const tout = clip.transitionOut;
+  if (tout && tout.type === 'zoom_blur' && frame >= total - tout.frames) {
+    // разгон в наезд (кривая exit: медленно → быстро), к склейке — пик размытия и света
+    const q = interpolate(frame, [total - tout.frames, total - 1], [0, 1], {easing: ease('exit'),
+      extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+    scale *= 1 + 0.32 * q;
+    blur = Math.max(blur, 22 * q);
+    bright = Math.max(bright, 1 + 0.22 * q);
+  }
   if (tout && (tout.type === 'push' || tout.type === 'whip' || tout.type === 'zoom') && frame >= total - tout.frames) {
     const q = interpolate(frame, [total - tout.frames, total], [0, 1], {easing: easeIn, extrapolateLeft: 'clamp'});
     if (tout.type === 'push') {
@@ -69,7 +88,8 @@ const Clip: React.FC<{clip: ClipSpec}> = ({clip}) => {
     <AbsoluteFill
       style={{
         opacity: clip.fillColor ? 1 : opacity,
-        filter: blur > 0.3 ? `blur(${blur}px)` : undefined,
+        filter: [blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : '', bright > 1.005 ? `brightness(${bright.toFixed(3)})` : '']
+          .filter(Boolean).join(' ') || undefined,
         transform: `translate(${tx}%, ${ty}%) translateY(${clip.offsetY ?? 0}px)`,
       }}
     >

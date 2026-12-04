@@ -1,6 +1,6 @@
 export type TextColor = 'ink' | 'white';
 
-export type TransitionType = 'cut' | 'zoom' | 'push' | 'whip' | 'punch' | 'impact';
+export type TransitionType = 'cut' | 'zoom' | 'push' | 'whip' | 'punch' | 'impact' | 'zoom_blur';
 
 export type Transition = {
   type: TransitionType;
@@ -36,6 +36,8 @@ export type MotionSpec = {
   exit: {preset: string; start: number; end: number} | null;
   drift: {dir: number; pct_per_s: number};
   stagger: number;
+  // «текст живёт в музыке» (владелец 04.12: больше анимации текста): лёгкий толчок масштаба на каждую долю
+  pulse?: {beat: number; start: number; end: number; amp?: number} | null;
 };
 
 export type TextScreen = {
@@ -84,6 +86,7 @@ export type Layer3D = {
   bgImage?: string;          // размытый кадр соседнего реального плана (public/), поверх bg
   size?: number;             // масштаб модели: чехол того же размера, что в соседнем кадре
   bgImage2?: string;         // переход: размытый кадр плана B (фон плавно A → B)
+  bgSharp?: boolean;         // переход: фоны A/B резкие — размытие, наезд камеры и вспышку на смене рисует Case3D
   poseA?: {cx: number; cy: number; h: number; roll: number; yaw: number; pitch: number};
   poseB?: {cx: number; cy: number; h: number; roll: number; yaw: number; pitch: number};
   light?: {x: number; y: number; warm: boolean};

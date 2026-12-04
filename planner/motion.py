@@ -23,7 +23,9 @@ PRESETS = {
     "letter_rise":     {"kind": "enter", "ease": "enter", "ms": 600},
     "tracking_settle": {"kind": "enter", "ease": "enter", "ms": 700},
     "line_wipe":       {"kind": "enter", "ease": "move", "ms": 500},
+    "pop_in":          {"kind": "enter", "spring": "magnet"},      # TikTok: слова выпрыгивают 0.5 → 1 с отскоком
     "scale_punch":     {"kind": "accent", "spring": "snappy"},
+    "highlight_box":   {"kind": "accent", "ease": "enter", "ms": 450},  # TikTok: плашка-маркер под словом
     "underline_draw":  {"kind": "accent", "ease": "enter", "ms": 400},
     "color_sweep":     {"kind": "accent", "ease": "move", "ms": 500},
     "weight_pulse":    {"kind": "accent", "spring": "smooth"},
@@ -33,9 +35,13 @@ PRESETS = {
     "split_reveal":    {"kind": "exit", "ease": "move", "ms": 450},
 }
 HEAVY = {"morph_to_next", "split_reveal", "word_roll", "kinetic_burst"}
-NATIVE_OK = {"settle", "word_cascade", "scale_punch", "underline_draw", "word_roll", "blur_out_up", "follow_object"}
-ENTER_APPLE = ("blur_rise", "mask_up", "line_wipe", "tracking_settle", "word_cascade", "letter_rise")
-ACCENT_APPLE = ("underline_draw", "color_sweep", "scale_punch", "weight_pulse")
+NATIVE_OK = {"settle", "word_cascade", "scale_punch", "underline_draw", "word_roll", "blur_out_up", "follow_object",
+             "pop_in", "highlight_box"}
+# владелец 04.12: «на текст больше анимации» (под TikTok) — в пулах pop_in и highlight_box, у хука — плашка-маркер,
+# и всё время показа текст толкается в такт (pulse)
+ENTER_APPLE = ("pop_in", "blur_rise", "mask_up", "word_cascade", "line_wipe", "letter_rise", "tracking_settle")
+ACCENT_APPLE = ("highlight_box", "color_sweep", "scale_punch", "underline_draw", "weight_pulse")
+PULSE = 0.025                       # толчок масштаба на долю (2.5 %), затухает за долю
 NARROW = {"slim", "ultra-slim", "flat", "thin", "narrow", "slimmer", "flatter"}   # «шрифт изображает смысл»: сжимается
 _STRIP = re.compile(r"[^\w€'-]+", re.UNICODE)
 
@@ -167,6 +173,8 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
                 accent = meta["accent_motion"]
             elif ws in NARROW and style == "apple":
                 accent = "width_morph"
+            elif i == 0:
+                accent = "highlight_box"                    # хук: ключевое слово под маркером (TikTok)
             else:
                 accent = acc_pool[i % len(acc_pool)]
             if i == 0:
@@ -219,6 +227,11 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
                       "pct_per_s": 0.0 if loop else round(rng.uniform(*tm["text_drift_pct_per_s"]), 2)},
             "stagger": round(rng.uniform(*tm["word_stagger_ms"]) / 1000 * fps, 2),
         }
+        # толчок в такт: после посадки (у хука — после акцента) до выхода; луп последнюю долю стоит (= кадр 0)
+        p_start = land if i else (a_land if a_land is not None else round(beat))
+        p_end = x_start if exit_ else (n - round(beat) if loop or sc.get("holdEnd") else n)
+        sc["motion"]["pulse"] = {"beat": round(beat, 3), "start": int(p_start), "end": int(p_end), "amp": PULSE} \
+            if beat >= 6 and p_end - p_start >= beat else None
         for p in (enter, accent, exit_):
             if p:
                 used.append(p)

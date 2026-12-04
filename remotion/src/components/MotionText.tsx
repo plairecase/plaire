@@ -43,6 +43,19 @@ const Accent: React.FC<{m: MotionSpec; frame: number; fps: number; children: Rea
     return <span style={{display: 'inline-block', transform: `scale(${sc})`, transformOrigin: '50% 70%',
       margin: `0 ${pad.toFixed(3)}em`}}>{children}</span>;
   }
+  if (p === 'highlight_box') {
+    // TikTok-маркер (владелец 04.12: «на текст больше анимации»): плашка цвета коньяк прорисовывается под словом
+    // слева направо, слово на ней — белое. На кадре 0 хука плашки ещё нет (появляется через 0.2–0.3 с)
+    const q = prog(frame, a.start, a.land, 'enter');
+    return (
+      <span style={{position: 'relative', display: 'inline-block', isolation: 'isolate'}}>
+        {q > 0 ? <span aria-hidden style={{position: 'absolute', left: '-0.12em', right: '-0.12em', top: '0.06em',
+          bottom: '-0.02em', borderRadius: '0.14em', background: palette.cognac, zIndex: -1,
+          transform: `scaleX(${q.toFixed(4)})`, transformOrigin: '0 50%'}} /> : null}
+        <span style={{color: q > 0.35 ? '#ffffff' : undefined, textShadow: q > 0.35 ? 'none' : undefined}}>{children}</span>
+      </span>
+    );
+  }
   if (p === 'underline_draw') {
     const q = prog(frame, a.start, a.land, 'enter');
     return (
@@ -100,6 +113,12 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
   const life = prog(frame, 0, total, 'move');
   const driftPx = m.drift.dir * (m.drift.pct_per_s / 100) * 1080 * (total / fps) * life;
   let blockScale = 1 + 0.02 * life;
+  // толчок в такт музыке: на каждой доле +2.5 % за 2 кадра и затухание (planner/motion.py → pulse)
+  const pl = m.pulse;
+  if (pl && pl.beat > 0 && frame >= pl.start && frame < pl.end) {
+    const ph = (frame - pl.start) % pl.beat;
+    blockScale *= 1 + (pl.amp ?? 0.025) * Math.min(1, ph / 2) * Math.exp(-ph / (pl.beat * 0.28));
+  }
   let blockOpacity = 1;
   let blockBlur = 0;
   let blockY = 0;
@@ -151,6 +170,11 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
       const p = prog(frame, t0, t0 + ef, 'enter');
       st = {...st, transform: `translateY(${(1 - p) * 110}%)`};
       wrapMask = true;
+    } else if (e.preset === 'pop_in') {
+      // слова выпрыгивают по очереди: 0.5 → 1 на пружине magnet (лёгкий перелёт ≤ 3 %) и подъём на 30 px
+      const p = frame < t0 ? 0 : appleSpring({frame, fps, preset: e.spring ?? 'magnet', delay: t0});
+      st = {...st, opacity: Math.min(1, p * 3), transform: `translateY(${((1 - p) * 30).toFixed(1)}px) scale(${(0.5 + 0.5 * p).toFixed(4)})`,
+        transformOrigin: '50% 80%'};
     } else if (e.preset === 'word_cascade') {
       const p = frame < t0 ? 0 : appleSpring({frame, fps, preset: e.spring ?? 'snappy', delay: t0});
       st = {...st, opacity: Math.min(1, p * 2), transform: `translateY(${-(1 - p) * 20}px)`};
