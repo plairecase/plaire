@@ -1,0 +1,567 @@
+{
+ "props": {
+  "template": "script",
+  "style": "premium",
+  "fps": 30,
+  "durationInFrames": 212,
+  "clips": [
+   {
+    "src": "clips/c5.mp4",
+    "from": 0,
+    "durationInFrames": 53,
+    "pushIn": [
+     1.176,
+     1.223
+    ],
+    "role": "a_introducing_open",
+    "offsetY": 150,
+    "roomFor": "text",
+    "camera": {}
+   },
+   {
+    "src": "clips/c6.mp4",
+    "from": 53,
+    "durationInFrames": 53,
+    "pushIn": [
+     1.176,
+     1.238
+    ],
+    "role": "a_fact_single",
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "offsetY": 150,
+    "roomFor": "text",
+    "transitionOut": {
+     "type": "whip",
+     "frames": 6
+    },
+    "camera": {
+     "motionBlur": 6
+    }
+   },
+   {
+    "src": "clips/c7.mp4",
+    "from": 100,
+    "durationInFrames": 85,
+    "pushIn": [
+     1.0,
+     1.045
+    ],
+    "role": "open_inside",
+    "transitionIn": {
+     "type": "whip",
+     "frames": 6
+    },
+    "camera": {
+     "motionBlur": 6
+    },
+    "offsetY": 171,
+    "roomFor": "text",
+    "fill": true,
+    "fillColor": "#d4c6bb",
+    "fillGradient": "linear-gradient(to right, #d2c5ba 5.6%, #d4c7bb 16.7%, #d5c8bb 27.8%, #d5c8bc 38.9%, #d5c7bc 50.0%, #d4c6bb 61.1%, #d3c4ba 72.2%, #cec1b7 83.3%, #ccbfb5 94.4%)"
+   },
+   {
+    "src": "clips/c8.mp4",
+    "from": 185,
+    "durationInFrames": 27,
+    "pushIn": [
+     1.176,
+     1.176
+    ],
+    "preroll": true,
+    "freeze": false,
+    "holdStart": 0,
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "role": "loop",
+    "offsetY": 150,
+    "roomFor": "text"
+   }
+  ],
+  "screens": [
+   {
+    "from": 0,
+    "durationInFrames": 43,
+    "text": "Stop carrying condoms loose.",
+    "eyebrow": null,
+    "animateIn": false,
+    "role": "a_introducing_open",
+    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+    "layout": "L1",
+    "anim": "none",
+    "beatFrames": 13,
+    "top": 300,
+    "color": "ink",
+    "plate": false,
+    "motion": {
+     "style": "apple",
+     "enter": {
+      "preset": "settle",
+      "start": 0,
+      "land": 24,
+      "frames": 24
+     },
+     "accent": {
+      "preset": "highlight_box",
+      "word": 1,
+      "start": 7,
+      "land": 21
+     },
+     "exit": {
+      "preset": "blur_out_up",
+      "start": 34,
+      "end": 43
+     },
+     "drift": {
+      "dir": -1,
+      "pct_per_s": 0.52
+     },
+     "stagger": 1.94,
+     "pulse": null
+    },
+    "scrim": false,
+    "measured": {
+     "lum": 0.87,
+     "detail": 2.8
+    }
+   },
+   {
+    "from": 63,
+    "durationInFrames": 43,
+    "text": "Looks like a mini wallet.",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "a_fact_single",
+    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
+    "layout": "L1",
+    "anim": "words",
+    "beatFrames": 13,
+    "top": 300,
+    "color": "ink",
+    "plate": false,
+    "motion": {
+     "style": "apple",
+     "enter": {
+      "preset": "pop_in",
+      "start": 1,
+      "land": 13,
+      "frames": 12
+     },
+     "accent": {
+      "preset": "scale_punch",
+      "word": 4,
+      "start": 18,
+      "land": 33
+     },
+     "exit": {
+      "preset": "blur_out_up",
+      "start": 34,
+      "end": 43
+     },
+     "drift": {
+      "dir": 1,
+      "pct_per_s": 0.54
+     },
+     "stagger": 2.2,
+     "pulse": {
+      "beat": 13.23,
+      "start": 13,
+      "end": 34,
+      "amp": 0.025
+     }
+    },
+    "scrim": false,
+    "measured": {
+     "lum": 0.83,
+     "detail": 5.0
+    }
+   },
+   {
+    "from": 106,
+    "durationInFrames": 79,
+    "text": "Holds 2. Hidden magnet.",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "open_inside",
+    "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
+    "layout": "L1",
+    "anim": "words",
+    "beatFrames": 13,
+    "top": 300,
+    "color": "ink",
+    "plate": false,
+    "motion": {
+     "style": "apple",
+     "enter": {
+      "preset": "word_cascade",
+      "start": 11,
+      "land": 26,
+      "frames": 15
+     },
+     "accent": {
+      "preset": "underline_draw",
+      "word": 3,
+      "start": 34,
+      "land": 46
+     },
+     "exit": {
+      "preset": "depth_push",
+      "start": 67,
+      "end": 79
+     },
+     "drift": {
+      "dir": -1,
+      "pct_per_s": 0.31
+     },
+     "stagger": 1.89,
+     "pulse": {
+      "beat": 13.23,
+      "start": 26,
+      "end": 67,
+      "amp": 0.025
+     }
+    },
+    "scrim": false,
+    "measured": {
+     "lum": 0.81,
+     "detail": 2.1
+    }
+   },
+   {
+    "from": 185,
+    "durationInFrames": 27,
+    "text": "Stop carrying condoms loose.",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "loop",
+    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+    "layout": "L1",
+    "anim": "reveal",
+    "beatFrames": 13,
+    "top": 300,
+    "holdEnd": true,
+    "color": "ink",
+    "plate": false,
+    "motion": {
+     "style": "apple",
+     "enter": {
+      "preset": "blur_rise",
+      "start": 0,
+      "land": 13,
+      "frames": 13
+     },
+     "accent": null,
+     "exit": null,
+     "drift": {
+      "dir": 1,
+      "pct_per_s": 0.0
+     },
+     "stagger": 1.81,
+     "pulse": null
+    },
+    "scrim": false,
+    "measured": {
+     "lum": 0.86,
+     "detail": 3.5
+    }
+   }
+  ],
+  "textColor": "white",
+  "endFrame": null,
+  "threeD": [
+   {
+    "type": "flip",
+    "scene": "t_flip_profile",
+    "model": "models/black.glb",
+    "tune": {
+     "roughness": null,
+     "tint": 1.0,
+     "normalScale": null
+    },
+    "from": 40,
+    "durationInFrames": 26,
+    "fade": 3,
+    "clipA": 0,
+    "clipB": 1,
+    "poses": "AB",
+    "color": "black",
+    "ink": "#121212",
+    "restoreScreens": [
+     [
+      0,
+      0,
+      53
+     ],
+     [
+      1,
+      53,
+      53
+     ],
+     [
+      2,
+      106,
+      79
+     ],
+     [
+      3,
+      185,
+      27
+     ]
+    ],
+    "restoreClip": {
+     "type": "zoom_blur",
+     "frames": 6
+    },
+    "restoreClipOut": {
+     "type": "zoom_blur",
+     "frames": 4
+    },
+    "poseA": {
+     "cx": 575.5,
+     "cy": 1012.5,
+     "h": 922.6,
+     "w": 937.8,
+     "roll": -26.6,
+     "yaw": 0.0,
+     "pitch": 0.0
+    },
+    "poseB": {
+     "cx": 607.9,
+     "cy": 1097.8,
+     "h": 838.4,
+     "w": 866.9,
+     "roll": 17.1,
+     "yaw": 0.0,
+     "pitch": 0.0
+    },
+    "bgImage": "clips/tA_9.jpg",
+    "bgImage2": "clips/tB_9.jpg",
+    "bgSharp": true,
+    "light": {
+     "x": -1.0,
+     "y": 1.0,
+     "warm": true
+    },
+    "grain": 0.03
+   }
+  ],
+  "textAnim": "reveal",
+  "textMode": "script"
+ },
+ "shots": [
+  {
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+   "file": "IMG_1384.MOV",
+   "role": "a_introducing_open",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 1.764,
+   "three": null
+  },
+  {
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
+   "file": "IMG_1384.MOV",
+   "role": "a_fact_single",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 1.764,
+   "three": null
+  },
+  {
+   "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
+   "file": "IMG_1386.MOV",
+   "role": "open_inside",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "black",
+   "inside": true,
+   "both": false,
+   "dur": 2.646,
+   "three": null
+  },
+  {
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+   "file": "IMG_1384.MOV",
+   "role": "loop",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 0.882,
+   "three": null
+  }
+ ],
+ "checks": {
+  "world": "studio_paper",
+  "world_share": 1.0,
+  "world_consistency": true,
+  "hands_consistency": true,
+  "color_consistency": true,
+  "reading_time_ok": false,
+  "cuts_on_beats": true,
+  "whole_bars": true,
+  "first_cut_s": 1.77,
+  "max_shot_s": 2.65,
+  "price_on_screen": false,
+  "3d_share": 0.12,
+  "3d_share_ok": true,
+  "3d_landing": [
+   {
+    "ok": true,
+    "iou": 0.954,
+    "angle_diff": 0.1
+   }
+  ],
+  "loop_ssim": 0.997
+ },
+ "visual": null,
+ "script": {
+  "id": "2026-12-04_studio3d_black_tt",
+  "type": "premium_product",
+  "purpose": "organic",
+  "series": null,
+  "brief_id": "daily_studio3d",
+  "world": "studio_paper",
+  "color": "black",
+  "structure": "a_introducing_open → a_fact_single → open_inside → a_hard_stop_loop",
+  "angle": "Закреплённый формат: студия, 3D-переход между двумя закрытыми планами, открытый чехол.",
+  "hook": {
+   "text": [
+    "Stop carrying condoms loose."
+   ],
+   "mechanic": "bold_claim"
+  },
+  "beats": [
+   {
+    "n": 1,
+    "beats": [
+     1,
+     4
+    ],
+    "role": "a_introducing_open",
+    "shot_need": {
+     "need": "hero_closed"
+    },
+    "on_screen": "Stop carrying condoms loose.",
+    "layout": "L1"
+   },
+   {
+    "n": 2,
+    "beats": [
+     5,
+     8
+    ],
+    "role": "a_fact_single",
+    "shot_need": {
+     "need": "hero_closed"
+    },
+    "on_screen": "Looks like a mini wallet."
+   },
+   {
+    "n": 3,
+    "beats": [
+     9,
+     14
+    ],
+    "role": "open_inside",
+    "shot_need": {
+     "need": "open_inside"
+    },
+    "on_screen": "Holds 2. Hidden magnet."
+   },
+   {
+    "n": 4,
+    "beats": [
+     15,
+     16
+    ],
+    "role": "loop",
+    "match_to": 1,
+    "hard_stop": true
+   }
+  ],
+  "audio": {
+   "mode": "music"
+  },
+  "visual_pack": {
+   "layout": "L1",
+   "text_anim": "words",
+   "pace": "medium",
+   "cover_template": "loop",
+   "transition_3d": "t_flip_profile",
+   "audio_mode": "music",
+   "motion_style": "apple"
+  },
+  "cover": {
+   "template": "loop",
+   "headline": "Stop carrying condoms loose.",
+   "accent": "loose",
+   "eyebrow": "CONDOM CASE · MIDNIGHT BLACK",
+   "frame_from_beat": 1
+  },
+  "facts_used": [
+   "Eco-leather",
+   "Holds 2",
+   "Ultra-slim",
+   "Hidden magnetic closure"
+  ],
+  "captions": {
+   "structure": "one_liner",
+   "tiktok": "holds 2. Hidden magnet 🖤 midnight black condom case that looks like a mini wallet\n#condomcase #plaire #minimalstyle #designobjects",
+   "instagram": "Holds 2. Hidden magnet. Midnight Black eco-leather condom case, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+   "pinned_comment": "Which colour would you carry? 👇"
+  }
+ },
+ "cast": [
+  {
+   "n": 1,
+   "role": "a_introducing_open",
+   "need": "hero_closed",
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+   "file": "IMG_1384.MOV",
+   "in": 4.141,
+   "out": 5.905,
+   "fresh_overlap": 9.15
+  },
+  {
+   "n": 2,
+   "role": "a_fact_single",
+   "need": "hero_closed",
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
+   "file": "IMG_1384.MOV",
+   "in": 0.15,
+   "out": 1.914,
+   "fresh_overlap": 12.41
+  },
+  {
+   "n": 3,
+   "role": "open_inside",
+   "need": "open_inside",
+   "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
+   "file": "IMG_1386.MOV",
+   "in": 0.15,
+   "out": 2.796,
+   "fresh_overlap": 10.02
+  }
+ ],
+ "notes": [
+  "motion: удар акцента надписи 2 не на долю (не хватило места)"
+ ],
+ "errors": [
+  "motion: посадка надписи 2 не на долю (76 кадр)",
+  "план: reading_time_ok",
+  "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
+ ]
+}

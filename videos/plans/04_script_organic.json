@@ -1,0 +1,677 @@
+{
+ "props": {
+  "template": "script",
+  "style": "premium",
+  "fps": 30,
+  "durationInFrames": 228,
+  "clips": [
+   {
+    "src": "clips/c15.mp4",
+    "from": 0,
+    "durationInFrames": 57,
+    "pushIn": [
+     1.083,
+     1.126
+    ],
+    "role": "a_introducing_open",
+    "offsetY": 60,
+    "roomFor": "text",
+    "transitionOut": {
+     "type": "zoom_blur",
+     "frames": 4
+    },
+    "camera": {}
+   },
+   {
+    "src": "clips/c16.mp4",
+    "from": 57,
+    "durationInFrames": 43,
+    "pushIn": [
+     1.0,
+     1.054
+    ],
+    "role": "a_context",
+    "transitionIn": {
+     "type": "zoom_blur",
+     "frames": 6
+    },
+    "transitionOut": {
+     "type": "whip",
+     "frames": 6
+    },
+    "camera": {
+     "motionBlur": 6
+    }
+   },
+   {
+    "src": "clips/c17.mp4",
+    "from": 94,
+    "durationInFrames": 63,
+    "pushIn": [
+     1.0,
+     1.05
+    ],
+    "role": "close_click",
+    "transitionIn": {
+     "type": "whip",
+     "frames": 6
+    },
+    "camera": {
+     "motionBlur": 6,
+     "drift": [
+      1.015,
+      -0.844
+     ]
+    }
+   },
+   {
+    "src": "clips/c18.mp4",
+    "from": 157,
+    "durationInFrames": 43,
+    "pushIn": [
+     1.0,
+     1.055
+    ],
+    "role": "a_fact_single",
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "camera": {
+     "drift": [
+      -1.285,
+      0.774
+     ]
+    }
+   },
+   {
+    "src": "clips/c19.mp4",
+    "from": 200,
+    "durationInFrames": 28,
+    "pushIn": [
+     1.126,
+     1.083
+    ],
+    "freeze": true,
+    "transitionIn": {
+     "type": "cut",
+     "frames": 0
+    },
+    "role": "loop",
+    "offsetY": 60,
+    "roomFor": "text"
+   }
+  ],
+  "screens": [
+   {
+    "from": 0,
+    "durationInFrames": 57,
+    "text": "A home for your condoms.",
+    "eyebrow": null,
+    "animateIn": false,
+    "role": "a_introducing_open",
+    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
+    "layout": "L1",
+    "anim": "none",
+    "beatFrames": 14,
+    "top": 300,
+    "color": "ink",
+    "plate": false,
+    "motion": {
+     "style": "apple",
+     "enter": {
+      "preset": "settle",
+      "start": 0,
+      "land": 24,
+      "frames": 24
+     },
+     "accent": {
+      "preset": "highlight_box",
+      "word": 4,
+      "start": 7,
+      "land": 21
+     },
+     "exit": {
+      "preset": "blur_out_up",
+      "start": 48,
+      "end": 57
+     },
+     "drift": {
+      "dir": -1,
+      "pct_per_s": 0.39
+     },
+     "stagger": 2.5,
+     "pulse": {
+      "beat": 14.28,
+      "start": 21,
+      "end": 48,
+      "amp": 0.025
+     }
+    },
+    "scrim": false,
+    "measured": {
+     "lum": 0.83,
+     "detail": 6.8
+    }
+   },
+   {
+    "from": 57,
+    "durationInFrames": 43,
+    "text": "Midnight Black eco-leather.",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "a_context",
+    "shot": "1ZeTBdL8TXdvsnZjMZFk40oVO2rV6vmDx#0.00-4.03",
+    "layout": "L1",
+    "anim": "words",
+    "beatFrames": 14,
+    "top": 300,
+    "color": "white",
+    "plate": false,
+    "motion": {
+     "style": "apple",
+     "enter": {
+      "preset": "pop_in",
+      "start": 2,
+      "land": 14,
+      "frames": 12
+     },
+     "accent": {
+      "preset": "underline_draw",
+      "word": 2,
+      "start": 21,
+      "land": 33
+     },
+     "exit": {
+      "preset": "blur_out_up",
+      "start": 34,
+      "end": 43
+     },
+     "drift": {
+      "dir": 1,
+      "pct_per_s": 0.49
+     },
+     "stagger": 2.19,
+     "pulse": {
+      "beat": 14.28,
+      "start": 14,
+      "end": 34,
+      "amp": 0.025
+     }
+    },
+    "scrim": false,
+    "measured": {
+     "lum": 0.45,
+     "detail": 26.1
+    }
+   },
+   {
+    "from": 100,
+    "durationInFrames": 46,
+    "text": "Hidden magnetic closure.",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "close_click",
+    "shot": "1ZeTBdL8TXdvsnZjMZFk40oVO2rV6vmDx#4.03-8.07",
+    "layout": "L1",
+    "anim": "words",
+    "beatFrames": 14,
+    "top": 300,
+    "color": "white",
+    "plate": false,
+    "motion": {
+     "style": "apple",
+     "enter": {
+      "preset": "pop_in",
+      "start": 2,
+      "land": 14,
+      "frames": 12
+     },
+     "accent": {
+      "preset": "underline_draw",
+      "word": 1,
+      "start": 19,
+      "land": 31
+     },
+     "exit": {
+      "preset": "blur_out_up",
+      "start": 37,
+      "end": 46
+     },
+     "drift": {
+      "dir": -1,
+      "pct_per_s": 0.56
+     },
+     "stagger": 2.14,
+     "pulse": {
+      "beat": 14.28,
+      "start": 14,
+      "end": 37,
+      "amp": 0.025
+     }
+    },
+    "scrim": true,
+    "measured": {
+     "lum": 0.36,
+     "detail": 33.6
+    }
+   },
+   {
+    "from": 169,
+    "durationInFrames": 31,
+    "text": "Holds 2. Ultra-slim.",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "a_fact_single",
+    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+    "layout": "L1",
+    "anim": "words",
+    "beatFrames": 14,
+    "top": 300,
+    "color": "ink",
+    "plate": false,
+    "motion": {
+     "style": "apple",
+     "enter": {
+      "preset": "pop_in",
+      "start": 2,
+      "land": 14,
+      "frames": 12
+     },
+     "accent": null,
+     "exit": {
+      "preset": "blur_out_up",
+      "start": 22,
+      "end": 31
+     },
+     "drift": {
+      "dir": 1,
+      "pct_per_s": 0.4
+     },
+     "stagger": 2.65,
+     "pulse": null
+    },
+    "scrim": false,
+    "measured": {
+     "lum": 0.87,
+     "detail": 3.8
+    }
+   },
+   {
+    "from": 200,
+    "durationInFrames": 28,
+    "text": "A home for your condoms.",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "loop",
+    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
+    "layout": "L1",
+    "anim": "reveal",
+    "beatFrames": 14,
+    "top": 300,
+    "holdEnd": true,
+    "color": "ink",
+    "plate": false,
+    "motion": {
+     "style": "apple",
+     "enter": {
+      "preset": "blur_rise",
+      "start": 0,
+      "land": 14,
+      "frames": 14
+     },
+     "accent": null,
+     "exit": null,
+     "drift": {
+      "dir": -1,
+      "pct_per_s": 0.0
+     },
+     "stagger": 2.28,
+     "pulse": null
+    },
+    "scrim": false,
+    "measured": {
+     "lum": 0.84,
+     "detail": 6.9
+    }
+   }
+  ],
+  "textColor": "white",
+  "endFrame": null,
+  "threeD": [
+   {
+    "type": "flip",
+    "scene": "t_flip_profile",
+    "model": "models/black.glb",
+    "tune": {
+     "roughness": null,
+     "tint": 1.0,
+     "normalScale": null
+    },
+    "from": 143,
+    "durationInFrames": 29,
+    "fade": 3,
+    "clipA": 2,
+    "clipB": 3,
+    "poses": "AB",
+    "color": "black",
+    "ink": "#121212",
+    "restoreScreens": [
+     [
+      0,
+      0,
+      57
+     ],
+     [
+      1,
+      57,
+      43
+     ],
+     [
+      2,
+      100,
+      57
+     ],
+     [
+      3,
+      157,
+      43
+     ],
+     [
+      4,
+      200,
+      28
+     ]
+    ],
+    "restoreClip": {
+     "type": "zoom_blur",
+     "frames": 6
+    },
+    "restoreClipOut": {
+     "type": "zoom_blur",
+     "frames": 4
+    },
+    "poseA": {
+     "cx": 326.3,
+     "cy": 1515.1,
+     "h": 922.5,
+     "w": 898.2,
+     "roll": -19.9,
+     "yaw": 0.0,
+     "pitch": 0.0
+    },
+    "poseB": {
+     "cx": 519.9,
+     "cy": 993.4,
+     "h": 595.4,
+     "w": 609.6,
+     "roll": -21.4,
+     "yaw": 0.0,
+     "pitch": 0.0
+    },
+    "bgImage": "clips/tA_20.jpg",
+    "bgImage2": "clips/tB_20.jpg",
+    "bgSharp": true,
+    "light": {
+     "x": 1.0,
+     "y": 1.0,
+     "warm": true
+    },
+    "grain": 0.03
+   }
+  ],
+  "textAnim": "reveal",
+  "textMode": "script"
+ },
+ "shots": [
+  {
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
+   "file": "IMG_1384.MOV",
+   "role": "a_introducing_open",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 1.904,
+   "three": null
+  },
+  {
+   "shot": "1ZeTBdL8TXdvsnZjMZFk40oVO2rV6vmDx#0.00-4.03",
+   "file": "6796620381629818176.MP4",
+   "role": "a_context",
+   "world": "street_hands",
+   "hands": "bare",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 1.428,
+   "three": null
+  },
+  {
+   "shot": "1ZeTBdL8TXdvsnZjMZFk40oVO2rV6vmDx#4.03-8.07",
+   "file": "6796620381629818176.MP4",
+   "role": "close_click",
+   "world": "street_hands",
+   "hands": "bare",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 1.904,
+   "three": null
+  },
+  {
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+   "file": "IMG_1384.MOV",
+   "role": "a_fact_single",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 1.428,
+   "three": null
+  },
+  {
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
+   "file": "IMG_1384.MOV",
+   "role": "loop",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 0.952,
+   "three": null
+  }
+ ],
+ "checks": {
+  "world": "street_hands",
+  "world_share": 0.44,
+  "world_consistency": false,
+  "hands_consistency": true,
+  "color_consistency": true,
+  "reading_time_ok": false,
+  "cuts_on_beats": true,
+  "whole_bars": true,
+  "first_cut_s": 1.9,
+  "max_shot_s": 1.9,
+  "price_on_screen": false,
+  "3d_share": 0.13,
+  "3d_share_ok": true,
+  "3d_landing": [
+   {
+    "ok": true,
+    "iou": 0.951,
+    "angle_diff": 0.0
+   }
+  ],
+  "loop_ssim": 0.93
+ },
+ "visual": null,
+ "script": {
+  "type": "premium_product",
+  "purpose": "organic",
+  "series": null,
+  "audio": {
+   "mode": "music"
+  },
+  "brief_id": "street3_0412",
+  "id": "2026-12-04_street3_black",
+  "structure": "a_introducing_open → a_context → close_click → a_fact_single → a_hard_stop_loop",
+  "angle": "Studio hero → opened on a street bench → shut with the hidden magnet → 3D flip from the hand back to the studio.",
+  "world": "studio_paper",
+  "color": "black",
+  "hook": {
+   "text": [
+    "A home for your condoms."
+   ],
+   "mechanic": "bold_claim"
+  },
+  "beats": [
+   {
+    "n": 1,
+    "beats": [
+     1,
+     4
+    ],
+    "role": "a_introducing_open",
+    "shot_need": {
+     "need": "hero_closed",
+     "world": "studio_paper"
+    },
+    "on_screen": "A home for your condoms.",
+    "layout": "L1"
+   },
+   {
+    "n": 2,
+    "beats": [
+     5,
+     7
+    ],
+    "role": "a_context",
+    "shot_need": {
+     "need": "open_action",
+     "world": "street_hands"
+    },
+    "on_screen": "Midnight Black eco-leather."
+   },
+   {
+    "n": 3,
+    "beats": [
+     8,
+     11
+    ],
+    "role": "close_click",
+    "shot_need": {
+     "need": "close_click",
+     "world": "street_hands",
+     "align": "end"
+    },
+    "on_screen": "Hidden magnetic closure."
+   },
+   {
+    "n": 4,
+    "beats": [
+     12,
+     14
+    ],
+    "role": "a_fact_single",
+    "shot_need": {
+     "need": "hero_closed",
+     "world": "studio_paper"
+    },
+    "on_screen": "Holds 2. Ultra-slim."
+   },
+   {
+    "n": 5,
+    "beats": [
+     15,
+     16
+    ],
+    "role": "loop",
+    "match_to": 1,
+    "hard_stop": true
+   }
+  ],
+  "visual_pack": {
+   "layout": "L1",
+   "text_anim": "words",
+   "transition_3d": "t_flip_profile",
+   "pace": "medium",
+   "audio_mode": "music",
+   "cover_template": "loop",
+   "motion_style": "apple"
+  },
+  "cover": {
+   "template": "loop",
+   "headline": "A home for your condoms.",
+   "accent": "home",
+   "eyebrow": "CONDOM CASE · MIDNIGHT BLACK",
+   "frame_from_beat": 1
+  },
+  "facts_used": [
+   "Eco-leather",
+   "Hidden magnetic closure",
+   "Holds 2",
+   "Ultra-slim"
+  ],
+  "captions": {
+   "structure": "one_liner",
+   "tiktok": "a proper home for your condoms 🖤 midnight black eco-leather, holds 2, shuts with a hidden magnet\n#condomcase #plaire #blackaesthetic",
+   "instagram": "A home for your condoms. Midnight Black eco-leather — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories",
+   "pinned_comment": "Where do yours live right now? 👇"
+  }
+ },
+ "cast": [
+  {
+   "n": 1,
+   "role": "a_introducing_open",
+   "need": "hero_closed",
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
+   "file": "IMG_1384.MOV",
+   "in": 0.15,
+   "out": 2.054,
+   "fresh_overlap": 13.4
+  },
+  {
+   "n": 2,
+   "role": "a_context",
+   "need": "open_action",
+   "shot": "1ZeTBdL8TXdvsnZjMZFk40oVO2rV6vmDx#0.00-4.03",
+   "file": "6796620381629818176.MP4",
+   "in": 2.455,
+   "out": 3.883,
+   "fresh_overlap": 1.95
+  },
+  {
+   "n": 3,
+   "role": "close_click",
+   "need": "close_click",
+   "shot": "1ZeTBdL8TXdvsnZjMZFk40oVO2rV6vmDx#4.03-8.07",
+   "file": "6796620381629818176.MP4",
+   "in": 6.013,
+   "out": 7.917,
+   "fresh_overlap": 9.06
+  },
+  {
+   "n": 4,
+   "role": "a_fact_single",
+   "need": "hero_closed",
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+   "file": "IMG_1384.MOV",
+   "in": 4.477,
+   "out": 5.905,
+   "fresh_overlap": 6.8
+  }
+ ],
+ "notes": [],
+ "errors": [
+  "motion: посадка надписи 4 не на долю (183 кадр)",
+  "с роликом 02_script_organic общих отрезков 2 > 1",
+  "визуальный пакет отличается от 02_script_organic меньше чем в 3 полях",
+  "план: world_consistency",
+  "план: reading_time_ok",
+  "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
+ ]
+}
