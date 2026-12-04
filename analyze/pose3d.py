@@ -50,7 +50,9 @@ def case_mask(fr, color: str):
     if color == "black":
         m = (L < 30) & (chroma < 14)
     else:
-        m = (chroma > 20) & (hue > 20) & (hue < 75) & (L < 62) & (L > 12)
+        # кожа рук того же оттенка, но светлее и бледнее (насыщенность/светлота ≈ 0.4–0.5, у эко-кожи коньяк ≈ 1):
+        # без этого на улице чехол в руках сливался с пальцами (владелец 04.12, уличные 3D-переходы)
+        m = (chroma > 20) & (hue > 20) & (hue < 75) & (L < 62) & (L > 12) & (chroma > 0.6 * L)
     m = m.astype(np.uint8) * 255
     m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15)))
     m = cv2.morphologyEx(m, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))
@@ -68,7 +70,7 @@ def case_mask(fr, color: str):
     return full, solidity
 
 
-def case_pose(clip: Path, idx: int, color: str, scale: float = 1.0, dy: float = 0.0) -> dict:
+def case_pose(clip: Path, idx: int, color: str, scale: float = 1.0, dy: float = 0.0, min_solidity: float = 0.5) -> dict:
     """Поза чехла на кадре idx клипа. scale — наезд кадра в ролике (pushIn) в этот момент, dy — сдвиг вниз, px."""
     import cv2
     import numpy as np
@@ -95,9 +97,9 @@ def case_pose(clip: Path, idx: int, color: str, scale: float = 1.0, dy: float = 
     # пальцы и перчатки закрывают часть чехла — маска «с выемками» нормальна, её закрывает оболочка;
     # край кадра допустим, если чехол виден почти целиком (обрезан не больше чем с одной стороны)
     sides = sum([xs.min() < 8, ys.min() < 8, xs.max() > W - 9, ys.max() > H - 9])
-    ok = 0.012 <= area <= 0.6 and solidity >= 0.5 and sides <= 2
+    ok = 0.012 <= area <= 0.6 and solidity >= min_solidity and sides <= 2
     why = [] if ok else [w for w, bad in (("чехол слишком мал/велик в кадре", not 0.012 <= area <= 0.6),
-                                         (f"маска рваная (заполнение {solidity:.2f})", solidity < 0.5),
+                                         (f"маска рваная (заполнение {solidity:.2f})", solidity < min_solidity),
                                          ("чехол обрезан краями кадра", sides > 2)) if bad]
     return {"ok": ok, "why": "; ".join(why), "cx": round(cx, 1), "cy": round(cy, 1), "h": round(h_px, 1),
             "w": round(w_px, 1), "roll": round(roll, 1), "area": round(area, 4), "solidity": round(solidity, 3),

@@ -563,6 +563,7 @@ def main(argv=None) -> int:
     def prep_transitions(p) -> dict:
         """3D-переходы: поза чехла в конце A и в начале B по реальным кадрам, наклон — Claude;
         фон A → B, свет. Не определилось уверенно → переход убираем, обычная склейка (раздел 2)."""
+        FPS_ = p.props.get("fps", 30)
         targets = {}
         layers = p.props.get("threeD") or []
         for l in list(layers):
@@ -575,8 +576,10 @@ def main(argv=None) -> int:
             need = l.get("poses", "AB")
             why = None
             try:
+                # поза A — только откуда 3D стартует (пальцы на чехле на улице — маска «с выемками» допустима);
+                # точность посадки проверяет 3d_landing по B
                 A = pose3d.case_pose(REMOTION / "public" / ca["src"], fa, l["color"], push_scale(ca, fa),
-                                     ca.get("offsetY", 0)) \
+                                     ca.get("offsetY", 0), min_solidity=0.35) \
                     if "A" in need else None
                 B = pose3d.case_pose(REMOTION / "public" / cb["src"], fb, l["color"], push_scale(cb, fb),
                                      cb.get("offsetY", 0)) \
@@ -622,6 +625,11 @@ def main(argv=None) -> int:
                 if getattr(p, "three", None):
                     p.three["transition"] = None
                     p.three.setdefault("dropped", []).append(f"{l['scene']}: {why}")
+                # звуки перехода («вжух», магнит приземления) без перехода не нужны — тихий «вжух» на склейке
+                f0_, f1_ = l["from"] / FPS_, (l["from"] + l["durationInFrames"]) / FPS_
+                p.sfx = [c for c in (p.sfx or []) if not (c.get("force") and f0_ - 0.3 <= c["t"] <= f1_ + 0.3)]
+                p.sfx.append({"t": round(max(0.0, cb["from"] / FPS_ - 0.08), 2), "kind": "whoosh", "gain_db": -13,
+                              "prefer": ("soft", "swish", "air", "slide")})
         return targets
 
     motion_on = bool(args.motion or (cfg.get("motion") or {}).get("apple_enabled"))
