@@ -315,6 +315,14 @@ def main(argv=None) -> int:
             index = json.loads(local_idx.read_text()) if local_idx.exists() else {}
         else:
             index = drive.read_json(state_path, {})
+            # 05.12: индекс «не нашёлся» (сбой Диска), и все видео разметились заново без Claude — студийные
+            # планы ушли в «перчатки», формат дня не собрался. Пустой индекс при живом файле — стоп, не пересоздаём
+            if not index.get("files"):
+                names = {f["Name"] for f in drive.list_files(dcfg["state"])}
+                if "clips_index.json" in names:
+                    print("::error::clips_index.json на Диске есть, но не прочитался — разметку не пересоздаю", flush=True)
+                    return 1
+    old_count = len(index.get("files") or {})
     index.setdefault("version", 1)
     index.setdefault("files", {})
 
@@ -388,6 +396,9 @@ def main(argv=None) -> int:
     out.write_text(json.dumps(index, ensure_ascii=False, indent=1))
     if not args.local:
         with timer.run("запись состояния"):
+            if old_count and new_files:
+                # прежняя версия рядом — если новая разметка окажется хуже, её легко вернуть
+                drive.write_json(state_path.replace(".json", ".prev.json"), drive.read_json(state_path, {}))
             drive.write_json(state_path, index)
 
     md = report(index, new_files, skipped, errors, usage, timer, cfg, vision_on)

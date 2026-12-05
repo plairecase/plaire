@@ -1,0 +1,93 @@
+# Восстановить файл состояния (_autoedit_state/<файл>) из истории версий Google Диска.
+# 05.12: утренний запуск не прочитал clips_index.json и разметил все видео заново без Claude — студийные планы
+# ушли в «перчатки», формат дня не собрался. Этим запуском возвращаем вчерашнюю версию.
+# Текущий файл сначала сохраняется рядом (<имя>.before_restore_<дата-время>.json). Пишет только в _autoedit_state.
+name: Восстановить состояние из истории Диска
+
+on:
+  workflow_dispatch:
+    inputs:
+      file_id:
+        description: "ID файла на Диске (clips_index.json)"
+        required: true
+      revision_id:
+        description: "ID версии файла (из истории версий Диска)"
+        required: true
+      path:
+        description: "Путь файла от папки Plaire"
+        required: true
+        default: "_autoedit_state/clips_index.json"
+
+concurrency:
+  group: plaire-autoedit
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Установить rclone
+        timeout-minutes: 15
+        run: bash scripts/install_tools.sh
+
+      - name: Подключить Google Диск
+        env:
+          GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
+          GDRIVE_OAUTH_TOKEN: ${{ secrets.GDRIVE_OAUTH_TOKEN }}
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: bash scripts/setup_rclone.sh
+
+      - name: Скачать версию, сохранить текущий файл, восстановить
+        env:
+          FILE_ID: ${{ inputs.file_id }}
+          REV_ID: ${{ inputs.revision_id }}
+          DPATH: ${{ inputs.path }}
+        run: |
+          set -euo pipefail
+          case "$DPATH" in _autoedit_state/*) ;; *) echo "::error::писать можно только в _autoedit_state"; exit 1;; esac
+          # временный конфиг rclone (не в репозитории): rclone обновит в нём токен доступа, его и берём для API Диска
+          conf="$RUNNER_TEMP/rc.conf"
+          python3 - "$conf" <<'PY'
+          import os, sys
+          lines = ["[gdrive]", "type = drive", "scope = drive",
+                   f"root_folder_id = {os.environ['RCLONE_CONFIG_GDRIVE_ROOT_FOLDER_ID']}",
+                   f"token = {os.environ['RCLONE_CONFIG_GDRIVE_TOKEN']}"]
+          for k in ("CLIENT_ID", "CLIENT_SECRET"):
+              v = os.environ.get(f"RCLONE_CONFIG_GDRIVE_{k}")
+              if v:
+                  lines.append(f"{k.lower()} = {v}")
+          open(sys.argv[1], "w").write("\n".join(lines) + "\n")
+          PY
+          env -u RCLONE_CONFIG_GDRIVE_TOKEN -u RCLONE_CONFIG_GDRIVE_TYPE -u RCLONE_CONFIG_GDRIVE_SCOPE \
+              -u RCLONE_CONFIG_GDRIVE_ROOT_FOLDER_ID -u RCLONE_CONFIG_GDRIVE_CLIENT_ID -u RCLONE_CONFIG_GDRIVE_CLIENT_SECRET \
+              rclone --config "$conf" lsjson "gdrive:_autoedit_state" --max-depth 1 > /dev/null
+          tok=$(python3 -c "
+          import json, re, sys
+          s = open(sys.argv[1]).read()
+          t = json.loads(re.search(r'^token = (.*)$', s, re.M).group(1))
+          print(t['access_token'])" "$conf")
+          echo "::add-mask::$tok"
+          curl -sSf -H "Authorization: Bearer $tok" \
+            "https://www.googleapis.com/drive/v3/files/${FILE_ID}/revisions/${REV_ID}?alt=media" -o restored.json
+          rm -f "$conf"
+          python3 - <<'PY'
+          import json
+          d = json.load(open("restored.json"))
+          files = d.get("files") or {}
+          shots = [s for f in files.values() for s in f.get("shots", [])]
+          print(f"версия: файлов {len(files)}, планов {len(shots)}, обновлён {d.get('updated')}")
+          assert files and shots, "в версии нет файлов — не восстанавливаю"
+          PY
+          stamp=$(date -u +%Y%m%d_%H%M)
+          base="${DPATH%.json}"
+          rclone copyto "gdrive:${DPATH}" "gdrive:${base}.before_restore_${stamp}.json"
+          rclone copyto restored.json "gdrive:${DPATH}"
+          echo "восстановлено: ${DPATH} (прежний файл: ${base}.before_restore_${stamp}.json)"
