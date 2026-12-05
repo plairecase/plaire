@@ -199,8 +199,13 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             sfx.append({"t": round(at, 2), "kind": kind, "gain_db": -5 if kind == "magnet" else -9,
                         "prefer": ("soft", "swish", "air", "slide") if kind == "whoosh" else None})
         if i > 0 and mode == "music" and not kind:
-            sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -13,
-                        "prefer": ("soft", "swish", "air", "slide")})
+            if tr and tr["type"] == "zoom_blur":
+                # наезд сквозь склейку: «вжух» разгоняется в склейку (владелец 05.12: «больше SFX в тему»)
+                sfx.append({"t": round(max(0.0, t - 0.16), 2), "kind": "whoosh", "gain_db": -10,
+                            "prefer": ("swoosh", "swhoosh", "sweep")})
+            else:
+                sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -13,
+                            "prefer": ("soft", "swish", "air", "slide")})
         txt = b.get("on_screen")
         if txt:
             lay = b.get("layout") or layout0

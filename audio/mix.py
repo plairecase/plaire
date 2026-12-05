@@ -47,9 +47,9 @@ def library(listing: list[dict]) -> dict[str, list[str]]:
 PRIORITY = {"magnet": 0, "click": 0, "hit": 0, "whoosh": 1, "shutter": 1, "rise": 1, "flicker": 2, "pop": 2, "tick": 3}
 
 
-def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 0.6) -> list[dict]:
+def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 0.3) -> list[dict]:
     """SFX на склейки, закрытие и 3D-переходы (владелец 04.12: «много, но уместных»; 04.12 (2): «перебор» —
-    в меру): не чаще 1 на min_gap с; в тесноте остаётся более важный звук; внутри 3D-перехода — только его
+    в меру; 05.12: «больше SFX в тему» — 0.6 → 0.3 с, мелкие звуки тише): не чаще 1 на min_gap с; в тесноте остаётся более важный звук; внутри 3D-перехода — только его
     слои. Магнит = короткий щелчок + тихий низкий удар под ним (в библиотеке нет «магнита» — так он весомее).
     Один и тот же файл два раза подряд не ставим."""
     forced = [c for c in cues if c.get("force")]
