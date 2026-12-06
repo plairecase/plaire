@@ -96,10 +96,11 @@ def test_3d_share_capped_at_slow_tempo():
 
 
 def test_transitions_one_per_video_closed_case():
-    for kind, layer in (("t_spin_match", "spin"), ("t_flip_profile", "flip")):
+    for kind in worlds.DAILY3D:
+        layer = worlds.TRANS3D[kind]["layer"]
         p = worlds.build(ctx([kind]), "p_gloves_pov", "organic")
         assert p is not None
-        tl = [l for l in p.props["threeD"] if l["type"] in ("spin", "flip", "fly")]
+        tl = [l for l in p.props["threeD"] if l["type"] in worlds.TRANS_LAYERS + ("fly",)]
         assert len(tl) == 1 and tl[0]["type"] == layer         # один переход, без пролёта
         l = tl[0]
         lo, hi = worlds.TRANS3D[kind]["range"]
@@ -296,7 +297,7 @@ def test_trans3d_only_has_only_transitions():
             if p is None:
                 continue
             kinds = {l["type"] for l in p.props["threeD"]}
-            assert kinds <= {"fly", "spin", "flip", "push", "drop"}, (tpl, purpose, kinds)
+            assert kinds <= {"fly", *worlds.TRANS_LAYERS}, (tpl, purpose, kinds)
 
 
 def test_day_hooks_never_repeat():

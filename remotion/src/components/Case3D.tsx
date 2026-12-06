@@ -10,8 +10,9 @@ import {appleSpring, ease as mease} from '../motion';
 import {setLook, StudioSet} from './StudioSet';
 
 export type Scene3D = 'hero' | 'fly' | 'view' | 'two_colours' | 'profile' | 'spin' | 'flip' | 'push' | 'drop'
-  | 'hero_spin' | 'float' | 'hero_reveal' | 'light_line';
-type TKind = 'spin' | 'flip' | 'push' | 'drop';
+  | 'tumble' | 'spiral' | 'toss' | 'hero_spin' | 'float' | 'hero_reveal' | 'light_line';
+type TKind = 'spin' | 'flip' | 'push' | 'drop' | 'tumble' | 'spiral' | 'toss';
+const TKINDS: Scene3D[] = ['spin', 'flip', 'push', 'drop', 'tumble', 'spiral', 'toss'];
 /** Поза чехла в кадре (пиксели 1080×1920, градусы) — из analyze/pose3d.py. */
 export type Pose2D = {cx: number; cy: number; h: number; roll: number; yaw: number; pitch: number};
 /** Свет как в соседнем реальном плане (раздел 4): откуда основной свет и тёплый ли он. */
@@ -307,6 +308,38 @@ export const transitionPose = (kind: TKind, A: Pose2D, B: Pose2D, t: number) => 
       : b.y + 0.035 * Hw * Math.sin(((tt - 0.7) / 0.3) * Math.PI);
     return {x: b.x, y: yy, scale: b.scale, yaw: b.yaw + (1 - fall) * 0.5, pitch: b.pitch, roll: b.roll + (1 - fall) * 0.15};
   }
+  if (kind === 'tumble') {
+    // t_tumble: кувырок вперёд через верхний край (360° вокруг горизонтали) — лёгкий отъезд и покачивание по
+    // вертикали для объёма; приземляется лицом, как в B
+    const p = premium(tt);
+    const s = Math.sin(Math.PI * p);
+    return {x: lerp(a.x, b.x, p), y: lerp(a.y, b.y, p) + 0.06 * s, scale: lerp(a.scale, b.scale, p) * (1 - 0.1 * s),
+      yaw: lerp(a.yaw, b.yaw, p) + 0.28 * s, pitch: lerp(a.pitch, b.pitch + 2 * Math.PI, p), roll: lerp(a.roll, b.roll, p)};
+  }
+  if (kind === 'spiral') {
+    // t_spiral: оборот в плоскости кадра (против часовой) с коротким отъездом (−30 % к середине) и наклоном
+    // ~25° для объёма — «закрутка» под TikTok, посадка ровно в позу B
+    const p = premium(tt);
+    const s = Math.sin(Math.PI * Math.min(1, tt * 1.15));
+    return {x: lerp(a.x, b.x, p), y: lerp(a.y, b.y, p), scale: lerp(a.scale, b.scale, p) * (1 - 0.3 * s),
+      yaw: lerp(a.yaw, b.yaw, p) + 0.42 * s, pitch: lerp(a.pitch, b.pitch, p) - 0.18 * s,
+      roll: lerp(a.roll, b.roll + 2 * Math.PI, p)};
+  }
+  if (kind === 'toss') {
+    // t_toss: подброс — дуга вверх (≈10 % высоты кадра) с приближением к камере и один оборот вокруг
+    // диагональной оси (кувырок + поворот разом), падает в позу B без отскока
+    const p = premium(tt);
+    const m = inOut(tt);
+    const Hw = 2 * TAN * 4;
+    const arc = Math.sin(Math.PI * m);
+    const ax = new THREE.Vector3(0.75, 1, 0.2).normalize();
+    const base = new THREE.Quaternion().setFromEuler(new THREE.Euler(lerp(a.pitch, b.pitch, m), lerp(a.yaw, b.yaw, m),
+      lerp(a.roll, b.roll, m), 'ZXY'));
+    const q = new THREE.Quaternion().setFromAxisAngle(ax, 2 * Math.PI * p).multiply(base);
+    const e = new THREE.Euler().setFromQuaternion(q, 'ZXY');
+    return {x: lerp(a.x, b.x, m), y: lerp(a.y, b.y, m) + 0.1 * Hw * arc, scale: lerp(a.scale, b.scale, m) * (1 + 0.14 * arc),
+      yaw: e.y, pitch: e.x, roll: e.z};
+  }
   if (kind === 'spin') {
     // t_spin_match: полный оборот вокруг вертикали (360° — приземляется лицом, как в B)
     const p = premium(tt);
@@ -356,7 +389,9 @@ const TransitionModel: React.FC<{obj: THREE.Object3D; kind: TKind; A: Pose2D; B:
   // в позу B приходит до начала растворения: всё растворение 3D стоит ровно в позе B (стык с B)
   const at = (f: number) => transitionPose(kind, A, B, f / Math.max(1, total - 1 - fade));
   const now = at(frame);
-  const speed = Math.abs(at(frame).yaw - at(frame - 1).yaw);        // рад/кадр
+  const prev = at(frame - 1);
+  const wrap = (d: number) => Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
+  const speed = Math.max(wrap(now.yaw - prev.yaw), wrap(now.pitch - prev.pitch), wrap(now.roll - prev.roll)); // рад/кадр
   const showGhosts = speed > 0.12;
   const place = (p: ReturnType<typeof at>, child: THREE.Object3D, key: string, draw?: boolean) => (
     <group key={key} position={[p.x, p.y, 0]} rotation={[p.pitch, p.yaw, p.roll, 'ZXY']} scale={p.scale}>
@@ -496,7 +531,7 @@ export const Case3D: React.FC<{src: string; scene: Scene3D; total: number; view?
     [scene, obj]);
   const L = light ?? {x: -1, y: 1, warm: false};
   const key = L.warm ? '#fff1de' : '#ffffff';
-  const trans = scene === 'spin' || scene === 'flip' || scene === 'push' || scene === 'drop';
+  const trans = TKINDS.includes(scene);
   const apple = scene === 'hero_reveal' || scene === 'light_line';
   const segment = scene === 'two_colours' || scene === 'profile' || scene === 'hero_spin' || scene === 'float' || trans || apple;
   const fpsA = 30;

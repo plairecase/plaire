@@ -247,6 +247,7 @@ def test_daily_studio3d_format_two_distinct_valid_scripts():
     import datetime as dt
     from agents.beats import LOOP_ALIASES
     from planner import daily_format
+    from planner.worlds import DAILY3D
     from qc import text_check
     seen = set()
     for k in range(7):
@@ -254,7 +255,8 @@ def test_daily_studio3d_format_two_distinct_valid_scripts():
         assert [s["color"] for s in sc] == ["cognac", "black"]
         a, b = (s["visual_pack"] for s in sc)
         assert sum(a.get(x) != b.get(x) for x in set(a) | set(b)) >= 3
-        assert {a["transition_3d"], b["transition_3d"]} == {"t_spin_match", "t_flip_profile"}
+        assert a["transition_3d"] != b["transition_3d"]                   # у двух роликов дня разные 3D-переходы
+        assert {a["transition_3d"], b["transition_3d"]} <= set(DAILY3D)
         for s in sc:
             s2 = {**s, "beats": [({**x, "role": "loop", **LOOP_ALIASES[x["role"]]} if x["role"] in LOOP_ALIASES else x)
                                  for x in s["beats"]]}

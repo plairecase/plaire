@@ -40,7 +40,15 @@ TRANS3D = {"t_spin_match": {"layer": "spin", "range": (0.6, 1.0), "poses": "AB"}
            # «влёт в фактуру» (t_push_through, смена мира через кожу) выключен — владелец 04.12: «очень плохие
            # 3D-переходы, вообще непонятно, что происходит» (ролики 9–10); код слоя push в Case3D оставлен.
            # «Падение сверху» — вход в студию
-           "t_drop_in": {"layer": "drop", "range": (0.5, 0.8), "poses": "B"}}
+           "t_drop_in": {"layer": "drop", "range": (0.5, 0.8), "poses": "B"},
+           # 06.12 владелец: «нравится первый 3D-переход (поворот), сделай вариации — 5 переходов для разных
+           # видео». Та же камера (резкий фон на стыках, наезд, вспышка на пике, посадка в позу B):
+           "t_tumble": {"layer": "tumble", "range": (0.6, 1.0), "poses": "AB"},    # кувырок вперёд через верх
+           "t_spiral": {"layer": "spiral", "range": (0.6, 1.0), "poses": "AB"},    # оборот в плоскости кадра с отъездом
+           "t_toss": {"layer": "toss", "range": (0.7, 1.1), "poses": "AB"}}       # подброс: дуга вверх + оборот по диагонали
+# пять «фирменных» переходов закреплённого формата — чередуются по роликам (planner/daily_format)
+DAILY3D = ("t_spin_match", "t_flip_profile", "t_tumble", "t_spiral", "t_toss")
+TRANS_LAYERS = ("spin", "flip", "push", "drop", "tumble", "spiral", "toss")     # слои Case3D — 3D-переходы
 
 
 def pseudo3d(scene: str, W: str, C: str) -> dict:
@@ -856,7 +864,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     plan.three = {"transition": trans_used or ("fly" if fly_used else None),
                   "segment": [l["scene"] for l in seg3d_layers] or None, "model": C,
                   "share": round(sum(l["durationInFrames"] for l in three if l["type"] != "hero") / fps / total, 2),
-                  "transitions": sum(1 for l in three if l["type"] in ("fly", "spin", "flip", "push", "drop")),
+                  "transitions": sum(1 for l in three if l["type"] in ("fly",) + TRANS_LAYERS),
                   # этап 5: финал promote — s_endcard_3d (3D-чехол поворачивается под вордмарком и ценой)
                   "endcard": "s_endcard_3d" if any(l["type"] == "hero" for l in three) else None}
     plan.world = W

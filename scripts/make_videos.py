@@ -567,7 +567,7 @@ def main(argv=None) -> int:
         targets = {}
         layers = p.props.get("threeD") or []
         for l in list(layers):
-            if l["type"] not in ("spin", "flip", "push", "drop"):
+            if l["type"] not in worlds.TRANS_LAYERS:
                 continue
             ca, cb = p.props["clips"][l["clipA"]], p.props["clips"][l["clipB"]]
             fa = l["from"] - ca["from"]
@@ -855,7 +855,7 @@ def main(argv=None) -> int:
                 if l["type"] == "fly":
                     n_ = l["durationInFrames"]
                     idxs += [f0 + round(n_ * k) for k in (0.12, 0.3, 0.5, 0.66, 0.72, 0.85)]
-                elif l["type"] in ("spin", "flip", "push", "drop"):
+                elif l["type"] in worlds.TRANS_LAYERS:
                     idxs += list(range(f0 - 2, f1 + 3))         # переход — каждый кадр (раскадровка по одному)
                 elif l["type"] in ("two_colours", "profile", "hero_spin", "float"):
                     # раскадровка 3D-плана: до, вход (кросс-фейд), середина, стоп, выход, после
@@ -887,6 +887,9 @@ def main(argv=None) -> int:
                 intent = ("A 3D model of the same case (rendered, not filmed) is used intentionally: " + (
                           {"fly": "a quick fly-through transition", "t_spin_match": "a 3D spin transition that lands on the real case",
                            "t_flip_profile": "a 3D flip-to-edge transition that lands on the real case",
+                           "t_tumble": "a 3D forward tumble (head over heels) that lands on the real case",
+                           "t_spiral": "a 3D in-plane spiral with a short pull-back that lands on the real case",
+                           "t_toss": "the case is tossed up, turns once and lands on the real case",
                            "t_push_through": "the camera pushes into the leather texture to change location",
                            "t_drop_in": "the case drops in and lands on the real case"}.get(tr, "") if tr else "")
                           + (" and a slow 3D turn on paper in the price card" if p.props.get("endFrame") else "") + ". "
@@ -1167,7 +1170,9 @@ def main(argv=None) -> int:
         max_att = 3                                       # ещё попытки — только если 3D-переход не попал в план B
     no3d: set = set()
     alt3d: dict = {}                                      # id сценария → другой 3D-переход (первый не сел)
-    ALT3D = {"t_spin_match": "t_flip_profile", "t_flip_profile": "t_spin_match"}
+    # переход не сел → следующий из пяти (по кругу); поворот ↔ ребро как раньше
+    ALT3D = {k_: worlds.DAILY3D[(i_ + 1) % len(worlds.DAILY3D)] for i_, k_ in enumerate(worlds.DAILY3D)}
+    ALT3D["t_flip_profile"] = "t_spin_match"
 
     def make_script_plan(vi: int):
         sc_ = scripts[vi]

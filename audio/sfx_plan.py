@@ -38,7 +38,7 @@ def enrich(props: dict, cues: list[dict], fps: int, hard_stop: tuple[float, floa
         elif a.get("preset") == "scale_punch" and k > 0:
             out.append({"t": round((f0 + a["land"]) / fps_, 2), "kind": "tick", "gain_db": -14})
     for l in props.get("threeD", []):
-        if l.get("bgSharp") and l.get("type") in ("spin", "flip"):
+        if l.get("bgSharp") and l.get("type") in ("spin", "flip", "tumble", "spiral", "toss"):
             # вспышка света на смене фона (Case3D: пик на середине пути до позы B)
             T3 = max(1, l["durationInFrames"] - 1 - (l.get("fade") or 0))
             out.append({"t": round((l["from"] + 0.5 * T3) / fps_, 2), "kind": "flicker", "gain_db": -15,

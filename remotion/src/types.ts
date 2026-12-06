@@ -71,10 +71,11 @@ export type EndFrameSpec = {
 export type Layer3D = {
   // fly — переход-пролёт; hero — финал promote на бумаге;
   // two_colours / profile — 3D-планы внутри ролика (s_two_colours, s_profile)
-  // spin / flip — 3D-переходы t_spin_match / t_flip_profile (поза A → поза B)
+  // spin / flip / tumble / spiral / toss — 3D-переходы t_spin_match / t_flip_profile / t_tumble / t_spiral / t_toss
+  // (поза A → поза B)
   // push / drop — t_push_through / t_drop_in; hero_spin / float — s_hero_spin / s_float_callouts
   // hero_reveal / light_line — Apple motion §4.2: отъезд из макро со светом «край → заполнение», линия света по ребру
-  type: 'fly' | 'hero' | 'two_colours' | 'profile' | 'spin' | 'flip' | 'push' | 'drop' | 'hero_spin' | 'float'
+  type: 'fly' | 'hero' | 'two_colours' | 'profile' | 'spin' | 'flip' | 'push' | 'drop' | 'tumble' | 'spiral' | 'toss' | 'hero_spin' | 'float'
     | 'hero_reveal' | 'light_line';
   labels?: string[];         // подписи выносок (float)
   set?: 'rich' | 'plain';    // площадка 3D-плана: rich — натюрморт (по умолчанию), plain — прежний фон

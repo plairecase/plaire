@@ -3,7 +3,7 @@
 
 Каждый день — два сценария (коньяк и чёрный), один и тот же каркас:
   1–4   хук в студии, чехол закрыт (в хуке — слово «condoms»: продукт понятен сразу)
-        → 3D-переход на склейке: поворот (t_spin_match) или переворот через ребро (t_flip_profile)
+        → 3D-переход на склейке: один из пяти (поворот, ребро, кувырок, спираль, подброс — worlds.DAILY3D)
   5–8   факт в студии, чехол закрыт (3D садится на него)
   9–14  открытый чехол — «Holds 2» (что внутри); у чёрного 9–12 (его открытый дубль короткий)
   15–16 резкая остановка → луп на кадр 0; у чёрного 13–16
@@ -14,6 +14,8 @@
 from __future__ import annotations
 
 import datetime as dt
+
+from planner.worlds import DAILY3D
 
 HOOKS = ["Your condoms deserve better.", "Where do you keep your condoms?", "Condoms, carried right.",
          "Your wallet crushes condoms.", "Stop carrying condoms loose.", "A home for your condoms.",
@@ -62,7 +64,8 @@ def scripts_for(day: dt.date) -> list[dict]:
         short = colour == "black"
         if short and len(payoff.split()) > 4:
             payoff = "Holds 2."
-        trans = ("t_spin_match", "t_flip_profile")[(n + i) % 2]
+        # пять 3D-переходов по кругу: у двух роликов дня разные, назавтра — следующие (владелец 06.12)
+        trans = DAILY3D[(2 * n + i) % len(DAILY3D)]
         pack = PACKS[(n + i) % 2]
         k = (n + i) % len(TT)
         fmt = dict(hook=hook, hook_l=_low(hook), fact=fact, fact_l=_low(fact), payoff=payoff, payoff_l=_low(payoff),
