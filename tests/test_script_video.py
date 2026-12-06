@@ -295,3 +295,17 @@ def test_energy_jump_and_bounce_on_beats_not_in_3d_or_loop():
     assert script_video.bounce_at(cl[0], 2) > 1.02                        # толчок на долю 0
     sc2 = {**script(), "visual_pack": {**script()["visual_pack"], "energy": False}}
     assert not any(c.get("bounce") for c in script_video.build(ctx(), sc2, TRACK).props["clips"])
+
+
+def test_energy_jump_keeps_case_off_text():
+    """06.12: крупный чехол под хуком — скачок не заводит его на надпись (нет места → без скачка)."""
+    sc = [{"from": 0, "durationInFrames": 72, "text": "Your wallet crushes condoms.", "top": 300, "layout": "L1"}]
+    big = [{"from": 0, "durationInFrames": 72, "role": "a", "pushIn": [1.0, 1.04]}]
+    script_video.energize(big, [], 0.6, 30, sc, [(504 / 1920, 1519 / 1920)])
+    assert "jump" not in big[0]
+    small = [{"from": 0, "durationInFrames": 72, "role": "a", "pushIn": [1.0, 1.04]}]
+    script_video.energize(small, [], 0.6, 30, sc, [(760 / 1920, 1250 / 1920)])
+    j = small[0]["jump"]["scale"]
+    assert 1.05 <= j <= 1.1
+    top = 960 + (760 - 960) * 1.02 * j * 1.03                             # верх чехла на пике толчка
+    assert top >= 500 + 30 - 1

@@ -85,13 +85,15 @@ JUMP = 1.1           # наезд-скачок в середине плана (�
 BOUNCE = 0.03        # толчок кадра на сильную долю (+3 %)
 
 
-def energize(clips: list[dict], three: list[dict], unit: float, fps: int) -> None:
+def energize(clips: list[dict], three: list[dict], unit: float, fps: int, screens: list[dict] | None = None,
+             boxes: list | None = None) -> None:
     """Энергичность (владелец 06.12: «больше энергичности, чтобы смотрели дольше»): картинка меняется
     примерно раз в секунду, без новых склеек и без фильтров на реальных кадрах (только кадрирование):
     • скачок-наезд ×1.1 ровно на доле в середине плана ≥ 4 долей (jump cut одного дубля);
     • толчок кадра +3 % на каждую сильную долю (через долю), быстро затухает — «качает» в такт музыке.
     Не трогаем: луп (последний кадр = первый), окна 3D-переходов (поза чехла считается по кадру),
-    кадры склеек-переходов и медленный показ детали (detailPull)."""
+    кадры склеек-переходов и медленный показ детали (detailPull). Наезд не заводит чехол на надпись
+    (06.12: крупный чёрный чехол залез на хук) — меньше, а если места нет (< ×1.05) — без скачка."""
     bf = unit * fps
     if bf < 6:
         return
@@ -104,8 +106,14 @@ def energize(clips: list[dict], three: list[dict], unit: float, fps: int) -> Non
         if nb >= 4 and not c.get("detailPull"):
             at = round(round(nb / 2) * bf)
             a = f0 + at
-            if at >= 0.6 * fps and n - at >= 0.5 * fps and not any(s - 3 <= a <= e for s, e in win):
-                c["jump"] = {"at": at, "scale": JUMP}
+            J = JUMP
+            k = clips.index(c)
+            if screens and boxes and k < len(boxes) and boxes[k]:
+                # с запасом на толчок кадра поверх скачка
+                J = min(JUMP, _jump_room(c, at, boxes[k], screens, 10.0) / (1 + BOUNCE))
+            if at >= 0.6 * fps and n - at >= 0.5 * fps and not any(s - 3 <= a <= e for s, e in win) \
+                    and J >= 1.05:
+                c["jump"] = {"at": at, "scale": round(J, 3)}
         skip = [[max(0, s - f0), e - f0] for s, e in win if s < f0 + n and e > f0]
         tin, tout = c.get("transitionIn") or {}, c.get("transitionOut") or {}
         if tin.get("frames"):
@@ -130,6 +138,35 @@ def energy_scale(c: dict, f: int) -> float:
     return (j["scale"] if j and f >= j["at"] else 1.0) * bounce_at(c, f)
 
 
+def _block(sc: dict) -> int:
+    """Высота блока надписи, px (оценка по числу строк раскладки)."""
+    layout = sc.get("layout", "L1")
+    lines = max(1, len(sc["text"].split(" / ")), math.ceil(len(sc["text"]) / (10 if layout == "L2" else 17)))
+    line_h = {"L2": 190, "L3": 80, "L4": 96}.get(layout, 100)
+    return lines * line_h + (48 if layout == "L4" else 0)
+
+
+def _jump_room(c: dict, at: int, box: tuple[float, float], screens: list[dict], want: float) -> float:
+    """Насколько можно наехать в кадре at, чтобы чехол не залез на надпись (зазор 30 px). Масштаб — от центра
+    кадра: верх чехла выше центра уходит вверх, низ ниже центра — вниз."""
+    s0, s1 = c.get("pushIn") or [1.0, 1.0]
+    s = s0 + (s1 - s0) * at / max(1, c["durationInFrames"])
+    off = c.get("offsetY", 0)
+    top, bot = (y * 1920 - 960 for y in box)
+    a = c["from"] + at
+    J = want
+    for sc in screens:
+        if not sc.get("text") or not sc["from"] - 2 <= a < sc["from"] + sc["durationInFrames"]:
+            continue
+        t0 = sc.get("top", 300)
+        t1 = t0 + _block(sc)
+        if t0 < 960 + top * s + off and top < 0:          # надпись над чехлом: верх чехла не выше низа надписи
+            J = min(J, (t1 + 30 - 960 - off) / (top * s))
+        elif t0 > 960 + bot * s + off and bot > 0:        # надпись под чехлом
+            J = min(J, (t0 - 30 - 960 - off) / (bot * s))
+    return J
+
+
 def _place_text(sc: dict, shot: dict, clips: list[dict], clip_idx: int, world: str):
     """Текст не ложится на чехол (как в планировщике fix-03): сверху; не помещается — под чехлом;
     иначе кадр сдвигается вниз."""
@@ -138,9 +175,7 @@ def _place_text(sc: dict, shot: dict, clips: list[dict], clip_idx: int, world: s
     if layout == "L5":                                    # «субтитры» — низ безопасной зоны
         sc["top"] = 1100 if bot * 1920 < 1080 else max(300, int(top * 1920) - 200)
         return
-    lines = max(1, len(sc["text"].split(" / ")), math.ceil(len(sc["text"]) / (10 if layout == "L2" else 17)))
-    line_h = {"L2": 190, "L3": 80, "L4": 96}.get(layout, 100)
-    block = lines * line_h + (48 if layout == "L4" else 0)
+    block = _block(sc)
     base = 330 if layout == "L3" else 300
     need_top = (base + block + 30) / 1920 + 0.04
     sc["top"] = base
@@ -335,7 +370,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         else:
             notes.append(f"3D-переход {kind3} не встал: нет склейки, где чехол закрыт в конце A и начале B")
     if vp.get("energy", True):
-        energize(clips, three, unit, fps)
+        energize(clips, three, unit, fps, screens, [bbox(x) for x, _, _ in chosen3])
     mstyle = vp.get("motion_style") or ("apple" if script.get("type") == "premium_product" else "native")
     # 3D-биты Apple (§5): hero reveal / линия света поверх реального плана того же бита (нет модели — виден план)
     for k, c in enumerate(clips):
