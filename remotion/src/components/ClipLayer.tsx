@@ -55,6 +55,15 @@ const Clip: React.FC<{clip: ClipSpec}> = ({clip}) => {
         ? interpolate(frame, [0, hit], [1, 1.12], {extrapolateRight: 'clamp'})
         : interpolate(frame, [hit, total], [1.12, 1.05], {easing: easeIn, extrapolateRight: 'clamp'}));
   }
+  // энергичность (владелец 06.12): скачок-наезд ×1.1 на доле в середине плана и толчок +3 % на сильную долю
+  // (planner/script_video.energize; тот же расчёт — energy_scale, по нему считается поза чехла для 3D)
+  const absF = clip.from + frame;
+  if (clip.jump && frame >= clip.jump.at) scale *= clip.jump.scale;
+  const bo = clip.bounce;
+  if (bo && bo.beat > 0 && !(bo.skip ?? []).some(([s, e]) => frame >= s && frame < e)) {
+    const ph = absF % (bo.beat * bo.every);
+    scale *= 1 + bo.amp * Math.min(1, ph / 1.5) * Math.exp(-ph / (bo.beat * 0.35));
+  }
   let bright = 1;
   if (tin && tin.type === 'zoom_blur' && frame < tin.frames) {
     // выход из наезда: быстро в начале, мягкая посадка (кривая enter)

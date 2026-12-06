@@ -81,6 +81,55 @@ def validate(script: dict, unit: float) -> list[str]:
     return errs
 
 
+JUMP = 1.1           # наезд-скачок в середине плана (×)
+BOUNCE = 0.03        # толчок кадра на сильную долю (+3 %)
+
+
+def energize(clips: list[dict], three: list[dict], unit: float, fps: int) -> None:
+    """Энергичность (владелец 06.12: «больше энергичности, чтобы смотрели дольше»): картинка меняется
+    примерно раз в секунду, без новых склеек и без фильтров на реальных кадрах (только кадрирование):
+    • скачок-наезд ×1.1 ровно на доле в середине плана ≥ 4 долей (jump cut одного дубля);
+    • толчок кадра +3 % на каждую сильную долю (через долю), быстро затухает — «качает» в такт музыке.
+    Не трогаем: луп (последний кадр = первый), окна 3D-переходов (поза чехла считается по кадру),
+    кадры склеек-переходов и медленный показ детали (detailPull)."""
+    bf = unit * fps
+    if bf < 6:
+        return
+    win = [(l["from"] - 6, l["from"] + l["durationInFrames"] + 3) for l in three]
+    for c in clips:
+        if c.get("role") == "loop" or c.get("freeze"):
+            continue
+        f0, n = c["from"], c["durationInFrames"]
+        nb = round(n / bf)
+        if nb >= 4 and not c.get("detailPull"):
+            at = round(round(nb / 2) * bf)
+            a = f0 + at
+            if at >= 0.6 * fps and n - at >= 0.5 * fps and not any(s - 3 <= a <= e for s, e in win):
+                c["jump"] = {"at": at, "scale": JUMP}
+        skip = [[max(0, s - f0), e - f0] for s, e in win if s < f0 + n and e > f0]
+        tin, tout = c.get("transitionIn") or {}, c.get("transitionOut") or {}
+        if tin.get("frames"):
+            skip.append([0, tin["frames"]])
+        if tout.get("frames"):
+            skip.append([n - tout["frames"], n])
+        c["bounce"] = {"beat": round(bf, 3), "every": 2, "amp": BOUNCE, "skip": skip}
+
+
+def bounce_at(c: dict, f: int) -> float:
+    """Множитель масштаба толчка в кадре f плана (то же, что ClipLayer.tsx)."""
+    b = c.get("bounce")
+    if not b or any(s <= f < e for s, e in b.get("skip", [])):
+        return 1.0
+    ph = (c["from"] + f) % (b["beat"] * b["every"])
+    return 1 + b["amp"] * min(1.0, ph / 1.5) * math.exp(-ph / (b["beat"] * 0.35))
+
+
+def energy_scale(c: dict, f: int) -> float:
+    """Скачок-наезд и толчок кадра в кадре f плана (масштаб от центра, как pushIn)."""
+    j = c.get("jump")
+    return (j["scale"] if j and f >= j["at"] else 1.0) * bounce_at(c, f)
+
+
 def _place_text(sc: dict, shot: dict, clips: list[dict], clip_idx: int, world: str):
     """Текст не ложится на чехол (как в планировщике fix-03): сверху; не помещается — под чехлом;
     иначе кадр сдвигается вниз."""
@@ -285,6 +334,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                 sfx[:] = [x for x in sfx if not (x.get("force") and x["kind"] == "magnet")]
         else:
             notes.append(f"3D-переход {kind3} не встал: нет склейки, где чехол закрыт в конце A и начале B")
+    if vp.get("energy", True):
+        energize(clips, three, unit, fps)
     mstyle = vp.get("motion_style") or ("apple" if script.get("type") == "premium_product" else "native")
     # 3D-биты Apple (§5): hero reveal / линия света поверх реального плана того же бита (нет модели — виден план)
     for k, c in enumerate(clips):

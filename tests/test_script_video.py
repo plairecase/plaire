@@ -267,3 +267,31 @@ def test_daily_studio3d_format_two_distinct_valid_scripts():
                         if not e.startswith("эмодзи")] == []
             seen.add(s["beats"][0]["on_screen"])
     assert len(seen) >= 6                                   # хуки по кругу, не один и тот же
+
+
+def test_energy_jump_and_bounce_on_beats_not_in_3d_or_loop():
+    """Энергичность (владелец 06.12): скачок-наезд на доле в середине плана ≥ 4 долей, толчок на сильную долю;
+    не в окне 3D-перехода, не в лупе; кадр 0 ролика не меняется (шов лупа)."""
+    p = script_video.build(ctx(), script(), TRACK)
+    clips = p.props["clips"]
+    assert not clips[-1].get("bounce") and not clips[-1].get("jump")     # луп — как кадр 0
+    assert script_video.energy_scale(clips[0], 0) == 1.0
+    bf = 0.6 * 30
+    for c in clips[:-1]:
+        assert c["bounce"]["beat"] == bf
+        if c.get("jump"):
+            assert abs(c["jump"]["at"] / bf - round(c["jump"]["at"] / bf)) < 1e-6   # ровно на доле
+    assert any(c.get("jump") for c in clips)                             # план «щелчок» — 4 доли
+    # 3D-переход на склейке 0 → 1: в его окне ни скачка, ни толчка
+    cl = [{"from": 0, "durationInFrames": 72, "role": "a"}, {"from": 72, "durationInFrames": 72, "role": "b"},
+          {"from": 144, "durationInFrames": 72, "role": "loop"}]
+    three = [{"from": 54, "durationInFrames": 36}]
+    script_video.energize(cl, three, 0.6, 30)
+    assert "bounce" not in cl[2] and "jump" not in cl[2]
+    for c in cl[:2]:                                                     # скачок — вне окна перехода (−6…+3 кадра)
+        assert not 45 <= c["from"] + c["jump"]["at"] <= 93
+    for f in range(48, 72):
+        assert script_video.bounce_at(cl[0], f) == 1.0
+    assert script_video.bounce_at(cl[0], 2) > 1.02                        # толчок на долю 0
+    sc2 = {**script(), "visual_pack": {**script()["visual_pack"], "energy": False}}
+    assert not any(c.get("bounce") for c in script_video.build(ctx(), sc2, TRACK).props["clips"])
