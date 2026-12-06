@@ -35,7 +35,6 @@ FADE_T = 3                       # кадров кросс-фейда 3D ↔ р�
 from planner import templates                  # noqa: E402
 from planner.templates import BUILDERS, Ctx    # noqa: E402
 from planner import worlds                     # noqa: E402
-from planner import script_video as sv_energy   # noqa: E402
 from qc import vision_check                    # noqa: E402
 
 WORK = ROOT / "work"
@@ -559,9 +558,7 @@ def main(argv=None) -> int:
 
     def push_scale(clip: dict, f: int) -> float:
         s0, s1 = clip.get("pushIn") or [1.0, 1.0]
-        # + скачок-наезд и толчок в такт (script_video.energize): поза чехла и фоны 3D — по тому же кадрированию
-        return (s0 + (s1 - s0) * max(0, min(1, f / max(1, clip["durationInFrames"])))) * \
-            sv_energy.energy_scale(clip, f)
+        return s0 + (s1 - s0) * max(0, min(1, f / max(1, clip["durationInFrames"])))
 
     def prep_transitions(p) -> dict:
         """3D-переходы: поза чехла в конце A и в начале B по реальным кадрам, наклон — Claude;

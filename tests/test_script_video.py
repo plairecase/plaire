@@ -269,43 +269,35 @@ def test_daily_studio3d_format_two_distinct_valid_scripts():
     assert len(seen) >= 6                                   # хуки по кругу, не один и тот же
 
 
-def test_energy_jump_and_bounce_on_beats_not_in_3d_or_loop():
-    """Энергичность (владелец 06.12): скачок-наезд на доле в середине плана ≥ 4 долей, толчок на сильную долю;
-    не в окне 3D-перехода, не в лупе; кадр 0 ролика не меняется (шов лупа)."""
+
+def test_energy_smooth_push_no_jumps_and_zoom_cuts_with_sfx():
+    """06.12: «слишком дёрганное» — без скачков и толчков: плавный наезд за план, луп и кадр 0 как были;
+    склейки — радиальный смаз (zoom_blur / zoom_spin) с «вжухом» до склейки и мягким ударом на ней."""
     p = script_video.build(ctx(), script(), TRACK)
     clips = p.props["clips"]
-    assert not clips[-1].get("bounce") and not clips[-1].get("jump")     # луп — как кадр 0
-    assert script_video.energy_scale(clips[0], 0) == 1.0
-    bf = 0.6 * 30
-    for c in clips[:-1]:
-        assert c["bounce"]["beat"] == bf
-        if c.get("jump"):
-            assert abs(c["jump"]["at"] / bf - round(c["jump"]["at"] / bf)) < 1e-6   # ровно на доле
-    assert any(c.get("jump") for c in clips)                             # план «щелчок» — 4 доли
-    # 3D-переход на склейке 0 → 1: в его окне ни скачка, ни толчка
-    cl = [{"from": 0, "durationInFrames": 72, "role": "a"}, {"from": 72, "durationInFrames": 72, "role": "b"},
-          {"from": 144, "durationInFrames": 72, "role": "loop"}]
-    three = [{"from": 54, "durationInFrames": 36}]
-    script_video.energize(cl, three, 0.6, 30)
-    assert "bounce" not in cl[2] and "jump" not in cl[2]
-    for c in cl[:2]:                                                     # скачок — вне окна перехода (−6…+3 кадра)
-        assert not 45 <= c["from"] + c["jump"]["at"] <= 93
-    for f in range(48, 72):
-        assert script_video.bounce_at(cl[0], f) == 1.0
-    assert script_video.bounce_at(cl[0], 2) > 1.02                        # толчок на долю 0
+    assert not any("jump" in c or "bounce" in c for c in clips)
+    assert clips[-1]["role"] == "loop" and clips[-1]["pushIn"][0] == clips[0]["pushIn"][0]
+    assert all(c["pushIn"][1] > c["pushIn"][0] for c in clips[:-1] if not c.get("detailPull"))
+    zt = {c["transitionIn"]["type"] for c in clips[1:-1]}
+    assert len(zt) == 1 and zt <= {"zoom_blur", "zoom_spin"}
+    for c in clips[1:-1]:
+        t = c["from"] / 30
+        assert any(x["kind"] == "hit" and x.get("force") and abs(x["t"] - t) < 0.02 for x in p.sfx)
+        assert any(x["kind"] == "whoosh" and x.get("force") and abs(x["t"] - (t - 0.2)) < 0.02 for x in p.sfx)
+    kinds = {script_video.build(ctx(), {**script(), "id": i}, TRACK).props["clips"][1]["transitionIn"]["type"]
+             for i in ("t1", "t2", "t3", "t4")}
+    assert kinds == {"zoom_blur", "zoom_spin"}                            # оба стиля, по id — без случайности
     sc2 = {**script(), "visual_pack": {**script()["visual_pack"], "energy": False}}
-    assert not any(c.get("bounce") for c in script_video.build(ctx(), sc2, TRACK).props["clips"])
+    assert script_video.build(ctx(), sc2, TRACK).props["clips"][0]["pushIn"] == [1.0, 1.04]
 
 
-def test_energy_jump_keeps_case_off_text():
-    """06.12: крупный чехол под хуком — скачок не заводит его на надпись (нет места → без скачка)."""
+def test_energy_push_keeps_case_off_text():
+    """Крупный чехол под хуком — наезд не заводит его на надпись (меньше или без наезда)."""
     sc = [{"from": 0, "durationInFrames": 72, "text": "Your wallet crushes condoms.", "top": 300, "layout": "L1"}]
-    big = [{"from": 0, "durationInFrames": 72, "role": "a", "pushIn": [1.0, 1.04]}]
+    big = [{"from": 0, "durationInFrames": 72, "role": "a", "pushIn": [1.0, 1.0]}]
     script_video.energize(big, [], 0.6, 30, sc, [(504 / 1920, 1519 / 1920)])
-    assert "jump" not in big[0]
+    assert big[0]["pushIn"] == [1.0, 1.0]
     small = [{"from": 0, "durationInFrames": 72, "role": "a", "pushIn": [1.0, 1.04]}]
     script_video.energize(small, [], 0.6, 30, sc, [(760 / 1920, 1250 / 1920)])
-    j = small[0]["jump"]["scale"]
-    assert 1.05 <= j <= 1.1
-    top = 960 + (760 - 960) * 1.02 * j * 1.03                             # верх чехла на пике толчка
-    assert top >= 500 + 30 - 1
+    e = small[0]["pushIn"][1]
+    assert 1.04 < e <= 1.07 and 960 + (760 - 960) * e >= 530 - 1

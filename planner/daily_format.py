@@ -85,7 +85,9 @@ def scripts_for(day: dt.date) -> list[dict]:
                  "shot_need": {"need": "open_inside"}, "on_screen": payoff},
                 {"n": 4, "beats": [13, 16] if short else [15, 16], "role": "a_hard_stop_loop", "match_to": 1}],
             "audio": {"mode": "music"},
-            "visual_pack": {**pack, "transition_3d": trans, "audio_mode": "music", "motion_style": "apple"},
+            # склейка-наезд: радиальный смаз или смаз с поворотом — у двух роликов дня разные (06.12)
+            "visual_pack": {**pack, "transition_3d": trans, "audio_mode": "music", "motion_style": "apple",
+                            "cut_style": ("zoom_blur", "zoom_spin")[(n + i) % 2]},
             "cover": {"template": pack["cover_template"], "headline": hook, "accent": HOOK_ACCENT.get(hook, ""),
                       "eyebrow": f"CONDOM CASE · {eyebrow}", "frame_from_beat": 1},
             "facts_used": ["Eco-leather", "Holds 2", "Ultra-slim", "Hidden magnetic closure"],

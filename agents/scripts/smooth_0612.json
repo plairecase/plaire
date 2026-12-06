@@ -1,0 +1,199 @@
+{
+ "_note": "06.12: тест — без скачков/толчков, плавный наезд; склейки zoom_blur/zoom_spin с радиальным смазом и SFX",
+ "scripts": [
+  {
+   "id": "smooth_cognac",
+   "type": "premium_product",
+   "purpose": "organic",
+   "series": null,
+   "brief_id": "daily_studio3d",
+   "world": "studio_paper",
+   "color": "cognac",
+   "structure": "a_introducing_open → a_fact_single → open_inside → a_hard_stop_loop",
+   "angle": "Закреплённый формат: студия, 3D-переход между двумя закрытыми планами, открытый чехол.",
+   "hook": {
+    "text": [
+     "Condoms, carried right."
+    ],
+    "mechanic": "bold_claim"
+   },
+   "beats": [
+    {
+     "n": 1,
+     "beats": [
+      1,
+      4
+     ],
+     "role": "a_introducing_open",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "Condoms, carried right.",
+     "layout": "L1"
+    },
+    {
+     "n": 2,
+     "beats": [
+      5,
+      8
+     ],
+     "role": "a_fact_single",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "Ultra-slim eco-leather."
+    },
+    {
+     "n": 3,
+     "beats": [
+      9,
+      14
+     ],
+     "role": "open_inside",
+     "shot_need": {
+      "need": "open_inside"
+     },
+     "on_screen": "Two condoms. One slim case."
+    },
+    {
+     "n": 4,
+     "beats": [
+      15,
+      16
+     ],
+     "role": "a_hard_stop_loop",
+     "match_to": 1
+    }
+   ],
+   "audio": {
+    "mode": "music"
+   },
+   "visual_pack": {
+    "layout": "L1",
+    "text_anim": "words",
+    "pace": "medium",
+    "cover_template": "loop",
+    "transition_3d": "t_toss",
+    "audio_mode": "music",
+    "motion_style": "apple",
+    "cut_style": "zoom_spin"
+   },
+   "cover": {
+    "template": "loop",
+    "headline": "Condoms, carried right.",
+    "accent": "right",
+    "eyebrow": "CONDOM CASE · COGNAC BROWN",
+    "frame_from_beat": 1
+   },
+   "facts_used": [
+    "Eco-leather",
+    "Holds 2",
+    "Ultra-slim",
+    "Hidden magnetic closure"
+   ],
+   "captions": {
+    "structure": "one_liner",
+    "tiktok": "ultra-slim eco-leather 🤎 a slim condom case in cognac brown eco-leather — holds 2\n#condomcase #plaire #mensstyle #minimalstyle",
+    "instagram": "Ultra-slim eco-leather. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "pinned_comment": "Where do yours live right now? 👇"
+   }
+  },
+  {
+   "id": "smooth_black",
+   "type": "premium_product",
+   "purpose": "organic",
+   "series": null,
+   "brief_id": "daily_studio3d",
+   "world": "studio_paper",
+   "color": "black",
+   "structure": "a_introducing_open → a_fact_single → open_inside → a_hard_stop_loop",
+   "angle": "Закреплённый формат: студия, 3D-переход между двумя закрытыми планами, открытый чехол.",
+   "hook": {
+    "text": [
+     "Your wallet crushes condoms."
+    ],
+    "mechanic": "bold_claim"
+   },
+   "beats": [
+    {
+     "n": 1,
+     "beats": [
+      1,
+      4
+     ],
+     "role": "a_introducing_open",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "Your wallet crushes condoms.",
+     "layout": "L1"
+    },
+    {
+     "n": 2,
+     "beats": [
+      5,
+      8
+     ],
+     "role": "a_fact_single",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "Hidden magnetic closure."
+    },
+    {
+     "n": 3,
+     "beats": [
+      9,
+      12
+     ],
+     "role": "open_inside",
+     "shot_need": {
+      "need": "open_inside"
+     },
+     "on_screen": "Holds 2."
+    },
+    {
+     "n": 4,
+     "beats": [
+      13,
+      16
+     ],
+     "role": "a_hard_stop_loop",
+     "match_to": 1
+    }
+   ],
+   "audio": {
+    "mode": "music"
+   },
+   "visual_pack": {
+    "layout": "L1",
+    "text_anim": "reveal",
+    "pace": "slow",
+    "cover_template": "statement",
+    "transition_3d": "t_spin_match",
+    "audio_mode": "music",
+    "motion_style": "apple",
+    "cut_style": "zoom_blur"
+   },
+   "cover": {
+    "template": "statement",
+    "headline": "Your wallet crushes condoms.",
+    "accent": "crushes",
+    "eyebrow": "CONDOM CASE · MIDNIGHT BLACK",
+    "frame_from_beat": 1
+   },
+   "facts_used": [
+    "Eco-leather",
+    "Holds 2",
+    "Ultra-slim",
+    "Hidden magnetic closure"
+   ],
+   "captions": {
+    "structure": "one_liner",
+    "tiktok": "holds 2 🖤 midnight black condom case that looks like a mini wallet\n#condomcase #plaire #minimalstyle #designobjects",
+    "instagram": "Holds 2. Midnight Black eco-leather condom case, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "pinned_comment": "Wallet, pocket or bag? 👇"
+   }
+  }
+ ]
+}

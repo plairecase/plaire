@@ -55,15 +55,13 @@ def check(video: Path, props: dict) -> dict:
     for c in props.get("clips", [])[1:]:
         tr = c.get("transitionIn") or {}
         planned.append((c["from"] / fps, max(2, tr.get("frames", 0)) / fps))
-    # скачок-наезд внутри плана (script_video.energize) — задуман, не «лишняя склейка» (в счёт найденных не идёт)
-    jumps = [((c["from"] + c["jump"]["at"]) / fps, 2 / fps) for c in props.get("clips", []) if c.get("jump")]
     m = _measure("cuts", str(video))
     if m.get("ok"):
         found = [float(c["t"] if isinstance(c, dict) else c) for c in m.get("cuts", [])]
         # Apple-3D (hero_reveal, light_line): свет «край → заполнение» включается за 0.3–1.3 с — это не склейка
         ramps = [(l["from"] / fps, (l["from"] + l["durationInFrames"]) / fps) for l in props.get("threeD", [])
                  if l.get("type") in ("hero_reveal", "light_line")]
-        extra = [t for t in found if not any(abs(t - p) <= w + 2 / fps for p, w in planned + jumps)
+        extra = [t for t in found if not any(abs(t - p) <= w + 2 / fps for p, w in planned)
                  and not any(a < t <= min(b, a + 1.4) for a, b in ramps)]
         hit = sum(1 for p, w in planned if any(abs(t - p) <= w + 2 / fps for t in found))
         res["cuts"] = {"planned": len(planned), "matched": hit, "extra": [round(t, 2) for t in extra]}

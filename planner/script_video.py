@@ -81,61 +81,24 @@ def validate(script: dict, unit: float) -> list[str]:
     return errs
 
 
-JUMP = 1.1           # наезд-скачок в середине плана (×)
-BOUNCE = 0.03        # толчок кадра на сильную долю (+3 %)
+PUSH_END = 1.07     # плавный наезд камеры за план (было 1.04)
 
 
 def energize(clips: list[dict], three: list[dict], unit: float, fps: int, screens: list[dict] | None = None,
              boxes: list | None = None) -> None:
-    """Энергичность (владелец 06.12: «больше энергичности, чтобы смотрели дольше»): картинка меняется
-    примерно раз в секунду, без новых склеек и без фильтров на реальных кадрах (только кадрирование):
-    • скачок-наезд ×1.1 ровно на доле в середине плана ≥ 4 долей (jump cut одного дубля);
-    • толчок кадра +3 % на каждую сильную долю (через долю), быстро затухает — «качает» в такт музыке.
-    Не трогаем: луп (последний кадр = первый), окна 3D-переходов (поза чехла считается по кадру),
-    кадры склеек-переходов и медленный показ детали (detailPull). Наезд не заводит чехол на надпись
-    (06.12: крупный чёрный чехол залез на хук) — меньше, а если места нет (< ×1.05) — без скачка."""
-    bf = unit * fps
-    if bf < 6:
-        return
-    win = [(l["from"] - 6, l["from"] + l["durationInFrames"] + 3) for l in three]
-    for c in clips:
-        if c.get("role") == "loop" or c.get("freeze"):
+    """Энергичность без дёрганья (владелец 06.12: «больше энергичности» → «слишком дёрганное»): скачки-наезды
+    и толчки кадра в такт убраны; вместо них — непрерывный плавный наезд камеры ×1.07 за каждый план (кадр всё
+    время живой). Наезд не заводит чехол на надпись (меньше, если места нет). Не трогает луп (последний кадр =
+    кадр 0) и медленный показ детали. Склейки — переходы zoom_blur / zoom_spin со звуком (build)."""
+    for k, c in enumerate(clips):
+        if c.get("role") == "loop" or c.get("freeze") or c.get("detailPull"):
             continue
-        f0, n = c["from"], c["durationInFrames"]
-        nb = round(n / bf)
-        if nb >= 4 and not c.get("detailPull"):
-            at = round(round(nb / 2) * bf)
-            a = f0 + at
-            J = JUMP
-            k = clips.index(c)
-            if screens and boxes and k < len(boxes) and boxes[k]:
-                # с запасом на толчок кадра поверх скачка
-                J = min(JUMP, _jump_room(c, at, boxes[k], screens, 10.0) / (1 + BOUNCE))
-            if at >= 0.6 * fps and n - at >= 0.5 * fps and not any(s - 3 <= a <= e for s, e in win) \
-                    and J >= 1.05:
-                c["jump"] = {"at": at, "scale": round(J, 3)}
-        skip = [[max(0, s - f0), e - f0] for s, e in win if s < f0 + n and e > f0]
-        tin, tout = c.get("transitionIn") or {}, c.get("transitionOut") or {}
-        if tin.get("frames"):
-            skip.append([0, tin["frames"]])
-        if tout.get("frames"):
-            skip.append([n - tout["frames"], n])
-        c["bounce"] = {"beat": round(bf, 3), "every": 2, "amp": BOUNCE, "skip": skip}
-
-
-def bounce_at(c: dict, f: int) -> float:
-    """Множитель масштаба толчка в кадре f плана (то же, что ClipLayer.tsx)."""
-    b = c.get("bounce")
-    if not b or any(s <= f < e for s, e in b.get("skip", [])):
-        return 1.0
-    ph = (c["from"] + f) % (b["beat"] * b["every"])
-    return 1 + b["amp"] * min(1.0, ph / 1.5) * math.exp(-ph / (b["beat"] * 0.35))
-
-
-def energy_scale(c: dict, f: int) -> float:
-    """Скачок-наезд и толчок кадра в кадре f плана (масштаб от центра, как pushIn)."""
-    j = c.get("jump")
-    return (j["scale"] if j and f >= j["at"] else 1.0) * bounce_at(c, f)
+        s0, s1 = c.get("pushIn") or [1.0, 1.0]
+        E = PUSH_END
+        if screens and boxes and k < len(boxes) and boxes[k]:
+            E = min(E, _push_room({**c, "pushIn": [s0, s0]}, c["durationInFrames"] - 1, boxes[k], screens, 10.0))
+        if s0 * E > s1:
+            c["pushIn"] = [s0, round(s0 * E, 3)]
 
 
 def _block(sc: dict) -> int:
@@ -146,7 +109,7 @@ def _block(sc: dict) -> int:
     return lines * line_h + (48 if layout == "L4" else 0)
 
 
-def _jump_room(c: dict, at: int, box: tuple[float, float], screens: list[dict], want: float) -> float:
+def _push_room(c: dict, at: int, box: tuple[float, float], screens: list[dict], want: float) -> float:
     """Насколько можно наехать в кадре at, чтобы чехол не залез на надпись (зазор 30 px). Масштаб — от центра
     кадра: верх чехла выше центра уходит вверх, низ ниже центра — вниз."""
     s0, s1 = c.get("pushIn") or [1.0, 1.0]
@@ -244,13 +207,17 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         # наезд сквозь склейку (zoom_blur); склейка по-прежнему на доле. Свайп (whip) с CameraMotionBlur
         # давал на склейке чёрную полосу со «ступеньками» (проверка 04.12) — не ставим.
         # Склейку, которую закрывает 3D-переход, planner/worlds.py потом заменит на cut.
-        tin = b.get("transition_in") or ("zoom_blur" if calm else "punch")
+        # 06.12: «переходы качественнее и энергичнее, с SFX» — радиальный смаз; у половины роликов с поворотом
+        # (zoom_spin), выбор по id сценария — без случайности, у двух роликов дня обычно разные
+        zstyle = vp.get("cut_style") or ("zoom_spin" if sum(map(ord, script["id"])) % 2 else "zoom_blur")
+        tin = b.get("transition_in") or (zstyle if calm else "punch")
         tr = None
         if i > 0:
             tr = {"cut_on_beat": {"type": "cut", "frames": 0}, "cut": {"type": "cut", "frames": 0},
                   "punch": {"type": "punch", "frames": 4}, "zoom": {"type": "zoom", "frames": 6},
                   "whip": {"type": "whip", "frames": 6},
-                  "zoom_blur": {"type": "zoom_blur", "frames": 6}}.get(tin, {"type": "cut", "frames": 0})
+                  "zoom_blur": {"type": "zoom_blur", "frames": 7},
+                  "zoom_spin": {"type": "zoom_spin", "frames": 7}}.get(tin, {"type": "cut", "frames": 0})
         ov = tr["frames"] / fps if tr and tr["type"] in ("zoom", "whip") else 0.0
         segments.append(seg(s, max(s["shot"]["start"] + caster.EDGE, ch["src_start"] - ov), d + ov))
         push = {"punch_in": [1.0, 1.10], "static": [1.0, 1.0], "push_in": [1.0, 1.04],
@@ -267,8 +234,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                 if tr["type"] == "whip":                    # свайп — с настоящим размытием движения (§4.3)
                     clip["camera"] = {"motionBlur": 6}
                     clips[-1].setdefault("camera", {})["motionBlur"] = 6
-            elif tr["type"] == "zoom_blur":
-                clips[-1]["transitionOut"] = {"type": "zoom_blur", "frames": 4}   # разгон в наезд до склейки
+            elif tr["type"] in ("zoom_blur", "zoom_spin"):
+                clips[-1]["transitionOut"] = {"type": tr["type"], "frames": 5}   # разгон в наезд до склейки
         clips.append(clip)
         chosen3.append((s, b["role"], round(d / unit)))
         kind = SFX.get(b.get("sfx"), None) if "sfx" in b else BEATS[b["role"]]["sfx"]
@@ -278,15 +245,21 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             vs.get("start_state") in ("open", "closing") and vs.get("end_state") == "closed")
         if kind == "magnet" and not closing:
             kind = None
+        zcut = i > 0 and mode == "music" and tr is not None and tr["type"] in ("zoom_blur", "zoom_spin")
+        if zcut and kind == "whoosh":
+            kind = None                                     # «вжух» склейки-наезда ниже заменяет «вжух» бита
         if kind:
             at = t + (d * 0.55 if kind == "magnet" else 0.0)
             sfx.append({"t": round(at, 2), "kind": kind, "gain_db": -5 if kind == "magnet" else -9,
                         "prefer": ("soft", "swish", "air", "slide") if kind == "whoosh" else None})
-        if i > 0 and mode == "music" and not kind:
-            if tr and tr["type"] == "zoom_blur":
-                # наезд сквозь склейку: «вжух» разгоняется в склейку (владелец 05.12: «больше SFX в тему»)
-                sfx.append({"t": round(max(0.0, t - 0.16), 2), "kind": "whoosh", "gain_db": -10,
+        if zcut or (i > 0 and mode == "music" and not kind):
+            if zcut:
+                # наезд сквозь склейку: «вжух» разгоняется в склейку и мягкий низкий удар ровно на склейке
+                # (06.12: «переходы энергичнее, с SFX»); оба — обязательные, звуки надписей рядом уступают
+                sfx.append({"t": round(max(0.0, t - 0.2), 2), "kind": "whoosh", "gain_db": -8, "force": True,
                             "prefer": ("swoosh", "swhoosh", "sweep")})
+                sfx.append({"t": round(t, 2), "kind": "hit", "gain_db": -15, "force": True,
+                            "prefer": ("808", "end hit")})
             else:
                 sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -13,
                             "prefer": ("soft", "swish", "air", "slide")})

@@ -55,32 +55,35 @@ const Clip: React.FC<{clip: ClipSpec}> = ({clip}) => {
         ? interpolate(frame, [0, hit], [1, 1.12], {extrapolateRight: 'clamp'})
         : interpolate(frame, [hit, total], [1.12, 1.05], {easing: easeIn, extrapolateRight: 'clamp'}));
   }
-  // энергичность (владелец 06.12): скачок-наезд ×1.1 на доле в середине плана и толчок +3 % на сильную долю
-  // (planner/script_video.energize; тот же расчёт — energy_scale, по нему считается поза чехла для 3D)
-  const absF = clip.from + frame;
-  if (clip.jump && frame >= clip.jump.at) scale *= clip.jump.scale;
-  const bo = clip.bounce;
-  if (bo && bo.beat > 0 && !(bo.skip ?? []).some(([s, e]) => frame >= s && frame < e)) {
-    const ph = absF % (bo.beat * bo.every);
-    scale *= 1 + bo.amp * Math.min(1, ph / 1.5) * Math.exp(-ph / (bo.beat * 0.35));
-  }
   let bright = 1;
-  if (tin && tin.type === 'zoom_blur' && frame < tin.frames) {
+  // zoom_blur / zoom_spin (владелец 06.12: «переходы качественнее и энергичнее»): радиальный смаз — несколько
+  // слоёв кадра с нарастающим масштабом (streak), лёгкое гауссово смягчение, вспышка света к склейке;
+  // у zoom_spin ещё поворот 8° (в сторону склейки и обратно) — масштаб всегда перекрывает углы кадра
+  let streak = 0;
+  let rot = 0;
+  const zoomT = (t?: {type: string}) => !!t && (t.type === 'zoom_blur' || t.type === 'zoom_spin');
+  if (tin && zoomT(tin) && frame < tin.frames) {
     // выход из наезда: быстро в начале, мягкая посадка (кривая enter)
     const p = interpolate(frame, [0, tin.frames], [0, 1], {easing: ease('enter'), extrapolateRight: 'clamp'});
-    scale *= 1 + 0.32 * (1 - p);
-    blur = Math.max(blur, 22 * (1 - p));
-    bright = 1 + 0.22 * (1 - p);
+    scale *= 1 + 0.36 * (1 - p);
+    streak = 1 - p;
+    blur = Math.max(blur, 7 * (1 - p));
+    bright = 1 + 0.26 * (1 - p);
+    if (tin.type === 'zoom_spin') rot = -8 * (1 - p);
   }
   const tout = clip.transitionOut;
-  if (tout && tout.type === 'zoom_blur' && frame >= total - tout.frames) {
-    // разгон в наезд (кривая exit: медленно → быстро), к склейке — пик размытия и света
+  if (tout && zoomT(tout) && frame >= total - tout.frames) {
+    // разгон в наезд (кривая exit: медленно → быстро), к склейке — пик смаза и света
     const q = interpolate(frame, [total - tout.frames, total - 1], [0, 1], {easing: ease('exit'),
       extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
-    scale *= 1 + 0.32 * q;
-    blur = Math.max(blur, 22 * q);
-    bright = Math.max(bright, 1 + 0.22 * q);
+    scale *= 1 + 0.36 * q;
+    streak = Math.max(streak, q);
+    blur = Math.max(blur, 7 * q);
+    bright = Math.max(bright, 1 + 0.26 * q);
+    if (tout.type === 'zoom_spin') rot = 8 * q;
   }
+  // слои смаза: тот же кадр крупнее на 4.5 % × k, всё прозрачнее (только на кадрах перехода)
+  const STREAKS = streak > 0.06 ? [1, 2, 3, 4] : [];
   if (tout && (tout.type === 'push' || tout.type === 'whip' || tout.type === 'zoom') && frame >= total - tout.frames) {
     const q = interpolate(frame, [total - tout.frames, total], [0, 1], {easing: easeIn, extrapolateLeft: 'clamp'});
     if (tout.type === 'push') {
@@ -99,7 +102,7 @@ const Clip: React.FC<{clip: ClipSpec}> = ({clip}) => {
         opacity: clip.fillColor ? 1 : opacity,
         filter: [blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : '', bright > 1.005 ? `brightness(${bright.toFixed(3)})` : '']
           .filter(Boolean).join(' ') || undefined,
-        transform: `translate(${tx}%, ${ty}%) translateY(${clip.offsetY ?? 0}px)`,
+        transform: `translate(${tx}%, ${ty}%) translateY(${clip.offsetY ?? 0}px)${Math.abs(rot) > 0.01 ? ` rotate(${rot.toFixed(2)}deg)` : ''}`,
       }}
     >
       {clip.freeze ? (
@@ -116,6 +119,7 @@ const Clip: React.FC<{clip: ClipSpec}> = ({clip}) => {
         />
         </Freeze>
       ) : (
+      <>
       <OffthreadVideo
         src={staticFile(clip.src)}
         startFrom={clip.startFrom ?? 0}
@@ -125,6 +129,13 @@ const Clip: React.FC<{clip: ClipSpec}> = ({clip}) => {
           ...(clip.fillColor ? {
             maskImage: FILL_MASK, WebkitMaskImage: FILL_MASK} : {})}}
       />
+      {STREAKS.map((k) => (
+        <OffthreadVideo key={k} src={staticFile(clip.src)} startFrom={clip.startFrom ?? 0} muted
+          style={{position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover',
+            transform: `scale(${(scale * (1 + 0.045 * streak * k)).toFixed(4)})`, opacity: 0.42 / (k + 0.6),
+            ...(clip.fillColor ? {maskImage: FILL_MASK, WebkitMaskImage: FILL_MASK} : {})}} />
+      ))}
+      </>
       )}
     </AbsoluteFill>
   );

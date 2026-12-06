@@ -1,6 +1,6 @@
 export type TextColor = 'ink' | 'white';
 
-export type TransitionType = 'cut' | 'zoom' | 'push' | 'whip' | 'punch' | 'impact' | 'zoom_blur';
+export type TransitionType = 'cut' | 'zoom' | 'push' | 'whip' | 'punch' | 'impact' | 'zoom_blur' | 'zoom_spin';
 
 export type Transition = {
   type: TransitionType;
@@ -12,8 +12,6 @@ export type ClipSpec = {
   from: number;             // кадр начала на таймлайне
   durationInFrames: number; // включая перекрытие для перехода
   pushIn?: [number, number];// масштаб в начале и в конце плана (премиум)
-  jump?: {at: number; scale: number};   // скачок-наезд на доле в середине плана (энергичность, 06.12)
-  bounce?: {beat: number; every: number; amp: number; skip?: [number, number][]};  // толчок кадра на сильную долю
   transitionIn?: Transition;
   transitionOut?: Transition;
   offsetY?: number;         // сдвиг кадра вниз, px (финал promote: чехол не под текстом)
