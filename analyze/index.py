@@ -359,6 +359,12 @@ def main(argv=None) -> int:
         fid = f.get("ID") or f["Name"]
         old = index["files"].get(fid)
         untagged = old and vision_on and any(s.get("vision") is None for s in old["shots"])
+        if old and not args.force and not untagged and auto and old.get("key") != file_key(f) \
+                and str(old.get("size") or "") == str(f.get("Size") or "") \
+                and any((s.get("vision") or {}).get("labeler") != "auto" for s in old["shots"]):
+            # тот же файл (ID и размер), сменилась только отметка времени — разметку Claude автоматика не затирает
+            old["key"] = file_key(f)
+            continue
         if args.force or not old or old.get("key") != file_key(f) or untagged:
             todo.append(f)
 
