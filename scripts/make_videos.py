@@ -1186,6 +1186,9 @@ def main(argv=None) -> int:
         for k_ in range(tries):
             track, tpath = next_track() if mode_ == "music" else (None, None)
             try:
+                # пресеты текста — иначе, чем у роликов, уже собранных в этом запуске (Apple motion §3.1: ≥ 3 разных)
+                ctx.avoid_motion = set().union(*[set(getattr(x_["plan"], "text_motion", None) or [])
+                                                 for x_ in results if x_.get("plan") is not None])
                 built = script_video.build(ctx, sc_, track, motion_on=motion_on)
             except script_video.ScriptError as e:
                 # сетка зависит от темпа трека: текст не успевают прочитать / длина вне рамок → другой трек
@@ -1355,6 +1358,20 @@ def main(argv=None) -> int:
                     if q is not r and q.get("captions") and not (grp_(q) and grp_(q) == grp_(r))]
             recent_ = [{**c_, "_where": "один из последних 10 роликов"}
                        for d_ in used_all.get("days", [])[-10:] for c_ in d_.get("caption_texts", [])][-10:]
+            opts_ = (getattr(r["plan"], "script", None) or {}).get("captions_options") or {}
+            if opts_ and capqc.repeats(caps, day_ + recent_):
+                # формат дня (06.12): поле повторяет ролик дня / последние 10 → первый вариант из банка, что не
+                # повторяет и проходит проверку фактов (сами варианты — только из фактов бренда)
+                scr_ = [sc["text"].replace(" / ", " ") for sc in r["plan"].props["screens"]]
+                for k_ in ("tiktok", "instagram", "pinned_comment"):
+                    if not capqc.repeats({k_: caps.get(k_) or ""}, day_ + recent_):
+                        continue
+                    for cand_ in opts_.get(k_) or []:
+                        errs_ = [] if k_ == "pinned_comment" else [
+                            e for e in text_check.check_caption(cand_, k_, scr_) if not e.startswith("эмодзи")]
+                        if not errs_ and not capqc.repeats({k_: cand_}, day_ + recent_):
+                            caps[k_] = cand_
+                            break
             cap_errs = capqc.too_long(caps) + capqc.repeats(caps, day_ + recent_)
             if cap_errs:
                 r["errors"] = list(r.get("errors") or []) + cap_errs

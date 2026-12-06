@@ -41,7 +41,48 @@ IG = ["{hook} {colour} eco-leather condom case — ultra-slim, holds 2, hidden m
       "{payoff} {colour} eco-leather condom case, hidden magnetic closure.\n"
       "Free EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc"]
 PINNED = ["Black or cognac for you? 👇", "Where do yours live right now? 👇", "Wallet, pocket or bag? 👇",
-          "Which colour would you carry? 👇"]
+          "Which colour would you carry? 👇", "Be honest: where are yours right now? 👇", "Team black or team cognac? 👇",
+          "Would you gift one? 👇", "Rate the design from 1 to 10 👇", "Tag someone who needs one 👇",
+          "First thing you noticed? 👇", "Jeans pocket or jacket pocket? 👇", "Which detail sold it? 👇"]
+# 06.12: «исправь все ошибки» — подписи повторялись (≥ 0.8 с последними 10 роликами): вместо 3 шаблонов —
+# сочетания разных частей; только факты бренда (eco-leather, holds 2, ultra-slim, hidden magnetic closure, mini wallet)
+TT_BODY = ["{colour_l} eco-leather condom case, holds 2, hidden magnetic closure",
+           "a slim condom case in {colour_l} eco-leather that holds 2",
+           "a {colour_l} condom case that looks like a mini wallet",
+           "ultra-slim {colour_l} condom case, closes with a hidden magnet",
+           "two condoms, one ultra-slim condom case in {colour_l}",
+           "this condom case looks like a mini wallet and holds 2",
+           "{colour_l} eco-leather condom case with room for 2",
+           "a hidden magnet keeps this {colour_l} condom case shut"]
+TT_TAGS = ["#condomcase #plaire #edc #everydaycarry", "#condomcase #plaire #mensstyle #minimalstyle",
+           "#condomcase #plaire #minimalstyle #designobjects", "#condomcase #plaire #pocketessentials #edc"]
+IG_BODY = ["{colour} eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.",
+           "A condom case that looks like a mini wallet. Holds 2.",
+           "{colour} eco-leather condom case with a hidden magnetic closure and room for two.",
+           "An ultra-slim condom case in {colour} eco-leather. Holds 2.",
+           "This condom case looks like a mini wallet and closes with a hidden magnet. {colour}.",
+           "Holds 2. An ultra-slim {colour} eco-leather condom case with a hidden magnet."]
+IG_TAIL = ["Free EU shipping · 14-day returns\nLink in bio — plaire.eu",
+           "Ships free across the EU, 14 days to return.\nplaire.eu — link in bio",
+           "Link in bio: plaire.eu\nFree shipping in the EU · returns within 14 days",
+           "Shop at plaire.eu (link in bio).\n14-day returns, free EU shipping"]
+IG_TAGS = ["#condomcase #everydaycarry #mensaccessories", "#condomcase #mensaccessories #minimalstyle",
+           "#condomcase #designobjects #edc", "#condomcase #pocketessentials #minimalstyle"]
+
+
+def caption_options(fmt: dict, seed: int) -> dict:
+    """Варианты каждой подписи по отдельности (по кругу от seed, без случайности): монтажёр для каждого поля
+    берёт первый, что не повторяет ролики дня и последние 10 (qc/captions, похожесть < 0.8)."""
+    import itertools
+    lead_tt = ["{hook_l}", "{fact_l}", "{payoff_l}"]
+    lead_ig = ["{hook}", "{fact}", "{payoff}"]
+    tt = [f"{l} {{emoji}} {b}\n{t}" for b, l, t in itertools.product(TT_BODY, lead_tt, TT_TAGS)]
+    ig = [f"{l} {b}\n{tl}\n{t}" for b, tl, l, t in itertools.product(IG_BODY, IG_TAIL, lead_ig, IG_TAGS)]
+    rot = lambda xs, k: xs[k % len(xs):] + xs[:k % len(xs)]                      # noqa: E731
+    uniq = lambda xs: list(dict.fromkeys(xs))                                     # noqa: E731
+    return {"tiktok": uniq(x.format(**fmt) for x in rot(tt, seed * 7)),
+            "instagram": uniq(x.format(**fmt) for x in rot(ig, seed * 11)),
+            "pinned_comment": rot(PINNED, seed * 5)}
 
 
 def _low(s: str) -> str:
@@ -93,5 +134,6 @@ def scripts_for(day: dt.date) -> list[dict]:
             "facts_used": ["Eco-leather", "Holds 2", "Ultra-slim", "Hidden magnetic closure"],
             "captions": {"structure": "one_liner", "tiktok": TT[k].format(**fmt), "instagram": IG[k].format(**fmt),
                          "pinned_comment": PINNED[(n + i) % len(PINNED)]},
+            "captions_options": caption_options(fmt, 2 * n + i),
         })
     return out

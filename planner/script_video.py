@@ -340,6 +340,12 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                     {"t": round(f1 - 0.03, 2), "kind": "magnet", "gain_db": -6, "force": True}]
             # надпись плана B садится вместе с чехлом (planner/motion: landOn — кадр, где 3D уже в позе B)
             land_f = tl["from"] + tl["durationInFrames"] - 1 - tl.get("fade", 0)
+            # надпись плана A уходит вместе со взлётом чехла (первые 40 % перехода, до вспышки) — хуку хватает
+            # времени на чтение и на быстром треке (06.12: «время чтения ❌» у хука 1.53 с при норме 1.55)
+            a_end = tl["from"] + max(tl.get("fade", 0), round(0.4 * tl["durationInFrames"]))
+            for sc in screens:
+                if sc["from"] + sc["durationInFrames"] == tl["from"] + tl.get("fade", 0) and sc["from"] < tl["from"]:
+                    sc["durationInFrames"] = a_end - sc["from"]
             for sc in screens:
                 if sc["from"] == tl["from"] + tl["durationInFrames"] - tl.get("fade", 0) and sc.get("text"):
                     sc["landOn"] = land_f
@@ -384,7 +390,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     text_motion = []
     if motion_on and screens:
         from planner import motion as motion_mod
-        text_motion = motion_mod.assign(screens, mstyle, unit, fps, ctx.rng, script.get("beats"))
+        text_motion = motion_mod.assign(screens, mstyle, unit, fps, ctx.rng, script.get("beats"),
+                                        avoid=getattr(ctx, "avoid_motion", None))
 
     plan = Plan("script", "premium", {
         "template": "script", "style": "premium", "fps": fps, "durationInFrames": frames(total, fps),

@@ -304,7 +304,8 @@ def test_energy_push_keeps_case_off_text():
 
 
 def test_text_after_3d_lands_with_case():
-    """Монтажная правка 06.12: надпись после 3D-перехода садится в кадр приземления чехла (не через 0.6 с)."""
+    """Монтажная правка 06.12: надпись после 3D-перехода садится на первую долю после приземления чехла
+    (не через 0.6 с), не налезая на прошлую надпись; удар лупа — только на долю или без акцента."""
     from planner import motion
     for seed in range(6):
         sc = [{"from": 0, "durationInFrames": 47, "text": "Condoms, carried right.", "role": "hook"},
@@ -312,6 +313,31 @@ def test_text_after_3d_lands_with_case():
               {"from": 117, "durationInFrames": 88, "text": "Holds 2.", "role": "b"}]
         motion.assign(sc, "apple", 60 / 123, 30, random.Random(seed))
         m = sc[1]["motion"]
-        assert sc[1]["from"] + m["enter"]["land"] == 69, (sc[1]["from"], m["enter"])
+        la, bt = sc[1]["from"] + m["enter"]["land"], 60 / 123 * 30
+        assert 69 <= la <= 69 + 5 and abs(la - round(la / bt) * bt) <= 1, (sc[1]["from"], m["enter"])   # с чехлом, на долю
         assert sc[1]["from"] >= 47 and sc[1]["from"] + sc[1]["durationInFrames"] == 117
         assert "landOn" not in sc[1]
+
+    for seed in range(6):
+        sc = [{"from": 0, "durationInFrames": 47, "text": "A home for your condoms.", "role": "hook"},
+              {"from": 47, "durationInFrames": 57, "text": "Holds 2.", "role": "b"},
+              {"from": 104, "durationInFrames": 57, "text": "A home for your condoms.", "role": "loop",
+               "holdEnd": True}]
+        motion.assign(sc, "apple", 60 / 126, 30, random.Random(seed))
+        a = sc[2]["motion"]["accent"]
+        bt = 60 / 126 * 30
+        if a:
+            al = sc[2]["from"] + a["land"]
+            assert a["preset"] == "scale_punch" and abs(al - round(al / bt) * bt) <= 1
+
+
+def test_second_video_of_day_uses_different_text_presets():
+    """§3.1 (06.12 «исправь все ошибки»): у второго ролика дня ≥ 3 пресета текста, которых нет у первого."""
+    for seed in range(5):
+        c1 = Ctx(SHOTS, [], random.Random(seed), 30, 6)
+        sc_ = {**script(), "visual_pack": {**script()["visual_pack"], "motion_style": "apple"}}
+        a = script_video.build(c1, sc_, TRACK, motion_on=True)
+        c2 = Ctx(SHOTS, [], random.Random(seed), 30, 6)
+        c2.avoid_motion = set(a.text_motion)
+        b = script_video.build(c2, {**sc_, "id": "t2"}, TRACK, motion_on=True)
+        assert len(set(a.text_motion) ^ set(b.text_motion)) >= 3, (a.text_motion, b.text_motion)

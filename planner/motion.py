@@ -96,7 +96,8 @@ def _next_beat(f: float, beat: float) -> int:
     return int(math.ceil(f / beat - 1e-6) * beat + 0.5) if beat > 0 else int(round(f))
 
 
-def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_beats: list[dict] | None = None) -> list[str]:
+def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_beats: list[dict] | None = None,
+           avoid: set | None = None) -> list[str]:
     """Пресеты и времена для экранов ролика по сценарию; → список пресетов ролика (visual_pack.text_motion).
 
     Хук (экран 0): вход только `settle`, виден целиком на кадре 0, акцент через 0.2–0.3 с.
@@ -110,6 +111,10 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
     ent_pool = [e for e in ENTER_APPLE if style == "apple" or e in NATIVE_OK]
     rng.shuffle(acc_pool)
     rng.shuffle(ent_pool)
+    if avoid:
+        # ролик дня уже взял эти пресеты — сначала другие (§3.1: у двух роликов ≥ 3 разных пресетов)
+        acc_pool.sort(key=lambda p: p in avoid)
+        ent_pool.sort(key=lambda p: p in avoid)
     by_text = {}
     for b in script_beats or []:
         os_ = b.get("on_screen")
@@ -166,17 +171,25 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
                         espring = {"duration": round(lb / fps / 1.01, 3), "bounce": sp["bounce"]}
         lo = sc.pop("landOn", None)
         if lo is not None and i and not loop:
-            # монтажная правка 06.12: надпись после 3D-перехода садится в тот же кадр, что и чехол (удар
-            # «чехол + текст + щелчок» вместе, без секунды пустого кадра); вход начинается на хвосте посадки 3D
-            land = lo - off
+            # монтажная правка 06.12: надпись после 3D-перехода садится вместе с чехлом — на первую долю после
+            # его посадки (≤ 4 кадров, вместе со щелчком), без секунды пустого кадра; вход — на хвосте посадки 3D,
+            # но не раньше конца прошлой надписи
+            land = nb(lo - off)
+            prev_end = screens[i - 1]["from"] + screens[i - 1]["durationInFrames"]
             if land - ef < 0:
-                shift = ef - land
+                shift = min(ef - land, max(0, off - prev_end))
                 sc["from"] -= shift
                 sc["durationInFrames"] += shift
                 n = sc["durationInFrames"]
                 off = sc["from"]
                 land += shift
                 nb = lambda x: _next_beat(off + x, beat) - off               # noqa: E731
+                if land < ef:                                                # места не хватило — короче вход
+                    ef = max(6, land)
+                    land = max(land, ef)
+                    if PRESETS[enter].get("spring"):
+                        sp = TOKENS["spring"][PRESETS[enter]["spring"]]
+                        espring = {"duration": round(ef / fps / 1.01, 3), "bounce": sp["bounce"]}
         e_start = max(0, land - ef)
         # слово-акцент
         widx = pick_accent(sc["text"], meta.get("accent"))
@@ -214,7 +227,8 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
         # акцент: удар (scale_punch) — на ближайшую долю, если помещается; иначе сразу после паузы;
         # не помещается и так — короче (underline_draw); совсем нет места — без акцента
         a_start = a_land = None
-        cands = [accent, "underline_draw"] if accent and accent != "underline_draw" else [accent]
+        # луп кончается как кадр 0 — только удар масштаба (без следов), и только на долю; не встал — без акцента
+        cands = [accent] if loop else ([accent, "underline_draw"] if accent and accent != "underline_draw" else [accent])
         # сначала с обычной паузой 0.2–0.3 с, потом с минимальной (короткая надпись на быстром темпе)
         for st0 in ([a_start0, land + 2] if i and a_start0 > land + 2 else [a_start0]):
             for cand in cands:
@@ -224,8 +238,9 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
                 st, ld = st0, st0 + af
                 if cand == "scale_punch":
                     snap = nb(ld)
-                    if snap <= limit:
-                        st, ld = snap - af, snap
+                    if snap > limit:
+                        continue                            # удар только на долю — иначе следующий вариант
+                    st, ld = snap - af, snap
                 if ld <= limit:
                     accent, a_start, a_land = cand, st, ld
                     break
@@ -392,7 +407,7 @@ def qc(props: dict, fps: int, unit: float, text_motion: list[str], cut_angles: l
             continue
         if k and m["enter"]["preset"] == "settle":
             errs.append(f"motion: settle не у хука (надпись {k + 1})")
-        if not m.get("accent") and sc["durationInFrames"] > 1.5 * fps:
+        if not m.get("accent") and sc["durationInFrames"] > 1.5 * fps and sc.get("role") != "loop":
             errs.append(f"motion: надпись {k + 1} без акцента дольше 1.5 с")
         if not m.get("exit") and not sc.get("holdEnd") and k < len(screens) - 1:
             errs.append(f"motion: надпись {k + 1} без выхода")

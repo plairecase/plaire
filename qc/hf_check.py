@@ -51,9 +51,15 @@ def check(video: Path, props: dict) -> dict:
     notes: list[str] = []
     res: dict = {"notes": notes}
     # склейки: план — начала клипов (кроме первого); у переходов (whip, zoom…) окно = длина перехода
+    # 3D-переходы: склейку под ними не видно (её закрывает 3D), а вспышка/кросс-фейд внутри — не «лишняя склейка»
+    T3D = ("spin", "flip", "push", "drop", "tumble", "spiral", "toss")
+    win3 = [(l["from"] / fps - 2 / fps, (l["from"] + l["durationInFrames"]) / fps + 2 / fps)
+            for l in props.get("threeD", []) if l.get("type") in T3D]
     planned = []
     for c in props.get("clips", [])[1:]:
         tr = c.get("transitionIn") or {}
+        if any(a <= c["from"] / fps <= b for a, b in win3):
+            continue
         planned.append((c["from"] / fps, max(2, tr.get("frames", 0)) / fps))
     m = _measure("cuts", str(video))
     if m.get("ok"):
@@ -62,7 +68,8 @@ def check(video: Path, props: dict) -> dict:
         ramps = [(l["from"] / fps, (l["from"] + l["durationInFrames"]) / fps) for l in props.get("threeD", [])
                  if l.get("type") in ("hero_reveal", "light_line")]
         extra = [t for t in found if not any(abs(t - p) <= w + 2 / fps for p, w in planned)
-                 and not any(a < t <= min(b, a + 1.4) for a, b in ramps)]
+                 and not any(a < t <= min(b, a + 1.4) for a, b in ramps)
+                 and not any(a <= t <= b for a, b in win3)]
         hit = sum(1 for p, w in planned if any(abs(t - p) <= w + 2 / fps for t in found))
         res["cuts"] = {"planned": len(planned), "matched": hit, "extra": [round(t, 2) for t in extra]}
         notes.append(f"HyperFrames: склейки по плану найдены {hit}/{len(planned)}"
