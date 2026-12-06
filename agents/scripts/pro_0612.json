@@ -1,0 +1,199 @@
+{
+ "_note": "06.12: монтажные правки — текст садится вместе с 3D, товар не мельче ⅓ кадра",
+ "scripts": [
+  {
+   "id": "pro_cognac",
+   "type": "premium_product",
+   "purpose": "organic",
+   "series": null,
+   "brief_id": "daily_studio3d",
+   "world": "studio_paper",
+   "color": "cognac",
+   "structure": "a_introducing_open → a_fact_single → open_inside → a_hard_stop_loop",
+   "angle": "Закреплённый формат: студия, 3D-переход между двумя закрытыми планами, открытый чехол.",
+   "hook": {
+    "text": [
+     "Stop carrying condoms loose."
+    ],
+    "mechanic": "bold_claim"
+   },
+   "beats": [
+    {
+     "n": 1,
+     "beats": [
+      1,
+      4
+     ],
+     "role": "a_introducing_open",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "Stop carrying condoms loose.",
+     "layout": "L1"
+    },
+    {
+     "n": 2,
+     "beats": [
+      5,
+      8
+     ],
+     "role": "a_fact_single",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "Cognac Brown eco-leather."
+    },
+    {
+     "n": 3,
+     "beats": [
+      9,
+      14
+     ],
+     "role": "open_inside",
+     "shot_need": {
+      "need": "open_inside"
+     },
+     "on_screen": "Holds 2. Hidden magnet."
+    },
+    {
+     "n": 4,
+     "beats": [
+      15,
+      16
+     ],
+     "role": "a_hard_stop_loop",
+     "match_to": 1
+    }
+   ],
+   "audio": {
+    "mode": "music"
+   },
+   "visual_pack": {
+    "layout": "L1",
+    "text_anim": "reveal",
+    "pace": "slow",
+    "cover_template": "statement",
+    "transition_3d": "t_flip_profile",
+    "audio_mode": "music",
+    "motion_style": "apple",
+    "cut_style": "zoom_blur"
+   },
+   "cover": {
+    "template": "statement",
+    "headline": "Stop carrying condoms loose.",
+    "accent": "loose",
+    "eyebrow": "CONDOM CASE · COGNAC BROWN",
+    "frame_from_beat": 1
+   },
+   "facts_used": [
+    "Eco-leather",
+    "Holds 2",
+    "Ultra-slim",
+    "Hidden magnetic closure"
+   ],
+   "captions": {
+    "structure": "one_liner",
+    "tiktok": "holds 2. Hidden magnet 🤎 cognac brown condom case that looks like a mini wallet\n#condomcase #plaire #minimalstyle #designobjects",
+    "instagram": "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "pinned_comment": "Wallet, pocket or bag? 👇"
+   }
+  },
+  {
+   "id": "pro_black",
+   "type": "premium_product",
+   "purpose": "organic",
+   "series": null,
+   "brief_id": "daily_studio3d",
+   "world": "studio_paper",
+   "color": "black",
+   "structure": "a_introducing_open → a_fact_single → open_inside → a_hard_stop_loop",
+   "angle": "Закреплённый формат: студия, 3D-переход между двумя закрытыми планами, открытый чехол.",
+   "hook": {
+    "text": [
+     "A home for your condoms."
+    ],
+    "mechanic": "bold_claim"
+   },
+   "beats": [
+    {
+     "n": 1,
+     "beats": [
+      1,
+      4
+     ],
+     "role": "a_introducing_open",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "A home for your condoms.",
+     "layout": "L1"
+    },
+    {
+     "n": 2,
+     "beats": [
+      5,
+      8
+     ],
+     "role": "a_fact_single",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "Looks like a mini wallet."
+    },
+    {
+     "n": 3,
+     "beats": [
+      9,
+      12
+     ],
+     "role": "open_inside",
+     "shot_need": {
+      "need": "open_inside"
+     },
+     "on_screen": "Holds 2."
+    },
+    {
+     "n": 4,
+     "beats": [
+      13,
+      16
+     ],
+     "role": "a_hard_stop_loop",
+     "match_to": 1
+    }
+   ],
+   "audio": {
+    "mode": "music"
+   },
+   "visual_pack": {
+    "layout": "L1",
+    "text_anim": "words",
+    "pace": "medium",
+    "cover_template": "loop",
+    "transition_3d": "t_tumble",
+    "audio_mode": "music",
+    "motion_style": "apple",
+    "cut_style": "zoom_spin"
+   },
+   "cover": {
+    "template": "loop",
+    "headline": "A home for your condoms.",
+    "accent": "home",
+    "eyebrow": "CONDOM CASE · MIDNIGHT BLACK",
+    "frame_from_beat": 1
+   },
+   "facts_used": [
+    "Eco-leather",
+    "Holds 2",
+    "Ultra-slim",
+    "Hidden magnetic closure"
+   ],
+   "captions": {
+    "structure": "one_liner",
+    "tiktok": "a home for your condoms 🖤 midnight black eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #edc #everydaycarry",
+    "instagram": "A home for your condoms. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
+    "pinned_comment": "Which colour would you carry? 👇"
+   }
+  }
+ ]
+}

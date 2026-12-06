@@ -301,3 +301,17 @@ def test_energy_push_keeps_case_off_text():
     script_video.energize(small, [], 0.6, 30, sc, [(760 / 1920, 1250 / 1920)])
     e = small[0]["pushIn"][1]
     assert 1.04 < e <= 1.07 and 960 + (760 - 960) * e >= 530 - 1
+
+
+def test_text_after_3d_lands_with_case():
+    """Монтажная правка 06.12: надпись после 3D-перехода садится в кадр приземления чехла (не через 0.6 с)."""
+    from planner import motion
+    for seed in range(6):
+        sc = [{"from": 0, "durationInFrames": 47, "text": "Condoms, carried right.", "role": "hook"},
+              {"from": 70, "durationInFrames": 47, "text": "Ultra-slim eco-leather.", "role": "a", "landOn": 69},
+              {"from": 117, "durationInFrames": 88, "text": "Holds 2.", "role": "b"}]
+        motion.assign(sc, "apple", 60 / 123, 30, random.Random(seed))
+        m = sc[1]["motion"]
+        assert sc[1]["from"] + m["enter"]["land"] == 69, (sc[1]["from"], m["enter"])
+        assert sc[1]["from"] >= 47 and sc[1]["from"] + sc[1]["durationInFrames"] == 117
+        assert "landOn" not in sc[1]

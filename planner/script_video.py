@@ -338,6 +338,11 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                     {"t": round(max(f0, cut_t - 0.15), 2), "kind": "whoosh", "gain_db": -5, "force": True,
                      "prefer": ("swoosh", "swhoosh", "swish", "sweep")},
                     {"t": round(f1 - 0.03, 2), "kind": "magnet", "gain_db": -6, "force": True}]
+            # надпись плана B садится вместе с чехлом (planner/motion: landOn — кадр, где 3D уже в позе B)
+            land_f = tl["from"] + tl["durationInFrames"] - 1 - tl.get("fade", 0)
+            for sc in screens:
+                if sc["from"] == tl["from"] + tl["durationInFrames"] - tl.get("fade", 0) and sc.get("text"):
+                    sc["landOn"] = land_f
             if kind3 == "t_push_through":                 # влёт в кожу — приземления нет, магнит не к месту
                 sfx[:] = [x for x in sfx if not (x.get("force") and x["kind"] == "magnet")]
         else:

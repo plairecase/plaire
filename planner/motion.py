@@ -164,6 +164,19 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
                     if PRESETS[enter].get("spring"):
                         sp = TOKENS["spring"][PRESETS[enter]["spring"]]
                         espring = {"duration": round(lb / fps / 1.01, 3), "bounce": sp["bounce"]}
+        lo = sc.pop("landOn", None)
+        if lo is not None and i and not loop:
+            # монтажная правка 06.12: надпись после 3D-перехода садится в тот же кадр, что и чехол (удар
+            # «чехол + текст + щелчок» вместе, без секунды пустого кадра); вход начинается на хвосте посадки 3D
+            land = lo - off
+            if land - ef < 0:
+                shift = ef - land
+                sc["from"] -= shift
+                sc["durationInFrames"] += shift
+                n = sc["durationInFrames"]
+                off = sc["from"]
+                land += shift
+                nb = lambda x: _next_beat(off + x, beat) - off               # noqa: E731
         e_start = max(0, land - ef)
         # слово-акцент
         widx = pick_accent(sc["text"], meta.get("accent"))

@@ -153,6 +153,7 @@ FRAME_TARGET, FRAME_MACRO, ZOOM_MAX = 0.60, 0.85, 1.2   # мягко: разме
 # крупный); make_videos выбирает вариант на ролик (давно не бывший) и кладёт сюда: shot id → (z, x0, y0)
 FRAMING_OVERRIDE: dict = {}
 ZOOM_VAR_MAX = 2.0          # из 4K: окно 1/2 кадра = 1080×1920 без потери резкости
+MIN_PRODUCT_W = 0.34        # монтажная правка 06.12: чехол в плане — не уже ~⅓ кадра (было 0.22: «теряется» в фоне)
 
 
 def framing(s: dict) -> tuple[float, float, float]:
@@ -204,14 +205,16 @@ def framing_variants(s: dict) -> list[tuple[float, float, float]]:
     zres = min(ZOOM_VAR_MAX, max(ZOOM_MAX, ZOOM_MAX * short / 1080))      # 720p/1080p — до 1.2, 4K — до 2.0
     out = [base]
     for z in (1.0, 1.3, 1.6, 2.0):
-        if z > zres + 1e-6 or wf * z > 0.85 or (bot - top) * z > 0.6 or wf * z < 0.22:
+        if z > zres + 1e-6 or wf * z > 0.85 or (bot - top) * z > 0.6 or wf * z < MIN_PRODUCT_W:
             continue
         w = (1.0, 0.0, 0.0) if z == 1.0 else _window(z, xc, top, bot)
         if w[0] > 1.0 and (bot - w[2]) * w[0] > 0.95:                   # низ чехла упёрся бы в подпись
             continue
         if all(abs(w[0] - o[0]) >= 0.2 for o in out):
             out.append(w)
-    return out
+    # монтажная правка 06.12: товар не «теряется» в кадре — если есть кадрирование крупнее, мелкое не берём
+    big = [w for w in out if wf * w[0] >= MIN_PRODUCT_W]
+    return big or out
 
 
 def base_framing(s: dict) -> tuple[float, float, float]:
