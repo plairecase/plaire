@@ -341,3 +341,17 @@ def test_second_video_of_day_uses_different_text_presets():
         c2.avoid_motion = set(a.text_motion)
         b = script_video.build(c2, {**sc_, "id": "t2"}, TRACK, motion_on=True)
         assert len(set(a.text_motion) ^ set(b.text_motion)) >= 3, (a.text_motion, b.text_motion)
+
+
+def test_daily_format_rejects_slow_track_and_underline_is_not_a_line():
+    """06.12: формат дня ≤ 9 с — на медленном треке (10+ с, вялые планы) — другой трек; подчёркивание акцента
+    в проверке HyperFrames не считается строкой."""
+    import datetime as dt
+    from agents.beats import LOOP_ALIASES
+    from planner import daily_format
+    s = daily_format.scripts_for(dt.date(2026, 12, 9))[0]
+    s2 = {**s, "beats": [({**x, "role": "loop", **LOOP_ALIASES[x["role"]]} if x["role"] in LOOP_ALIASES else x)
+                         for x in s["beats"]]}
+    assert script_video.validate(s2, 0.5) == []
+    assert any("медленный трек" in e for e in script_video.validate(s2, 0.66))
+    assert not any("медленный трек" in e for e in script_video.validate({**s2, "max_s": None}, 0.66))

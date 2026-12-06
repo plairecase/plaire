@@ -68,6 +68,9 @@ def validate(script: dict, unit: float) -> list[str]:
     total = n * unit
     if not DUR_S[0] <= total <= DUR_S[1]:
         errs.append(f"длина {total:.1f} с вне {DUR_S[0]:.0f}–{DUR_S[1]:.0f} с")
+    elif script.get("max_s") and total > script["max_s"] + 1e-6:
+        # формат дня (06.12): на медленном треке 16 долей = 10+ с, планы по 2.6 с и долгий луп — вяло
+        errs.append(f"длина {total:.1f} с > {script['max_s']:.0f} с — медленный трек")
     hook = " / ".join(script["hook"]["text"]) if isinstance(script["hook"]["text"], list) else script["hook"]["text"]
     if (beats[0].get("on_screen") or "") != hook:
         errs.append("текст бита 1 ≠ хук (хук целиком на кадре 0)")

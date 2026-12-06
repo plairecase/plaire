@@ -102,7 +102,10 @@ def check(video: Path, props: dict) -> dict:
             continue
         b = r["ink"].get("bounds") or [0, 0, 0, 0]
         x0, x1 = b[0] / k, (b[0] + b[2]) / k
-        lines = len(r["ink"].get("lines") or [])
+        ls_ = r["ink"].get("lines") or []
+        hmax = max((x.get("height", 0) for x in ls_), default=0)
+        # подчёркивание / маркер акцента — тонкая полоса (≈ 5 px при строке ≈ 46): не строка текста (06.12)
+        lines = sum(1 for x in ls_ if x.get("height", 0) >= 0.4 * hmax)
         ink.append({"screen": i, "t": round(t, 2), "x": [round(x0), round(x1)], "lines": lines})
         if x0 < SAFE_X[0] - TOL_PX or x1 > SAFE_X[1] + TOL_PX:
             notes.append(f"HyperFrames: надпись {i + 1} «{sc['text']}» выходит из безопасной зоны (x {x0:.0f}–{x1:.0f})")

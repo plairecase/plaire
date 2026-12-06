@@ -1200,6 +1200,15 @@ def main(argv=None) -> int:
                     print(f"  сценарий {sc_['id']}: на треке {track.title} ({track.bpm:.0f} BPM) не встаёт — {e}",
                           flush=True)
                     continue
+                if "медленный трек" in str(e) and sc_.get("max_s"):
+                    # быстрых треков не нашлось — лучше длиннее, чем без ролика
+                    print(f"  сценарий {sc_['id']}: быстрых треков нет — собираем на {track.title}", flush=True)
+                    sc_ = {**sc_, "max_s": None}
+                    try:
+                        built = script_video.build(ctx, sc_, track, motion_on=motion_on)
+                        break
+                    except script_video.ScriptError as e2:
+                        e = e2
                 print(f"  сценарий {sc_['id']} не собран: {e}", flush=True)
                 skipped.append(f"{sc_['id']}: {e}")
                 return None

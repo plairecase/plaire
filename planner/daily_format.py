@@ -114,6 +114,7 @@ def scripts_for(day: dt.date) -> list[dict]:
         out.append({
             "id": f"{day.isoformat()}_studio3d_{colour}", "type": "premium_product", "purpose": "organic",
             "series": None, "brief_id": "daily_studio3d", "world": "studio_paper", "color": colour,
+            "max_s": 9.0,                     # 16 долей ≤ 9 с (трек ≥ 107 BPM); медленнее — другой трек
             "structure": "a_introducing_open → a_fact_single → open_inside → a_hard_stop_loop",
             "angle": "Закреплённый формат: студия, 3D-переход между двумя закрытыми планами, открытый чехол.",
             "hook": {"text": [hook], "mechanic": "question" if hook.endswith("?") else "bold_claim"},
