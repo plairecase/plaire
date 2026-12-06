@@ -1,0 +1,101 @@
+{
+ "_note": "06.12: чёрный ролик дня (studio3d) после правки длины открытого плана",
+ "scripts": [
+  {
+   "id": "2026-12-06_studio3d_black",
+   "type": "premium_product",
+   "purpose": "organic",
+   "series": null,
+   "brief_id": "daily_studio3d",
+   "world": "studio_paper",
+   "color": "black",
+   "structure": "a_introducing_open → a_fact_single → open_inside → a_hard_stop_loop",
+   "angle": "Закреплённый формат: студия, 3D-переход между двумя закрытыми планами, открытый чехол.",
+   "hook": {
+    "text": [
+     "Where do you keep your condoms?"
+    ],
+    "mechanic": "question"
+   },
+   "beats": [
+    {
+     "n": 1,
+     "beats": [
+      1,
+      4
+     ],
+     "role": "a_introducing_open",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "Where do you keep your condoms?",
+     "layout": "L1"
+    },
+    {
+     "n": 2,
+     "beats": [
+      5,
+      8
+     ],
+     "role": "a_fact_single",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "Midnight Black eco-leather."
+    },
+    {
+     "n": 3,
+     "beats": [
+      9,
+      12
+     ],
+     "role": "open_inside",
+     "shot_need": {
+      "need": "open_inside"
+     },
+     "on_screen": "Holds 2."
+    },
+    {
+     "n": 4,
+     "beats": [
+      13,
+      16
+     ],
+     "role": "a_hard_stop_loop",
+     "match_to": 1
+    }
+   ],
+   "audio": {
+    "mode": "music"
+   },
+   "visual_pack": {
+    "layout": "L1",
+    "text_anim": "words",
+    "pace": "medium",
+    "cover_template": "loop",
+    "transition_3d": "t_flip_profile",
+    "audio_mode": "music",
+    "motion_style": "apple"
+   },
+   "cover": {
+    "template": "loop",
+    "headline": "Where do you keep your condoms?",
+    "accent": "condoms",
+    "eyebrow": "CONDOM CASE · MIDNIGHT BLACK",
+    "frame_from_beat": 1
+   },
+   "facts_used": [
+    "Eco-leather",
+    "Holds 2",
+    "Ultra-slim",
+    "Hidden magnetic closure"
+   ],
+   "captions": {
+    "structure": "one_liner",
+    "tiktok": "midnight Black eco-leather 🖤 a slim condom case in midnight black eco-leather — holds 2\n#condomcase #plaire #mensstyle #minimalstyle",
+    "instagram": "Midnight Black eco-leather. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "pinned_comment": "Where do yours live right now? 👇"
+   }
+  }
+ ]
+}

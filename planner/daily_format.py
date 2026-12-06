@@ -5,8 +5,8 @@
   1–4   хук в студии, чехол закрыт (в хуке — слово «condoms»: продукт понятен сразу)
         → 3D-переход на склейке: поворот (t_spin_match) или переворот через ребро (t_flip_profile)
   5–8   факт в студии, чехол закрыт (3D садится на него)
-  9–14  открытый чехол — «Holds 2» (что внутри)
-  15–16 резкая остановка → луп на кадр 0
+  9–14  открытый чехол — «Holds 2» (что внутри); у чёрного 9–12 (его открытый дубль короткий)
+  15–16 резкая остановка → луп на кадр 0; у чёрного 13–16
 Цвету через день достаётся другой переход; хуки, факты и подписи идут по кругу по дате — без случайного выбора,
 два ролика дня отличаются раскладкой анимации текста, темпом, обложкой и переходом (≥ 3 поля визуального пакета).
 Только факты из brand.json; ничего не выдумываем.
@@ -57,6 +57,11 @@ def scripts_for(day: dt.date) -> list[dict]:
         payoff = PAYOFFS[(n + i) % len(PAYOFFS)]
         if "magnet" in fact.lower() and "magnet" in payoff.lower():
             payoff = "Holds 2."                                  # один факт — один раз
+        # открытый чёрный чехол в студии — один короткий дубль (≈ 2.8 с): на медленном треке 6 долей не влезали
+        # (06.12 чёрный не собрался ни на одном треке) — у чёрного открытый план 4 доли, луп 4 доли (16 долей)
+        short = colour == "black"
+        if short and len(payoff.split()) > 4:
+            payoff = "Holds 2."
         trans = ("t_spin_match", "t_flip_profile")[(n + i) % 2]
         pack = PACKS[(n + i) % 2]
         k = (n + i) % len(TT)
@@ -73,9 +78,9 @@ def scripts_for(day: dt.date) -> list[dict]:
                  "on_screen": hook, "layout": pack["layout"]},
                 {"n": 2, "beats": [5, 8], "role": "a_fact_single", "shot_need": {"need": "hero_closed"},
                  "on_screen": fact},
-                {"n": 3, "beats": [9, 14], "role": "open_inside", "shot_need": {"need": "open_inside"},
-                 "on_screen": payoff},
-                {"n": 4, "beats": [15, 16], "role": "a_hard_stop_loop", "match_to": 1}],
+                {"n": 3, "beats": [9, 12] if short else [9, 14], "role": "open_inside",
+                 "shot_need": {"need": "open_inside"}, "on_screen": payoff},
+                {"n": 4, "beats": [13, 16] if short else [15, 16], "role": "a_hard_stop_loop", "match_to": 1}],
             "audio": {"mode": "music"},
             "visual_pack": {**pack, "transition_3d": trans, "audio_mode": "music", "motion_style": "apple"},
             "cover": {"template": pack["cover_template"], "headline": hook, "accent": HOOK_ACCENT.get(hook, ""),
