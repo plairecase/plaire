@@ -385,7 +385,12 @@ const TransitionModel: React.FC<{obj: THREE.Object3D; kind: TKind; A: Pose2D; B:
     tuneMaterials(c, tune);
     return c;
   }, [obj, tune]);
-  const ghosts = useMemo(() => [0.32, 0.2, 0.1].map((o) => ghostClone(main, o)), [main]);
+  // новые вариации (кувырок, спираль, подброс) крутятся быстрее по краям — шлейф плотнее (5 подкадров через 0.18),
+  // чтобы не было «лесенки»; поворот и ребро — как были (владельцу нравятся)
+  const dense = kind === 'tumble' || kind === 'spiral' || kind === 'toss';
+  const ghostOp = dense ? [0.3, 0.24, 0.17, 0.11, 0.06] : [0.32, 0.2, 0.1];
+  const step = dense ? 0.18 : 0.3;
+  const ghosts = useMemo(() => ghostOp.map((o) => ghostClone(main, o)), [main, dense]);
   // в позу B приходит до начала растворения: всё растворение 3D стоит ровно в позе B (стык с B)
   const at = (f: number) => transitionPose(kind, A, B, f / Math.max(1, total - 1 - fade));
   const now = at(frame);
@@ -402,7 +407,7 @@ const TransitionModel: React.FC<{obj: THREE.Object3D; kind: TKind; A: Pose2D; B:
   return (
     <>
       {place(now, main, 'main', true)}
-      {showGhosts ? ghosts.map((g, k) => place(at(frame - 0.3 * (k + 1)), g, `g${k}`)) : null}
+      {showGhosts ? ghosts.map((g, k) => place(at(frame - step * (k + 1)), g, `g${k}`)) : null}
     </>
   );
 };
