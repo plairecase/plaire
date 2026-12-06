@@ -3,130 +3,77 @@
   "template": "script",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 212,
+  "durationInFrames": 223,
   "clips": [
    {
     "src": "clips/c5.mp4",
     "from": 0,
-    "durationInFrames": 53,
+    "durationInFrames": 56,
     "pushIn": [
-     1.176,
-     1.223
+     1.0,
+     1.07
     ],
     "role": "a_introducing_open",
-    "offsetY": 150,
-    "roomFor": "text",
-    "jump": {
-     "at": 27,
-     "scale": 1.1
-    },
-    "bounce": {
-     "beat": 13.26,
-     "every": 2,
-     "amp": 0.03,
-     "skip": [
-      [
-       34,
-       70
-      ]
-     ]
-    },
     "camera": {}
    },
    {
     "src": "clips/c6.mp4",
-    "from": 53,
-    "durationInFrames": 53,
+    "from": 56,
+    "durationInFrames": 55,
     "pushIn": [
-     1.176,
-     1.227
+     1.083,
+     1.127
     ],
     "role": "a_fact_single",
     "transitionIn": {
      "type": "cut",
      "frames": 0
     },
-    "offsetY": 150,
+    "offsetY": 60,
     "roomFor": "text",
     "transitionOut": {
      "type": "zoom_blur",
-     "frames": 4
-    },
-    "jump": {
-     "at": 27,
-     "scale": 1.1
-    },
-    "bounce": {
-     "beat": 13.26,
-     "every": 2,
-     "amp": 0.03,
-     "skip": [
-      [
-       0,
-       17
-      ],
-      [
-       49,
-       53
-      ]
-     ]
+     "frames": 5
     },
     "camera": {}
    },
    {
     "src": "clips/c7.mp4",
-    "from": 106,
-    "durationInFrames": 53,
+    "from": 111,
+    "durationInFrames": 56,
     "pushIn": [
      1.208,
-     1.28
+     1.26
     ],
     "role": "open_inside",
     "transitionIn": {
      "type": "zoom_blur",
-     "frames": 6
+     "frames": 7
     },
     "offsetY": 180,
     "roomFor": "text",
-    "jump": {
-     "at": 27,
-     "scale": 1.1
-    },
-    "bounce": {
-     "beat": 13.26,
-     "every": 2,
-     "amp": 0.03,
-     "skip": [
-      [
-       0,
-       6
-      ]
-     ]
-    },
     "camera": {}
    },
    {
     "src": "clips/c8.mp4",
-    "from": 159,
-    "durationInFrames": 53,
+    "from": 167,
+    "durationInFrames": 56,
     "pushIn": [
-     1.223,
-     1.176
+     1.04,
+     1.0
     ],
     "freeze": true,
     "transitionIn": {
      "type": "cut",
      "frames": 0
     },
-    "role": "loop",
-    "offsetY": 150,
-    "roomFor": "text"
+    "role": "loop"
    }
   ],
   "screens": [
    {
     "from": 0,
-    "durationInFrames": 43,
+    "durationInFrames": 45,
     "text": "Your wallet crushes condoms.",
     "eyebrow": null,
     "animateIn": false,
@@ -134,7 +81,7 @@
     "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
     "layout": "L1",
     "anim": "none",
-    "beatFrames": 13,
+    "beatFrames": 14,
     "top": 300,
     "color": "ink",
     "plate": false,
@@ -149,30 +96,35 @@
      "accent": {
       "preset": "highlight_box",
       "word": 3,
-      "start": 8,
-      "land": 22
+      "start": 6,
+      "land": 20
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 34,
-      "end": 43
+      "start": 36,
+      "end": 45
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.34
+      "pct_per_s": 0.38
      },
-     "stagger": 2.01,
-     "pulse": null
+     "stagger": 2.27,
+     "pulse": {
+      "beat": 13.92,
+      "start": 20,
+      "end": 36,
+      "amp": 0.025
+     }
     },
     "scrim": false,
     "measured": {
-     "lum": 0.87,
-     "detail": 2.8
+     "lum": 0.86,
+     "detail": 5.8
     }
    },
    {
-    "from": 64,
-    "durationInFrames": 42,
+    "from": 67,
+    "durationInFrames": 44,
     "text": "Hidden magnetic closure.",
     "eyebrow": null,
     "animateIn": true,
@@ -180,7 +132,7 @@
     "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 13,
+    "beatFrames": 14,
     "top": 300,
     "color": "ink",
     "plate": false,
@@ -188,42 +140,42 @@
      "style": "apple",
      "enter": {
       "preset": "pop_in",
-      "start": 4,
-      "land": 16,
+      "start": 5,
+      "land": 17,
       "frames": 12
      },
      "accent": {
-      "preset": "color_sweep",
+      "preset": "underline_draw",
       "word": 1,
-      "start": 18,
-      "land": 33
+      "start": 19,
+      "land": 31
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 33,
-      "end": 42
+      "start": 35,
+      "end": 44
      },
      "drift": {
       "dir": 1,
-      "pct_per_s": 0.51
+      "pct_per_s": 0.55
      },
-     "stagger": 2.31,
+     "stagger": 1.98,
      "pulse": {
-      "beat": 13.26,
-      "start": 16,
-      "end": 33,
+      "beat": 13.92,
+      "start": 17,
+      "end": 35,
       "amp": 0.025
      }
     },
     "scrim": false,
     "measured": {
-     "lum": 0.84,
-     "detail": 4.7
+     "lum": 0.83,
+     "detail": 6.8
     }
    },
    {
-    "from": 106,
-    "durationInFrames": 53,
+    "from": 111,
+    "durationInFrames": 56,
     "text": "Holds 2.",
     "eyebrow": null,
     "animateIn": true,
@@ -231,7 +183,7 @@
     "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 13,
+    "beatFrames": 14,
     "top": 300,
     "color": "ink",
     "plate": false,
@@ -239,42 +191,42 @@
      "style": "apple",
      "enter": {
       "preset": "pop_in",
-      "start": 1,
-      "land": 13,
+      "start": 2,
+      "land": 14,
       "frames": 12
      },
      "accent": {
-      "preset": "scale_punch",
+      "preset": "weight_pulse",
       "word": 0,
-      "start": 25,
-      "land": 40
+      "start": 20,
+      "land": 44
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 44,
-      "end": 53
+      "start": 47,
+      "end": 56
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.56
+      "pct_per_s": 0.59
      },
-     "stagger": 2.16,
+     "stagger": 2.6,
      "pulse": {
-      "beat": 13.26,
-      "start": 13,
-      "end": 44,
+      "beat": 13.92,
+      "start": 14,
+      "end": 47,
       "amp": 0.025
      }
     },
     "scrim": false,
     "measured": {
      "lum": 0.82,
-     "detail": 1.8
+     "detail": 1.4
     }
    },
    {
-    "from": 159,
-    "durationInFrames": 53,
+    "from": 167,
+    "durationInFrames": 56,
     "text": "Your wallet crushes condoms.",
     "eyebrow": null,
     "animateIn": true,
@@ -282,7 +234,7 @@
     "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 13,
+    "beatFrames": 14,
     "top": 300,
     "holdEnd": true,
     "color": "ink",
@@ -291,28 +243,33 @@
      "style": "apple",
      "enter": {
       "preset": "blur_rise",
-      "start": 9,
-      "land": 27,
+      "start": 10,
+      "land": 28,
       "frames": 18
      },
      "accent": {
       "preset": "scale_punch",
       "word": 3,
-      "start": 34,
-      "land": 49
+      "start": 37,
+      "land": 52
      },
      "exit": null,
      "drift": {
       "dir": 1,
       "pct_per_s": 0.0
      },
-     "stagger": 2.4,
-     "pulse": null
+     "stagger": 2.08,
+     "pulse": {
+      "beat": 13.92,
+      "start": 28,
+      "end": 42,
+      "amp": 0.025
+     }
     },
     "scrim": false,
     "measured": {
-     "lum": 0.87,
-     "detail": 2.7
+     "lum": 0.86,
+     "detail": 5.7
     }
    }
   ],
@@ -328,8 +285,8 @@
      "tint": 1.0,
      "normalScale": null
     },
-    "from": 40,
-    "durationInFrames": 27,
+    "from": 42,
+    "durationInFrames": 28,
     "fade": 3,
     "clipA": 0,
     "clipB": 1,
@@ -340,47 +297,47 @@
      [
       0,
       0,
-      53
+      56
      ],
      [
       1,
-      53,
-      53
+      56,
+      55
      ],
      [
       2,
-      106,
-      53
+      111,
+      56
      ],
      [
       3,
-      159,
-      53
+      167,
+      56
      ]
     ],
     "restoreClip": {
      "type": "zoom_blur",
-     "frames": 6
+     "frames": 7
     },
     "restoreClipOut": {
      "type": "zoom_blur",
-     "frames": 4
+     "frames": 5
     },
     "poseA": {
-     "cx": 569.1,
-     "cy": 1011.6,
-     "h": 1015.2,
-     "w": 1020.4,
-     "roll": -24.8,
+     "cx": 520.8,
+     "cy": 995.5,
+     "h": 605.6,
+     "w": 623.2,
+     "roll": -17.7,
      "yaw": 0.0,
      "pitch": 0.0
     },
     "poseB": {
-     "cx": 540.4,
-     "cy": 1084.0,
-     "h": 849.4,
-     "w": 895.6,
-     "roll": 11.0,
+     "cx": 638.9,
+     "cy": 964.9,
+     "h": 593.6,
+     "w": 619.3,
+     "roll": 17.1,
      "yaw": 0.0,
      "pitch": 0.0
     },
@@ -408,7 +365,7 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 1.768,
+   "dur": 1.856,
    "three": null
   },
   {
@@ -420,7 +377,7 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 1.768,
+   "dur": 1.856,
    "three": null
   },
   {
@@ -432,7 +389,7 @@
    "color": "black",
    "inside": true,
    "both": false,
-   "dur": 1.768,
+   "dur": 1.856,
    "three": null
   },
   {
@@ -444,7 +401,7 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 1.768,
+   "dur": 1.856,
    "three": null
   }
  ],
@@ -457,23 +414,23 @@
   "reading_time_ok": true,
   "cuts_on_beats": true,
   "whole_bars": true,
-  "first_cut_s": 1.77,
-  "max_shot_s": 1.77,
+  "first_cut_s": 1.87,
+  "max_shot_s": 1.86,
   "price_on_screen": false,
   "3d_share": 0.13,
   "3d_share_ok": true,
   "3d_landing": [
    {
     "ok": true,
-    "iou": 0.923,
+    "iou": 0.919,
     "angle_diff": 0.0
    }
   ],
-  "loop_ssim": 0.991
+  "loop_ssim": 0.995
  },
  "visual": null,
  "script": {
-  "id": "energy_black",
+  "id": "smooth_black",
   "type": "premium_product",
   "purpose": "organic",
   "series": null,
@@ -547,7 +504,8 @@
    "cover_template": "statement",
    "transition_3d": "t_spin_match",
    "audio_mode": "music",
-   "motion_style": "apple"
+   "motion_style": "apple",
+   "cut_style": "zoom_blur"
   },
   "cover": {
    "template": "statement",
@@ -576,9 +534,9 @@
    "need": "hero_closed",
    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
    "file": "IMG_1384.MOV",
-   "in": 4.137,
-   "out": 5.905,
-   "fresh_overlap": 23.57
+   "in": 3.177,
+   "out": 5.033,
+   "fresh_overlap": 28.02
   },
   {
    "n": 2,
@@ -586,9 +544,9 @@
    "need": "hero_closed",
    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
    "file": "IMG_1384.MOV",
-   "in": 1.109,
-   "out": 2.877,
-   "fresh_overlap": 23.96
+   "in": 0.15,
+   "out": 2.006,
+   "fresh_overlap": 26.57
   },
   {
    "n": 3,
@@ -596,9 +554,9 @@
    "need": "open_inside",
    "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
    "file": "IMG_1386.MOV",
-   "in": 0.15,
-   "out": 1.918,
-   "fresh_overlap": 11.28
+   "in": 1.089,
+   "out": 2.945,
+   "fresh_overlap": 12.95
   }
  ],
  "notes": [

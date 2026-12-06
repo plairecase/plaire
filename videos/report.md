@@ -1,6 +1,6 @@
 # Шаг 4. Тестовые ролики (2026-12-06)
 
-seed: `64991` (повторить тот же монтаж: run с этим seed)
+seed: `67252` (повторить тот же монтаж: run с этим seed)
 
 ## Индекс
 - годных планов: 21
@@ -20,38 +20,38 @@ seed: `64991` (повторить тот же монтаж: run с этим seed
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_script_organic
-- organic, 8.2 с, 4 планов, цвет cognac, сетка 117 BPM
+- organic, 7.8 с, 4 планов, цвет cognac, сетка 123 BPM
 - монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
 - планы: a_introducing_open (studio_paper, cognac) → a_fact_single (studio_paper, cognac) → open_inside (studio_paper, cognac) → loop (studio_paper, cognac)
 - тексты: «Condoms, carried right.» → «Ultra-slim eco-leather.» → «Two condoms. One slim case.» → «Condoms, carried right.»
-- 3D: переход t_toss, 3D-планы нет, финал нет, модель cognac, доля 3D 13 %
-- проверки: первая склейка 2.03 с, склейки на долях ✅, целые такты ✅, самый длинный план 3.07 с, цена на экране: нет
-- сценарий `energy_cognac` (premium_product): a_introducing_open → a_fact_single → open_inside → loop; раскладка L1, анимация words, звук music
+- 3D: переход t_toss, 3D-планы нет, финал нет, модель cognac, доля 3D 12 %
+- проверки: первая склейка 1.93 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.92 с, цена на экране: нет
+- сценарий `smooth_cognac` (premium_product): a_introducing_open → a_fact_single → open_inside → loop; раскладка L1, анимация words, звук music
 - исходники: IMG_1438.MOV, IMG_1440.MOV, IMG_1444.MOV
-- звук: музыка «ssstik.io_1796313308723», 118 BPM, с 0.0 с; слова (Whisper): «Maybe we can't jump the crowd like this pool without sound Where the crazy peopl»; -14.0 LUFS, пик -1.7 dBTP; SFX: whoosh «air.wav» 0.3 с, whoosh «soft whoosh 1.wav» 1.6 с, whoosh «swoosh 1.wav» 1.9 с, flicker «flicker v2.wav» 2.0 с, magnet «gear click.wav» 2.5 с, hit «end hit.wav» 2.5 с, whoosh «air.wav» 3.1 с, whoosh «swoosh 1.wav» 3.9 с, whoosh «soft whoosh 1.wav» 5.3 с
-- HyperFrames: склейки по плану найдены 2/3; надпись 2 «Ultra-slim eco-leather.» видна в 3 строки (или фон пёстрый)
-- попыток: 1 (взята 1-я); луп SSIM: 0.984
+- звук: музыка «ssstik.io_1796312943901», 123 BPM, с 4.1 с; слова (Whisper): «Я скажу с ума, не мало, мало, мало, мало, мало, мало, мало, тебя, знаю я с ума, »; -14.0 LUFS, пик -1.8 dBTP; SFX: whoosh «soft whoosh 1.wav» 0.2 с, whoosh «air.wav» 1.5 с, whoosh «swoosh 2.wav» 1.8 с, flicker «flicker v1 a.wav» 1.9 с, magnet «gear click.wav» 2.4 с, hit «end hit.wav» 2.4 с, whoosh «soft whoosh 1.wav» 3.1 с, whoosh «swhoosh.wav» 3.7 с, hit «end hit.wav» 3.9 с, whoosh «air.wav» 5.1 с
+- HyperFrames: склейки по плану найдены 2/3; надпись 2 «Ultra-slim eco-leather.» видна в 3 строки (или фон пёстрый); надпись 3 «Two condoms. One slim case.» видна в 3 строки (или фон пёстрый)
+- попыток: 1 (взята 1-я); луп SSIM: 0.993
 - визуально (Claude): —
-- проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами; подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись tiktok похожа на один из последних 10 роликов (0.87 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (0.92 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (0.92 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись tiktok похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8)
+- проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами; подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (0.92 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись tiktok похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись tiktok похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8)
 
 ## 02_script_organic
-- organic, 7.1 с, 4 планов, цвет black, сетка 136 BPM
+- organic, 7.4 с, 4 планов, цвет black, сетка 129 BPM
 - монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
 - планы: a_introducing_open (studio_paper, black) → a_fact_single (studio_paper, black) → open_inside (studio_paper, black) → loop (studio_paper, black)
 - тексты: «Your wallet crushes condoms.» → «Hidden magnetic closure.» → «Holds 2.» → «Your wallet crushes condoms.»
 - 3D: переход t_spin_match, 3D-планы нет, финал нет, модель black, доля 3D 13 %
-- проверки: первая склейка 1.77 с, склейки на долях ✅, целые такты ✅, самый длинный план 1.77 с, цена на экране: нет
-- сценарий `energy_black` (premium_product): a_introducing_open → a_fact_single → open_inside → loop; раскладка L1, анимация reveal, звук music; замечания монтажа: motion: удар акцента надписи 4 не на долю (не хватило места)
+- проверки: первая склейка 1.87 с, склейки на долях ✅, целые такты ✅, самый длинный план 1.86 с, цена на экране: нет
+- сценарий `smooth_black` (premium_product): a_introducing_open → a_fact_single → open_inside → loop; раскладка L1, анимация reveal, звук music; замечания монтажа: motion: удар акцента надписи 4 не на долю (не хватило места)
 - исходники: IMG_1384.MOV, IMG_1386.MOV
-- звук: музыка «ssstik.io_1796313092113», 136 BPM, с 19.7 с; слов нет (Whisper); -14.2 LUFS, пик -1.0 dBTP; SFX: whoosh «air.wav» 0.3 с, whoosh «soft whoosh 1.wav» 1.4 с, whoosh «swhoosh.wav» 1.6 с, flicker «flicker v1 a.wav» 1.7 с, magnet «tap.wav» 2.2 с, hit «end hit.wav» 2.2 с, whoosh «soft whoosh 2.wav» 2.7 с, whoosh «sweep.wav» 3.4 с, pop «pop.wav» 3.9 с, tick «click.wav» 4.9 с
-- HyperFrames: склейки по плану найдены 2/3, лишние склейки/вспышки на 1.47 с
-- попыток: 1 (взята 1-я); луп SSIM: 0.991
+- звук: музыка «ssstik.io_1796312983625», 129 BPM, с 29.8 с; слов нет (Whisper); -14.8 LUFS, пик -1.5 dBTP; SFX: whoosh «air.wav» 0.2 с, whoosh «soft whoosh 1.wav» 1.4 с, whoosh «swhoosh.wav» 1.7 с, flicker «flicker v1 a.wav» 1.8 с, magnet «click.wav» 2.3 с, hit «end hit.wav» 2.3 с, whoosh «soft whoosh 2.wav» 2.9 с, whoosh «swoosh 1.wav» 3.5 с, hit «end hit.wav» 3.7 с, pop «pop.wav» 4.1 с
+- HyperFrames: склейки по плану найдены 2/3
+- попыток: 1 (взята 1-я); луп SSIM: 0.995
 - визуально (Claude): —
-- проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами; подпись instagram похожа на один из последних 10 роликов (0.83 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись tiktok похожа на один из последних 10 роликов (0.90 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (0.95 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (0.83 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (0.81 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (0.85 ≥ 0.8)
+- проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами; подпись tiktok похожа на один из последних 10 роликов (0.90 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (0.95 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (0.83 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (0.81 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (0.85 ≥ 0.8); подпись tiktok похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8)
 
 ## Время
 
-- нарезка: 4.1 мин
-- рендер: 8.1 мин
-- загрузка на Диск: 3.2 мин
-- всего: 26.0 мин
+- нарезка: 4.5 мин
+- рендер: 9.4 мин
+- загрузка на Диск: 0.4 мин
+- всего: 25.3 мин
