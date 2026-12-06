@@ -3,53 +3,51 @@
   "template": "script",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 228,
+  "durationInFrames": 312,
   "clips": [
    {
     "src": "clips/c5.mp4",
     "from": 0,
-    "durationInFrames": 57,
+    "durationInFrames": 78,
     "pushIn": [
-     1.176,
-     1.258
+     1.0,
+     1.07
     ],
     "role": "a_introducing_open",
-    "offsetY": 150,
-    "roomFor": "text",
     "camera": {}
    },
    {
     "src": "clips/c6.mp4",
-    "from": 57,
-    "durationInFrames": 57,
+    "from": 78,
+    "durationInFrames": 78,
     "pushIn": [
-     1.176,
-     1.239
+     1.083,
+     1.142
     ],
     "role": "a_fact_single",
     "transitionIn": {
      "type": "cut",
      "frames": 0
     },
-    "offsetY": 150,
+    "offsetY": 60,
     "roomFor": "text",
     "transitionOut": {
-     "type": "zoom_spin",
+     "type": "zoom_blur",
      "frames": 5
     },
     "camera": {}
    },
    {
     "src": "clips/c7.mp4",
-    "from": 114,
-    "durationInFrames": 57,
+    "from": 156,
+    "durationInFrames": 78,
     "pushIn": [
      1.208,
-     1.268
+     1.267
     ],
     "role": "open_inside",
     "transitionIn": {
-     "type": "zoom_spin",
+     "type": "zoom_blur",
      "frames": 7
     },
     "offsetY": 180,
@@ -58,34 +56,32 @@
    },
    {
     "src": "clips/c8.mp4",
-    "from": 171,
-    "durationInFrames": 57,
+    "from": 234,
+    "durationInFrames": 78,
     "pushIn": [
-     1.223,
-     1.176
+     1.04,
+     1.0
     ],
     "freeze": true,
     "transitionIn": {
      "type": "cut",
      "frames": 0
     },
-    "role": "loop",
-    "offsetY": 150,
-    "roomFor": "text"
+    "role": "loop"
    }
   ],
   "screens": [
    {
     "from": 0,
-    "durationInFrames": 46,
-    "text": "A home for your condoms.",
+    "durationInFrames": 76,
+    "text": "Your condoms deserve better.",
     "eyebrow": null,
     "animateIn": false,
     "role": "a_introducing_open",
     "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
     "layout": "L1",
     "anim": "none",
-    "beatFrames": 14,
+    "beatFrames": 20,
     "top": 300,
     "color": "ink",
     "plate": false,
@@ -99,146 +95,146 @@
      },
      "accent": {
       "preset": "highlight_box",
-      "word": 4,
+      "word": 2,
       "start": 7,
       "land": 21
      },
      "exit": {
-      "preset": "blur_out_up",
-      "start": 37,
-      "end": 46
+      "preset": "split_reveal",
+      "start": 62,
+      "end": 76
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.4
+      "pct_per_s": 0.39
      },
-     "stagger": 2.13,
+     "stagger": 2.22,
      "pulse": {
-      "beat": 14.28,
+      "beat": 19.5,
       "start": 21,
-      "end": 37,
+      "end": 62,
       "amp": 0.025
      }
     },
     "scrim": false,
     "measured": {
-     "lum": 0.87,
-     "detail": 2.8
+     "lum": 0.86,
+     "detail": 5.0
     }
    },
    {
-    "from": 56,
-    "durationInFrames": 58,
-    "text": "Looks like a mini wallet.",
+    "from": 82,
+    "durationInFrames": 74,
+    "text": "Ultra-slim eco-leather.",
     "eyebrow": null,
     "animateIn": true,
     "role": "a_fact_single",
     "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
     "layout": "L1",
-    "anim": "words",
-    "beatFrames": 14,
+    "anim": "reveal",
+    "beatFrames": 20,
     "top": 300,
     "color": "ink",
     "plate": false,
     "motion": {
      "style": "apple",
      "enter": {
-      "preset": "pop_in",
+      "preset": "mask_up",
       "start": 0,
-      "land": 12,
-      "frames": 12
+      "land": 16,
+      "frames": 16
      },
      "accent": {
-      "preset": "weight_pulse",
-      "word": 4,
-      "start": 18,
-      "land": 42
+      "preset": "underline_draw",
+      "word": 1,
+      "start": 25,
+      "land": 37
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 49,
-      "end": 58
+      "start": 65,
+      "end": 74
      },
      "drift": {
       "dir": 1,
       "pct_per_s": 0.31
      },
-     "stagger": 2.04,
+     "stagger": 2.23,
      "pulse": {
-      "beat": 14.28,
-      "start": 12,
-      "end": 49,
+      "beat": 19.5,
+      "start": 16,
+      "end": 65,
       "amp": 0.025
      }
     },
     "scrim": false,
     "measured": {
      "lum": 0.84,
-     "detail": 5.3
+     "detail": 6.9
     }
    },
    {
-    "from": 114,
-    "durationInFrames": 57,
+    "from": 156,
+    "durationInFrames": 78,
     "text": "Holds 2.",
     "eyebrow": null,
     "animateIn": true,
     "role": "open_inside",
     "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
     "layout": "L1",
-    "anim": "words",
-    "beatFrames": 14,
+    "anim": "reveal",
+    "beatFrames": 20,
     "top": 300,
     "color": "ink",
     "plate": false,
     "motion": {
      "style": "apple",
      "enter": {
-      "preset": "pop_in",
-      "start": 3,
-      "land": 15,
-      "frames": 12
+      "preset": "tracking_settle",
+      "start": 18,
+      "land": 39,
+      "frames": 21
      },
      "accent": {
-      "preset": "underline_draw",
+      "preset": "weight_pulse",
       "word": 0,
-      "start": 21,
-      "land": 33
+      "start": 45,
+      "land": 69
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 48,
-      "end": 57
+      "start": 69,
+      "end": 78
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.32
+      "pct_per_s": 0.52
      },
-     "stagger": 2.64,
+     "stagger": 2.07,
      "pulse": {
-      "beat": 14.28,
-      "start": 15,
-      "end": 48,
+      "beat": 19.5,
+      "start": 39,
+      "end": 69,
       "amp": 0.025
      }
     },
     "scrim": false,
     "measured": {
      "lum": 0.82,
-     "detail": 1.8
+     "detail": 1.6
     }
    },
    {
-    "from": 171,
-    "durationInFrames": 57,
-    "text": "A home for your condoms.",
+    "from": 234,
+    "durationInFrames": 78,
+    "text": "Your condoms deserve better.",
     "eyebrow": null,
     "animateIn": true,
     "role": "loop",
     "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 14,
+    "beatFrames": 20,
     "top": 300,
     "holdEnd": true,
     "color": "ink",
@@ -247,28 +243,33 @@
      "style": "apple",
      "enter": {
       "preset": "blur_rise",
-      "start": 11,
-      "land": 29,
+      "start": 2,
+      "land": 20,
       "frames": 18
      },
      "accent": {
       "preset": "scale_punch",
-      "word": 4,
-      "start": 35,
-      "land": 50
+      "word": 2,
+      "start": 44,
+      "land": 59
      },
      "exit": null,
      "drift": {
       "dir": 1,
       "pct_per_s": 0.0
      },
-     "stagger": 2.33,
-     "pulse": null
+     "stagger": 2.29,
+     "pulse": {
+      "beat": 19.5,
+      "start": 20,
+      "end": 58,
+      "amp": 0.025
+     }
     },
     "scrim": false,
     "measured": {
-     "lum": 0.87,
-     "detail": 2.8
+     "lum": 0.86,
+     "detail": 5.1
     }
    }
   ],
@@ -276,16 +277,16 @@
   "endFrame": null,
   "threeD": [
    {
-    "type": "tumble",
-    "scene": "t_tumble",
+    "type": "toss",
+    "scene": "t_toss",
     "model": "models/black.glb",
     "tune": {
      "roughness": null,
      "tint": 1.0,
      "normalScale": null
     },
-    "from": 43,
-    "durationInFrames": 29,
+    "from": 68,
+    "durationInFrames": 20,
     "fade": 3,
     "clipA": 0,
     "clipB": 1,
@@ -296,47 +297,47 @@
      [
       0,
       0,
-      57
+      78
      ],
      [
       1,
-      57,
-      57
+      78,
+      78
      ],
      [
       2,
-      114,
-      57
+      156,
+      78
      ],
      [
       3,
-      171,
-      57
+      234,
+      78
      ]
     ],
     "restoreClip": {
-     "type": "zoom_spin",
+     "type": "zoom_blur",
      "frames": 7
     },
     "restoreClipOut": {
-     "type": "zoom_spin",
+     "type": "zoom_blur",
      "frames": 5
     },
     "poseA": {
-     "cx": 580.0,
-     "cy": 1013.5,
-     "h": 942.7,
-     "w": 955.7,
+     "cx": 534.5,
+     "cy": 952.5,
+     "h": 622.1,
+     "w": 633.7,
      "roll": -26.6,
      "yaw": 0.0,
      "pitch": 0.0
     },
     "poseB": {
-     "cx": 552.6,
-     "cy": 1072.5,
-     "h": 851.4,
-     "w": 896.2,
-     "roll": 11.8,
+     "cx": 638.5,
+     "cy": 972.6,
+     "h": 590.3,
+     "w": 616.5,
+     "roll": 17.5,
      "yaw": 0.0,
      "pitch": 0.0
     },
@@ -364,7 +365,7 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 1.904,
+   "dur": 2.6,
    "three": null
   },
   {
@@ -376,7 +377,7 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 1.904,
+   "dur": 2.6,
    "three": null
   },
   {
@@ -388,7 +389,7 @@
    "color": "black",
    "inside": true,
    "both": false,
-   "dur": 1.904,
+   "dur": 2.6,
    "three": null
   },
   {
@@ -400,7 +401,7 @@
    "color": "black",
    "inside": false,
    "both": false,
-   "dur": 1.904,
+   "dur": 2.6,
    "three": null
   }
  ],
@@ -410,26 +411,26 @@
   "world_consistency": true,
   "hands_consistency": true,
   "color_consistency": true,
-  "reading_time_ok": false,
+  "reading_time_ok": true,
   "cuts_on_beats": true,
   "whole_bars": true,
-  "first_cut_s": 1.9,
-  "max_shot_s": 1.9,
+  "first_cut_s": 2.6,
+  "max_shot_s": 2.6,
   "price_on_screen": false,
-  "3d_share": 0.13,
+  "3d_share": 0.06,
   "3d_share_ok": true,
   "3d_landing": [
    {
     "ok": true,
-    "iou": 0.921,
+    "iou": 0.92,
     "angle_diff": 0.0
    }
   ],
-  "loop_ssim": 0.987
+  "loop_ssim": 0.991
  },
  "visual": null,
  "script": {
-  "id": "pro_black",
+  "id": "fix_black",
   "type": "premium_product",
   "purpose": "organic",
   "series": null,
@@ -440,7 +441,7 @@
   "angle": "Закреплённый формат: студия, 3D-переход между двумя закрытыми планами, открытый чехол.",
   "hook": {
    "text": [
-    "A home for your condoms."
+    "Your condoms deserve better."
    ],
    "mechanic": "bold_claim"
   },
@@ -455,7 +456,7 @@
     "shot_need": {
      "need": "hero_closed"
     },
-    "on_screen": "A home for your condoms.",
+    "on_screen": "Your condoms deserve better.",
     "layout": "L1"
    },
    {
@@ -468,7 +469,7 @@
     "shot_need": {
      "need": "hero_closed"
     },
-    "on_screen": "Looks like a mini wallet."
+    "on_screen": "Ultra-slim eco-leather."
    },
    {
     "n": 3,
@@ -498,18 +499,18 @@
   },
   "visual_pack": {
    "layout": "L1",
-   "text_anim": "words",
-   "pace": "medium",
-   "cover_template": "loop",
-   "transition_3d": "t_tumble",
+   "text_anim": "reveal",
+   "pace": "slow",
+   "cover_template": "statement",
+   "transition_3d": "t_toss",
    "audio_mode": "music",
    "motion_style": "apple",
-   "cut_style": "zoom_spin"
+   "cut_style": "zoom_blur"
   },
   "cover": {
-   "template": "loop",
-   "headline": "A home for your condoms.",
-   "accent": "home",
+   "template": "statement",
+   "headline": "Your condoms deserve better.",
+   "accent": "better",
    "eyebrow": "CONDOM CASE · MIDNIGHT BLACK",
    "frame_from_beat": 1
   },
@@ -521,9 +522,413 @@
   ],
   "captions": {
    "structure": "one_liner",
-   "tiktok": "a home for your condoms 🖤 midnight black eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #edc #everydaycarry",
-   "instagram": "A home for your condoms. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-   "pinned_comment": "Which colour would you carry? 👇"
+   "tiktok": "ultra-slim eco-leather 🖤 a slim condom case in midnight black eco-leather — holds 2\n#condomcase #plaire #mensstyle #minimalstyle",
+   "instagram": "Ultra-slim eco-leather. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+   "pinned_comment": "Be honest: where are yours right now? 👇"
+  },
+  "captions_options": {
+   "tiktok": [
+    "your condoms deserve better 🖤 midnight black eco-leather condom case with room for 2\n#condomcase #plaire #mensstyle #minimalstyle",
+    "your condoms deserve better 🖤 midnight black eco-leather condom case with room for 2\n#condomcase #plaire #minimalstyle #designobjects",
+    "your condoms deserve better 🖤 midnight black eco-leather condom case with room for 2\n#condomcase #plaire #pocketessentials #edc",
+    "ultra-slim eco-leather 🖤 midnight black eco-leather condom case with room for 2\n#condomcase #plaire #edc #everydaycarry",
+    "ultra-slim eco-leather 🖤 midnight black eco-leather condom case with room for 2\n#condomcase #plaire #mensstyle #minimalstyle",
+    "ultra-slim eco-leather 🖤 midnight black eco-leather condom case with room for 2\n#condomcase #plaire #minimalstyle #designobjects",
+    "ultra-slim eco-leather 🖤 midnight black eco-leather condom case with room for 2\n#condomcase #plaire #pocketessentials #edc",
+    "holds 2 🖤 midnight black eco-leather condom case with room for 2\n#condomcase #plaire #edc #everydaycarry",
+    "holds 2 🖤 midnight black eco-leather condom case with room for 2\n#condomcase #plaire #mensstyle #minimalstyle",
+    "holds 2 🖤 midnight black eco-leather condom case with room for 2\n#condomcase #plaire #minimalstyle #designobjects",
+    "holds 2 🖤 midnight black eco-leather condom case with room for 2\n#condomcase #plaire #pocketessentials #edc",
+    "your condoms deserve better 🖤 a hidden magnet keeps this midnight black condom case shut\n#condomcase #plaire #edc #everydaycarry",
+    "your condoms deserve better 🖤 a hidden magnet keeps this midnight black condom case shut\n#condomcase #plaire #mensstyle #minimalstyle",
+    "your condoms deserve better 🖤 a hidden magnet keeps this midnight black condom case shut\n#condomcase #plaire #minimalstyle #designobjects",
+    "your condoms deserve better 🖤 a hidden magnet keeps this midnight black condom case shut\n#condomcase #plaire #pocketessentials #edc",
+    "ultra-slim eco-leather 🖤 a hidden magnet keeps this midnight black condom case shut\n#condomcase #plaire #edc #everydaycarry",
+    "ultra-slim eco-leather 🖤 a hidden magnet keeps this midnight black condom case shut\n#condomcase #plaire #mensstyle #minimalstyle",
+    "ultra-slim eco-leather 🖤 a hidden magnet keeps this midnight black condom case shut\n#condomcase #plaire #minimalstyle #designobjects",
+    "ultra-slim eco-leather 🖤 a hidden magnet keeps this midnight black condom case shut\n#condomcase #plaire #pocketessentials #edc",
+    "holds 2 🖤 a hidden magnet keeps this midnight black condom case shut\n#condomcase #plaire #edc #everydaycarry",
+    "holds 2 🖤 a hidden magnet keeps this midnight black condom case shut\n#condomcase #plaire #mensstyle #minimalstyle",
+    "holds 2 🖤 a hidden magnet keeps this midnight black condom case shut\n#condomcase #plaire #minimalstyle #designobjects",
+    "holds 2 🖤 a hidden magnet keeps this midnight black condom case shut\n#condomcase #plaire #pocketessentials #edc",
+    "your condoms deserve better 🖤 midnight black eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #edc #everydaycarry",
+    "your condoms deserve better 🖤 midnight black eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #mensstyle #minimalstyle",
+    "your condoms deserve better 🖤 midnight black eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #minimalstyle #designobjects",
+    "your condoms deserve better 🖤 midnight black eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #pocketessentials #edc",
+    "ultra-slim eco-leather 🖤 midnight black eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #edc #everydaycarry",
+    "ultra-slim eco-leather 🖤 midnight black eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #mensstyle #minimalstyle",
+    "ultra-slim eco-leather 🖤 midnight black eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #minimalstyle #designobjects",
+    "ultra-slim eco-leather 🖤 midnight black eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #pocketessentials #edc",
+    "holds 2 🖤 midnight black eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #edc #everydaycarry",
+    "holds 2 🖤 midnight black eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #mensstyle #minimalstyle",
+    "holds 2 🖤 midnight black eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #minimalstyle #designobjects",
+    "holds 2 🖤 midnight black eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #pocketessentials #edc",
+    "your condoms deserve better 🖤 a slim condom case in midnight black eco-leather that holds 2\n#condomcase #plaire #edc #everydaycarry",
+    "your condoms deserve better 🖤 a slim condom case in midnight black eco-leather that holds 2\n#condomcase #plaire #mensstyle #minimalstyle",
+    "your condoms deserve better 🖤 a slim condom case in midnight black eco-leather that holds 2\n#condomcase #plaire #minimalstyle #designobjects",
+    "your condoms deserve better 🖤 a slim condom case in midnight black eco-leather that holds 2\n#condomcase #plaire #pocketessentials #edc",
+    "ultra-slim eco-leather 🖤 a slim condom case in midnight black eco-leather that holds 2\n#condomcase #plaire #edc #everydaycarry",
+    "ultra-slim eco-leather 🖤 a slim condom case in midnight black eco-leather that holds 2\n#condomcase #plaire #mensstyle #minimalstyle",
+    "ultra-slim eco-leather 🖤 a slim condom case in midnight black eco-leather that holds 2\n#condomcase #plaire #minimalstyle #designobjects",
+    "ultra-slim eco-leather 🖤 a slim condom case in midnight black eco-leather that holds 2\n#condomcase #plaire #pocketessentials #edc",
+    "holds 2 🖤 a slim condom case in midnight black eco-leather that holds 2\n#condomcase #plaire #edc #everydaycarry",
+    "holds 2 🖤 a slim condom case in midnight black eco-leather that holds 2\n#condomcase #plaire #mensstyle #minimalstyle",
+    "holds 2 🖤 a slim condom case in midnight black eco-leather that holds 2\n#condomcase #plaire #minimalstyle #designobjects",
+    "holds 2 🖤 a slim condom case in midnight black eco-leather that holds 2\n#condomcase #plaire #pocketessentials #edc",
+    "your condoms deserve better 🖤 a midnight black condom case that looks like a mini wallet\n#condomcase #plaire #edc #everydaycarry",
+    "your condoms deserve better 🖤 a midnight black condom case that looks like a mini wallet\n#condomcase #plaire #mensstyle #minimalstyle",
+    "your condoms deserve better 🖤 a midnight black condom case that looks like a mini wallet\n#condomcase #plaire #minimalstyle #designobjects",
+    "your condoms deserve better 🖤 a midnight black condom case that looks like a mini wallet\n#condomcase #plaire #pocketessentials #edc",
+    "ultra-slim eco-leather 🖤 a midnight black condom case that looks like a mini wallet\n#condomcase #plaire #edc #everydaycarry",
+    "ultra-slim eco-leather 🖤 a midnight black condom case that looks like a mini wallet\n#condomcase #plaire #mensstyle #minimalstyle",
+    "ultra-slim eco-leather 🖤 a midnight black condom case that looks like a mini wallet\n#condomcase #plaire #minimalstyle #designobjects",
+    "ultra-slim eco-leather 🖤 a midnight black condom case that looks like a mini wallet\n#condomcase #plaire #pocketessentials #edc",
+    "holds 2 🖤 a midnight black condom case that looks like a mini wallet\n#condomcase #plaire #edc #everydaycarry",
+    "holds 2 🖤 a midnight black condom case that looks like a mini wallet\n#condomcase #plaire #mensstyle #minimalstyle",
+    "holds 2 🖤 a midnight black condom case that looks like a mini wallet\n#condomcase #plaire #minimalstyle #designobjects",
+    "holds 2 🖤 a midnight black condom case that looks like a mini wallet\n#condomcase #plaire #pocketessentials #edc",
+    "your condoms deserve better 🖤 ultra-slim midnight black condom case, closes with a hidden magnet\n#condomcase #plaire #edc #everydaycarry",
+    "your condoms deserve better 🖤 ultra-slim midnight black condom case, closes with a hidden magnet\n#condomcase #plaire #mensstyle #minimalstyle",
+    "your condoms deserve better 🖤 ultra-slim midnight black condom case, closes with a hidden magnet\n#condomcase #plaire #minimalstyle #designobjects",
+    "your condoms deserve better 🖤 ultra-slim midnight black condom case, closes with a hidden magnet\n#condomcase #plaire #pocketessentials #edc",
+    "ultra-slim eco-leather 🖤 ultra-slim midnight black condom case, closes with a hidden magnet\n#condomcase #plaire #edc #everydaycarry",
+    "ultra-slim eco-leather 🖤 ultra-slim midnight black condom case, closes with a hidden magnet\n#condomcase #plaire #mensstyle #minimalstyle",
+    "ultra-slim eco-leather 🖤 ultra-slim midnight black condom case, closes with a hidden magnet\n#condomcase #plaire #minimalstyle #designobjects",
+    "ultra-slim eco-leather 🖤 ultra-slim midnight black condom case, closes with a hidden magnet\n#condomcase #plaire #pocketessentials #edc",
+    "holds 2 🖤 ultra-slim midnight black condom case, closes with a hidden magnet\n#condomcase #plaire #edc #everydaycarry",
+    "holds 2 🖤 ultra-slim midnight black condom case, closes with a hidden magnet\n#condomcase #plaire #mensstyle #minimalstyle",
+    "holds 2 🖤 ultra-slim midnight black condom case, closes with a hidden magnet\n#condomcase #plaire #minimalstyle #designobjects",
+    "holds 2 🖤 ultra-slim midnight black condom case, closes with a hidden magnet\n#condomcase #plaire #pocketessentials #edc",
+    "your condoms deserve better 🖤 two condoms, one ultra-slim condom case in midnight black\n#condomcase #plaire #edc #everydaycarry",
+    "your condoms deserve better 🖤 two condoms, one ultra-slim condom case in midnight black\n#condomcase #plaire #mensstyle #minimalstyle",
+    "your condoms deserve better 🖤 two condoms, one ultra-slim condom case in midnight black\n#condomcase #plaire #minimalstyle #designobjects",
+    "your condoms deserve better 🖤 two condoms, one ultra-slim condom case in midnight black\n#condomcase #plaire #pocketessentials #edc",
+    "ultra-slim eco-leather 🖤 two condoms, one ultra-slim condom case in midnight black\n#condomcase #plaire #edc #everydaycarry",
+    "ultra-slim eco-leather 🖤 two condoms, one ultra-slim condom case in midnight black\n#condomcase #plaire #mensstyle #minimalstyle",
+    "ultra-slim eco-leather 🖤 two condoms, one ultra-slim condom case in midnight black\n#condomcase #plaire #minimalstyle #designobjects",
+    "ultra-slim eco-leather 🖤 two condoms, one ultra-slim condom case in midnight black\n#condomcase #plaire #pocketessentials #edc",
+    "holds 2 🖤 two condoms, one ultra-slim condom case in midnight black\n#condomcase #plaire #edc #everydaycarry",
+    "holds 2 🖤 two condoms, one ultra-slim condom case in midnight black\n#condomcase #plaire #mensstyle #minimalstyle",
+    "holds 2 🖤 two condoms, one ultra-slim condom case in midnight black\n#condomcase #plaire #minimalstyle #designobjects",
+    "holds 2 🖤 two condoms, one ultra-slim condom case in midnight black\n#condomcase #plaire #pocketessentials #edc",
+    "your condoms deserve better 🖤 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #edc #everydaycarry",
+    "your condoms deserve better 🖤 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #mensstyle #minimalstyle",
+    "your condoms deserve better 🖤 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #minimalstyle #designobjects",
+    "your condoms deserve better 🖤 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #pocketessentials #edc",
+    "ultra-slim eco-leather 🖤 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #edc #everydaycarry",
+    "ultra-slim eco-leather 🖤 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #mensstyle #minimalstyle",
+    "ultra-slim eco-leather 🖤 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #minimalstyle #designobjects",
+    "ultra-slim eco-leather 🖤 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #pocketessentials #edc",
+    "holds 2 🖤 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #edc #everydaycarry",
+    "holds 2 🖤 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #mensstyle #minimalstyle",
+    "holds 2 🖤 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #minimalstyle #designobjects",
+    "holds 2 🖤 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #pocketessentials #edc",
+    "your condoms deserve better 🖤 midnight black eco-leather condom case with room for 2\n#condomcase #plaire #edc #everydaycarry"
+   ],
+   "instagram": [
+    "Ultra-slim eco-leather. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "Holds 2. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
+    "Holds 2. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
+    "Holds 2. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
+    "Holds 2. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "Holds 2. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
+    "Holds 2. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
+    "Holds 2. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
+    "Holds 2. Holds 2. An ultra-slim Midnight Black eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "Holds 2. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
+    "Holds 2. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
+    "Holds 2. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
+    "Holds 2. Midnight Black eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "Holds 2. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
+    "Holds 2. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
+    "Holds 2. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
+    "Holds 2. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "Holds 2. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
+    "Holds 2. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
+    "Holds 2. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
+    "Holds 2. Midnight Black eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "Holds 2. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
+    "Holds 2. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
+    "Holds 2. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
+    "Ultra-slim eco-leather. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
+    "Ultra-slim eco-leather. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
+    "Ultra-slim eco-leather. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
+    "Holds 2. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
+    "Holds 2. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
+    "Holds 2. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
+    "Holds 2. An ultra-slim condom case in Midnight Black eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
+    "Your condoms deserve better. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
+    "Your condoms deserve better. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
+    "Your condoms deserve better. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+    "Your condoms deserve better. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
+    "Ultra-slim eco-leather. This condom case looks like a mini wallet and closes with a hidden magnet. Midnight Black.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories"
+   ],
+   "pinned_comment": [
+    "Which detail sold it? 👇",
+    "Black or cognac for you? 👇",
+    "Where do yours live right now? 👇",
+    "Wallet, pocket or bag? 👇",
+    "Which colour would you carry? 👇",
+    "Be honest: where are yours right now? 👇",
+    "Team black or team cognac? 👇",
+    "Would you gift one? 👇",
+    "Rate the design from 1 to 10 👇",
+    "Tag someone who needs one 👇",
+    "First thing you noticed? 👇",
+    "Jeans pocket or jacket pocket? 👇"
+   ]
   }
  },
  "cast": [
@@ -533,9 +938,9 @@
    "need": "hero_closed",
    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
    "file": "IMG_1384.MOV",
-   "in": 4.001,
-   "out": 5.905,
-   "fresh_overlap": 31.47
+   "in": 3.177,
+   "out": 5.777,
+   "fresh_overlap": 44.46
   },
   {
    "n": 2,
@@ -543,9 +948,9 @@
    "need": "hero_closed",
    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
    "file": "IMG_1384.MOV",
-   "in": 0.973,
-   "out": 2.877,
-   "fresh_overlap": 29.01
+   "in": 0.15,
+   "out": 2.75,
+   "fresh_overlap": 38.67
   },
   {
    "n": 3,
@@ -553,18 +958,13 @@
    "need": "open_inside",
    "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
    "file": "IMG_1386.MOV",
-   "in": 0.15,
-   "out": 2.054,
-   "fresh_overlap": 14.96
+   "in": 0.345,
+   "out": 2.945,
+   "fresh_overlap": 21.72
   }
  ],
- "notes": [
-  "motion: удар акцента надписи 4 не на долю (не хватило места)"
- ],
+ "notes": [],
  "errors": [
-  "motion: посадка надписи 2 не на долю (68 кадр)",
-  "пресеты текста отличаются от 01_script_organic меньше чем 3 (Apple motion §3.1)",
-  "план: reading_time_ok",
   "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
  ]
 }
