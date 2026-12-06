@@ -3,70 +3,72 @@
   "template": "script",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 234,
+  "durationInFrames": 223,
   "clips": [
    {
     "src": "clips/c0.mp4",
     "from": 0,
-    "durationInFrames": 58,
+    "durationInFrames": 56,
     "pushIn": [
-     1.0,
-     1.07
+     1.176,
+     1.258
     ],
     "role": "a_introducing_open",
-    "offsetY": 326,
+    "offsetY": 150,
     "roomFor": "text",
-    "fill": true,
-    "camera": {},
-    "fillColor": "#ebe1d8",
-    "fillGradient": "linear-gradient(to right, #e9dfd6 5.6%, #ebe2d9 16.7%, #ece3da 27.8%, #ece3da 38.9%, #ece2d9 50.0%, #ebe1d8 61.1%, #e8dcd5 72.2%, #e5dbd2 83.3%, #e1d7ce 94.4%)"
+    "camera": {}
    },
    {
     "src": "clips/c1.mp4",
-    "from": 58,
-    "durationInFrames": 59,
+    "from": 56,
+    "durationInFrames": 55,
     "pushIn": [
      1.0,
-     1.043
+     1.042
     ],
     "role": "a_fact_single",
     "transitionIn": {
      "type": "cut",
      "frames": 0
     },
+    "offsetY": 326,
+    "roomFor": "text",
+    "fill": true,
     "transitionOut": {
-     "type": "zoom_spin",
+     "type": "zoom_blur",
      "frames": 5
     },
-    "camera": {}
+    "camera": {},
+    "fillColor": "#e8ddd5",
+    "fillGradient": "linear-gradient(to right, #e6ddd4 5.6%, #e7ddd6 16.7%, #e8ded6 27.8%, #e9dfd4 38.9%, #eadfd4 50.0%, #ebded5 61.1%, #e9dcd4 72.2%, #e4d7cf 83.3%, #ddd2c8 94.4%)"
    },
    {
     "src": "clips/c2.mp4",
-    "from": 117,
-    "durationInFrames": 88,
+    "from": 111,
+    "durationInFrames": 84,
     "pushIn": [
      1.0,
-     1.06
+     1.041
     ],
     "role": "open_inside",
     "transitionIn": {
-     "type": "zoom_spin",
+     "type": "zoom_blur",
      "frames": 7
     },
     "offsetY": 190,
     "roomFor": "text",
     "fill": true,
     "camera": {},
-    "fillColor": "#e3d8ce",
-    "fillGradient": "linear-gradient(to right, #e1d8cf 5.6%, #e4dacf 16.7%, #e5dbd0 27.8%, #e6dcd1 38.9%, #e5dacf 50.0%, #e3d6cd 61.1%, #e0d3cb 72.2%, #dccfc7 83.3%, #d3c9c0 94.4%)"
+    "fillColor": "#e6dcd2",
+    "fillGradient": "linear-gradient(to right, #e5dcd3 5.6%, #e6ddd4 16.7%, #e6ddd2 27.8%, #e7ddd3 38.9%, #e7ddd4 50.0%, #e7ddd3 61.1%, #e5dad1 72.2%, #e0d6cd 83.3%, #ddd3ca 94.4%)"
    },
    {
     "src": "clips/c3.mp4",
-    "from": 205,
-    "durationInFrames": 29,
+    "from": 195,
+    "durationInFrames": 28,
     "pushIn": [
-     1.0,
-     1.0
+     1.176,
+     1.176
     ],
     "preroll": true,
     "freeze": false,
@@ -76,25 +78,22 @@
      "frames": 0
     },
     "role": "loop",
-    "offsetY": 326,
-    "fill": true,
-    "roomFor": "text",
-    "fillColor": "#ebe1d8",
-    "fillGradient": "linear-gradient(to right, #e9dfd6 5.6%, #ebe2d9 16.7%, #ece3da 27.8%, #ece3da 38.9%, #ece2d9 50.0%, #ebe1d8 61.1%, #e8dcd5 72.2%, #e5dbd2 83.3%, #e1d7ce 94.4%)"
+    "offsetY": 150,
+    "roomFor": "text"
    }
   ],
   "screens": [
    {
     "from": 0,
-    "durationInFrames": 47,
-    "text": "Condoms, carried right.",
+    "durationInFrames": 45,
+    "text": "Stop carrying condoms loose.",
     "eyebrow": null,
     "animateIn": false,
     "role": "a_introducing_open",
-    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
     "layout": "L1",
     "anim": "none",
-    "beatFrames": 15,
+    "beatFrames": 14,
     "top": 300,
     "color": "ink",
     "plate": false,
@@ -114,38 +113,38 @@
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 38,
-      "end": 47
+      "start": 36,
+      "end": 45
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.35
+      "pct_per_s": 0.57
      },
-     "stagger": 2.4,
+     "stagger": 2.7,
      "pulse": {
-      "beat": 14.61,
+      "beat": 13.92,
       "start": 20,
-      "end": 38,
+      "end": 36,
       "amp": 0.025
      }
     },
     "scrim": false,
     "measured": {
-     "lum": 0.9,
-     "detail": 2.9
+     "lum": 0.88,
+     "detail": 4.6
     }
    },
    {
-    "from": 70,
-    "durationInFrames": 47,
-    "text": "Ultra-slim eco-leather.",
+    "from": 54,
+    "durationInFrames": 57,
+    "text": "Cognac Brown eco-leather.",
     "eyebrow": null,
     "animateIn": true,
     "role": "a_fact_single",
-    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
     "layout": "L1",
-    "anim": "words",
-    "beatFrames": 15,
+    "anim": "reveal",
+    "beatFrames": 14,
     "top": 300,
     "color": "ink",
     "plate": false,
@@ -153,101 +152,101 @@
      "style": "apple",
      "enter": {
       "preset": "pop_in",
-      "start": 6,
-      "land": 18,
+      "start": 0,
+      "land": 12,
       "frames": 12
      },
      "accent": {
-      "preset": "underline_draw",
-      "word": 1,
-      "start": 24,
-      "land": 36
+      "preset": "weight_pulse",
+      "word": 2,
+      "start": 18,
+      "land": 42
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 38,
-      "end": 47
+      "start": 48,
+      "end": 57
      },
      "drift": {
       "dir": 1,
-      "pct_per_s": 0.54
+      "pct_per_s": 0.34
      },
-     "stagger": 2.43,
+     "stagger": 2.69,
      "pulse": {
-      "beat": 14.61,
-      "start": 18,
-      "end": 38,
+      "beat": 13.92,
+      "start": 12,
+      "end": 48,
       "amp": 0.025
      }
     },
     "scrim": false,
     "measured": {
      "lum": 0.89,
-     "detail": 3.0
+     "detail": 3.5
     }
    },
    {
-    "from": 117,
-    "durationInFrames": 88,
-    "text": "Two condoms. One slim case.",
+    "from": 111,
+    "durationInFrames": 84,
+    "text": "Holds 2. Hidden magnet.",
     "eyebrow": null,
     "animateIn": true,
     "role": "open_inside",
     "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
     "layout": "L1",
-    "anim": "words",
-    "beatFrames": 15,
+    "anim": "reveal",
+    "beatFrames": 14,
     "top": 300,
     "color": "ink",
     "plate": false,
     "motion": {
      "style": "apple",
      "enter": {
-      "preset": "mask_up",
-      "start": 13,
-      "land": 29,
-      "frames": 16
+      "preset": "pop_in",
+      "start": 2,
+      "land": 14,
+      "frames": 12
      },
      "accent": {
-      "preset": "underline_draw",
-      "word": 1,
-      "start": 35,
-      "land": 47
+      "preset": "scale_punch",
+      "word": 3,
+      "start": 27,
+      "land": 42
      },
      "exit": {
       "preset": "depth_push",
-      "start": 76,
-      "end": 88
+      "start": 72,
+      "end": 84
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.59
+      "pct_per_s": 0.57
      },
-     "stagger": 2.48,
+     "stagger": 2.58,
      "pulse": {
-      "beat": 14.61,
-      "start": 29,
-      "end": 76,
+      "beat": 13.92,
+      "start": 14,
+      "end": 72,
       "amp": 0.025
      }
     },
     "scrim": false,
     "measured": {
-     "lum": 0.88,
-     "detail": 4.7
+     "lum": 0.89,
+     "detail": 3.1
     }
    },
    {
-    "from": 205,
-    "durationInFrames": 29,
-    "text": "Condoms, carried right.",
+    "from": 195,
+    "durationInFrames": 28,
+    "text": "Stop carrying condoms loose.",
     "eyebrow": null,
     "animateIn": true,
     "role": "loop",
-    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 15,
+    "beatFrames": 14,
     "top": 300,
     "holdEnd": true,
     "color": "ink",
@@ -266,13 +265,13 @@
       "dir": 1,
       "pct_per_s": 0.0
      },
-     "stagger": 2.33,
+     "stagger": 2.01,
      "pulse": null
     },
     "scrim": false,
     "measured": {
-     "lum": 0.89,
-     "detail": 2.7
+     "lum": 0.9,
+     "detail": 3.1
     }
    }
   ],
@@ -280,8 +279,8 @@
   "endFrame": null,
   "threeD": [
    {
-    "type": "toss",
-    "scene": "t_toss",
+    "type": "flip",
+    "scene": "t_flip_profile",
     "model": "models/cognac.glb",
     "tune": {
      "roughness": 0.45,
@@ -290,8 +289,8 @@
      "hue": 14.7,
      "sat": 1.08
     },
-    "from": 44,
-    "durationInFrames": 29,
+    "from": 42,
+    "durationInFrames": 28,
     "fade": 3,
     "clipA": 0,
     "clipB": 1,
@@ -302,47 +301,47 @@
      [
       0,
       0,
-      58
+      56
      ],
      [
       1,
-      58,
-      59
+      56,
+      55
      ],
      [
       2,
-      117,
-      88
+      111,
+      84
      ],
      [
       3,
-      205,
-      29
+      195,
+      28
      ]
     ],
     "restoreClip": {
-     "type": "zoom_spin",
+     "type": "zoom_blur",
      "frames": 7
     },
     "restoreClipOut": {
-     "type": "zoom_spin",
+     "type": "zoom_blur",
      "frames": 5
     },
     "poseA": {
-     "cx": 393.0,
-     "cy": 1501.7,
-     "h": 577.0,
-     "w": 579.2,
-     "roll": -22.8,
+     "cx": 448.5,
+     "cy": 1053.6,
+     "h": 818.3,
+     "w": 827.3,
+     "roll": 39.1,
      "yaw": 0.0,
      "pitch": 0.0
     },
     "poseB": {
-     "cx": 503.4,
-     "cy": 960.7,
-     "h": 461.0,
-     "w": 477.5,
-     "roll": -9.2,
+     "cx": 601.3,
+     "cy": 1388.8,
+     "h": 501.8,
+     "w": 499.4,
+     "roll": 7.4,
      "yaw": 0.0,
      "pitch": 0.0
     },
@@ -362,27 +361,27 @@
  },
  "shots": [
   {
-   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
-   "file": "IMG_1444.MOV",
+   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+   "file": "IMG_1438.MOV",
    "role": "a_introducing_open",
    "world": "studio_paper",
    "hands": "none",
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 1.948,
+   "dur": 1.856,
    "three": null
   },
   {
-   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
-   "file": "IMG_1438.MOV",
+   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+   "file": "IMG_1444.MOV",
    "role": "a_fact_single",
    "world": "studio_paper",
    "hands": "none",
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 1.948,
+   "dur": 1.856,
    "three": null
   },
   {
@@ -394,19 +393,19 @@
    "color": "cognac",
    "inside": true,
    "both": false,
-   "dur": 2.922,
+   "dur": 2.784,
    "three": null
   },
   {
-   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
-   "file": "IMG_1444.MOV",
+   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+   "file": "IMG_1438.MOV",
    "role": "loop",
    "world": "studio_paper",
    "hands": "none",
    "color": "cognac",
    "inside": false,
    "both": false,
-   "dur": 0.974,
+   "dur": 0.928,
    "three": null
   }
  ],
@@ -419,23 +418,23 @@
   "reading_time_ok": true,
   "cuts_on_beats": true,
   "whole_bars": true,
-  "first_cut_s": 1.93,
-  "max_shot_s": 2.92,
+  "first_cut_s": 1.87,
+  "max_shot_s": 2.78,
   "price_on_screen": false,
-  "3d_share": 0.12,
+  "3d_share": 0.13,
   "3d_share_ok": true,
   "3d_landing": [
    {
     "ok": true,
-    "iou": 0.94,
+    "iou": 0.954,
     "angle_diff": 0.0
    }
   ],
-  "loop_ssim": 0.993
+  "loop_ssim": 0.99
  },
  "visual": null,
  "script": {
-  "id": "smooth_cognac",
+  "id": "pro_cognac",
   "type": "premium_product",
   "purpose": "organic",
   "series": null,
@@ -446,7 +445,7 @@
   "angle": "Закреплённый формат: студия, 3D-переход между двумя закрытыми планами, открытый чехол.",
   "hook": {
    "text": [
-    "Condoms, carried right."
+    "Stop carrying condoms loose."
    ],
    "mechanic": "bold_claim"
   },
@@ -461,7 +460,7 @@
     "shot_need": {
      "need": "hero_closed"
     },
-    "on_screen": "Condoms, carried right.",
+    "on_screen": "Stop carrying condoms loose.",
     "layout": "L1"
    },
    {
@@ -474,7 +473,7 @@
     "shot_need": {
      "need": "hero_closed"
     },
-    "on_screen": "Ultra-slim eco-leather."
+    "on_screen": "Cognac Brown eco-leather."
    },
    {
     "n": 3,
@@ -486,7 +485,7 @@
     "shot_need": {
      "need": "open_inside"
     },
-    "on_screen": "Two condoms. One slim case."
+    "on_screen": "Holds 2. Hidden magnet."
    },
    {
     "n": 4,
@@ -504,18 +503,18 @@
   },
   "visual_pack": {
    "layout": "L1",
-   "text_anim": "words",
-   "pace": "medium",
-   "cover_template": "loop",
-   "transition_3d": "t_toss",
+   "text_anim": "reveal",
+   "pace": "slow",
+   "cover_template": "statement",
+   "transition_3d": "t_flip_profile",
    "audio_mode": "music",
    "motion_style": "apple",
-   "cut_style": "zoom_spin"
+   "cut_style": "zoom_blur"
   },
   "cover": {
-   "template": "loop",
-   "headline": "Condoms, carried right.",
-   "accent": "right",
+   "template": "statement",
+   "headline": "Stop carrying condoms loose.",
+   "accent": "loose",
    "eyebrow": "CONDOM CASE · COGNAC BROWN",
    "frame_from_beat": 1
   },
@@ -527,9 +526,9 @@
   ],
   "captions": {
    "structure": "one_liner",
-   "tiktok": "ultra-slim eco-leather 🤎 a slim condom case in cognac brown eco-leather — holds 2\n#condomcase #plaire #mensstyle #minimalstyle",
-   "instagram": "Ultra-slim eco-leather. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-   "pinned_comment": "Where do yours live right now? 👇"
+   "tiktok": "holds 2. Hidden magnet 🤎 cognac brown condom case that looks like a mini wallet\n#condomcase #plaire #minimalstyle #designobjects",
+   "instagram": "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
+   "pinned_comment": "Wallet, pocket or bag? 👇"
   }
  },
  "cast": [
@@ -537,21 +536,21 @@
    "n": 1,
    "role": "a_introducing_open",
    "need": "hero_closed",
-   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
-   "file": "IMG_1444.MOV",
-   "in": 2.59,
-   "out": 4.538,
-   "fresh_overlap": 26.44
+   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+   "file": "IMG_1438.MOV",
+   "in": 2.666,
+   "out": 4.522,
+   "fresh_overlap": 25.3
   },
   {
    "n": 2,
    "role": "a_fact_single",
    "need": "hero_closed",
-   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
-   "file": "IMG_1438.MOV",
+   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+   "file": "IMG_1444.MOV",
    "in": 0.15,
-   "out": 2.098,
-   "fresh_overlap": 23.63
+   "out": 2.006,
+   "fresh_overlap": 24.09
   },
   {
    "n": 3,
@@ -559,13 +558,14 @@
    "need": "open_inside",
    "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
    "file": "IMG_1440.MOV",
-   "in": 1.081,
-   "out": 4.003,
-   "fresh_overlap": 37.01
+   "in": 0.15,
+   "out": 2.934,
+   "fresh_overlap": 37.55
   }
  ],
  "notes": [],
  "errors": [
+  "motion: посадка надписи 2 не на долю (66 кадр)",
   "визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами"
  ]
 }
