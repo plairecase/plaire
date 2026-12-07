@@ -109,32 +109,6 @@ def _check_once(sheet: Path, purpose: str = "organic", client=None, usage=None, 
     return r
 
 
-COVER = {"type": "object", "properties": {"hook_fully_visible": {"type": "boolean"}, "issues": {"type": "array",
-         "items": {"type": "string"}}}, "required": ["hook_fully_visible", "issues"], "additionalProperties": False}
-
-
-def check_cover(cover: Path, hook_text: str, client=None, usage=None) -> dict:
-    """fix-01 §2/§9: обложка = кадр 0 — хук виден полностью, непрозрачный, читается."""
-    from analyze import vision as vis
-
-    client = client or vis.make_client()
-    data = base64.standard_b64encode(cover.read_bytes()).decode("ascii")
-    model = json.loads((ROOT / "config.json").read_text())["claude"]["model"]
-    resp = client.beta.messages.create(
-        model=model, max_tokens=500,
-        messages=[{"role": "user", "content": [
-            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": data}},
-            {"type": "text", "text": f"This is the cover (frame 0) of a 9:16 video. The hook text should read: "
-                                     f"\"{hook_text}\". Is the whole hook text visible, fully opaque (no fading or "
-                                     "half-transparent words), not cut by the edge or covered, and readable? "
-                                     "issues in Russian."}]}],
-        output_config={"effort": "low", "format": {"type": "json_schema", "schema": COVER}},
-        betas=["server-side-fallback-2026-07-01"], fallbacks="default")
-    if usage:
-        usage.add(resp)
-    return json.loads("".join(b.text for b in resp.content if b.type == "text"))
-
-
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fixtures", action="store_true")

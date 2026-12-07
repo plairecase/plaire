@@ -395,27 +395,6 @@ def test_fly_never_covers_hook():
                     assert l["from"] + round(0.8 * l["durationInFrames"]) > hook_end + 5, (tpl, bpm)
 
 
-def test_cover_templates_and_texts():
-    """Обложки (covers v2): шаблон не повторяет предыдущий; тексты ≤ 6 слов, одно акцентное слово, «condom case»."""
-    import random
-    from planner import cover
-    from qc.text_check import check_screen
-    assert cover.pick_template("p_gloves_pov", "organic", "loop") == "statement"
-    assert cover.pick_template("p_studio_to_life", "organic", "statement") == "loop"
-    assert cover.pick_template("p_gloves_pov", "promote", None) == "objection"
-    rng = random.Random(1)
-    for tpl in ("statement", "loop", "objection"):
-        for hook in ("No more crushed wrappers.", "Eco-leather. Magnetic. Ultra-slim.", "Your wallet crushes condoms."):
-            t = cover.content(tpl, hook, rng, set())
-            assert "CONDOM CASE" in t["eyebrow"]
-            parts = [p for ln in t.get("headline", []) for p in ln] + t.get("word", [])
-            text = "".join(p["t"] for p in parts)
-            assert len(text.split()) <= 6 and sum(1 for p in parts if p.get("accent")) == 1, (tpl, text)
-            assert not check_screen(text), text
-            for x in t.get("list", []):
-                assert not check_screen(x), x
-
-
 def test_segments_avoid_previous_days():
     """Уникальность кадров по дням: отрезок дубля выбирается подальше от отрезков прошлых дней (used.json)."""
     c = ctx([])

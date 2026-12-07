@@ -85,8 +85,7 @@ def from_manifest(man: dict, src: str, texts: dict, folder_ids: dict, published:
             "hook": script.get("hook_text") or _hook_text(it, texts), "hook_id": it.get("hook_id"),
             "hook_mechanic": it.get("hook_mechanic"), "on_screen": it.get("on_screen") or [],
             "caption_tt": tt, "caption_ig": ig, "caption_structure": it.get("caption_structure") or "legacy_facts",
-            "hashtags": sim.hashtags(tt), "visual_pack": it.get("visual_pack") or dict(OLD_PACK, cover_template=None),
-            "cover_template": (it.get("visual_pack") or {}).get("cover_template"),
+            "hashtags": sim.hashtags(tt), "visual_pack": it.get("visual_pack") or dict(OLD_PACK),
             "clips": it.get("source_clips") or [], "music": (it.get("music") or {}).get("title"),
             "first_frame_phash": None, "folder": folder, "folder_id": fid, "source": src,
         }

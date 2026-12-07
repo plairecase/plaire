@@ -177,13 +177,10 @@ def main(argv=None) -> int:
         mix.mux(silent, audio, d / "video_music.mp4")
         silent.unlink(missing_ok=True)
         audio.unlink(missing_ok=True)
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{(cuts[-1] + 45) / fps:.2f}", "-i",
-                        str(d / "video_music.mp4"), "-frames:v", "1", "-q:v", "2", str(d / "cover.jpg")], check=True)
         sb = WORK / "sb"
         sb.mkdir(exist_ok=True)
         subprocess.run([sys.executable, "-m", "qc.storyboard", str(d / "video_music.mp4"), str(sb / f"sb_{name}.jpg")],
                        cwd=ROOT, check=True)
-        shutil.copy2(d / "cover.jpg", sb / f"cover_{name}.jpg")
         (d / "caption_tiktok.txt").write_text(f"{tagline}\n\n#plaire\n")
         report += [f"## {name}", f"- монтаж: {' → '.join(('улица ' + st['file']['name']) if g['kind'] == 'clip' else '3D ' + str(g['shot']) for g in segs)}",
                    f"- цвет {col}, {total / fps:.1f} с, склейки на долях: "

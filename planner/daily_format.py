@@ -28,8 +28,8 @@ FACTS = ["Looks like a mini wallet.", "Ultra-slim eco-leather.", "{colour} eco-l
 PAYOFFS = ["Holds 2.", "Two condoms. One slim case.", "Holds 2. Hidden magnet."]
 COLOURS = {"cognac": ("Cognac Brown", "🤎", "COGNAC BROWN"), "black": ("Midnight Black", "🖤", "MIDNIGHT BLACK")}
 PACKS = [  # два разных визуальных пакета дня (отличаются в 4 полях)
-    {"layout": "L1", "text_anim": "reveal", "pace": "slow", "cover_template": "statement"},
-    {"layout": "L1", "text_anim": "words", "pace": "medium", "cover_template": "loop"},
+    {"layout": "L1", "text_anim": "reveal", "pace": "slow"},
+    {"layout": "L1", "text_anim": "words", "pace": "medium"},
 ]
 TT = ["{hook_l} {emoji} {colour_l} eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #edc #everydaycarry",
       "{fact_l} {emoji} a slim condom case in {colour_l} eco-leather — holds 2\n#condomcase #plaire #mensstyle #minimalstyle",
@@ -130,8 +130,6 @@ def scripts_for(day: dt.date) -> list[dict]:
             # склейка-наезд: радиальный смаз или смаз с поворотом — у двух роликов дня разные (06.12)
             "visual_pack": {**pack, "transition_3d": trans, "audio_mode": "music", "motion_style": "apple",
                             "cut_style": ("zoom_blur", "zoom_spin")[(n + i) % 2]},
-            "cover": {"template": pack["cover_template"], "headline": hook, "accent": HOOK_ACCENT.get(hook, ""),
-                      "eyebrow": f"CONDOM CASE · {eyebrow}", "frame_from_beat": 1},
             "facts_used": ["Eco-leather", "Holds 2", "Ultra-slim", "Hidden magnetic closure"],
             "captions": {"structure": "one_liner", "tiktok": TT[k].format(**fmt), "instagram": IG[k].format(**fmt),
                          "pinned_comment": PINNED[(n + i) % len(PINNED)]},

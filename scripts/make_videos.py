@@ -796,12 +796,6 @@ def main(argv=None) -> int:
         endf = p.props.get("endFrame")
         if endf and endf["durationInFrames"] > 0.2 * p.props["durationInFrames"] + 1:
             errs.append(f"финал {endf['durationInFrames'] / p.props['durationInFrames'] * 100:.0f} % > 20 %")
-        # обложка = кадр 0 (fix-01 §2)
-        import cv2 as _cv2
-        fr0, _ = _frames(final, [0])
-        cover = d / "cover.jpg"
-        if fr0:
-            _cv2.imwrite(str(cover), fr0[0], [_cv2.IMWRITE_JPEG_QUALITY, 92])
         # ролики дня различаются (fix-01 §1): ≤ 1 общего отрезка, разные первые планы и шаблоны, SSIM середины < 0.8
         mid, _ = _frames(final, [p.props["durationInFrames"] // 2])
         for prev in results:
@@ -908,12 +902,6 @@ def main(argv=None) -> int:
                           "p_studio_to_life": "studio paper, then ONE planned change to street with bare hands "
                                               "(text 'Made to carry.'), then back to the first frame (loop)"}.get(p.template, "")
                 vq = vision_check.check(sheet, p.purpose, vision_client, vision_usage, intent)
-                if cover.exists():
-                    cv = vision_check.check_cover(cover, p.props["screens"][0]["text"], vision_client, vision_usage)
-                    vq["cover"] = cv
-                    if not cv["hook_fully_visible"]:
-                        vq["pass"] = False
-                        vq["failed"] = vq.get("failed", []) + ["cover_hook_not_visible"]
                 if not vq["pass"]:
                     errs.append("визуально: " + ", ".join(vq["failed"]))
             except Exception as e:                       # noqa: BLE001 — нет ответа → ролик всё равно собираем
@@ -931,7 +919,7 @@ def main(argv=None) -> int:
              "errors": errs}, ensure_ascii=False, indent=1, default=str))
         print(f"{name}: {p.duration_s:.1f} с, хук {p.hook_id}, ошибок {len(errs)}", flush=True)
         return {"folder": name, "plan": p, "audio": audio, "errors": errs, "visual": vq,
-                "mid": mid[0] if mid else None, "cover": cover if cover.exists() else None}
+                "mid": mid[0] if mid else None}
 
     # визуальная проверка (Claude): нужен ключ; без него — только технические проверки
     vision_client = vision_usage = None
@@ -1056,10 +1044,10 @@ def main(argv=None) -> int:
         hook = " ".join(hooks_by_id[p.hook_id]["screens"]) if p.hook_id in hooks_by_id else p.props["screens"][0]["text"]
         if prod["keyword"] not in hook.lower():
             hook = f"{hook} The slim condom case by Plaire."      # «condom case» — в первой строке
-        # уникальные подписи (владелец 02.12): строка фактов, призыв и хэштеги — из банка cover_texts.json,
+        # уникальные подписи (владелец 02.12): строка фактов, призыв и хэштеги — из банка caption_bank.json,
         # сочетание не повторяет прошлые (used.json «captions»)
         import itertools
-        cb = json.loads((ROOT / "cover_texts.json").read_text(encoding="utf-8"))
+        cb = json.loads((ROOT / "caption_bank.json").read_text(encoding="utf-8"))
         combos = list(itertools.product(range(len(cb["fact_lines"])), range(len(cb["cta_tiktok"])),
                                         range(len(cb["hashtags"]))))
         fresh = [c for c in combos if "-".join(map(str, c)) not in used_captions] or combos
@@ -1089,8 +1077,7 @@ def main(argv=None) -> int:
             "purpose": p.purpose, "hook_id": p.hook_id, "duration_s": p.duration_s, "color": p.color,
             "world": getattr(p, "world", None), "beat_grid_bpm": p.bpm, "missing": getattr(p, "missing", []),
             "3d": {k: v for k, v in (getattr(p, "three", None) or {}).items() if k in ("transition", "segment", "model", "endcard")},
-            "files": {"music": f"{remote}/video_music.mp4", "cover": f"{remote}/cover.png" if r.get("cover_tpl") else None,
-                      "caption_tiktok": f"{remote}/caption_tiktok.txt", "caption_instagram": f"{remote}/caption_instagram.txt"},
+            "files": {"music": f"{remote}/video_music.mp4", "caption_tiktok": f"{remote}/caption_tiktok.txt", "caption_instagram": f"{remote}/caption_instagram.txt"},
             "recommended_version": "music",
             "music": {"title": mu["title"], "bpm": mu["bpm"], "start_s": mu["start_s"]} if mu else None,
             "captions": {k: v for k, v in (r.get("captions") or {}).items() if k in ("tiktok", "instagram")},
@@ -1245,7 +1232,7 @@ def main(argv=None) -> int:
             r["attempts"] = attempt + 1
             r["base"] = f"{len(results) + 1:02d}_{p.template}_{p.purpose}"
             vf = set((r.get("visual") or {}).get("failed", []))
-            if r["errors"] and vf & {"hook_states_benefit", "text_readable", "cover_hook_not_visible", "text_not_cut"}:
+            if r["errors"] and vf & {"hook_states_benefit", "text_readable", "text_not_cut"}:
                 ctx.avoid_hooks.add(p.hook_id)                # хук не прошёл — в следующей попытке другой
             elif not r["errors"]:
                 ctx.avoid_hooks.add(p.hook_id)                # хорошие хуки не повторяем в другие ролики дня
@@ -1287,48 +1274,6 @@ def main(argv=None) -> int:
     if not results:
         raise SystemExit("Не удалось собрать ни одного ролика: мало годных исходников для шаблонов «одного мира»")
 
-    # --- обложки TikTok (инструкция владельца «covers v2», 01.12): отдельный PNG по шаблону, видео не меняется
-    from planner import cover as covmod
-    brand_cfg = json.loads((ROOT / "brand.json").read_text())
-    last_day = (used_all.get("days") or [{}])[-1] if daily else {}
-    prev_tpl = (last_day.get("covers") or [None])[-1]
-    recent_keys = {k for d in hist for k in d.get("cover_keys", [])}       # обложки: без повторов за всю историю
-    for r in results:
-        try:
-            p = r["plan"]
-            tpl = covmod.pick_template(p.template, p.purpose, prev_tpl)
-            hook = p.props["screens"][0]["text"] if p.props.get("screens") else ""
-            txt = covmod.content(tpl, hook, rng, recent_keys)
-            if getattr(p, "script", None):
-                # обложку задаёт сценарий: шаблон и заголовок (монтажёр текст не меняет)
-                txt = covmod.from_script(p.script.get("cover") or {}, hook, rng, recent_keys) or txt
-                tpl = txt.get("_tpl", tpl)
-            model = models.get(p.color)
-            rel, aspect = f"covers/{r['folder']}.png", None
-            if not model:                                 # без модели — вырезка чехла из кадра ролика
-                aspect = covmod.cutout(covmod.candidate_clips(p, REMOTION / "public"), p.color, REMOTION / "public" / rel)
-                if aspect is None:
-                    print(f"  обложка {r['folder']}: нет модели и кадра с целым чехлом — остаётся кадр 0", flush=True)
-                    continue
-            pf = covmod.dump(WORK / f"cover_{r['folder']}.json",
-                             covmod.props(tpl, txt, brand_cfg, model=model, tune=c3.get("material", {}).get(p.color),
-                                          color=p.color, cutout_rel=rel, aspect=aspect))
-            png = out_root / r["folder"] / "cover.png"
-            cmd = ["npx", "remotion", "still", "src/index.ts", "cover", str(png), f"--props={pf}", "--log=error"]
-            if os.environ.get("REMOTION_BROWSER"):
-                cmd.append(f"--browser-executable={os.environ['REMOTION_BROWSER']}")
-            res = subprocess.run(cmd, cwd=REMOTION, capture_output=True, text=True, timeout=300)
-            if res.returncode != 0 or not png.exists():
-                print(f"  обложка {r['folder']}: {(res.stderr or res.stdout)[-300:]}", flush=True)
-                continue
-            shutil.copy2(png, WORK / f"covertpl_{r['folder']}.png")
-            r["cover_tpl"], r["cover_key"] = tpl, txt["_key"]
-            prev_tpl = tpl
-            recent_keys.add(txt["_key"])
-            print(f"  обложка {r['folder']}: {tpl} — {txt['_key']}", flush=True)
-        except Exception as e:                            # noqa: BLE001 — без обложки ролик всё равно уходит
-            print(f"  обложка {r['folder']}: {e}", flush=True)
-
     # --- тест Apple motion до «ок» владельца: ролики — в артефакт Actions, не в Done (не попадут в публикации),
     #     состояние (used.json, manifests) не трогаем
     motion_test = bool(args.motion and not (cfg.get("motion") or {}).get("apple_enabled") and not args.to_drive)
@@ -1356,8 +1301,6 @@ def main(argv=None) -> int:
             shutil.rmtree(up, ignore_errors=True)
             up.mkdir(parents=True)
             shutil.copy2(src_dir / "video.mp4", up / "video_music.mp4")
-            if (src_dir / "cover.png").exists():
-                shutil.copy2(src_dir / "cover.png", up / "cover.png")      # одна обложка — нарисованная (владелец 02.12)
             caps = captions(r)
             r["captions"] = caps
             # обновление 01, раздел 2: длина по графемам (не режем), повторы с роликами дня и последними 10
@@ -1404,8 +1347,6 @@ def main(argv=None) -> int:
             used_all.setdefault("days", []).append({
                 "date": f"{now:%Y-%m-%d}", "hooks": [r["plan"].hook_id for r in results],
                 "texts": [x for r in results for x in getattr(r["plan"], "text_ids", [])],
-                "covers": [r.get("cover_tpl") for r in results if r.get("cover_tpl")],
-                "cover_keys": [r.get("cover_key") for r in results if r.get("cover_key")],
                 "captions": [r.get("caption_key") for r in results if r.get("caption_key")],
                 "caption_texts": [{k_: (r.get("captions") or {}).get(k_) for k_ in ("tiktok", "instagram", "pinned_comment")}
                                   for r in results if r.get("captions")],
