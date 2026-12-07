@@ -74,15 +74,11 @@
         "transition_3d": "t_spin_match",
         "pace": "slow",
         "audio_mode": "music",
-        "cover_template": "statement",
         "motion_style": "apple"
       },
       "cover": {
-        "template": "statement",
-        "headline": "Where do you / keep yours?",
-        "accent": "yours",
-        "eyebrow": "CONDOM CASE · HOLDS 2",
-        "frame_from_beat": 1
+        "cover_text": "Where do you / keep *yours*?",
+        "cover_eyebrow": "Condom case · Holds 2"
       },
       "facts_used": [
         "Holds 2",
@@ -169,15 +165,11 @@
         "transition_3d": "t_flip_profile",
         "pace": "slow",
         "audio_mode": "music",
-        "cover_template": "statement",
         "motion_style": "apple"
       },
       "cover": {
-        "template": "statement",
-        "headline": "Holds 2. / Ultra-slim.",
-        "accent": "slim",
-        "eyebrow": "CONDOM CASE · MIDNIGHT BLACK",
-        "frame_from_beat": 1
+        "cover_text": "Holds 2. / Ultra-*slim*.",
+        "cover_eyebrow": "Condom case · Midnight Black"
       },
       "facts_used": [
         "Holds 2",

@@ -84,19 +84,11 @@
     "text_anim": "words",
     "transition_3d": "t_drop_in",
     "pace": "medium",
-    "audio_mode": "music",
-    "cover_template": "statement"
+    "audio_mode": "music"
    },
    "cover": {
-    "template": "statement",
-    "headline": "Your wallet / isn't a case.",
-    "accent": "wallet",
-    "eyebrow": "CONDOM CASE · ULTRA-SLIM",
-    "callout": {
-     "num": "01",
-     "label": "Hidden magnet"
-    },
-    "frame_from_beat": 1
+    "cover_text": "Your *wallet* / isn't a case.",
+    "cover_eyebrow": "Condom case · Ultra-slim"
    },
    "captions": {
     "structure": "objection_answer",

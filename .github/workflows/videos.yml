@@ -50,6 +50,8 @@ jobs:
   videos:
     runs-on: ubuntu-latest
     timeout-minutes: 100
+    env:
+      U2NET_HOME: /home/runner/.u2net   # модели rembg для обложек v3 (кэш ниже)
     steps:
       - uses: actions/checkout@v4
 
@@ -90,6 +92,17 @@ jobs:
         with:
           path: ~/.cache/whisper
           key: whisper-base-v1
+
+      - name: Кеш моделей вырезания (обложки v3)
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/.u2net
+          key: rembg-birefnet-isnet-v1
+
+      - name: Модели вырезания (обложки v3)
+        continue-on-error: true     # не скачались — обложка соберётся запасным путём (GrabCut, без студийных фонов)
+        timeout-minutes: 10
+        run: python -c "from covers.segment import _session as s; s('birefnet-general'); s('isnet-general-use')"
 
       - name: Кеш исходников (не качать с Диска заново)
         uses: actions/cache@v4
@@ -146,6 +159,7 @@ jobs:
           path: |
             work/videos_report.md
             work/contact_*.jpg
+            work/cover_*.jpg
             work/hdr_compare.jpg
             work/timeline_*.json
             work/curves_*.png
@@ -171,6 +185,7 @@ jobs:
           cp work/3d_*.jpg rep/videos/ 2>/dev/null || true
           cp work/land_*.jpg rep/videos/ 2>/dev/null || true
           cp work/sb_*.jpg rep/videos/ 2>/dev/null || true
+          cp work/cover_*.jpg rep/videos/ 2>/dev/null || true
           cp work/hdr_compare.jpg rep/videos/ 2>/dev/null || true
           mkdir -p rep/videos/plans && cp work/plans/*.json rep/videos/plans/ 2>/dev/null || true
           cp work_qc_old.txt rep/videos/qc_old.txt 2>/dev/null || true

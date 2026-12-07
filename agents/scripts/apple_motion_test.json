@@ -74,15 +74,11 @@
     "transition_3d": null,
     "pace": "slow",
     "audio_mode": "music",
-    "cover_template": "statement",
     "motion_style": "apple"
    },
    "cover": {
-    "template": "statement",
-    "headline": "Ultra-slim / condom case.",
-    "accent": "slim",
-    "eyebrow": "CONDOM CASE · ECO-LEATHER",
-    "frame_from_beat": 1
+    "cover_text": "Ultra-*slim* / condom case.",
+    "cover_eyebrow": "Condom case · Eco-leather"
    },
    "facts_used": [
     "Ultra-slim",
@@ -171,15 +167,11 @@
     "transition_3d": null,
     "pace": "slow",
     "audio_mode": "music",
-    "cover_template": "statement",
     "motion_style": "native"
    },
    "cover": {
-    "template": "statement",
-    "headline": "Ultra-slim / condom case.",
-    "accent": "slim",
-    "eyebrow": "CONDOM CASE · ECO-LEATHER",
-    "frame_from_beat": 1
+    "cover_text": "Ultra-*slim* / condom case.",
+    "cover_eyebrow": "Condom case · Eco-leather"
    },
    "facts_used": [
     "Ultra-slim",
@@ -267,15 +259,11 @@
     "transition_3d": null,
     "pace": "medium",
     "audio_mode": "music",
-    "cover_template": "question",
     "motion_style": "apple"
    },
    "cover": {
-    "template": "statement",
-    "headline": "Still in / your wallet?",
-    "accent": "wallet",
-    "eyebrow": "CONDOM CASE · ULTRA-SLIM",
-    "frame_from_beat": 1
+    "cover_text": "Still in / your *wallet*?",
+    "cover_eyebrow": "Condom case · Ultra-slim"
    },
    "facts_used": [
     "Hidden magnetic closure",
@@ -363,15 +351,11 @@
     "transition_3d": null,
     "pace": "medium",
     "audio_mode": "music",
-    "cover_template": "question",
     "motion_style": "native"
    },
    "cover": {
-    "template": "statement",
-    "headline": "Still in / your wallet?",
-    "accent": "wallet",
-    "eyebrow": "CONDOM CASE · ULTRA-SLIM",
-    "frame_from_beat": 1
+    "cover_text": "Still in / your *wallet*?",
+    "cover_eyebrow": "Condom case · Ultra-slim"
    },
    "facts_used": [
     "Hidden magnetic closure",
@@ -460,15 +444,11 @@
     "transition_3d": null,
     "pace": "medium",
     "audio_mode": "music",
-    "cover_template": "statement",
     "motion_style": "apple"
    },
    "cover": {
-    "template": "statement",
-    "headline": "Black. Slim. / Yours.",
-    "accent": "Slim",
-    "eyebrow": "CONDOM CASE · MIDNIGHT BLACK",
-    "frame_from_beat": 1
+    "cover_text": "Black. *Slim*. / Yours.",
+    "cover_eyebrow": "Condom case · Midnight Black"
    },
    "facts_used": [
     "Hidden magnetic closure",
@@ -557,15 +537,11 @@
     "transition_3d": null,
     "pace": "medium",
     "audio_mode": "music",
-    "cover_template": "statement",
     "motion_style": "native"
    },
    "cover": {
-    "template": "statement",
-    "headline": "Black. Slim. / Yours.",
-    "accent": "Slim",
-    "eyebrow": "CONDOM CASE · MIDNIGHT BLACK",
-    "frame_from_beat": 1
+    "cover_text": "Black. *Slim*. / Yours.",
+    "cover_eyebrow": "Condom case · Midnight Black"
    },
    "facts_used": [
     "Hidden magnetic closure",

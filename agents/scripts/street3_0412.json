@@ -77,15 +77,11 @@
     "transition_3d": "t_spin_match",
     "pace": "slow",
     "audio_mode": "music",
-    "cover_template": "statement",
     "motion_style": "apple"
    },
    "cover": {
-    "template": "statement",
-    "headline": "Stop carrying condoms loose.",
-    "accent": "loose",
-    "eyebrow": "CONDOM CASE · COGNAC BROWN",
-    "frame_from_beat": 1
+    "cover_text": "Stop carrying condoms *loose*.",
+    "cover_eyebrow": "Condom case · Cognac Brown"
    },
    "facts_used": [
     "Ultra-slim",
@@ -189,15 +185,11 @@
     "transition_3d": "t_flip_profile",
     "pace": "medium",
     "audio_mode": "music",
-    "cover_template": "loop",
     "motion_style": "apple"
    },
    "cover": {
-    "template": "loop",
-    "headline": "A home for your condoms.",
-    "accent": "home",
-    "eyebrow": "CONDOM CASE · MIDNIGHT BLACK",
-    "frame_from_beat": 1
+    "cover_text": "A *home* for your condoms.",
+    "cover_eyebrow": "Condom case · Midnight Black"
    },
    "facts_used": [
     "Eco-leather",

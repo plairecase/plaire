@@ -76,15 +76,11 @@
     "transition_3d": "t_push_through",
     "pace": "slow",
     "audio_mode": "music",
-    "cover_template": "statement",
     "motion_style": "apple"
    },
    "cover": {
-    "template": "statement",
-    "headline": "Condoms, carried right.",
-    "accent": "right",
-    "eyebrow": "CONDOM CASE · COGNAC BROWN",
-    "frame_from_beat": 1
+    "cover_text": "Condoms, carried *right*.",
+    "cover_eyebrow": "Condom case · Cognac Brown"
    },
    "facts_used": [
     "Hidden magnetic closure",
@@ -174,15 +170,11 @@
     "transition_3d": "t_push_through",
     "pace": "medium",
     "audio_mode": "music",
-    "cover_template": "loop",
     "motion_style": "apple"
    },
    "cover": {
-    "template": "loop",
-    "headline": "Where do you keep your condoms?",
-    "accent": "condoms",
-    "eyebrow": "CONDOM CASE · MIDNIGHT BLACK",
-    "frame_from_beat": 1
+    "cover_text": "Where do you keep your *condoms*?",
+    "cover_eyebrow": "Condom case · Midnight Black"
    },
    "facts_used": [
     "Eco-leather",

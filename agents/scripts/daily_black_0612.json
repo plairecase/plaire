@@ -72,17 +72,13 @@
     "layout": "L1",
     "text_anim": "words",
     "pace": "medium",
-    "cover_template": "loop",
     "transition_3d": "t_flip_profile",
     "audio_mode": "music",
     "motion_style": "apple"
    },
    "cover": {
-    "template": "loop",
-    "headline": "Where do you keep your condoms?",
-    "accent": "condoms",
-    "eyebrow": "CONDOM CASE · MIDNIGHT BLACK",
-    "frame_from_beat": 1
+    "cover_text": "Where do you keep your *condoms*?",
+    "cover_eyebrow": "Condom case · Midnight Black"
    },
    "facts_used": [
     "Eco-leather",

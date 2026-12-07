@@ -8,7 +8,7 @@
   9–14  открытый чехол — «Holds 2» (что внутри); у чёрного 9–12 (его открытый дубль короткий)
   15–16 резкая остановка → луп на кадр 0; у чёрного 13–16
 Цвету через день достаётся другой переход; хуки, факты и подписи идут по кругу по дате — без случайного выбора,
-два ролика дня отличаются раскладкой анимации текста, темпом, обложкой и переходом (≥ 3 поля визуального пакета).
+два ролика дня отличаются раскладкой анимации текста, темпом, обложкой (covers/, рецепт) и переходом (≥ 3 поля визуального пакета).
 Только факты из brand.json; ничего не выдумываем.
 """
 from __future__ import annotations
@@ -68,6 +68,31 @@ IG_TAIL = ["Free EU shipping · 14-day returns\nLink in bio — plaire.eu",
            "Shop at plaire.eu (link in bio).\n14-day returns, free EU shipping"]
 IG_TAGS = ["#condomcase #everydaycarry #mensaccessories", "#condomcase #mensaccessories #minimalstyle",
            "#condomcase #designobjects #edc", "#condomcase #pocketessentials #minimalstyle"]
+
+
+# Обложки v3 (docs/covers-v3.md §6): текст пишет сценарий, рендер его не придумывает. «*слово*» — акцент,
+# « / » — перенос. Фразы — прежние утверждённые строки обложек и факты сайта; критик (covers.build.pick_text)
+# берёт первый вариант, которого нет в последних 30 обложках.
+COVER_TEXTS = ["Not in your / *wallet* anymore.", "Finally, a / *proper* case.", "Wallets *crush*. / This doesn't.",
+               "Keep them / *flat*.", "A *home* for / your condoms.", "*Discreet* / by design.",
+               "Carry two, / *quietly*.", "The *slim* / condom case.", "Eco-leather, / *ultra-slim*.",
+               "Looks like / a *wallet*.", "No more *crushed* / wrappers.", "Your *wallet* / deserves better.",
+               "Ready when / it *matters*.", "Everyday carry, / *upgraded*.", "Small case. / Big *relief*.",
+               "*Prepared*, / not obvious.", "Soft / *eco-leather*.", "A *grown-up* / condom case.",
+               "Pocket-ready / *protection*.", "Two condoms. / One *case*.", "Forget / the *tin*.",
+               "*Holds 2*.", "*Ultra-slim*.", "*Discreet*.", "*Eco-leather*."]
+COVER_FACTS = ["Eco-leather · Holds 2 · Ultra-slim", "Holds 2 · Hidden magnetic closure",
+               "Ultra-slim · Eco-leather", "Looks like a mini wallet · Holds 2",
+               "Hidden magnetic closure · Ultra-slim · Holds 2", "Eco-leather · Looks like a mini wallet"]
+
+
+def cover_block(colour: str, seed: int) -> dict:
+    """Блок `cover` сценария: текст, надстрочник, факт (только с сайта) и запасные тексты для критика."""
+    name = COLOURS.get(colour, COLOURS["cognac"])[0]
+    k = (seed * 5) % len(COVER_TEXTS)
+    opts = COVER_TEXTS[k:] + COVER_TEXTS[:k]
+    return {"cover_text": opts[0], "cover_options": opts[1:], "cover_eyebrow": f"Condom case · {name}",
+            "cover_fact": COVER_FACTS[seed % len(COVER_FACTS)]}
 
 
 def caption_options(fmt: dict, seed: int) -> dict:
@@ -134,5 +159,6 @@ def scripts_for(day: dt.date) -> list[dict]:
             "captions": {"structure": "one_liner", "tiktok": TT[k].format(**fmt), "instagram": IG[k].format(**fmt),
                          "pinned_comment": PINNED[(n + i) % len(PINNED)]},
             "captions_options": caption_options(fmt, 2 * n + i),
+            "cover": cover_block(colour, 2 * n + i),
         })
     return out

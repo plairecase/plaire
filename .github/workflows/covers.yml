@@ -1,0 +1,116 @@
+# Обложки v3 — проверка на архиве (docs/covers-v3.md §9): обложки для 10 последних роликов из Done и лист
+# сравнения Done/_covers_test/contact_sheet.jpg. Ничего не публикует; опубликованные обложки и covers_index.json
+# не трогает. Запуск — вручную.
+name: Обложки (тест)
+
+on:
+  workflow_dispatch:
+    inputs:
+      n:
+        description: "Сколько последних роликов"
+        default: "10"
+      claude:
+        description: "Claude выбирает кадр и проверяет обложку (дешёвая модель, общий лимит агентов)"
+        type: boolean
+        default: true
+
+concurrency:
+  group: plaire-autoedit
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # только для превью в ветку autoedit-reports
+
+jobs:
+  covers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      U2NET_HOME: /home/runner/.u2net
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: remotion/package-lock.json
+
+      - name: Установить ffmpeg и rclone
+        timeout-minutes: 20
+        run: bash scripts/install_tools.sh
+
+      - name: Пакеты Python и Remotion
+        run: |
+          pip install -q -r requirements.txt
+          cd remotion && npm ci --no-audit --no-fund && npx remotion browser ensure
+
+      - name: Кеш моделей вырезания (обложки v3)
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/.u2net
+          key: rembg-birefnet-isnet-v1
+
+      - name: Модели вырезания (обложки v3)
+        continue-on-error: true
+        timeout-minutes: 10
+        run: python -c "from covers.segment import _session as s; s('birefnet-general'); s('isnet-general-use')"
+
+      - name: Кеш исходников (не качать с Диска заново)
+        uses: actions/cache@v4
+        with:
+          path: work/src
+          key: sources-v1-${{ github.run_id }}
+          restore-keys: sources-v1-
+
+      - name: Подключить Google Диск
+        env:
+          GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
+          GDRIVE_OAUTH_TOKEN: ${{ secrets.GDRIVE_OAUTH_TOKEN }}
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: bash scripts/setup_rclone.sh
+
+      - name: Обложки для последних роликов
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          IN_N: ${{ inputs.n }}
+          IN_CLAUDE: ${{ inputs.claude }}
+        run: |
+          args=(--mode test --n "$IN_N")
+          [ "$IN_CLAUDE" = "true" ] || args+=(--no-claude)
+          python -m scripts.make_covers "${args[@]}"
+
+      - name: Превью (артефакт)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: covers-test
+          path: |
+            work/covers_report.md
+            work/cover_contact_sheet.jpg
+            work/covers_test/*/cover.jpg
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Превью в ветку autoedit-reports
+        if: always()
+        run: |
+          git config user.name "plaire-autoedit"
+          git config user.email "plaire-autoedit@users.noreply.github.com"
+          if git fetch -q origin autoedit-reports 2>/dev/null; then
+            git worktree add -q rep FETCH_HEAD && git -C rep checkout -q -B autoedit-reports
+          else
+            git worktree add -q --orphan -b autoedit-reports rep
+          fi
+          mkdir -p rep/covers
+          cp work/cover_contact_sheet.jpg rep/covers/contact_sheet.jpg 2>/dev/null || true
+          cp work/covers_report.md rep/covers/report.md 2>/dev/null || true
+          cd rep && git add -A covers
+          git commit -q -m "Обложки v3, тест $(date -u +%F\ %H:%M) (run ${{ github.run_id }})" && git push -q origin autoedit-reports || echo "нечего коммитить"

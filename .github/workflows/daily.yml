@@ -29,6 +29,8 @@ jobs:
   daily:
     runs-on: ubuntu-latest
     timeout-minutes: 110
+    env:
+      U2NET_HOME: /home/runner/.u2net   # модели rembg для обложек v3 (кэш ниже)
     steps:
       - uses: actions/checkout@v4
 
@@ -70,6 +72,17 @@ jobs:
           path: ~/.cache/whisper
           key: whisper-base-v1
 
+      - name: Кеш моделей вырезания (обложки v3)
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/.u2net
+          key: rembg-birefnet-isnet-v1
+
+      - name: Модели вырезания (обложки v3)
+        continue-on-error: true     # не скачались — обложка соберётся запасным путём (GrabCut, без студийных фонов)
+        timeout-minutes: 10
+        run: python -c "from covers.segment import _session as s; s('birefnet-general'); s('isnet-general-use')"
+
       - name: Кеш исходников (не качать с Диска заново)
         uses: actions/cache@v4
         with:
@@ -98,6 +111,9 @@ jobs:
         continue-on-error: true
         env:
           IN_FORCE: ${{ inputs.force }}
+          # только обложки v3: выбор кадра и проверка (дешёвая модель, ≤ 2 вызова на ролик, лимит agents_budget);
+          # ролики дня по-прежнему без Claude (qc.daily_vision = false)
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           args=(--mode daily)
           [ "$IN_FORCE" = "true" ] && args+=(--force)
@@ -128,6 +144,7 @@ jobs:
           path: |
             work/videos_report.md
             work/contact_*.jpg
+            work/cover_*.jpg
             work/hdr_compare.jpg
           if-no-files-found: ignore
           retention-days: 14
@@ -149,6 +166,7 @@ jobs:
           cp work/contact_*.jpg rep/daily/ 2>/dev/null || true
           cp work/3d_*.jpg rep/daily/ 2>/dev/null || true
           cp work/sb_*.jpg rep/daily/ 2>/dev/null || true
+          cp work/cover_*.jpg rep/daily/ 2>/dev/null || true
           cp work/hdr_compare.jpg rep/daily/ 2>/dev/null || true
           mkdir -p rep/daily/plans && cp work/plans/*.json rep/daily/plans/ 2>/dev/null || true
           cp work_qc_old.txt rep/daily/qc_old.txt 2>/dev/null || true

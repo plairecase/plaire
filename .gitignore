@@ -17,3 +17,6 @@ __pycache__/
 remotion/public/clips/
 remotion/public/models/
 reports_preview/
+
+# обложки v3: временные фоны для CoverStill
+remotion/public/covers/

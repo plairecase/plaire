@@ -191,6 +191,11 @@
     "web_search_per_1000": 10.0,
     "image_tokens": "≈ ширина × высота / 750 (документация vision)"
   },
+  "covers": {
+    "_note": "обложки v3 (docs/covers-v3.md): кадр из ролика → обработка в стиле сайта; Claude — дешёвая модель agents.vision_model, не больше 2 вызовов на ролик, общий лимит budget.monthly_usd; нет ключа или кредита — без API",
+    "use_claude": true,
+    "price_per_m": {"in": 0.1, "out": 0.5}
+  },
   "budget": {
     "monthly_usd": 10.0,
     "daily_soft_usd": 0.3,

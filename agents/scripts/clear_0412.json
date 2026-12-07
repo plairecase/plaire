@@ -73,15 +73,11 @@
         "transition_3d": "t_spin_match",
         "pace": "slow",
         "audio_mode": "music",
-        "cover_template": "statement",
         "motion_style": "apple"
       },
       "cover": {
-        "template": "statement",
-        "headline": "Your condoms deserve better.",
-        "accent": "better",
-        "eyebrow": "CONDOM CASE · COGNAC BROWN",
-        "frame_from_beat": 1
+        "cover_text": "Your condoms deserve *better*.",
+        "cover_eyebrow": "Condom case · Cognac Brown"
       },
       "facts_used": [
         "Holds 2",
@@ -167,15 +163,11 @@
         "transition_3d": "t_flip_profile",
         "pace": "slow",
         "audio_mode": "music",
-        "cover_template": "statement",
         "motion_style": "apple"
       },
       "cover": {
-        "template": "statement",
-        "headline": "Your wallet crushes condoms.",
-        "accent": "crushes",
-        "eyebrow": "CONDOM CASE · MIDNIGHT BLACK",
-        "frame_from_beat": 1
+        "cover_text": "Your wallet *crushes* condoms.",
+        "cover_eyebrow": "Condom case · Midnight Black"
       },
       "facts_used": [
         "Holds 2",
