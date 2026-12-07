@@ -1,6 +1,6 @@
-# Шаг 4. Тестовые ролики (2026-12-06)
+# Шаг 4. Тестовые ролики (2026-12-07)
 
-seed: `57971` (повторить тот же монтаж: run с этим seed)
+seed: `30027` (повторить тот же монтаж: run с этим seed)
 
 ## Индекс
 - годных планов: 21
@@ -20,24 +20,38 @@ seed: `57971` (повторить тот же монтаж: run с этим seed
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_script_organic
-- organic, 7.1 с, 4 планов, цвет cognac, сетка 136 BPM
-- монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ❌
+- organic, 7.6 с, 4 планов, цвет cognac, сетка 126 BPM
+- монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
 - планы: a_introducing_open (studio_paper, cognac) → a_fact_single (studio_paper, cognac) → open_inside (studio_paper, cognac) → loop (studio_paper, cognac)
-- тексты: «Your condoms deserve better.» → «Looks like a mini wallet.» → «Holds 2.» → «Your condoms deserve better.»
-- 3D: переход t_spin_match, 3D-планы нет, финал нет, модель cognac, доля 3D 12 %
-- проверки: первая склейка 1.77 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.65 с, цена на экране: нет
-- сценарий `2026-12-06_studio3d_cognac` (premium_product): a_introducing_open → a_fact_single → open_inside → loop; раскладка L1, анимация reveal, звук music
+- тексты: «Condoms, carried right.» → «Ultra-slim eco-leather.» → «Two condoms. One slim case.» → «Condoms, carried right.»
+- 3D: переход t_toss, 3D-планы нет, финал нет, модель cognac, доля 3D 13 %
+- проверки: первая склейка 1.9 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.86 с, цена на экране: нет
+- сценарий `2026-12-07_studio3d_cognac` (premium_product): a_introducing_open → a_fact_single → open_inside → loop; раскладка L1, анимация words, звук music
 - исходники: IMG_1438.MOV, IMG_1440.MOV, IMG_1444.MOV
-- звук: музыка «ssstik.io_1796313092113», 136 BPM, с 23.3 с; слов нет (Whisper); -14.0 LUFS, пик -2.7 dBTP; SFX: whoosh «soft whoosh 1.wav» 0.2 с, whoosh «air.wav» 1.4 с, whoosh «swoosh 1.wav» 1.6 с, flicker «flicker v2.wav» 1.7 с, magnet «gear click.wav» 2.2 с, hit «end hit.wav» 2.2 с, whoosh «soft whoosh 2.wav» 2.7 с, whoosh «swhoosh.wav» 3.4 с, whoosh «soft whoosh 1.wav» 4.6 с
-- HyperFrames: склейки по плану найдены 2/3
-- попыток: 1 (взята 1-я); луп SSIM: 0.994
+- звук: музыка «ssstik.io_1795714331915.audio», 129 BPM, с 0.0 с; слов нет (Whisper); -14.5 LUFS, пик -1.5 dBTP; SFX: whoosh «air.wav» 0.3 с, whoosh «soft whoosh 1.wav» 1.5 с, whoosh «swoosh 2.wav» 1.8 с, flicker «flicker v2.wav» 1.9 с, magnet «click.wav» 2.4 с, hit «end hit.wav» 2.4 с, whoosh «sweep.wav» 3.6 с, hit «end hit.wav» 3.8 с, whoosh «soft whoosh 1.wav» 4.5 с
+- HyperFrames: склейки по плану найдены 2/2
+- попыток: 1 (взята 1-я); луп SSIM: 0.985
 - визуально (Claude): —
-- проверка: ❌ план: reading_time_ok; подпись instagram похожа на один из последних 10 роликов (0.82 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (0.82 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (0.82 ≥ 0.8)
+- проверка: ✅
 
-- Пропущены шаблоны (мало исходников): 2026-12-06_studio3d_black: нет кадров: black: нет кадра для бита 3 (open_inside: open_inside)
+## 02_script_organic
+- organic, 7.1 с, 4 планов, цвет black, сетка 136 BPM
+- монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
+- планы: a_introducing_open (studio_paper, black) → a_fact_single (studio_paper, black) → open_inside (studio_paper, black) → loop (studio_paper, black)
+- тексты: «Your wallet crushes condoms.» → «Hidden magnetic closure.» → «Holds 2.» → «Your wallet crushes condoms.»
+- 3D: переход t_spin_match, 3D-планы нет, финал нет, модель black, доля 3D 13 %
+- проверки: первая склейка 1.77 с, склейки на долях ✅, целые такты ✅, самый длинный план 1.77 с, цена на экране: нет
+- сценарий `2026-12-07_studio3d_black` (premium_product): a_introducing_open → a_fact_single → open_inside → loop; раскладка L1, анимация reveal, звук music
+- исходники: IMG_1384.MOV, IMG_1386.MOV
+- звук: музыка «ssstik.io_1796313092113», 136 BPM, с 19.7 с; слов нет (Whisper); -14.2 LUFS, пик -1.0 dBTP; SFX: whoosh «soft whoosh 1.wav» 0.3 с, whoosh «soft whoosh 2.wav» 1.4 с, whoosh «swoosh 1.wav» 1.6 с, flicker «flash flicker.wav» 1.7 с, magnet «tap.wav» 2.2 с, hit «end hit.wav» 2.2 с, whoosh «swoosh 2.wav» 3.3 с, hit «end hit.wav» 3.5 с, whoosh «soft whoosh 2.wav» 4.2 с
+- HyperFrames: склейки по плану найдены 2/2
+- попыток: 1 (взята 1-я); луп SSIM: 0.986
+- визуально (Claude): —
+- проверка: ✅
+
 ## Время
 
-- нарезка: 2.7 мин
-- рендер: 4.4 мин
-- загрузка на Диск: 2.1 мин
-- всего: 29.1 мин
+- нарезка: 4.4 мин
+- рендер: 9.7 мин
+- загрузка на Диск: 7.1 мин
+- всего: 45.9 мин
