@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import re
 import os
 import subprocess
 from pathlib import Path
@@ -14,7 +15,7 @@ from pathlib import Path
 from covers import grade, layout, qc, recipe as rcp, segment, select_frame
 
 ATTEMPTS = 3
-MAX_RECIPES = 40
+MAX_RECIPES = 600          # все совместимые; провалившаяся геометрия дальше не перебирается
 
 
 def pick_text(cover: dict, index: dict) -> dict:
@@ -130,6 +131,7 @@ def make(segments: list, *, name: str, color: str, cover: dict, get_src, out_dir
         ctx = {"clean_mask": mk["clean"], "street": street, "dark_bg": dark, "words": len(layout.plain(text).split()),
                "chars": len(layout.plain(text)), "facts": facts, "series_n": (series or {}).get("n"),
                "color": color}
+        bad_geo: set = set()
         recipes = rcp.generate(ctx, history, day, seed + fi, series=series, limit=MAX_RECIPES)
         if not recipes:
             skipped["нет совместимых рецептов"] = skipped.get("нет совместимых рецептов", 0) + 1
@@ -139,10 +141,18 @@ def make(segments: list, *, name: str, color: str, cover: dict, get_src, out_dir
             if r["B"] in too_alike:                      # похожа на недавнюю обложку — меняем фон, а не мелочи
                 continue
             rs = rcp.fmt(r)
+            gkey = (r["C"], r["B"] in ("B2", "B3", "B4"), r["B"] == "B4", r["T"])
+            if gkey in bad_geo:                          # та же геометрия уже не встала — не перебираем мелочи
+                continue
             try:
                 tl = layout.text_layout(r["T"], cover, case_side="right" if r["C"] == "C4" else side)
-                geo = grade.plan_geometry(r, mk["case"], mk["touch"], tl["bottom"],
-                                          side="right" if r["T"] == "T4" else side)
+                try:
+                    geo = grade.plan_geometry(r, mk["case"], mk["touch"], tl["bottom"],
+                                              side="right" if r["T"] == "T4" else side,
+                                              min_area=qc.AREA_MIN if r["C"] in ("C1", "C2") else 0.0)
+                except grade.Infeasible:
+                    bad_geo.add(gkey)
+                    raise
                 comp = grade.compose(full, mk, r, seed, geo)
                 cbox = comp["case_box"]
                 area = float((comp["case"] > 0.5).mean())
@@ -150,6 +160,7 @@ def make(segments: list, *, name: str, color: str, cover: dict, get_src, out_dir
                     raise grade.Infeasible(f"{r['C']}: чехол {area:.0%} < 18 % площади")
                 rects = [it["rect"] for it in tl["items"]] + ([tl["card"]] if tl["card"] else [])
                 if _overlaps(cbox, rects) or _overlaps(comp["obj_box"], rects, 12):
+                    bad_geo.add(gkey)
                     raise grade.Infeasible("текст на чехле или руке")
                 gr = layout.graphics(r["G"], cbox, comp["case"], facts, ctx["series_n"], rects + [list(cbox)])
                 labels = []
@@ -160,7 +171,7 @@ def make(segments: list, *, name: str, color: str, cover: dict, get_src, out_dir
                         labels.append({"kind": "label", "rect": g["rect"], "lines": [[{"t": x, "accent": False}] for x in g["rows"]]})
                 img, ratios = layout.ensure_contrast(comp["img"], comp["fg"], tl["items"] + labels, log=log)
             except (grade.Infeasible, layout.NoRoom) as e:
-                key = str(e).split(":")[0][:40]
+                key = re.sub(r"\d+(?:[.,]\d+)?\s*%?", "#", str(e))[:70]
                 skipped[key] = skipped.get(key, 0) + 1
                 continue
             attempts += 1

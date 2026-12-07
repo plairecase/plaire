@@ -95,7 +95,8 @@ def _bbox(mask):
     return float(xs.min()), float(ys.min()), float(xs.max() + 1 - xs.min()), float(ys.max() + 1 - ys.min())
 
 
-def plan_geometry(recipe: dict, case_w, fg_touch: list[str], text_bottom: float = 0.0, side: str = "right") -> dict:
+def plan_geometry(recipe: dict, case_w, fg_touch: list[str], text_bottom: float = 0.0, side: str = "right",
+                  min_area: float = 0.0) -> dict:
     """Масштаб s (пикселей холста на пиксель рабочего кадра) и начало окна (ox, oy) в рабочих координатах.
 
     case_w — маска чехла в рабочем кадре 1080×1920. Для B1/B5 окно не выходит за кадр (1 ≤ s ≤ 1.5);
@@ -115,10 +116,15 @@ def plan_geometry(recipe: dict, case_w, fg_touch: list[str], text_bottom: float 
         raise Infeasible("B4 — вырез без руки у края")
     best = None
     steps = 9
+    case_px = float((case_w > 0.5).sum())
+    small = 0
     for k in range(steps):
         w_t = w_lo + (w_hi - w_lo) * k / (steps - 1)
         s = w_t * W / bw
         if s > MAX_ZOOM + 1e-6 or (not free and s < 1.0 - 1e-6):
+            continue
+        if min_area and case_px * s * s / (W * H) < min_area:      # площадь чехла (C1/C2 ≥ 18 %)
+            small += 1
             continue
         for cy_t in (sum(cy_rng) / 2, cy_rng[0], cy_rng[1]):
             # начало окна так, чтобы центр чехла встал в цель
@@ -151,7 +157,9 @@ def plan_geometry(recipe: dict, case_w, fg_touch: list[str], text_bottom: float 
             if best is None or cand[:2] < best[:2]:
                 best = cand
     if best is None:
-        raise Infeasible(f"{C}: увеличение вне 1.0–1.5× (чехол {bw / W:.0%} ширины кадра)")
+        if small:
+            raise Infeasible(f"{C}: чехол меньше {min_area:.0%} площади даже при увеличении")
+        raise Infeasible(f"{C}: нужное увеличение вне {'1.0' if not free else '0'}–1.5× (чехол {bw / W:.0%} ширины кадра)")
     err, _, g = best
     if err > 0.12:
         raise Infeasible(f"{C}/{T}: чехол не встаёт в нужное место (центр {g['cx']:.2f}, {g['cy']:.2f})")
