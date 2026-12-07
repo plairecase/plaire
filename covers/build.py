@@ -31,6 +31,16 @@ def pick_text(cover: dict, index: dict) -> dict:
     return out
 
 
+def _api_err(e: Exception) -> str:
+    """Короткая причина ошибки API (текст сообщения, а не весь ответ)."""
+    body = getattr(e, "body", None)
+    if isinstance(body, dict):
+        msg = (body.get("error") or {}).get("message")
+        if msg:
+            return f"{getattr(e, 'status_code', '')} {msg}"[:160]
+    return str(e)[:160]
+
+
 def _render(props: dict, png: Path, remotion: Path, work: Path, name: str) -> None:
     pf = work / f"cover_{name}_props.json"
     pf.write_text(json.dumps(props, ensure_ascii=False))
@@ -89,8 +99,8 @@ def make(segments: list, *, name: str, color: str, cover: dict, get_src, out_dir
             order = [k] + [i for i in order if i != k]
             notes.append(f"кадр выбрал Claude: {why}")
         except Exception as e:                           # noqa: BLE001 — без API: лучший по баллам
-            notes.append(f"выбор кадра без Claude ({str(e)[:80]})")
-            claude["off"] = str(e)[:80]                  # нет кредита/ключа — больше не спрашиваем в этом запуске
+            notes.append(f"выбор кадра без Claude ({_api_err(e)})")
+            claude["off"] = _api_err(e)                  # нет кредита/ключа — больше не спрашиваем в этом запуске
     elif claude:
         notes.append("лимит бюджета агентов — кадр по сумме баллов, без Claude")
     else:
@@ -216,8 +226,8 @@ def make(segments: list, *, name: str, color: str, cover: dict, get_src, out_dir
                     if vis["failed"]:
                         errs.append("визуально: " + ", ".join(vis["failed"]) + (f" ({vis.get('notes', '')[:80]})"))
                 except Exception as e:                   # noqa: BLE001
-                    notes.append(f"визуальная проверка обложки не выполнена ({str(e)[:60]})")
-                    claude["off"] = str(e)[:80]
+                    notes.append(f"визуальная проверка обложки не выполнена ({_api_err(e)})")
+                    claude["off"] = _api_err(e)
             if errs:
                 fails.append(f"{rs} [{cand['file']}@{cand['t']:.2f}]: " + "; ".join(errs))
                 log(f"  обложка {name}: попытка {attempts} ({rs}) — {'; '.join(errs)}")
