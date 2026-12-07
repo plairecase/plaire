@@ -176,9 +176,14 @@ def masks(fr, color: str, check: bool = True) -> dict | None:
     n, lbl = cv2.connectedComponents(rest)
     near = cv2.dilate(case.astype(np.uint8), np.ones((31, 31), np.uint8)) > 0
     obj = case.copy()
+    ycc = cv2.cvtColor(fr, cv2.COLOR_BGR2YCrCb)
+    skin = (ycc[..., 1] >= 135) & (ycc[..., 1] <= 180) & (ycc[..., 2] >= 85) & (ycc[..., 2] <= 135) & (ycc[..., 0] > 60)
+    glove = (ycc[..., 0] > 150) & (np.abs(ycc[..., 1].astype(int) - 128) < 12) & (np.abs(ycc[..., 2].astype(int) - 128) < 12)
     for k in range(1, n):
         comp = lbl == k
-        if (comp & near).any() and _edges(comp):
+        # рука — кусок у края кадра рядом с чехлом и по цвету кожа (коробка/телефон у края в вырез не идут)
+        if (comp & near).any() and _edges(comp) and (float(skin[comp].mean()) >= 0.35 or
+                                                    float(glove[comp].mean()) >= 0.5):
             obj |= comp
     # мягкий край 1–2 px, без ореола: альфа основной модели внутри объекта
     case_soft = cv2.GaussianBlur(case.astype(np.float32), (3, 3), 0)
