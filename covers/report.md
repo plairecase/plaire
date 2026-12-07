@@ -1,15 +1,14 @@
 # Обложки v3 — проверка на 10 роликах
 
-- 2026-12-06/10 · cognac: ✅ C2-B1-L1-G0-T1-M2, кадр IMG_1444.MOV@0.28, ΔE 0.31, текст «Not in your / *wallet* anymore.», попыток 1, маска birefnet-general IoU 0.971; publish.py: читает как есть; выбор кадра без Claude (400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.)
-- 2026-12-06/11 · black: ✅ C4-B2-L4-G1-T4-M1, кадр IMG_1384.MOV@2.85, ΔE 0.46, текст «Carry two, / *quietly*.», попыток 1, маска birefnet-general IoU 0.995; publish.py: читает как есть; Claude выключен до конца запуска (400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.); кадр по сумме баллов (Claude выключен)
-- 2026-12-06/12 · cognac: ✅ C3-B4-L5-G2-T3-M4, кадр IMG_1438.MOV@0.28, ΔE 0.3, текст «No more *crushed* / wrappers.», попыток 1, маска birefnet-general IoU 0.981; publish.py: читает как есть; Claude выключен до конца запуска (400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.); кадр по сумме баллов (Claude выключен)
+- 2026-12-06/10 · cognac: ✅ C2-B1-L1-G0-T1-M2, кадр IMG_1444.MOV@0.28, ΔE 0.31, текст «Not in your / *wallet* anymore.», попыток 1, маска birefnet-general IoU 0.971; publish.py: читает как есть; кадр по сумме баллов (Claude выключен)
+- 2026-12-06/11 · black: ✅ C4-B2-L4-G1-T4-M1, кадр IMG_1384.MOV@2.85, ΔE 0.46, текст «Carry two, / *quietly*.», попыток 1, маска birefnet-general IoU 0.995; publish.py: читает как есть; кадр по сумме баллов (Claude выключен)
+- 2026-12-06/12 · cognac: ✅ C3-B4-L5-G2-T3-M4, кадр IMG_1438.MOV@0.28, ΔE 0.3, текст «No more *crushed* / wrappers.», попыток 1, маска birefnet-general IoU 0.981; publish.py: читает как есть; кадр по сумме баллов (Claude выключен)
 - 2026-12-06/13 · black: ❌ cover: failed — нет годного кадра (отсеяно — нет места под текст: 28, кадр уже был на обложке: 3)
-- 2026-12-07/1 · cognac: ✅ C4-B3-L3-G6-T1-M3, кадр IMG_1444.MOV@1.80, ΔE 0.3, текст «Forget / the *tin*.», попыток 1, маска birefnet-general IoU 0.968; publish.py: читает как есть; Claude выключен до конца запуска (400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.); кадр по сумме баллов (Claude выключен)
-- 2026-12-07/2 · black: ❌ cover: failed — ни один рецепт не подошёл кадрам (1 кадров; C2: 40)
-- 2026-12-07/3 · cognac: ❌ cover: failed — ни один рецепт не подошёл кадрам (2 кадров; текст на чехле или руке: 53, C2/T3: 19, C3: 6, G5: 2)
-- TEST_2026-12-02_0048/1 · black: ❌ cover: failed — ни один рецепт не подошёл кадрам (2 кадров; C1: 77, C2: 3)
-- TEST_2026-12-02_0048/2 · black: ❌ cover: failed — ни один рецепт не подошёл кадрам (1 кадров; C1: 18, C1/T1: 8, C2/T3: 7, B4 — вырез без руки у края: 4)
-- TEST_2026-12-02_0048/3 · cognac: ❌ cover: failed — ни один рецепт не подошёл кадрам (1 кадров; C1: 40)
+- 2026-12-07/1 · cognac: ✅ C4-B3-L3-G6-T1-M3, кадр IMG_1444.MOV@1.80, ΔE 0.3, текст «Forget / the *tin*.», попыток 1, маска birefnet-general IoU 0.968; publish.py: читает как есть; кадр по сумме баллов (Claude выключен)
+- 2026-12-07/2 · black: ✅ C3-B2-L2-G1-T3-M1, кадр IMG_1386.MOV@4.38, ΔE 0.43, текст «Finally, a / *proper* case.», попыток 1, маска birefnet-general IoU 0.997; publish.py: читает как есть; кадр по сумме баллов (Claude выключен)
+- 2026-12-07/3 · cognac: ✅ C2-B1-L4-G0-T1-M4, кадр IMG_1444.MOV@3.31, ΔE 0.28, текст «The *slim* / condom case.», попыток 1, маска birefnet-general IoU 0.975; publish.py: читает как есть; кадр по сумме баллов (Claude выключен)
+- TEST_2026-12-02_0048/1 · black: ❌ cover: failed — C4-B2-L1-G2-T4-M2 [IMG_1386.MOV@5.87]: клиппинг на чехле 5.3% (в исходнике 2.0%); C4-B2-L5-G2-T4-M2 [IMG_1386.MOV@5.87]: клиппинг на чехле 5.3% (в исходнике 2.0%); C4-B4-L1-G0-T4-M4 [IMG_1386.MOV@5.87]: клиппинг на чехле 5.3% (в исходнике 2.0%)
+- TEST_2026-12-02_0048/2 · black: ❌ cover: failed — C4-B2-L1-G2-T4-M2 [IMG_1293.mov@18.05]: pHash близко к обложке 2026-12-06_n11 (6 < 12); SSIM с обложкой 2026-12-06_n11 0.77 ≥ 0.75; C4-B4-L1-G2-T4-M4 [IMG_1293.mov@18.05]: pHash близко к обложке 2026-12-06_n11 (6 < 12); C4-B3-L3-G2-T4-M3 [IMG_1293.mov@18.05]: pHash близко к обложке 2026-12-07_n1 (10 < 12); SSIM с обложкой 2026-12-07_n1 0.78 ≥ 0.75
+- TEST_2026-12-02_0048/3 · cognac: ❌ cover: failed — нет годного кадра (отсеяно — кадр уже был на обложке: 9, чехол у края кадра: 9, нет места под текст: 5)
 
-Обложек: 4 из 10; одинаковых рецептов: 0; минимум различий между любыми двумя: 5 осей
-Claude (claude-haiku-5-5): 0 запросов ≈ $0.000
+Обложек: 6 из 10; одинаковых рецептов: 0; минимум различий между любыми двумя: 2 осей
