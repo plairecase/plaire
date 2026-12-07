@@ -120,16 +120,19 @@ def make(segments: list, *, name: str, color: str, cover: dict, get_src, out_dir
         mk = segment.masks(workimg, color)
         if mk is None:
             notes.append(f"кадр {cand['file']}@{cand['t']}: маска чехла не найдена")
+            skipped["маска не найдена"] = skipped.get("маска не найдена", 0) + 1
             continue
         bgl = workimg[mk["fg"] < 0.1]
         dark = float(bgl.mean()) / 255 < 0.25 if len(bgl) else False
-        street = (world or "").startswith(("street", "life", "pocket")) or dark
+        street = (world or "").startswith(("street", "life", "pocket"))     # тёмная студия — не улица
         bx = grade._bbox(mk["case"])
         side = "right" if bx[0] + bx[2] / 2 >= grade.W * 0.45 else "left"
         ctx = {"clean_mask": mk["clean"], "street": street, "dark_bg": dark, "words": len(layout.plain(text).split()),
                "chars": len(layout.plain(text)), "facts": facts, "series_n": (series or {}).get("n"),
                "color": color}
         recipes = rcp.generate(ctx, history, day, seed + fi, series=series, limit=MAX_RECIPES)
+        if not recipes:
+            skipped["нет совместимых рецептов"] = skipped.get("нет совместимых рецептов", 0) + 1
         for r in recipes:
             if attempts >= ATTEMPTS:
                 break
@@ -249,5 +252,7 @@ def make(segments: list, *, name: str, color: str, cover: dict, get_src, out_dir
         budget.add(claude["usage"].cost_usd - cost0)
     for f in ("cover.jpg", "cover_grid.jpg"):
         (out_dir / f).unlink(missing_ok=True)            # не прошла — в Done не кладём
-    return {"status": "failed", "reason": "; ".join(fails[-3:]) or "ни один рецепт не подошёл кадрам",
+    why_skip = ", ".join(f"{k}: {v}" for k, v in sorted(skipped.items(), key=lambda x: -x[1])[:4])
+    return {"status": "failed", "reason": "; ".join(fails[-3:]) or (
+                f"ни один рецепт не подошёл кадрам ({len(frames)} кадров; " + (why_skip or "рецептов нет") + ")"),
             "attempts": attempts, "skipped": skipped, "notes": notes}
