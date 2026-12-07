@@ -132,7 +132,8 @@ def main(argv=None) -> int:
                for f in index.get("files", {}).values() for s in f.get("shots", [])}
     jobs = []
     for k, it in enumerate(reversed(items)):            # от старых к новым: правила «подряд» как в жизни
-        sid = it.get("id") or f"item{k}"
+        where = (it.get("files") or {}).get("music", "").rsplit("/", 1)[0]          # «2026-12-06/3» — уникально
+        sid = where.replace("/", "_n") if where else f"{it.get('id') or 'item'}_{k}"
         jobs.append({"name": sid, "segments": segments_for(it, by_id), "color": it.get("color") or "cognac",
                      "world": it.get("world"), "day": it["_date"], "seed": 1000 + k,
                      "cover": it.get("cover_block") or daily_format.cover_block(it.get("color") or "cognac", 1000 + k),

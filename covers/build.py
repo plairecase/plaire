@@ -97,6 +97,7 @@ def make(segments: list, *, name: str, color: str, cover: dict, get_src, out_dir
         notes.append("кадр по сумме баллов (Claude выключен)")
     frames = [top[i] for i in order] + cands[len(top):len(top) + 4]
     attempts, skipped, fails = 0, {}, []
+    too_alike: set[str] = set()
     for fi, cand in enumerate(frames):
         if attempts >= ATTEMPTS:
             break
@@ -122,6 +123,8 @@ def make(segments: list, *, name: str, color: str, cover: dict, get_src, out_dir
         for r in recipes:
             if attempts >= ATTEMPTS:
                 break
+            if r["B"] in too_alike:                      # похожа на недавнюю обложку — меняем фон, а не мелочи
+                continue
             rs = rcp.fmt(r)
             try:
                 tl = layout.text_layout(r["T"], cover, case_side="right" if r["C"] == "C4" else side)
@@ -159,14 +162,21 @@ def make(segments: list, *, name: str, color: str, cover: dict, get_src, out_dir
             if de > qc.DE_MAX:
                 errs.append(f"ΔE на чехле {de:.2f} > {qc.DE_MAX}")
             clip = grade.clipping(img, comp["case"])
-            if clip >= 0.02:
-                errs.append(f"клиппинг на чехле {clip:.1%}")
+            clip_src = grade.clipping(comp["ref"], comp["case"])
+            if clip >= 0.02 and clip > clip_src + 0.005:   # блики/провалы самого исходника — не наша обработка
+                errs.append(f"клиппинг на чехле {clip:.1%} (в исходнике {clip_src:.1%})")
+            elif clip >= 0.02:
+                notes.append(f"блики/провалы на чехле уже в исходнике ({clip_src:.1%}), обработка их не добавила")
             if r["B"] in ("B2", "B3", "B4") and mk["iou"] < 0.9:
                 errs.append(f"маска нечистая (IoU {mk['iou']:.2f} < 0.9) — {r['B']} запрещён")
             errs += rcp.unique_errors(r, history, day)
             errs += qc.text_errors(tl["items"], text)
             if len(gr) + (1 if tl["card"] else 0) > 2:
                 errs.append("больше 2 графических элементов")
+            if errs:                                     # не рендерим заведомо негодное (рендер ≈ 25 с)
+                fails.append(f"{rs} [{cand['file']}@{cand['t']:.2f}]: " + "; ".join(errs))
+                log(f"  обложка {name}: попытка {attempts} ({rs}) — {'; '.join(errs)}")
+                continue
             # --- рендер
             base = remotion / "public" / "covers" / f"{name}_bg.png"
             cv2.imwrite(str(base), img)
@@ -193,6 +203,8 @@ def make(segments: list, *, name: str, color: str, cover: dict, get_src, out_dir
                 errs.append("на обложке красный")
             uerr, ph = qc.uniqueness(rendered, index)
             errs += uerr
+            if uerr:
+                too_alike.add(r["B"])
             jpg, grid = out_dir / "cover.jpg", out_dir / "cover_grid.jpg"
             q = _save_jpg(rendered, jpg)
             _save_jpg(rendered[qc.GRID[0]:qc.GRID[1]], grid)
