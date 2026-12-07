@@ -343,6 +343,11 @@ def compose(src_full, mk: dict, recipe: dict, seed: int, geo: dict) -> dict:
     grain = nrng.normal(0, rng.uniform(0.02, 0.03) * 255 * 0.5, (H, W)).astype(np.float32)
     out = out + cv2.GaussianBlur(grain, (0, 0), 0.6)[..., None]
     img = np.clip(out, 0, 255).astype(np.uint8)
-    return {"img": img, "ref": np.clip(ref, 0, 255).astype(np.uint8), "case": case, "fg": fg,
+    ref_u8 = np.clip(ref, 0, 255).astype(np.uint8)
+    # зерно и резкость не создают на чехле новых провалов/пересветов: там, где исходник не в 0/255, — и мы нет
+    on_case = (case > 0.5)[..., None]
+    img = np.where(on_case & (ref_u8 > 1), np.maximum(img, 2), img)
+    img = np.where(on_case & (ref_u8 < 254), np.minimum(img, 253), img).astype(np.uint8)
+    return {"img": img, "ref": ref_u8, "case": case, "fg": fg,
             "sweep": sweep > 0.01, "case_box": [bx, by, bw, bh], "obj_box": list(_bbox(fg)),
             "upscale": round(upscale, 3)}

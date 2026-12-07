@@ -32,6 +32,11 @@ def pick_text(cover: dict, index: dict) -> dict:
     return out
 
 
+def _bclass(B: str) -> str:
+    """Тон фона: светлая студия (B2, B4), тёмная (B3, B5), реальный фон (B1)."""
+    return {"B2": "light", "B4": "light", "B3": "dark", "B5": "dark"}.get(B, B)
+
+
 def _api_err(e: Exception) -> str:
     """Короткая причина ошибки API (текст сообщения, а не весь ответ)."""
     body = getattr(e, "body", None)
@@ -138,7 +143,7 @@ def make(segments: list, *, name: str, color: str, cover: dict, get_src, out_dir
         for r in recipes:
             if attempts >= ATTEMPTS:
                 break
-            if r["B"] in too_alike:                      # похожа на недавнюю обложку — меняем фон, а не мелочи
+            if _bclass(r["B"]) in too_alike or r["C"] in too_alike:   # похожа на недавнюю — меняем фон и кадр
                 continue
             rs = rcp.fmt(r)
             gkey = (r["C"], r["B"] in ("B2", "B3", "B4"), r["B"] == "B4", r["T"])
@@ -228,7 +233,7 @@ def make(segments: list, *, name: str, color: str, cover: dict, get_src, out_dir
             uerr, ph = qc.uniqueness(rendered, index)
             errs += uerr
             if uerr:
-                too_alike.add(r["B"])
+                too_alike |= {_bclass(r["B"]), r["C"]}
             jpg, grid = out_dir / "cover.jpg", out_dir / "cover_grid.jpg"
             q = _save_jpg(rendered, jpg)
             _save_jpg(rendered[qc.GRID[0]:qc.GRID[1]], grid)
