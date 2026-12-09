@@ -1146,14 +1146,15 @@ def main(argv=None) -> int:
 
     from planner import script_video
     scripts = []
-    if args.scripts:                                     # «файл» или «файл:id1,id2» — только эти сценарии
+    fmt_manual = args.scripts == "daily"                 # ручной запуск в формате дня (новые ролики, нумерация дальше)
+    if args.scripts and not fmt_manual:                  # «файл» или «файл:id1,id2» — только эти сценарии
         sp_, _, ids_ = str(args.scripts).partition(":")
         scripts = json.loads(Path(sp_).read_text(encoding="utf-8"))["scripts"]
         if ids_:
             scripts = [x for x in scripts if x["id"] in ids_.split(",")]
     daily_cfg = cfg.get("daily") or {}
-    if not scripts and args.mode == "daily" and daily_cfg.get("format") == "studio3d" and args.only == "all" \
-            and not args.force3d:
+    if fmt_manual or (not scripts and args.mode == "daily" and daily_cfg.get("format") == "studio3d"
+                      and args.only == "all" and not args.force3d):
         # закреплённый формат (владелец 04.12): студия, 3D-поворот/переворот между закрытыми планами, открытый чехол
         from planner import daily_format
         scripts = daily_format.scripts_for(now.date(), shots)   # мир по очереди: студия / второй мир цвета (09.12)
