@@ -1,6 +1,6 @@
 # Шаг 4. Тестовые ролики (2026-12-09)
 
-seed: `28930` (повторить тот же монтаж: run с этим seed)
+seed: `30434` (повторить тот же монтаж: run с этим seed)
 
 ## Индекс
 - годных планов: 21
@@ -20,25 +20,25 @@ seed: `28930` (повторить тот же монтаж: run с этим seed
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_script_organic
-- organic, 7.8 с, 4 планов, цвет black, сетка 123 BPM
-- монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
-- планы: a_introducing_open (studio_paper, black) → a_fact_single (studio_paper, black) → open_inside (studio_paper, black) → loop (studio_paper, black)
-- тексты: «Stop carrying condoms loose.» → «Hidden magnetic closure.» → «Holds 2.» → «Stop carrying condoms loose.»
-- 3D: переход t_spiral, 3D-планы нет, финал нет, модель black, доля 3D 12 %
-- проверки: первая склейка 1.93 с, склейки на долях ✅, целые такты ✅, самый длинный план 1.95 с, цена на экране: нет
-- сценарий `2026-12-09_studio3d_black` (premium_product): a_introducing_open → a_fact_single → open_inside → loop; раскладка L1, анимация reveal, звук music
-- исходники: IMG_1384.MOV, IMG_1386.MOV
-- звук: музыка «ssstik.io_1796312943901», 123 BPM, с 4.1 с; слова (Whisper): «Я скажу с ума, не мало, мало, мало, мало, мало, мало, мало, тебя, знаю я с ума, »; -14.0 LUFS, пик -1.8 dBTP; SFX: whoosh «soft whoosh 1.wav» 0.2 с, whoosh «air.wav» 1.5 с, whoosh «swoosh 2.wav» 1.8 с, flicker «flash flicker.wav» 1.9 с, magnet «click.wav» 2.4 с, hit «end hit.wav» 2.4 с, whoosh «swoosh 2.wav» 3.7 с, hit «end hit.wav» 3.9 с, pop «pop.wav» 4.3 с, whoosh «soft whoosh 2.wav» 4.7 с
-- HyperFrames: склейки по плану найдены 2/2
-- попыток: 1 (взята 1-я); луп SSIM: 0.991
+- organic, 7.1 с, 4 планов, цвет black, сетка 136 BPM
+- монтаж по сценарию: мир gloves 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
+- планы: a_introducing_open (gloves, black, руки gloves) → a_fact_single (gloves, black, руки gloves) → close_click (gloves, black, руки gloves) → loop (gloves, black, руки gloves)
+- тексты: «Your condoms need a case.» → «Holds 2.» → «Hidden magnetic closure.» → «Your condoms need a case.»
+- 3D: переход нет, 3D-планы нет, финал нет, модель black, доля 3D 0 %
+- проверки: первая склейка 1.77 с, склейки на долях ✅, целые такты ✅, самый длинный план 1.76 с, цена на экране: нет
+- сценарий `2026-12-09_gloves_story_black` (premium_product): a_introducing_open → a_fact_single → close_click → loop; раскладка L1, анимация words, звук music
+- исходники: IMG_1293.mov, IMG_1393.mov
+- звук: музыка «ssstik.io_1796312766440», 136 BPM, с 0.0 с; слова (Whisper): «I'm gonna lie if I take over and I stay another day If that's all right, you sou»; -14.0 LUFS, пик -6.2 dBTP; SFX: whoosh «soft whoosh 1.wav» 0.2 с, whoosh «swoosh 1.wav» 1.6 с, hit «end hit.wav» 1.8 с, whoosh «air.wav» 2.4 с, whoosh «swoosh 2.wav» 3.3 с, hit «hit 808.wav» 3.5 с, magnet «gear click.wav» 4.5 с, hit «end hit.wav» 4.5 с
+- HyperFrames: склейки по плану найдены 3/3; надпись 4 «Your condoms need a case.» выходит из безопасной зоны (x 0–1046)
+- попыток: 1 (взята 1-я); луп SSIM: 0.899
 - визуально (Claude): —
 - проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
-- обложка: cover: failed — нет годного кадра (отсеяно — нет места под текст: 20, кадр уже был на обложке: 4)
+- обложка: C4-B1-L4-G2-T1-M4, кадр IMG_1293.mov@12.75, ΔE 0.33, попыток 1; лимит бюджета агентов — кадр по сумме баллов, без Claude; визуальная проверка обложки не выполнена (400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.)
 
 ## Время
 
-- нарезка: 1.8 мин
-- рендер: 5.2 мин
-- обложки: 1.5 мин
-- загрузка на Диск: 1.4 мин
-- всего: 17.1 мин
+- нарезка: 3.6 мин
+- рендер: 1.6 мин
+- обложки: 3.6 мин
+- загрузка на Диск: 3.2 мин
+- всего: 20.0 мин
