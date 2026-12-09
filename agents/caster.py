@@ -25,6 +25,16 @@ def need_of(beat: dict) -> str:
     return (beat.get("shot_need") or {}).get("need") or BEATS.get(beat["role"], {}).get("need", "any")
 
 
+def case_big(s: dict, min_area: float = 0.03, min_ratio: float = 0.5) -> bool:
+    """Чехол — главный в кадре (09.12: под «Ultra-slim eco-leather» стояла сумка, чехол в углу): рамка чехла
+    в среднем кадре ≥ 3 % кадра и чехол виден ≥ половины плана. Нет разметки — не отсекаем."""
+    bb = v(s).get("case_bbox")
+    if isinstance(bb, (list, tuple)) and len(bb) == 4 and float(bb[2]) * float(bb[3]) < min_area:
+        return False
+    r = v(s).get("case_visible_ratio")
+    return not (isinstance(r, (int, float)) and r < min_ratio)
+
+
 def candidates(beat: dict, shots: list[dict], color: str, world: str | None, dur: float) -> list[dict]:
     sn = beat.get("shot_need") or {}
     need = need_of(beat)
@@ -42,6 +52,8 @@ def candidates(beat: dict, shots: list[dict], color: str, world: str | None, dur
         if sn.get("hands") and v(s).get("hands") != sn["hands"]:
             continue
         if v(s).get("focus_ok") is False:
+            continue
+        if not sn.get("case_optional") and not case_big(s):
             continue
         if s["shot"]["dur"] - 2 * EDGE < dur:
             continue

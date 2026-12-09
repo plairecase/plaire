@@ -144,15 +144,39 @@ def worlds_for(colour: str, shots) -> list[tuple[str, str]]:
     return out
 
 
-def scripts_for(day: dt.date, shots=None) -> list[dict]:
+def last_world_use(shots, history) -> dict:
+    """(цвет, мир) → номер последнего запуска в used.json, где были кадры этого мира (по id файлов в "shots")."""
+    fw = {}
+    for s in shots or []:
+        v = s["shot"]["vision"]
+        fw.setdefault(s["file"]["id"], (v.get("color"), v.get("world")))
+    out = {}
+    for di, d in enumerate(history or []):
+        for sh in d.get("shots", []):
+            key = fw.get(str(sh).split("#")[0])
+            if key:
+                out[key] = di
+    return out
+
+
+def pick_world(colour: str, opts: list, rot: int, last: dict):
+    """Мир, который дольше всех не показывали (09.12 «4 видео уже 5 раз»); при равенстве — по очереди дня."""
+    order = opts[rot % len(opts):] + opts[:rot % len(opts)]
+    return min(order, key=lambda o: last.get((colour, o[0]), -1))
+
+
+def scripts_for(day: dt.date, shots=None, history=None) -> list[dict]:
     """Два сценария дня в закреплённом формате (коньяк, чёрный). shots — годные планы индекса: по ним
-    выбирается мир (студия / второй мир цвета по очереди); без них — студия."""
-    n = day.toordinal()
+    выбирается мир (студия / второй мир цвета); history — дни used.json: мир, который давно не показывали,
+    идёт первым (чтобы ручной запуск и ежедневный не повторяли друг друга); без shots — студия."""
+    # второй запуск за день (ручной) — другие хук, факт и 3D-переход, чем у утреннего
+    n = day.toordinal() + sum(1 for d in history or [] if d.get("date") == day.isoformat())
+    last = last_world_use(shots, history) if shots is not None else {}
     out = []
     for i, colour in enumerate(("cognac", "black")):
         name, emoji, eyebrow = COLOURS[colour]
         opts = worlds_for(colour, shots) if shots is not None else [("studio_paper", "open_inside")]
-        world, need3 = opts[(n + i) % len(opts)]
+        world, need3 = pick_world(colour, opts, n + i, last)
         hook = HOOKS[(2 * n + i) % len(HOOKS)]
         fact = FACTS[(n + 2 * i) % len(FACTS)].format(colour=name)
         payoff = PAYOFFS[(n + i) % len(PAYOFFS)]

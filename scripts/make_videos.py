@@ -1146,7 +1146,9 @@ def main(argv=None) -> int:
 
     from planner import script_video
     scripts = []
-    fmt_manual = args.scripts == "daily"                 # ручной запуск в формате дня (новые ролики, нумерация дальше)
+    # ручной запуск в формате дня (новые ролики, нумерация дальше); «daily:black» — только этот цвет
+    fmt_manual = str(args.scripts or "").partition(":")[0] == "daily"
+    fmt_colours = [c for c in str(args.scripts or "").partition(":")[2].split(",") if c] if fmt_manual else []
     if args.scripts and not fmt_manual:                  # «файл» или «файл:id1,id2» — только эти сценарии
         sp_, _, ids_ = str(args.scripts).partition(":")
         scripts = json.loads(Path(sp_).read_text(encoding="utf-8"))["scripts"]
@@ -1157,7 +1159,8 @@ def main(argv=None) -> int:
                       and args.only == "all" and not args.force3d):
         # закреплённый формат (владелец 04.12): студия, 3D-поворот/переворот между закрытыми планами, открытый чехол
         from planner import daily_format
-        scripts = daily_format.scripts_for(now.date(), shots)   # мир по очереди: студия / второй мир цвета (09.12)
+        scripts = [x for x in daily_format.scripts_for(now.date(), shots, used_all.get("days", []))
+                   if not fmt_colours or x["color"] in fmt_colours]   # мир по очереди: студия / второй мир цвета (09.12)
         print("  формат дня: " + "; ".join(f"{x['color']} — {x['world']}: {x['beats'][0]['on_screen']} "
                                            f"({x['visual_pack']['transition_3d']})" for x in scripts),
               flush=True)

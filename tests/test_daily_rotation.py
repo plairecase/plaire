@@ -45,3 +45,19 @@ def test_worlds_alternate_and_have_fallback():
 def test_world_skipped_without_footage():
     only_studio = [s for s in SHOTS if s["shot"]["vision"]["world"] == "studio_paper"]
     assert df.worlds_for("cognac", only_studio) == [("studio_paper", "open_inside")]
+
+
+def test_least_recent_world_wins():
+    # вчера и сегодня у чёрного была студия → следующим идёт мир в перчатках, в какой бы день ни запустили
+    hist = [{"shots": ["e#0-1", "f#0-1", "a#0-1"]}, {"shots": ["e#1-2", "c#0-1"]}]
+    for k in range(4):
+        scs = df.scripts_for(dt.date(2026, 12, 9) + dt.timedelta(days=k), SHOTS, hist)
+        w = {("cognac" if "cognac" in sc["id"] else "black"): sc["world"] for sc in scs}
+        assert w == {"black": "gloves", "cognac": "studio_paper"}
+
+
+def test_small_case_shot_not_cast():
+    from agents.caster import case_big
+    bag = _shot("bag", "cognac", "street_hands")
+    bag["shot"]["vision"]["case_bbox"] = [0.8, 0.8, 0.12, 0.12]
+    assert not case_big(bag) and case_big(SHOTS[0])
