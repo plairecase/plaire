@@ -1,0 +1,47 @@
+"""09.12 «ролики повторяются»: мир дня чередуется (студия / второй мир цвета), музыка — без повторов подряд."""
+import datetime as dt
+
+from planner import daily_format as df
+
+
+def _shot(fid, colour, world, start="closed", end="closed", inside=False, dur=3.0):
+    return {"file": {"id": fid}, "shot": {"dur": dur, "vision": {
+        "color": colour, "world": world, "start_state": start, "end_state": end,
+        "shows_inside": inside, "focus_ok": True}}}
+
+
+SHOTS = [
+    _shot("a", "cognac", "studio_paper"), _shot("b", "cognac", "studio_paper", inside=True),
+    _shot("c", "cognac", "street_hands"), _shot("d", "cognac", "street_hands", end="open"),
+    _shot("e", "black", "studio_paper"), _shot("f", "black", "studio_paper", inside=True),
+    _shot("g", "black", "gloves"), _shot("h", "black", "gloves", inside=True),
+]
+
+
+def test_without_shots_all_studio():
+    for sc in df.scripts_for(dt.date(2026, 12, 9)):
+        assert sc["world"] == "studio_paper" and "fallback" not in sc
+
+
+def test_worlds_alternate_and_have_fallback():
+    days = [dt.date(2026, 12, 9) + dt.timedelta(days=i) for i in range(4)]
+    seen = {"cognac": set(), "black": set()}
+    for d in days:
+        scs = df.scripts_for(d, SHOTS)
+        assert len(scs) == 2
+        for sc in scs:
+            colour = "cognac" if "cognac" in sc["id"] else "black"
+            seen[colour].add(sc["world"])
+            if sc["world"] != "studio_paper":
+                assert sc["fallback"]["world"] == "studio_paper"
+        # каждый день хотя бы один мир не повторяет вчерашний набор
+    assert seen["cognac"] >= {"studio_paper", "street_hands"}
+    assert seen["black"] >= {"studio_paper", "gloves"}
+    a = [sc["world"] for sc in df.scripts_for(days[0], SHOTS)]
+    b = [sc["world"] for sc in df.scripts_for(days[1], SHOTS)]
+    assert a != b
+
+
+def test_world_skipped_without_footage():
+    only_studio = [s for s in SHOTS if s["shot"]["vision"]["world"] == "studio_paper"]
+    assert df.worlds_for("cognac", only_studio) == [("studio_paper", "open_inside")]

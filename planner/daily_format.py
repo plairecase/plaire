@@ -114,15 +114,52 @@ def _low(s: str) -> str:
     return s[:1].lower() + s[1:].rstrip(".")
 
 
-def scripts_for(day: dt.date) -> list[dict]:
-    """Два сценария дня в закреплённом формате (коньяк, чёрный)."""
+# 09.12, владелец: «ролики повторяются уже 5 дней, один к одному» — в студии на цвет всего 2–3 дубля, и формат
+# брал только их. Теперь мир чередуется: у каждого цвета — студия и второй мир (коньяк — улица с руками, чёрный —
+# перчатки); в один день один ролик в студии, другой — во втором мире, назавтра наоборот. Каркас тот же.
+# Во втором мире третий бит — то, что там есть: открытый чехол изнутри или открытие рукой (магнит).
+WORLDS = {"cognac": [("studio_paper", "open_inside"), ("street_hands", "open_action"), ("street_hands", "open_inside")],
+          "black": [("studio_paper", "open_inside"), ("gloves", "open_inside"), ("gloves", "open_action")]}
+WORLD_NAMES = {"studio_paper": "студия", "street_hands": "улица, руки", "gloves": "перчатки"}
+
+
+def _usable(shots, colour: str, world: str, need: str, min_dur: float = 1.3) -> int:
+    from agents.beats import NEEDS
+    test = NEEDS[need]
+    files = {s["file"]["id"] for s in shots
+             if s["shot"]["vision"].get("color") == colour and s["shot"]["vision"].get("world") == world
+             and s["shot"]["vision"].get("focus_ok") is not False and s["shot"]["dur"] >= min_dur and test(s)}
+    return len(files)
+
+
+def worlds_for(colour: str, shots) -> list[tuple[str, str]]:
+    """Миры цвета, где есть и закрытый план, и третий бит (по индексу клипов); студия — всегда (запасной)."""
+    out = []
+    for w, need in WORLDS[colour]:
+        if any(x[0] == w for x in out):
+            continue
+        if shots is None or w == "studio_paper" or (_usable(shots, colour, w, "hero_closed") and
+                                                    _usable(shots, colour, w, need)):
+            out.append((w, need))
+    return out
+
+
+def scripts_for(day: dt.date, shots=None) -> list[dict]:
+    """Два сценария дня в закреплённом формате (коньяк, чёрный). shots — годные планы индекса: по ним
+    выбирается мир (студия / второй мир цвета по очереди); без них — студия."""
     n = day.toordinal()
     out = []
     for i, colour in enumerate(("cognac", "black")):
         name, emoji, eyebrow = COLOURS[colour]
+        opts = worlds_for(colour, shots) if shots is not None else [("studio_paper", "open_inside")]
+        world, need3 = opts[(n + i) % len(opts)]
         hook = HOOKS[(2 * n + i) % len(HOOKS)]
         fact = FACTS[(n + 2 * i) % len(FACTS)].format(colour=name)
         payoff = PAYOFFS[(n + i) % len(PAYOFFS)]
+        if need3 == "open_action":                               # открытие рукой — факт про магнит
+            payoff = "Hidden magnetic closure."
+            if "magnet" in fact.lower():
+                fact = "Ultra-slim eco-leather."
         if "magnet" in fact.lower() and "magnet" in payoff.lower():
             payoff = "Holds 2."                                  # один факт — один раз
         # открытый чёрный чехол в студии — один короткий дубль (≈ 2.8 с): на медленном треке 6 долей не влезали
@@ -136,20 +173,23 @@ def scripts_for(day: dt.date) -> list[dict]:
         k = (n + i) % len(TT)
         fmt = dict(hook=hook, hook_l=_low(hook), fact=fact, fact_l=_low(fact), payoff=payoff, payoff_l=_low(payoff),
                    colour=name, colour_l=name.lower(), emoji=emoji)
-        out.append({
-            "id": f"{day.isoformat()}_studio3d_{colour}", "type": "premium_product", "purpose": "organic",
-            "series": None, "brief_id": "daily_studio3d", "world": "studio_paper", "color": colour,
+        tag = {"studio_paper": "studio3d", "street_hands": "street3d", "gloves": "gloves3d"}[world]
+        sc = {
+            "id": f"{day.isoformat()}_{tag}_{colour}", "type": "premium_product", "purpose": "organic",
+            "series": None, "brief_id": "daily_studio3d", "world": world, "color": colour,
             "max_s": 9.0,                     # 16 долей ≤ 9 с (трек ≥ 107 BPM); медленнее — другой трек
-            "structure": "a_introducing_open → a_fact_single → open_inside → a_hard_stop_loop",
-            "angle": "Закреплённый формат: студия, 3D-переход между двумя закрытыми планами, открытый чехол.",
+            "structure": f"a_introducing_open → a_fact_single → {'open_inside' if need3 == 'open_inside' else 'slow_open'} → a_hard_stop_loop",
+            "angle": f"Закреплённый формат ({WORLD_NAMES[world]}): 3D-переход между двумя закрытыми планами, "
+                     "открытый чехол.",
             "hook": {"text": [hook], "mechanic": "question" if hook.endswith("?") else "bold_claim"},
             "beats": [
                 {"n": 1, "beats": [1, 4], "role": "a_introducing_open", "shot_need": {"need": "hero_closed"},
                  "on_screen": hook, "layout": pack["layout"]},
                 {"n": 2, "beats": [5, 8], "role": "a_fact_single", "shot_need": {"need": "hero_closed"},
                  "on_screen": fact},
-                {"n": 3, "beats": [9, 12] if short else [9, 14], "role": "open_inside",
-                 "shot_need": {"need": "open_inside"}, "on_screen": payoff},
+                {"n": 3, "beats": [9, 12] if short else [9, 14],
+                 "role": "open_inside" if need3 == "open_inside" else "slow_open",
+                 "shot_need": {"need": need3}, "on_screen": payoff},
                 {"n": 4, "beats": [13, 16] if short else [15, 16], "role": "a_hard_stop_loop", "match_to": 1}],
             "audio": {"mode": "music"},
             # склейка-наезд: радиальный смаз или смаз с поворотом — у двух роликов дня разные (06.12)
@@ -160,5 +200,8 @@ def scripts_for(day: dt.date) -> list[dict]:
                          "pinned_comment": PINNED[(n + i) % len(PINNED)]},
             "captions_options": caption_options(fmt, 2 * n + i),
             "cover": cover_block(colour, 2 * n + i),
-        })
+        }
+        if world != "studio_paper":                      # кадров во втором мире не хватило — тот же день в студии
+            sc["fallback"] = next(x for x in scripts_for(day, None) if x["color"] == colour)
+        out.append(sc)
     return out

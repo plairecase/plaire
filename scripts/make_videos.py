@@ -351,13 +351,20 @@ def main(argv=None) -> int:
         tracks_pool = [p.name for p in (args.local / "_music").iterdir()]
         music_dir = args.local / "_music"
 
+    # 09.12 («ролики повторяются»): трек не повторяется, пока не прозвучали остальные — сначала те, что давно
+    # не звучали (used.json → tracks), недавние — в конце очереди (pop() берёт с конца)
+    last_used = {}
+    for di_, d_ in enumerate(used_all.get("days", [])):
+        for t_ in d_.get("tracks", []):
+            last_used[t_] = di_
+    tracks_pool.sort(key=lambda t_: -last_used.get(t_, -1))
     all_tracks = list(tracks_pool)
     broken: set[str] = set()
 
     def next_track():
         if not tracks_pool:                              # треков меньше, чем роликов — повторяем
             tracks_pool.extend(t for t in all_tracks if t not in broken)
-            rng.shuffle(tracks_pool)
+            tracks_pool.sort(key=lambda t_: -last_used.get(t_, -1))
         while tracks_pool:
             name = tracks_pool.pop()
             try:
@@ -1149,9 +1156,9 @@ def main(argv=None) -> int:
             and not args.force3d:
         # закреплённый формат (владелец 04.12): студия, 3D-поворот/переворот между закрытыми планами, открытый чехол
         from planner import daily_format
-        scripts = daily_format.scripts_for(now.date())
-        print("  формат дня: studio3d — " + "; ".join(f"{x['color']}: {x['beats'][0]['on_screen']} "
-                                                       f"({x['visual_pack']['transition_3d']})" for x in scripts),
+        scripts = daily_format.scripts_for(now.date(), shots)   # мир по очереди: студия / второй мир цвета (09.12)
+        print("  формат дня: " + "; ".join(f"{x['color']} — {x['world']}: {x['beats'][0]['on_screen']} "
+                                           f"({x['visual_pack']['transition_3d']})" for x in scripts),
               flush=True)
         if daily_cfg.get("motion"):
             motion_on = True                              # движение текста как в образцах (Done/2026-12-04/4, 8, 11, 12)
@@ -1185,7 +1192,7 @@ def main(argv=None) -> int:
                 timing_ = any(w in str(e) for w in ("читается", "длина", "короче"))
                 # длина бита = доли × темп: на медленном треке кадр может не хватить по длине → другой трек
                 # (не больше 6 попыток — если кадра такого вида нет вовсе, дальше перебирать бессмысленно)
-                timing_ = timing_ or ("нет кадров" in str(e) and k_ < 5)
+                timing_ = timing_ or ("нет кадров" in str(e) and k_ < (1 if sc_.get("fallback") else 5))
                 if track is not None and timing_ and k_ + 1 < tries:
                     print(f"  сценарий {sc_['id']}: на треке {track.title} ({track.bpm:.0f} BPM) не встаёт — {e}",
                           flush=True)
@@ -1200,6 +1207,10 @@ def main(argv=None) -> int:
                     except script_video.ScriptError as e2:
                         e = e2
                 print(f"  сценарий {sc_['id']} не собран: {e}", flush=True)
+                if sc_.get("fallback"):                   # во втором мире кадров не хватило — тот же ролик в студии
+                    print(f"  сценарий {sc_['id']}: собираю запасной вариант {sc_['fallback']['id']}", flush=True)
+                    scripts[vi] = sc_["fallback"]
+                    return make_script_plan(vi)
                 skipped.append(f"{sc_['id']}: {e}")
                 return None
             # 3D-переход не встал из-за выбора кадров (случайный подбор дал склейку не «закрыт → закрыт») —
@@ -1393,6 +1404,8 @@ def main(argv=None) -> int:
                 "first_shots": [r["plan"].first_shot for r in results],
                 "shots": [x["shot"] for r in results for x in r["plan"].shots if x.get("shot")],
                 "templates": [r["plan"].template for r in results],
+                "tracks": [Path(str(getattr(r["plan"], "track_path", None))).name for r in results
+                           if getattr(r["plan"], "track_path", None)],
                 "framings": [x for r in results for x in r.get("framings", [])],
                 "segments": [f"{sg.file_id}#{sg.src_start:.2f}-{sg.src_start + sg.src_dur:.2f}"
                              for r in results for sg in r["plan"].segments]})
