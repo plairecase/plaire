@@ -61,3 +61,13 @@ def test_small_case_shot_not_cast():
     bag = _shot("bag", "cognac", "street_hands")
     bag["shot"]["vision"]["case_bbox"] = [0.8, 0.8, 0.12, 0.12]
     assert not case_big(bag) and case_big(SHOTS[0])
+
+
+def test_black_gloves_story_without_closed_shots():
+    shots = [_shot("e", "black", "studio_paper"), _shot("f", "black", "studio_paper", inside=True),
+             _shot("g", "black", "gloves", end="open"), _shot("h", "black", "gloves", start="open", end="open", inside=True),
+             _shot("i", "black", "gloves", start="open", end="closed")]
+    assert ("gloves", "story") in df.worlds_for("black", shots)
+    sc = [x for x in df.scripts_for(dt.date(2026, 12, 9), shots, [{"shots": ["e#0-1"]}]) if x["color"] == "black"][0]
+    assert sc["world"] == "gloves" and sc["visual_pack"]["transition_3d"] is None
+    assert [b["shot_need"]["need"] for b in sc["beats"][:3]] == list(df.STORY)

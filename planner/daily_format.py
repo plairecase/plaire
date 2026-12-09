@@ -118,17 +118,23 @@ def _low(s: str) -> str:
 # брал только их. Теперь мир чередуется: у каждого цвета — студия и второй мир (коньяк — улица с руками, чёрный —
 # перчатки); в один день один ролик в студии, другой — во втором мире, назавтра наоборот. Каркас тот же.
 # Во втором мире третий бит — то, что там есть: открытый чехол изнутри или открытие рукой (магнит).
-WORLDS = {"cognac": [("studio_paper", "open_inside"), ("street_hands", "open_action"), ("street_hands", "open_inside")],
-          "black": [("studio_paper", "open_inside"), ("gloves", "open_inside"), ("gloves", "open_action")]}
+# «story» (09.12): где нет двух закрытых планов (чёрный в перчатках) — без 3D: открывают → внутри → закрывают.
+WORLDS = {"cognac": [("studio_paper", "open_inside"), ("gloves", "open_inside"), ("street_hands", "open_action"),
+                     ("street_hands", "open_inside")],
+          "black": [("studio_paper", "open_inside"), ("gloves", "open_inside"), ("gloves", "story"),
+                    ("gloves", "open_action")]}
+STORY = ("open_action", "open_inside", "close_click")
 WORLD_NAMES = {"studio_paper": "студия", "street_hands": "улица, руки", "gloves": "перчатки"}
 
 
 def _usable(shots, colour: str, world: str, need: str, min_dur: float = 1.3) -> int:
     from agents.beats import NEEDS
+    from agents.caster import case_big
     test = NEEDS[need]
     files = {s["file"]["id"] for s in shots
              if s["shot"]["vision"].get("color") == colour and s["shot"]["vision"].get("world") == world
-             and s["shot"]["vision"].get("focus_ok") is not False and s["shot"]["dur"] >= min_dur and test(s)}
+             and s["shot"]["vision"].get("focus_ok") is not False and s["shot"]["dur"] >= min_dur and test(s)
+             and case_big(s)}
     return len(files)
 
 
@@ -138,8 +144,8 @@ def worlds_for(colour: str, shots) -> list[tuple[str, str]]:
     for w, need in WORLDS[colour]:
         if any(x[0] == w for x in out):
             continue
-        if shots is None or w == "studio_paper" or (_usable(shots, colour, w, "hero_closed") and
-                                                    _usable(shots, colour, w, need)):
+        needs = STORY if need == "story" else ("hero_closed", need)
+        if shots is None or w == "studio_paper" or all(_usable(shots, colour, w, x) for x in needs):
             out.append((w, need))
     return out
 
@@ -197,23 +203,31 @@ def scripts_for(day: dt.date, shots=None, history=None) -> list[dict]:
         k = (n + i) % len(TT)
         fmt = dict(hook=hook, hook_l=_low(hook), fact=fact, fact_l=_low(fact), payoff=payoff, payoff_l=_low(payoff),
                    colour=name, colour_l=name.lower(), emoji=emoji)
+        story = need3 == "story"
+        if story:                                                # внутри — «Holds 2», закрывают — магнит
+            fact, payoff = "Holds 2.", "Hidden magnetic closure."
+            fmt.update(fact=fact, fact_l=_low(fact), payoff=payoff, payoff_l=_low(payoff))
+            trans = None
         tag = {"studio_paper": "studio3d", "street_hands": "street3d", "gloves": "gloves3d"}[world]
+        tag = "gloves_story" if story else tag
         sc = {
             "id": f"{day.isoformat()}_{tag}_{colour}", "type": "premium_product", "purpose": "organic",
             "series": None, "brief_id": "daily_studio3d", "world": world, "color": colour,
             "max_s": 9.0,                     # 16 долей ≤ 9 с (трек ≥ 107 BPM); медленнее — другой трек
-            "structure": f"a_introducing_open → a_fact_single → {'open_inside' if need3 == 'open_inside' else 'slow_open'} → a_hard_stop_loop",
-            "angle": f"Закреплённый формат ({WORLD_NAMES[world]}): 3D-переход между двумя закрытыми планами, "
-                     "открытый чехол.",
+            "structure": ("a_introducing_open(open) → a_fact_single(inside) → close_click → a_hard_stop_loop" if story
+                          else f"a_introducing_open → a_fact_single → {'open_inside' if need3 == 'open_inside' else 'slow_open'} → a_hard_stop_loop"),
+            "angle": (f"История ({WORLD_NAMES[world]}): открывают, внутри, закрывают на магнит." if story else
+                      f"Закреплённый формат ({WORLD_NAMES[world]}): 3D-переход между двумя закрытыми планами, "
+                      "открытый чехол."),
             "hook": {"text": [hook], "mechanic": "question" if hook.endswith("?") else "bold_claim"},
             "beats": [
-                {"n": 1, "beats": [1, 4], "role": "a_introducing_open", "shot_need": {"need": "hero_closed"},
-                 "on_screen": hook, "layout": pack["layout"]},
-                {"n": 2, "beats": [5, 8], "role": "a_fact_single", "shot_need": {"need": "hero_closed"},
-                 "on_screen": fact},
+                {"n": 1, "beats": [1, 4], "role": "a_introducing_open",
+                 "shot_need": {"need": STORY[0] if story else "hero_closed"}, "on_screen": hook, "layout": pack["layout"]},
+                {"n": 2, "beats": [5, 8], "role": "a_fact_single",
+                 "shot_need": {"need": STORY[1] if story else "hero_closed"}, "on_screen": fact},
                 {"n": 3, "beats": [9, 12] if short else [9, 14],
-                 "role": "open_inside" if need3 == "open_inside" else "slow_open",
-                 "shot_need": {"need": need3}, "on_screen": payoff},
+                 "role": "close_click" if story else ("open_inside" if need3 == "open_inside" else "slow_open"),
+                 "shot_need": {"need": STORY[2] if story else need3}, "on_screen": payoff},
                 {"n": 4, "beats": [13, 16] if short else [15, 16], "role": "a_hard_stop_loop", "match_to": 1}],
             "audio": {"mode": "music"},
             # склейка-наезд: радиальный смаз или смаз с поворотом — у двух роликов дня разные (06.12)
