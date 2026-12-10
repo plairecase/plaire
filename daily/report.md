@@ -1,6 +1,6 @@
-# Шаг 4. Тестовые ролики (2026-12-09)
+# Шаг 4. Тестовые ролики (2026-12-10)
 
-seed: `3671` (повторить тот же монтаж: run с этим seed)
+seed: `90801` (повторить тот же монтаж: run с этим seed)
 
 ## Индекс
 - годных планов: 21
@@ -20,41 +20,41 @@ seed: `3671` (повторить тот же монтаж: run с этим seed)
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_script_organic
-- organic, 7.1 с, 4 планов, цвет cognac, сетка 136 BPM
+- organic, 7.8 с, 4 планов, цвет cognac, сетка 123 BPM
 - монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
 - планы: a_introducing_open (studio_paper, cognac) → a_fact_single (studio_paper, cognac) → open_inside (studio_paper, cognac) → loop (studio_paper, cognac)
-- тексты: «Your condoms need a case.» → «Hidden magnetic closure.» → «Holds 2.» → «Your condoms need a case.»
-- 3D: переход t_spiral, 3D-планы нет, финал нет, модель cognac, доля 3D 12 %
-- проверки: первая склейка 1.77 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.65 с, цена на экране: нет
-- сценарий `2026-12-09_studio3d_cognac` (premium_product): a_introducing_open → a_fact_single → open_inside → loop; раскладка L1, анимация words, звук music
+- тексты: «Where do you keep your condoms?» → «Looks like a mini wallet.» → «Two condoms. One slim case.» → «Where do you keep your condoms?»
+- 3D: переход t_spin_match, 3D-планы нет, финал нет, модель cognac, доля 3D 12 %
+- проверки: первая склейка 1.93 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.92 с, цена на экране: нет
+- сценарий `2026-12-10_studio3d_cognac` (premium_product): a_introducing_open → a_fact_single → open_inside → loop; раскладка L1, анимация reveal, звук music
 - исходники: IMG_1438.MOV, IMG_1440.MOV, IMG_1444.MOV
-- звук: музыка «ssstik.io_1796312766440», 136 BPM, с 0.0 с; слова (Whisper): «I'm gonna lie if I take over and I stay another day If that's all right, you sou»; -14.0 LUFS, пик -6.2 dBTP; SFX: whoosh «soft whoosh 2.wav» 0.2 с, whoosh «air.wav» 1.4 с, whoosh «swhoosh.wav» 1.6 с, flicker «flicker v1 a.wav» 1.7 с, magnet «gear click.wav» 2.2 с, hit «end hit.wav» 2.2 с, whoosh «swoosh 2.wav» 3.3 с, hit «hit 808.wav» 3.5 с, tick «tap.wav» 4.4 с, tick «phone tap 3.wav» 5.3 с
+- звук: музыка «ssstik.io_1795780760321», 123 BPM, с 0.0 с; слова (Whisper): «I'm gonna have to go to my eyes, get to see you there I'm gonna hide, I'm gonna »; -14.0 LUFS, пик -4.9 dBTP; SFX: whoosh «soft whoosh 2.wav» 0.3 с, whoosh «soft whoosh 1.wav» 1.5 с, whoosh «swhoosh.wav» 1.8 с, flicker «flicker v1 a.wav» 1.9 с, magnet «tap.wav» 2.4 с, hit «end hit.wav» 2.4 с, whoosh «swoosh 2.wav» 3.7 с, hit «hit 808.wav» 3.9 с, whoosh «soft whoosh 1.wav» 4.6 с
+- HyperFrames: склейки по плану найдены 2/2
+- попыток: 1 (взята 1-я); луп SSIM: 0.993
+- визуально (Claude): —
+- проверка: ✅
+- обложка: C3-B3-L3-G6-T1-M3, кадр IMG_1438.MOV@0.28, ΔE 0.32, попыток 1; выбор кадра без Claude (400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.)
+
+## 02_script_organic
+- organic, 7.1 с, 4 планов, цвет black, сетка 136 BPM
+- монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
+- планы: a_introducing_open (studio_paper, black) → a_fact_single (studio_paper, black) → open_inside (studio_paper, black) → loop (studio_paper, black)
+- тексты: «Condoms, carried right.» → «Midnight Black eco-leather.» → «Holds 2. Hidden magnet.» → «Condoms, carried right.»
+- 3D: переход t_flip_profile, 3D-планы нет, финал нет, модель black, доля 3D 13 %
+- проверки: первая склейка 1.77 с, склейки на долях ✅, целые такты ✅, самый длинный план 1.77 с, цена на экране: нет
+- сценарий `2026-12-10_studio3d_black` (premium_product): a_introducing_open → a_fact_single → open_inside → loop; раскладка L1, анимация words, звук music
+- исходники: IMG_1384.MOV, IMG_1386.MOV
+- звук: музыка «ssstik.io_1796313092113», 136 BPM, с 19.7 с; слов нет (Whisper); -14.0 LUFS, пик -1.1 dBTP; SFX: whoosh «soft whoosh 1.wav» 0.3 с, whoosh «soft whoosh 2.wav» 1.4 с, whoosh «swoosh 1.wav» 1.6 с, flicker «flicker v1 c.wav» 1.7 с, magnet «click.wav» 2.2 с, hit «end hit.wav» 2.2 с, whoosh «sweep.wav» 3.3 с, hit «hit 808.wav» 3.5 с, whoosh «air.wav» 4.2 с
 - HyperFrames: склейки по плану найдены 2/2
 - попыток: 1 (взята 1-я); луп SSIM: 0.992
 - визуально (Claude): —
 - проверка: ✅
-- обложка: C2-B4-L4-G1-T1-M4, кадр IMG_1438.MOV@2.88, ΔE 0.31, попыток 1; лимит бюджета агентов — кадр по сумме баллов, без Claude; визуальная проверка обложки не выполнена (400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.)
-
-## 02_script_organic
-- organic, 7.6 с, 4 планов, цвет black, сетка 126 BPM
-- монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
-- планы: a_introducing_open (studio_paper, black) → a_fact_single (studio_paper, black) → open_inside (studio_paper, black) → loop (studio_paper, black)
-- тексты: «Your condoms deserve better.» → «Ultra-slim eco-leather.» → «Holds 2.» → «Your condoms deserve better.»
-- 3D: переход t_toss, 3D-планы нет, финал нет, модель black, доля 3D 13 %
-- проверки: первая склейка 1.9 с, склейки на долях ✅, целые такты ✅, самый длинный план 1.9 с, цена на экране: нет
-- сценарий `2026-12-09_studio3d_black` (premium_product): a_introducing_open → a_fact_single → open_inside → loop; раскладка L1, анимация reveal, звук music
-- исходники: IMG_1384.MOV, IMG_1386.MOV
-- звук: музыка «ssstik.io_1795714331915.audio», 129 BPM, с 0.0 с; слов нет (Whisper); -14.3 LUFS, пик -1.0 dBTP; SFX: whoosh «soft whoosh 1.wav» 0.2 с, whoosh «soft whoosh 2.wav» 1.5 с, whoosh «swoosh 1.wav» 1.8 с, flicker «flicker v1 c.wav» 1.9 с, magnet «tap.wav» 2.4 с, hit «end hit.wav» 2.4 с, whoosh «sweep.wav» 3.6 с, hit «hit 808.wav» 3.8 с, pop «pop.wav» 4.2 с, tick «tap.wav» 5.2 с
-- HyperFrames: склейки по плану найдены 2/2
-- попыток: 1 (взята 1-я); луп SSIM: 0.972
-- визуально (Claude): —
-- проверка: ✅
-- обложка: C3-B2-L5-G0-T3-M1, кадр IMG_1384.MOV@3.55, ΔE 0.47, попыток 1; Claude выключен до конца запуска (400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.); кадр по сумме баллов (Claude выключен)
+- обложка: cover: failed — C4-B2-L2-G1-T4-M2 [IMG_1386.MOV@5.65]: pHash близко к обложке 01_script_organic (4 < 12); SSIM с обложкой 01_script_organic 0.76 ≥ 0.75
 
 ## Время
 
-- нарезка: 4.6 мин
-- рендер: 9.5 мин
-- обложки: 6.9 мин
-- загрузка на Диск: 5.9 мин
-- всего: 41.1 мин
+- нарезка: 2.8 мин
+- рендер: 5.2 мин
+- обложки: 4.4 мин
+- загрузка на Диск: 2.0 мин
+- всего: 27.1 мин
