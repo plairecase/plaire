@@ -1,9 +1,9 @@
 # Шаг 4. Тестовые ролики (_xmas_TEST)
 
-seed: `71136` (повторить тот же монтаж: run с этим seed)
+seed: `72801` (повторить тот же монтаж: run с этим seed)
 
-**Праздники 2026-12-15** — фаза gift, промо FIRST20 вкл, отсечка нет.
-Не вышли: x15b (пропущенный день не переносится).
+**Праздники 2026-12-26** — фаза new_year, промо FIRST20 вкл, отсечка нет.
+Не вышли: x26b (пропущенный день не переносится).
 
 ## Индекс
 - годных планов: 21
@@ -23,25 +23,25 @@ seed: `71136` (повторить тот же монтаж: run с этим seed
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_script_organic
-- organic, 12.5 с, 6 планов, цвет black, сетка 96 BPM
+- organic, 10.7 с, 5 планов, цвет cognac, сетка 112 BPM
 - монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
-- планы: a_introducing_open (studio_paper, black) → open_inside (studio_paper, black) → a_fact_single (studio_paper, black) → open_inside (studio_paper, black) → cta (studio_paper, black) → cta (studio_paper, black)
-- тексты: «Gift for him / that isn't socks» → «A condom case» → «Looks like a mini wallet» → «Holds 2» → «€19 for the first 20» → «plaire.eu»
-- 3D: переход нет, 3D-планы нет, финал нет, модель black, доля 3D 0 %
-- проверки: первая склейка 2.5 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.5 с, цена на экране: нет
-- сценарий `2026-12-15_x15a_studio_black` (gift_behind): a_introducing_open → open_inside → a_fact_single → open_inside → cta → cta; раскладка L1, анимация reveal, звук sfx_only
-- исходники: IMG_1384.MOV, IMG_1386.MOV
-- звук: ⚠️ без музыки (папка Music пустая); -14.2 LUFS, пик -3.1 dBTP; SFX: whoosh «soft whoosh 2.wav» 0.2 с, whoosh «air.wav» 3.4 с, whoosh «soft whoosh 1.wav» 5.2 с, whoosh «air.wav» 7.1 с, whoosh «soft whoosh 1.wav» 9.0 с, whoosh «soft whoosh 2.wav» 11.4 с
-- HyperFrames: склейки по плану найдены 5/5
-- попыток: 1 (взята 1-я); луп SSIM: 0.792
+- планы: a_introducing_open (studio_paper, cognac) → open_inside (studio_paper, cognac) → a_fact_single (studio_paper, cognac) → cta (studio_paper, cognac) → cta (studio_paper, cognac)
+- тексты: «Christmas money? / Spend it well.» → «Condom case, holds 2» → «Free EU shipping» → «€19 for the first 20» → «plaire.eu»
+- 3D: переход нет, 3D-планы нет, финал нет, модель cognac, доля 3D 0 %
+- проверки: первая склейка 2.13 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.14 с, цена на экране: нет
+- сценарий `2026-12-26_x26a_studio_cognac_spare` (premium_product): a_introducing_open → open_inside → a_fact_single → cta → cta; раскладка L1, анимация words, звук sfx_only
+- исходники: IMG_1438.MOV, IMG_1440.MOV, IMG_1444.MOV
+- звук: ⚠️ без музыки (папка Music пустая); -13.9 LUFS, пик -3.1 dBTP; SFX: whoosh «air.wav» 0.2 с, tick «phone tap 1.wav» 2.7 с, tick «phone tap 3.wav» 3.7 с, whoosh «air.wav» 5.1 с, pop «pop.wav» 6.9 с, whoosh «soft whoosh 1.wav» 9.3 с
+- HyperFrames: склейки по плану найдены 4/4
+- попыток: 1 (взята 1-я); луп SSIM: 0.428
 - визуально (Claude): —
-- проверка: ❌ аудио 120 кбит/с < 256; луп разорван (SSIM 0.79 < 0.85); визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
-- обложка: cover: failed — C4-B2-L2-G1-T4-M1 [IMG_1386.MOV@5.58]: pHash близко к обложке 01_script_organic (4 < 12); SSIM с обложкой 01_script_organic 0.76 ≥ 0.75; C3-B3-L3-G1-T3-M3 [IMG_1386.MOV@5.58]: pHash близко к обложке 0
+- проверка: ❌ аудио 103 кбит/с < 256; луп разорван (SSIM 0.43 < 0.85); визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
+- обложка: cover: failed — C4-B2-L1-G1-T4-M1 [IMG_1444.MOV@2.52]: pHash близко к обложке 01_script_organic (4 < 12); SSIM с обложкой 01_script_organic 0.81 ≥ 0.75; C3-B3-L1-G1-T3-M3 [IMG_1438.MOV@1.52]: pHash близко к обложке 0
 
 ## Время
 
-- нарезка: 3.2 мин
-- рендер: 2.7 мин
-- обложки: 5.6 мин
-- загрузка на Диск: 3.0 мин
-- всего: 24.0 мин
+- нарезка: 2.2 мин
+- рендер: 1.9 мин
+- обложки: 6.5 мин
+- загрузка на Диск: 2.1 мин
+- всего: 18.2 мин
