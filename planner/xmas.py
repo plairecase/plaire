@@ -285,6 +285,26 @@ def _usable(shots, colour, world, need, min_dur):
     return du(shots, colour, world, need, min_dur) if shots is not None else 1
 
 
+def _relax(beats: list[dict], shots, colour: str, world: str, unit: float) -> None:
+    """Кадров мало: пробный подбор (caster) — не сходится, значит по одному биту ослабляем «какой нужен кадр»
+    (сначала средние биты, потом CTA, хук последним) до «любой план этого мира»."""
+    import random
+    import types
+    from agents import caster
+    ctx = types.SimpleNamespace(rng=random.Random(0), recent_shots=set(), avoid_first=set(), avoid_segments={})
+    probe = {"beats": beats, "world": world, "reuse_shots": True}
+    order = list(range(1, len(beats) - 1))[::-1] + [len(beats) - 1, 0]
+    for j in [None] + order:
+        if j is not None:
+            if beats[j]["shot_need"].get("need") == "any" or beats[j]["shot_need"].get("color"):
+                continue
+            beats[j]["shot_need"]["need"] = "any"
+            if beats[j]["role"] in ("open_inside", "close_click", "slow_open"):
+                beats[j]["role"] = "a_fact_single"
+        if caster.cast(probe, shots, ctx, unit, [colour])["ok"]:
+            return
+
+
 def build_script(day: dt.date, video: dict, phase: str, colour: str, world: str, pack: dict, shots,
                  promo: bool, cutoff: dt.date | None, tags: str, seed: int, k: int) -> dict:
     from agents.beats import PACES
@@ -320,6 +340,8 @@ def build_script(day: dt.date, video: dict, phase: str, colour: str, world: str,
             b["layout"] = pack["layout"]
         beats.append(b)
         start += u
+    if shots is not None:
+        _relax(beats, shots, colour, world, unit)
     colours_name = {"cognac": "Cognac", "black": "Black"}
     tt = f"{txt['tiktok']}\n{tags}"
     hook_lines = txt["hook"].split(" / ")
@@ -328,7 +350,7 @@ def build_script(day: dt.date, video: dict, phase: str, colour: str, world: str,
         "id": f"{day.isoformat()}_{video['id']}_{tag}_{colour}" + ("_spare" if k else ""),
         "type": TYPE_MAP.get(video["type"], "premium_product"), "purpose": "organic", "series": None,
         "brief_id": f"{SEASON}_{video['id']}", "world": world, "color": colour,
-        "locked_text": True, "season": SEASON, "phase": phase, "plan_id": video["id"], "slot": video["slot"],
+        "locked_text": True, "reuse_shots": True, "season": SEASON, "phase": phase, "plan_id": video["id"], "slot": video["slot"],
         "xmas_type": video["type"], "promote_ok": bool(video["promote_ok"]), "organic_only": video["organic_only"],
         "promo": "FIRST20" if (txt["promo"] or PINNED_PROMO in pinned(day, promo)) else None, "cutoff_used": txt["cutoff_used"], "shot_hint": video.get("shots") or "",
         "structure": " → ".join(b["role"] for b in beats),

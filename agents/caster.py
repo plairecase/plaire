@@ -113,18 +113,25 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                 best = list(acc)
                 return
             b, d, pool = pools[i]
-            opts = sorted((s for s in pool if s["shot"]["id"] not in used),
-                          key=lambda s: score(s, prev, used, i == 0), reverse=True)[:4]
+            # праздничный план (reuse_shots): кадров мало — план можно взять второй раз, но не в соседнем бите
+            # и другим куском дубля; свежие планы — в первую очередь
+            ok_ = (lambda s: used.count(s["shot"]["id"]) < 2 and (prev is None or prev["shot"]["id"] != s["shot"]["id"])) \
+                if reuse else (lambda s: s["shot"]["id"] not in used)
+            opts = sorted((s for s in pool if ok_(s)),
+                          key=lambda s: score(s, prev, used, i == 0) - 4 * used.count(s["shot"]["id"]),
+                          reverse=True)[:4]
             for s in opts:
                 acc.append((b, s, d))
-                dfs(i + 1, s, used | {s["shot"]["id"]}, acc)
+                dfs(i + 1, s, used + (s["shot"]["id"],), acc)
                 acc.pop()
 
-        dfs(0, None, frozenset(), [])
+        reuse = bool(script.get("reuse_shots"))
+        dfs(0, None, (), [])
         if best is None:
             why_all.append(f"{C}: кадры есть, но один и тот же план нужен двум битам")
             continue
         chosen = []
+        taken: dict = {}
         for i, (b, s, d) in enumerate(best):
             st, en = s["shot"]["start"], s["shot"]["end"]
             lo, hi = st + EDGE, en - EDGE - d
@@ -140,6 +147,9 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                 src = max(lo, hi)
             else:
                 src = fresh_start(ctx, s, lo, hi, d, prefer=mid) if hi > lo else lo
+            if s["shot"]["id"] in taken and hi > lo:          # второй раз тот же план — другой кусок дубля
+                src = lo if taken[s["shot"]["id"]] > mid else hi
+            taken[s["shot"]["id"]] = src
             chosen.append({"beat": b, "shot": s, "src_start": round(src, 3), "dur": round(d, 3), "preroll": pre,
                            "need": need_of(b), "fresh_overlap": round(overlap(ctx, s, src, src + d), 2)})
         return {"ok": True, "why": None, "color": C, "world": world or v(chosen[0]["shot"]).get("world"),
