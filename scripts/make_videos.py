@@ -859,7 +859,8 @@ def main(argv=None) -> int:
             print(f"  3d_landing: IoU {res['iou']}, угол {res.get('angle_diff')}°", flush=True)
             if not res["ok"]:
                 errs.append(f"3D-переход не попал в план B (IoU {res['iou']} < 0.8 или угол > 5°)")
-        if p.purpose == "organic":
+        # праздничный план заканчивается CTA (docs/xmas-2026.md 3.2), лупа нет — разрыв не проверяем
+        if p.purpose == "organic" and not (getattr(p, "script", None) or {}).get("locked_text"):
             ss = loop_ssim(final)
             p.checks["loop_ssim"] = ss
             if ss < 0.85:
