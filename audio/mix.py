@@ -121,6 +121,55 @@ def render(cues: list[dict], sfx_dir: Path, duration: float, out: Path) -> dict:
     return normalize(raw, out)
 
 
+def render_clean(cues: list[dict], sfx_dir: Path, duration: float, out: Path, source: list[dict]) -> dict:
+    """Версия clean (праздники, docs/xmas-2026.md): SFX + живой звук исходника под каждым планом.
+
+    source — [{"path", "start", "dur", "at"}]: кусок звука исходника, как у плана на таймлайне (мягкие края 40 мс).
+    Почти тишина в исходниках (< −50 LUFS) не поднимается до −14 — тогда только SFX (шум не усиливаем)."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    src = out.with_name(out.stem + "_src.wav")
+    parts, cmd, k = [], ["ffmpeg", "-v", "error", "-y"], 0
+    for x in source:
+        has_a = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
+                                "-of", "csv=p=0", str(x["path"])], capture_output=True, text=True).stdout.strip()
+        if not has_a or x["dur"] <= 0.1:
+            continue
+        cmd += ["-ss", f"{x['start']:.3f}", "-t", f"{x['dur']:.3f}", "-i", str(x["path"])]
+        ms = max(0, int(x["at"] * 1000))
+        fo = max(0.0, x["dur"] - 0.04)
+        parts.append(f"[{k}:a]aresample=48000,aformat=channel_layouts=stereo,afade=t=in:d=0.04,"
+                     f"afade=t=out:st={fo:.3f}:d=0.04,adelay={ms}|{ms}[s{k}]")
+        k += 1
+    src_ok = False
+    if k:
+        fc = ";".join(parts) + ";" + "".join(f"[s{i}]" for i in range(k)) + \
+            f"amix=inputs={k}:normalize=0,apad,atrim=0:{duration:.3f}[out]"
+        res = subprocess.run(cmd + ["-filter_complex", fc, "-map", "[out]", "-ar", "48000", str(src)],
+                             capture_output=True, text=True)
+        try:
+            src_ok = res.returncode == 0 and float(_measure(src).get("input_i", "-99")) > -50
+        except ValueError:
+            src_ok = False
+    if not src_ok:
+        src.unlink(missing_ok=True)
+        r = render(cues, sfx_dir, duration, out)
+        return {**r, "source": False}
+    raw = out.with_name(out.stem + "_raw.wav")
+    cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(src)]
+    parts = ["[0:a]volume=-4dB[a0]"]
+    for i, c in enumerate(cues, 1):
+        cmd += ["-i", str(sfx_dir / c["file"])]
+        ms = int(c["t"] * 1000)
+        parts.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,afade=t=out:st=1.2:d=0.4,"
+                     f"atrim=0:1.6,volume={c.get('gain_db', -6)}dB,adelay={ms}|{ms}[a{i}]")
+    n = len(cues) + 1
+    fc = ";".join(parts) + ";" + "".join(f"[a{i}]" for i in range(n)) + \
+        f"amix=inputs={n}:normalize=0,apad,atrim=0:{duration:.3f}[out]"
+    subprocess.run(cmd + ["-filter_complex", fc, "-map", "[out]", "-ar", "48000", str(raw)], check=True)
+    src.unlink(missing_ok=True)
+    return {**normalize(raw, out), "source": True}
+
+
 def normalize(raw: Path, out: Path) -> dict:
     """−14 LUFS / −1 dBTP для редкой дорожки (SFX, живой звук): усиление по замеру + лимитер.
 

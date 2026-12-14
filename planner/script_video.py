@@ -79,7 +79,11 @@ def validate(script: dict, unit: float) -> list[str]:
     # владелец 04.12: «непонятно, что за продукт и для чего» — первые две надписи называют продукт
     kw = (brand().get("product") or {}).get("keyword", "condom case").split()[0].lower()      # «condom»
     first = " ".join((b.get("on_screen") or "") for b in beats[:2]).lower()
-    if script.get("type", "premium_product") in TYPES and kw not in first:
+    # праздничный план (docs/xmas-2026.md 3.2): «condom case» на экране ИЛИ в первой строке подписи TikTok
+    cap1 = ((script.get("captions") or {}).get("tiktok") or "").split("\n")[0].lower()
+    if script.get("locked_text") and "condom case" in cap1:
+        pass
+    elif script.get("type", "premium_product") in TYPES and kw not in first:
         errs.append(f"в первых двух надписях нет слова «{kw}» — зритель не поймёт, что это за продукт и зачем")
     return errs
 

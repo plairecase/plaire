@@ -1,0 +1,415 @@
+"""Рождественские тексты 15–28.12.2026 (docs/xmas-2026.md): режим locked_text.
+
+Тексты на экране, CTA и подпись TikTok берутся из holiday/xmas_2026.json (раздел 5 задания, без перефразирования).
+Этот модуль только раскладывает их по битам, выбирает кадры (что есть в индексе), подставляет [PROMO]/[CUTOFF],
+пишет подпись Instagram, закреплённый комментарий и хэштеги. Звук — только clean (без музыки).
+
+Переключатели владельца — `_autoedit_state/calendar.json` на Диске (код их только читает):
+  promo.first20.active — промо FIRST20; xmas_cutoff — дата отсечки доставки до Рождества («2026-12-NN» или null).
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import math
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PLAN_PATH = ROOT / "holiday" / "xmas_2026.json"
+SEASON = "xmas_2026"
+
+DEFAULT_CALENDAR = {
+    "seasons": [
+        {"id": "xmas_2026", "from": "2026-12-15", "to": "2026-12-28", "tz": "Europe/Tallinn",
+         "mode": "locked_text", "plan": "holiday/xmas_2026.json",
+         "phases": [{"id": "gift", "from": "2026-12-15", "to": "2026-12-20"},
+                    {"id": "final_days", "from": "2026-12-21", "to": "2026-12-23"},
+                    {"id": "christmas", "from": "2026-12-24", "to": "2026-12-25"},
+                    {"id": "new_year", "from": "2026-12-26", "to": "2026-12-28"}]}],
+    "xmas_cutoff": None,
+    "promo": {"first20": {"active": True, "code": "FIRST20", "auto_applied": True,
+                          "price_now": "€19", "price_regular": "€29", "limit": 20}},
+}
+
+# тип плана → тип сценария (agents/beats.TYPES) для проверок монтажа
+TYPE_MAP = {"gift": "gift_behind", "unboxing": "gift_behind", "behind": "gift_behind", "gift_tag": "gift_behind",
+            "premium": "premium_product", "price": "premium_product", "greater": "premium_product",
+            "statement": "premium_product", "asmr": "premium_product",
+            "problem_solution": "problem_solution", "objection": "problem_solution", "comment_bait": "problem_solution"}
+
+HASHTAG_POOLS = {
+    "gift": ["#giftforhim", "#christmasgift", "#giftideasforhim", "#secretsanta", "#stockingstuffer",
+             "#mensaccessories", "#edc"],
+    "christmas": ["#christmas", "#merrychristmas", "#giftforhim", "#smallbusiness", "#mensaccessories"],
+    "new_year": ["#newyear", "#newyearseve", "#treatyourself", "#edc", "#mensaccessories", "#everydaycarry"],
+}
+HASHTAG_POOLS["final_days"] = HASHTAG_POOLS["gift"]
+
+PINNED_EARLY = "Ships free across the EU 🇪🇺 Comes in a Plaire box."
+PINNED_PROMO = " €19 for the first 20, no code needed."
+PINNED_LATE = "Holds 2, eco-leather, hidden magnetic closure. Free EU shipping → plaire.eu"
+IG_LAST = "Free shipping across the EU · plaire.eu"
+# строка фактов Instagram (сценарист пишет из подписи TikTok — только факты раздела 3.1)
+IG_FACTS = ["Eco-leather condom case · holds 2 · hidden magnetic closure.",
+            "Ultra-slim eco-leather condom case. Looks like a mini wallet.",
+            "Eco-leather condom case with room for two. Arrives in a Plaire box.",
+            "Holds 2, ultra-slim, hidden magnetic closure. Eco-leather condom case."]
+
+# два визуальных пакета дня: отличаются в 3 полях (text_anim, pace, cut_style) — раздел 4.2 п. 3
+PACKS = [{"layout": "L1", "text_anim": "reveal", "pace": "slow", "cut_style": "zoom_blur"},
+         {"layout": "L1", "text_anim": "words", "pace": "medium", "cut_style": "zoom_spin"}]
+WORLDS = {"cognac": ["studio_paper", "gloves"], "black": ["studio_paper", "gloves"]}
+
+
+# ---------------------------------------------------------------- план и переключатели
+def load_plan() -> dict:
+    return json.loads(PLAN_PATH.read_text(encoding="utf-8"))
+
+
+def season_of(calendar: dict | None) -> dict | None:
+    for s in (calendar or DEFAULT_CALENDAR).get("seasons", []):
+        if s.get("id") == SEASON:
+            return s
+    return None
+
+
+def phase_for(day: dt.date, calendar: dict | None = None) -> str | None:
+    """Фаза сезона на дату публикации (по Таллину) или None — праздничные тексты не используются."""
+    s = season_of(calendar)
+    if not s or not s.get("from") <= day.isoformat() <= s.get("to"):
+        return None
+    for ph in s.get("phases", []):
+        if ph["from"] <= day.isoformat() <= ph["to"]:
+            return ph["id"]
+    return None
+
+
+def promo_on(calendar: dict | None, shopify: dict | None = None) -> bool:
+    """Промо FIRST20 (раздел 2.3): ручной флаг владельца главнее; ответ магазина может только выключить."""
+    p = ((calendar or DEFAULT_CALENDAR).get("promo") or {}).get("first20") or {}
+    if not p.get("active"):
+        return False
+    if shopify is not None and shopify.get("checked"):
+        return bool(shopify.get("active"))
+    return True
+
+
+def cutoff_of(calendar: dict | None) -> dt.date | None:
+    c = (calendar or DEFAULT_CALENDAR).get("xmas_cutoff")
+    try:
+        return dt.date.fromisoformat(c) if c else None
+    except ValueError:
+        return None
+
+
+def shopify_first20(domain: str | None, token: str | None) -> dict:
+    """Только чтение: codeDiscountNodeByCode(FIRST20). Нет токена или ошибка → {"checked": False}."""
+    if not (domain and token):
+        return {"checked": False, "why": "нет SHOPIFY_ADMIN_TOKEN / домена"}
+    import urllib.request
+    q = ('{ codeDiscountNodeByCode(code: "FIRST20") { codeDiscount { ... on DiscountCodeBasic { status '
+         'asyncUsageCount usageLimit } } } }')
+    req = urllib.request.Request(f"https://{domain}/admin/api/2025-10/graphql.json",
+                                 data=json.dumps({"query": q}).encode(),
+                                 headers={"Content-Type": "application/json", "X-Shopify-Access-Token": token})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            data = json.loads(r.read().decode())
+        node = ((data.get("data") or {}).get("codeDiscountNodeByCode") or {}).get("codeDiscount")
+        if not node:
+            return {"checked": True, "active": False, "why": "скидки FIRST20 нет"}
+        used, limit = node.get("asyncUsageCount") or 0, node.get("usageLimit") or 20
+        active = node.get("status") == "ACTIVE" and used < min(limit, 20)
+        return {"checked": True, "active": active,
+                "why": f"status {node.get('status')}, использовано {used} из {min(limit, 20)}"}
+    except Exception as e:                                    # noqa: BLE001 — магазин не ответил → флаг владельца
+        return {"checked": False, "why": f"магазин не ответил: {type(e).__name__}"}
+
+
+# ---------------------------------------------------------------- тексты дня
+def _item(it: dict, promo: bool, cutoff: dt.date | None, day: dt.date) -> str | None:
+    """Строка плана после замен: None — строку пропустить."""
+    if it.get("tag") == "PROMO" and not promo:
+        return it.get("promo_off")
+    if it.get("tag") == "CUTOFF":
+        if not cutoff or day > cutoff:
+            return None
+        return it["text"].replace("Dec NN", f"Dec {cutoff.day}")
+    return it["text"]
+
+
+def resolve(video: dict, day: dt.date, promo: bool, cutoff: dt.date | None) -> dict:
+    """Готовые тексты ролика: хук, экраны, CTA, подпись TikTok (без хэштегов) и флаги промо / отсечки."""
+    hook = _item(video["hook"], promo, cutoff, day)
+    screens = [x for x in (_item(s, promo, cutoff, day) for s in video["on_screen"]) if x]
+    cta = [x for x in (_item(c, promo, cutoff, day) for c in video["cta"]) if x]
+    cap = video["caption_tiktok"]
+    tt = _item(cap, promo, cutoff, day) if cap.get("tag") else cap["text"]
+    if promo and cap.get("promo_suffix"):
+        tt += cap["promo_suffix"]
+    if cap.get("cutoff_suffix") and cutoff and day <= cutoff:
+        tt += cap["cutoff_suffix"].replace("Dec NN", f"Dec {cutoff.day}")
+    tags = [video["hook"]] + video["on_screen"] + video["cta"] + [cap]
+    used_promo = promo and any(t.get("tag") == "PROMO" or t.get("promo_suffix") for t in tags)
+    used_cutoff = any(t.get("tag") == "CUTOFF" for t in video["on_screen"] + video["cta"]) and \
+        bool(cutoff and day <= cutoff)
+    return {"hook": hook, "screens": screens, "cta": cta, "tiktok": tt,
+            "promo": "FIRST20" if used_promo else None, "cutoff_used": used_cutoff}
+
+
+def day_plan(day: dt.date, plan: dict | None = None) -> dict | None:
+    for d in (plan or load_plan())["days"]:
+        if d["date"] == day.isoformat():
+            return d
+    return None
+
+
+# ---------------------------------------------------------------- проверка фактов (раздел 3.1)
+FORBIDDEN = [r"\bst[id]s?\b", r"\bprotect", r"\bsafe sex", r"\bdisease", r"\bmedical", r"\bhealth",
+             r"limited stock", r"selling out", r"sold out", r"\bhandmade\b", r"hand-made", r"made in\b",
+             r"gift box", r"packing orders", r"order #", r"\breviews?\b", r"\brated\b", r"best-?sell",
+             r"\bonly \d+ left", r"spots? left", r"\bhurry\b", r"last chance", r"\bdelivery\b",
+             r"\barrives? by\b", r"\bget it by\b", r"in time for christmas", r"before christmas", r"by christmas"]
+PROMO_ONLY = [r"€19\b", r"first 20", r"no code needed", r"under €20"]
+
+
+def fact_errors(text: str, promo: bool, cutoff: dt.date | None) -> list[str]:
+    """Только факты 3.1: цены, числа, запрещённые слова, «leather» только с «eco»."""
+    low = text.lower()
+    errs = []
+    for rx in FORBIDDEN:
+        if re.search(rx, low):
+            errs.append(f"запрещено: «{re.search(rx, low).group(0)}»")
+    if not promo:
+        for rx in PROMO_ONLY:
+            if re.search(rx, low):
+                errs.append(f"промо выключено, а в тексте «{re.search(rx, low).group(0)}»")
+    for m in re.finditer(r"order by dec (\d+)", low):
+        if not cutoff or int(m.group(1)) != cutoff.day:
+            errs.append(f"«{m.group(0)}» без даты отсечки владельца")
+    low_wo_cut = re.sub(r"order by dec \d+ for christmas|#\w+", "", low)
+    if "christmas" in low_wo_cut and re.search(r"\b(order by|ships? by|arrives? by|in time|before)\b", low_wo_cut):
+        errs.append("«Christmas» рядом со сроками доставки")
+    for m in re.finditer(r"(?<![a-z-])leather", low):
+        if low[max(0, m.start() - 4):m.start()] not in ("eco-", "eco "):
+            errs.append("«leather» без «eco-»")
+            break
+    prices = {"29"} | ({"19", "20"} if promo else {"30"})
+    for m in re.finditer(r"€\s?(\d+)", low):
+        if m.group(1) not in prices:
+            errs.append(f"цена €{m.group(1)} не из фактов")
+    ok_nums = {"2", "19", "20", "29", "30", "2027", "01", "02", "03"} | ({str(cutoff.day)} if cutoff else set())
+    for m in re.finditer(r"(?<![#\w€])(\d+)(?![\w])", low):
+        if m.group(1) not in ok_nums:
+            errs.append(f"число {m.group(1)} не из фактов")
+    if "%" in text:
+        errs.append("проценты не используем")
+    return errs
+
+
+# ---------------------------------------------------------------- подписи
+def hashtags(phase: str, seed: int, recent_sets: list[frozenset]) -> str:
+    """#condomcase + 2–4 из пула фазы; набор не повторяет последние 10 роликов."""
+    import itertools
+    pool = HASHTAG_POOLS[phase]
+    rot = lambda xs: xs[(seed * 7) % len(xs):] + xs[:(seed * 7) % len(xs)]      # noqa: E731
+    combos = [c for k in (3, 2, 4) for c in rot(list(itertools.combinations(pool, k)))]
+    recent = set(recent_sets[-10:])
+    for c in combos:
+        if frozenset(("#condomcase",) + c) not in recent:
+            return " ".join(("#condomcase",) + c)
+    return " ".join(("#condomcase",) + combos[0])
+
+
+def instagram(tt: str, tags: str, seed: int) -> str:
+    """Подпись Instagram из TikTok: та же мысль с заглавной, строка фактов, хэштеги, последняя — доставка и сайт."""
+    body = tt.strip()
+    body = re.sub(r"\s*(→\s*)?plaire\.eu$", "", body)
+    body = re.sub(r"[,.]?\s*link in bio$", "", body).rstrip(" ·,")
+    body = body[:1].upper() + body[1:]
+    low = body.lower()
+    facts = [f for f in IG_FACTS[seed % len(IG_FACTS):] + IG_FACTS[:seed % len(IG_FACTS)]
+             if not all(w in low for w in ("holds", "magnetic"))]
+    return f"{body}\n{facts[0]}\n{tags}\n{IG_LAST}"
+
+
+def pinned(day: dt.date, promo: bool) -> str:
+    if day.day <= 23:
+        return PINNED_EARLY + (PINNED_PROMO if promo else "")
+    return PINNED_LATE
+
+
+# ---------------------------------------------------------------- биты и кадры
+def _need_prefs(text: str) -> list[str]:
+    t = text.lower()
+    if any(k in t for k in ("holds 2", "room for two", "condoms go here", "fits two")):
+        return ["open_inside", "open_action", "hero_closed"]
+    if "magnetic" in t or "click" in t:
+        return ["close_click", "open_action", "hero_closed"]
+    if t in ("a condom case", "or this") or "case instead" in t:
+        return ["open_action", "open_inside", "hero_closed"]
+    return ["hero_closed"]
+
+
+ROLE_OF = {"open_inside": "open_inside", "close_click": "close_click", "open_action": "slow_open"}
+
+
+def _durations(texts: list[tuple[str, str]], unit: float, cap_s: float = 4.0) -> list[int]:
+    """Доли каждого бита: время чтения (agents/beats.reading_s), хук ≥ 1.8 с, последний CTA ≥ 1.6 с;
+    всего — целое число тактов (по 4 доли) и не короче 6 с. Добавочные доли — по кругу с начала, но бит не длиннее
+    cap_s (самый длинный годный план мира — иначе кадра под бит нет)."""
+    from agents.beats import reading_s
+    secs = []
+    for kind, txt in texts:
+        base = {"hook": 1.8, "screen": 1.5, "cta": 1.4}[kind]
+        secs.append(max(reading_s(txt) + 0.2, base))
+    secs[-1] = max(secs[-1], 1.6 + 0.3)
+    while sum(secs) < 6.4:                                    # короткий ролик — дольше держим каждую надпись
+        secs = [s * 1.1 for s in secs]
+    cap = max(2, int(cap_s / unit))
+    units = [min(cap, max(2, math.ceil(s / unit))) for s in secs]
+    k = 0
+    while sum(units) % 4 or sum(units) * unit < 6.0:
+        order = sorted(range(len(units)), key=lambda j: units[j])
+        j = next((x for x in order if units[x] < cap), order[0])
+        units[j] += 1
+        k += 1
+        if k > 40:
+            break
+    return units
+
+
+def _usable(shots, colour, world, need, min_dur):
+    from planner.daily_format import _usable as du
+    return du(shots, colour, world, need, min_dur) if shots is not None else 1
+
+
+def build_script(day: dt.date, video: dict, phase: str, colour: str, world: str, pack: dict, shots,
+                 promo: bool, cutoff: dt.date | None, tags: str, seed: int, k: int) -> dict:
+    from agents.beats import PACES
+    txt = resolve(video, day, promo, cutoff)
+    pace = "slow" if "slow" in (video.get("shots") or "") else pack["pace"]
+    unit = 60.0 / PACES[pace]
+    items = [("hook", txt["hook"])] + [("screen", s) for s in txt["screens"]] + [("cta", c) for c in txt["cta"]]
+    cap_s = 4.0
+    if shots is not None:                                     # самый длинный годный план этого цвета и мира
+        from agents.caster import EDGE, case_big
+        ds = [x["shot"]["dur"] - 2 * EDGE - 0.1 for x in shots if x["shot"]["vision"].get("color") == colour
+              and x["shot"]["vision"].get("world") == world and x["shot"]["vision"].get("focus_ok") is not False
+              and case_big(x)]
+        cap_s = min(4.0, max(ds)) if ds else 2.4
+    units = _durations(items, unit, cap_s)
+    # длинная строка плана не влезает в 2 строки L1 (92 px) — весь ролик в L3 (тот же шрифт, 70 px), текст не меняем
+    from agents.beats import screen_lines
+    lay = next((x for x in ("L1", "L3") if all(screen_lines(t, x) <= 2 for _, t in items)), "L3")
+    pack = {**pack, "layout": lay}
+    beats, start = [], 1
+    for n, ((kind, text), u) in enumerate(zip(items, units), 1):
+        dur = u * unit
+        sn: dict = {}
+        if kind == "screen" and text in ("Cognac", "Black"):
+            sn["color"] = text.lower()
+        col = sn.get("color", colour)
+        prefs = ["hero_closed", "open_action"] if kind in ("hook", "cta") else _need_prefs(text)
+        need = next((x for x in prefs if _usable(shots, col, world, x, dur + 0.4)), "any")
+        sn["need"] = need
+        role = "a_introducing_open" if kind == "hook" else "cta" if kind == "cta" else ROLE_OF.get(need, "a_fact_single")
+        b = {"n": n, "beats": [start, start + u - 1], "role": role, "shot_need": sn, "on_screen": text}
+        if n == 1:
+            b["layout"] = pack["layout"]
+        beats.append(b)
+        start += u
+    colours_name = {"cognac": "Cognac", "black": "Black"}
+    tt = f"{txt['tiktok']}\n{tags}"
+    hook_lines = txt["hook"].split(" / ")
+    tag = {"studio_paper": "studio", "gloves": "gloves"}.get(world, world)
+    return {
+        "id": f"{day.isoformat()}_{video['id']}_{tag}_{colour}" + ("_spare" if k else ""),
+        "type": TYPE_MAP.get(video["type"], "premium_product"), "purpose": "organic", "series": None,
+        "brief_id": f"{SEASON}_{video['id']}", "world": world, "color": colour,
+        "locked_text": True, "season": SEASON, "phase": phase, "plan_id": video["id"], "slot": video["slot"],
+        "xmas_type": video["type"], "promote_ok": bool(video["promote_ok"]), "organic_only": video["organic_only"],
+        "promo": "FIRST20" if (txt["promo"] or PINNED_PROMO in pinned(day, promo)) else None, "cutoff_used": txt["cutoff_used"], "shot_hint": video.get("shots") or "",
+        "structure": " → ".join(b["role"] for b in beats),
+        "angle": f"Праздничный план {video['id']} ({phase}), текст согласован владельцем — не менять.",
+        "hook": {"text": hook_lines, "mechanic": "question" if txt["hook"].endswith("?") else "bold_claim"},
+        "beats": beats,
+        "audio": {"mode": "sfx_only"}, "clean_source_audio": True,
+        "visual_pack": {"layout": pack["layout"], "text_anim": pack["text_anim"], "pace": pace,
+                        "cut_style": pack["cut_style"], "transition_3d": None, "audio_mode": "sfx_only",
+                        "motion_style": "apple"},
+        "facts_used": [],
+        "captions": {"structure": "locked", "tiktok": tt, "instagram": instagram(txt["tiktok"], tags, seed),
+                     "pinned_comment": pinned(day, promo)},
+        "cover": {"cover_text": txt["hook"], "cover_options": [],
+                  "cover_eyebrow": f"Condom case · {colours_name[colour]}"},
+    }
+
+
+def recent_tag_sets(history: list[dict] | None) -> list[frozenset]:
+    out = []
+    for d in history or []:
+        for c in d.get("caption_texts", []) or []:
+            tags = re.findall(r"#\w+", (c or {}).get("tiktok") or "")
+            if tags:
+                out.append(frozenset(t.lower() for t in tags))
+    return out
+
+
+def scripts_for(day: dt.date, shots=None, history=None, calendar: dict | None = None,
+                shopify: dict | None = None, plan: dict | None = None) -> list[dict]:
+    """Два сценария дня из плана (слоты 12:00 и 19:00), у каждого — запасной (студия, другой пакет)."""
+    phase = phase_for(day, calendar)
+    d = day_plan(day, plan)
+    if not phase or not d:
+        return []
+    from planner.daily_format import last_world_use, pick_world
+    promo, cutoff = promo_on(calendar, shopify), cutoff_of(calendar)
+    n = day.toordinal()
+    last = last_world_use(shots, history) if shots is not None else {}
+    recent = recent_tag_sets(history)
+    out = []
+    for i, video in enumerate(d["videos"]):
+        colour = ("cognac", "black")[(n + i) % 2]
+        opts = [(w, "x") for w in WORLDS[colour]
+                if shots is None or w == "studio_paper" or _usable(shots, colour, w, "hero_closed", 1.3)
+                or _usable(shots, colour, w, "open_action", 1.3)]
+        if "Cognac" in [s["text"] for s in video["on_screen"]]:
+            opts = [("studio_paper", "x")]                     # оба цвета — только в студии есть оба
+        world = pick_world(colour, opts, n + i, last)[0] if shots is not None else "studio_paper"
+        tags = hashtags(phase, n * 2 + i, recent)
+        recent.append(frozenset(tags.split()))
+        pack = PACKS[i % 2]
+        sc = build_script(day, video, phase, colour, world, pack, shots, promo, cutoff, tags, n * 2 + i, 0)
+        spare = build_script(day, video, phase, colour, "studio_paper", PACKS[(i + 1) % 2], shots, promo, cutoff,
+                             tags, n * 2 + i + 1, 1)
+        if spare["id"] != sc["id"]:
+            sc["fallback"] = spare
+        out.append(sc)
+    return out
+
+
+def check_script(sc: dict, day: dt.date, calendar: dict | None = None) -> list[str]:
+    """Сухая проверка одного сценария: тексты = план после замен, факты 3.1, «condom case», promote_ok, звук."""
+    promo, cutoff = promo_on(calendar), cutoff_of(calendar)
+    d = day_plan(day)
+    v = next(x for x in d["videos"] if x["id"] == sc["plan_id"])
+    txt = resolve(v, day, promo, cutoff)
+    errs = []
+    on = [b["on_screen"] for b in sc["beats"]]
+    want = [txt["hook"]] + txt["screens"] + txt["cta"]
+    if on != want:
+        errs.append(f"тексты ≠ план: {on} / {want}")
+    cap = sc["captions"]["tiktok"].split("\n")[0]
+    if cap != txt["tiktok"]:
+        errs.append("подпись TikTok ≠ план")
+    for t in on + [sc["captions"]["tiktok"], sc["captions"]["instagram"], sc["captions"]["pinned_comment"]]:
+        errs += [f"«{t[:40]}»: {e}" for e in fact_errors(t, promo, cutoff)]
+    if not any("condom case" in x.lower() for x in on) and "condom case" not in cap.lower():
+        errs.append("«condom case» нет ни на экране, ни в подписи TikTok")
+    if v["organic_only"] and sc["promote_ok"]:
+        errs.append("organic_only с promote_ok")
+    if sc["audio"]["mode"] != "sfx_only":
+        errs.append("музыка в праздничном ролике")
+    return errs

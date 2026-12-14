@@ -1,0 +1,75 @@
+"""Праздничный план 15–28.12 (docs/xmas-2026.md): тексты дословно, промо/отсечка, факты 3.1."""
+import datetime as dt
+import json
+
+from planner import xmas
+
+D15, D21, D23, D26 = (dt.date(2026, 12, d) for d in (15, 21, 23, 26))
+
+
+def cal(cutoff=None, promo=True):
+    c = json.loads(json.dumps(xmas.DEFAULT_CALENDAR))
+    c["xmas_cutoff"], c["promo"]["first20"]["active"] = cutoff, promo
+    return c
+
+
+def test_plan_has_28_unique_videos():
+    plan = xmas.load_plan()
+    ids = [v["id"] for d in plan["days"] for v in d["videos"]]
+    assert len(ids) == 28 == len(set(ids))
+
+
+def test_season_bounds():
+    assert xmas.phase_for(dt.date(2026, 12, 14)) is None
+    assert xmas.phase_for(D15) == "gift" and xmas.phase_for(D23) == "final_days"
+    assert xmas.phase_for(dt.date(2026, 12, 25)) == "christmas" and xmas.phase_for(D26) == "new_year"
+    assert xmas.phase_for(dt.date(2026, 12, 29)) is None
+    assert xmas.scripts_for(dt.date(2026, 12, 29)) == []
+
+
+def test_x15a_texts_verbatim_and_promo_swap():
+    a = xmas.scripts_for(D15, calendar=cal())[0]
+    assert [b["on_screen"] for b in a["beats"]] == ["Gift for him / that isn't socks", "A condom case",
+                                                    "Looks like a mini wallet", "Holds 2", "€19 for the first 20",
+                                                    "plaire.eu"]
+    assert a["promo"] == "FIRST20" and a["audio"]["mode"] == "sfx_only" and a["clean_source_audio"]
+    off = xmas.scripts_for(D15, calendar=cal(promo=False))[0]
+    assert "€29 · Free EU shipping" in [b["on_screen"] for b in off["beats"]]
+    assert "€19" not in json.dumps(off, ensure_ascii=False)
+
+
+def test_cutoff_lines():
+    on = [b["on_screen"] for b in xmas.scripts_for(D21, calendar=cal("2026-12-22"))[0]["beats"]]
+    assert "Order by Dec 22 for Christmas" in on
+    late = [b["on_screen"] for b in xmas.scripts_for(D23, calendar=cal("2026-12-22"))[0]["beats"]]
+    assert not any("Order by" in t for t in late)
+    none = [b["on_screen"] for b in xmas.scripts_for(D21, calendar=cal())[0]["beats"]]
+    assert not any("Order by" in t for t in none)
+
+
+def test_organic_only_not_promote():
+    b = xmas.scripts_for(dt.date(2026, 12, 16), calendar=cal())[0]
+    assert b["plan_id"] == "x16a" and b["promote_ok"] is False
+
+
+def test_fact_errors():
+    assert xmas.fact_errors("Genuine leather gift box", True, None)
+    assert xmas.fact_errors("€19 for the first 20", False, None)
+    assert not xmas.fact_errors("€19 for the first 20 · No code needed", True, None)
+    assert xmas.fact_errors("Order by Dec 19 for Christmas", True, None)
+    assert not xmas.fact_errors("Order by Dec 19 for Christmas", True, dt.date(2026, 12, 19))
+
+
+def test_hashtags_condomcase_and_pool():
+    tags = xmas.hashtags("gift", 1, []).split()
+    assert tags[0] == "#condomcase" and 3 <= len(tags) <= 5
+    assert all(t in xmas.HASHTAG_POOLS["gift"] for t in tags[1:])
+    assert xmas.hashtags("gift", 1, [frozenset(tags)]) != " ".join(tags)
+
+
+def test_pinned_and_instagram():
+    a = xmas.scripts_for(D15, calendar=cal())[0]
+    assert a["captions"]["pinned_comment"].startswith("Ships free across the EU")
+    assert a["captions"]["instagram"].splitlines()[-1] == "Free shipping across the EU · plaire.eu"
+    late = xmas.scripts_for(D26, calendar=cal())[0]
+    assert late["captions"]["pinned_comment"].startswith("Holds 2, eco-leather")

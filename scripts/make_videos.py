@@ -289,6 +289,11 @@ def main(argv=None) -> int:
     # владелец 02.12: «убери, что это ТЕСТ, мы уже запустились» — любой запуск кладёт ролики в Done/<дата>/;
     # ручной запуск в тот же день продолжает нумерацию роликов (ничего не перезаписывает)
     folder = f"{now:%Y-%m-%d}"
+    # праздники (docs/xmas-2026.md): «--scripts xmas:2026-12-15[:x15a]» — тест другой даты в Done/_xmas_TEST
+    xmas_arg = str(args.scripts or "").split(":") if str(args.scripts or "").startswith("xmas") else None
+    xmas_day = dt.date.fromisoformat(xmas_arg[1]) if xmas_arg and len(xmas_arg) > 1 and xmas_arg[1] else None
+    if xmas_day and xmas_day != now.date():
+        folder = "_xmas_TEST"
     manifest_name = folder if daily else f"{folder}_{now:%H%M}_manual"
     if daily and not args.local and not args.force:
         if drive.read_json(f"{dcfg['state']}/manifests/{folder}.json", None):
@@ -310,6 +315,18 @@ def main(argv=None) -> int:
     index = json.loads((WORK / "clips_index.json").read_text()) if args.local else \
         drive.read_json(f"{dcfg['state']}/clips_index.json", {})
     shots = load_shots(index, cfg)
+    from planner import xmas as xmas_mod
+    xmas_state: dict = {}
+    xmas_cal = xmas_mod.DEFAULT_CALENDAR
+    if not args.local:
+        cal_ = drive.read_json(f"{dcfg['state']}/calendar.json", None)
+        if cal_ is None:                                  # файла нет — кладём шаблон (владелец меняет флаги сам)
+            drive.write_json(f"{dcfg['state']}/calendar.json", xmas_mod.DEFAULT_CALENDAR)
+            print("  calendar.json на Диске не было — положил шаблон (промо вкл, отсечки нет)", flush=True)
+        else:
+            xmas_cal = cal_
+        if drive.read_json(f"{dcfg['state']}/holiday/xmas_2026.json", None) is None:
+            drive.write_json(f"{dcfg['state']}/holiday/xmas_2026.json", xmas_mod.load_plan())
     print(f"Годных планов: {len(shots)}; seed {seed}", flush=True)
 
     # --- замер положения чехла по реальным кадрам (для хука и финала премиума)
@@ -759,7 +776,13 @@ def main(argv=None) -> int:
         print(f"  рендер {name}…", flush=True)
         silent = render(p.props, COMP_ID[p.template], d / "_silent.mp4", cfg)
         timing["рендер"] = timing.get("рендер", 0) + time.time() - t1
-        if getattr(p, "script", None) and p.audio_mode == "sfx_only":
+        if getattr(p, "script", None) and p.audio_mode == "sfx_only" and p.script.get("clean_source_audio"):
+            # праздники (docs/xmas-2026.md): только clean — SFX + живой звук исходника под каждым планом
+            fps_ = p.props.get("fps", 30)
+            src_ = [{"path": get_src(sg.name), "start": sg.src_start, "dur": sg.src_dur, "at": c_["from"] / fps_}
+                    for sg, c_ in zip(p.segments, p.props["clips"]) if not sg.reverse]
+            audio = mix.render_clean(p.sfx, sfx_dir, p.duration_s, d / "_audio.wav", src_)
+        elif getattr(p, "script", None) and p.audio_mode == "sfx_only":
             audio = mix.render(p.sfx, sfx_dir, p.duration_s, d / "_audio.wav")      # без музыки — только SFX
         else:
             audio = music_mod.render(p.track, p.track_path, p.sfx, sfx_dir, p.duration_s, d / "_audio.wav",
@@ -1037,6 +1060,12 @@ def main(argv=None) -> int:
             screens = [sc["text"].replace(" / ", " ") for sc in p.props["screens"]]
             errs = text_check.check_caption(tt, "tiktok", screens) + text_check.check_caption(ig, "instagram", screens)
             errs = [e for e in errs if not e.startswith("эмодзи")]      # спецификация агентов: эмодзи — только в подписях
+            if p.script.get("locked_text"):
+                # праздничный план (docs/xmas-2026.md 3.1): свои правила фактов (промо, «across the EU», без #plaire)
+                from planner import xmas as xm_
+                errs = [f"{k_}: {e}" for k_, t_ in (("tiktok", tt), ("instagram", ig),
+                                                       ("pinned", cap.get("pinned_comment") or ""))
+                        for e in xm_.fact_errors(t_, bool(xmas_state.get("promo")), xmas_state.get("cutoff"))]
             if "the slim condom case by plaire" in (tt + ig).lower():
                 errs.append("строка «The slim condom case by Plaire» запрещена")
             for line_ in (tt.splitlines()[:1] + ig.splitlines()[:1]):
@@ -1075,6 +1104,18 @@ def main(argv=None) -> int:
             print(f"  подписи {r['folder']}: {'; '.join(errs)}", flush=True)
         return {"tiktok": tt, "instagram": ig, "errors": errs}
 
+    def is_clean(r: dict) -> bool:
+        return bool((getattr(r["plan"], "script", None) or {}).get("clean_source_audio"))
+
+    def holiday_fields(r: dict) -> dict:
+        sc_ = getattr(r["plan"], "script", None) or {}
+        if not sc_.get("season"):
+            return {}
+        return {"season": sc_["season"], "phase": sc_.get("phase"), "plan_id": sc_.get("plan_id"),
+                "slot": sc_.get("slot"), "promo": sc_.get("promo"), "promo_expired": False,
+                "cutoff_used": bool(sc_.get("cutoff_used")), "promote_ok": bool(sc_.get("promote_ok")),
+                "ad_policy_check": bool(sc_.get("promote_ok"))}
+
     def manifest_item(i: int, r: dict) -> dict:
         p = r["plan"]
         remote = f"{folder}/{first_no + i - 1}"
@@ -1084,11 +1125,12 @@ def main(argv=None) -> int:
             "purpose": p.purpose, "hook_id": p.hook_id, "duration_s": p.duration_s, "color": p.color,
             "world": getattr(p, "world", None), "beat_grid_bpm": p.bpm, "missing": getattr(p, "missing", []),
             "3d": {k: v for k, v in (getattr(p, "three", None) or {}).items() if k in ("transition", "segment", "model", "endcard")},
-            "files": {"music": f"{remote}/video_music.mp4", "caption_tiktok": f"{remote}/caption_tiktok.txt", "caption_instagram": f"{remote}/caption_instagram.txt",
+            "files": {**({"clean": f"{remote}/video_clean.mp4"} if is_clean(r) else {"music": f"{remote}/video_music.mp4"}),
+                      "caption_tiktok": f"{remote}/caption_tiktok.txt", "caption_instagram": f"{remote}/caption_instagram.txt",
                       **({"cover": f"{remote}/cover.jpg", "cover_grid": f"{remote}/cover_grid.jpg"}
                          if (r.get("cover") or {}).get("status") == "ok" else {})},
             "cover": covers_run.manifest_block(r.get("cover")),
-            "recommended_version": "music",
+            "recommended_version": "clean" if is_clean(r) else "music",
             "music": {"title": mu["title"], "bpm": mu["bpm"], "start_s": mu["start_s"]} if mu else None,
             "captions": {k: v for k, v in (r.get("captions") or {}).items() if k in ("tiktok", "instagram")},
             "platforms": ["tiktok", "instagram"], "status": "ready",
@@ -1096,6 +1138,7 @@ def main(argv=None) -> int:
             "source_clips": [f"{sg.file_id}#{sg.src_start:.2f}-{sg.src_start + sg.src_dur:.2f}" for sg in p.segments],
             "metrics": {"tiktok": None, "instagram": None},
             **(script_fields(p) if getattr(p, "script", None) else {}),
+            **holiday_fields(r),
         }
 
     def script_fields(p) -> dict:
@@ -1147,7 +1190,7 @@ def main(argv=None) -> int:
     from planner import script_video
     scripts = []
     # ручной запуск в формате дня (новые ролики, нумерация дальше); «daily:black» — только этот цвет
-    fmt_manual = str(args.scripts or "").partition(":")[0] == "daily"
+    fmt_manual = str(args.scripts or "").partition(":")[0] in ("daily", "xmas")
     fmt_colours = [c for c in str(args.scripts or "").partition(":")[2].split(",") if c] if fmt_manual else []
     if args.scripts and not fmt_manual:                  # «файл» или «файл:id1,id2» — только эти сценарии
         sp_, _, ids_ = str(args.scripts).partition(":")
@@ -1159,8 +1202,22 @@ def main(argv=None) -> int:
                       and args.only == "all" and not args.force3d):
         # закреплённый формат (владелец 04.12): студия, 3D-поворот/переворот между закрытыми планами, открытый чехол
         from planner import daily_format
-        scripts = [x for x in daily_format.scripts_for(now.date(), shots, used_all.get("days", []))
-                   if not fmt_colours or x["color"] in fmt_colours]   # мир по очереди: студия / второй мир цвета (09.12)
+        from planner import xmas
+        # праздничные тексты 15–28.12 (docs/xmas-2026.md): переключатели владельца — calendar.json на Диске
+        pub_day = xmas_day or now.date()
+        if xmas.phase_for(pub_day, xmas_cal):
+            shop_ = xmas.shopify_first20((cfg.get("shopify") or {}).get("domain"), os.environ.get("SHOPIFY_ADMIN_TOKEN"))
+            xmas_state.update(promo=xmas.promo_on(xmas_cal, shop_), shop=shop_, cutoff=xmas.cutoff_of(xmas_cal),
+                              phase=xmas.phase_for(pub_day, xmas_cal), day=pub_day)
+            print(f"  праздники: {pub_day} фаза {xmas_state['phase']}, промо FIRST20 "
+                  f"{'вкл' if xmas_state['promo'] else 'выкл'} ({shop_.get('why', 'ответ магазина')}), "
+                  f"отсечка {xmas_state['cutoff'] or 'нет'}", flush=True)
+            scripts = xmas.scripts_for(pub_day, shots, used_all.get("days", []), xmas_cal, shop_)
+            ids_x = [x for x in (xmas_arg or [])[2:3] if x]
+            scripts = [x for x in scripts if not ids_x or x["plan_id"] in ids_x[0].split(",")]
+        else:
+            scripts = [x for x in daily_format.scripts_for(now.date(), shots, used_all.get("days", []))
+                       if not fmt_colours or x["color"] in fmt_colours]   # мир по очереди: студия / второй мир (09.12)
         print("  формат дня: " + "; ".join(f"{x['color']} — {x['world']}: {x['beats'][0]['on_screen']} "
                                            f"({x['visual_pack']['transition_3d']})" for x in scripts),
               flush=True)
@@ -1348,7 +1405,7 @@ def main(argv=None) -> int:
             up = out_root / "_upload" / remote
             shutil.rmtree(up, ignore_errors=True)
             up.mkdir(parents=True)
-            shutil.copy2(src_dir / "video.mp4", up / "video_music.mp4")
+            shutil.copy2(src_dir / "video.mp4", up / ("video_clean.mp4" if is_clean(r) else "video_music.mp4"))
             for f_ in ("cover.jpg", "cover_grid.jpg"):    # обложки v3 (только если прошли проверку)
                 if (r.get("cover") or {}).get("status") == "ok" and (src_dir / f_).exists():
                     shutil.copy2(src_dir / f_, up / f_)
@@ -1394,6 +1451,14 @@ def main(argv=None) -> int:
         manifest = {"date": f"{now:%Y-%m-%d}", "mode": args.mode, "run_id": os.environ.get("GITHUB_RUN_ID"),
                     "items": [manifest_item(i, r) for i, r in enumerate(results, 1)]}
         drive.write_json(f"{dcfg['state']}/manifests/{manifest_name}.json", manifest)   # в Done — только ролики
+        xl_ = [json.dumps({"date": str(xmas_state.get("day")), "made_at": now.isoformat(timespec="minutes"),
+                           "folder": f"{folder}/{first_no + i_}", "slot": it_.get("slot"), "plan_id": it_.get("plan_id"),
+                           "phase": it_.get("phase"), "promo": bool(it_.get("promo")), "cutoff": it_.get("cutoff_used"),
+                           "spare": "_spare" in str(it_.get("script_id"))}, ensure_ascii=False)
+               for i_, it_ in enumerate(manifest["items"]) if it_.get("season")]
+        if xl_:                                            # праздники: что реально ушло в монтаж (раздел 1)
+            lp_ = f"{dcfg['state']}/holiday/xmas_2026_log.jsonl"
+            drive.write_text(lp_, drive.read_text(lp_, "") + "\n".join(xl_) + "\n")
         drive.write_json(f"{dcfg['state']}/covers_index.json", cov_index_new)
         if cov_claude:
             drive.write_json(f"{dcfg['state']}/agents_budget.json", cov_budget_new)
@@ -1421,6 +1486,17 @@ def main(argv=None) -> int:
     # --- отчёт
     hooks = {t["id"]: t for t in texts}
     L = [f"# Шаг 4. Тестовые ролики ({folder})", "", f"seed: `{seed}` (повторить тот же монтаж: run с этим seed)", ""]
+    if xmas_state:
+        made_ = {(getattr(r["plan"], "script", None) or {}).get("plan_id") for r in results}
+        plan_ids_ = [v_["id"] for v_ in (xmas_mod.day_plan(xmas_state["day"]) or {}).get("videos", [])]
+        L += [f"**Праздники {xmas_state['day']}** — фаза {xmas_state['phase']}, промо FIRST20 "
+              f"{'вкл' if xmas_state['promo'] else 'выкл'}, отсечка {xmas_state['cutoff'] or 'нет'}."]
+        if not xmas_state["promo"]:
+            L.append(f"FIRST20 закончился/выключен, с {xmas_state['day']} тексты без промо.")
+        miss_ = [x for x in plan_ids_ if x not in made_]
+        if miss_:
+            L.append("Не вышли: " + ", ".join(miss_) + " (пропущенный день не переносится).")
+        L.append("")
     # fix-01 §1: цифры по индексу и что доснять
     from collections import Counter
     sett = Counter(sh["shot"]["vision"].get("setting") for sh in shots)

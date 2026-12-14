@@ -1,0 +1,941 @@
+{
+ "season": "xmas_2026",
+ "source": "docs/xmas-2026.md, раздел 5 (не перефразировать)",
+ "days": [
+  {
+   "date": "2026-12-15",
+   "phase": "gift",
+   "videos": [
+    {
+     "slot": "12:00",
+     "id": "x15a",
+     "type": "gift",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "Gift for him / that isn't socks"
+     },
+     "on_screen": [
+      {
+       "text": "A condom case"
+      },
+      {
+       "text": "Looks like a mini wallet"
+      },
+      {
+       "text": "Holds 2"
+      }
+     ],
+     "cta": [
+      {
+       "text": "€19 for the first 20",
+       "tag": "PROMO",
+       "promo_off": "€29 · Free EU shipping"
+      },
+      {
+       "text": "plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "a condom case that looks like a mini wallet. gift for him, sorted 🎁 €19 for the first 20 buyers, no code needed → plaire.eu",
+      "tag": "PROMO",
+      "promo_off": "a condom case that looks like a mini wallet. gift for him, sorted 🎁 free shipping across the EU → plaire.eu"
+     },
+     "shots": "коробка или подарок в руках, чехол открыт с двумя внутри"
+    },
+    {
+     "slot": "19:00",
+     "id": "x15b",
+     "type": "premium",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "He has everything. / Except this."
+     },
+     "on_screen": [
+      {
+       "text": "Eco-leather condom case"
+      },
+      {
+       "text": "Room for two"
+      }
+     ],
+     "cta": [
+      {
+       "text": "Free shipping across the EU"
+      },
+      {
+       "text": "Link in bio"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "for the guy who has everything: an eco-leather condom case with room for two. free EU shipping, link in bio"
+     },
+     "shots": "деталь кожи макро, чехол открывается"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-16",
+   "phase": "gift",
+   "videos": [
+    {
+     "slot": "12:00",
+     "id": "x16a",
+     "type": "gift",
+     "organic_only": true,
+     "promote_ok": false,
+     "hook": {
+      "text": "Secret Santa idea. / Bold one."
+     },
+     "on_screen": [
+      {
+       "text": "A condom case"
+      },
+      {
+       "text": "Ultra-slim, eco-leather"
+      }
+     ],
+     "cta": [
+      {
+       "text": "€19 · No code needed",
+       "tag": "PROMO",
+       "promo_off": "€29 · Free EU shipping"
+      },
+      {
+       "text": "plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "secret santa but make it brave 😏 ultra-slim eco-leather condom case → plaire.eu",
+      "promo_suffix": " · €19 for the first 20"
+     },
+     "shots": "чехол в руках, уходит в карман пиджака/куртки"
+    },
+    {
+     "slot": "19:00",
+     "id": "x16b",
+     "type": "price",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "€29 → €19",
+      "tag": "PROMO",
+      "promo_off": "€29. Shipping included."
+     },
+     "on_screen": [
+      {
+       "text": "For the first 20 buyers",
+       "tag": "PROMO",
+       "promo_off": "Free across the EU"
+      },
+      {
+       "text": "No code needed",
+       "tag": "PROMO",
+       "promo_off": null
+      },
+      {
+       "text": "Condom case, holds 2"
+      }
+     ],
+     "cta": [
+      {
+       "text": "plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "condom case, €19 instead of €29 for the first 20 buyers. no code needed, applied on the site. free EU shipping 🎁 plaire.eu",
+      "tag": "PROMO",
+      "promo_off": "condom case, €29 with free shipping across the EU. holds 2, hidden magnetic closure → plaire.eu"
+     },
+     "shots": "чехол крупно, медленный поворот, открытие"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-17",
+   "phase": "gift",
+   "videos": [
+    {
+     "slot": "12:00",
+     "id": "x17a",
+     "type": "unboxing",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "What's in the box?"
+     },
+     "on_screen": [
+      {
+       "text": "Arrives in a Plaire box"
+      },
+      {
+       "text": "A condom case"
+      },
+      {
+       "text": "Hidden magnetic closure"
+      }
+     ],
+     "cta": [
+      {
+       "text": "Gift for him · plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "what's inside the box: a condom case with a hidden magnetic closure. arrives in a Plaire box, ready to give 🎁 plaire.eu"
+     },
+     "shots": "коробка Plaire закрыта → открывается → чехол → щелчок магнита (живой звук)"
+    },
+    {
+     "slot": "19:00",
+     "id": "x17b",
+     "type": "problem_solution",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "Still in his wallet?"
+     },
+     "on_screen": [
+      {
+       "text": "Stop keeping condoms / in your wallet"
+      },
+      {
+       "text": "Give him a case instead"
+      },
+      {
+       "text": "Holds 2"
+      }
+     ],
+     "cta": [
+      {
+       "text": "Free EU shipping · Link in bio"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "condom case > wallet. if his is still living in his wallet, this is the gift. free EU shipping, link in bio"
+     },
+     "shots": "обёртка из обычного кошелька → Plaire открыт"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "phase": "gift",
+   "videos": [
+    {
+     "slot": "12:00",
+     "id": "x18a",
+     "type": "greater",
+     "organic_only": true,
+     "promote_ok": false,
+     "hook": {
+      "text": "Christmas party season >"
+     },
+     "on_screen": [
+      {
+       "text": "Condom case in the pocket"
+      },
+      {
+       "text": "Ultra-slim"
+      }
+     ],
+     "cta": [
+      {
+       "text": "plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "christmas party season > condom case in the pocket 🥂 plaire.eu"
+     },
+     "shots": "улица вечером / огни / клуб, чехол в кармане"
+    },
+    {
+     "slot": "19:00",
+     "id": "x18b",
+     "type": "objection",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "Why not just a wallet?"
+     },
+     "on_screen": [
+      {
+       "text": "01 — Holds 2, flat"
+      },
+      {
+       "text": "02 — Hidden magnetic closure"
+      },
+      {
+       "text": "03 — Looks like a mini wallet"
+      }
+     ],
+     "cta": [
+      {
+       "text": "Free shipping across the EU · plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "\"why not just a wallet?\" a condom case keeps two flat, closes with a hidden magnet and still looks like a mini wallet. free EU shipping → plaire.eu"
+     },
+     "shots": "три коротких бита под каждый ответ"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-19",
+   "phase": "gift",
+   "videos": [
+    {
+     "slot": "12:00",
+     "id": "x19a",
+     "type": "gift_tag",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "To: him / From: you"
+     },
+     "on_screen": [
+      {
+       "text": "An eco-leather condom case"
+      },
+      {
+       "text": "Arrives in a Plaire box"
+      }
+     ],
+     "cta": [
+      {
+       "text": "€19 for the first 20",
+       "tag": "PROMO",
+       "promo_off": "€29 · Free EU shipping"
+      },
+      {
+       "text": "plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "to: him. from: you. an eco-leather condom case in a Plaire box 🎁 plaire.eu",
+      "promo_suffix": " · €19 for the first 20, no code needed"
+     },
+     "shots": "коробка/свёрток в руках, открывается"
+    },
+    {
+     "slot": "19:00",
+     "id": "x19b",
+     "type": "price",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "Gift for him under €20",
+      "tag": "PROMO",
+      "promo_off": "Gift for him under €30"
+     },
+     "on_screen": [
+      {
+       "text": "Condom case, eco-leather"
+      },
+      {
+       "text": "Free EU shipping"
+      }
+     ],
+     "cta": [
+      {
+       "text": "€19 for the first 20 · No code needed",
+       "tag": "PROMO",
+       "promo_off": "€29 · plaire.eu"
+      },
+      {
+       "text": "plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "gift for him under €20: an eco-leather condom case, free EU shipping. €19 for the first 20 buyers → plaire.eu",
+      "tag": "PROMO",
+      "promo_off": "gift for him under €30: an eco-leather condom case, €29 with free EU shipping → plaire.eu"
+     },
+     "shots": "чехол на светлом фоне, открытие, профиль «тонкий»"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-20",
+   "phase": "gift",
+   "videos": [
+    {
+     "slot": "12:00",
+     "id": "x20a",
+     "type": "behind",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "A one-person brand"
+     },
+     "on_screen": [
+      {
+       "text": "Condom case, holds 2"
+      },
+      {
+       "text": "Shipping across the EU"
+      },
+      {
+       "text": "Arrives in a Plaire box"
+      }
+     ],
+     "cta": [
+      {
+       "text": "Thanks for being here · plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "a one-person brand making one thing: a condom case that holds 2. ships free across the EU in a Plaire box 🎄 plaire.eu"
+     },
+     "shots": "руки, стол, коробки Plaire, чехлы (что есть в исходниках)"
+    },
+    {
+     "slot": "19:00",
+     "id": "x20b",
+     "type": "comment_bait",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "Cognac or black / for him?"
+     },
+     "on_screen": [
+      {
+       "text": "Cognac"
+      },
+      {
+       "text": "Black"
+      },
+      {
+       "text": "Eco-leather condom case"
+      }
+     ],
+     "cta": [
+      {
+       "text": "Tell me below · plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "cognac or black? 👇 eco-leather condom case, gift for him → plaire.eu"
+     },
+     "shots": "оба цвета; если в исходниках только один цвет — заменить на запасное задание"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-21",
+   "phase": "final_days",
+   "videos": [
+    {
+     "slot": "12:00",
+     "id": "x21a",
+     "type": "gift",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "Still no gift / for him?"
+     },
+     "on_screen": [
+      {
+       "text": "Condom case, eco-leather"
+      },
+      {
+       "text": "Looks like a mini wallet"
+      },
+      {
+       "text": "Order by Dec NN for Christmas",
+       "tag": "CUTOFF"
+      }
+     ],
+     "cta": [
+      {
+       "text": "€19 for the first 20",
+       "tag": "PROMO",
+       "promo_off": "€29 · Free EU shipping"
+      },
+      {
+       "text": "plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "still no gift for him? an eco-leather condom case that looks like a mini wallet 🎁 plaire.eu",
+      "cutoff_suffix": " · order by Dec NN for Christmas"
+     },
+     "shots": ""
+    },
+    {
+     "slot": "19:00",
+     "id": "x21b",
+     "type": "statement",
+     "organic_only": true,
+     "promote_ok": false,
+     "hook": {
+      "text": "Stocking stuffer, / grown-up edition"
+     },
+     "on_screen": [
+      {
+       "text": "A condom case"
+      },
+      {
+       "text": "Holds 2"
+      }
+     ],
+     "cta": [
+      {
+       "text": "Link in bio"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "stocking stuffer, grown-up edition 😏 condom case, holds 2. link in bio"
+     },
+     "shots": "чехол в кармане пальто / рядом с ключами"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-22",
+   "phase": "final_days",
+   "videos": [
+    {
+     "slot": "12:00",
+     "id": "x22a",
+     "type": "asmr",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "That click though"
+     },
+     "on_screen": [
+      {
+       "text": "Hidden magnetic closure"
+      },
+      {
+       "text": "Condom case, holds 2"
+      },
+      {
+       "text": "Order by Dec NN for Christmas",
+       "tag": "CUTOFF"
+      }
+     ],
+     "cta": [
+      {
+       "text": "plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "that click though 🔊 condom case with a hidden magnetic closure → plaire.eu"
+     },
+     "shots": "щелчок крупно 3–4 раза, живой звук исходника (audio_mode: source)"
+    },
+    {
+     "slot": "19:00",
+     "id": "x22b",
+     "type": "gift",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "Small box. / Good gift."
+     },
+     "on_screen": [
+      {
+       "text": "Arrives in a Plaire box"
+      },
+      {
+       "text": "Eco-leather condom case"
+      }
+     ],
+     "cta": [
+      {
+       "text": "€19 · No code needed",
+       "tag": "PROMO",
+       "promo_off": "€29 · Free EU shipping"
+      },
+      {
+       "text": "plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "small box, good gift. eco-leather condom case in a Plaire box, free EU shipping 🎁 plaire.eu"
+     },
+     "shots": ""
+    }
+   ]
+  },
+  {
+   "date": "2026-12-23",
+   "phase": "final_days",
+   "videos": [
+    {
+     "slot": "12:00",
+     "id": "x23a",
+     "type": "problem_solution",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "Gift ideas for him: / socks, socks, socks"
+     },
+     "on_screen": [
+      {
+       "text": "Or this"
+      },
+      {
+       "text": "A condom case"
+      },
+      {
+       "text": "Order by Dec NN for Christmas",
+       "tag": "CUTOFF"
+      }
+     ],
+     "cta": [
+      {
+       "text": "Free EU shipping · plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "gift ideas for him: socks, socks, socks… or a condom case 🎁 free EU shipping → plaire.eu"
+     },
+     "shots": "быстрый бит «скучные подарки» (если нет кадров — только текст на тёмном фоне 1 с), потом чехол"
+    },
+    {
+     "slot": "19:00",
+     "id": "x23b",
+     "type": "price",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "€19 for the first 20",
+      "tag": "PROMO",
+      "promo_off": "€29. Free EU shipping."
+     },
+     "on_screen": [
+      {
+       "text": "Condom case, eco-leather"
+      },
+      {
+       "text": "No code needed",
+       "tag": "PROMO",
+       "promo_off": "Holds 2"
+      }
+     ],
+     "cta": [
+      {
+       "text": "plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "condom case for €19 instead of €29, first 20 buyers only, no code needed → plaire.eu",
+      "tag": "PROMO",
+      "promo_off": "condom case, €29, free shipping across the EU. holds 2 → plaire.eu"
+     },
+     "shots": ""
+    }
+   ]
+  },
+  {
+   "date": "2026-12-24",
+   "phase": "christmas",
+   "videos": [
+    {
+     "slot": "12:00",
+     "id": "x24a",
+     "type": "behind",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "Merry Christmas / from Plaire"
+     },
+     "on_screen": [
+      {
+       "text": "A one-person brand"
+      },
+      {
+       "text": "Thanks for being here this year"
+      }
+     ],
+     "cta": [
+      {
+       "text": "plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "merry christmas from a one-person brand 🎄 thanks for watching this year. plaire.eu"
+     },
+     "shots": "спокойные кадры чехла, коробки, рук; темп slow"
+    },
+    {
+     "slot": "19:00",
+     "id": "x24b",
+     "type": "greater",
+     "organic_only": true,
+     "promote_ok": false,
+     "hook": {
+      "text": "Christmas Eve plans >"
+     },
+     "on_screen": [
+      {
+       "text": "Condom case in the pocket"
+      }
+     ],
+     "cta": [
+      {
+       "text": "plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "christmas eve plans > condom case in the pocket 🎄 plaire.eu"
+     },
+     "shots": "вечер, куртка/пальто, чехол в карман"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-25",
+   "phase": "christmas",
+   "videos": [
+    {
+     "slot": "12:00",
+     "id": "x25a",
+     "type": "statement",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "Got socks again?"
+     },
+     "on_screen": [
+      {
+       "text": "Treat yourself"
+      },
+      {
+       "text": "Eco-leather condom case"
+      }
+     ],
+     "cta": [
+      {
+       "text": "plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "got socks again? 🧦 treat yourself to a condom case instead → plaire.eu",
+      "promo_suffix": " · €19 for the first 20"
+     },
+     "shots": ""
+    },
+    {
+     "slot": "19:00",
+     "id": "x25b",
+     "type": "asmr",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "Merry Christmas. / One click."
+     },
+     "on_screen": [
+      {
+       "text": "Hidden magnetic closure"
+      }
+     ],
+     "cta": [
+      {
+       "text": "plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "merry christmas 🎄 one click. condom case with a hidden magnetic closure → plaire.eu"
+     },
+     "shots": "один щелчок магнита, живой звук, пауза"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "phase": "new_year",
+   "videos": [
+    {
+     "slot": "12:00",
+     "id": "x26a",
+     "type": "price",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "Christmas money? / Spend it well."
+     },
+     "on_screen": [
+      {
+       "text": "Condom case, holds 2"
+      },
+      {
+       "text": "Free EU shipping"
+      }
+     ],
+     "cta": [
+      {
+       "text": "€19 for the first 20",
+       "tag": "PROMO",
+       "promo_off": "€29 · plaire.eu"
+      },
+      {
+       "text": "plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "got some christmas money? an eco-leather condom case, free shipping across the EU → plaire.eu",
+      "promo_suffix": " · €19 for the first 20, no code needed"
+     },
+     "shots": ""
+    },
+    {
+     "slot": "19:00",
+     "id": "x26b",
+     "type": "problem_solution",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "New wallet for Christmas?"
+     },
+     "on_screen": [
+      {
+       "text": "Keep it for cards"
+      },
+      {
+       "text": "Condoms go here"
+      },
+      {
+       "text": "Holds 2"
+      }
+     ],
+     "cta": [
+      {
+       "text": "Link in bio"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "new wallet for christmas? keep it for cards. the condom case takes care of the rest. link in bio"
+     },
+     "shots": "кошелёк отдельно, чехол Plaire рядом и открыт"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-27",
+   "phase": "new_year",
+   "videos": [
+    {
+     "slot": "12:00",
+     "id": "x27a",
+     "type": "greater",
+     "organic_only": true,
+     "promote_ok": false,
+     "hook": {
+      "text": "New Year's Eve plans >"
+     },
+     "on_screen": [
+      {
+       "text": "Condom case, holds 2"
+      }
+     ],
+     "cta": [
+      {
+       "text": "plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "new year's eve plans > condom case, holds 2 🥂 plaire.eu"
+     },
+     "shots": "вечер, город, огни, чехол в руке/кармане"
+    },
+    {
+     "slot": "19:00",
+     "id": "x27b",
+     "type": "premium",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "New year, / new everyday carry"
+     },
+     "on_screen": [
+      {
+       "text": "Eco-leather condom case"
+      },
+      {
+       "text": "Ultra-slim"
+      }
+     ],
+     "cta": [
+      {
+       "text": "Free shipping across the EU · plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "new year, new everyday carry. ultra-slim eco-leather condom case, free EU shipping → plaire.eu"
+     },
+     "shots": "EDC-раскладка (ключи, карта, чехол), профиль «тонкий»"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-28",
+   "phase": "new_year",
+   "videos": [
+    {
+     "slot": "12:00",
+     "id": "x28a",
+     "type": "statement",
+     "organic_only": true,
+     "promote_ok": false,
+     "hook": {
+      "text": "2027 resolution: / be prepared"
+     },
+     "on_screen": [
+      {
+       "text": "A condom case"
+      },
+      {
+       "text": "Room for two"
+      }
+     ],
+     "cta": [
+      {
+       "text": "€19 for the first 20",
+       "tag": "PROMO",
+       "promo_off": "€29 · Free EU shipping"
+      },
+      {
+       "text": "plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "2027 resolution: be prepared 😏 condom case with room for two → plaire.eu"
+     },
+     "shots": ""
+    },
+    {
+     "slot": "19:00",
+     "id": "x28b",
+     "type": "objection",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "Start 2027 / without a crushed wrapper"
+     },
+     "on_screen": [
+      {
+       "text": "Stop keeping condoms / in your wallet"
+      },
+      {
+       "text": "Condom case, holds 2"
+      }
+     ],
+     "cta": [
+      {
+       "text": "Free EU shipping · Link in bio"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "start 2027 without a crushed wrapper in your wallet. condom case, holds 2, free EU shipping. link in bio"
+     },
+     "shots": ""
+    }
+   ]
+  }
+ ]
+}

@@ -43,6 +43,7 @@ def candidates(beat: dict, shots: list[dict], color: str, world: str | None, dur
         raise ValueError(f"бит {beat['n']}: неизвестный need «{need}»")
     w = sn.get("world") or world
     out = []
+    color = sn.get("color") or color                    # бит с другим цветом (праздники: «Cognac» → «Black»)
     for s in shots:
         c = v(s).get("color")
         if c != color and not (sn.get("case_optional") and c in (None, "none")):

@@ -103,6 +103,20 @@ def read_json(path: str, default):
     return json.loads(res.stdout) if res.stdout.strip() else default
 
 
+def read_text(path: str, default: str = "") -> str:
+    res = subprocess.run(["rclone", "cat", f"{REMOTE}{path}", *NET], capture_output=True, text=True, timeout=300)
+    if res.returncode != 0:
+        if "not found" in res.stderr.lower() or "doesn't exist" in res.stderr.lower():
+            return default
+        raise DriveError(f"rclone cat {path}: {res.stderr.strip()[-800:]}")
+    return res.stdout
+
+
+def write_text(path: str, text: str) -> None:
+    _check_writable(path)
+    _run("rcat", f"{REMOTE}{path}", input_text=text)
+
+
 def write_json(path: str, data) -> None:
     _check_writable(path)
     _run("rcat", f"{REMOTE}{path}", input_text=json.dumps(data, ensure_ascii=False, indent=1))
