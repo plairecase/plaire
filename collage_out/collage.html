@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  html,body{margin:0;padding:0;background:#000}
+  svg{display:block}
+</style></head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="1920" viewBox="0 0 1080 1920">
+<defs>
+  <!-- shadows -->
+  <filter id="sh" x="-30%" y="-30%" width="160%" height="170%">
+    <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#000" flood-opacity=".28"/>
+  </filter>
+  <filter id="shs" x="-30%" y="-30%" width="160%" height="170%">
+    <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000" flood-opacity=".30"/>
+  </filter>
+  <filter id="shBig" x="-20%" y="-20%" width="140%" height="150%">
+    <feDropShadow dx="0" dy="22" stdDeviation="22" flood-color="#000" flood-opacity=".35"/>
+  </filter>
+  <filter id="glow" x="-50%" y="-200%" width="200%" height="500%">
+    <feGaussianBlur stdDeviation="8" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="glowRed" x="-30%" y="-400%" width="160%" height="900%">
+    <feGaussianBlur stdDeviation="10" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="blur6"><feGaussianBlur stdDeviation="6"/></filter>
+  <filter id="blur14"><feGaussianBlur stdDeviation="14"/></filter>
+  <filter id="blur30"><feGaussianBlur stdDeviation="30"/></filter>
+  <!-- fabric texture -->
+  <filter id="fabric" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="3" seed="3" result="n"/>
+    <feColorMatrix in="n" type="saturate" values="0" result="g"/>
+    <feComponentTransfer in="g" result="g2"><feFuncA type="linear" slope="0" intercept=".07"/></feComponentTransfer>
+    <feComposite in="g2" in2="SourceGraphic" operator="in" result="t"/>
+    <feBlend in="SourceGraphic" in2="t" mode="soft-light"/>
+  </filter>
+  <filter id="grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7"/>
+    <feColorMatrix type="saturate" values="0"/>
+  </filter>
+
+  <!-- gradients -->
+  <linearGradient id="ceil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3b3f"/><stop offset="1" stop-color="#222326"/></linearGradient>
+  <linearGradient id="wallL" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2b2c30"/><stop offset="1" stop-color="#3a3b40"/></linearGradient>
+  <linearGradient id="wallB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#46474c"/><stop offset="1" stop-color="#35363a"/></linearGradient>
+  <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3b3f"/><stop offset="1" stop-color="#1c1d20"/></linearGradient>
+  <radialGradient id="vign" cx=".42" cy=".5" r=".75"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".75"/></radialGradient>
+  <linearGradient id="carBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a5b5f"/><stop offset=".35" stop-color="#3a3b3e"/><stop offset="1" stop-color="#141415"/></linearGradient>
+  <linearGradient id="carGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a2b2e"/><stop offset=".5" stop-color="#0b0b0c"/><stop offset="1" stop-color="#1a1a1c"/></linearGradient>
+
+  <linearGradient id="art" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfcfcf"/><stop offset=".55" stop-color="#6d6d6d"/><stop offset="1" stop-color="#1e1e1e"/></linearGradient>
+  <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+
+  <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dcdbd8"/><stop offset=".08" stop-color="#e8e7e4"/><stop offset="1" stop-color="#e2e1de"/></linearGradient>
+
+  <linearGradient id="cloth" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#262628"/><stop offset=".5" stop-color="#161617"/><stop offset="1" stop-color="#0d0d0e"/></linearGradient>
+  <linearGradient id="clothDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c0c0d"/><stop offset="1" stop-color="#1b1b1c"/></linearGradient>
+  <pattern id="rib" width="7" height="10" patternUnits="userSpaceOnUse"><rect width="7" height="10" fill="#1a1a1b"/><rect width="2.5" height="10" fill="#0f0f10"/></pattern>
+
+  <linearGradient id="titan" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4b4b4e"/><stop offset=".5" stop-color="#2e2e31"/><stop offset="1" stop-color="#232325"/></linearGradient>
+  <radialGradient id="lens" cx=".38" cy=".35" r=".7"><stop offset="0" stop-color="#4a5a78"/><stop offset=".35" stop-color="#121826"/><stop offset="1" stop-color="#050505"/></radialGradient>
+  <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9a9a9e"/><stop offset=".5" stop-color="#3a3a3c"/><stop offset="1" stop-color="#777"/></linearGradient>
+
+  <linearGradient id="glass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0e0e0f"/><stop offset=".18" stop-color="#3c3c3f"/><stop offset=".3" stop-color="#151516"/><stop offset=".8" stop-color="#232325"/><stop offset="1" stop-color="#0a0a0a"/></linearGradient>
+  <linearGradient id="gloss" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#050505"/><stop offset=".25" stop-color="#3a3a3c"/><stop offset=".45" stop-color="#111"/><stop offset="1" stop-color="#050505"/></linearGradient>
+  <linearGradient id="metal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6d6d70"/><stop offset=".4" stop-color="#e6e6e8"/><stop offset=".7" stop-color="#8b8b8e"/><stop offset="1" stop-color="#5a5a5d"/></linearGradient>
+
+  <linearGradient id="white" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#f1f1f1"/><stop offset="1" stop-color="#d9d9d9"/></linearGradient>
+
+  <linearGradient id="matte" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0c0d10"/><stop offset=".3" stop-color="#2a2c33"/><stop offset=".55" stop-color="#16171b"/><stop offset="1" stop-color="#08080a"/></linearGradient>
+  <linearGradient id="lensSun" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f3035"/><stop offset=".5" stop-color="#0b0b0c"/><stop offset="1" stop-color="#1c1c1f"/></linearGradient>
+
+  <clipPath id="topClip"><rect x="0" y="0" width="1080" height="860"/></clipPath>
+  <clipPath id="artClip"><rect x="626" y="208" width="380" height="380" rx="14"/></clipPath>
+</defs>
+
+<!-- ============ LOWER PAPER ============ -->
+<rect x="0" y="0" width="1080" height="1920" fill="url(#paper)"/>
+
+<!-- ============ TOP MOOD PHOTO: underground garage ============ -->
+<g clip-path="url(#topClip)">
+  <rect x="0" y="0" width="1080" height="860" fill="#1b1c1f"/>
+  <!-- ceiling -->
+  <polygon points="0,0 1080,0 720,300 160,300" fill="url(#ceil)"/>
+  <!-- ceiling beams -->
+  <g stroke="#1d1e21" stroke-width="10" opacity=".7">
+    <line x1="0" y1="120" x2="1080" y2="120"/>
+    <line x1="80" y1="215" x2="820" y2="215"/>
+  </g>
+  <g stroke="#55565b" stroke-width="3" opacity=".5">
+    <line x1="0" y1="112" x2="1080" y2="112"/>
+    <line x1="80" y1="209" x2="820" y2="209"/>
+  </g>
+  <!-- pipes -->
+
+  <!-- left wall blocks -->
+  <polygon points="0,0 160,300 160,560 0,860" fill="url(#wallL)"/>
+  <g stroke="#202124" stroke-width="2" opacity=".8">
+    <line x1="0" y1="200" x2="160" y2="345"/><line x1="0" y1="330" x2="160" y2="400"/>
+    <line x1="0" y1="460" x2="160" y2="455"/><line x1="0" y1="590" x2="160" y2="510"/>
+    <line x1="0" y1="720" x2="160" y2="545"/>
+    <line x1="55" y1="100" x2="55" y2="760"/><line x1="105" y1="200" x2="105" y2="660"/>
+  </g>
+  <!-- back wall -->
+  <rect x="160" y="300" width="560" height="260" fill="url(#wallB)"/>
+  <g stroke="#2b2c30" stroke-width="2">
+    <line x1="160" y1="340" x2="720" y2="340"/><line x1="160" y1="385" x2="720" y2="385"/>
+    <line x1="160" y1="430" x2="720" y2="430"/><line x1="160" y1="475" x2="720" y2="475"/>
+    <line x1="160" y1="520" x2="720" y2="520"/>
+  </g>
+  <g stroke="#2b2c30" stroke-width="2">
+    <line x1="230" y1="300" x2="230" y2="340"/><line x1="330" y1="300" x2="330" y2="340"/><line x1="430" y1="300" x2="430" y2="340"/><line x1="530" y1="300" x2="530" y2="340"/><line x1="630" y1="300" x2="630" y2="340"/>
+    <line x1="280" y1="340" x2="280" y2="385"/><line x1="380" y1="340" x2="380" y2="385"/><line x1="480" y1="340" x2="480" y2="385"/><line x1="580" y1="340" x2="580" y2="385"/><line x1="680" y1="340" x2="680" y2="385"/>
+    <line x1="230" y1="385" x2="230" y2="430"/><line x1="330" y1="385" x2="330" y2="430"/><line x1="430" y1="385" x2="430" y2="430"/><line x1="530" y1="385" x2="530" y2="430"/><line x1="630" y1="385" x2="630" y2="430"/>
+    <line x1="280" y1="430" x2="280" y2="475"/><line x1="380" y1="430" x2="380" y2="475"/><line x1="480" y1="430" x2="480" y2="475"/><line x1="580" y1="430" x2="580" y2="475"/><line x1="680" y1="430" x2="680" y2="475"/>
+    <line x1="230" y1="475" x2="230" y2="520"/><line x1="330" y1="475" x2="330" y2="520"/><line x1="430" y1="475" x2="430" y2="520"/><line x1="530" y1="475" x2="530" y2="520"/><line x1="630" y1="475" x2="630" y2="520"/>
+  </g>
+  <!-- pillar -->
+  <rect x="610" y="300" width="70" height="260" fill="#2c2d31"/>
+  <rect x="610" y="300" width="10" height="260" fill="#4a4b50" opacity=".6"/>
+  <!-- warm wall wash -->
+  <ellipse cx="200" cy="420" rx="120" ry="90" fill="#c96a72" opacity=".18" filter="url(#blur30)"/>
+  <!-- floor -->
+  <polygon points="0,860 160,560 720,560 1080,860" fill="url(#floor)"/>
+  <!-- parking lines -->
+  <g stroke="#d9d9d9" stroke-width="6" opacity=".55" stroke-linecap="square">
+    <line x1="40" y1="860" x2="215" y2="580"/>
+    <line x1="215" y1="580" x2="560" y2="580"/>
+    <line x1="660" y1="860" x2="560" y2="580"/>
+  </g>
+  <g stroke="#d9d9d9" stroke-width="6" opacity=".35">
+    <line x1="0" y1="720" x2="120" y2="640"/>
+  </g>
+  <!-- ceiling light tubes -->
+  <g filter="url(#glow)" fill="#ffffff">
+    <rect x="40" y="58" width="470" height="12" rx="6"/>
+    <rect x="160" y="160" width="320" height="8" rx="4"/>
+    <rect x="235" y="245" width="210" height="5" rx="2.5"/>
+    <rect x="560" y="58" width="300" height="12" rx="6" opacity=".7"/>
+  </g>
+  <!-- light reflections on floor -->
+  <g filter="url(#blur14)" fill="#fff">
+    <ellipse cx="330" cy="610" rx="150" ry="8" opacity=".18"/>
+    <ellipse cx="330" cy="820" rx="240" ry="14" opacity=".10"/>
+  </g>
+
+  <!-- car (rear 3/4, dark) -->
+  <g transform="translate(70,0)">
+    <ellipse cx="330" cy="790" rx="280" ry="26" fill="#000" opacity=".8" filter="url(#blur14)"/>
+    <!-- wheels -->
+    <rect x="95" y="720" width="70" height="78" rx="12" fill="#0b0b0b"/>
+    <rect x="495" y="720" width="70" height="78" rx="12" fill="#0b0b0b"/>
+    <!-- body -->
+    <path d="M90,770 L88,680 C88,650 105,632 140,620 L182,545 C215,500 280,485 330,485 C380,485 445,500 478,545 L520,620 C555,632 572,650 572,680 L570,770 C470,782 190,782 90,770 Z" fill="url(#carBody)"/>
+    <!-- roof highlight -->
+    <path d="M190,548 C222,506 282,492 330,492 C378,492 438,506 470,548" fill="none" stroke="#b9bbc0" stroke-width="3" opacity=".55"/>
+    <!-- rear glass -->
+    <path d="M205,592 L455,592 L428,532 C400,512 260,512 232,532 Z" fill="url(#carGlass)"/>
+    <path d="M240,540 C280,522 330,520 360,522" stroke="#8a8c92" stroke-width="2" fill="none" opacity=".35"/>
+    <!-- engine grille slats -->
+    <g stroke="#0e0e0f" stroke-width="3" opacity=".8">
+      <line x1="260" y1="603" x2="400" y2="603"/><line x1="256" y1="610" x2="404" y2="610"/><line x1="252" y1="617" x2="408" y2="617"/>
+    </g>
+    <!-- light bar -->
+    <rect x="120" y="642" width="420" height="10" rx="5" fill="#ff2b2b" filter="url(#glowRed)"/>
+    <rect x="120" y="644" width="420" height="5" rx="2.5" fill="#ffd0d0"/>
+    <!-- bumper line + diffuser -->
+    <path d="M108,700 C200,712 460,712 552,700" stroke="#55575c" stroke-width="2" fill="none" opacity=".6"/>
+    <rect x="235" y="735" width="190" height="30" rx="8" fill="#0d0d0e"/>
+    <circle cx="275" cy="750" r="10" fill="#2a2a2c" stroke="#8a8a8e" stroke-width="2"/>
+    <circle cx="385" cy="750" r="10" fill="#2a2a2c" stroke="#8a8a8e" stroke-width="2"/>
+    <!-- red floor glow -->
+    <ellipse cx="330" cy="800" rx="230" ry="18" fill="#ff2b2b" opacity=".22" filter="url(#blur14)"/>
+  </g>
+  <!-- grade -->
+  <rect x="0" y="0" width="1080" height="860" fill="url(#vign)"/>
+  <rect x="0" y="0" width="1080" height="860" fill="#0d1014" opacity=".18"/>
+</g>
+
+<!-- ============ MUSIC PLAYER CARD (no text) ============ -->
+<g filter="url(#shBig)">
+  <rect x="592" y="172" width="448" height="636" rx="46" fill="#1c1c1e" opacity=".94"/>
+</g>
+<rect x="592.5" y="172.5" width="447" height="635" rx="46" fill="none" stroke="#fff" stroke-opacity=".08"/>
+<g clip-path="url(#artClip)">
+  <rect x="626" y="208" width="380" height="380" fill="url(#art)"/>
+  <polygon points="760,208 870,208 980,588 640,588" fill="url(#beam)" opacity=".35"/>
+  <ellipse cx="815" cy="220" rx="90" ry="40" fill="#fff" opacity=".8" filter="url(#blur14)"/>
+  <rect x="626" y="470" width="380" height="118" fill="#0f0f0f" opacity=".9" filter="url(#blur6)"/>
+  <!-- silhouette on stage -->
+  <path d="M790,500 C792,470 800,452 812,446 C806,438 806,424 815,420 C826,418 832,428 828,440 C842,446 852,462 856,490 L870,468 L878,474 L862,512 L770,512 Z" fill="#0a0a0a"/>
+  <rect x="626" y="208" width="380" height="380" filter="url(#grain)" opacity=".18"/>
+</g>
+<!-- progress -->
+<rect x="626" y="636" width="380" height="7" rx="3.5" fill="#fff" opacity=".22"/>
+<rect x="626" y="636" width="150" height="7" rx="3.5" fill="#fff" opacity=".85"/>
+<!-- controls -->
+<g fill="#fff">
+  <path d="M700,700 L676,716 L700,732 Z M676,700 L652,716 L676,732 Z" opacity=".95"/>
+  <rect x="800" y="696" width="11" height="40" rx="3"/><rect x="822" y="696" width="11" height="40" rx="3"/>
+  <path d="M932,700 L956,716 L932,732 Z M956,700 L980,716 L956,732 Z" opacity=".95"/>
+</g>
+<!-- volume -->
+<rect x="660" y="772" width="310" height="6" rx="3" fill="#fff" opacity=".22"/>
+<rect x="660" y="772" width="210" height="6" rx="3" fill="#fff" opacity=".7"/>
+
+<!-- ============ PANTS ============ -->
+<g transform="translate(598,1126) scale(.95)" filter="url(#sh)">
+  <g filter="url(#fabric)">
+    <path d="M26,62 L334,62 L356,662 L202,670 L184,262 L176,262 L158,670 L4,662 Z" fill="url(#cloth)"/>
+    <path d="M28,0 L332,0 L334,64 L26,64 Z" fill="url(#rib)"/>
+    <path d="M4,662 L158,670 L156,716 L8,710 Z" fill="url(#rib)"/>
+    <path d="M202,670 L356,662 L352,710 L204,716 Z" fill="url(#rib)"/>
+  </g>
+  <!-- seams & folds -->
+  <path d="M180,64 L180,262" stroke="#0a0a0a" stroke-width="2.5"/>
+  <path d="M44,90 C60,140 70,180 70,220" stroke="#0a0a0a" stroke-width="2.5" fill="none"/>
+  <path d="M316,90 C300,140 290,180 290,220" stroke="#0a0a0a" stroke-width="2.5" fill="none"/>
+  <path d="M90,300 C80,420 70,540 78,650" stroke="#2f2f31" stroke-width="10" fill="none" opacity=".5" filter="url(#blur6)"/>
+  <path d="M270,300 C282,420 290,540 280,650" stroke="#2f2f31" stroke-width="10" fill="none" opacity=".45" filter="url(#blur6)"/>
+  <!-- drawcord -->
+  <path d="M168,62 C160,100 150,130 156,160" stroke="#0c0c0c" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M192,62 C200,100 212,128 204,158" stroke="#0c0c0c" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <!-- tonal patch on thigh -->
+  <rect x="260" y="560" width="54" height="14" rx="3" fill="#252527"/>
+</g>
+
+<!-- ============ HOODIE ============ -->
+<g transform="translate(492,622) scale(.92)" filter="url(#shBig)">
+  <g filter="url(#fabric)">
+    <!-- sleeves -->
+    <path d="M72,140 C42,150 24,175 20,210 L4,470 L98,478 L114,222 Z" fill="url(#cloth)"/>
+    <path d="M468,140 C498,150 516,175 520,210 L536,470 L442,478 L426,222 Z" fill="url(#cloth)"/>
+    <path d="M4,470 L98,478 L96,528 L0,520 Z" fill="url(#rib)"/>
+    <path d="M536,470 L442,478 L444,528 L540,520 Z" fill="url(#rib)"/>
+    <!-- hood -->
+    <path d="M148,124 C140,60 195,22 270,22 C345,22 400,60 392,124 Z" fill="url(#cloth)"/>
+    <path d="M182,120 C192,76 228,54 270,54 C312,54 348,76 358,120 C325,138 215,138 182,120 Z" fill="url(#clothDark)"/>
+    <!-- body -->
+    <path d="M152,112 C200,152 340,152 388,112 C420,117 450,127 470,140 L442,204 L442,484 L98,484 L98,204 L70,140 C90,127 120,117 152,112 Z" fill="url(#cloth)"/>
+    <path d="M98,484 L442,484 L442,544 L98,544 Z" fill="url(#rib)"/>
+    <!-- pocket -->
+    <path d="M168,330 L372,330 C380,330 384,334 386,340 L414,448 C416,456 412,460 404,460 L136,460 C128,460 124,456 126,448 L154,340 C156,334 160,330 168,330 Z" fill="#1d1d1e"/>
+  </g>
+  <!-- pocket stitching / openings -->
+  <path d="M168,330 L372,330 C380,330 384,334 386,340 L414,448 C416,456 412,460 404,460 L136,460 C128,460 124,456 126,448 L154,340 C156,334 160,330 168,330 Z" fill="none" stroke="#0b0b0b" stroke-width="2.5"/>
+  <path d="M154,340 L126,448" stroke="#3a3a3c" stroke-width="2" opacity=".6"/>
+  <path d="M386,340 L414,448" stroke="#3a3a3c" stroke-width="2" opacity=".6"/>
+  <!-- seams -->
+  <path d="M98,204 L70,140 M442,204 L470,140" stroke="#0a0a0a" stroke-width="2.5"/>
+  <path d="M152,112 C200,152 340,152 388,112" stroke="#0a0a0a" stroke-width="3" fill="none"/>
+  <!-- soft folds -->
+  <path d="M150,230 C220,250 300,250 390,226" stroke="#3a3a3c" stroke-width="14" fill="none" opacity=".35" filter="url(#blur6)"/>
+  <path d="M60,260 C55,330 50,400 48,460" stroke="#3a3a3c" stroke-width="10" fill="none" opacity=".35" filter="url(#blur6)"/>
+  <path d="M480,260 C485,330 490,400 492,460" stroke="#000" stroke-width="10" fill="none" opacity=".35" filter="url(#blur6)"/>
+  <!-- drawstrings -->
+  <path d="M238,138 C236,180 232,220 230,262" stroke="#0c0c0c" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <path d="M302,138 C304,180 308,220 312,262" stroke="#0c0c0c" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <rect x="226" y="258" width="8" height="20" rx="2" fill="url(#metal)"/>
+  <rect x="308" y="258" width="8" height="20" rx="2" fill="url(#metal)"/>
+  <!-- tonal chest emblem (no wordmark) -->
+  <rect x="236" y="208" width="68" height="16" rx="3" fill="#262628"/>
+</g>
+
+<!-- ============ PHONE ============ -->
+<g transform="translate(28,892)" filter="url(#sh)">
+  <rect x="0" y="0" width="150" height="306" rx="30" fill="#3d3d40"/>
+  <rect x="3" y="3" width="144" height="300" rx="27" fill="url(#titan)"/>
+  <rect x="14" y="14" width="82" height="82" rx="22" fill="#28282a" stroke="#4a4a4d" stroke-width="1.5"/>
+  <g>
+    <circle cx="37" cy="37" r="16" fill="url(#ring)"/><circle cx="37" cy="37" r="12.5" fill="url(#lens)"/><circle cx="33" cy="33" r="3" fill="#fff" opacity=".35"/>
+    <circle cx="37" cy="74" r="16" fill="url(#ring)"/><circle cx="37" cy="74" r="12.5" fill="url(#lens)"/><circle cx="33" cy="70" r="3" fill="#fff" opacity=".35"/>
+    <circle cx="74" cy="55" r="16" fill="url(#ring)"/><circle cx="74" cy="55" r="12.5" fill="url(#lens)"/><circle cx="70" cy="51" r="3" fill="#fff" opacity=".35"/>
+    <circle cx="76" cy="26" r="5" fill="#e8e3d6"/>
+    <circle cx="78" cy="84" r="3.5" fill="#111"/>
+  </g>
+  <rect x="150" y="80" width="3" height="40" rx="1.5" fill="#2a2a2c"/>
+  <rect x="3" y="3" width="144" height="300" rx="27" fill="none" stroke="#fff" stroke-opacity=".12"/>
+</g>
+
+<!-- ============ PERFUME ============ -->
+<g transform="translate(198,906)" filter="url(#sh)">
+  <rect x="34" y="0" width="68" height="62" rx="8" fill="url(#gloss)"/>
+  <rect x="34" y="0" width="68" height="62" rx="8" fill="none" stroke="#fff" stroke-opacity=".12"/>
+  <rect x="48" y="60" width="40" height="22" fill="url(#metal)"/>
+  <rect x="2" y="80" width="132" height="210" rx="12" fill="url(#glass)"/>
+  <rect x="14" y="94" width="108" height="182" rx="6" fill="none" stroke="#fff" stroke-opacity=".10"/>
+  <rect x="18" y="92" width="10" height="186" rx="5" fill="#fff" opacity=".18"/>
+  <rect x="40" y="170" width="56" height="28" rx="2" fill="#111" stroke="#4a4a4c"/>
+</g>
+
+<!-- ============ CAR KEY ============ -->
+<g transform="translate(372,1040) rotate(18)" filter="url(#shs)">
+  <circle cx="30" cy="-12" r="14" fill="none" stroke="url(#metal)" stroke-width="4"/>
+  <path d="M6,8 C6,0 12,-4 30,-4 C48,-4 54,0 54,8 L58,96 C58,108 50,114 30,114 C10,114 2,108 2,96 Z" fill="url(#gloss)"/>
+  <circle cx="30" cy="34" r="7" fill="#1a1a1b" stroke="#555"/>
+  <rect x="20" y="54" width="20" height="10" rx="3" fill="#1a1a1b" stroke="#555"/>
+  <rect x="20" y="72" width="20" height="10" rx="3" fill="#1a1a1b" stroke="#555"/>
+</g>
+
+<!-- ============ PLAIRE CASES (real photo) ============ -->
+<image x="12" y="1226" width="404" height="266" href="case_cut.png" xlink:href="case_cut.png" filter="url(#sh)"/>
+
+<!-- ============ EARBUDS CASE ============ -->
+<g transform="translate(430,1236)" filter="url(#sh)">
+  <rect x="0" y="0" width="120" height="98" rx="34" fill="url(#white)"/>
+  <path d="M2,34 L118,34" stroke="#c9c9c9" stroke-width="1.5"/>
+  <circle cx="60" cy="56" r="2.6" fill="#7fd27a"/>
+  <rect x="0" y="0" width="120" height="98" rx="34" fill="none" stroke="#fff" stroke-opacity=".6"/>
+</g>
+
+<!-- ============ BRACELET ============ -->
+<g transform="translate(500,1418)" filter="url(#shs)">
+  <ellipse cx="0" cy="0" rx="78" ry="26" fill="none" stroke="#141414" stroke-width="6"/>
+  <ellipse cx="0" cy="-1" rx="78" ry="26" fill="none" stroke="#3a3a3a" stroke-width="1.5" opacity=".7"/>
+  <rect x="-26" y="16" width="52" height="16" rx="6" fill="url(#metal)"/>
+  <g fill="#111"><circle cx="-6" cy="-26" r="6"/><circle cx="4" cy="-26" r="6"/><circle cx="14" cy="-26" r="6"/></g>
+</g>
+
+<!-- ============ SUNGLASSES ============ -->
+<g transform="translate(36,1530)" filter="url(#sh)">
+  <path d="M20,12 L140,12 C150,12 154,18 152,30 L142,84 C138,100 126,106 108,106 L56,106 C36,106 26,98 22,80 L10,26 C8,16 12,12 20,12 Z" fill="#0b0b0c"/>
+  <path d="M26,24 L136,24 C142,24 144,28 142,34 L134,78 C131,90 122,94 108,94 L58,94 C42,94 36,88 33,76 L22,32 C21,26 22,24 26,24 Z" fill="url(#lensSun)"/>
+  <path d="M190,12 L310,12 C318,12 322,16 320,26 L308,80 C304,98 294,106 274,106 L222,106 C204,106 192,100 188,84 L178,30 C176,18 180,12 190,12 Z" fill="#0b0b0c"/>
+  <path d="M194,24 L304,24 C308,24 309,26 308,32 L297,76 C294,88 288,94 272,94 L222,94 C208,94 199,90 196,78 L188,34 C186,28 188,24 194,24 Z" fill="url(#lensSun)"/>
+  <path d="M150,22 C160,16 170,16 180,22" stroke="#0b0b0c" stroke-width="10" fill="none"/>
+  <path d="M40,34 L80,34" stroke="#fff" stroke-width="5" opacity=".18" stroke-linecap="round"/>
+  <path d="M208,34 L248,34" stroke="#fff" stroke-width="5" opacity=".18" stroke-linecap="round"/>
+  <rect x="0" y="8" width="330" height="8" rx="4" fill="#0b0b0c"/>
+</g>
+
+<!-- ============ WATCH ============ -->
+<g transform="translate(110,1680)" filter="url(#sh)">
+  <rect x="44" y="0" width="72" height="230" rx="18" fill="#141415"/>
+  <g stroke="#0a0a0a" stroke-width="2"><line x1="56" y1="20" x2="104" y2="20"/><line x1="56" y1="40" x2="104" y2="40"/><line x1="56" y1="190" x2="104" y2="190"/><line x1="56" y1="210" x2="104" y2="210"/></g>
+  <circle cx="80" cy="115" r="62" fill="url(#gloss)"/>
+  <circle cx="80" cy="115" r="62" fill="none" stroke="#4a4a4c" stroke-width="3"/>
+  <circle cx="80" cy="115" r="50" fill="#0c0c0d"/>
+  <g stroke="#9a9a9e" stroke-width="3" stroke-linecap="round">
+    <line x1="80" y1="70" x2="80" y2="78"/><line x1="80" y1="152" x2="80" y2="160"/><line x1="35" y1="115" x2="43" y2="115"/><line x1="117" y1="115" x2="125" y2="115"/>
+  </g>
+  <line x1="80" y1="115" x2="80" y2="82" stroke="#e6e6e6" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="80" y1="115" x2="104" y2="128" stroke="#e6e6e6" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="80" cy="115" r="4" fill="#e6e6e6"/>
+  <rect x="140" y="106" width="10" height="18" rx="3" fill="#3a3a3c"/>
+</g>
+
+<!-- ============ TUMBLER ============ -->
+<g transform="translate(398,1490)" filter="url(#sh)">
+  <rect x="62" y="0" width="10" height="70" rx="4" fill="#111"/>
+  <rect x="10" y="50" width="116" height="40" rx="10" fill="url(#matte)"/>
+  <path d="M14,88 L122,88 L112,316 C112,326 104,330 94,330 L42,330 C32,330 24,326 24,316 Z" fill="url(#matte)"/>
+  <path d="M118,130 C160,130 164,140 164,170 L164,240 C164,268 156,276 114,276" stroke="#15161a" stroke-width="20" fill="none" stroke-linecap="round"/>
+  <path d="M118,130 C156,130 160,140 160,170" stroke="#3a3c44" stroke-width="3" fill="none" opacity=".6"/>
+  <rect x="20" y="96" width="98" height="6" fill="#000" opacity=".35"/>
+</g>
+
+<!-- ============ unify: grain ============ -->
+<rect x="0" y="0" width="1080" height="1920" filter="url(#grain)" opacity=".05"/>
+</svg>
+</body></html>
