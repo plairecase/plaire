@@ -325,7 +325,7 @@ def main(argv=None) -> int:
             print("  calendar.json на Диске не было — положил шаблон (промо вкл, отсечки нет)", flush=True)
         else:
             xmas_cal = cal_
-        if drive.read_json(f"{dcfg['state']}/holiday/xmas_2026.json", None) is None:
+        if drive.read_json(f"{dcfg['state']}/holiday/xmas_2026.json", None) != xmas_mod.load_plan():   # копия плана
             drive.write_json(f"{dcfg['state']}/holiday/xmas_2026.json", xmas_mod.load_plan())
     print(f"Годных планов: {len(shots)}; seed {seed}", flush=True)
 
