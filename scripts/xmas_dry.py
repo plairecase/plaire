@@ -61,16 +61,19 @@ def main(argv=None) -> int:
         shots = load_shots(json.loads(a.index.read_text()), json.loads(Path("config.json").read_text()))
 
     A, ea = run("(а)", lambda d: calendar(None, True), shots)
-    B, eb = run("(б)", lambda d: calendar("2026-12-22", True), shots)
+    B, eb = run("(б)", lambda d: calendar("2026-12-20", True), shots)
     C, ec = run("(в)", lambda d: calendar(None, d < dt.date(2026, 12, 18)), shots)
     errs = ea + eb + ec
     # (а): ни одной строки отсечки
-    errs += [f"(а) {r['id']}: строка отсечки" for r in A if "order by dec" in r["all"]]
-    # (б): «Order by Dec 22 for Christmas» — только x21a, x22a
+    errs += [f"(а) {r['id']}: строка отсечки" for r in A if "order by dec" in r["all"] or "order today" in r["all"]]
+    # (б): отсечка 20.12 — «Order by Dec 20 for Christmas» ровно в x15a, x16b, x17b, x18b, x19a; в x20a — «Order today…»
+    want_b = {"x15a": "Order by Dec 20 for Christmas", "x16b": "Order by Dec 20 for Christmas",
+              "x17b": "Order by Dec 20 for Christmas", "x18b": "Order by Dec 20 for Christmas",
+              "x19a": "Order by Dec 20 for Christmas", "x20a": "Order today for Christmas"}
     for r in B:
-        has = "Order by Dec 22 for Christmas" in r["texts"]
-        if has != (r["id"] in ("x21a", "x22a")):
-            errs.append(f"(б) {r['id']}: строка отсечки {'есть' if has else 'нет'}")
+        got = [t for t in r["texts"] if t.startswith("Order ")]
+        if got != ([want_b[r["id"]]] if r["id"] in want_b else []):
+            errs.append(f"(б) {r['id']}: строка отсечки {got}")
     # (в): с 18.12 без промо; до 18.12 у промо-роликов promo FIRST20
     for r in C:
         if r["date"] >= "2026-12-18":

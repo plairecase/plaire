@@ -135,6 +135,8 @@ def _item(it: dict, promo: bool, cutoff: dt.date | None, day: dt.date) -> str | 
     if it.get("tag") == "CUTOFF":
         if not cutoff or day > cutoff:
             return None
+        if day == cutoff:                                     # в сам день отсечки (бриф 2.2, обновление 15.12)
+            return "Order today for Christmas"
         return it["text"].replace("Dec NN", f"Dec {cutoff.day}")
     return it["text"]
 
@@ -277,6 +279,22 @@ def _durations(texts: list[tuple[str, str]], unit: float, cap_s: float = 4.0) ->
         k += 1
         if k > 40:
             break
+    # длинный ролик (7 надписей при медленной доле): лишние доли снимаем, начиная с самого «запасного» бита,
+    # но не ниже времени чтения; если до кратного такту не ужать — оставляем некратное (длина важнее сетки)
+    need = [max(2, math.ceil((reading_s(t) + 1e-6) / unit)) for _, t in texts]
+    while sum(units) * unit > 14.9:
+        j = max(range(len(units)), key=lambda x: units[x] - need[x])
+        if units[j] <= need[j]:
+            break
+        units[j] -= 1
+    trimmed = list(units)
+    while sum(trimmed) % 4:
+        j = max(range(len(trimmed)), key=lambda x: trimmed[x] - need[x])
+        if trimmed[j] <= need[j]:
+            break
+        trimmed[j] -= 1
+    if sum(trimmed) % 4 == 0 and sum(trimmed) * unit >= 6.0:
+        units = trimmed
     return units
 
 
@@ -439,6 +457,30 @@ def check_script(sc: dict, day: dt.date, calendar: dict | None = None) -> list[s
     if not sc.get("clean_source_audio"):
         errs.append("нет clean-версии")
     return errs
+
+
+def expire_marks(manifest: dict, posted: set, today: dt.date, cutoff: dt.date | None, promo: bool) -> list[str]:
+    """Разделы 2.2/2.3: смонтированный, но не опубликованный ролик, у которого срок текста прошёл, —
+    `cutoff_expired: true` (строка «Order by…», а сегодня уже после отсечки или отсечку сняли) и
+    `promo_expired: true` (промо в тексте, а FIRST20 выключен). Меняет manifest на месте; вернёт plan_id помеченных.
+    posted — пути папок «<дата>/<номер>», которые уже вышли хоть на одной площадке."""
+    marked = []
+    for it in manifest.get("items") or []:
+        if not it.get("season"):
+            continue
+        folder = "/".join(str((it.get("files") or {}).get("caption_tiktok", "")).split("/")[-3:-1])
+        if folder in posted:
+            continue
+        hit = False
+        if it.get("cutoff_used") and not it.get("cutoff_expired") and (cutoff is None or today > cutoff):
+            it["cutoff_expired"] = True
+            hit = True
+        if it.get("promo") == "FIRST20" and not promo and not it.get("promo_expired"):
+            it["promo_expired"] = True
+            hit = True
+        if hit:
+            marked.append(f"{it.get('plan_id')} ({folder})")
+    return marked
 
 
 def relayout(sc: dict, unit: float, shots) -> dict:

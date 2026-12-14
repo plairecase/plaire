@@ -261,6 +261,35 @@ def contact(video: Path, out: Path, n: int = 9, screens: list | None = None) -> 
     return out
 
 
+def mark_expired(xmas, today: dt.date, cutoff, promo: bool) -> list[str]:
+    """Праздники 2.2/2.3: манифесты дней сезона до сегодня; что уже вышло — по `_publish/done` (только чтение)."""
+    cfg = json.loads((ROOT / "config.json").read_text())
+    st, done = cfg["drive"]["state"], cfg["drive"]["done"]
+    pub_ids = {f["Name"][:-5] for f in drive.list_files("_publish/done") if f["Name"].endswith(".json")}
+    marked: list[str] = []
+    for f in drive.list_files(f"{st}/manifests"):
+        name = f["Name"]
+        if not (name.endswith(".json") and name[:10] < f"{today:%Y-%m-%d}" and name[:10] >= "2026-12-15"):
+            continue
+        man = drive.read_json(f"{st}/manifests/{name}", {})
+        if not any(it.get("season") for it in man.get("items") or []):
+            continue
+        dirs = json.loads(drive._run("lsjson", f"{drive.REMOTE}{done}/{name[:10]}", "--dirs-only") or "[]")
+        posted = set()
+        for d in dirs:
+            if d["ID"] in pub_ids:
+                j = drive.read_json(f"_publish/done/{d['ID']}.json", {})
+                if any((r or {}).get("ok") for r in (j.get("results") or {}).values()):
+                    posted.add(f"{name[:10]}/{d['Name']}")
+        got = xmas.expire_marks(man, posted, today, cutoff, promo)
+        if got:
+            drive.write_json(f"{st}/manifests/{name}", man)
+            marked += got
+    if marked:
+        print("  срок текста прошёл, не опубликованы: " + ", ".join(marked), flush=True)
+    return marked
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", default="test", choices=["test", "daily"])
@@ -1220,6 +1249,11 @@ def main(argv=None) -> int:
             print(f"  праздники: {pub_day} фаза {xmas_state['phase']}, промо FIRST20 "
                   f"{'вкл' if xmas_state['promo'] else 'выкл'} ({shop_.get('why', 'ответ магазина')}), "
                   f"отсечка {xmas_state['cutoff'] or 'нет'}", flush=True)
+            if not args.local and folder != "_xmas_TEST":
+                try:
+                    xmas_state["expired"] = mark_expired(xmas, pub_day, xmas_state["cutoff"], xmas_state["promo"])
+                except Exception as e:                    # noqa: BLE001 — пометки не должны ронять монтаж дня
+                    print(f"  пометки cutoff/promo_expired не сделаны: {e}", flush=True)
             scripts = xmas.scripts_for(pub_day, shots, used_all.get("days", []), xmas_cal, shop_)
             ids_x = [x for x in (xmas_arg or [])[2:3] if x]
             scripts = [x for x in scripts if not ids_x or x["plan_id"] in ids_x[0].split(",")]
@@ -1511,6 +1545,10 @@ def main(argv=None) -> int:
               f"{'вкл' if xmas_state['promo'] else 'выкл'}, отсечка {xmas_state['cutoff'] or 'нет'}."]
         if not xmas_state["promo"]:
             L.append(f"FIRST20 закончился/выключен, с {xmas_state['day']} тексты без промо.")
+        if xmas_state.get("expired"):
+            L.append("Смонтированы, но не опубликованы, срок текста прошёл (помечены в manifest "
+                     "cutoff_expired/promo_expired, во вкладке не трогал): " + ", ".join(xmas_state["expired"])
+                     + ". Эти ролики не публикуйте — в них «Order by…» или промо, которых уже нет.")
         miss_ = [x for x in plan_ids_ if x not in made_]
         if miss_:
             L.append("Не вышли: " + ", ".join(miss_) + " (пропущенный день не переносится).")

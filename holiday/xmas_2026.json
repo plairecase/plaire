@@ -24,6 +24,10 @@
       },
       {
        "text": "Holds 2"
+      },
+      {
+       "text": "Order by Dec NN for Christmas",
+       "tag": "CUTOFF"
       }
      ],
      "cta": [
@@ -39,7 +43,8 @@
      "caption_tiktok": {
       "text": "a condom case that looks like a mini wallet. gift for him, sorted 🎁 €19 for the first 20 buyers, no code needed → plaire.eu",
       "tag": "PROMO",
-      "promo_off": "a condom case that looks like a mini wallet. gift for him, sorted 🎁 free shipping across the EU → plaire.eu"
+      "promo_off": "a condom case that looks like a mini wallet. gift for him, sorted 🎁 free shipping across the EU → plaire.eu",
+      "cutoff_suffix": " · order by Dec NN for Christmas"
      },
      "shots": "коробка или подарок в руках, чехол открыт с двумя внутри"
     },
@@ -136,6 +141,10 @@
       },
       {
        "text": "Condom case, holds 2"
+      },
+      {
+       "text": "Order by Dec NN for Christmas",
+       "tag": "CUTOFF"
       }
      ],
      "cta": [
@@ -146,7 +155,8 @@
      "caption_tiktok": {
       "text": "condom case, €19 instead of €29 for the first 20 buyers. no code needed, applied on the site. free EU shipping 🎁 plaire.eu",
       "tag": "PROMO",
-      "promo_off": "condom case, €29 with free shipping across the EU. holds 2, hidden magnetic closure → plaire.eu"
+      "promo_off": "condom case, €29 with free shipping across the EU. holds 2, hidden magnetic closure → plaire.eu",
+      "cutoff_suffix": " · order by Dec NN for Christmas"
      },
      "shots": "чехол крупно, медленный поворот, открытие"
     }
@@ -204,6 +214,10 @@
       },
       {
        "text": "Holds 2"
+      },
+      {
+       "text": "Order by Dec NN for Christmas",
+       "tag": "CUTOFF"
       }
      ],
      "cta": [
@@ -212,7 +226,8 @@
       }
      ],
      "caption_tiktok": {
-      "text": "condom case > wallet. if his is still living in his wallet, this is the gift. free EU shipping, link in bio"
+      "text": "condom case > wallet. if his is still living in his wallet, this is the gift. free EU shipping, link in bio",
+      "cutoff_suffix": " · order by Dec NN for Christmas"
      },
      "shots": "обёртка из обычного кошелька → Plaire открыт"
     }
@@ -267,6 +282,10 @@
       },
       {
        "text": "03 — Looks like a mini wallet"
+      },
+      {
+       "text": "Order by Dec NN for Christmas",
+       "tag": "CUTOFF"
       }
      ],
      "cta": [
@@ -275,7 +294,8 @@
       }
      ],
      "caption_tiktok": {
-      "text": "\"why not just a wallet?\" a condom case keeps two flat, closes with a hidden magnet and still looks like a mini wallet. free EU shipping → plaire.eu"
+      "text": "\"why not just a wallet?\" a condom case keeps two flat, closes with a hidden magnet and still looks like a mini wallet. free EU shipping → plaire.eu",
+      "cutoff_suffix": " · order by Dec NN for Christmas"
      },
      "shots": "три коротких бита под каждый ответ"
     }
@@ -300,6 +320,10 @@
       },
       {
        "text": "Arrives in a Plaire box"
+      },
+      {
+       "text": "Order by Dec NN for Christmas",
+       "tag": "CUTOFF"
       }
      ],
      "cta": [
@@ -314,7 +338,8 @@
      ],
      "caption_tiktok": {
       "text": "to: him. from: you. an eco-leather condom case in a Plaire box 🎁 plaire.eu",
-      "promo_suffix": " · €19 for the first 20, no code needed"
+      "promo_suffix": " · €19 for the first 20, no code needed",
+      "cutoff_suffix": " · order by Dec NN for Christmas"
      },
      "shots": "коробка/свёрток в руках, открывается"
     },
@@ -378,6 +403,10 @@
       },
       {
        "text": "Arrives in a Plaire box"
+      },
+      {
+       "text": "Order by Dec NN for Christmas",
+       "tag": "CUTOFF"
       }
      ],
      "cta": [
@@ -386,7 +415,8 @@
       }
      ],
      "caption_tiktok": {
-      "text": "a one-person brand making one thing: a condom case that holds 2. ships free across the EU in a Plaire box 🎄 plaire.eu"
+      "text": "a one-person brand making one thing: a condom case that holds 2. ships free across the EU in a Plaire box 🎄 plaire.eu",
+      "cutoff_suffix": " · order by Dec NN for Christmas"
      },
      "shots": "руки, стол, коробки Plaire, чехлы (что есть в исходниках)"
     },
@@ -433,7 +463,7 @@
      "organic_only": false,
      "promote_ok": true,
      "hook": {
-      "text": "Still no gift / for him?"
+      "text": "Late gift for him? / Still counts."
      },
      "on_screen": [
       {
@@ -441,10 +471,6 @@
       },
       {
        "text": "Looks like a mini wallet"
-      },
-      {
-       "text": "Order by Dec NN for Christmas",
-       "tag": "CUTOFF"
       }
      ],
      "cta": [
@@ -458,8 +484,7 @@
       }
      ],
      "caption_tiktok": {
-      "text": "still no gift for him? an eco-leather condom case that looks like a mini wallet 🎁 plaire.eu",
-      "cutoff_suffix": " · order by Dec NN for Christmas"
+      "text": "late gift for him? still counts. an eco-leather condom case that looks like a mini wallet 🎁 plaire.eu"
      },
      "shots": ""
     },
@@ -511,10 +536,6 @@
       },
       {
        "text": "Condom case, holds 2"
-      },
-      {
-       "text": "Order by Dec NN for Christmas",
-       "tag": "CUTOFF"
       }
      ],
      "cta": [
@@ -580,10 +601,6 @@
       },
       {
        "text": "A condom case"
-      },
-      {
-       "text": "Order by Dec NN for Christmas",
-       "tag": "CUTOFF"
       }
      ],
      "cta": [
@@ -943,5 +960,6 @@
    ]
   }
  ],
- "music": "14.12 владелец: в праздники и версия с музыкой (video_music.mp4, рекомендуемая), и clean"
+ "music": "14.12 владелец: в праздники и версия с музыкой (video_music.mp4, рекомендуемая), и clean",
+ "cutoff": "Отсечка 20.12 (владелец): строка [CUTOFF] в x15a, x16b, x17b, x18b, x19a, x20a; в день отсечки — «Order today for Christmas»; с 21.12 о сроках ничего"
 }

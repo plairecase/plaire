@@ -40,12 +40,15 @@ def test_x15a_texts_verbatim_and_promo_swap():
 
 
 def test_cutoff_lines():
-    on = [b["on_screen"] for b in xmas.scripts_for(D21, calendar=cal("2026-12-22"))[0]["beats"]]
-    assert "Order by Dec 22 for Christmas" in on
-    late = [b["on_screen"] for b in xmas.scripts_for(D23, calendar=cal("2026-12-22"))[0]["beats"]]
-    assert not any("Order by" in t for t in late)
-    none = [b["on_screen"] for b in xmas.scripts_for(D21, calendar=cal())[0]["beats"]]
-    assert not any("Order by" in t for t in none)
+    c = cal("2026-12-20")
+    on = [b["on_screen"] for b in xmas.scripts_for(dt.date(2026, 12, 15), calendar=c)[0]["beats"]]
+    assert on[-3] == "Order by Dec 20 for Christmas" and on[-1] == "plaire.eu"
+    d20 = [b["on_screen"] for b in xmas.scripts_for(dt.date(2026, 12, 20), calendar=c)[0]["beats"]]
+    assert "Order today for Christmas" in d20
+    late = [b["on_screen"] for b in xmas.scripts_for(D21, calendar=c)[0]["beats"]]
+    assert not any(t.startswith("Order ") for t in late)
+    none = [b["on_screen"] for b in xmas.scripts_for(D15, calendar=cal())[0]["beats"]]
+    assert not any(t.startswith("Order ") for t in none)
 
 
 def test_organic_only_not_promote():
@@ -74,3 +77,24 @@ def test_pinned_and_instagram():
     assert a["captions"]["instagram"].splitlines()[-1] == "Free shipping across the EU · plaire.eu"
     late = xmas.scripts_for(D26, calendar=cal())[0]
     assert late["captions"]["pinned_comment"].startswith("Holds 2, eco-leather")
+
+
+def test_expire_marks():
+    import datetime as dt
+    from planner import xmas
+    man = {"items": [
+        {"season": "xmas_2026", "plan_id": "x20a", "cutoff_used": True, "promo": None,
+         "files": {"caption_tiktok": "2026-12-20/1/caption_tiktok.txt"}},
+        {"season": "xmas_2026", "plan_id": "x20b", "cutoff_used": False, "promo": "FIRST20",
+         "files": {"caption_tiktok": "2026-12-20/2/caption_tiktok.txt"}},
+        {"season": "xmas_2026", "plan_id": "x19a", "cutoff_used": True, "promo": None,
+         "files": {"caption_tiktok": "2026-12-20/3/caption_tiktok.txt"}},
+    ]}
+    cut = dt.date(2026, 12, 20)
+    assert xmas.expire_marks(man, set(), dt.date(2026, 12, 20), cut, True) == []      # в день отсечки ещё можно
+    got = xmas.expire_marks(man, {"2026-12-20/3"}, dt.date(2026, 12, 21), cut, True)
+    assert got == ["x20a (2026-12-20/1)"]                                              # опубликованный не трогаем
+    assert man["items"][0]["cutoff_expired"] is True and "cutoff_expired" not in man["items"][2]
+    got = xmas.expire_marks(man, set(), dt.date(2026, 12, 21), cut, False)
+    assert [g.split()[0] for g in got] == ["x20b", "x19a"]                             # промо выключили
+    assert man["items"][1]["promo_expired"] is True
