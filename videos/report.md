@@ -1,6 +1,9 @@
-# Шаг 4. Тестовые ролики (2026-12-09)
+# Шаг 4. Тестовые ролики (_xmas_TEST)
 
-seed: `30434` (повторить тот же монтаж: run с этим seed)
+seed: `71136` (повторить тот же монтаж: run с этим seed)
+
+**Праздники 2026-12-15** — фаза gift, промо FIRST20 вкл, отсечка нет.
+Не вышли: x15b (пропущенный день не переносится).
 
 ## Индекс
 - годных планов: 21
@@ -20,25 +23,25 @@ seed: `30434` (повторить тот же монтаж: run с этим seed
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_script_organic
-- organic, 7.1 с, 4 планов, цвет black, сетка 136 BPM
-- монтаж по сценарию: мир gloves 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
-- планы: a_introducing_open (gloves, black, руки gloves) → a_fact_single (gloves, black, руки gloves) → close_click (gloves, black, руки gloves) → loop (gloves, black, руки gloves)
-- тексты: «Your condoms need a case.» → «Holds 2.» → «Hidden magnetic closure.» → «Your condoms need a case.»
+- organic, 12.5 с, 6 планов, цвет black, сетка 96 BPM
+- монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
+- планы: a_introducing_open (studio_paper, black) → open_inside (studio_paper, black) → a_fact_single (studio_paper, black) → open_inside (studio_paper, black) → cta (studio_paper, black) → cta (studio_paper, black)
+- тексты: «Gift for him / that isn't socks» → «A condom case» → «Looks like a mini wallet» → «Holds 2» → «€19 for the first 20» → «plaire.eu»
 - 3D: переход нет, 3D-планы нет, финал нет, модель black, доля 3D 0 %
-- проверки: первая склейка 1.77 с, склейки на долях ✅, целые такты ✅, самый длинный план 1.76 с, цена на экране: нет
-- сценарий `2026-12-09_gloves_story_black` (premium_product): a_introducing_open → a_fact_single → close_click → loop; раскладка L1, анимация words, звук music
-- исходники: IMG_1293.mov, IMG_1393.mov
-- звук: музыка «ssstik.io_1796312766440», 136 BPM, с 0.0 с; слова (Whisper): «I'm gonna lie if I take over and I stay another day If that's all right, you sou»; -14.0 LUFS, пик -6.2 dBTP; SFX: whoosh «soft whoosh 1.wav» 0.2 с, whoosh «swoosh 1.wav» 1.6 с, hit «end hit.wav» 1.8 с, whoosh «air.wav» 2.4 с, whoosh «swoosh 2.wav» 3.3 с, hit «hit 808.wav» 3.5 с, magnet «gear click.wav» 4.5 с, hit «end hit.wav» 4.5 с
-- HyperFrames: склейки по плану найдены 3/3; надпись 4 «Your condoms need a case.» выходит из безопасной зоны (x 0–1046)
-- попыток: 1 (взята 1-я); луп SSIM: 0.899
+- проверки: первая склейка 2.5 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.5 с, цена на экране: нет
+- сценарий `2026-12-15_x15a_studio_black` (gift_behind): a_introducing_open → open_inside → a_fact_single → open_inside → cta → cta; раскладка L1, анимация reveal, звук sfx_only
+- исходники: IMG_1384.MOV, IMG_1386.MOV
+- звук: ⚠️ без музыки (папка Music пустая); -14.2 LUFS, пик -3.1 dBTP; SFX: whoosh «soft whoosh 2.wav» 0.2 с, whoosh «air.wav» 3.4 с, whoosh «soft whoosh 1.wav» 5.2 с, whoosh «air.wav» 7.1 с, whoosh «soft whoosh 1.wav» 9.0 с, whoosh «soft whoosh 2.wav» 11.4 с
+- HyperFrames: склейки по плану найдены 5/5
+- попыток: 1 (взята 1-я); луп SSIM: 0.792
 - визуально (Claude): —
-- проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
-- обложка: C4-B1-L4-G2-T1-M4, кадр IMG_1293.mov@12.75, ΔE 0.33, попыток 1; лимит бюджета агентов — кадр по сумме баллов, без Claude; визуальная проверка обложки не выполнена (400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.)
+- проверка: ❌ аудио 120 кбит/с < 256; луп разорван (SSIM 0.79 < 0.85); визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
+- обложка: cover: failed — C4-B2-L2-G1-T4-M1 [IMG_1386.MOV@5.58]: pHash близко к обложке 01_script_organic (4 < 12); SSIM с обложкой 01_script_organic 0.76 ≥ 0.75; C3-B3-L3-G1-T3-M3 [IMG_1386.MOV@5.58]: pHash близко к обложке 0
 
 ## Время
 
-- нарезка: 3.6 мин
-- рендер: 1.6 мин
-- обложки: 3.6 мин
-- загрузка на Диск: 3.2 мин
-- всего: 20.0 мин
+- нарезка: 3.2 мин
+- рендер: 2.7 мин
+- обложки: 5.6 мин
+- загрузка на Диск: 3.0 мин
+- всего: 24.0 мин
