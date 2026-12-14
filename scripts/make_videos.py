@@ -776,12 +776,18 @@ def main(argv=None) -> int:
         print(f"  рендер {name}…", flush=True)
         silent = render(p.props, COMP_ID[p.template], d / "_silent.mp4", cfg)
         timing["рендер"] = timing.get("рендер", 0) + time.time() - t1
-        if getattr(p, "script", None) and p.audio_mode == "sfx_only" and p.script.get("clean_source_audio"):
-            # праздники (docs/xmas-2026.md): только clean — SFX + живой звук исходника под каждым планом
+        clean_ = None
+        if getattr(p, "script", None) and p.script.get("clean_source_audio"):
+            # праздники (docs/xmas-2026.md): clean — SFX + живой звук исходника под каждым планом;
+            # владелец 14.12 «добавь музыку» — рядом и версия с музыкой (она рекомендуемая)
             fps_ = p.props.get("fps", 30)
             src_ = [{"path": get_src(sg.name), "start": sg.src_start, "dur": sg.src_dur, "at": c_["from"] / fps_}
                     for sg, c_ in zip(p.segments, p.props["clips"]) if not sg.reverse]
-            audio = mix.render_clean(p.sfx, sfx_dir, p.duration_s, d / "_audio.wav", src_)
+            clean_ = mix.render_clean(p.sfx, sfx_dir, p.duration_s, d / "_audio_clean.wav", src_)
+            mix.mux(silent, d / "_audio_clean.wav", d / "video_clean.mp4")
+        if getattr(p, "script", None) and p.audio_mode == "sfx_only" and clean_ is not None:
+            shutil.copy2(d / "_audio_clean.wav", d / "_audio.wav")
+            audio = clean_
         elif getattr(p, "script", None) and p.audio_mode == "sfx_only":
             audio = mix.render(p.sfx, sfx_dir, p.duration_s, d / "_audio.wav")      # без музыки — только SFX
         else:
@@ -1126,12 +1132,13 @@ def main(argv=None) -> int:
             "purpose": p.purpose, "hook_id": p.hook_id, "duration_s": p.duration_s, "color": p.color,
             "world": getattr(p, "world", None), "beat_grid_bpm": p.bpm, "missing": getattr(p, "missing", []),
             "3d": {k: v for k, v in (getattr(p, "three", None) or {}).items() if k in ("transition", "segment", "model", "endcard")},
-            "files": {**({"clean": f"{remote}/video_clean.mp4"} if is_clean(r) else {"music": f"{remote}/video_music.mp4"}),
+            "files": {**({} if is_clean(r) and p.audio_mode == "sfx_only" else {"music": f"{remote}/video_music.mp4"}),
+                      **({"clean": f"{remote}/video_clean.mp4"} if is_clean(r) else {}),
                       "caption_tiktok": f"{remote}/caption_tiktok.txt", "caption_instagram": f"{remote}/caption_instagram.txt",
                       **({"cover": f"{remote}/cover.jpg", "cover_grid": f"{remote}/cover_grid.jpg"}
                          if (r.get("cover") or {}).get("status") == "ok" else {})},
             "cover": covers_run.manifest_block(r.get("cover")),
-            "recommended_version": "clean" if is_clean(r) else "music",
+            "recommended_version": "clean" if (is_clean(r) and p.audio_mode == "sfx_only") else "music",
             "music": {"title": mu["title"], "bpm": mu["bpm"], "start_s": mu["start_s"]} if mu else None,
             "captions": {k: v for k, v in (r.get("captions") or {}).items() if k in ("tiktok", "instagram")},
             "platforms": ["tiktok", "instagram"], "status": "ready",
@@ -1248,6 +1255,11 @@ def main(argv=None) -> int:
                 # пресеты текста — иначе, чем у роликов, уже собранных в этом запуске (Apple motion §3.1: ≥ 3 разных)
                 ctx.avoid_motion = set().union(*[set(getattr(x_["plan"], "text_motion", None) or [])
                                                  for x_ in results if x_.get("plan") is not None])
+                if sc_.get("_xmas") and track is not None:   # праздники: доли битов — под сетку этого трека
+                    from planner import xmas as xm_
+                    vp_ = sc_.get("visual_pack") or {}
+                    sc_ = xm_.relayout(sc_, script_video.grid_unit(track.beats, vp_.get("pace") or "medium")[0],
+                                       shots)
                 built = script_video.build(ctx, sc_, track, motion_on=motion_on)
             except script_video.ScriptError as e:
                 # сетка зависит от темпа трека: текст не успевают прочитать / длина вне рамок → другой трек
@@ -1406,7 +1418,12 @@ def main(argv=None) -> int:
             up = out_root / "_upload" / remote
             shutil.rmtree(up, ignore_errors=True)
             up.mkdir(parents=True)
-            shutil.copy2(src_dir / "video.mp4", up / ("video_clean.mp4" if is_clean(r) else "video_music.mp4"))
+            if is_clean(r) and r["plan"].audio_mode == "sfx_only":
+                shutil.copy2(src_dir / "video.mp4", up / "video_clean.mp4")
+            else:
+                shutil.copy2(src_dir / "video.mp4", up / "video_music.mp4")
+                if is_clean(r) and (src_dir / "video_clean.mp4").exists():
+                    shutil.copy2(src_dir / "video_clean.mp4", up / "video_clean.mp4")
             for f_ in ("cover.jpg", "cover_grid.jpg"):    # обложки v3 (только если прошли проверку)
                 if (r.get("cover") or {}).get("status") == "ok" and (src_dir / f_).exists():
                     shutil.copy2(src_dir / f_, up / f_)

@@ -649,6 +649,9 @@
        "text": "A one-person brand"
       },
       {
+       "text": "Condom case, holds 2"
+      },
+      {
        "text": "Thanks for being here this year"
       }
      ],
@@ -658,9 +661,10 @@
       }
      ],
      "caption_tiktok": {
-      "text": "merry christmas from a one-person brand 🎄 thanks for watching this year. plaire.eu"
+      "text": "merry christmas from a one-person brand 🎄 condom case, holds 2. thanks for watching this year. plaire.eu"
      },
-     "shots": "спокойные кадры чехла, коробки, рук; темп slow"
+     "shots": "спокойные кадры чехла, коробки, рук; темп slow",
+     "owner_edit": "14.12: «condom case» на экране и в подписи (одобрено владельцем)"
     },
     {
      "slot": "19:00",
@@ -915,7 +919,7 @@
      "organic_only": false,
      "promote_ok": true,
      "hook": {
-      "text": "Start 2027 / without a crushed wrapper"
+      "text": "Start 2027 / no crushed wrapper"
      },
      "on_screen": [
       {
@@ -933,9 +937,11 @@
      "caption_tiktok": {
       "text": "start 2027 without a crushed wrapper in your wallet. condom case, holds 2, free EU shipping. link in bio"
      },
-     "shots": ""
+     "shots": "",
+     "owner_edit": "14.12: хук короче — прежний не помещался в 2 строки (одобрено владельцем)"
     }
    ]
   }
- ]
+ ],
+ "music": "14.12 владелец: в праздники и версия с музыкой (video_music.mp4, рекомендуемая), и clean"
 }

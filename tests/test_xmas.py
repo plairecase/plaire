@@ -32,10 +32,11 @@ def test_x15a_texts_verbatim_and_promo_swap():
     assert [b["on_screen"] for b in a["beats"]] == ["Gift for him / that isn't socks", "A condom case",
                                                     "Looks like a mini wallet", "Holds 2", "€19 for the first 20",
                                                     "plaire.eu"]
-    assert a["promo"] == "FIRST20" and a["audio"]["mode"] == "sfx_only" and a["clean_source_audio"]
+    assert a["promo"] == "FIRST20" and a["audio"]["mode"] == "music" and a["clean_source_audio"]
     off = xmas.scripts_for(D15, calendar=cal(promo=False))[0]
     assert "€29 · Free EU shipping" in [b["on_screen"] for b in off["beats"]]
-    assert "€19" not in json.dumps(off, ensure_ascii=False)
+    shown = {k: v for k, v in off.items() if k not in ("_xmas", "fallback")}
+    assert "€19" not in json.dumps(shown, ensure_ascii=False)
 
 
 def test_cutoff_lines():

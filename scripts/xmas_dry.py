@@ -35,7 +35,7 @@ def run(name: str, cal_for, shots=None) -> tuple[list[dict], list[str]]:
             ids.append(sc["plan_id"])
             unit = 60.0 / PACES[sc["visual_pack"]["pace"]]
             e = script_video.validate(sc, unit) + xmas.check_script(sc, d, cal)
-            if not sc.get("clean_source_audio") or sc["audio"]["mode"] != "sfx_only":
+            if not sc.get("clean_source_audio") or sc["audio"]["mode"] != "music":
                 e.append("не clean")
             texts = [b["on_screen"] for b in sc["beats"]]
             allt = " ".join(texts + [sc["captions"]["tiktok"], sc["captions"]["instagram"],

@@ -306,11 +306,11 @@ def _relax(beats: list[dict], shots, colour: str, world: str, unit: float) -> No
 
 
 def build_script(day: dt.date, video: dict, phase: str, colour: str, world: str, pack: dict, shots,
-                 promo: bool, cutoff: dt.date | None, tags: str, seed: int, k: int) -> dict:
+                 promo: bool, cutoff: dt.date | None, tags: str, seed: int, k: int, unit: float | None = None) -> dict:
     from agents.beats import PACES
     txt = resolve(video, day, promo, cutoff)
     pace = "slow" if "slow" in (video.get("shots") or "") else pack["pace"]
-    unit = 60.0 / PACES[pace]
+    unit = unit or 60.0 / PACES[pace]
     items = [("hook", txt["hook"])] + [("screen", s) for s in txt["screens"]] + [("cta", c) for c in txt["cta"]]
     cap_s = 4.0
     if shots is not None:                                     # самый длинный годный план этого цвета и мира
@@ -357,9 +357,13 @@ def build_script(day: dt.date, video: dict, phase: str, colour: str, world: str,
         "angle": f"Праздничный план {video['id']} ({phase}), текст согласован владельцем — не менять.",
         "hook": {"text": hook_lines, "mechanic": "question" if txt["hook"].endswith("?") else "bold_claim"},
         "beats": beats,
-        "audio": {"mode": "sfx_only"}, "clean_source_audio": True,
+        # владелец 14.12: «добавь музыку» — версия с музыкой (рекомендуемая) + clean (SFX и живой звук исходника)
+        "audio": {"mode": "music"}, "clean_source_audio": True,
+        "_xmas": {"day": day.isoformat(), "video": video, "phase": phase, "colour": colour, "world": world,
+                  "pack": pack, "promo": promo, "cutoff": cutoff.isoformat() if cutoff else None, "tags": tags,
+                  "seed": seed, "k": k},
         "visual_pack": {"layout": pack["layout"], "text_anim": pack["text_anim"], "pace": pace,
-                        "cut_style": pack["cut_style"], "transition_3d": None, "audio_mode": "sfx_only",
+                        "cut_style": pack["cut_style"], "transition_3d": None, "audio_mode": "music",
                         "motion_style": "apple"},
         "facts_used": [],
         "captions": {"structure": "locked", "tiktok": tt, "instagram": instagram(txt["tiktok"], tags, seed),
@@ -432,6 +436,20 @@ def check_script(sc: dict, day: dt.date, calendar: dict | None = None) -> list[s
         errs.append("«condom case» нет ни на экране, ни в подписи TikTok")
     if v["organic_only"] and sc["promote_ok"]:
         errs.append("organic_only с promote_ok")
-    if sc["audio"]["mode"] != "sfx_only":
-        errs.append("музыка в праздничном ролике")
+    if not sc.get("clean_source_audio"):
+        errs.append("нет clean-версии")
     return errs
+
+
+def relayout(sc: dict, unit: float, shots) -> dict:
+    """Сетка трека известна только при монтаже: доли битов пересчитываются под длину доли трека (тексты те же)."""
+    a = sc.get("_xmas")
+    if not a:
+        return sc
+    cut = dt.date.fromisoformat(a["cutoff"]) if a["cutoff"] else None
+    new = build_script(dt.date.fromisoformat(a["day"]), a["video"], a["phase"], a["colour"], a["world"], a["pack"],
+                       shots, a["promo"], cut, a["tags"], a["seed"], a["k"], unit=unit)
+    for key in ("id", "fallback"):
+        if key in sc:
+            new[key] = sc[key]
+    return new
