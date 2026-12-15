@@ -150,6 +150,7 @@ jobs:
         run: python -m scripts.quality_calibrate --limit 40
 
       - name: Собрать ролики
+        if: ${{ !inputs.calibrate }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           IN_ONLY: ${{ inputs.only || 'all' }}
