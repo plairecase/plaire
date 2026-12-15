@@ -1,9 +1,9 @@
-# Шаг 4. Тестовые ролики (_xmas_TEST)
+# Шаг 4. Тестовые ролики (2026-12-15)
 
-seed: `94893` (повторить тот же монтаж: run с этим seed)
+seed: `43555` (повторить тот же монтаж: run с этим seed)
 
-**Праздники 2026-12-24** — фаза christmas, промо FIRST20 вкл, отсечка 2026-12-20.
-Не вышли: x24b (пропущенный день не переносится).
+**Праздники 2026-12-15** — фаза gift, промо FIRST20 вкл, отсечка 2026-12-20.
+Не вышли: x15b (пропущенный день не переносится).
 
 ## Индекс
 - годных планов: 21
@@ -23,25 +23,25 @@ seed: `94893` (повторить тот же монтаж: run с этим seed
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_script_organic
-- organic, 12.5 с, 5 планов, цвет cognac, сетка 96 BPM
+- organic, 12.5 с, 7 планов, цвет black, сетка 96 BPM
 - монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
-- планы: a_introducing_open (studio_paper, cognac) → a_fact_single (studio_paper, cognac) → open_inside (studio_paper, cognac) → a_fact_single (studio_paper, cognac) → cta (studio_paper, cognac)
-- тексты: «Merry Christmas / from Plaire» → «A one-person brand» → «Condom case, holds 2» → «Thanks for being here this year» → «plaire.eu»
-- 3D: переход нет, 3D-планы нет, финал нет, модель cognac, доля 3D 0 %
-- проверки: первая склейка 2.5 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.51 с, цена на экране: нет
-- сценарий `2026-12-24_x24a_studio_cognac_spare` (gift_behind): a_introducing_open → a_fact_single → open_inside → a_fact_single → cta; раскладка L1, анимация words, звук music
-- исходники: IMG_1438.MOV, IMG_1440.MOV, IMG_1444.MOV
-- звук: музыка «ssstik.io_1795714360011.audio», 96 BPM, с 0.0 с; слов нет (Whisper); -14.0 LUFS, пик -2.7 dBTP; SFX: whoosh «soft whoosh 2.wav» 0.2 с, whoosh «swoosh 1.wav» 2.3 с, hit «hit 808.wav» 2.5 с, tick «phone tap 1.wav» 3.1 с, whoosh «swhoosh.wav» 4.8 с, hit «hit 808.wav» 5.0 с, whoosh «soft whoosh 1.wav» 6.5 с, whoosh «swoosh 1.wav» 7.3 с, hit «hit 808.wav» 7.5 с, tick «click.wav» 8.2 с, tick «phone tap 1.wav» 9.4 с, whoosh «sweep.wav» 9.8 с, hit «end hit.wav» 10.0 с, whoosh «soft whoosh 2.wav» 10.9 с
-- HyperFrames: склейки по плану найдены 4/4
+- планы: a_introducing_open (studio_paper, black) → open_inside (studio_paper, black) → a_fact_single (studio_paper, black) → open_inside (studio_paper, black) → a_fact_single (studio_paper, black) → cta (studio_paper, black) → cta (studio_paper, black)
+- тексты: «Gift for him / that isn't socks» → «A condom case» → «Looks like a mini wallet» → «Holds 2» → «Order by Dec 20 for Christmas» → «€19 for the first 20» → «plaire.eu»
+- 3D: переход нет, 3D-планы нет, финал нет, модель black, доля 3D 0 %
+- проверки: первая склейка 1.87 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.51 с, цена на экране: нет
+- сценарий `2026-12-15_x15a_studio_black` (gift_behind): a_introducing_open → open_inside → a_fact_single → open_inside → a_fact_single → cta → cta; раскладка L1, анимация reveal, звук music
+- исходники: IMG_1384.MOV, IMG_1386.MOV
+- звук: музыка «ssstik.io_1796313147311», 96 BPM, с 5.0 с; слов нет (Whisper); -14.0 LUFS, пик -1.7 dBTP; SFX: whoosh «air.wav» 0.2 с, whoosh «swoosh 1.wav» 1.7 с, hit «hit 808.wav» 1.9 с, pop «pop.wav» 2.5 с, whoosh «swhoosh.wav» 2.9 с, hit «hit 808.wav» 3.1 с, whoosh «soft whoosh 2.wav» 3.9 с, whoosh «swoosh 1.wav» 4.8 с, hit «hit 808.wav» 5.0 с, pop «pop.wav» 5.6 с, whoosh «swhoosh.wav» 6.1 с, hit «hit 808.wav» 6.3 с, whoosh «air.wav» 7.2 с, whoosh «swoosh 1.wav» 8.6 с, hit «hit 808.wav» 8.8 с, whoosh «soft whoosh 1.wav» 9.7 с, whoosh «swhoosh.wav» 10.5 с, hit «end hit.wav» 10.7 с, pop «pop.wav» 11.2 с, whoosh «air.wav» 11.6 с
+- HyperFrames: склейки по плану найдены 6/6
 - попыток: 1 (взята 1-я); луп SSIM: —
 - визуально (Claude): —
-- проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами; подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8)
-- обложка: cover: failed — C4-B2-L2-G1-T4-M1 [IMG_1444.MOV@2.40]: pHash близко к обложке 01_script_organic (2 < 12); SSIM с обложкой 01_script_organic 0.81 ≥ 0.75; C3-B3-L1-G1-T3-M3 [IMG_1438.MOV@1.52]: pHash близко к обложке 0
+- проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами; подпись tiktok похожа на один из последних 10 роликов (0.89 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись tiktok похожа на один из последних 10 роликов (0.89 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8)
+- обложка: cover: failed — C4-B2-L2-G1-T4-M1 [IMG_1386.MOV@4.37]: pHash близко к обложке 01_script_organic (6 < 12); SSIM с обложкой 01_script_organic 0.76 ≥ 0.75; C3-B3-L3-G1-T3-M3 [IMG_1386.MOV@4.37]: pHash близко к обложке 0
 
 ## Время
 
-- нарезка: 3.9 мин
-- рендер: 3.0 мин
-- обложки: 7.6 мин
-- загрузка на Диск: 1.2 мин
-- всего: 28.0 мин
+- нарезка: 1.2 мин
+- рендер: 1.1 мин
+- обложки: 2.2 мин
+- загрузка на Диск: 0.5 мин
+- всего: 12.1 мин

@@ -8,101 +8,137 @@
    {
     "src": "clips/c0.mp4",
     "from": 0,
-    "durationInFrames": 75,
+    "durationInFrames": 56,
     "pushIn": [
-     1.0,
-     1.07
+     1.176,
+     1.258
     ],
     "role": "a_introducing_open",
+    "offsetY": 150,
+    "roomFor": "text",
     "transitionOut": {
-     "type": "zoom_spin",
+     "type": "zoom_blur",
      "frames": 5
     },
     "camera": {}
    },
    {
     "src": "clips/c1.mp4",
-    "from": 75,
-    "durationInFrames": 75,
+    "from": 56,
+    "durationInFrames": 38,
     "pushIn": [
-     1.0,
-     1.046
-    ],
-    "role": "a_fact_single",
-    "transitionIn": {
-     "type": "zoom_spin",
-     "frames": 7
-    },
-    "offsetY": 326,
-    "roomFor": "text",
-    "fill": true,
-    "transitionOut": {
-     "type": "zoom_spin",
-     "frames": 5
-    },
-    "camera": {},
-    "fillColor": "#eae0d8",
-    "fillGradient": "linear-gradient(to right, #e8dfd6 5.6%, #ebe2d9 16.7%, #ece3da 27.8%, #ece3da 38.9%, #ebe1d8 50.0%, #e9dfd6 61.1%, #e8dbd5 72.2%, #e5dbd2 83.3%, #e1d7ce 94.4%)"
-   },
-   {
-    "src": "clips/c2.mp4",
-    "from": 150,
-    "durationInFrames": 76,
-    "pushIn": [
-     1.0,
-     1.05
+     1.208,
+     1.27
     ],
     "role": "open_inside",
     "transitionIn": {
-     "type": "zoom_spin",
+     "type": "zoom_blur",
      "frames": 7
     },
-    "offsetY": 190,
+    "offsetY": 180,
     "roomFor": "text",
-    "fill": true,
     "transitionOut": {
-     "type": "zoom_spin",
+     "type": "zoom_blur",
      "frames": 5
     },
-    "camera": {},
-    "fillColor": "#e6ddd3",
-    "fillGradient": "linear-gradient(to right, #e6dcd4 5.6%, #e6ddd4 16.7%, #e6ddd2 27.8%, #e6ddd3 38.9%, #e7ddd4 50.0%, #e7ddd2 61.1%, #e5dad1 72.2%, #e1d6ce 83.3%, #ded4cb 94.4%)"
+    "camera": {}
    },
    {
-    "src": "clips/c3.mp4",
-    "from": 226,
-    "durationInFrames": 75,
+    "src": "clips/c2.mp4",
+    "from": 94,
+    "durationInFrames": 56,
     "pushIn": [
-     1.0,
-     1.06
+     1.176,
+     1.226
     ],
     "role": "a_fact_single",
     "transitionIn": {
-     "type": "zoom_spin",
+     "type": "zoom_blur",
      "frames": 7
     },
-    "offsetY": 326,
+    "offsetY": 150,
     "roomFor": "text",
-    "fill": true,
     "transitionOut": {
-     "type": "zoom_spin",
+     "type": "zoom_blur",
      "frames": 5
     },
-    "camera": {},
-    "fillColor": "#e9ded6",
-    "fillGradient": "linear-gradient(to right, #e7ded5 5.6%, #e8dfd6 16.7%, #e9dfd6 27.8%, #e9dfd6 38.9%, #ebdfd6 50.0%, #ebded6 61.1%, #eaddd5 72.2%, #e6d9cf 83.3%, #dfd4cb 94.4%)"
+    "camera": {}
+   },
+   {
+    "src": "clips/c3.mp4",
+    "from": 150,
+    "durationInFrames": 38,
+    "pushIn": [
+     1.0,
+     1.047
+    ],
+    "role": "open_inside",
+    "transitionIn": {
+     "type": "zoom_blur",
+     "frames": 7
+    },
+    "transitionOut": {
+     "type": "zoom_blur",
+     "frames": 5
+    },
+    "camera": {}
    },
    {
     "src": "clips/c4.mp4",
-    "from": 301,
+    "from": 188,
     "durationInFrames": 75,
+    "pushIn": [
+     1.176,
+     1.244
+    ],
+    "role": "a_fact_single",
+    "transitionIn": {
+     "type": "zoom_blur",
+     "frames": 7
+    },
+    "offsetY": 150,
+    "roomFor": "text",
+    "transitionOut": {
+     "type": "zoom_blur",
+     "frames": 5
+    },
+    "camera": {}
+   },
+   {
+    "src": "clips/c5.mp4",
+    "from": 263,
+    "durationInFrames": 57,
+    "pushIn": [
+     1.0,
+     1.041
+    ],
+    "role": "cta",
+    "transitionIn": {
+     "type": "zoom_blur",
+     "frames": 7
+    },
+    "offsetY": 171,
+    "roomFor": "text",
+    "fill": true,
+    "transitionOut": {
+     "type": "zoom_blur",
+     "frames": 5
+    },
+    "camera": {},
+    "fillColor": "#d4c6bb",
+    "fillGradient": "linear-gradient(to right, #cfc4ba 5.6%, #d3c6bb 16.7%, #d4c7bb 27.8%, #d5c8bc 38.9%, #d5c8bc 50.0%, #d5c6bb 61.1%, #d3c5bb 72.2%, #d0c2b8 83.3%, #ccbfb5 94.4%)"
+   },
+   {
+    "src": "clips/c6.mp4",
+    "from": 320,
+    "durationInFrames": 56,
     "pushIn": [
      1.0,
      1.056
     ],
     "role": "cta",
     "transitionIn": {
-     "type": "zoom_spin",
+     "type": "zoom_blur",
      "frames": 7
     },
     "camera": {}
@@ -111,12 +147,12 @@
   "screens": [
    {
     "from": 0,
-    "durationInFrames": 75,
-    "text": "Merry Christmas / from Plaire",
+    "durationInFrames": 56,
+    "text": "Gift for him / that isn't socks",
     "eyebrow": null,
     "animateIn": false,
     "role": "a_introducing_open",
-    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
     "layout": "L1",
     "anim": "none",
     "beatFrames": 19,
@@ -133,9 +169,193 @@
      },
      "accent": {
       "preset": "highlight_box",
-      "word": 1,
+      "word": 5,
       "start": 6,
       "land": 20
+     },
+     "exit": {
+      "preset": "split_reveal",
+      "start": 42,
+      "end": 56
+     },
+     "drift": {
+      "dir": -1,
+      "pct_per_s": 0.58
+     },
+     "stagger": 2.31,
+     "pulse": {
+      "beat": 18.81,
+      "start": 20,
+      "end": 42,
+      "amp": 0.025
+     }
+    },
+    "scrim": false,
+    "measured": {
+     "lum": 0.84,
+     "detail": 5.2
+    }
+   },
+   {
+    "from": 56,
+    "durationInFrames": 38,
+    "text": "A condom case",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "open_inside",
+    "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
+    "layout": "L1",
+    "anim": "reveal",
+    "beatFrames": 19,
+    "top": 300,
+    "color": "ink",
+    "plate": false,
+    "motion": {
+     "style": "apple",
+     "enter": {
+      "preset": "pop_in",
+      "start": 7,
+      "land": 19,
+      "frames": 12
+     },
+     "accent": null,
+     "exit": {
+      "preset": "blur_out_up",
+      "start": 29,
+      "end": 38
+     },
+     "drift": {
+      "dir": 1,
+      "pct_per_s": 0.6
+     },
+     "stagger": 2.02,
+     "pulse": null
+    },
+    "scrim": false,
+    "measured": {
+     "lum": 0.82,
+     "detail": 1.4
+    }
+   },
+   {
+    "from": 94,
+    "durationInFrames": 56,
+    "text": "Looks like a mini wallet",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "a_fact_single",
+    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+    "layout": "L1",
+    "anim": "reveal",
+    "beatFrames": 19,
+    "top": 300,
+    "color": "ink",
+    "plate": false,
+    "motion": {
+     "style": "apple",
+     "enter": {
+      "preset": "word_cascade",
+      "start": 4,
+      "land": 19,
+      "frames": 15
+     },
+     "accent": {
+      "preset": "underline_draw",
+      "word": 4,
+      "start": 24,
+      "land": 36
+     },
+     "exit": {
+      "preset": "blur_out_up",
+      "start": 47,
+      "end": 56
+     },
+     "drift": {
+      "dir": -1,
+      "pct_per_s": 0.36
+     },
+     "stagger": 2.65,
+     "pulse": {
+      "beat": 18.81,
+      "start": 19,
+      "end": 47,
+      "amp": 0.025
+     }
+    },
+    "scrim": false,
+    "measured": {
+     "lum": 0.87,
+     "detail": 2.8
+    }
+   },
+   {
+    "from": 150,
+    "durationInFrames": 38,
+    "text": "Holds 2",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "open_inside",
+    "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#3.10-6.19",
+    "layout": "L1",
+    "anim": "reveal",
+    "beatFrames": 19,
+    "top": 300,
+    "color": "ink",
+    "plate": false,
+    "motion": {
+     "style": "apple",
+     "enter": {
+      "preset": "pop_in",
+      "start": 7,
+      "land": 19,
+      "frames": 12
+     },
+     "accent": null,
+     "exit": {
+      "preset": "blur_out_up",
+      "start": 29,
+      "end": 38
+     },
+     "drift": {
+      "dir": 1,
+      "pct_per_s": 0.4
+     },
+     "stagger": 1.88,
+     "pulse": null
+    },
+    "scrim": false,
+    "measured": {
+     "lum": 0.82,
+     "detail": 3.4
+    }
+   },
+   {
+    "from": 188,
+    "durationInFrames": 75,
+    "text": "Order by Dec 20 for Christmas",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "a_fact_single",
+    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
+    "layout": "L1",
+    "anim": "reveal",
+    "beatFrames": 19,
+    "top": 300,
+    "color": "ink",
+    "plate": false,
+    "motion": {
+     "style": "apple",
+     "enter": {
+      "preset": "blur_rise",
+      "start": 1,
+      "land": 19,
+      "frames": 18
+     },
+     "accent": {
+      "preset": "color_sweep",
+      "word": 5,
+      "start": 28,
+      "land": 43
      },
      "exit": {
       "preset": "blur_out_up",
@@ -144,185 +364,32 @@
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.31
+      "pct_per_s": 0.49
      },
-     "stagger": 2.47,
+     "stagger": 1.99,
      "pulse": {
       "beat": 18.81,
-      "start": 20,
+      "start": 19,
       "end": 66,
       "amp": 0.025
      }
     },
     "scrim": false,
     "measured": {
-     "lum": 0.9,
-     "detail": 3.1
+     "lum": 0.84,
+     "detail": 5.0
     }
    },
    {
-    "from": 75,
-    "durationInFrames": 75,
-    "text": "A one-person brand",
-    "eyebrow": null,
-    "animateIn": true,
-    "role": "a_fact_single",
-    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
-    "layout": "L1",
-    "anim": "words",
-    "beatFrames": 19,
-    "top": 300,
-    "color": "ink",
-    "plate": false,
-    "motion": {
-     "style": "apple",
-     "enter": {
-      "preset": "mask_up",
-      "start": 3,
-      "land": 19,
-      "frames": 16
-     },
-     "accent": {
-      "preset": "weight_pulse",
-      "word": 1,
-      "start": 26,
-      "land": 50
-     },
-     "exit": {
-      "preset": "split_reveal",
-      "start": 61,
-      "end": 75
-     },
-     "drift": {
-      "dir": 1,
-      "pct_per_s": 0.48
-     },
-     "stagger": 2.59,
-     "pulse": {
-      "beat": 18.81,
-      "start": 19,
-      "end": 61,
-      "amp": 0.025
-     }
-    },
-    "scrim": false,
-    "measured": {
-     "lum": 0.89,
-     "detail": 3.0
-    }
-   },
-   {
-    "from": 150,
-    "durationInFrames": 76,
-    "text": "Condom case, holds 2",
-    "eyebrow": null,
-    "animateIn": true,
-    "role": "open_inside",
-    "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
-    "layout": "L1",
-    "anim": "words",
-    "beatFrames": 19,
-    "top": 300,
-    "color": "ink",
-    "plate": false,
-    "motion": {
-     "style": "apple",
-     "enter": {
-      "preset": "tracking_settle",
-      "start": 17,
-      "land": 38,
-      "frames": 21
-     },
-     "accent": {
-      "preset": "color_sweep",
-      "word": 0,
-      "start": 44,
-      "land": 59
-     },
-     "exit": {
-      "preset": "blur_out_up",
-      "start": 67,
-      "end": 76
-     },
-     "drift": {
-      "dir": -1,
-      "pct_per_s": 0.53
-     },
-     "stagger": 2.28,
-     "pulse": {
-      "beat": 18.81,
-      "start": 38,
-      "end": 67,
-      "amp": 0.025
-     }
-    },
-    "scrim": false,
-    "measured": {
-     "lum": 0.89,
-     "detail": 3.0
-    }
-   },
-   {
-    "from": 226,
-    "durationInFrames": 75,
-    "text": "Thanks for being here this year",
-    "eyebrow": null,
-    "animateIn": true,
-    "role": "a_fact_single",
-    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
-    "layout": "L1",
-    "anim": "words",
-    "beatFrames": 19,
-    "top": 300,
-    "color": "ink",
-    "plate": false,
-    "motion": {
-     "style": "apple",
-     "enter": {
-      "preset": "line_wipe",
-      "start": 4,
-      "land": 19,
-      "frames": 15
-     },
-     "accent": {
-      "preset": "scale_punch",
-      "word": 0,
-      "start": 41,
-      "land": 56
-     },
-     "exit": {
-      "preset": "split_reveal",
-      "start": 61,
-      "end": 75
-     },
-     "drift": {
-      "dir": 1,
-      "pct_per_s": 0.46
-     },
-     "stagger": 1.88,
-     "pulse": {
-      "beat": 18.81,
-      "start": 19,
-      "end": 61,
-      "amp": 0.025
-     }
-    },
-    "scrim": false,
-    "measured": {
-     "lum": 0.89,
-     "detail": 3.3
-    }
-   },
-   {
-    "from": 301,
-    "durationInFrames": 75,
-    "text": "plaire.eu",
+    "from": 263,
+    "durationInFrames": 57,
+    "text": "€19 for the first 20",
     "eyebrow": null,
     "animateIn": true,
     "role": "cta",
-    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+    "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
     "layout": "L1",
-    "anim": "words",
+    "anim": "reveal",
     "beatFrames": 19,
     "top": 300,
     "color": "ink",
@@ -336,6 +403,57 @@
       "frames": 18
      },
      "accent": {
+      "preset": "highlight_box",
+      "word": 3,
+      "start": 27,
+      "land": 41
+     },
+     "exit": {
+      "preset": "blur_out_up",
+      "start": 48,
+      "end": 57
+     },
+     "drift": {
+      "dir": 1,
+      "pct_per_s": 0.55
+     },
+     "stagger": 2.55,
+     "pulse": {
+      "beat": 18.81,
+      "start": 19,
+      "end": 48,
+      "amp": 0.025
+     }
+    },
+    "scrim": false,
+    "measured": {
+     "lum": 0.81,
+     "detail": 2.1
+    }
+   },
+   {
+    "from": 320,
+    "durationInFrames": 56,
+    "text": "plaire.eu",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "cta",
+    "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+    "layout": "L1",
+    "anim": "reveal",
+    "beatFrames": 19,
+    "top": 300,
+    "color": "ink",
+    "plate": false,
+    "motion": {
+     "style": "apple",
+     "enter": {
+      "preset": "pop_in",
+      "start": 7,
+      "land": 19,
+      "frames": 12
+     },
+     "accent": {
       "preset": "underline_draw",
       "word": 0,
       "start": 27,
@@ -344,20 +462,20 @@
      "exit": null,
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.44
+      "pct_per_s": 0.59
      },
-     "stagger": 2.7,
+     "stagger": 2.04,
      "pulse": {
       "beat": 18.81,
       "start": 19,
-      "end": 75,
+      "end": 56,
       "amp": 0.025
      }
     },
     "scrim": false,
     "measured": {
      "lum": 0.87,
-     "detail": 6.7
+     "detail": 4.0
     }
    }
   ],
@@ -369,63 +487,87 @@
  },
  "shots": [
   {
-   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
-   "file": "IMG_1438.MOV",
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
+   "file": "IMG_1384.MOV",
    "role": "a_introducing_open",
    "world": "studio_paper",
    "hands": "none",
-   "color": "cognac",
+   "color": "black",
    "inside": false,
    "both": false,
-   "dur": 2.508,
+   "dur": 1.881,
    "three": null
   },
   {
-   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
-   "file": "IMG_1444.MOV",
-   "role": "a_fact_single",
-   "world": "studio_paper",
-   "hands": "none",
-   "color": "cognac",
-   "inside": false,
-   "both": false,
-   "dur": 2.508,
-   "three": null
-  },
-  {
-   "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
-   "file": "IMG_1440.MOV",
+   "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
+   "file": "IMG_1386.MOV",
    "role": "open_inside",
    "world": "studio_paper",
    "hands": "none",
-   "color": "cognac",
+   "color": "black",
    "inside": true,
    "both": false,
-   "dur": 2.508,
+   "dur": 1.254,
    "three": null
   },
   {
-   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
-   "file": "IMG_1444.MOV",
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+   "file": "IMG_1384.MOV",
    "role": "a_fact_single",
    "world": "studio_paper",
    "hands": "none",
-   "color": "cognac",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 1.881,
+   "three": null
+  },
+  {
+   "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#3.10-6.19",
+   "file": "IMG_1386.MOV",
+   "role": "open_inside",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "black",
+   "inside": true,
+   "both": false,
+   "dur": 1.254,
+   "three": null
+  },
+  {
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
+   "file": "IMG_1384.MOV",
+   "role": "a_fact_single",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "black",
    "inside": false,
    "both": false,
    "dur": 2.508,
    "three": null
   },
   {
-   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
-   "file": "IMG_1438.MOV",
+   "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
+   "file": "IMG_1386.MOV",
    "role": "cta",
    "world": "studio_paper",
    "hands": "none",
-   "color": "cognac",
+   "color": "black",
+   "inside": true,
+   "both": false,
+   "dur": 1.881,
+   "three": null
+  },
+  {
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+   "file": "IMG_1384.MOV",
+   "role": "cta",
+   "world": "studio_paper",
+   "hands": "none",
+   "color": "black",
    "inside": false,
    "both": false,
-   "dur": 2.508,
+   "dur": 1.881,
    "three": null
   }
  ],
@@ -438,7 +580,7 @@
   "reading_time_ok": true,
   "cuts_on_beats": true,
   "whole_bars": true,
-  "first_cut_s": 2.5,
+  "first_cut_s": 1.87,
   "max_shot_s": 2.51,
   "price_on_screen": false,
   "3d_share": 0.0,
@@ -446,31 +588,31 @@
  },
  "visual": null,
  "script": {
-  "id": "2026-12-24_x24a_studio_cognac_spare",
+  "id": "2026-12-15_x15a_studio_black",
   "type": "gift_behind",
   "purpose": "organic",
   "series": null,
-  "brief_id": "xmas_2026_x24a",
+  "brief_id": "xmas_2026_x15a",
   "world": "studio_paper",
-  "color": "cognac",
+  "color": "black",
   "locked_text": true,
   "reuse_shots": true,
   "season": "xmas_2026",
-  "phase": "christmas",
-  "plan_id": "x24a",
+  "phase": "gift",
+  "plan_id": "x15a",
   "slot": "12:00",
-  "xmas_type": "behind",
+  "xmas_type": "gift",
   "promote_ok": true,
   "organic_only": false,
-  "promo": null,
-  "cutoff_used": false,
-  "shot_hint": "спокойные кадры чехла, коробки, рук; темп slow",
-  "structure": "a_introducing_open → a_fact_single → open_inside → a_fact_single → cta",
-  "angle": "Праздничный план x24a (christmas), текст согласован владельцем — не менять.",
+  "promo": "FIRST20",
+  "cutoff_used": true,
+  "shot_hint": "коробка или подарок в руках, чехол открыт с двумя внутри",
+  "structure": "a_introducing_open → open_inside → a_fact_single → open_inside → a_fact_single → cta → cta",
+  "angle": "Праздничный план x15a (gift), текст согласован владельцем — не менять.",
   "hook": {
    "text": [
-    "Merry Christmas",
-    "from Plaire"
+    "Gift for him",
+    "that isn't socks"
    ],
    "mechanic": "bold_claim"
   },
@@ -479,55 +621,79 @@
     "n": 1,
     "beats": [
      1,
-     4
+     3
     ],
     "role": "a_introducing_open",
     "shot_need": {
      "need": "hero_closed"
     },
-    "on_screen": "Merry Christmas / from Plaire",
+    "on_screen": "Gift for him / that isn't socks",
     "layout": "L1"
    },
    {
     "n": 2,
     "beats": [
-     5,
+     4,
+     5
+    ],
+    "role": "open_inside",
+    "shot_need": {
+     "need": "open_inside"
+    },
+    "on_screen": "A condom case"
+   },
+   {
+    "n": 3,
+    "beats": [
+     6,
      8
     ],
     "role": "a_fact_single",
     "shot_need": {
      "need": "hero_closed"
     },
-    "on_screen": "A one-person brand"
+    "on_screen": "Looks like a mini wallet"
    },
    {
-    "n": 3,
+    "n": 4,
     "beats": [
      9,
-     12
+     10
     ],
     "role": "open_inside",
     "shot_need": {
      "need": "open_inside"
     },
-    "on_screen": "Condom case, holds 2"
+    "on_screen": "Holds 2"
    },
    {
-    "n": 4,
+    "n": 5,
     "beats": [
-     13,
-     16
+     11,
+     14
     ],
     "role": "a_fact_single",
     "shot_need": {
      "need": "hero_closed"
     },
-    "on_screen": "Thanks for being here this year"
+    "on_screen": "Order by Dec 20 for Christmas"
    },
    {
-    "n": 5,
+    "n": 6,
     "beats": [
-     17,
+     15,
+     17
+    ],
+    "role": "cta",
+    "shot_need": {
+     "need": "any"
+    },
+    "on_screen": "€19 for the first 20"
+   },
+   {
+    "n": 7,
+    "beats": [
+     18,
      20
     ],
     "role": "cta",
@@ -542,58 +708,69 @@
   },
   "clean_source_audio": true,
   "_xmas": {
-   "day": "2026-12-24",
+   "day": "2026-12-15",
    "video": {
     "slot": "12:00",
-    "id": "x24a",
-    "type": "behind",
+    "id": "x15a",
+    "type": "gift",
     "organic_only": false,
     "promote_ok": true,
     "hook": {
-     "text": "Merry Christmas / from Plaire"
+     "text": "Gift for him / that isn't socks"
     },
     "on_screen": [
      {
-      "text": "A one-person brand"
+      "text": "A condom case"
      },
      {
-      "text": "Condom case, holds 2"
+      "text": "Looks like a mini wallet"
      },
      {
-      "text": "Thanks for being here this year"
+      "text": "Holds 2"
+     },
+     {
+      "text": "Order by Dec NN for Christmas",
+      "tag": "CUTOFF"
      }
     ],
     "cta": [
+     {
+      "text": "€19 for the first 20",
+      "tag": "PROMO",
+      "promo_off": "€29 · Free EU shipping"
+     },
      {
       "text": "plaire.eu"
      }
     ],
     "caption_tiktok": {
-     "text": "merry christmas from a one-person brand 🎄 condom case, holds 2. thanks for watching this year. plaire.eu"
+     "text": "a condom case that looks like a mini wallet. gift for him, sorted 🎁 €19 for the first 20 buyers, no code needed → plaire.eu",
+     "tag": "PROMO",
+     "promo_off": "a condom case that looks like a mini wallet. gift for him, sorted 🎁 free shipping across the EU → plaire.eu",
+     "cutoff_suffix": " · order by Dec NN for Christmas"
     },
-    "shots": "спокойные кадры чехла, коробки, рук; темп slow",
-    "owner_edit": "14.12: «condom case» на экране и в подписи (одобрено владельцем)"
+    "shots": "коробка или подарок в руках, чехол открыт с двумя внутри"
    },
-   "phase": "christmas",
-   "colour": "cognac",
+   "phase": "gift",
+   "colour": "black",
    "world": "studio_paper",
    "pack": {
     "layout": "L1",
-    "text_anim": "words",
-    "pace": "medium",
-    "cut_style": "zoom_spin"
+    "text_anim": "reveal",
+    "pace": "slow",
+    "cut_style": "zoom_blur"
    },
    "promo": true,
    "cutoff": "2026-12-20",
-   "tags": "#condomcase #merrychristmas #giftforhim #smallbusiness",
-   "seed": 1479949,
-   "k": 1
+   "tags": "#condomcase #giftforhim #christmasgift #stockingstuffer",
+   "seed": 1479930,
+   "k": 0
   },
   "visual_pack": {
    "layout": "L1",
-   "text_anim": "words",
+   "text_anim": "reveal",
    "pace": "slow",
-   "cut_style": "zoom_spin",
+   "cut_style": "zoom_blur",
    "transition_3d": null,
    "audio_mode": "music",
    "motion_style": "apple"
@@ -601,14 +778,215 @@
   "facts_used": [],
   "captions": {
    "structure": "locked",
-   "tiktok": "merry christmas from a one-person brand 🎄 condom case, holds 2. thanks for watching this year. plaire.eu\n#condomcase #merrychristmas #giftforhim #smallbusiness",
-   "instagram": "Merry christmas from a one-person brand 🎄 condom case, holds 2. thanks for watching this year.\nUltra-slim eco-leather condom case. Looks like a mini wallet.\n#condomcase #merrychristmas #giftforhim #smallbusiness\nFree shipping across the EU · plaire.eu",
-   "pinned_comment": "Holds 2, eco-leather, hidden magnetic closure. Free EU shipping → plaire.eu"
+   "tiktok": "a condom case that looks like a mini wallet. gift for him, sorted 🎁 €19 for the first 20 buyers, no code needed → plaire.eu · order by Dec 20 for Christmas\n#condomcase #giftforhim #christmasgift #stockingstuffer",
+   "instagram": "A condom case that looks like a mini wallet. gift for him, sorted 🎁 €19 for the first 20 buyers, no code needed → plaire.eu · order by Dec 20 for Christmas\nEco-leather condom case with room for two. Arrives in a Plaire box.\n#condomcase #giftforhim #christmasgift #stockingstuffer\nFree shipping across the EU · plaire.eu",
+   "pinned_comment": "Ships free across the EU 🇪🇺 Comes in a Plaire box. €19 for the first 20, no code needed."
   },
   "cover": {
-   "cover_text": "Merry Christmas / from Plaire",
+   "cover_text": "Gift for him / that isn't socks",
    "cover_options": [],
-   "cover_eyebrow": "Condom case · Cognac"
+   "cover_eyebrow": "Condom case · Black"
+  },
+  "fallback": {
+   "id": "2026-12-15_x15a_studio_black_spare",
+   "type": "gift_behind",
+   "purpose": "organic",
+   "series": null,
+   "brief_id": "xmas_2026_x15a",
+   "world": "studio_paper",
+   "color": "black",
+   "locked_text": true,
+   "reuse_shots": true,
+   "season": "xmas_2026",
+   "phase": "gift",
+   "plan_id": "x15a",
+   "slot": "12:00",
+   "xmas_type": "gift",
+   "promote_ok": true,
+   "organic_only": false,
+   "promo": "FIRST20",
+   "cutoff_used": true,
+   "shot_hint": "коробка или подарок в руках, чехол открыт с двумя внутри",
+   "structure": "a_introducing_open → open_inside → a_fact_single → open_inside → a_fact_single → cta → cta",
+   "angle": "Праздничный план x15a (gift), текст согласован владельцем — не менять.",
+   "hook": {
+    "text": [
+     "Gift for him",
+     "that isn't socks"
+    ],
+    "mechanic": "bold_claim"
+   },
+   "beats": [
+    {
+     "n": 1,
+     "beats": [
+      1,
+      4
+     ],
+     "role": "a_introducing_open",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "Gift for him / that isn't socks",
+     "layout": "L1"
+    },
+    {
+     "n": 2,
+     "beats": [
+      5,
+      6
+     ],
+     "role": "open_inside",
+     "shot_need": {
+      "need": "open_inside"
+     },
+     "on_screen": "A condom case"
+    },
+    {
+     "n": 3,
+     "beats": [
+      7,
+      10
+     ],
+     "role": "a_fact_single",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "Looks like a mini wallet"
+    },
+    {
+     "n": 4,
+     "beats": [
+      11,
+      13
+     ],
+     "role": "open_inside",
+     "shot_need": {
+      "need": "open_inside"
+     },
+     "on_screen": "Holds 2"
+    },
+    {
+     "n": 5,
+     "beats": [
+      14,
+      17
+     ],
+     "role": "a_fact_single",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "Order by Dec 20 for Christmas"
+    },
+    {
+     "n": 6,
+     "beats": [
+      18,
+      21
+     ],
+     "role": "cta",
+     "shot_need": {
+      "need": "any"
+     },
+     "on_screen": "€19 for the first 20"
+    },
+    {
+     "n": 7,
+     "beats": [
+      22,
+      24
+     ],
+     "role": "cta",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "plaire.eu"
+    }
+   ],
+   "audio": {
+    "mode": "music"
+   },
+   "clean_source_audio": true,
+   "_xmas": {
+    "day": "2026-12-15",
+    "video": {
+     "slot": "12:00",
+     "id": "x15a",
+     "type": "gift",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "Gift for him / that isn't socks"
+     },
+     "on_screen": [
+      {
+       "text": "A condom case"
+      },
+      {
+       "text": "Looks like a mini wallet"
+      },
+      {
+       "text": "Holds 2"
+      },
+      {
+       "text": "Order by Dec NN for Christmas",
+       "tag": "CUTOFF"
+      }
+     ],
+     "cta": [
+      {
+       "text": "€19 for the first 20",
+       "tag": "PROMO",
+       "promo_off": "€29 · Free EU shipping"
+      },
+      {
+       "text": "plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "a condom case that looks like a mini wallet. gift for him, sorted 🎁 €19 for the first 20 buyers, no code needed → plaire.eu",
+      "tag": "PROMO",
+      "promo_off": "a condom case that looks like a mini wallet. gift for him, sorted 🎁 free shipping across the EU → plaire.eu",
+      "cutoff_suffix": " · order by Dec NN for Christmas"
+     },
+     "shots": "коробка или подарок в руках, чехол открыт с двумя внутри"
+    },
+    "phase": "gift",
+    "colour": "black",
+    "world": "studio_paper",
+    "pack": {
+     "layout": "L1",
+     "text_anim": "words",
+     "pace": "medium",
+     "cut_style": "zoom_spin"
+    },
+    "promo": true,
+    "cutoff": "2026-12-20",
+    "tags": "#condomcase #giftforhim #christmasgift #stockingstuffer",
+    "seed": 1479931,
+    "k": 1
+   },
+   "visual_pack": {
+    "layout": "L1",
+    "text_anim": "words",
+    "pace": "medium",
+    "cut_style": "zoom_spin",
+    "transition_3d": null,
+    "audio_mode": "music",
+    "motion_style": "apple"
+   },
+   "facts_used": [],
+   "captions": {
+    "structure": "locked",
+    "tiktok": "a condom case that looks like a mini wallet. gift for him, sorted 🎁 €19 for the first 20 buyers, no code needed → plaire.eu · order by Dec 20 for Christmas\n#condomcase #giftforhim #christmasgift #stockingstuffer",
+    "instagram": "A condom case that looks like a mini wallet. gift for him, sorted 🎁 €19 for the first 20 buyers, no code needed → plaire.eu · order by Dec 20 for Christmas\nHolds 2, ultra-slim, hidden magnetic closure. Eco-leather condom case.\n#condomcase #giftforhim #christmasgift #stockingstuffer\nFree shipping across the EU · plaire.eu",
+    "pinned_comment": "Ships free across the EU 🇪🇺 Comes in a Plaire box. €19 for the first 20, no code needed."
+   },
+   "cover": {
+    "cover_text": "Gift for him / that isn't socks",
+    "cover_options": [],
+    "cover_eyebrow": "Condom case · Black"
+   }
   }
  },
  "cast": [
@@ -616,51 +994,71 @@
    "n": 1,
    "role": "a_introducing_open",
    "need": "hero_closed",
-   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
-   "file": "IMG_1438.MOV",
-   "in": 0.15,
-   "out": 2.658,
-   "fresh_overlap": 4.31
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
+   "file": "IMG_1384.MOV",
+   "in": 0.996,
+   "out": 2.877,
+   "fresh_overlap": 4.55
   },
   {
    "n": 2,
-   "role": "a_fact_single",
-   "need": "hero_closed",
-   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
-   "file": "IMG_1444.MOV",
-   "in": 2.03,
-   "out": 4.538,
-   "fresh_overlap": 4.91
+   "role": "open_inside",
+   "need": "open_inside",
+   "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
+   "file": "IMG_1386.MOV",
+   "in": 1.691,
+   "out": 2.945,
+   "fresh_overlap": 1.12
   },
   {
    "n": 3,
-   "role": "open_inside",
-   "need": "open_inside",
-   "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
-   "file": "IMG_1440.MOV",
-   "in": 0.15,
-   "out": 2.658,
-   "fresh_overlap": 4.95
+   "role": "a_fact_single",
+   "need": "hero_closed",
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+   "file": "IMG_1384.MOV",
+   "in": 4.024,
+   "out": 5.905,
+   "fresh_overlap": 4.96
   },
   {
    "n": 4,
+   "role": "open_inside",
+   "need": "open_inside",
+   "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#3.10-6.19",
+   "file": "IMG_1386.MOV",
+   "in": 3.245,
+   "out": 4.499,
+   "fresh_overlap": 0.79
+  },
+  {
+   "n": 5,
    "role": "a_fact_single",
    "need": "hero_closed",
-   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
-   "file": "IMG_1444.MOV",
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#0.00-3.03",
+   "file": "IMG_1384.MOV",
    "in": 0.15,
    "out": 2.658,
    "fresh_overlap": 6.64
   },
   {
-   "n": 5,
+   "n": 6,
+   "role": "cta",
+   "need": "any",
+   "shot": "1YIlrX3U_pVcnj_xmC9zgZIiiR9eL8WEJ#0.00-3.10",
+   "file": "IMG_1386.MOV",
+   "in": 0.15,
+   "out": 2.031,
+   "fresh_overlap": 3.28
+  },
+  {
+   "n": 7,
    "role": "cta",
    "need": "hero_closed",
-   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
-   "file": "IMG_1438.MOV",
-   "in": 2.014,
-   "out": 4.522,
-   "fresh_overlap": 4.83
+   "shot": "1KsoXm4EIqwrFELEPiKW8mt6AMoPNnZOI#3.03-6.05",
+   "file": "IMG_1384.MOV",
+   "in": 3.177,
+   "out": 5.058,
+   "fresh_overlap": 6.63
   }
  ],
  "notes": [],
