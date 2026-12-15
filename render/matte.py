@@ -33,8 +33,8 @@ def settings(cfg: dict | None) -> dict:
             "every": int(q.get("text_behind_every", 3)), "iou_min": float(q.get("text_behind_iou_min", 0.9)),
             "max_s": float(q.get("text_behind_max_s", 3.0)), "case_h_min": float(q.get("text_behind_case_h_min", 0.22)),
             "shake_max": float(q.get("text_behind_shake_max", 0.006)),
-            "cover_max": float(q.get("text_behind_cover_max", 0.30)),
-            "cover_min": float(q.get("text_behind_cover_min", 0.02))}
+            "depth_max": float(q.get("text_behind_depth_max", 0.5)),
+            "show_min": float(q.get("text_behind_show_min", 0.3))}
 
 
 def available() -> bool:
@@ -173,11 +173,24 @@ def stability(logits: list) -> tuple[float, float]:
     return min(ious), min(float(m.sum()) / a0 for m in ms)
 
 
-def text_cover(alphas: list, rect: tuple[int, int, int, int]) -> tuple[float, float]:
-    """Какая доля прямоугольника текста закрыта чехлом: (средняя, максимальная) по кадрам."""
-    x0, y0, x1, y1 = rect
-    fr = [float((a[y0:y1, x0:x1] > 0.5).mean()) if y1 > y0 and x1 > x0 else 0.0 for a in alphas]
-    return (sum(fr) / len(fr) if fr else 0.0), (max(fr) if fr else 0.0)
+def text_depth(alphas: list, rect, scales: list[float] | None = None) -> list[float]:
+    """Насколько чехол заходит на последнюю строку надписи в каждом кадре, в долях высоты строки (0 — не заходит).
+    rect = [x0, верх, x1, низ, высота строки]; scales — масштаб плана в кадре (наезд Remotion от центра кадра)."""
+    import numpy as np
+    x0, _y0, x1, y1, lh = rect
+    out = []
+    for i, a in enumerate(alphas):
+        s = scales[i] if scales else 1.0
+        ys, xs = np.nonzero(a > 0.5)
+        if not len(ys):
+            out.append(0.0)
+            continue
+        xs2 = 540 + (xs - 540) * s
+        ys2 = 960 + (ys - 960) * s
+        sel = (xs2 >= x0) & (xs2 <= x1)
+        top = float(ys2[sel].min()) if sel.any() else 1e9
+        out.append(max(0.0, (y1 - top) / lh))
+    return out
 
 
 def encode(clip: Path, alphas: list, out: Path, fps: int, ff: str = "ffmpeg") -> None:
@@ -202,8 +215,8 @@ def _key(clip: Path, box) -> str:
     return h.hexdigest()[:20]
 
 
-def make(clip: Path, out: Path, color: str, fps: int, text_rect: tuple[int, int, int, int] | None,
-         st: dict, ff: str = "ffmpeg") -> dict:
+def make(clip: Path, out: Path, color: str, fps: int, text_rect: list | None,
+         st: dict, ff: str = "ffmpeg", push: list[float] | None = None) -> dict:
     """Маска чехла плана → альфа-видео. → {"ok", "why", "iou_min", "area_min", "cover", "frames", "time_s", "cached"}."""
     import numpy as np
     t0 = time.time()
@@ -238,12 +251,24 @@ def make(clip: Path, out: Path, color: str, fps: int, text_rect: tuple[int, int,
         return {**res, "time_s": round(time.time() - t0, 1)}
     alphas = [alpha_of(lg, f) for lg, f in zip(logits, full)]
     if text_rect:
-        mean_c, max_c = text_cover(alphas, text_rect)
-        res["cover"] = round(max_c, 3)
-        if max_c > st["cover_max"]:
-            res["why"] = f"чехол закрывает {max_c:.0%} текста — нечитаемо"
-        elif mean_c < st["cover_min"]:
-            res["why"] = "чехол не заходит на текст — эффекта не видно"
+        n = len(alphas)
+        s0, s1 = (push or [1.0, 1.0])[:2]
+        lh = float(text_rect[4])
+        dep = text_depth(alphas, text_rect, [s0 + (s1 - s0) * i / max(1, n) for i in range(n)])
+        # надпись сдвигается по вертикали так, чтобы в самом глубоком кадре чехол закрывал ~40 % высоты строки
+        # (чехол в плане поднимается/наклоняется — по маске видно, насколько); выше 260 px — нельзя
+        dmax = max(dep)
+        shift = int(round((st["depth_max"] * 0.8 - dmax) * lh))
+        if text_rect[1] + shift < 260:
+            shift = 260 - int(text_rect[1])
+        dep = [max(0.0, d + shift / lh) for d in dep]
+        res["shift"] = shift
+        res["cover"] = round(max(dep), 2)                # доля высоты строки под чехлом (максимум)
+        shown = sum(1 for d in dep if d > 0.05) / max(1, n)
+        if max(dep) > st["depth_max"]:
+            res["why"] = f"чехол закрывает {max(dep):.0%} высоты строки — надпись не читается"
+        elif shown < st["show_min"]:
+            res["why"] = "чехол почти не заходит на надпись — эффекта не видно"
         if res["why"]:
             return {**res, "time_s": round(time.time() - t0, 1)}
     encode(clip, alphas, out, fps, ff)

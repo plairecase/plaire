@@ -243,8 +243,8 @@
     "text_behind_max_s": 3.0,
     "text_behind_case_h_min": 0.22,
     "text_behind_shake_max": 0.006,
-    "text_behind_cover_max": 0.30,
-    "text_behind_cover_min": 0.02,
+    "text_behind_depth_max": 0.5,
+    "text_behind_show_min": 0.3,
     "stage_c_limit_min": 6
   }
 }

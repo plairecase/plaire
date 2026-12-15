@@ -210,7 +210,11 @@ def _text_behind(sc: dict, shot: dict, segm, clips: list[dict], c_before: dict, 
         c.pop(k, None)
     c["pushIn"] = list(c_before["pushIn"])
     sc["top"], sc["behind"] = new_top, True
-    sc["textRect"] = [TEXT_X[0], new_top, TEXT_X[1], new_top + block]
+    # ширина последней строки (оценка ~0.255 × высота строки на знак, по центру) — по ней меряем, насколько
+    # чехол заходит на буквы (render/matte.text_depth)
+    last = sc["text"].split(" / ")[-1]
+    half = min(TEXT_X[1] - TEXT_X[0], int(len(last) * 0.255 * line_h)) // 2
+    sc["textRect"] = [540 - half, new_top, 540 + half, new_top + block, line_h]
     c["matteWanted"] = True
 
 

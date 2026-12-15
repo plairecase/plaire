@@ -317,7 +317,7 @@ def quality_line(q: dict) -> str:
 def quality_c_line(q: dict, cover: dict, skip: str | None = None) -> str:
     """Строка отчёта этапа C: «текст за чехлом» (SAM 2.1), апскейл обложки (Real-ESRGAN), проверка маски BiRefNet."""
     tb = q.get("text_behind")
-    parts = [("текст за чехлом: да (IoU ≥ " + str(tb.get("iou_min")) + f", текст закрыт до {tb.get('cover') or 0:.0%}, "
+    parts = [("текст за чехлом: да (IoU ≥ " + str(tb.get("iou_min")) + f", за чехлом до {tb.get('cover') or 0:.0%} строки, "
               f"{tb.get('time_s')} с)") if tb and tb.get("applied") else
              f"текст за чехлом: нет ({tb.get('why')})" if tb else
              f"текст за чехлом: нет ({skip})" if skip else "текст за чехлом: не в этом ролике"]
@@ -783,11 +783,11 @@ def main(argv=None) -> int:
             rel = c["src"].rsplit(".", 1)[0].replace("clips/c", "clips/m") + ".webm"
             try:
                 r = matte_mod.make(REMOTION / "public" / c["src"], REMOTION / "public" / rel, p.color, fps_,
-                                   tuple(rect) if rect and k == 0 else None, mst)
+                                   rect if rect and k == 0 else None, mst, push=c.get("pushIn"))
             except Exception as e:                       # noqa: BLE001 — нет модели/памяти: текст поверх
                 r = {"ok": False, "why": f"SAM 2.1: {str(e)[:160]}"}
             print(f"    текст за чехлом {c['src']}: " + ("маска готова" if r["ok"] else f"нет — {r['why']}")
-                  + (f" (IoU ≥ {r.get('iou_min')}, текст закрыт до {r.get('cover', 0):.0%}, {r.get('time_s')} с"
+                  + (f" (IoU ≥ {r.get('iou_min')}, за чехлом до {r.get('cover', 0):.0%} строки, {r.get('time_s')} с"
                      + (", из кэша" if r.get("cached") else "") + ")" if r.get("iou_min") is not None else ""),
                   flush=True)
             if not r["ok"]:
@@ -807,6 +807,10 @@ def main(argv=None) -> int:
             c["matte"] = rel
             c.pop("matteWanted", None)
             c.pop("loopOfBehind", None)
+        shift = int(done[0][2].get("shift") or 0)          # надпись — на глубину по маске (хук и его луп)
+        for sc in p.props.get("screens") or []:
+            if sc.get("behind"):
+                sc["top"] = int(sc["top"]) + shift
         if folder != "_xmas_TEST":
             ctx.text_behind = None                       # 1 ролик из 3 — в этом запуске больше не делаем
         p.text_behind = {"applied": True, "iou_min": min(r["iou_min"] for _, _, r in done),

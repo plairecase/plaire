@@ -67,9 +67,12 @@ def test_matte_stability_and_cover():
     assert matte.stability([a, b])[0] > 0.9
     assert matte.stability([a, c])[0] < 0.5
     al = np.zeros((1920, 1080), np.float32)
-    al[800:, :] = 1
-    mean_c, max_c = matte.text_cover([al], (90, 700, 990, 900))
-    assert abs(max_c - 0.5) < 0.01
+    al[850:, 300:800] = 1
+    d = matte.text_depth([al, al], [340, 700, 740, 900, 100], [1.0, 1.0])
+    assert abs(d[0] - 0.5) < 0.01
+    far = np.zeros_like(al)
+    far[850:, 0:200] = 1                                      # чехол сбоку от надписи — на буквы не заходит
+    assert matte.text_depth([far], [340, 700, 740, 900, 100])[0] == 0.0
 
 
 def test_esrgan_check_rejects_color_and_plastic():
