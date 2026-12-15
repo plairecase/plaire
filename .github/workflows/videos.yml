@@ -34,6 +34,10 @@ on:
         description: "Проверять ролики через Claude (тратит кредит Anthropic)"
         type: boolean
         default: false
+      quality_compare:
+        description: "Движки качества: тот же монтаж ещё и старым путём — сравнение до/после (q_compare_*.jpg)"
+        type: boolean
+        default: false
       calibrate:
         description: "Калибровка порогов качества (тряска, шум) по планам индекса — таблица в лог, без роликов"
         type: boolean
@@ -160,6 +164,7 @@ jobs:
           IN_SCRIPTS: ${{ inputs.scripts }}
           IN_MOTION: ${{ inputs.motion }}
           IN_TO_DRIVE: ${{ inputs.to_drive }}
+          IN_QCMP: ${{ inputs.quality_compare }}
         run: |
           args=(--mode test --only "$IN_ONLY")
           [ -n "$IN_SEED" ] && args+=(--seed "$IN_SEED")
@@ -168,6 +173,7 @@ jobs:
           [ -n "$IN_SCRIPTS" ] && args+=(--scripts "$IN_SCRIPTS")
           [ "$IN_MOTION" = "true" ] && args+=(--motion)
           [ "$IN_TO_DRIVE" = "true" ] && args+=(--to-drive)
+          [ "$IN_QCMP" = "true" ] && args+=(--quality-compare)
           python -m scripts.make_videos "${args[@]}"
 
       - name: Превью (артефакт)
@@ -204,6 +210,7 @@ jobs:
           cp work/3d_*.jpg rep/videos/ 2>/dev/null || true
           cp work/land_*.jpg rep/videos/ 2>/dev/null || true
           cp work/sb_*.jpg rep/videos/ 2>/dev/null || true
+          cp work/q_*.jpg rep/videos/ 2>/dev/null || true
           cp work/cover_*.jpg rep/videos/ 2>/dev/null || true
           cp work/hdr_compare.jpg rep/videos/ 2>/dev/null || true
           cp work_qc_old.txt rep/videos/qc_old.txt 2>/dev/null || true

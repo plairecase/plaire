@@ -320,6 +320,8 @@ def main(argv=None) -> int:
     ap.add_argument("--force", action="store_true", help="daily: пересобрать, даже если ролики дня уже есть")
     ap.add_argument("--no-vision", action="store_true", help="без проверки Claude (тесты не тратят кредит)")
     ap.add_argument("--seed", type=int)
+    ap.add_argument("--quality-compare", action="store_true",
+                    help="движки качества: тот же монтаж ещё и старым путём → work/q_compare_*.jpg (только тест)")
     ap.add_argument("--local", type=Path)
     ap.add_argument("--hdr-compare", action="store_true")
     ap.add_argument("--force3d", default="", help="3D-планы через запятую для теста этапа: s_two_colours,s_profile")
@@ -891,6 +893,43 @@ def main(argv=None) -> int:
                 p.quality["master_error"] = str(e)[:200]
                 print(f"  мастер-экспорт не вышел ({str(e)[:120]}) — беру промежуточный файл", flush=True)
             qa_add(time.time() - ta_)
+        if args.quality_compare and quality_on and not daily:
+            # «до / после» (§9): тот же монтаж старым путём — нарезка без чистки, рендер JPEG 95 + 14 Мбит/с
+            try:
+                ta_ = time.time()
+                import copy
+                from render import compare as compare_mod
+                lp = copy.deepcopy(p.props)
+                first_l = None
+                for k_, (sg, clip) in enumerate(zip(p.segments, lp["clips"])):
+                    rel = f"clips/L{clip_no[0]}_{k_}.mp4"
+                    if sg.reverse and first_l:
+                        media.reverse_head(REMOTION / "public" / first_l, sg.src_dur, REMOTION / "public" / rel,
+                                           cfg["render"]["crf"])
+                    else:
+                        media.cut(local_src[sg.name], sg.src_start, sg.src_dur, REMOTION / "public" / rel,
+                                  cfg["render"]["fps"], cfg["render"]["crf"], sg.hdr, sg.bbox,
+                                  cfg["render"]["hdr_tonemap"], stabilize=sg.stabilize, reverse=sg.reverse,
+                                  zoom=sg.zoom)
+                    first_l = first_l or rel
+                    clip["src"] = rel
+                old_cfg = {**cfg, "quality": {**(cfg.get("quality") or {}), "enabled": False}}
+                legacy = render(lp, COMP_ID[p.template], d / "_legacy.mp4", old_cfg)
+                pb, pa = export_mod.probe(legacy), export_mod.probe(silent)
+                st_ = sum(1 for c in p.quality_clips if c.get("stabilized"))
+                dn_ = sum(1 for c in p.quality_clips if c.get("denoised"))
+                compare_mod.sheet(legacy, silent, WORK / f"q_compare_{name}.jpg", title=name, notes=(
+                    f"{pb['bitrate'] // 1000} kbps, {pb['size'] / 1e6:.1f} MB\ncolor {pb['matrix']}/{pb['range']}\n"
+                    f"stab: old rule ({sum(1 for sg in p.segments if sg.stabilize)} clips)",
+                    f"{pa['bitrate'] // 1000} kbps, {pa['size'] / 1e6:.1f} MB, {p.quality.get('metric')} "
+                    f"{p.quality.get('score')}\ncolor {pa['matrix']}/{pa['range']}\n"
+                    f"stab {st_} / denoise {dn_} clips"))
+                p.quality["compare"] = {"before_kbps": pb["bitrate"] // 1000, "before_mb": round(pb["size"] / 1e6, 2),
+                                        "before_color": f"{pb['matrix']}/{pb['range']}"}
+                legacy.unlink(missing_ok=True)
+                print(f"  сравнение до/после: work/q_compare_{name}.jpg ({time.time() - ta_:.0f} с)", flush=True)
+            except Exception as e:                       # noqa: BLE001 — сравнение не должно ронять тест
+                print(f"  сравнение до/после не вышло: {str(e)[:200]}", flush=True)
         if any(c.get("stabilized") for c in p.quality_clips):
             p.quality["engines"].append("vidstab")
         if any(c.get("denoised") for c in p.quality_clips):
