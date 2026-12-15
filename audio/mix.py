@@ -47,21 +47,35 @@ def library(listing: list[dict]) -> dict[str, list[str]]:
 PRIORITY = {"magnet": 0, "click": 0, "hit": 0, "whoosh": 1, "shutter": 1, "rise": 1, "flicker": 2, "pop": 2, "tick": 3}
 
 
-def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 0.3) -> list[dict]:
+def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 0.6, duration: float | None = None,
+         per_s: float = 2.0, recent: set | None = None) -> list[dict]:
     """SFX на склейки, закрытие и 3D-переходы (владелец 04.12: «много, но уместных»; 04.12 (2): «перебор» —
     в меру; 05.12: «больше SFX в тему» — 0.6 → 0.3 с, мелкие звуки тише): не чаще 1 на min_gap с; в тесноте остаётся более важный звук; внутри 3D-перехода — только его
     слои. Магнит = короткий щелчок + тихий низкий удар под ним (в библиотеке нет «магнита» — так он весомее).
-    Один и тот же файл два раза подряд не ставим."""
+    Один и тот же файл два раза подряд не ставим.
+    Владелец 16.12: «SFX очень перегружен и повторяются — разные и уместные»: не чаще 1 на 0.6 с, всего не больше
+    1 на per_s секунд ролика (11 с → 5), удар (hit) на склейке — один на ролик, файл в ролике не повторяется
+    (пока есть другие), файлы последних роликов (recent) — в конце очереди."""
     forced = [c for c in cues if c.get("force")]
+    hits = [c for c in forced if c["kind"] == "hit"]
+    forced = [c for c in forced if c["kind"] != "hit"] + hits[:1]
+    cap = max(3, int((duration or 0) / per_s)) if duration else None
+    forced = sorted(forced, key=lambda c: (PRIORITY.get(c["kind"], 2), c["t"]))
+    if cap is not None:
+        forced = forced[:cap]
     rest = sorted((c for c in cues if not c.get("force")
                    and not any(abs(c["t"] - f["t"]) < 0.4 for f in forced)),
                   key=lambda c: (PRIORITY.get(c["kind"], 2), c["t"]))
     keep: list[dict] = []
     for c in rest:                                        # сначала важные, потом мелкие — в свободные места
-        if all(abs(c["t"] - k["t"]) >= min_gap or (c["t"] <= 0.3 and k["t"] <= 0.3) for k in keep):
+        if cap is not None and len(forced) + len(keep) >= cap:
+            break
+        if all(abs(c["t"] - k["t"]) >= min_gap or (c["t"] <= 0.3 and k["t"] <= 0.3) for k in keep + forced):
             keep.append(c)
     out = []
     prev_file = None
+    used: set = set()
+    recent = recent or set()
     for c in sorted(forced + keep, key=lambda c: c["t"]):
         kind = "click" if c["kind"] == "tick" else c["kind"]
         names = lib.get(kind) or lib.get(FALLBACK.get(c["kind"], ""), None)
@@ -80,9 +94,12 @@ def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 0.3) 
             if c["kind"] == "magnet" and not lib.get("magnet"):
                 pool = [n for n in pool if n.lower().startswith(("click", "gear click", "tap"))
                         and n != prev_file] or pool
+            pool = [n for n in pool if n not in used] or pool          # в ролике файл не повторяется
+            pool = [n for n in pool if n not in recent] or pool        # и не тот, что в последних роликах
             f = rng.choice(pool)
             out.append({**c, "file": f})
             prev_file = f
+            used.add(f)
             low = [n for n in lib.get("hit", []) if any(w in n.lower() for w in ("808", "end hit"))
                    and "crash" not in n.lower()]
             if c["kind"] == "magnet" and not lib.get("magnet") and low:

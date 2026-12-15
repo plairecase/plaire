@@ -227,6 +227,9 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                   "zoom_spin": {"type": "zoom_spin", "frames": 7}}.get(tin, {"type": "cut", "frames": 0})
         ov = tr["frames"] / fps if tr and tr["type"] in ("zoom", "whip") else 0.0
         segments.append(seg(s, max(s["shot"]["start"] + caster.EDGE, ch["src_start"] - ov), d + ov))
+        if (b.get("shot_need") or {}).get("align") or (b.get("shot_need") or {}).get("case_optional") \
+                or (i == 0 and ch.get("preroll")):
+            segments[-1].locked = True                      # посадка 3D / луп-разбег / план без чехла по сценарию
         push = {"punch_in": [1.0, 1.10], "static": [1.0, 1.0], "push_in": [1.0, 1.04],
                 "pull_out": [1.06, 1.0]}.get(b.get("motion") or "push_in", [1.0, 1.04])
         clip = {"src": "", "from": frames(t - ov, fps), "durationInFrames": frames(t + d, fps) - frames(t - ov, fps),
@@ -262,11 +265,14 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         if zcut or (i > 0 and mode == "music" and not kind):
             if zcut:
                 # наезд сквозь склейку: «вжух» разгоняется в склейку и мягкий низкий удар ровно на склейке
-                # (06.12: «переходы энергичнее, с SFX»); оба — обязательные, звуки надписей рядом уступают
-                sfx.append({"t": round(max(0.0, t - 0.2), 2), "kind": "whoosh", "gain_db": -8, "force": True,
-                            "prefer": ("swoosh", "swhoosh", "sweep")})
-                sfx.append({"t": round(t, 2), "kind": "hit", "gain_db": -15, "force": True,
-                            "prefer": ("808", "end hit")})
+                # (06.12: «переходы энергичнее, с SFX»). 16.12: «SFX перегружен» — обязательный «вжух» только на
+                # каждой второй склейке (на остальных — если есть место), удар — один на ролик (audio.mix.pick)
+                nz = sum(1 for c_ in sfx if c_.get("zcut"))
+                sfx.append({"t": round(max(0.0, t - 0.2), 2), "kind": "whoosh", "gain_db": -8, "force": nz % 2 == 0,
+                            "zcut": True, "prefer": ("swoosh", "swhoosh", "sweep", "whoosh", "swish", "air")})
+                if nz == 0:
+                    sfx.append({"t": round(t, 2), "kind": "hit", "gain_db": -15, "force": True,
+                                "prefer": ("808", "end hit", "hit", "impact")})
             else:
                 sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -13,
                             "prefer": ("soft", "swish", "air", "slide")})
@@ -313,6 +319,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         elif mode == "music":
             sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -13,
                         "prefer": ("soft", "swish", "air", "slide")})
+        segments[0].locked = True                          # луп повторяет кадр 0 — первый отрезок не сдвигаем
         h = screens[0] if screens and screens[0]["from"] == 0 else None
         if h:
             screens.append({**h, "from": frames(t, fps), "durationInFrames": frames(t + ld, fps) - frames(t, fps),

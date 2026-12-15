@@ -323,6 +323,12 @@ def _relax(beats: list[dict], shots, colour: str, world: str, unit: float) -> No
             return
 
 
+def _trans3d(day: dt.date, video: dict) -> str:
+    """3D-переход праздничного ролика: пять фирменных по кругу — по дню и слоту (у двух роликов дня разные)."""
+    from planner.worlds import DAILY3D
+    return DAILY3D[(day.toordinal() * 2 + (1 if str(video.get("id", "")).endswith("b") else 0)) % len(DAILY3D)]
+
+
 def build_script(day: dt.date, video: dict, phase: str, colour: str, world: str, pack: dict, shots,
                  promo: bool, cutoff: dt.date | None, tags: str, seed: int, k: int, unit: float | None = None) -> dict:
     from agents.beats import PACES
@@ -381,7 +387,9 @@ def build_script(day: dt.date, video: dict, phase: str, colour: str, world: str,
                   "pack": pack, "promo": promo, "cutoff": cutoff.isoformat() if cutoff else None, "tags": tags,
                   "seed": seed, "k": k},
         "visual_pack": {"layout": pack["layout"], "text_anim": pack["text_anim"], "pace": pace,
-                        "cut_style": pack["cut_style"], "transition_3d": None, "audio_mode": "music",
+                        # владелец 16.12: «не было 3D-анимации, добавь» — фирменные 3D-переходы по кругу (как в
+                        # закреплённом формате); не встал (нет пары закрытых планов) — склейка, причина в отчёт
+                        "cut_style": pack["cut_style"], "transition_3d": _trans3d(day, video), "audio_mode": "music",
                         "motion_style": "apple"},
         "facts_used": [],
         "captions": {"structure": "locked", "tiktok": tt, "instagram": instagram(txt["tiktok"], tags, seed),

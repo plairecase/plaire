@@ -29,6 +29,10 @@ class Segment:
     out: str = ""                     # clips/cN.mp4 — заполняет media.prepare
     shake: float | None = None        # тряска плана из индекса (движки качества: стабилизация по порогу)
     exposure: float | None = None     # средняя яркость плана из индекса (шумоподавление только тёмных)
+    shot_start: float | None = None   # границы дубля в исходнике: сдвиг отрезка туда, где виден чехол (16.12)
+    shot_end: float | None = None
+    locked: bool = False              # отрезок нельзя сдвигать (луп-разбег, посадка 3D на начало/конец дубля)
+    color: str = ""                   # цвет чехла в плане (проверка «чехол в кадре»)
 
 
 @dataclass
@@ -114,7 +118,8 @@ def seg(s: dict, start: float, dur: float) -> Segment:
     return Segment(file_id=s["file"]["id"], name=s["file"]["name"], shot_id=s["shot"]["id"],
                    src_start=round(start, 3), src_dur=round(dur, 3), hdr=s["file"]["probe"]["hdr"],
                    bbox=v["case_bbox"], stabilize=stab, zoom=framing(s), shake=m.get("shake"),
-                   exposure=m.get("exposure"))
+                   exposure=m.get("exposure"), shot_start=s["shot"].get("start"), shot_end=s["shot"].get("end"),
+                   color=v.get("color") or "")
 
 
 def beat_grid(ctx: Ctx) -> list[float]:
