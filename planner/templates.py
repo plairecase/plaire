@@ -27,6 +27,8 @@ class Segment:
     reverse: bool = False             # проиграть задом наперёд (луп: последний кадр = первый)
     zoom: tuple = (1.0, 0.0, 0.0)     # кадрирование fix-01 §7: (увеличение, x0, y0 окна в долях кадра 9:16)
     out: str = ""                     # clips/cN.mp4 — заполняет media.prepare
+    shake: float | None = None        # тряска плана из индекса (движки качества: стабилизация по порогу)
+    exposure: float | None = None     # средняя яркость плана из индекса (шумоподавление только тёмных)
 
 
 @dataclass
@@ -111,7 +113,8 @@ def seg(s: dict, start: float, dur: float) -> Segment:
     stab = v["setting"] in LIFESTYLE or (m.get("shake") or 0) > SHAKY
     return Segment(file_id=s["file"]["id"], name=s["file"]["name"], shot_id=s["shot"]["id"],
                    src_start=round(start, 3), src_dur=round(dur, 3), hdr=s["file"]["probe"]["hdr"],
-                   bbox=v["case_bbox"], stabilize=stab, zoom=framing(s))
+                   bbox=v["case_bbox"], stabilize=stab, zoom=framing(s), shake=m.get("shake"),
+                   exposure=m.get("exposure"))
 
 
 def beat_grid(ctx: Ctx) -> list[float]:

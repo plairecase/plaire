@@ -34,6 +34,10 @@ on:
         description: "Проверять ролики через Claude (тратит кредит Anthropic)"
         type: boolean
         default: false
+      calibrate:
+        description: "Калибровка порогов качества (тряска, шум) по планам индекса — таблица в лог, без роликов"
+        type: boolean
+        default: false
       check_old:
         description: "Прогнать визуальную проверку на старых роликах теста 1450 (должны не пройти)"
         type: boolean
@@ -65,6 +69,15 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: remotion/package-lock.json
+
+      - name: Кеш ffmpeg BtbN и стабилизации (движки качества)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ffmpeg-btbn
+            ~/.cache/plaire
+          key: quality-a-v1-${{ github.run_id }}
+          restore-keys: quality-a-v1-
 
       - name: Установить ffmpeg и rclone
         timeout-minutes: 20
@@ -130,6 +143,11 @@ jobs:
         continue-on-error: true
         timeout-minutes: 30
         run: python -m analyze.index 2>&1 | tail -40
+
+      - name: Калибровка порогов качества
+        if: ${{ inputs.calibrate }}
+        timeout-minutes: 30
+        run: python -m scripts.quality_calibrate --limit 40
 
       - name: Собрать ролики
         env:

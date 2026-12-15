@@ -590,3 +590,14 @@ plaire-autoedit/
 - Площадь чехла ≥ 18 % проверяется для C1/C2 (у C3/C4 по самой спецификации чехол меньше).
 - Выход: `Done/<дата>/<n>/cover.jpg` (1080×1920, ≤ 1.5 МБ) + `cover_grid.jpg` (1080×1440); история — `_autoedit_state/covers_index.json`, расход Claude — `_autoedit_state/agents_budget.json` (общий лимит `budget.monthly_usd`).
 - Проверка на архиве: workflow «Обложки (тест)» (`covers.yml`, `scripts/make_covers.py --mode test`) → `Done/_covers_test/contact_sheet.jpg`. Вкладку публикации не меняли: `publish.py` берёт `cover.jpg` из папки ролика как раньше.
+
+### Качество (движки, владелец 15.12, `docs/engines-quality.md` — главнее этого файла в своей части)
+- Этап A: `render/export.py` (Remotion → промежуточный h264 crf 10, кадры PNG, `--color-space=bt709` → один проход
+  x264 crf 17, preset slow, high@4.2, maxrate 20M, теги BT.709 tv; VMAF против промежуточного ≥ 93, иначе crf − 2,
+  один повтор), `render/clean.py` (vid.stab по порогу тряски, проверка кропа ≤ 8 % и чехла в кадре, кэш .trf;
+  `hqdn3d` у тёмных шумных планов, ΔE ≤ 2). Всё — `config.json → quality`, выключается одной строкой.
+- ffmpeg — статическая сборка BtbN (vid.stab, libvmaf, zimg), кэш `~/.cache/ffmpeg-btbn`.
+- `manifest.json → quality`: VMAF, битрейт, размер, цвет, обработки каждого плана. Отчёт — строка «качество (этап A)».
+- Репозиторий публичный: планы роликов (в них ID файлов Диска) в ветку отчётов больше не кладутся.
+- Этапы B–F (RIFE, BiRefNet/SAM/ESRGAN, Lottie, Blender, ИИ-видео) — только после «ок» владельца по этапу A.
+
