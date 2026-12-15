@@ -3,36 +3,92 @@
   "template": "script",
   "style": "premium",
   "fps": 30,
-  "durationInFrames": 228,
+  "durationInFrames": 445,
   "clips": [
    {
     "src": "clips/c0.mp4",
     "from": 0,
-    "durationInFrames": 57,
+    "durationInFrames": 89,
     "pushIn": [
-     1.0,
-     1.07
+     1.364,
+     1.459
     ],
     "role": "a_introducing_open",
-    "offsetY": 326,
+    "offsetY": 330,
     "roomFor": "text",
-    "fill": true,
-    "camera": {},
-    "fillColor": "#eae1d8",
-    "fillGradient": "linear-gradient(to right, #e8dfd6 5.6%, #ebe2d9 16.7%, #ebe2d9 27.8%, #ece2d9 38.9%, #ebe1d8 50.0%, #e9ded6 61.1%, #e8dbd4 72.2%, #e5dbd1 83.3%, #e2d8ce 94.4%)"
+    "transitionOut": {
+     "type": "zoom_blur",
+     "frames": 5
+    },
+    "camera": {}
    },
    {
     "src": "clips/c1.mp4",
-    "from": 57,
-    "durationInFrames": 57,
+    "from": 89,
+    "durationInFrames": 89,
     "pushIn": [
-     1.0,
-     1.04
+     1.364,
+     1.428
     ],
     "role": "a_fact_single",
     "transitionIn": {
-     "type": "cut",
-     "frames": 0
+     "type": "zoom_blur",
+     "frames": 7
+    },
+    "offsetY": 330,
+    "roomFor": "text",
+    "transitionOut": {
+     "type": "zoom_blur",
+     "frames": 5
+    },
+    "camera": {
+     "drift": [
+      -0.024,
+      1.5
+     ]
+    }
+   },
+   {
+    "src": "clips/c2.mp4",
+    "from": 178,
+    "durationInFrames": 67,
+    "pushIn": [
+     1.0,
+     1.053
+    ],
+    "role": "a_fact_single",
+    "transitionIn": {
+     "type": "zoom_blur",
+     "frames": 7
+    },
+    "offsetY": 156,
+    "roomFor": "text",
+    "fill": true,
+    "transitionOut": {
+     "type": "zoom_blur",
+     "frames": 5
+    },
+    "camera": {
+     "drift": [
+      0.008,
+      1.156
+     ]
+    },
+    "fillColor": "#c3bec3",
+    "fillGradient": "linear-gradient(to right, #c5bfc5 5.6%, #c6c0c5 16.7%, #c4bfc3 27.8%, #c4bec3 38.9%, #c4bec4 50.0%, #c3bdc4 61.1%, #bfbac2 72.2%, #bbb8bf 83.3%, #b8b5bc 94.4%)"
+   },
+   {
+    "src": "clips/c3.mp4",
+    "from": 245,
+    "durationInFrames": 67,
+    "pushIn": [
+     1.0,
+     1.041
+    ],
+    "role": "a_fact_single",
+    "transitionIn": {
+     "type": "zoom_blur",
+     "frames": 7
     },
     "transitionOut": {
      "type": "zoom_blur",
@@ -41,60 +97,61 @@
     "camera": {}
    },
    {
-    "src": "clips/c2.mp4",
-    "from": 114,
-    "durationInFrames": 86,
+    "src": "clips/c4.mp4",
+    "from": 312,
+    "durationInFrames": 66,
     "pushIn": [
-     1.0,
-     1.049
+     1.364,
+     1.434
     ],
-    "role": "open_inside",
+    "role": "cta",
     "transitionIn": {
      "type": "zoom_blur",
      "frames": 7
     },
-    "offsetY": 190,
+    "offsetY": 330,
     "roomFor": "text",
-    "fill": true,
-    "camera": {},
-    "fillColor": "#e3d8cf",
-    "fillGradient": "linear-gradient(to right, #e1d8cf 5.6%, #e4dad0 16.7%, #e5dbd0 27.8%, #e6dcd1 38.9%, #e5dacf 50.0%, #e3d6cd 61.1%, #e0d3cb 72.2%, #dccfc7 83.3%, #d3c9bf 94.4%)"
+    "transitionOut": {
+     "type": "zoom_blur",
+     "frames": 5
+    },
+    "camera": {}
    },
    {
-    "src": "clips/c3.mp4",
-    "from": 200,
-    "durationInFrames": 28,
+    "src": "clips/c5.mp4",
+    "from": 378,
+    "durationInFrames": 67,
     "pushIn": [
-     1.0,
-     1.0
+     1.364,
+     1.444
     ],
-    "preroll": true,
-    "freeze": false,
-    "holdStart": 0,
+    "role": "cta",
     "transitionIn": {
-     "type": "cut",
-     "frames": 0
+     "type": "zoom_blur",
+     "frames": 7
     },
-    "role": "loop",
-    "offsetY": 326,
-    "fill": true,
+    "offsetY": 330,
     "roomFor": "text",
-    "fillColor": "#eae1d8",
-    "fillGradient": "linear-gradient(to right, #e8dfd6 5.6%, #ebe2d9 16.7%, #ebe2d9 27.8%, #ece2d9 38.9%, #ebe1d8 50.0%, #e9ded6 61.1%, #e8dbd4 72.2%, #e5dbd1 83.3%, #e2d8ce 94.4%)"
+    "camera": {
+     "drift": [
+      0.524,
+      -0.002
+     ]
+    }
    }
   ],
   "screens": [
    {
     "from": 0,
-    "durationInFrames": 55,
-    "text": "Condoms, carried right.",
+    "durationInFrames": 89,
+    "text": "Gift for him / that isn't socks",
     "eyebrow": null,
     "animateIn": false,
     "role": "a_introducing_open",
-    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+    "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#9.50-14.25",
     "layout": "L1",
     "anim": "none",
-    "beatFrames": 14,
+    "beatFrames": 22,
     "top": 300,
     "color": "ink",
     "plate": false,
@@ -108,95 +165,146 @@
      },
      "accent": {
       "preset": "highlight_box",
-      "word": 1,
-      "start": 7,
-      "land": 21
+      "word": 5,
+      "start": 8,
+      "land": 22
      },
      "exit": {
-      "preset": "blur_out_up",
-      "start": 46,
-      "end": 55
+      "preset": "split_reveal",
+      "start": 75,
+      "end": 89
      },
      "drift": {
       "dir": -1,
-      "pct_per_s": 0.59
+      "pct_per_s": 0.52
      },
-     "stagger": 2.64,
+     "stagger": 2.42,
      "pulse": {
-      "beat": 14.28,
-      "start": 21,
-      "end": 46,
+      "beat": 22.26,
+      "start": 22,
+      "end": 75,
       "amp": 0.025
      }
     },
     "scrim": false,
     "measured": {
-     "lum": 0.9,
-     "detail": 2.7
+     "lum": 0.74,
+     "detail": 1.8
     }
    },
    {
-    "from": 59,
-    "durationInFrames": 55,
-    "text": "Looks like a mini wallet.",
+    "from": 89,
+    "durationInFrames": 89,
+    "text": "A condom case",
     "eyebrow": null,
     "animateIn": true,
     "role": "a_fact_single",
-    "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
+    "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#14.25-19.00",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 14,
+    "beatFrames": 22,
     "top": 300,
     "color": "ink",
     "plate": false,
     "motion": {
      "style": "apple",
      "enter": {
-      "preset": "pop_in",
-      "start": 0,
-      "land": 12,
-      "frames": 12
+      "preset": "letter_rise",
+      "start": 4,
+      "land": 22,
+      "frames": 18
      },
      "accent": {
-      "preset": "underline_draw",
-      "word": 4,
-      "start": 18,
-      "land": 30
+      "preset": "weight_pulse",
+      "word": 1,
+      "start": 30,
+      "land": 54
      },
      "exit": {
-      "preset": "split_reveal",
-      "start": 41,
-      "end": 55
+      "preset": "blur_out_up",
+      "start": 80,
+      "end": 89
      },
      "drift": {
       "dir": 1,
-      "pct_per_s": 0.32
+      "pct_per_s": 0.45
      },
-     "stagger": 2.45,
+     "stagger": 2.08,
      "pulse": {
-      "beat": 14.28,
-      "start": 12,
-      "end": 41,
+      "beat": 22.26,
+      "start": 22,
+      "end": 80,
       "amp": 0.025
      }
     },
     "scrim": false,
     "measured": {
-     "lum": 0.89,
-     "detail": 3.4
+     "lum": 0.77,
+     "detail": 4.8
     }
    },
    {
-    "from": 114,
-    "durationInFrames": 86,
-    "text": "Holds 2. Hidden magnet.",
+    "from": 178,
+    "durationInFrames": 67,
+    "text": "Looks like a mini wallet",
     "eyebrow": null,
     "animateIn": true,
-    "role": "open_inside",
-    "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
+    "role": "a_fact_single",
+    "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#3.20-6.41",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 14,
+    "beatFrames": 22,
+    "top": 300,
+    "color": "ink",
+    "plate": false,
+    "motion": {
+     "style": "apple",
+     "enter": {
+      "preset": "mask_up",
+      "start": 6,
+      "land": 22,
+      "frames": 16
+     },
+     "accent": {
+      "preset": "underline_draw",
+      "word": 4,
+      "start": 29,
+      "land": 41
+     },
+     "exit": {
+      "preset": "split_reveal",
+      "start": 53,
+      "end": 67
+     },
+     "drift": {
+      "dir": -1,
+      "pct_per_s": 0.58
+     },
+     "stagger": 2.51,
+     "pulse": {
+      "beat": 22.26,
+      "start": 22,
+      "end": 53,
+      "amp": 0.025
+     }
+    },
+    "scrim": false,
+    "measured": {
+     "lum": 0.78,
+     "detail": 3.3
+    }
+   },
+   {
+    "from": 245,
+    "durationInFrames": 67,
+    "text": "Holds 2",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "a_fact_single",
+    "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
+    "layout": "L1",
+    "anim": "reveal",
+    "beatFrames": 22,
     "top": 300,
     "color": "ink",
     "plate": false,
@@ -204,214 +312,220 @@
      "style": "apple",
      "enter": {
       "preset": "word_cascade",
-      "start": 14,
-      "land": 29,
+      "start": 7,
+      "land": 22,
       "frames": 15
      },
      "accent": {
       "preset": "highlight_box",
-      "word": 3,
-      "start": 36,
-      "land": 50
+      "word": 0,
+      "start": 28,
+      "land": 42
      },
      "exit": {
       "preset": "blur_out_up",
-      "start": 77,
-      "end": 86
+      "start": 58,
+      "end": 67
      },
      "drift": {
-      "dir": -1,
-      "pct_per_s": 0.56
+      "dir": 1,
+      "pct_per_s": 0.34
      },
-     "stagger": 2.5,
+     "stagger": 1.95,
      "pulse": {
-      "beat": 14.28,
-      "start": 29,
-      "end": 77,
+      "beat": 22.26,
+      "start": 22,
+      "end": 58,
       "amp": 0.025
      }
     },
     "scrim": false,
     "measured": {
-     "lum": 0.88,
-     "detail": 4.8
+     "lum": 0.79,
+     "detail": 7.1
     }
    },
    {
-    "from": 200,
-    "durationInFrames": 28,
-    "text": "Condoms, carried right.",
+    "from": 312,
+    "durationInFrames": 66,
+    "text": "€19 for the first 20",
     "eyebrow": null,
     "animateIn": true,
-    "role": "loop",
-    "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
+    "role": "cta",
+    "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#14.25-19.00",
     "layout": "L1",
     "anim": "reveal",
-    "beatFrames": 14,
+    "beatFrames": 22,
     "top": 300,
-    "holdEnd": true,
     "color": "ink",
     "plate": false,
     "motion": {
      "style": "apple",
      "enter": {
-      "preset": "blur_rise",
-      "start": 0,
-      "land": 14,
-      "frames": 14
+      "preset": "pop_in",
+      "start": 10,
+      "land": 22,
+      "frames": 12
      },
-     "accent": null,
-     "exit": null,
+     "accent": {
+      "preset": "scale_punch",
+      "word": 3,
+      "start": 29,
+      "land": 44
+     },
+     "exit": {
+      "preset": "blur_out_up",
+      "start": 57,
+      "end": 66
+     },
      "drift": {
-      "dir": 1,
-      "pct_per_s": 0.0
+      "dir": -1,
+      "pct_per_s": 0.57
      },
-     "stagger": 2.32,
-     "pulse": null
+     "stagger": 2.17,
+     "pulse": {
+      "beat": 22.26,
+      "start": 22,
+      "end": 57,
+      "amp": 0.025
+     }
     },
     "scrim": false,
     "measured": {
-     "lum": 0.89,
-     "detail": 3.2
+     "lum": 0.78,
+     "detail": 5.9
+    }
+   },
+   {
+    "from": 378,
+    "durationInFrames": 67,
+    "text": "plaire.eu",
+    "eyebrow": null,
+    "animateIn": true,
+    "role": "cta",
+    "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#9.50-14.25",
+    "layout": "L1",
+    "anim": "reveal",
+    "beatFrames": 22,
+    "top": 300,
+    "color": "ink",
+    "plate": false,
+    "motion": {
+     "style": "apple",
+     "enter": {
+      "preset": "line_wipe",
+      "start": 8,
+      "land": 23,
+      "frames": 15
+     },
+     "accent": {
+      "preset": "color_sweep",
+      "word": 0,
+      "start": 28,
+      "land": 43
+     },
+     "exit": null,
+     "drift": {
+      "dir": 1,
+      "pct_per_s": 0.36
+     },
+     "stagger": 2.36,
+     "pulse": {
+      "beat": 22.26,
+      "start": 23,
+      "end": 67,
+      "amp": 0.025
+     }
+    },
+    "scrim": false,
+    "measured": {
+     "lum": 0.72,
+     "detail": 15.3
     }
    }
   ],
   "textColor": "white",
   "endFrame": null,
-  "threeD": [
-   {
-    "type": "spiral",
-    "scene": "t_spiral",
-    "model": "models/cognac.glb",
-    "tune": {
-     "roughness": 0.45,
-     "tint": 0.85,
-     "normalScale": 0.5,
-     "hue": 14.7,
-     "sat": 1.08
-    },
-    "from": 43,
-    "durationInFrames": 29,
-    "fade": 3,
-    "clipA": 0,
-    "clipB": 1,
-    "poses": "AB",
-    "color": "cognac",
-    "ink": "#121212",
-    "restoreScreens": [
-     [
-      0,
-      0,
-      57
-     ],
-     [
-      1,
-      57,
-      57
-     ],
-     [
-      2,
-      114,
-      86
-     ],
-     [
-      3,
-      200,
-      28
-     ]
-    ],
-    "restoreClip": {
-     "type": "zoom_blur",
-     "frames": 7
-    },
-    "restoreClipOut": {
-     "type": "zoom_blur",
-     "frames": 5
-    },
-    "poseA": {
-     "cx": 438.5,
-     "cy": 1509.0,
-     "h": 573.2,
-     "w": 575.5,
-     "roll": -16.8,
-     "yaw": 0.0,
-     "pitch": 0.0
-    },
-    "poseB": {
-     "cx": 541.7,
-     "cy": 955.5,
-     "h": 471.2,
-     "w": 491.2,
-     "roll": -3.6,
-     "yaw": 0.0,
-     "pitch": 0.0
-    },
-    "bgImage": "clips/tA_4.jpg",
-    "bgImage2": "clips/tB_4.jpg",
-    "bgSharp": true,
-    "light": {
-     "x": -1.0,
-     "y": 1.0,
-     "warm": true
-    },
-    "grain": 0.03
-   }
-  ],
+  "threeD": [],
   "textAnim": "reveal",
   "textMode": "script"
  },
  "shots": [
   {
-   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
-   "file": "IMG_1444.MOV",
+   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#9.50-14.25",
+   "file": "IMG_1293.mov",
    "role": "a_introducing_open",
-   "world": "studio_paper",
-   "hands": "none",
-   "color": "cognac",
+   "world": "gloves",
+   "hands": "gloves",
+   "color": "black",
    "inside": false,
    "both": false,
-   "dur": 1.904,
+   "dur": 2.968,
    "three": null
   },
   {
-   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
-   "file": "IMG_1438.MOV",
+   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#14.25-19.00",
+   "file": "IMG_1293.mov",
    "role": "a_fact_single",
-   "world": "studio_paper",
-   "hands": "none",
-   "color": "cognac",
+   "world": "gloves",
+   "hands": "gloves",
+   "color": "black",
    "inside": false,
    "both": false,
-   "dur": 1.904,
+   "dur": 2.968,
    "three": null
   },
   {
-   "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
-   "file": "IMG_1440.MOV",
-   "role": "open_inside",
-   "world": "studio_paper",
-   "hands": "none",
-   "color": "cognac",
+   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#3.20-6.41",
+   "file": "IMG_1393.mov",
+   "role": "a_fact_single",
+   "world": "gloves",
+   "hands": "gloves",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 2.226,
+   "three": null
+  },
+  {
+   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
+   "file": "IMG_1393.mov",
+   "role": "a_fact_single",
+   "world": "gloves",
+   "hands": "gloves",
+   "color": "black",
    "inside": true,
    "both": false,
-   "dur": 2.856,
+   "dur": 2.226,
    "three": null
   },
   {
-   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
-   "file": "IMG_1444.MOV",
-   "role": "loop",
-   "world": "studio_paper",
-   "hands": "none",
-   "color": "cognac",
+   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#14.25-19.00",
+   "file": "IMG_1293.mov",
+   "role": "cta",
+   "world": "gloves",
+   "hands": "gloves",
+   "color": "black",
    "inside": false,
    "both": false,
-   "dur": 0.952,
+   "dur": 2.226,
+   "three": null
+  },
+  {
+   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#9.50-14.25",
+   "file": "IMG_1293.mov",
+   "role": "cta",
+   "world": "gloves",
+   "hands": "gloves",
+   "color": "black",
+   "inside": false,
+   "both": false,
+   "dur": 2.226,
    "three": null
   }
  ],
  "checks": {
-  "world": "studio_paper",
+  "world": "gloves",
   "world_share": 1.0,
   "world_consistency": true,
   "hands_consistency": true,
@@ -419,35 +533,39 @@
   "reading_time_ok": true,
   "cuts_on_beats": true,
   "whole_bars": true,
-  "first_cut_s": 1.9,
-  "max_shot_s": 2.86,
+  "first_cut_s": 2.97,
+  "max_shot_s": 2.97,
   "price_on_screen": false,
-  "3d_share": 0.13,
-  "3d_share_ok": true,
-  "3d_landing": [
-   {
-    "ok": true,
-    "iou": 0.939,
-    "angle_diff": 0.0
-   }
-  ],
-  "loop_ssim": 0.974
+  "3d_share": 0.0,
+  "3d_share_ok": true
  },
  "visual": null,
  "script": {
-  "id": "2026-12-14_studio3d_cognac",
-  "type": "premium_product",
+  "id": "2026-12-15_x15a_gloves_black",
+  "type": "gift_behind",
   "purpose": "organic",
   "series": null,
-  "brief_id": "daily_studio3d",
-  "world": "studio_paper",
-  "color": "cognac",
-  "max_s": 9.0,
-  "structure": "a_introducing_open → a_fact_single → open_inside → a_hard_stop_loop",
-  "angle": "Закреплённый формат (студия): 3D-переход между двумя закрытыми планами, открытый чехол.",
+  "brief_id": "xmas_2026_x15a",
+  "world": "gloves",
+  "color": "black",
+  "locked_text": true,
+  "reuse_shots": true,
+  "season": "xmas_2026",
+  "phase": "gift",
+  "plan_id": "x15a",
+  "slot": "12:00",
+  "xmas_type": "gift",
+  "promote_ok": true,
+  "organic_only": false,
+  "promo": "FIRST20",
+  "cutoff_used": false,
+  "shot_hint": "коробка или подарок в руках, чехол открыт с двумя внутри",
+  "structure": "a_introducing_open → a_fact_single → a_fact_single → a_fact_single → cta → cta",
+  "angle": "Праздничный план x15a (gift), текст согласован владельцем — не менять.",
   "hook": {
    "text": [
-    "Condoms, carried right."
+    "Gift for him",
+    "that isn't socks"
    ],
    "mechanic": "bold_claim"
   },
@@ -460,9 +578,9 @@
     ],
     "role": "a_introducing_open",
     "shot_need": {
-     "need": "hero_closed"
+     "need": "open_action"
     },
-    "on_screen": "Condoms, carried right.",
+    "on_screen": "Gift for him / that isn't socks",
     "layout": "L1"
    },
    {
@@ -473,523 +591,383 @@
     ],
     "role": "a_fact_single",
     "shot_need": {
-     "need": "hero_closed"
+     "need": "any"
     },
-    "on_screen": "Looks like a mini wallet."
+    "on_screen": "A condom case"
    },
    {
     "n": 3,
     "beats": [
      9,
-     14
+     11
     ],
-    "role": "open_inside",
+    "role": "a_fact_single",
     "shot_need": {
-     "need": "open_inside"
+     "need": "any"
     },
-    "on_screen": "Holds 2. Hidden magnet."
+    "on_screen": "Looks like a mini wallet"
    },
    {
     "n": 4,
     "beats": [
-     15,
-     16
+     12,
+     14
     ],
-    "role": "loop",
-    "match_to": 1,
-    "hard_stop": true
+    "role": "a_fact_single",
+    "shot_need": {
+     "need": "any"
+    },
+    "on_screen": "Holds 2"
+   },
+   {
+    "n": 5,
+    "beats": [
+     15,
+     17
+    ],
+    "role": "cta",
+    "shot_need": {
+     "need": "any"
+    },
+    "on_screen": "€19 for the first 20"
+   },
+   {
+    "n": 6,
+    "beats": [
+     18,
+     20
+    ],
+    "role": "cta",
+    "shot_need": {
+     "need": "open_action"
+    },
+    "on_screen": "plaire.eu"
    }
   ],
   "audio": {
    "mode": "music"
   },
+  "clean_source_audio": true,
+  "_xmas": {
+   "day": "2026-12-15",
+   "video": {
+    "slot": "12:00",
+    "id": "x15a",
+    "type": "gift",
+    "organic_only": false,
+    "promote_ok": true,
+    "hook": {
+     "text": "Gift for him / that isn't socks"
+    },
+    "on_screen": [
+     {
+      "text": "A condom case"
+     },
+     {
+      "text": "Looks like a mini wallet"
+     },
+     {
+      "text": "Holds 2"
+     }
+    ],
+    "cta": [
+     {
+      "text": "€19 for the first 20",
+      "tag": "PROMO",
+      "promo_off": "€29 · Free EU shipping"
+     },
+     {
+      "text": "plaire.eu"
+     }
+    ],
+    "caption_tiktok": {
+     "text": "a condom case that looks like a mini wallet. gift for him, sorted 🎁 €19 for the first 20 buyers, no code needed → plaire.eu",
+     "tag": "PROMO",
+     "promo_off": "a condom case that looks like a mini wallet. gift for him, sorted 🎁 free shipping across the EU → plaire.eu"
+    },
+    "shots": "коробка или подарок в руках, чехол открыт с двумя внутри"
+   },
+   "phase": "gift",
+   "colour": "black",
+   "world": "gloves",
+   "pack": {
+    "layout": "L1",
+    "text_anim": "reveal",
+    "pace": "slow",
+    "cut_style": "zoom_blur"
+   },
+   "promo": true,
+   "cutoff": "2026-12-20",
+   "tags": "#condomcase #giftforhim #christmasgift #secretsanta",
+   "seed": 1479930,
+   "k": 0
+  },
   "visual_pack": {
    "layout": "L1",
    "text_anim": "reveal",
    "pace": "slow",
-   "transition_3d": "t_spiral",
+   "cut_style": "zoom_blur",
+   "transition_3d": null,
    "audio_mode": "music",
-   "motion_style": "apple",
-   "cut_style": "zoom_blur"
+   "motion_style": "apple"
   },
-  "facts_used": [
-   "Eco-leather",
-   "Holds 2",
-   "Ultra-slim",
-   "Hidden magnetic closure"
-  ],
+  "facts_used": [],
   "captions": {
-   "structure": "one_liner",
-   "tiktok": "holds 2. Hidden magnet 🤎 cognac brown condom case that looks like a mini wallet\n#condomcase #plaire #minimalstyle #designobjects",
-   "instagram": "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
-   "pinned_comment": "Tag someone who needs one 👇"
-  },
-  "captions_options": {
-   "tiktok": [
-    "looks like a mini wallet 🤎 ultra-slim cognac brown condom case, closes with a hidden magnet\n#condomcase #plaire #edc #everydaycarry",
-    "looks like a mini wallet 🤎 ultra-slim cognac brown condom case, closes with a hidden magnet\n#condomcase #plaire #mensstyle #minimalstyle",
-    "looks like a mini wallet 🤎 ultra-slim cognac brown condom case, closes with a hidden magnet\n#condomcase #plaire #minimalstyle #designobjects",
-    "looks like a mini wallet 🤎 ultra-slim cognac brown condom case, closes with a hidden magnet\n#condomcase #plaire #pocketessentials #edc",
-    "holds 2. Hidden magnet 🤎 ultra-slim cognac brown condom case, closes with a hidden magnet\n#condomcase #plaire #edc #everydaycarry",
-    "holds 2. Hidden magnet 🤎 ultra-slim cognac brown condom case, closes with a hidden magnet\n#condomcase #plaire #mensstyle #minimalstyle",
-    "holds 2. Hidden magnet 🤎 ultra-slim cognac brown condom case, closes with a hidden magnet\n#condomcase #plaire #minimalstyle #designobjects",
-    "holds 2. Hidden magnet 🤎 ultra-slim cognac brown condom case, closes with a hidden magnet\n#condomcase #plaire #pocketessentials #edc",
-    "condoms, carried right 🤎 two condoms, one ultra-slim condom case in cognac brown\n#condomcase #plaire #edc #everydaycarry",
-    "condoms, carried right 🤎 two condoms, one ultra-slim condom case in cognac brown\n#condomcase #plaire #mensstyle #minimalstyle",
-    "condoms, carried right 🤎 two condoms, one ultra-slim condom case in cognac brown\n#condomcase #plaire #minimalstyle #designobjects",
-    "condoms, carried right 🤎 two condoms, one ultra-slim condom case in cognac brown\n#condomcase #plaire #pocketessentials #edc",
-    "looks like a mini wallet 🤎 two condoms, one ultra-slim condom case in cognac brown\n#condomcase #plaire #edc #everydaycarry",
-    "looks like a mini wallet 🤎 two condoms, one ultra-slim condom case in cognac brown\n#condomcase #plaire #mensstyle #minimalstyle",
-    "looks like a mini wallet 🤎 two condoms, one ultra-slim condom case in cognac brown\n#condomcase #plaire #minimalstyle #designobjects",
-    "looks like a mini wallet 🤎 two condoms, one ultra-slim condom case in cognac brown\n#condomcase #plaire #pocketessentials #edc",
-    "holds 2. Hidden magnet 🤎 two condoms, one ultra-slim condom case in cognac brown\n#condomcase #plaire #edc #everydaycarry",
-    "holds 2. Hidden magnet 🤎 two condoms, one ultra-slim condom case in cognac brown\n#condomcase #plaire #mensstyle #minimalstyle",
-    "holds 2. Hidden magnet 🤎 two condoms, one ultra-slim condom case in cognac brown\n#condomcase #plaire #minimalstyle #designobjects",
-    "holds 2. Hidden magnet 🤎 two condoms, one ultra-slim condom case in cognac brown\n#condomcase #plaire #pocketessentials #edc",
-    "condoms, carried right 🤎 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #edc #everydaycarry",
-    "condoms, carried right 🤎 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #mensstyle #minimalstyle",
-    "condoms, carried right 🤎 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #minimalstyle #designobjects",
-    "condoms, carried right 🤎 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #pocketessentials #edc",
-    "looks like a mini wallet 🤎 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #edc #everydaycarry",
-    "looks like a mini wallet 🤎 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #mensstyle #minimalstyle",
-    "looks like a mini wallet 🤎 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #minimalstyle #designobjects",
-    "looks like a mini wallet 🤎 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #pocketessentials #edc",
-    "holds 2. Hidden magnet 🤎 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #edc #everydaycarry",
-    "holds 2. Hidden magnet 🤎 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #mensstyle #minimalstyle",
-    "holds 2. Hidden magnet 🤎 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #minimalstyle #designobjects",
-    "holds 2. Hidden magnet 🤎 this condom case looks like a mini wallet and holds 2\n#condomcase #plaire #pocketessentials #edc",
-    "condoms, carried right 🤎 cognac brown eco-leather condom case with room for 2\n#condomcase #plaire #edc #everydaycarry",
-    "condoms, carried right 🤎 cognac brown eco-leather condom case with room for 2\n#condomcase #plaire #mensstyle #minimalstyle",
-    "condoms, carried right 🤎 cognac brown eco-leather condom case with room for 2\n#condomcase #plaire #minimalstyle #designobjects",
-    "condoms, carried right 🤎 cognac brown eco-leather condom case with room for 2\n#condomcase #plaire #pocketessentials #edc",
-    "looks like a mini wallet 🤎 cognac brown eco-leather condom case with room for 2\n#condomcase #plaire #edc #everydaycarry",
-    "looks like a mini wallet 🤎 cognac brown eco-leather condom case with room for 2\n#condomcase #plaire #mensstyle #minimalstyle",
-    "looks like a mini wallet 🤎 cognac brown eco-leather condom case with room for 2\n#condomcase #plaire #minimalstyle #designobjects",
-    "looks like a mini wallet 🤎 cognac brown eco-leather condom case with room for 2\n#condomcase #plaire #pocketessentials #edc",
-    "holds 2. Hidden magnet 🤎 cognac brown eco-leather condom case with room for 2\n#condomcase #plaire #edc #everydaycarry",
-    "holds 2. Hidden magnet 🤎 cognac brown eco-leather condom case with room for 2\n#condomcase #plaire #mensstyle #minimalstyle",
-    "holds 2. Hidden magnet 🤎 cognac brown eco-leather condom case with room for 2\n#condomcase #plaire #minimalstyle #designobjects",
-    "holds 2. Hidden magnet 🤎 cognac brown eco-leather condom case with room for 2\n#condomcase #plaire #pocketessentials #edc",
-    "condoms, carried right 🤎 a hidden magnet keeps this cognac brown condom case shut\n#condomcase #plaire #edc #everydaycarry",
-    "condoms, carried right 🤎 a hidden magnet keeps this cognac brown condom case shut\n#condomcase #plaire #mensstyle #minimalstyle",
-    "condoms, carried right 🤎 a hidden magnet keeps this cognac brown condom case shut\n#condomcase #plaire #minimalstyle #designobjects",
-    "condoms, carried right 🤎 a hidden magnet keeps this cognac brown condom case shut\n#condomcase #plaire #pocketessentials #edc",
-    "looks like a mini wallet 🤎 a hidden magnet keeps this cognac brown condom case shut\n#condomcase #plaire #edc #everydaycarry",
-    "looks like a mini wallet 🤎 a hidden magnet keeps this cognac brown condom case shut\n#condomcase #plaire #mensstyle #minimalstyle",
-    "looks like a mini wallet 🤎 a hidden magnet keeps this cognac brown condom case shut\n#condomcase #plaire #minimalstyle #designobjects",
-    "looks like a mini wallet 🤎 a hidden magnet keeps this cognac brown condom case shut\n#condomcase #plaire #pocketessentials #edc",
-    "holds 2. Hidden magnet 🤎 a hidden magnet keeps this cognac brown condom case shut\n#condomcase #plaire #edc #everydaycarry",
-    "holds 2. Hidden magnet 🤎 a hidden magnet keeps this cognac brown condom case shut\n#condomcase #plaire #mensstyle #minimalstyle",
-    "holds 2. Hidden magnet 🤎 a hidden magnet keeps this cognac brown condom case shut\n#condomcase #plaire #minimalstyle #designobjects",
-    "holds 2. Hidden magnet 🤎 a hidden magnet keeps this cognac brown condom case shut\n#condomcase #plaire #pocketessentials #edc",
-    "condoms, carried right 🤎 cognac brown eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #edc #everydaycarry",
-    "condoms, carried right 🤎 cognac brown eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #mensstyle #minimalstyle",
-    "condoms, carried right 🤎 cognac brown eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #minimalstyle #designobjects",
-    "condoms, carried right 🤎 cognac brown eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #pocketessentials #edc",
-    "looks like a mini wallet 🤎 cognac brown eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #edc #everydaycarry",
-    "looks like a mini wallet 🤎 cognac brown eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #mensstyle #minimalstyle",
-    "looks like a mini wallet 🤎 cognac brown eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #minimalstyle #designobjects",
-    "looks like a mini wallet 🤎 cognac brown eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #pocketessentials #edc",
-    "holds 2. Hidden magnet 🤎 cognac brown eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #edc #everydaycarry",
-    "holds 2. Hidden magnet 🤎 cognac brown eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #mensstyle #minimalstyle",
-    "holds 2. Hidden magnet 🤎 cognac brown eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #minimalstyle #designobjects",
-    "holds 2. Hidden magnet 🤎 cognac brown eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #pocketessentials #edc",
-    "condoms, carried right 🤎 a slim condom case in cognac brown eco-leather that holds 2\n#condomcase #plaire #edc #everydaycarry",
-    "condoms, carried right 🤎 a slim condom case in cognac brown eco-leather that holds 2\n#condomcase #plaire #mensstyle #minimalstyle",
-    "condoms, carried right 🤎 a slim condom case in cognac brown eco-leather that holds 2\n#condomcase #plaire #minimalstyle #designobjects",
-    "condoms, carried right 🤎 a slim condom case in cognac brown eco-leather that holds 2\n#condomcase #plaire #pocketessentials #edc",
-    "looks like a mini wallet 🤎 a slim condom case in cognac brown eco-leather that holds 2\n#condomcase #plaire #edc #everydaycarry",
-    "looks like a mini wallet 🤎 a slim condom case in cognac brown eco-leather that holds 2\n#condomcase #plaire #mensstyle #minimalstyle",
-    "looks like a mini wallet 🤎 a slim condom case in cognac brown eco-leather that holds 2\n#condomcase #plaire #minimalstyle #designobjects",
-    "looks like a mini wallet 🤎 a slim condom case in cognac brown eco-leather that holds 2\n#condomcase #plaire #pocketessentials #edc",
-    "holds 2. Hidden magnet 🤎 a slim condom case in cognac brown eco-leather that holds 2\n#condomcase #plaire #edc #everydaycarry",
-    "holds 2. Hidden magnet 🤎 a slim condom case in cognac brown eco-leather that holds 2\n#condomcase #plaire #mensstyle #minimalstyle",
-    "holds 2. Hidden magnet 🤎 a slim condom case in cognac brown eco-leather that holds 2\n#condomcase #plaire #minimalstyle #designobjects",
-    "holds 2. Hidden magnet 🤎 a slim condom case in cognac brown eco-leather that holds 2\n#condomcase #plaire #pocketessentials #edc",
-    "condoms, carried right 🤎 a cognac brown condom case that looks like a mini wallet\n#condomcase #plaire #edc #everydaycarry",
-    "condoms, carried right 🤎 a cognac brown condom case that looks like a mini wallet\n#condomcase #plaire #mensstyle #minimalstyle",
-    "condoms, carried right 🤎 a cognac brown condom case that looks like a mini wallet\n#condomcase #plaire #minimalstyle #designobjects",
-    "condoms, carried right 🤎 a cognac brown condom case that looks like a mini wallet\n#condomcase #plaire #pocketessentials #edc",
-    "looks like a mini wallet 🤎 a cognac brown condom case that looks like a mini wallet\n#condomcase #plaire #edc #everydaycarry",
-    "looks like a mini wallet 🤎 a cognac brown condom case that looks like a mini wallet\n#condomcase #plaire #mensstyle #minimalstyle",
-    "looks like a mini wallet 🤎 a cognac brown condom case that looks like a mini wallet\n#condomcase #plaire #minimalstyle #designobjects",
-    "looks like a mini wallet 🤎 a cognac brown condom case that looks like a mini wallet\n#condomcase #plaire #pocketessentials #edc",
-    "holds 2. Hidden magnet 🤎 a cognac brown condom case that looks like a mini wallet\n#condomcase #plaire #edc #everydaycarry",
-    "holds 2. Hidden magnet 🤎 a cognac brown condom case that looks like a mini wallet\n#condomcase #plaire #mensstyle #minimalstyle",
-    "holds 2. Hidden magnet 🤎 a cognac brown condom case that looks like a mini wallet\n#condomcase #plaire #minimalstyle #designobjects",
-    "holds 2. Hidden magnet 🤎 a cognac brown condom case that looks like a mini wallet\n#condomcase #plaire #pocketessentials #edc",
-    "condoms, carried right 🤎 ultra-slim cognac brown condom case, closes with a hidden magnet\n#condomcase #plaire #edc #everydaycarry",
-    "condoms, carried right 🤎 ultra-slim cognac brown condom case, closes with a hidden magnet\n#condomcase #plaire #mensstyle #minimalstyle",
-    "condoms, carried right 🤎 ultra-slim cognac brown condom case, closes with a hidden magnet\n#condomcase #plaire #minimalstyle #designobjects",
-    "condoms, carried right 🤎 ultra-slim cognac brown condom case, closes with a hidden magnet\n#condomcase #plaire #pocketessentials #edc"
-   ],
-   "instagram": [
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
-    "Condoms, carried right. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
-    "Condoms, carried right. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
-    "Condoms, carried right. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
-    "Condoms, carried right. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. A condom case that looks like a mini wallet. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
-    "Condoms, carried right. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. A condom case that looks like a mini wallet. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
-    "Condoms, carried right. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. A condom case that looks like a mini wallet. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
-    "Condoms, carried right. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. A condom case that looks like a mini wallet. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
-    "Condoms, carried right. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
-    "Condoms, carried right. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
-    "Condoms, carried right. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
-    "Condoms, carried right. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. Cognac Brown eco-leather condom case with a hidden magnetic closure and room for two.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
-    "Condoms, carried right. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
-    "Condoms, carried right. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
-    "Condoms, carried right. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
-    "Condoms, carried right. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. An ultra-slim condom case in Cognac Brown eco-leather. Holds 2.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
-    "Condoms, carried right. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
-    "Condoms, carried right. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
-    "Condoms, carried right. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
-    "Condoms, carried right. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. This condom case looks like a mini wallet and closes with a hidden magnet. Cognac Brown.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
-    "Condoms, carried right. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
-    "Condoms, carried right. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShips free across the EU, 14 days to return.\nplaire.eu — link in bio\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
-    "Condoms, carried right. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nLink in bio: plaire.eu\nFree shipping in the EU · returns within 14 days\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
-    "Condoms, carried right. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
-    "Holds 2. Hidden magnet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #everydaycarry #mensaccessories",
-    "Holds 2. Hidden magnet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #mensaccessories #minimalstyle",
-    "Holds 2. Hidden magnet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #designobjects #edc",
-    "Holds 2. Hidden magnet. Holds 2. An ultra-slim Cognac Brown eco-leather condom case with a hidden magnet.\nShop at plaire.eu (link in bio).\n14-day returns, free EU shipping\n#condomcase #pocketessentials #minimalstyle",
-    "Condoms, carried right. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-    "Condoms, carried right. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-    "Condoms, carried right. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
-    "Condoms, carried right. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc",
-    "Looks like a mini wallet. Cognac Brown eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\nFree EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #pocketessentials #minimalstyle"
-   ],
-   "pinned_comment": [
-    "Tag someone who needs one 👇",
-    "First thing you noticed? 👇",
-    "Jeans pocket or jacket pocket? 👇",
-    "Which detail sold it? 👇",
-    "Black or cognac for you? 👇",
-    "Where do yours live right now? 👇",
-    "Wallet, pocket or bag? 👇",
-    "Which colour would you carry? 👇",
-    "Be honest: where are yours right now? 👇",
-    "Team black or team cognac? 👇",
-    "Would you gift one? 👇",
-    "Rate the design from 1 to 10 👇"
-   ]
+   "structure": "locked",
+   "tiktok": "a condom case that looks like a mini wallet. gift for him, sorted 🎁 €19 for the first 20 buyers, no code needed → plaire.eu\n#condomcase #giftforhim #christmasgift #secretsanta",
+   "instagram": "A condom case that looks like a mini wallet. gift for him, sorted 🎁 €19 for the first 20 buyers, no code needed\nEco-leather condom case with room for two. Arrives in a Plaire box.\n#condomcase #giftforhim #christmasgift #secretsanta\nFree shipping across the EU · plaire.eu",
+   "pinned_comment": "Ships free across the EU 🇪🇺 Comes in a Plaire box. €19 for the first 20, no code needed."
   },
   "cover": {
-   "cover_text": "*Prepared*, / not obvious.",
-   "cover_options": [
-    "Soft / *eco-leather*.",
-    "A *grown-up* / condom case.",
-    "Pocket-ready / *protection*.",
-    "Two condoms. / One *case*.",
-    "Forget / the *tin*.",
-    "*Holds 2*.",
-    "*Ultra-slim*.",
-    "*Discreet*.",
-    "*Eco-leather*.",
-    "Not in your / *wallet* anymore.",
-    "Finally, a / *proper* case.",
-    "Wallets *crush*. / This doesn't.",
-    "Keep them / *flat*.",
-    "A *home* for / your condoms.",
-    "*Discreet* / by design.",
-    "Carry two, / *quietly*.",
-    "The *slim* / condom case.",
-    "Eco-leather, / *ultra-slim*.",
-    "Looks like / a *wallet*.",
-    "No more *crushed* / wrappers.",
-    "Your *wallet* / deserves better.",
-    "Ready when / it *matters*.",
-    "Everyday carry, / *upgraded*.",
-    "Small case. / Big *relief*."
+   "cover_text": "Gift for him / that isn't socks",
+   "cover_options": [],
+   "cover_eyebrow": "Condom case · Black"
+  },
+  "fallback": {
+   "id": "2026-12-15_x15a_studio_black_spare",
+   "type": "gift_behind",
+   "purpose": "organic",
+   "series": null,
+   "brief_id": "xmas_2026_x15a",
+   "world": "studio_paper",
+   "color": "black",
+   "locked_text": true,
+   "reuse_shots": true,
+   "season": "xmas_2026",
+   "phase": "gift",
+   "plan_id": "x15a",
+   "slot": "12:00",
+   "xmas_type": "gift",
+   "promote_ok": true,
+   "organic_only": false,
+   "promo": "FIRST20",
+   "cutoff_used": false,
+   "shot_hint": "коробка или подарок в руках, чехол открыт с двумя внутри",
+   "structure": "a_introducing_open → open_inside → a_fact_single → open_inside → cta → cta",
+   "angle": "Праздничный план x15a (gift), текст согласован владельцем — не менять.",
+   "hook": {
+    "text": [
+     "Gift for him",
+     "that isn't socks"
+    ],
+    "mechanic": "bold_claim"
+   },
+   "beats": [
+    {
+     "n": 1,
+     "beats": [
+      1,
+      4
+     ],
+     "role": "a_introducing_open",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "Gift for him / that isn't socks",
+     "layout": "L1"
+    },
+    {
+     "n": 2,
+     "beats": [
+      5,
+      8
+     ],
+     "role": "open_inside",
+     "shot_need": {
+      "need": "open_inside"
+     },
+     "on_screen": "A condom case"
+    },
+    {
+     "n": 3,
+     "beats": [
+      9,
+      12
+     ],
+     "role": "a_fact_single",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "Looks like a mini wallet"
+    },
+    {
+     "n": 4,
+     "beats": [
+      13,
+      16
+     ],
+     "role": "open_inside",
+     "shot_need": {
+      "need": "open_inside"
+     },
+     "on_screen": "Holds 2"
+    },
+    {
+     "n": 5,
+     "beats": [
+      17,
+      20
+     ],
+     "role": "cta",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "€19 for the first 20"
+    },
+    {
+     "n": 6,
+     "beats": [
+      21,
+      24
+     ],
+     "role": "cta",
+     "shot_need": {
+      "need": "hero_closed"
+     },
+     "on_screen": "plaire.eu"
+    }
    ],
-   "cover_eyebrow": "Condom case · Cognac Brown",
-   "cover_fact": "Hidden magnetic closure · Ultra-slim · Holds 2"
+   "audio": {
+    "mode": "music"
+   },
+   "clean_source_audio": true,
+   "_xmas": {
+    "day": "2026-12-15",
+    "video": {
+     "slot": "12:00",
+     "id": "x15a",
+     "type": "gift",
+     "organic_only": false,
+     "promote_ok": true,
+     "hook": {
+      "text": "Gift for him / that isn't socks"
+     },
+     "on_screen": [
+      {
+       "text": "A condom case"
+      },
+      {
+       "text": "Looks like a mini wallet"
+      },
+      {
+       "text": "Holds 2"
+      }
+     ],
+     "cta": [
+      {
+       "text": "€19 for the first 20",
+       "tag": "PROMO",
+       "promo_off": "€29 · Free EU shipping"
+      },
+      {
+       "text": "plaire.eu"
+      }
+     ],
+     "caption_tiktok": {
+      "text": "a condom case that looks like a mini wallet. gift for him, sorted 🎁 €19 for the first 20 buyers, no code needed → plaire.eu",
+      "tag": "PROMO",
+      "promo_off": "a condom case that looks like a mini wallet. gift for him, sorted 🎁 free shipping across the EU → plaire.eu"
+     },
+     "shots": "коробка или подарок в руках, чехол открыт с двумя внутри"
+    },
+    "phase": "gift",
+    "colour": "black",
+    "world": "studio_paper",
+    "pack": {
+     "layout": "L1",
+     "text_anim": "words",
+     "pace": "medium",
+     "cut_style": "zoom_spin"
+    },
+    "promo": true,
+    "cutoff": "2026-12-20",
+    "tags": "#condomcase #giftforhim #christmasgift #secretsanta",
+    "seed": 1479931,
+    "k": 1
+   },
+   "visual_pack": {
+    "layout": "L1",
+    "text_anim": "words",
+    "pace": "medium",
+    "cut_style": "zoom_spin",
+    "transition_3d": null,
+    "audio_mode": "music",
+    "motion_style": "apple"
+   },
+   "facts_used": [],
+   "captions": {
+    "structure": "locked",
+    "tiktok": "a condom case that looks like a mini wallet. gift for him, sorted 🎁 €19 for the first 20 buyers, no code needed → plaire.eu\n#condomcase #giftforhim #christmasgift #secretsanta",
+    "instagram": "A condom case that looks like a mini wallet. gift for him, sorted 🎁 €19 for the first 20 buyers, no code needed\nHolds 2, ultra-slim, hidden magnetic closure. Eco-leather condom case.\n#condomcase #giftforhim #christmasgift #secretsanta\nFree shipping across the EU · plaire.eu",
+    "pinned_comment": "Ships free across the EU 🇪🇺 Comes in a Plaire box. €19 for the first 20, no code needed."
+   },
+   "cover": {
+    "cover_text": "Gift for him / that isn't socks",
+    "cover_options": [],
+    "cover_eyebrow": "Condom case · Black"
+   }
   }
  },
  "cast": [
   {
    "n": 1,
    "role": "a_introducing_open",
-   "need": "hero_closed",
-   "shot": "1Bh6WFDcjLYDM7jEQOgkxhdRiU5eNA73W#0.00-4.69",
-   "file": "IMG_1444.MOV",
-   "in": 1.868,
-   "out": 3.772,
-   "fresh_overlap": 2.02
+   "need": "open_action",
+   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#9.50-14.25",
+   "file": "IMG_1293.mov",
+   "in": 11.132,
+   "out": 14.1,
+   "fresh_overlap": 2.69
   },
   {
    "n": 2,
    "role": "a_fact_single",
-   "need": "hero_closed",
-   "shot": "1e-bXEW5lG2nvBS-VEd-rQWcgSkTWDta1#0.00-4.67",
-   "file": "IMG_1438.MOV",
-   "in": 0.767,
-   "out": 2.671,
-   "fresh_overlap": 1.9
+   "need": "any",
+   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#14.25-19.00",
+   "file": "IMG_1293.mov",
+   "in": 15.141,
+   "out": 18.109,
+   "fresh_overlap": 0.0
   },
   {
    "n": 3,
-   "role": "open_inside",
-   "need": "open_inside",
-   "shot": "1DFSz6wnZTszcmRtlhy_OjJ_41iQAR8Q8#0.00-4.15",
-   "file": "IMG_1440.MOV",
-   "in": 1.147,
-   "out": 4.003,
-   "fresh_overlap": 4.42
+   "role": "a_fact_single",
+   "need": "any",
+   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#3.20-6.41",
+   "file": "IMG_1393.mov",
+   "in": 4.031,
+   "out": 6.257,
+   "fresh_overlap": 1.75
+  },
+  {
+   "n": 4,
+   "role": "a_fact_single",
+   "need": "any",
+   "shot": "1AmgLDIpkdiyIEqgKdvriLdGQ4ShI_bzK#0.00-3.20",
+   "file": "IMG_1393.mov",
+   "in": 0.828,
+   "out": 3.054,
+   "fresh_overlap": 1.27
+  },
+  {
+   "n": 5,
+   "role": "cta",
+   "need": "any",
+   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#14.25-19.00",
+   "file": "IMG_1293.mov",
+   "in": 16.624,
+   "out": 18.85,
+   "fresh_overlap": 0.0
+  },
+  {
+   "n": 6,
+   "role": "cta",
+   "need": "open_action",
+   "shot": "1gRKpC-QOLdVe7CWh3kKJ4Vxy4l2IsaPW#9.50-14.25",
+   "file": "IMG_1293.mov",
+   "in": 9.65,
+   "out": 11.876,
+   "fresh_overlap": 1.95
   }
  ],
  "notes": [],

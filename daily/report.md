@@ -1,6 +1,8 @@
-# Шаг 4. Тестовые ролики (2026-12-14)
+# Шаг 4. Тестовые ролики (2026-12-15)
 
-seed: `3638` (повторить тот же монтаж: run с этим seed)
+seed: `99459` (повторить тот же монтаж: run с этим seed)
+
+**Праздники 2026-12-15** — фаза gift, промо FIRST20 вкл, отсечка 2026-12-20.
 
 ## Индекс
 - годных планов: 21
@@ -20,41 +22,41 @@ seed: `3638` (повторить тот же монтаж: run с этим seed)
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_script_organic
-- organic, 7.6 с, 4 планов, цвет cognac, сетка 126 BPM
-- монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
-- планы: a_introducing_open (studio_paper, cognac) → a_fact_single (studio_paper, cognac) → open_inside (studio_paper, cognac) → loop (studio_paper, cognac)
-- тексты: «Condoms, carried right.» → «Looks like a mini wallet.» → «Holds 2. Hidden magnet.» → «Condoms, carried right.»
-- 3D: переход t_spiral, 3D-планы нет, финал нет, модель cognac, доля 3D 13 %
-- проверки: первая склейка 1.9 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.86 с, цена на экране: нет
-- сценарий `2026-12-14_studio3d_cognac` (premium_product): a_introducing_open → a_fact_single → open_inside → loop; раскладка L1, анимация reveal, звук music
-- исходники: IMG_1438.MOV, IMG_1440.MOV, IMG_1444.MOV
-- звук: музыка «ssstik.io_1795714331915.audio», 129 BPM, с 0.0 с; слов нет (Whisper); -14.6 LUFS, пик -1.5 dBTP; SFX: whoosh «soft whoosh 2.wav» 0.2 с, whoosh «soft whoosh 1.wav» 1.5 с, whoosh «swhoosh.wav» 1.8 с, flicker «digital.wav» 1.9 с, magnet «tap.wav» 2.4 с, hit «end hit.wav» 2.4 с, whoosh «swhoosh.wav» 3.6 с, hit «hit 808.wav» 3.8 с, whoosh «soft whoosh 2.wav» 5.0 с
-- HyperFrames: склейки по плану найдены 2/2; надпись 1 «Condoms, carried right.» выходит из безопасной зоны (x 99–604)
-- попыток: 1 (взята 1-я); луп SSIM: 0.974
+- organic, 14.8 с, 6 планов, цвет black, сетка 162 BPM
+- монтаж по сценарию: мир gloves 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
+- планы: a_introducing_open (gloves, black, руки gloves) → a_fact_single (gloves, black, руки gloves) → a_fact_single (gloves, black, руки gloves) → a_fact_single (gloves, black, руки gloves) → cta (gloves, black, руки gloves) → cta (gloves, black, руки gloves)
+- тексты: «Gift for him / that isn't socks» → «A condom case» → «Looks like a mini wallet» → «Holds 2» → «€19 for the first 20» → «plaire.eu»
+- 3D: переход нет, 3D-планы нет, финал нет, модель black, доля 3D 0 %
+- проверки: первая склейка 2.97 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.97 с, цена на экране: нет
+- сценарий `2026-12-15_x15a_gloves_black` (gift_behind): a_introducing_open → a_fact_single → a_fact_single → a_fact_single → cta → cta; раскладка L1, анимация reveal, звук music
+- исходники: IMG_1293.mov, IMG_1393.mov
+- звук: музыка «ssstik.io_1796313010636», 162 BPM, с 16.4 с; слов нет (Whisper); -14.0 LUFS, пик -1.1 dBTP; SFX: whoosh «soft whoosh 2.wav» 0.3 с, whoosh «swoosh 1.wav» 2.8 с, hit «hit 808.wav» 3.0 с, tick «click.wav» 3.7 с, whoosh «swhoosh.wav» 5.7 с, hit «hit 808.wav» 5.9 с, whoosh «air.wav» 6.9 с, whoosh «swoosh 1.wav» 8.0 с, hit «end hit.wav» 8.2 с, whoosh «soft whoosh 2.wav» 9.1 с, whoosh «swoosh 2.wav» 10.2 с, hit «end hit.wav» 10.4 с, pop «pop.wav» 11.1 с, tick «phone tap 4.wav» 11.9 с, whoosh «swoosh 2.wav» 12.4 с, hit «hit 808.wav» 12.6 с, whoosh «soft whoosh 2.wav» 13.5 с
+- HyperFrames: склейки по плану найдены 5/5, лишние склейки/вспышки на 9.93 с; надпись 6 «plaire.eu» выходит из безопасной зоны (x 84–1080)
+- попыток: 1 (взята 1-я); луп SSIM: —
 - визуально (Claude): —
-- проверка: ✅
-- обложка: cover: failed — C4-B2-L2-G1-T4-M2 [IMG_1444.MOV@2.24]: pHash близко к обложке 01_script_organic (4 < 12); SSIM с обложкой 01_script_organic 0.81 ≥ 0.75; C3-B3-L1-G1-T3-M3 [IMG_1444.MOV@2.24]: pHash близко к обложке 0
+- проверка: ❌ подпись tiktok похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8)
+- обложка: cover: failed — C4-B2-L2-G1-T4-M2 [IMG_1293.mov@18.02]: pHash близко к обложке 01_script_organic (4 < 12); SSIM с обложкой 01_script_organic 0.77 ≥ 0.75; C3-B3-L3-G1-T3-M3 [IMG_1293.mov@18.02]: pHash близко к обложке
 
 ## 02_script_organic
-- organic, 7.8 с, 4 планов, цвет black, сетка 123 BPM
-- монтаж по сценарию: мир gloves 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
-- планы: a_introducing_open (gloves, black, руки gloves) → a_fact_single (gloves, black, руки gloves) → close_click (gloves, black, руки gloves) → loop (gloves, black, руки gloves)
-- тексты: «Your wallet crushes condoms.» → «Holds 2.» → «Hidden magnetic closure.» → «Your wallet crushes condoms.»
-- 3D: переход нет, 3D-планы нет, финал нет, модель black, доля 3D 0 %
-- проверки: первая склейка 1.93 с, склейки на долях ✅, целые такты ✅, самый длинный план 1.95 с, цена на экране: нет
-- сценарий `2026-12-14_gloves_story_black` (premium_product): a_introducing_open → a_fact_single → close_click → loop; раскладка L1, анимация words, звук music
-- исходники: IMG_1293.mov, IMG_1393.mov
-- звук: музыка «ssstik.io_1796312943901», 123 BPM, с 4.1 с; слова (Whisper): «Я скажу с ума, не мало, мало, мало, мало, мало, мало, мало, тебя, знаю я с ума, »; -14.0 LUFS, пик -2.7 dBTP; SFX: whoosh «air.wav» 0.2 с, whoosh «swoosh 1.wav» 1.8 с, hit «end hit.wav» 1.9 с, pop «pop.wav» 2.4 с, whoosh «swoosh 2.wav» 3.7 с, hit «end hit.wav» 3.9 с, whoosh «soft whoosh 1.wav» 4.6 с, magnet «gear click.wav» 5.0 с, hit «end hit.wav» 5.0 с
-- HyperFrames: склейки по плану найдены 3/3; надпись 4 «Your wallet crushes condoms.» выходит из безопасной зоны (x 0–1080)
-- попыток: 1 (взята 1-я); луп SSIM: 0.884
+- organic, 10.8 с, 5 планов, цвет cognac, сетка 89 BPM
+- монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
+- планы: a_introducing_open (studio_paper, cognac) → a_fact_single (studio_paper, cognac) → open_inside (studio_paper, cognac) → cta (studio_paper, cognac) → cta (studio_paper, cognac)
+- тексты: «He has everything. / Except this.» → «Eco-leather condom case» → «Room for two» → «Free shipping across the EU» → «Link in bio»
+- 3D: переход нет, 3D-планы нет, финал нет, модель cognac, доля 3D 0 %
+- проверки: первая склейка 2.7 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.7 с, цена на экране: нет
+- сценарий `2026-12-15_x15b_studio_cognac_spare` (premium_product): a_introducing_open → a_fact_single → open_inside → cta → cta; раскладка L1, анимация reveal, звук music
+- исходники: IMG_1438.MOV, IMG_1440.MOV, IMG_1444.MOV
+- звук: музыка «ssstik.io_1795780819059», 89 BPM, с 10.6 с; слов нет (Whisper); -14.0 LUFS, пик -2.6 dBTP; SFX: whoosh «soft whoosh 1.wav» 0.2 с, whoosh «swoosh 1.wav» 2.5 с, hit «end hit.wav» 2.7 с, whoosh «air.wav» 3.6 с, whoosh «sweep.wav» 4.5 с, hit «end hit.wav» 4.7 с, whoosh «soft whoosh 2.wav» 5.6 с, whoosh «swhoosh.wav» 6.5 с, hit «end hit.wav» 6.7 с, whoosh «soft whoosh 1.wav» 7.6 с, whoosh «swhoosh.wav» 8.6 с, hit «hit 808.wav» 8.8 с, whoosh «air.wav» 9.7 с
+- HyperFrames: склейки по плану найдены 4/4
+- попыток: 1 (взята 1-я); луп SSIM: —
 - визуально (Claude): —
-- проверка: ✅
-- обложка: cover: failed — нет годного кадра (отсеяно — нет места под текст: 11, чехол у края кадра: 10, чехол по цвету цельный на 55%: 1, кадр уже был на обложке: 1, чехол 6.6% кадра — мелко: 1)
+- проверка: ❌ визуальный пакет отличается от 01_script_organic меньше чем в 3 полях; подпись pinned_comment похожа на 2026-12-15/1 (1.00 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8)
+- обложка: cover: failed — C4-B2-L2-G1-T4-M1 [IMG_1444.MOV@2.22]: pHash близко к обложке 01_script_organic (4 < 12); SSIM с обложкой 01_script_organic 0.81 ≥ 0.75; C3-B3-L3-G1-T3-M3 [IMG_1438.MOV@1.52]: pHash близко к обложке 0
 
 ## Время
 
-- нарезка: 7.4 мин
-- рендер: 6.7 мин
-- обложки: 8.8 мин
-- загрузка на Диск: 4.9 мин
-- всего: 45.9 мин
+- нарезка: 13.4 мин
+- рендер: 5.7 мин
+- обложки: 15.6 мин
+- загрузка на Диск: 6.0 мин
+- всего: 52.8 мин
