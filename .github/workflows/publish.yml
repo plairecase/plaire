@@ -1,5 +1,6 @@
 # Автопостинг: берёт ролики, которые владелец нажал «Опубликовать» во вкладке Claude
-# (Диск: _publish/queue), и публикует — Instagram Reels сразу, TikTok черновиком во «Входящих».
+# (Диск: _publish/queue), и публикует — Instagram Reels сразу, TikTok черновиком во «Входящих»,
+# YouTube Shorts через вебхук Make.com (копия ≤5 МБ).
 # Монтаж не трогает. Запускается сразу: сторож Google Apps Script (scripts/publish_watcher.gs) раз в минуту
 # смотрит очередь и вызывает action=run_all. Расписание ниже — запасной вариант, если сторож пропустит.
 name: Публикация
@@ -40,6 +41,8 @@ jobs:
           command -v rclone >/dev/null || (curl -fsSL --retry 3 -o /tmp/rc.zip https://downloads.rclone.org/rclone-current-linux-amd64.zip \
             && unzip -q /tmp/rc.zip -d /tmp && sudo cp /tmp/rclone-*-linux-amd64/rclone /usr/local/bin/)
           rclone version | head -1
+      - name: ffmpeg (копия ≤5 МБ для YouTube)
+        run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - name: Pillow (обложки)
         run: pip install -q pillow
       - name: Подключить Google Диск
@@ -57,6 +60,8 @@ jobs:
           TIKTOK_CLIENT_KEY: ${{ vars.TIKTOK_CLIENT_KEY || secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           TIKTOK_MODE: ${{ vars.TIKTOK_MODE }}
+          MAKE_YOUTUBE_WEBHOOK: ${{ secrets.MAKE_YOUTUBE_WEBHOOK }}
+          YOUTUBE_PRIVACY: ${{ vars.YOUTUBE_PRIVACY }}
           IN_ACTION: ${{ inputs.action || 'run_all' }}
           IN_CODE: ${{ inputs.code }}
         run: |
