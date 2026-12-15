@@ -89,8 +89,9 @@ def load_shots(index: dict, cfg: dict) -> list[dict]:
 def render(props: dict, comp: str, out: Path, cfg: dict) -> Path:
     pfile = out.with_suffix(".props.json")
     pfile.write_text(json.dumps(props, default=lambda o: o.item() if hasattr(o, "item") else str(o)))
+    from render import export
     cmd = ["npx", "remotion", "render", "src/index.ts", comp, str(out), f"--props={pfile}", "--muted",
-           "--codec=h264", f"--video-bitrate={cfg['render']['video_bitrate']}", "--log=error"]
+           *export.remotion_args(cfg), "--log=error"]
     if os.environ.get("REMOTION_BROWSER"):
         cmd.append(f"--browser-executable={os.environ['REMOTION_BROWSER']}")
     cmd.append("--timeout=60000")
@@ -290,12 +291,37 @@ def mark_expired(xmas, today: dt.date, cutoff, promo: bool) -> list[str]:
     return marked
 
 
+def quality_line(q: dict) -> str:
+    """Строка отчёта: мастер-экспорт, VMAF, битрейт; сколько планов стабилизировано и очищено от шума."""
+    cl = q.get("clips") or []
+    parts = []
+    if q.get("master"):
+        parts.append(f"x264 crf {q['crf']}, {q['metric']} {q['score']}, {q['bitrate_kbps']} кбит/с, {q['size_mb']} МБ, "
+                     f"цвет {q.get('color')}" + (f" (из {q['converted_from']})" if q.get("converted_from") else ""))
+    elif q.get("master_error"):
+        parts.append(f"мастер-экспорт не вышел: {q['master_error'][:80]}")
+    st = [c for c in cl if c.get("stabilized")]
+    parts.append(f"стабилизировано {len(st)} из {len(cl)}" + (" (кроп " + ", ".join(f"{c.get('crop', 0):.1%}" for c in st) + ")"
+                                                              if st else ""))
+    rej = [c.get("why") for c in cl if c.get("why")]
+    if rej:
+        parts.append("без стабилизации: " + "; ".join(rej))
+    dn = [c for c in cl if c.get("denoised")]
+    parts.append(f"шумоподавление {len(dn)}" + (" (ΔE " + ", ".join(str(c.get("de")) for c in dn) + ")" if dn else ""))
+    nz = [c.get("noise") for c in cl if c.get("noise") is not None]
+    if nz:
+        parts.append("шум планов " + ", ".join(str(x) for x in nz))
+    return "; ".join(parts)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", default="test", choices=["test", "daily"])
     ap.add_argument("--force", action="store_true", help="daily: пересобрать, даже если ролики дня уже есть")
     ap.add_argument("--no-vision", action="store_true", help="без проверки Claude (тесты не тратят кредит)")
     ap.add_argument("--seed", type=int)
+    ap.add_argument("--quality-compare", action="store_true",
+                    help="движки качества: тот же монтаж ещё и старым путём → work/q_compare_*.jpg (только тест)")
     ap.add_argument("--local", type=Path)
     ap.add_argument("--hdr-compare", action="store_true")
     ap.add_argument("--force3d", default="", help="3D-планы через запятую для теста этапа: s_two_colours,s_profile")
@@ -693,10 +719,35 @@ def main(argv=None) -> int:
         return targets
 
     motion_on = bool(args.motion or (cfg.get("motion") or {}).get("apple_enabled"))
+    # движки качества, этап A (docs/engines-quality.md): config.json → quality; enabled: false — всё как до 15.12
+    from render import clean as clean_mod
+    from render import export as export_mod
+    qcfg = clean_mod.defaults(export_mod.settings(cfg))
+    quality_on = bool((cfg.get("quality") or {}).get("enabled", False))
+    qa_limit = float(qcfg.get("stage_a_limit_min", 6)) * 60
+    qa_time: dict = {"s": 0.0}
+
+    def qa_add(sec: float) -> None:
+        qa_time["s"] += sec
+        timing["качество (этап A)"] = timing.get("качество (этап A)", 0) + sec
+
+    def qual_now() -> dict | None:
+        """Движки качества этапа A для очередного плана; лимит этапа исчерпан — стабилизация и шумоподавление
+        пропускаются (ролик собирается без них)."""
+        if not quality_on:
+            return None
+        if qa_time["s"] >= qa_limit:
+            if not qa_time.get("over"):
+                qa_time["over"] = True
+                print(f"  качество: лимит этапа A {qa_limit / 60:.0f} мин исчерпан — дальше без стабилизации "
+                      "и шумоподавления", flush=True)
+            return {**qcfg, "stabilize": False, "denoise": False}
+        return qcfg
 
     def produce(p, name: str) -> dict:
         """Нарезка → рендер → звук → проверки (техника, план fix-03, визуальная Claude)."""
         t1 = time.time()
+        p.quality_clips = []
         for sg in p.segments:
             get_src(sg.name)
         # луп-разбег (спокойный монтаж): разбег и первый план режутся одним куском (одна стабилизация и
@@ -708,27 +759,47 @@ def main(argv=None) -> int:
         if pre_sg:
             fs = p.segments[0]
             whole = REMOTION / "public" / f"clips/w{clip_no[0]}.mp4"
+            q_, ta_, whole_info = qual_now(), time.time(), {}
             media.cut(local_src[fs.name], pre_sg.src_start, pre_sg.src_dur + fs.src_dur, whole, fps_,
                       cfg["render"]["crf"], fs.hdr, fs.bbox, cfg["render"]["hdr_tonemap"],
-                      stabilize=fs.stabilize, zoom=fs.zoom)
+                      stabilize=(clean_mod.want_stab(fs.shake, p.style, q_) if q_ else fs.stabilize), zoom=fs.zoom,
+                      quality=q_, info=whole_info, exposure=fs.exposure)
+            qa_add(time.time() - ta_) if q_ else None
             n_pre = round(pre_sg.src_dur * fps_)
         for sg, clip in zip(p.segments, p.props["clips"]):
             rel = f"clips/c{clip_no[0]}.mp4"
             clip_no[0] += 1
+            q_ = qual_now()
+            stab_ = clean_mod.want_stab(sg.shake, p.style, q_) if q_ else sg.stabilize
             print(f"  нарезка {rel}: {sg.name} {sg.src_start:.1f}+{sg.src_dur:.1f}"
-                  f"{' +стабилизация' if sg.stabilize else ''}{' (луп)' if sg.reverse else ''}", flush=True)
+                  f"{' +стабилизация' if stab_ else ''}{' (луп)' if sg.reverse else ''}", flush=True)
+            info_ = {}
             if whole is not None and (sg is p.segments[0] or sg is pre_sg):
                 a, b = (n_pre, n_pre + round(sg.src_dur * fps_) + 2) if sg is p.segments[0] else (0, n_pre)
                 media.trim_frames(whole, a, b, REMOTION / "public" / rel, cfg["render"]["crf"],
                                   hold_start=0 if sg is p.segments[0] else int(clip.get("holdStart") or 0), fps=fps_)
+                info_ = dict(whole_info)
             elif sg.reverse and p.segments[0].out:
                 # луп = обратный ход первого клипа: последний кадр ролика точно равен первому
                 media.reverse_head(REMOTION / "public" / p.segments[0].out, sg.src_dur,
                                    REMOTION / "public" / rel, cfg["render"]["crf"])
             else:
+                ta_ = time.time()
                 media.cut(local_src[sg.name], sg.src_start, sg.src_dur, REMOTION / "public" / rel,
                           cfg["render"]["fps"], cfg["render"]["crf"], sg.hdr, sg.bbox, cfg["render"]["hdr_tonemap"],
-                          stabilize=sg.stabilize, reverse=sg.reverse, zoom=sg.zoom)
+                          stabilize=stab_, reverse=sg.reverse, zoom=sg.zoom, quality=q_, info=info_,
+                          exposure=sg.exposure)
+                qa_add(time.time() - ta_) if q_ else None
+            if q_ is not None:
+                p.quality_clips.append({"clip": rel.split("/")[-1].split(".")[0], "shot": sg.shot_id.split("@")[-1],
+                                        "shake": sg.shake, **{k: v for k, v in info_.items() if k != "trf"}})
+                if info_.get("stabilized") or info_.get("denoised") or info_.get("why") or info_.get("why_denoise"):
+                    print("    качество: " + ", ".join(
+                        x for x in (f"стабилизация, кроп {info_.get('crop', 0):.1%}" if info_.get("stabilized") else "",
+                                    f"без стабилизации ({info_['why']})" if info_.get("why") else "",
+                                    f"шумоподавление (шум {info_.get('noise')}, ΔE {info_.get('de')})"
+                                    if info_.get("denoised") else "",
+                                    info_.get("why_denoise", "")) if x), flush=True)
             clip["src"] = rel
             sg.out = rel
         if whole is not None:
@@ -805,6 +876,64 @@ def main(argv=None) -> int:
         print(f"  рендер {name}…", flush=True)
         silent = render(p.props, COMP_ID[p.template], d / "_silent.mp4", cfg)
         timing["рендер"] = timing.get("рендер", 0) + time.time() - t1
+        p.quality = {"engines": [], "clips": p.quality_clips}
+        if quality_on and qcfg.get("master_export", True):
+            # движки качества §2.1: промежуточный файл → один проход x264 с тегами BT.709; VMAF против него
+            ta_ = time.time()
+            try:
+                mres = export_mod.master(silent, d / "_master.mp4", cfg, check=qa_time["s"] < qa_limit,
+                                         log=lambda m: print(m, flush=True))
+                silent.unlink(missing_ok=True)
+                silent = (d / "_master.mp4").rename(silent)
+                p.quality.update(mres)
+                p.quality["engines"].append("master_x264")
+                print(f"  мастер-экспорт: crf {mres['crf']}, {mres['metric']} {mres['score']}, "
+                      f"{mres['bitrate_kbps']} кбит/с, {mres['size_mb']} МБ, {mres['time_s']} с", flush=True)
+            except Exception as e:                       # noqa: BLE001 — без мастера ролик всё равно выходит
+                p.quality["master_error"] = str(e)[:200]
+                print(f"  мастер-экспорт не вышел ({str(e)[:120]}) — беру промежуточный файл", flush=True)
+            qa_add(time.time() - ta_)
+        if args.quality_compare and quality_on and not daily:
+            # «до / после» (§9): тот же монтаж старым путём — нарезка без чистки, рендер JPEG 95 + 14 Мбит/с
+            try:
+                ta_ = time.time()
+                import copy
+                from render import compare as compare_mod
+                lp = copy.deepcopy(p.props)
+                first_l = None
+                for k_, (sg, clip) in enumerate(zip(p.segments, lp["clips"])):
+                    rel = f"clips/L{clip_no[0]}_{k_}.mp4"
+                    if sg.reverse and first_l:
+                        media.reverse_head(REMOTION / "public" / first_l, sg.src_dur, REMOTION / "public" / rel,
+                                           cfg["render"]["crf"])
+                    else:
+                        media.cut(local_src[sg.name], sg.src_start, sg.src_dur, REMOTION / "public" / rel,
+                                  cfg["render"]["fps"], cfg["render"]["crf"], sg.hdr, sg.bbox,
+                                  cfg["render"]["hdr_tonemap"], stabilize=sg.stabilize, reverse=sg.reverse,
+                                  zoom=sg.zoom)
+                    first_l = first_l or rel
+                    clip["src"] = rel
+                old_cfg = {**cfg, "quality": {**(cfg.get("quality") or {}), "enabled": False}}
+                legacy = render(lp, COMP_ID[p.template], d / "_legacy.mp4", old_cfg)
+                pb, pa = export_mod.probe(legacy), export_mod.probe(silent)
+                st_ = sum(1 for c in p.quality_clips if c.get("stabilized"))
+                dn_ = sum(1 for c in p.quality_clips if c.get("denoised"))
+                compare_mod.sheet(legacy, silent, WORK / f"q_compare_{name}.jpg", title=name, notes=(
+                    f"{pb['bitrate'] // 1000} kbps, {pb['size'] / 1e6:.1f} MB\ncolor {pb['matrix']}/{pb['range']}\n"
+                    f"stab: old rule ({sum(1 for sg in p.segments if sg.stabilize)} clips)",
+                    f"{pa['bitrate'] // 1000} kbps, {pa['size'] / 1e6:.1f} MB, {p.quality.get('metric')} "
+                    f"{p.quality.get('score')}\ncolor {pa['matrix']}/{pa['range']}\n"
+                    f"stab {st_} / denoise {dn_} clips"))
+                p.quality["compare"] = {"before_kbps": pb["bitrate"] // 1000, "before_mb": round(pb["size"] / 1e6, 2),
+                                        "before_color": f"{pb['matrix']}/{pb['range']}"}
+                legacy.unlink(missing_ok=True)
+                print(f"  сравнение до/после: work/q_compare_{name}.jpg ({time.time() - ta_:.0f} с)", flush=True)
+            except Exception as e:                       # noqa: BLE001 — сравнение не должно ронять тест
+                print(f"  сравнение до/после не вышло: {str(e)[:200]}", flush=True)
+        if any(c.get("stabilized") for c in p.quality_clips):
+            p.quality["engines"].append("vidstab")
+        if any(c.get("denoised") for c in p.quality_clips):
+            p.quality["engines"].append("hqdn3d")
         clean_ = None
         if getattr(p, "script", None) and p.script.get("clean_source_audio"):
             # праздники (docs/xmas-2026.md): clean — SFX + живой звук исходника под каждым планом;
@@ -985,7 +1114,7 @@ def main(argv=None) -> int:
              "errors": errs}, ensure_ascii=False, indent=1, default=str))
         print(f"{name}: {p.duration_s:.1f} с, хук {p.hook_id}, ошибок {len(errs)}", flush=True)
         return {"folder": name, "plan": p, "audio": audio, "errors": errs, "visual": vq,
-                "mid": mid[0] if mid else None}
+                "mid": mid[0] if mid else None, "quality": getattr(p, "quality", None)}
 
     # визуальная проверка (Claude): нужен ключ; без него — только технические проверки
     vision_client = vision_usage = None
@@ -1176,6 +1305,7 @@ def main(argv=None) -> int:
             "metrics": {"tiktok": None, "instagram": None},
             **(script_fields(p) if getattr(p, "script", None) else {}),
             **holiday_fields(r),
+            **({"quality": r["quality"]} if r.get("quality") else {}),
         }
 
     def script_fields(p) -> dict:
@@ -1619,6 +1749,7 @@ def main(argv=None) -> int:
                f"звук {p.audio_mode}" + (f"; замечания монтажа: {'; '.join(p.notes)}" if p.notes else "")),
               f"- исходники: " + ", ".join(sorted({s.name for s in p.segments})),
               f"- звук: {snd}; SFX: " + (", ".join(f"{c['kind']} «{c['file']}» {c['t']:.1f} с" for c in p.sfx) or "нет"),
+              *([f"- качество (этап A): " + quality_line(r["quality"])] if r.get("quality") else []),
               (f"- HyperFrames: " + ("; ".join(n_.replace("HyperFrames: ", "") for n_ in p.hf.get("notes", []))
                                      or p.hf.get("skipped", "—")) if getattr(p, "hf", None) else "- HyperFrames: —"),
               f"- попыток: {r.get('attempts_total', r.get('attempts', 1))} (взята {r.get('attempts', 1)}-я); луп SSIM: {p.checks.get('loop_ssim', '—')}",

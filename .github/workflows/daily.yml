@@ -45,6 +45,15 @@ jobs:
           cache: npm
           cache-dependency-path: remotion/package-lock.json
 
+      - name: Кеш ffmpeg BtbN и стабилизации (движки качества)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ffmpeg-btbn
+            ~/.cache/plaire
+          key: quality-a-v1-${{ github.run_id }}
+          restore-keys: quality-a-v1-
+
       - name: Установить ffmpeg и rclone
         timeout-minutes: 20
         run: bash scripts/install_tools.sh

@@ -212,5 +212,24 @@
     "_note": "владелец 04.12: «студийные видео с 3D-переходами очень хорошие — закрепи такой формат» (planner/daily_format.py); format = null — старые шаблоны",
     "per_day": 1,
     "_note_per_day": "владелец 15.12: «давай выпускать по 1 видео в день»; праздники — со строкой отсечки до 20.12, потом слот A"
+  },
+  "quality": {
+    "_note": "движки качества, этап A (docs/engines-quality.md): enabled: false — всё как до 15.12; любой движок выключается своей строкой",
+    "enabled": true,
+    "master_export": true,
+    "intermediate_crf": 10,
+    "x264": {"preset": "slow", "crf": 17, "maxrate": "20M", "bufsize": "40M"},
+    "vmaf": true,
+    "vmaf_min": 93,
+    "stabilize": true,
+    "stabilize_shake_min": 0.0025,
+    "_note_shake": "по 33 планам индекса 15.12: штатив (студия) ≤ 0.0023, ручная съёмка ≥ 0.0028",
+    "stabilize_native_mult": 1.5,
+    "stabilize_max_crop": 0.08,
+    "denoise": true,
+    "denoise_noise_min": 3.0,
+    "denoise_exposure_max": 0.42,
+    "denoise_max_de": 2.0,
+    "stage_a_limit_min": 6
   }
 }

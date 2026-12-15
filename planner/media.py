@@ -76,8 +76,13 @@ def crop_zoom_filter(bbox: list, zoom) -> str:
 
 def cut(src: Path, start: float, dur: float, out: Path, fps: int, crf: int, hdr: bool,
         bbox: list, tonemap: str = "mobius", stabilize: bool = False, reverse: bool = False,
-        zoom=None) -> Path:
-    """Отрезок → клип 1080×1920. stabilize: двухпроходная стабилизация vidstab (дрожащая ручная съёмка)."""
+        zoom=None, quality: dict | None = None, info: dict | None = None, exposure: float | None = None) -> Path:
+    """Отрезок → клип 1080×1920. stabilize: двухпроходная стабилизация vidstab (дрожащая ручная съёмка).
+    quality (config.json → quality, движки этапа A): стабилизация с проверкой кропа и кэшем, шумоподавление
+    тёмных шумных планов с проверкой цвета; что применено — в info. Без quality — как до 15.12."""
+    if quality is not None:
+        return _cut_q(src, start, dur, out, fps, crf, hdr, bbox, tonemap, stabilize, reverse, zoom, quality,
+                      info if info is not None else {}, exposure)
     out.parent.mkdir(parents=True, exist_ok=True)
     tms = [TONEMAP[tonemap] + ","] if hdr else [""]
     if hdr:
@@ -111,6 +116,58 @@ def cut(src: Path, start: float, dur: float, out: Path, fps: int, crf: int, hdr:
         if res.returncode == 0:
             return out
         err = res.stderr[-400:]
+    raise RuntimeError(f"нарезка {src.name} {start:.2f}+{dur:.2f}: {err}")
+
+
+def _cut_q(src: Path, start: float, dur: float, out: Path, fps: int, crf: int, hdr: bool, bbox: list,
+           tonemap: str, stabilize: bool, reverse: bool, zoom, q: dict, info: dict, exposure) -> Path:
+    from render import clean
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tms = [TONEMAP[tonemap] + ","] if hdr else [""]
+    if hdr:
+        tms.append("")                                   # запасной путь без zscale
+    err = ""
+    for tm in tms:
+        base = f"{tm}{band_crop(src, start + dur / 2)}{crop_zoom_filter(bbox, zoom)},fps={fps}"
+        stab, dn = "", ""
+        info.clear()
+        info.update(stabilized=False, denoised=False)
+        if stabilize:
+            stab, si = clean.stabilize(src, start, dur, base, out.parent, bbox=bbox, zoom=zoom,
+                                       max_crop=float(q.get("stabilize_max_crop", 0.08)))
+            info["stabilized"] = bool(stab)
+            info.update({k: v for k, v in si.items() if k in ("crop", "why", "cache")})
+        if q.get("denoise"):
+            info["noise"] = clean.noise_level(src, start, dur, base)
+            info["exposure"] = exposure
+            if clean.want_denoise(info["noise"], exposure, q):
+                dn = clean.denoise_filter(dur)
+        sharpen = f",{clean.SHARPEN}" if stab and not dn else ""   # после шумоподавления резкость не добавляем
+        vf = (f"{base}{dn}{stab}{sharpen}{',reverse' if reverse else ''},"
+              f"tpad=stop_mode=clone:stop_duration=1,format=yuv420p,setsar=1")
+        cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{start:.3f}", "-i", str(src), "-t", f"{dur:.3f}",
+               "-vf", vf, "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf),
+               "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709",
+               "-colorspace", "bt709", "-movflags", "+faststart", str(out)]
+        try:
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        except subprocess.TimeoutExpired:
+            err = "нарезка дольше 5 минут"
+            continue
+        if res.returncode != 0:
+            err = res.stderr[-400:]
+            continue
+        if dn:
+            de = clean.delta_e(clean.mean_lab(out, 0.0, dur), clean.mean_lab(src, start, dur, base + stab + ","))
+            info["de"] = de
+            if de is not None and de > float(q.get("denoise_max_de", 2.0)):
+                q2 = {**q, "denoise": False}             # цвет ушёл — без шумоподавления
+                _cut_q(src, start, dur, out, fps, crf, hdr, bbox, tonemap, stabilize, reverse, zoom, q2, info,
+                       exposure)
+                info["why_denoise"] = f"ΔE {de} > {q.get('denoise_max_de', 2.0)} — без шумоподавления"
+                return out
+            info["denoised"] = True
+        return out
     raise RuntimeError(f"нарезка {src.name} {start:.2f}+{dur:.2f}: {err}")
 
 
