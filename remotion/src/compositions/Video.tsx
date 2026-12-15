@@ -1,7 +1,7 @@
 import React from 'react';
 import {AbsoluteFill, Sequence} from 'remotion';
 import {Case3D, FlyBackdrop} from '../components/Case3D';
-import {ClipLayer} from '../components/ClipLayer';
+import {ClipLayer, MatteLayer} from '../components/ClipLayer';
 import {EndFrame} from '../components/EndFrame';
 import {Hook} from '../components/Hook';
 import {NativeText} from '../components/NativeText';
@@ -27,6 +27,7 @@ export const Video: React.FC<VideoProps> = (p) => (
     ))}
     {p.textMode === 'script' ? <ScriptText screens={p.screens} /> : p.style === 'premium' ? <Hook screens={p.screens} color={p.textColor} anim={p.textAnim}
       flies={(p.threeD ?? []).filter((l) => l.type === 'fly').map((l) => ({from: l.from, dur: l.durationInFrames}))} /> : <NativeText screens={p.screens} />}
+    {p.clips.some((c) => c.matte) ? <MatteLayer clips={p.clips} /> : null}
     {(p.threeD ?? []).map((l, i) => l.type !== 'fly' ? null : (
       <Sequence key={`fly${i}`} from={l.from} durationInFrames={l.durationInFrames} layout="none">
         <Case3D src={l.model} scene={l.type} total={l.durationInFrames} tune={l.tune} />

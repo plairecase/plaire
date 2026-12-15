@@ -174,6 +174,73 @@ def _place_text(sc: dict, shot: dict, clips: list[dict], clip_idx: int, world: s
         c["fill"] = True
 
 
+TEXT_X = (90, 990)            # ширина надписи раскладок L1–L3 (brand.safe_zone_9x16.side) — для доли под чехлом
+
+
+def _text_behind(sc: dict, shot: dict, segm, clips: list[dict], c_before: dict, d: float, st: dict) -> None:
+    """«Текст за чехлом» (движки качества, этап C §4.2): хук ставится так, что низ последней строки надписи
+    заходит за верх чехла; маску чехла потом делает SAM 2.1 (render/matte.py). Подходит только крупный спокойный план
+    хука ≤ 3 с без детального наезда. Обычная раскладка (текст не на чехле) сохраняется в fallback — если маска
+    не получится, make_videos вернёт её (apply_fallback)."""
+    lay = sc.get("layout", "L1")
+    c = clips[-1]
+    top, bot = bbox(shot)
+    block = _block(sc)
+    why = None
+    if lay not in ("L1", "L2", "L3"):
+        why = f"раскладка {lay}"
+    elif d > st.get("max_s", 3.0):
+        why = f"план хука {d:.1f} с > {st.get('max_s', 3.0):.0f} с"
+    elif c_before.get("detailPull"):
+        why = "наезд на деталь"
+    elif bot - top < st.get("case_h_min", 0.22):
+        why = f"чехол мелкий ({bot - top:.0%} высоты)"
+    elif (getattr(segm, "shake", None) or 0) > st.get("shake_max", 0.006):
+        why = "план трясётся"
+    line_h = {"L2": 190, "L3": 80}.get(lay, 100)
+    new_top = int(top * 1920 - block + 0.35 * line_h)   # за чехлом — только низ последней строки (~35 % её высоты)
+    if not why and new_top < 260:
+        why = "над чехлом нет места под надпись"
+    if why:
+        sc["behindSkip"] = why
+        return
+    c["fallback"] = {k: c.get(k) for k in ("offsetY", "pushIn", "roomFor", "fill")}
+    sc["topFallback"] = sc["top"]
+    for k in ("offsetY", "roomFor", "fill"):
+        c.pop(k, None)
+    c["pushIn"] = list(c_before["pushIn"])
+    sc["top"], sc["behind"] = new_top, True
+    sc["textRect"] = [TEXT_X[0], new_top, TEXT_X[1], new_top + block]
+    c["matteWanted"] = True
+
+
+def apply_fallback(props: dict) -> None:
+    """Маска не получилась: хук и луп — обычная раскладка (текст не на чехле), без «текста за чехлом»."""
+    for sc in props.get("screens") or []:
+        if sc.pop("behind", None):
+            sc["top"] = sc.pop("topFallback", sc["top"])
+            sc.pop("textRect", None)
+    base = None
+    for c in props.get("clips") or []:
+        fb = c.pop("fallback", None)
+        c.pop("matteWanted", None)
+        c.pop("matte", None)
+        if fb is None:
+            continue
+        for k, v in fb.items():
+            if v is None:
+                c.pop(k, None)
+            else:
+                c[k] = v
+        base = base or c
+    if base:
+        for c in props.get("clips") or []:
+            if c.get("role") == "loop" and c.pop("loopOfBehind", None):
+                p0 = base["pushIn"][0]
+                c["pushIn"] = [round(p0 * 1.04, 3), p0] if c.get("freeze") else [p0, p0]
+                c.update(frame_of(base))
+
+
 def frame_of(c: dict) -> dict:
     """Кадрирование плана, которое луп повторяет за кадром 0: сдвиг под текст и поле цвета фона над ним
     (без поля сдвинутый план открывает чёрное сверху)."""
@@ -280,7 +347,10 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                             "shot": s["shot"]["id"], "layout": lay,
                             "anim": "none" if i == 0 else (b.get("text_anim") or anim),
                             "beatFrames": round(unit * fps)})
+            c_before = {**clips[-1], "pushIn": list(clips[-1]["pushIn"])}
             _place_text(screens[-1], s, clips, len(clips) - 1, W)
+            if i == 0 and getattr(ctx, "text_behind", None):
+                _text_behind(screens[-1], s, segments[-1], clips, c_before, d, ctx.text_behind)
         t += d
 
     # луп: живой разбег дубля бита 1 прямо перед его кадром 0 (последний кадр ролика = первый)
@@ -313,6 +383,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         elif mode == "music":
             sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -13,
                         "prefer": ("soft", "swish", "air", "slide")})
+        if clips[0].get("matteWanted"):                    # луп повторяет кадр хука — маска и у него
+            clips[-1]["matteWanted"], clips[-1]["loopOfBehind"] = True, True
         h = screens[0] if screens and screens[0]["from"] == 0 else None
         if h:
             screens.append({**h, "from": frames(t, fps), "durationInFrames": frames(t + ld, fps) - frames(t, fps),

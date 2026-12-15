@@ -202,6 +202,33 @@ def masks(fr, color: str, check: bool = True) -> dict | None:
             "touch": sorted(_edges(obj)), "model": model if use_rembg else "grabcut", "solidity": round(solidity, 3)}
 
 
+def mask_check(mk: dict, fr, color: str, tol: float = 0.25, holes_max: float = 0.02) -> tuple[bool, str]:
+    """Проверка маски BiRefNet (движки качества, этап C §4.1): площадь рамки маски ≈ рамке чехла по цвету
+    (analyze.pose3d.case_mask, независимый детектор) ±25 %, дыр внутри маски не больше 2 % её площади."""
+    import cv2
+    import numpy as np
+    from analyze.pose3d import case_mask
+    m = (mk["case"] > 0.5).astype(np.uint8)
+    if m.sum() < 500:
+        return False, "маска чехла пустая"
+    hull, _ = case_mask(fr, color)
+    if hull is not None and hull.sum() > 2000:
+        def _area(b):
+            ys, xs = np.nonzero(b)
+            return float((xs.max() - xs.min() + 1) * (ys.max() - ys.min() + 1))
+        r = _area(m) / _area(hull > 0)
+        if abs(r - 1) > tol:
+            return False, f"маска не по размеру чехла ({r:.0%} рамки)"
+    ff = m.copy()
+    ff = np.pad(ff, 1)
+    cv2.floodFill(ff, None, (0, 0), 1)
+    holes = float((ff[1:-1, 1:-1] == 0).sum())
+    hr = holes / float(m.sum())
+    if hr > holes_max:
+        return False, f"дыры в маске {hr:.1%} > 2 %"
+    return True, ""
+
+
 if __name__ == "__main__":                               # дочерний процесс для birefnet (см. rembg_mask)
     import sys
 

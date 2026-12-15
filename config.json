@@ -230,6 +230,21 @@
     "denoise_noise_min": 3.0,
     "denoise_exposure_max": 0.42,
     "denoise_max_de": 2.0,
-    "stage_a_limit_min": 6
+    "stage_a_limit_min": 6,
+    "_note_c": "этап C (docs/engines-quality.md §4): esrgan_stills — Real-ESRGAN ×2 для апскейла обложек (смесь esrgan_mix с обычным, проверка цвета и фактуры); sam_text_behind — «текст за чехлом» на хуке (SAM 2.1), не чаще 1 ролика из text_behind_every; маска дрожит — текст поверх, как обычно",
+    "esrgan_stills": true,
+    "esrgan_mix": 0.6,
+    "esrgan_max_de": 2.0,
+    "esrgan_texture_lo": 0.7,
+    "esrgan_texture_hi": 3.0,
+    "sam_text_behind": true,
+    "text_behind_every": 3,
+    "text_behind_iou_min": 0.9,
+    "text_behind_max_s": 3.0,
+    "text_behind_case_h_min": 0.22,
+    "text_behind_shake_max": 0.006,
+    "text_behind_cover_max": 0.30,
+    "text_behind_cover_min": 0.02,
+    "stage_c_limit_min": 6
   }
 }

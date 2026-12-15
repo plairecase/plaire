@@ -16,7 +16,7 @@ import {easeIn} from './anim';
 // кадр, опущенный под текст: только верхний край растворяется в поле (по бокам кадр не уменьшен — без краёв)
 const FILL_MASK = 'linear-gradient(to bottom, transparent 0%, black 9%)';
 
-const Clip: React.FC<{clip: ClipSpec}> = ({clip}) => {
+const Clip: React.FC<{clip: ClipSpec; matte?: boolean}> = ({clip, matte}) => {
   const frame = useCurrentFrame();
   const total = clip.durationInFrames;
   const [s0, s1] = clip.pushIn ?? [1, 1];
@@ -81,6 +81,21 @@ const Clip: React.FC<{clip: ClipSpec}> = ({clip}) => {
     blur = Math.max(blur, 7 * q);
     bright = Math.max(bright, 1 + 0.26 * q);
     if (tout.type === 'zoom_spin') rot = 8 * q;
+  }
+  // «текст за чехлом»: тот же план и те же трансформации, только чехол (альфа SAM 2.1) поверх текста.
+  // На кадрах перехода (смаз, вспышка, размытие) чехол поверх не кладём — текст просто сверху, как обычно.
+  if (matte) {
+    if (!clip.matte || streak > 0.06 || blur > 0.3 || bright > 1.005 || opacity < 0.999) return null;
+    const mv = (
+      <OffthreadVideo src={staticFile(clip.matte)} startFrom={clip.startFrom ?? 0} muted transparent
+        style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${scale})`}} />
+    );
+    return (
+      <AbsoluteFill style={{transform: `translate(${tx}%, ${ty}%) translateY(${clip.offsetY ?? 0}px)${
+        Math.abs(rot) > 0.01 ? ` rotate(${rot.toFixed(2)}deg)` : ''}`}}>
+        {clip.freeze ? <Freeze frame={Math.max(0, clip.durationInFrames - 1)}>{mv}</Freeze> : mv}
+      </AbsoluteFill>
+    );
   }
   // слои смаза: тот же кадр крупнее на 4.5 % × k, всё прозрачнее (только на кадрах перехода)
   const STREAKS = streak > 0.06 ? [1, 2, 3, 4] : [];
@@ -165,6 +180,17 @@ export const ClipLayer: React.FC<{clips: ClipSpec[]}> = ({clips}) => (
     {clips.map((c, i) => (
       <Sequence key={i} from={c.from} durationInFrames={c.durationInFrames} layout="none">
         <WithBlur clip={c} />
+      </Sequence>
+    ))}
+  </AbsoluteFill>
+);
+
+/** Чехол поверх текста (движки качества, этап C §4.2): только планы с альфа-маской SAM 2.1. */
+export const MatteLayer: React.FC<{clips: ClipSpec[]}> = ({clips}) => (
+  <AbsoluteFill style={{overflow: 'hidden', pointerEvents: 'none'}}>
+    {clips.map((c, i) => !c.matte ? null : (
+      <Sequence key={i} from={c.from} durationInFrames={c.durationInFrames} layout="none">
+        <Clip clip={c} matte />
       </Sequence>
     ))}
   </AbsoluteFill>

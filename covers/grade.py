@@ -7,7 +7,9 @@
 """
 from __future__ import annotations
 
+import os
 import random
+from pathlib import Path
 
 W, H = 1080, 1920
 MAX_ZOOM = 1.5
@@ -20,6 +22,10 @@ CROP = {"C1": ((0.55, 0.65), 0.50, (0.50, 0.58)),
         "C3": ((0.30, 0.40), 0.50, (0.52, 0.68)),
         "C4": ((0.38, 0.48), 0.68, (0.50, 0.64))}
 CROP_T3 = (0.27, 0.40)            # с нижней плиткой T3 чехол выше плитки
+
+
+# Real-ESRGAN для апскейла (движки качества, этап C §4.3): включает covers.run по config.quality
+ESR = {"on": False}
 
 
 class Infeasible(Exception):
@@ -252,6 +258,55 @@ def _contact_shadow(alpha, rng, strength=0.35):
     return np.clip(sh + drop, 0, 0.6)
 
 
+def _esrgan(src_full, s: float, ox: float, oy: float, base, case, upscaler: str):
+    """Апскейл видимого окна кадра Real-ESRGAN ×2 и уменьшение на холст; смесь с обычным апскейлом (ESR["mix"]).
+    Проверки render.upscale.check (цвет, «пластик», артефакты) не прошли — обычный апскейл, причина в отчёт."""
+    import cv2
+    import numpy as np
+    import time
+    from render import upscale as up
+    if ESR.get("spent", 0.0) >= ESR.get("budget_s", 150.0):
+        return base, upscaler, "Real-ESRGAN: лимит времени обложек исчерпан — обычный апскейл"
+    t0 = time.time()
+    try:
+        sw = src_full.shape[1]
+        f = sw / W                                       # px исходника на рабочий px
+        x0 = max(0, int(ox * f) - 16)
+        y0 = max(0, int(oy * f) - 16)
+        x1 = min(sw, int((ox + W / s) * f) + 16)
+        y1 = min(src_full.shape[0], int((oy + H / s) * f) + 16)
+        win = up.upscale2(np.ascontiguousarray(src_full[y0:y1, x0:x1]))
+        ESR["spent"] = ESR.get("spent", 0.0) + time.time() - t0
+        k = s / f / 2                                    # холст px на px апскейла
+        tx, ty = (x0 / f - ox) * s, (y0 / f - oy) * s
+        if k < 1.0:
+            small = cv2.resize(win, (max(1, round(win.shape[1] * k)), max(1, round(win.shape[0] * k))),
+                               interpolation=cv2.INTER_AREA)
+            M = np.float32([[1, 0, tx], [0, 1, ty]])
+        else:
+            small, M = win, np.float32([[k, 0, tx], [0, k, ty]])
+        placed = cv2.warpAffine(small, M, (W, H), flags=cv2.INTER_LINEAR if k < 1.0 else cv2.INTER_LANCZOS4,
+                                borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
+        ok, why, info = up.check(placed, base, case, ESR)
+        if not ok:
+            return base, upscaler, why
+        mix = float(ESR.get("mix", 0.6))
+        out = np.clip(placed * mix + base * (1 - mix), 0, 255)
+        cdir = os.environ.get("PLAIRE_QCMP_DIR")
+        if cdir:                                         # тест «до/после»: чехол крупно — обычный апскейл | Real-ESRGAN
+            bx, by, bw, bh = _bbox(case)
+            side = int(min(max(bw, bh) * 1.1, 900))
+            cx, cy = bx + bw // 2, by + bh // 2
+            xa, ya = max(0, min(W - side, cx - side // 2)), max(0, min(H - side, cy - side // 2))
+            pair = np.hstack([base[ya:ya + side, xa:xa + side], out[ya:ya + side, xa:xa + side]]).astype(np.uint8)
+            n = len(list(Path(cdir).glob("q_cover_*.jpg")))
+            cv2.imwrite(str(Path(cdir) / f"q_cover_{n}.jpg"), cv2.resize(pair, (1080, 540)),
+                        [cv2.IMWRITE_JPEG_QUALITY, 92])
+        return out, "esrgan", f"Real-ESRGAN ×2 (доля {mix:.0%}, ΔE {info['de']}, фактура {info['texture']}×)"
+    except Exception as e:                               # noqa: BLE001 — нет torch/весов/памяти: обычный апскейл
+        return base, upscaler, f"Real-ESRGAN не сработал: {str(e)[:120]}"
+
+
 def compose(src_full, mk: dict, recipe: dict, seed: int, geo: dict) -> dict:
     """Обработанный кадр без текста и графики. → {"img" (BGR u8), "ref" (кадр без обработки — для ΔE),
     "case", "fg" (маски на холсте), "sweep" (зона блика L2), "case_box", "upscale"}."""
@@ -268,9 +323,12 @@ def compose(src_full, mk: dict, recipe: dict, seed: int, geo: dict) -> dict:
     fg = np.clip(_place(mk["fg"], s, ox, oy, W).astype(np.float32), 0, 1)
     fg = np.maximum(fg, case)
     ref = sharp.copy()
+    upscaler, esr_note = "lanczos" if upscale > 1.05 else "", ""
     if upscale > 1.05:                                   # лёгкая резкость после апскейла (unsharp ≤ 0.6)
         blur = cv2.GaussianBlur(sharp, (0, 0), 1.2)
         sharp = np.clip(sharp + 0.5 * (sharp - blur), 0, 255)
+        if ESR.get("on"):
+            sharp, upscaler, esr_note = _esrgan(src_full, s, ox, oy, sharp, case, upscaler)
     a = fg[..., None]
     cxp, cyp = geo["cx"] * W, geo["cy"] * H
     bx, by, bw, bh = _bbox(case)
@@ -350,4 +408,4 @@ def compose(src_full, mk: dict, recipe: dict, seed: int, geo: dict) -> dict:
     img = np.where(on_case & (ref_u8 < 254), np.minimum(img, 253), img).astype(np.uint8)
     return {"img": img, "ref": ref_u8, "case": case, "fg": fg,
             "sweep": sweep > 0.01, "case_box": [bx, by, bw, bh], "obj_box": list(_bbox(fg)),
-            "upscale": round(upscale, 3)}
+            "upscale": round(upscale, 3), "upscaler": upscaler, "esr_note": esr_note}
