@@ -1,9 +1,9 @@
 # Шаг 4. Тестовые ролики (_xmas_TEST)
 
-seed: `72801` (повторить тот же монтаж: run с этим seed)
+seed: `94893` (повторить тот же монтаж: run с этим seed)
 
-**Праздники 2026-12-26** — фаза new_year, промо FIRST20 вкл, отсечка нет.
-Не вышли: x26b (пропущенный день не переносится).
+**Праздники 2026-12-24** — фаза christmas, промо FIRST20 вкл, отсечка 2026-12-20.
+Не вышли: x24b (пропущенный день не переносится).
 
 ## Индекс
 - годных планов: 21
@@ -23,25 +23,25 @@ seed: `72801` (повторить тот же монтаж: run с этим seed
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_script_organic
-- organic, 10.7 с, 5 планов, цвет cognac, сетка 112 BPM
+- organic, 12.5 с, 5 планов, цвет cognac, сетка 96 BPM
 - монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
-- планы: a_introducing_open (studio_paper, cognac) → open_inside (studio_paper, cognac) → a_fact_single (studio_paper, cognac) → cta (studio_paper, cognac) → cta (studio_paper, cognac)
-- тексты: «Christmas money? / Spend it well.» → «Condom case, holds 2» → «Free EU shipping» → «€19 for the first 20» → «plaire.eu»
+- планы: a_introducing_open (studio_paper, cognac) → a_fact_single (studio_paper, cognac) → open_inside (studio_paper, cognac) → a_fact_single (studio_paper, cognac) → cta (studio_paper, cognac)
+- тексты: «Merry Christmas / from Plaire» → «A one-person brand» → «Condom case, holds 2» → «Thanks for being here this year» → «plaire.eu»
 - 3D: переход нет, 3D-планы нет, финал нет, модель cognac, доля 3D 0 %
-- проверки: первая склейка 2.13 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.14 с, цена на экране: нет
-- сценарий `2026-12-26_x26a_studio_cognac_spare` (premium_product): a_introducing_open → open_inside → a_fact_single → cta → cta; раскладка L1, анимация words, звук sfx_only
+- проверки: первая склейка 2.5 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.51 с, цена на экране: нет
+- сценарий `2026-12-24_x24a_studio_cognac_spare` (gift_behind): a_introducing_open → a_fact_single → open_inside → a_fact_single → cta; раскладка L1, анимация words, звук music
 - исходники: IMG_1438.MOV, IMG_1440.MOV, IMG_1444.MOV
-- звук: ⚠️ без музыки (папка Music пустая); -13.9 LUFS, пик -3.1 dBTP; SFX: whoosh «air.wav» 0.2 с, tick «phone tap 1.wav» 2.7 с, tick «phone tap 3.wav» 3.7 с, whoosh «air.wav» 5.1 с, pop «pop.wav» 6.9 с, whoosh «soft whoosh 1.wav» 9.3 с
+- звук: музыка «ssstik.io_1795714360011.audio», 96 BPM, с 0.0 с; слов нет (Whisper); -14.0 LUFS, пик -2.7 dBTP; SFX: whoosh «soft whoosh 2.wav» 0.2 с, whoosh «swoosh 1.wav» 2.3 с, hit «hit 808.wav» 2.5 с, tick «phone tap 1.wav» 3.1 с, whoosh «swhoosh.wav» 4.8 с, hit «hit 808.wav» 5.0 с, whoosh «soft whoosh 1.wav» 6.5 с, whoosh «swoosh 1.wav» 7.3 с, hit «hit 808.wav» 7.5 с, tick «click.wav» 8.2 с, tick «phone tap 1.wav» 9.4 с, whoosh «sweep.wav» 9.8 с, hit «end hit.wav» 10.0 с, whoosh «soft whoosh 2.wav» 10.9 с
 - HyperFrames: склейки по плану найдены 4/4
-- попыток: 1 (взята 1-я); луп SSIM: 0.428
+- попыток: 1 (взята 1-я); луп SSIM: —
 - визуально (Claude): —
-- проверка: ❌ аудио 103 кбит/с < 256; луп разорван (SSIM 0.43 < 0.85); визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
-- обложка: cover: failed — C4-B2-L1-G1-T4-M1 [IMG_1444.MOV@2.52]: pHash близко к обложке 01_script_organic (4 < 12); SSIM с обложкой 01_script_organic 0.81 ≥ 0.75; C3-B3-L1-G1-T3-M3 [IMG_1438.MOV@1.52]: pHash близко к обложке 0
+- проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами; подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8)
+- обложка: cover: failed — C4-B2-L2-G1-T4-M1 [IMG_1444.MOV@2.40]: pHash близко к обложке 01_script_organic (2 < 12); SSIM с обложкой 01_script_organic 0.81 ≥ 0.75; C3-B3-L1-G1-T3-M3 [IMG_1438.MOV@1.52]: pHash близко к обложке 0
 
 ## Время
 
-- нарезка: 2.2 мин
-- рендер: 1.9 мин
-- обложки: 6.5 мин
-- загрузка на Диск: 2.1 мин
-- всего: 18.2 мин
+- нарезка: 3.9 мин
+- рендер: 3.0 мин
+- обложки: 7.6 мин
+- загрузка на Диск: 1.2 мин
+- всего: 28.0 мин
