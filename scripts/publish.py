@@ -1,4 +1,5 @@
-"""Автопостинг Plaire: очередь на Диске → Instagram Reels (сразу) и TikTok (черновик в приложении).
+"""Автопостинг Plaire: очередь на Диске → Instagram Reels (сразу), TikTok (черновик в приложении)
+и YouTube Shorts (через Make.com, см. scripts/youtube.py).
 
 Отдельно от монтажа: код монтажа не трогает, на Диске работает только с папками
 `_publish/queue`, `_publish/done` и файлом `_autoedit_state/publish_tokens.json`.
@@ -16,7 +17,7 @@
   python -m scripts.publish tiktok_auth --code "<адрес plaire.eu/?code=…>" — вход TikTok
 
 Секреты (GitHub → Settings → Secrets → Actions): IG_ACCESS_TOKEN, TIKTOK_CLIENT_KEY,
-TIKTOK_CLIENT_SECRET; необязательно IG_USER_ID (по умолчанию аккаунт @plairecase).
+TIKTOK_CLIENT_SECRET, MAKE_YOUTUBE_WEBHOOK; необязательно IG_USER_ID (по умолчанию аккаунт @plairecase).
 """
 from __future__ import annotations
 
@@ -407,7 +408,7 @@ def run(publish_all: bool) -> int:
             video = None
         import re as _re
         moji = _re.compile("[\u00c3\u00c2][\u0080-\u00ff]|\u00f0[\u0080-\u00bf]|\u00e2\u20ac|\ufffd")
-        bad_caps = [k for k in ("caption_instagram", "caption_tiktok") if moji.search(job.get(k) or "")]
+        bad_caps = [k for k in ("caption_instagram", "caption_tiktok", "caption_youtube") if moji.search(job.get(k) or "")]
         if bad_caps:
             results["caption"] = {"ok": False, "error": "в описании испорченные символы — исправьте текст во вкладке и опубликуйте снова"}
             log(f"  описание испорчено ({', '.join(bad_caps)}) — не публикую")
@@ -427,6 +428,10 @@ def run(publish_all: bool) -> int:
                         results[p] = ig_publish(video, job.get("caption_instagram") or "", cover_url)
                     elif p == "tiktok":
                         results[p] = tiktok(video, job.get("caption_tiktok") or "")
+                    elif p == "youtube":
+                        from scripts import youtube
+                        results[p] = youtube.publish(video, job.get("caption_youtube") or job.get("caption_tiktok") or "",
+                                                     jid, WORK)
                     else:
                         results[p] = {"ok": False, "error": "неизвестная площадка"}
                 except Exception as e:
@@ -481,6 +486,8 @@ def check() -> int:
         except Exception as e:
             bad += 1
             log(f"{name}: НЕТ — {e}")
+    hook = (os.environ.get("MAKE_YOUTUBE_WEBHOOK") or "").strip()
+    log(f"YouTube (Make): {'OK — вебхук задан' if hook.startswith('https://') else 'НЕТ — добавьте секрет MAKE_YOUTUBE_WEBHOOK'}")
     log(f"Очередь: {len(drive_list(QUEUE))} файл(ов)")
     return 1 if bad else 0
 
