@@ -280,10 +280,13 @@ def test_energy_smooth_push_no_jumps_and_zoom_cuts_with_sfx():
     assert all(c["pushIn"][1] > c["pushIn"][0] for c in clips[:-1] if not c.get("detailPull"))
     zt = {c["transitionIn"]["type"] for c in clips[1:-1]}
     assert len(zt) == 1 and zt <= {"zoom_blur", "zoom_spin"}
-    for c in clips[1:-1]:
+    # 16.12 «SFX перегружен»: «вжух» на каждой склейке-наезде (обязательный — на каждой второй), удар — один
+    for k, c in enumerate(clips[1:-1]):
         t = c["from"] / 30
-        assert any(x["kind"] == "hit" and x.get("force") and abs(x["t"] - t) < 0.02 for x in p.sfx)
-        assert any(x["kind"] == "whoosh" and x.get("force") and abs(x["t"] - (t - 0.2)) < 0.02 for x in p.sfx)
+        assert any(x["kind"] == "whoosh" and bool(x.get("force")) == (k % 2 == 0) and abs(x["t"] - (t - 0.2)) < 0.02
+                   for x in p.sfx)
+    hits = [x for x in p.sfx if x["kind"] == "hit"]
+    assert len(hits) == 1 and hits[0]["force"] and abs(hits[0]["t"] - clips[1]["from"] / 30) < 0.02
     kinds = {script_video.build(ctx(), {**script(), "id": i}, TRACK).props["clips"][1]["transitionIn"]["type"]
              for i in ("t1", "t2", "t3", "t4")}
     assert kinds == {"zoom_blur", "zoom_spin"}                            # оба стиля, по id — без случайности
@@ -355,3 +358,22 @@ def test_daily_format_rejects_slow_track_and_underline_is_not_a_line():
     assert script_video.validate(s2, 0.5) == []
     assert any("медленный трек" in e for e in script_video.validate(s2, 0.66))
     assert not any("медленный трек" in e for e in script_video.validate({**s2, "max_s": None}, 0.66))
+
+
+def test_sfx_pick_cap_one_hit_no_repeats():
+    """16.12: не больше 1 SFX на 2 с ролика, один удар, файлы в ролике не повторяются."""
+    import random
+    from audio import mix
+    lib = {"whoosh": ["a whoosh.wav", "b swoosh.wav", "c sweep.wav", "d air.wav", "e swish.wav"], "hit": ["end hit.wav", "808 hit.wav"],
+           "pop": ["pop.wav"], "click": ["tap.wav"]}
+    cues = []
+    for k in range(5):
+        cues += [{"t": 2.0 * k + 1.8, "kind": "whoosh", "force": k % 2 == 0},
+                 {"t": 2.0 * k + 2.0, "kind": "hit", "force": True}]
+    cues += [{"t": 0.3, "kind": "pop"}, {"t": 5.1, "kind": "tick"}]
+    out = [c for c in mix.pick(lib, cues, random.Random(1), duration=11.5, recent={"end hit.wav"}) if not c.get("layer")]
+    assert len(out) <= 5
+    assert sum(1 for c in out if c["kind"] == "hit") == 1
+    assert [c for c in out if c["kind"] == "hit"][0]["file"] == "808 hit.wav"
+    files = [c["file"] for c in out]
+    assert len(files) == len(set(files))

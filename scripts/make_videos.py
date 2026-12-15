@@ -822,6 +822,21 @@ def main(argv=None) -> int:
         p.quality_clips = []
         for sg in p.segments:
             get_src(sg.name)
+        # владелец 16.12: «некоторые фрагменты не имеют чехла» — отрезок туда, где чехол в кадре (planner/visible)
+        from planner import visible as visible_mod
+        p.visible_notes = []
+        for k_, sg in enumerate(p.segments):
+            try:
+                vr = visible_mod.refine(sg, local_src[sg.name])
+            except Exception as e:                       # noqa: BLE001 — проверка не должна ронять монтаж
+                print(f"  чехол в кадре {sg.name}: проверка не вышла ({str(e)[:100]})", flush=True)
+                continue
+            if vr and (vr["moved"] or vr["after"] < visible_mod.MIN_SEEN):
+                msg = (f"план {k_ + 1} {sg.name}: чехол виден {vr['before']:.0%} → "
+                       + (f"сдвиг {vr['moved']:+.2f} с, теперь {vr['after']:.0%}" if vr["moved"] else
+                          "лучше в дубле нет"))
+                p.visible_notes.append(msg)
+                print("  чехол в кадре: " + msg, flush=True)
         # луп-разбег (спокойный монтаж): разбег и первый план режутся одним куском (одна стабилизация и
         # кадрирование), потом делятся по кадру — шов лупа (последний кадр → кадр 0) без скачка
         fps_ = cfg["render"]["fps"]
@@ -935,7 +950,10 @@ def main(argv=None) -> int:
         # больше уместного звука (владелец 04.12): надписи, акценты, блик — поверх склеек и действий
         duck_ = getattr(p, "duck", None) or []
         p.sfx = sfx_plan.enrich(p.props, p.sfx, p.props.get("fps", 30), hard_stop=duck_[0] if duck_ else None)
-        p.sfx = mix.pick(lib, p.sfx, rng)
+        # владелец 16.12: «SFX перегружен и повторяются» — не больше 1 на 2 с, файлы прошлых 3 дней — в конце очереди
+        recent_sfx = {f_ for d_ in used_all.get("days", [])[-3:] for f_ in d_.get("sfx", [])}
+        p.sfx = mix.pick(lib, p.sfx, rng, duration=p.props["durationInFrames"] / p.props.get("fps", 30),
+                         recent=recent_sfx)
         for c in p.sfx:
             if not (sfx_dir / c["file"]).exists():
                 try:
@@ -1756,7 +1774,9 @@ def main(argv=None) -> int:
                 "segments": [f"{sg.file_id}#{sg.src_start:.2f}-{sg.src_start + sg.src_dur:.2f}"
                              for r in results for sg in r["plan"].segments],
                 "text_behind": [bool((getattr(r["plan"], "text_behind", None) or {}).get("applied"))
-                                and folder != "_xmas_TEST" for r in results]})
+                                and folder != "_xmas_TEST" for r in results],
+                "sfx": sorted({c_["file"] for r in results for c_ in (getattr(r["plan"], "sfx", None) or [])
+                               if c_.get("file")})})
             used_all["days"] = used_all["days"][-400:]           # история на год: тексты не повторяются
             drive.write_json(f"{dcfg['state']}/used.json", used_all)
         timing["загрузка на Диск"] = time.time() - t
@@ -1840,6 +1860,7 @@ def main(argv=None) -> int:
                f"раскладка {p.script.get('visual_pack', {}).get('layout')}, анимация {p.script.get('visual_pack', {}).get('text_anim')}, "
                f"звук {p.audio_mode}" + (f"; замечания монтажа: {'; '.join(p.notes)}" if p.notes else "")),
               f"- исходники: " + ", ".join(sorted({s.name for s in p.segments})),
+              "- чехол в кадре: " + ("; ".join(getattr(p, "visible_notes", None) or []) or "во всех планах ✅"),
               f"- звук: {snd}; SFX: " + (", ".join(f"{c['kind']} «{c['file']}» {c['t']:.1f} с" for c in p.sfx) or "нет"),
               *([f"- качество (этап A): " + quality_line(r["quality"])] if r.get("quality") else []),
               *([f"- качество (этап C): " + quality_c_line(r.get("quality") or {}, r.get("cover") or {},
