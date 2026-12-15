@@ -1254,12 +1254,17 @@ def main(argv=None) -> int:
                     xmas_state["expired"] = mark_expired(xmas, pub_day, xmas_state["cutoff"], xmas_state["promo"])
                 except Exception as e:                    # noqa: BLE001 — пометки не должны ронять монтаж дня
                     print(f"  пометки cutoff/promo_expired не сделаны: {e}", flush=True)
-            scripts = xmas.scripts_for(pub_day, shots, used_all.get("days", []), xmas_cal, shop_)
+            scripts = xmas.scripts_for(pub_day, shots, used_all.get("days", []), xmas_cal, shop_,
+                                      one_colour=int(daily_cfg.get("per_day", 2)) == 1)
             ids_x = [x for x in (xmas_arg or [])[2:3] if x]
             scripts = [x for x in scripts if not ids_x or x["plan_id"] in ids_x[0].split(",")]
+            if not ids_x and int(daily_cfg.get("per_day", 2)) == 1:   # владелец 15.12: 1 ролик в день
+                scripts = xmas.pick_one(scripts, pub_day, xmas_cal)
         else:
             scripts = [x for x in daily_format.scripts_for(now.date(), shots, used_all.get("days", []))
                        if not fmt_colours or x["color"] in fmt_colours]   # мир по очереди: студия / второй мир (09.12)
+            if not fmt_colours and int(daily_cfg.get("per_day", 2)) == 1 and len(scripts) > 1:
+                scripts = [scripts[now.date().toordinal() % len(scripts)]]   # 1 ролик в день, цвета по очереди
         print("  формат дня: " + "; ".join(f"{x['color']} — {x['world']}: {x['beats'][0]['on_screen']} "
                                            f"({x['visual_pack']['transition_3d']})" for x in scripts),
               flush=True)
@@ -1550,6 +1555,10 @@ def main(argv=None) -> int:
                      "cutoff_expired/promo_expired, во вкладке не трогал): " + ", ".join(xmas_state["expired"])
                      + ". Эти ролики не публикуйте — в них «Order by…» или промо, которых уже нет.")
         miss_ = [x for x in plan_ids_ if x not in made_]
+        if int(daily_cfg.get("per_day", 2)) == 1:          # второй ролик пары не делается по плану (1 в день)
+            want_ = {(getattr(r["plan"], "script", None) or {}).get("plan_id") for r in results} | {
+                sc_.get("plan_id") for sc_ in (scripts or [])}
+            miss_ = [x for x in miss_ if x in want_]
         if miss_:
             L.append("Не вышли: " + ", ".join(miss_) + " (пропущенный день не переносится).")
         L.append("")

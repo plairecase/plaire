@@ -402,8 +402,9 @@ def recent_tag_sets(history: list[dict] | None) -> list[frozenset]:
 
 
 def scripts_for(day: dt.date, shots=None, history=None, calendar: dict | None = None,
-                shopify: dict | None = None, plan: dict | None = None) -> list[dict]:
-    """Два сценария дня из плана (слоты 12:00 и 19:00), у каждого — запасной (студия, другой пакет)."""
+                shopify: dict | None = None, plan: dict | None = None, one_colour: bool = False) -> list[dict]:
+    """Два сценария дня из плана (слоты 12:00 и 19:00), у каждого — запасной (студия, другой пакет).
+    one_colour — 1 ролик в день (pick_one): оба сценария дня одного цвета, цвета чередуются по дням."""
     phase = phase_for(day, calendar)
     d = day_plan(day, plan)
     if not phase or not d:
@@ -415,7 +416,7 @@ def scripts_for(day: dt.date, shots=None, history=None, calendar: dict | None = 
     recent = recent_tag_sets(history)
     out = []
     for i, video in enumerate(d["videos"]):
-        colour = ("cognac", "black")[(n + i) % 2]
+        colour = ("cognac", "black")[(n + (0 if one_colour else i)) % 2]
         opts = [(w, "x") for w in WORLDS[colour]
                 if shots is None or w == "studio_paper" or _usable(shots, colour, w, "hero_closed", 1.3)
                 or _usable(shots, colour, w, "open_action", 1.3)]
@@ -432,6 +433,19 @@ def scripts_for(day: dt.date, shots=None, history=None, calendar: dict | None = 
             sc["fallback"] = spare
         out.append(sc)
     return out
+
+
+def pick_one(scripts: list[dict], day: dt.date, calendar: dict | None = None) -> list[dict]:
+    """Один ролик в день (владелец 15.12): до отсечки включительно — тот, где строка «Order by…/Order today»,
+    иначе слот A (12:00)."""
+    if len(scripts) <= 1:
+        return scripts
+    cutoff = cutoff_of(calendar)
+    if cutoff and day <= cutoff:
+        with_cut = [s for s in scripts if s.get("cutoff_used")]
+        if with_cut:
+            return with_cut[:1]
+    return [min(scripts, key=lambda s: str(s.get("slot") or ""))]
 
 
 def check_script(sc: dict, day: dt.date, calendar: dict | None = None) -> list[str]:

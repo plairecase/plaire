@@ -98,3 +98,20 @@ def test_expire_marks():
     got = xmas.expire_marks(man, set(), dt.date(2026, 12, 21), cut, False)
     assert [g.split()[0] for g in got] == ["x20b", "x19a"]                             # промо выключили
     assert man["items"][1]["promo_expired"] is True
+
+
+def test_pick_one_per_day():
+    import datetime as dt
+    import json
+    from planner import xmas
+    cal = json.loads(json.dumps(xmas.DEFAULT_CALENDAR))
+    cal["xmas_cutoff"] = "2026-12-20"
+    got = []
+    for k in range(14):
+        d = dt.date(2026, 12, 15) + dt.timedelta(days=k)
+        one = xmas.pick_one(xmas.scripts_for(d, None, [], cal, one_colour=True), d, cal)
+        assert len(one) == 1
+        got.append((one[0]["plan_id"], one[0]["color"]))
+    assert [g[0] for g in got[:6]] == ["x15a", "x16b", "x17b", "x18b", "x19a", "x20a"]   # со строкой отсечки
+    assert all(g[0].endswith("a") for g in got[6:])                                       # потом слот A
+    assert all(got[i][1] != got[i + 1][1] for i in range(13))                             # цвет через день
