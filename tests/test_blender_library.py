@@ -47,3 +47,21 @@ def test_lib3d_pick_and_segment():
     assert a == lib3d_pick(lib, "hero_reveal", "black", 2.0, "s1")             # без случайности
     sg = lib3d_segment("turntable_black", lib["turntable_black"], 2.0, "black")
     assert sg.locked and sg.name == "lib3d/turntable_black.mp4" and sg.src_start + sg.src_dur <= 2.5 + 1e-6
+
+
+def test_lib3d_pick_by_meaning():
+    from planner.script_video import lib3d_pick, lib3d_segment
+    e = {"frames": 75, "fps": 30}
+    lib = {f"{s}_cognac": {**e, "shot": s, "file": f"{s}_cognac.mp4"}
+           for s in ("turntable", "hero_push", "float_spin", "edge_reveal")}
+    lib["open_reveal_cognac"] = {"frames": 90, "fps": 30, "shot": "open_reveal", "file": "open_reveal_cognac.mp4"}
+    assert lib3d_pick(lib, "hero_reveal", "cognac", 2.0, "x", text="Ultra-slim, eco-leather")[0] == "edge_reveal_cognac"
+    assert lib3d_pick(lib, "hero_reveal", "cognac", 2.0, "x", text="Hidden magnetic closure")[0] == "open_reveal_cognac"
+    assert lib3d_pick(lib, "hero_reveal", "cognac", 2.0, "x", text="A condom case",
+                      hint="чехол крупно, медленный поворот, открытие")[0] == "open_reveal_cognac"
+    # надпись важнее подсказки; light_line смысл не трогает
+    assert lib3d_pick(lib, "hero_reveal", "cognac", 2.0, "x", text="thin", hint="открытие")[0] == "edge_reveal_cognac"
+    assert lib3d_pick(lib, "light_line", "cognac", 2.0, "x", text="slim") is None
+    # открытие: бит кончается уже открытым чехлом (створка 25–80 % клипа)
+    sg = lib3d_segment("open_reveal_cognac", lib["open_reveal_cognac"], 2.0, "cognac")
+    assert sg.src_start + sg.src_dur >= 0.8 * 3.0 and sg.src_start + sg.src_dur <= 3.0

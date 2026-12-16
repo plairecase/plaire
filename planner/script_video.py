@@ -25,13 +25,25 @@ class ScriptError(ValueError):
 
 # 3D-библиотека Blender (этап E): какой готовый план подходит к 3D-биту
 LIB3D = {"light_line": ("light_sweep",), "hero_reveal": ("turntable", "hero_push", "float_spin")}
+# план по смыслу надписи бита / подсказке сценария (QC 16.12: «текст не про то, что в кадре»):
+# «тонкий» — поворот на ребро, «магнит / открытие / внутри» — створка открывается; иначе — по очереди из LIB3D
+LIB3D_BY_TEXT = (("edge_reveal", ("slim", "thin", "flat", "pocket", "тонк")),
+                 ("open_reveal", ("magnet", "open", "inside", "holds", "closure", "откр", "магнит")))
 
 
-def lib3d_pick(lib: dict, kind: str, color: str, dur_s: float, key: str) -> tuple[str, dict] | None:
-    """Клип библиотеки нужного цвета не короче бита; выбор детерминирован по id сценария (без случайности)."""
-    opts = [(f"{s}_{color}", lib[f"{s}_{color}"]) for s in LIB3D.get(kind, ())
-            if f"{s}_{color}" in lib and lib[f"{s}_{color}"].get("frames", 0) / lib[f"{s}_{color}"].get("fps", 30)
-            >= dur_s + 0.05]
+def lib3d_pick(lib: dict, kind: str, color: str, dur_s: float, key: str, text: str = "",
+               hint: str = "") -> tuple[str, dict] | None:
+    """Клип библиотеки нужного цвета не короче бита; выбор детерминирован (без случайности):
+    сначала по смыслу надписи бита, потом по подсказке сценария, иначе по id сценария."""
+    def ok(cid: str) -> bool:
+        e = lib.get(cid)
+        return bool(e) and e.get("frames", 0) / e.get("fps", 30) >= dur_s + 0.05
+    if kind == "hero_reveal":
+        for src in (text.lower(), hint.lower()):
+            for shot, words in LIB3D_BY_TEXT:
+                if any(w in src for w in words) and ok(f"{shot}_{color}"):
+                    return f"{shot}_{color}", lib[f"{shot}_{color}"]
+    opts = [(f"{s}_{color}", lib[f"{s}_{color}"]) for s in LIB3D.get(kind, ()) if ok(f"{s}_{color}")]
     if not opts:
         return None
     return opts[sum(map(ord, key)) % len(opts)]
@@ -41,6 +53,8 @@ def lib3d_segment(cid: str, e: dict, dur_s: float, color: str) -> Segment:
     """Отрезок клипа библиотеки: с ~12 % длины (камера и свет уже в движении), длина — как у бита."""
     L = e.get("frames", 75) / e.get("fps", 30)
     st = round(max(0.0, min(L - dur_s, 0.12 * L)), 3)
+    if e.get("shot") == "open_reveal":                   # створка открывается на 25–80 % клипа — бит кончается
+        st = round(max(0.0, min(L - dur_s, 0.86 * L - dur_s)), 3)   # уже открытым чехлом (видно окошко)
     return Segment(file_id="lib3d", name=f"lib3d/{e['file']}", shot_id=f"lib3d:{cid}", src_start=st,
                    src_dur=round(dur_s, 3), hdr=False, bbox=[0.0, 0.0, 1.0, 1.0], locked=True, color=color,
                    shake=0.0)
@@ -503,8 +517,10 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             notes.append(f"3D-бит {c['role']} не первым: первый кадр organic — реальный")
         elif not model:
             notes.append(f"нет 3D-модели цвета {C} — бит {c['role']} на реальном плане")
-        elif k < len(segments) and (lp := lib3d_pick(getattr(ctx, "lib3d", None) or {}, sc3, C,
-                                                       segments[k].src_dur, script.get("id", ""))):
+        elif k < len(segments) and (lp := lib3d_pick(
+                getattr(ctx, "lib3d", None) or {}, sc3, C, segments[k].src_dur, script.get("id", ""),
+                text=" ".join(str(sc.get("text") or "") for sc in screens if sc["from"] == c["from"]),
+                hint=str(script.get("shot_hint") or ""))):
             # фотореалистичный план из Blender вместо Three.js поверх реального (свет, тени, фактура кожи)
             cid, e3 = lp
             segments[k] = lib3d_segment(cid, e3, segments[k].src_dur, C)
