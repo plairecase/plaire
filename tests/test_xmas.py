@@ -115,3 +115,19 @@ def test_pick_one_per_day():
     assert [g[0] for g in got[:6]] == ["x15a", "x16b", "x17b", "x18b", "x19a", "x20a"]   # со строкой отсечки
     assert all(g[0].endswith("a") for g in got[6:])                                       # потом слот A
     assert all(got[i][1] != got[i + 1][1] for i in range(13))                             # цвет через день
+
+
+def test_relayout_keeps_replaced_3d_transition():
+    a = xmas.scripts_for(D15, calendar=cal())[0]
+    assert a["visual_pack"]["transition_3d"]                   # 16.12: в праздничных роликах есть 3D-переход
+    for alt in ("t_toss", None):                              # первый не сел → другой; потом — склейка
+        b = {**a, "visual_pack": {**a["visual_pack"], "transition_3d": alt}}
+        assert xmas.relayout(b, 0.5, None)["visual_pack"]["transition_3d"] == alt
+
+
+def test_pinned_repeat_not_error_for_fixed_text():
+    from qc import captions as capqc
+    a = {"tiktok": "one", "instagram": "two", "pinned_comment": xmas.pinned(D15, True)}
+    b = {"tiktok": "three", "instagram": "four", "pinned_comment": xmas.pinned(D15, True)}
+    assert capqc.repeats(a, [b, b]) == [capqc.repeats(a, [b])[0]]          # одна и та же причина — один раз
+    assert capqc.repeats(a, [b], keys=("tiktok", "instagram")) == []

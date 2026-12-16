@@ -266,7 +266,10 @@ def mark_expired(xmas, today: dt.date, cutoff, promo: bool) -> list[str]:
     """Праздники 2.2/2.3: манифесты дней сезона до сегодня; что уже вышло — по `_publish/done` (только чтение)."""
     cfg = json.loads((ROOT / "config.json").read_text())
     st, done = cfg["drive"]["state"], cfg["drive"]["done"]
-    pub_ids = {f["Name"][:-5] for f in drive.list_files("_publish/done") if f["Name"].endswith(".json")}
+    try:
+        pub_ids = {f["Name"][:-5] for f in drive.list_files("_publish/done") if f["Name"].endswith(".json")}
+    except Exception:                                    # noqa: BLE001 — нет папки публикаций: ничего ещё не вышло
+        pub_ids = set()
     marked: list[str] = []
     for f in drive.list_files(f"{st}/manifests"):
         name = f["Name"]
@@ -275,7 +278,10 @@ def mark_expired(xmas, today: dt.date, cutoff, promo: bool) -> list[str]:
         man = drive.read_json(f"{st}/manifests/{name}", {})
         if not any(it.get("season") for it in man.get("items") or []):
             continue
-        dirs = json.loads(drive._run("lsjson", f"{drive.REMOTE}{done}/{name[:10]}", "--dirs-only") or "[]")
+        try:
+            dirs = json.loads(drive._run("lsjson", f"{drive.REMOTE}{done}/{name[:10]}", "--dirs-only") or "[]")
+        except Exception:                                # noqa: BLE001 — манифест теста (_xmas_TEST): папки дня нет
+            dirs = []
         posted = set()
         for d in dirs:
             if d["ID"] in pub_ids:
@@ -1641,7 +1647,11 @@ def main(argv=None) -> int:
                         if not errs_ and not capqc.repeats({k_: cand_}, day_ + recent_):
                             caps[k_] = cand_
                             break
-            cap_errs = capqc.too_long(caps) + capqc.repeats(caps, day_ + recent_)
+            # праздники (docs/xmas-2026.md 3.3): закреплённый комментарий задан брифом и одинаков 15–23 и 24–28 —
+            # повтор намеренный, проверяем только подписи TikTok и Instagram
+            keys_ = ("tiktok", "instagram") if (getattr(r["plan"], "script", None) or {}).get("locked_text") \
+                else ("tiktok", "instagram", "pinned_comment")
+            cap_errs = capqc.too_long(caps) + capqc.repeats(caps, day_ + recent_, keys=keys_)
             if cap_errs:
                 r["errors"] = list(r.get("errors") or []) + cap_errs
             (up / "caption_tiktok.txt").write_text(caps["tiktok"] + "\n", encoding="utf-8")
