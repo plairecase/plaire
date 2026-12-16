@@ -84,3 +84,55 @@ def crop_around(fr, mask, pad: float = 0.35):
     a, b = int(max(0, cx - side / 2)), int(min(w, cx + side / 2))
     c, d = int(max(0, cy - side / 2)), int(min(h, cy + side / 2))
     return fr[c:d, a:b]
+
+
+# --- «глаз оператора» (владелец 16.12: «реально крутая система, встрой движки»): эстетическая оценка кадра —
+# LAION Aesthetics Predictor V1 (MIT, github.com/LAION-AI/aesthetic-predictor): линейная голова 512 → 1 поверх
+# того же CLIP ViT-B/32 (файл 3 КБ, качается при запуске в кэш). Шкала ≈ 1–10; сравниваем моменты внутри дубля.
+AES_URL = "https://raw.githubusercontent.com/LAION-AI/aesthetic-predictor/main/sa_0_4_vit_b_32_linear.pth"
+
+
+def _aes_head():
+    if "aes" in _M:
+        return _M["aes"]
+    _M["aes"] = None
+    if _load() is None:
+        return None
+    try:
+        import os
+        import urllib.request
+        from pathlib import Path
+        import torch
+        p = Path(os.path.expanduser("~/.cache/huggingface/plaire/sa_0_4_vit_b_32_linear.pth"))
+        if not p.exists():
+            p.parent.mkdir(parents=True, exist_ok=True)
+            urllib.request.urlretrieve(AES_URL, p.with_suffix(".tmp"))
+            p.with_suffix(".tmp").rename(p)
+        sd = torch.load(p, map_location="cpu", weights_only=True)
+        lin = torch.nn.Linear(512, 1)
+        lin.load_state_dict(sd)
+        lin.eval()
+        _M["aes"] = lin
+    except Exception as e:                               # noqa: BLE001 — без оценки выбираем момент как раньше
+        print(f"  эстетическая оценка: не загрузилась ({str(e)[:120]})", flush=True)
+    return _M["aes"]
+
+
+def aesthetic(frames: list) -> list[float] | None:
+    """Кадры BGR (numpy) → эстетическая оценка LAION (≈ 1–10); None — движок недоступен."""
+    head = _aes_head()
+    if head is None:
+        return None
+    if not frames:
+        return []
+    import torch
+    from PIL import Image
+    model, pre, _, _ = _M["model"]
+    out: list[float] = []
+    for i in range(0, len(frames), 32):
+        x = torch.stack([pre(Image.fromarray(f[..., ::-1].copy())) for f in frames[i:i + 32]])
+        with torch.no_grad():
+            f = model.encode_image(x)
+            f = f / f.norm(dim=-1, keepdim=True)
+            out += [float(v) for v in head(f.float()).squeeze(-1)]
+    return out

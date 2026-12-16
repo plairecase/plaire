@@ -60,8 +60,30 @@ def confirm(frames: list, color: str) -> list[bool]:
     return ok
 
 
-def track(src, a: float, b: float, hdr: bool, bbox, color: str, fps: int = 4) -> list[tuple[float, bool]]:
-    """(время, виден ли чехол) по кадрам дубля [a, b] — 4 к/с, кроп 9:16 как в нарезке, 540×960."""
+def frame_scores(frames: list) -> tuple[list[float], list[float], list[float]]:
+    """По кадрам дубля: эстетика (LAION поверх CLIP; нет — нули), резкость (лог дисперсии Лапласиана),
+    движение (средняя разница с прошлым кадром) — «глаз оператора»."""
+    import cv2
+    import numpy as np
+    from qc import case_clip
+    aes = case_clip.aesthetic(frames) or [0.0] * len(frames)
+    sharp, motion, prev = [], [], None
+    for f in frames:
+        g = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY)
+        h, w = g.shape
+        c = g[h // 6:5 * h // 6, w // 6:5 * w // 6]
+        sharp.append(float(np.log1p(cv2.Laplacian(c, cv2.CV_64F).var())))
+        small = cv2.resize(g, (135, 240), interpolation=cv2.INTER_AREA).astype(np.float32)
+        motion.append(float(np.abs(small - prev).mean()) if prev is not None else 0.0)
+        prev = small
+    if len(motion) > 1:
+        motion[0] = motion[1]
+    return aes, sharp, motion
+
+
+def track(src, a: float, b: float, hdr: bool, bbox, color: str, fps: int = 4) -> list[tuple]:
+    """(время, виден ли чехол, эстетика, резкость, движение) по кадрам дубля [a, b] — 4 к/с, кроп 9:16 как в
+    нарезке, 540×960."""
     import subprocess
     import numpy as np
     from covers.select_frame import _crop916, _cx, _tm
@@ -74,42 +96,81 @@ def track(src, a: float, b: float, hdr: bool, bbox, color: str, fps: int = 4) ->
     if r.returncode != 0 or not n:
         return []
     arr = np.frombuffer(r.stdout[:n * w * h * 3], np.uint8).reshape(n, h, w, 3)
-    oks = confirm([arr[i] for i in range(n)], color)
-    return [(round(a + (i + 0.5) / fps, 3), oks[i]) for i in range(n)]
+    frames = [arr[i] for i in range(n)]
+    oks = confirm(frames, color)
+    aes, sharp, mot = frame_scores(frames)
+    return [(round(a + (i + 0.5) / fps, 3), oks[i], aes[i], sharp[i], mot[i]) for i in range(n)]
 
 
-def share(tr: list[tuple[float, bool]], a: float, b: float) -> float:
+def share(tr: list[tuple], a: float, b: float) -> float:
     """Доля кадров [a, b] с чехлом; конец плана (последние 0.5 с) без чехла — штраф: зритель видит
     уходящий чехол прямо перед склейкой (16.12 ролик 4)."""
-    xs = [ok for t, ok in tr if a <= t <= b]
+    xs = [x[1] for x in tr if a <= x[0] <= b]
     if not xs:
         return 0.0
-    tail = [ok for t, ok in tr if b - 0.5 <= t <= b]
+    tail = [x[1] for x in tr if b - 0.5 <= x[0] <= b]
     return sum(xs) / len(xs) - (0.5 if tail and not all(tail) else 0.0)
 
 
-def refine(sg, src) -> dict | None:
-    """Проверить отрезок и при нужде сдвинуть его внутри дубля. → {"before", "after", "moved"} или None (не проверяли)."""
+def _z(vals: list[float]) -> list[float]:
+    import statistics
+    if len(vals) < 2:
+        return [0.0] * len(vals)
+    m, sd = statistics.fmean(vals), statistics.pstdev(vals)
+    return [(v - m) / sd if sd > 1e-6 else 0.0 for v in vals]
+
+
+def quality(tr: list[tuple], a: float, b: float, first: bool = False) -> float:
+    """Оценка момента [a, b] внутри дубля (относительно самого дубля, z-оценки): эстетика + 0.5 × резкость;
+    у первого плана (хук) — ещё движение в первую секунду (правило монтажёра: в первые 2 с что-то происходит)."""
+    if not tr:
+        return 0.0
+    za, zs, zm = _z([x[2] for x in tr]), _z([x[3] for x in tr]), _z([x[4] for x in tr])
+    idx = [i for i, x in enumerate(tr) if a <= x[0] <= b]
+    if not idx:
+        return 0.0
+    q = sum(za[i] + 0.5 * zs[i] for i in idx) / len(idx)
+    if first:
+        head = [i for i in idx if tr[i][0] <= a + 1.0] or idx[:1]
+        q += 0.5 * sum(zm[i] for i in head) / len(head)
+    return q
+
+
+def refine(sg, src, first: bool = False) -> dict | None:
+    """Проверить отрезок и при нужде сдвинуть его внутри дубля: сначала чехол в кадре (≥ MIN_SEEN), потом —
+    лучший момент («глаз оператора»: красивее, резче, у хука — с движением), не дальше ±1 с от выбранного
+    (действие бита — открытие, поворот — остаётся). → {"before", "after", "moved", "better"} или None."""
     if sg.locked or sg.reverse or sg.shot_start is None or sg.shot_end is None or sg.shot_id.endswith("#loop"):
         return None
     lo, hi = sg.shot_start + EDGE, sg.shot_end - EDGE - sg.src_dur
     tr = track(src, max(sg.shot_start, lo - 0.1), sg.shot_end, sg.hdr, sg.bbox, sg.color)
     if not tr:
         return None
-    before = share(tr, sg.src_start, sg.src_start + sg.src_dur)
-    res = {"before": round(max(0.0, before), 2), "after": round(max(0.0, before), 2), "moved": 0.0}
-    if before >= MIN_SEEN or hi <= lo:
+    t0 = sg.src_start
+    before = share(tr, t0, t0 + sg.src_dur)
+    q0 = quality(tr, t0, t0 + sg.src_dur, first)
+    res = {"before": round(max(0.0, before), 2), "after": round(max(0.0, before), 2), "moved": 0.0, "better": 0.0}
+    if hi <= lo:
         return res
-    best, best_t = before, sg.src_start
+    cands = []
     k = 0
     while lo + k * 0.25 <= hi + 1e-6:
         t = lo + k * 0.25
-        sh = share(tr, t, t + sg.src_dur)
-        if sh > best + 1e-6 or (abs(sh - best) < 1e-6 and abs(t - sg.src_start) < abs(best_t - sg.src_start)):
-            best, best_t = sh, t
+        cands.append((t, share(tr, t, t + sg.src_dur), quality(tr, t, t + sg.src_dur, first)))
         k += 1
-    if best > before:
-        res["moved"] = round(best_t - sg.src_start, 2)
-        sg.src_start = round(best_t, 3)
-        res["after"] = round(max(0.0, best), 2)
+    if before >= MIN_SEEN:
+        # чехол виден — ищем момент лучше рядом (±1 с), только с заметным выигрышем (иначе не трогаем монтаж)
+        near = [c for c in cands if abs(c[0] - t0) <= 1.0 + 1e-6 and c[1] >= MIN_SEEN]
+        best = max(near, key=lambda c: c[2], default=None)
+        if best and best[2] - q0 >= 0.35 and abs(best[0] - t0) >= 0.2:
+            res["moved"], res["better"] = round(best[0] - t0, 2), round(best[2] - q0, 2)
+            res["after"] = round(max(0.0, best[1]), 2)
+            sg.src_start = round(best[0], 3)
+        return res
+    # чехла мало — сначала видимость, при равной — лучший момент, при равном — ближе к исходному
+    best = max(cands, key=lambda c: (round(c[1], 3), round(c[2], 2), -abs(c[0] - t0)))
+    if best[1] > before:
+        res["moved"], res["better"] = round(best[0] - t0, 2), round(best[2] - q0, 2)
+        sg.src_start = round(best[0], 3)
+        res["after"] = round(max(0.0, best[1]), 2)
     return res

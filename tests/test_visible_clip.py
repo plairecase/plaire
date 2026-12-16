@@ -44,3 +44,31 @@ def test_caster_skips_bad_shots():
                     [{"shot": {"id": "x#1", "dur": 5.0, "start": 0, "end": 5}, "file": {"id": "x", "name": "a"},
                       "vision": {"color": "black"}}], ctx, 0.5, ["black"])
     assert not r["ok"]
+
+
+def _sg(start=1.0):
+    import types
+    return types.SimpleNamespace(locked=False, reverse=False, shot_start=0.0, shot_end=6.0, shot_id="f#1",
+                                 src_start=start, src_dur=1.5, hdr=False, bbox=None, color="black", name="a")
+
+
+def test_refine_moves_to_better_moment_nearby(monkeypatch):
+    # чехол виден везде; с 1.75 с кадры красивее и резче → сдвиг вперёд (в пределах 1 с)
+    tr = [(round(0.125 + i * 0.25, 3), True, 6.0 if 0.125 + i * 0.25 >= 1.75 else 4.0, 5.0, 1.0) for i in range(24)]
+    monkeypatch.setattr(visible, "track", lambda *a, **k: tr)
+    sg = _sg(1.0)
+    r = visible.refine(sg, None)
+    assert r["moved"] > 0 and r["better"] >= 0.35 and abs(sg.src_start - 1.0) <= 1.0
+
+
+def test_refine_keeps_cut_when_no_real_gain(monkeypatch):
+    tr = [(round(0.125 + i * 0.25, 3), True, 5.0, 5.0, 1.0) for i in range(24)]
+    monkeypatch.setattr(visible, "track", lambda *a, **k: tr)
+    sg = _sg(1.0)
+    assert visible.refine(sg, None)["moved"] == 0.0 and sg.src_start == 1.0
+
+
+def test_hook_prefers_motion(monkeypatch):
+    tr = [(round(0.125 + i * 0.25, 3), True, 5.0, 5.0, 3.0 if 2.0 <= 0.125 + i * 0.25 <= 3.0 else 0.2)
+          for i in range(24)]
+    assert visible.quality(tr, 2.0, 3.5, first=True) > visible.quality(tr, 0.5, 2.0, first=True)

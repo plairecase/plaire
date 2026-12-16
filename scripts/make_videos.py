@@ -1628,11 +1628,16 @@ def main(argv=None) -> int:
         p._vis_done = True
         for k_, sg in enumerate(p.segments):
             try:
-                vr = visible_mod.refine(sg, get_src(sg.name))
+                vr = visible_mod.refine(sg, get_src(sg.name), first=(k_ == 0))
             except Exception as e:                       # noqa: BLE001 — проверка не должна ронять монтаж
                 print(f"  чехол в кадре {sg.name}: проверка не вышла ({str(e)[:100]})", flush=True)
                 continue
-            if vr and (vr["moved"] or vr["after"] < visible_mod.MIN_SEEN):
+            if vr and vr["moved"] and vr["before"] >= visible_mod.MIN_SEEN:
+                msg = (f"план {k_ + 1} {sg.name}: момент лучше (красивее/резче"
+                       + ("/с движением" if k_ == 0 else "") + f", +{vr['better']:.2f}) — сдвиг {vr['moved']:+.2f} с")
+                p.visible_notes.append(msg)
+                print("  глаз оператора: " + msg, flush=True)
+            elif vr and (vr["moved"] or vr["after"] < visible_mod.MIN_SEEN):
                 msg = (f"план {k_ + 1} {sg.name}: чехол виден {vr['before']:.0%} → "
                        + (f"сдвиг {vr['moved']:+.2f} с, теперь {vr['after']:.0%}" if vr["moved"] else
                           "лучше в дубле нет"))

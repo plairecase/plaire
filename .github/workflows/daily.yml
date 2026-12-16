@@ -96,7 +96,7 @@ jobs:
         timeout-minutes: 10
         run: |
           pip install -q open_clip_torch==4.3.0
-          python -c "from qc import case_clip as c; print('CLIP:', c.available())"
+          python -c "from qc import case_clip as c; print('CLIP:', c.available(), '| эстетика LAION:', c._aes_head() is not None)"
 
       - name: Кеш моделей вырезания (обложки v3)
         uses: actions/cache@v4
