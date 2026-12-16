@@ -13,7 +13,7 @@ import math
 
 from agents import caster
 from agents.beats import BEATS, LOOP_ALIASES, TYPES, LAYOUTS, PACES, SFX, TEXT_ANIMS, reading_s, screen_lines, unknown
-from planner.templates import Plan, bbox, brand, frames, seg
+from planner.templates import Plan, Segment, bbox, brand, frames, seg
 from planner.worlds import COMPAT, TRANS3D, _transition, v
 
 DUR_S = (6.0, 15.0)
@@ -21,6 +21,29 @@ DUR_S = (6.0, 15.0)
 
 class ScriptError(ValueError):
     """Сценарий нельзя смонтировать как есть (причина — для критика / отчёта)."""
+
+
+# 3D-библиотека Blender (этап E): какой готовый план подходит к 3D-биту
+LIB3D = {"light_line": ("light_sweep",), "hero_reveal": ("turntable", "hero_push", "float_spin")}
+
+
+def lib3d_pick(lib: dict, kind: str, color: str, dur_s: float, key: str) -> tuple[str, dict] | None:
+    """Клип библиотеки нужного цвета не короче бита; выбор детерминирован по id сценария (без случайности)."""
+    opts = [(f"{s}_{color}", lib[f"{s}_{color}"]) for s in LIB3D.get(kind, ())
+            if f"{s}_{color}" in lib and lib[f"{s}_{color}"].get("frames", 0) / lib[f"{s}_{color}"].get("fps", 30)
+            >= dur_s + 0.05]
+    if not opts:
+        return None
+    return opts[sum(map(ord, key)) % len(opts)]
+
+
+def lib3d_segment(cid: str, e: dict, dur_s: float, color: str) -> Segment:
+    """Отрезок клипа библиотеки: с ~12 % длины (камера и свет уже в движении), длина — как у бита."""
+    L = e.get("frames", 75) / e.get("fps", 30)
+    st = round(max(0.0, min(L - dur_s, 0.12 * L)), 3)
+    return Segment(file_id="lib3d", name=f"lib3d/{e['file']}", shot_id=f"lib3d:{cid}", src_start=st,
+                   src_dur=round(dur_s, 3), hdr=False, bbox=[0.0, 0.0, 1.0, 1.0], locked=True, color=color,
+                   shake=0.0)
 
 
 def grid_unit(beats: list | None, pace: str) -> tuple[float, float]:
@@ -480,6 +503,15 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             notes.append(f"3D-бит {c['role']} не первым: первый кадр organic — реальный")
         elif not model:
             notes.append(f"нет 3D-модели цвета {C} — бит {c['role']} на реальном плане")
+        elif k < len(segments) and (lp := lib3d_pick(getattr(ctx, "lib3d", None) or {}, sc3, C,
+                                                       segments[k].src_dur, script.get("id", ""))):
+            # фотореалистичный план из Blender вместо Three.js поверх реального (свет, тени, фактура кожи)
+            cid, e3 = lp
+            segments[k] = lib3d_segment(cid, e3, segments[k].src_dur, C)
+            for key_ in ("offsetY", "zoom"):
+                c.pop(key_, None)
+            c["lib3d"] = cid
+            notes.append(f"3D-бит {c['role']}: Blender «{cid}»")
         else:
             three.append({"type": sc3, "model": model, "tune": ctx.tunes.get(C) if hasattr(ctx, "tunes") else None,
                           "from": c["from"], "durationInFrames": c["durationInFrames"], "fade": 0})

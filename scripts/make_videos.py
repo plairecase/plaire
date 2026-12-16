@@ -462,6 +462,11 @@ def main(argv=None) -> int:
     local_src: dict[str, Path] = {}
 
     def get_src(name: str) -> Path:
+        if name not in local_src and name.startswith("lib3d/"):
+            # клип 3D-библиотеки Blender (_autoedit_state/3d_library, этап E) — вместо исходника
+            fn = name.split("/", 1)[1]
+            local_src[name] = (args.local / fn) if args.local else \
+                drive.download(f"{dcfg['state']}/3d_library", fn, src_dir / "lib3d" / fn)
         if name not in local_src:
             print(f"  исходник {name}", flush=True)
             local_src[name] = (args.local / name) if args.local else \
@@ -635,7 +640,7 @@ def main(argv=None) -> int:
             # конец плана под 3D (кросс-фейд) — допустим, лишь бы наезд был до начала 3D
             limit = min([a - c["from"] for a, b in busy if c["from"] < a < c["from"] + dur] + [dur])
             ok = c.get("role") not in ("loop", "card", None) and dur >= int(1.15 * fps) and not c.get("big") \
-                and not c.get("fill") \
+                and not c.get("fill") and not c.get("lib3d") \
                 and not any(a <= c["from"] < b for a, b in busy)
             if not ok:
                 out.append(c)
@@ -1423,6 +1428,14 @@ def main(argv=None) -> int:
     lessons_all = {} if args.local else drive.read_json(f"{dcfg['state']}/editor_lessons.json", {})
     from agents.lessons import rates as lesson_rates
     ctx.lessons = lesson_rates(lessons_all.get("items", []))
+    # 3D-библиотека Blender (этап E, владелец 16.12): фотореалистичные планы вместо Three.js на 3D-битах
+    if c3.get("blender", {}).get("use_library", True):
+        try:
+            man3 = {} if args.local else drive.read_json(f"{dcfg['state']}/3d_library/manifest.json", {})
+            ctx.lib3d = {k: v for k, v in (man3.get("clips") or {}).items() if v.get("file")}
+        except Exception as e:                           # noqa: BLE001 — без библиотеки — Three.js, как раньше
+            print(f"  3D-библиотека недоступна: {e}", flush=True)
+        print(f"  3D-библиотека Blender: {len(ctx.lib3d)} клипов", flush=True)
     if ctx.lessons:
         print("  уроки (доля ошибок в последних роликах): " + ", ".join(f"{k} {v:.0%}" for k, v in ctx.lessons.items()),
               flush=True)

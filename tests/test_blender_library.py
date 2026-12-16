@@ -33,3 +33,17 @@ def test_clip_ids_and_keys():
 def test_all_shots_have_desc_and_length():
     for sid, (desc, n) in bl.SHOTS.items():
         assert desc and 45 <= n <= 120, sid
+
+
+def test_lib3d_pick_and_segment():
+    from planner.script_video import lib3d_pick, lib3d_segment
+    lib = {"light_sweep_cognac": {"file": "light_sweep_cognac.mp4", "frames": 75, "fps": 30},
+           "turntable_black": {"file": "turntable_black.mp4", "frames": 75, "fps": 30},
+           "hero_push_black": {"file": "hero_push_black.mp4", "frames": 75, "fps": 30}}
+    assert lib3d_pick(lib, "light_line", "cognac", 2.0, "x")[0] == "light_sweep_cognac"
+    assert lib3d_pick(lib, "light_line", "black", 2.0, "x") is None            # нет клипа цвета
+    assert lib3d_pick(lib, "light_line", "cognac", 2.6, "x") is None           # клип короче бита
+    a = lib3d_pick(lib, "hero_reveal", "black", 2.0, "s1")
+    assert a == lib3d_pick(lib, "hero_reveal", "black", 2.0, "s1")             # без случайности
+    sg = lib3d_segment("turntable_black", lib["turntable_black"], 2.0, "black")
+    assert sg.locked and sg.name == "lib3d/turntable_black.mp4" and sg.src_start + sg.src_dur <= 2.5 + 1e-6

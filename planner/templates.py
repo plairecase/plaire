@@ -84,6 +84,7 @@ class Ctx:
     trans3d_why: dict = field(default_factory=dict)  # почему 3D-переход не встал (по склейкам) — в отчёт
     lessons: dict = field(default_factory=dict)  # доля ошибок проверки Claude в последних роликах (agents/lessons)
     bad_shots: set = field(default_factory=set)  # планы, где чехла не видно (planner/visible + CLIP) — не брать
+    lib3d: dict = field(default_factory=dict)    # 3D-библиотека Blender (этап E): id клипа → запись manifest.json
 
 
 # ------------------------------------------------------------------ помощники
