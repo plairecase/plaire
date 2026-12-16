@@ -253,12 +253,12 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
   // у эха — простые строки, без акцентов (плашка маркера и белое слово не повторяются контуром)
   const plain = lines.map((ln, li) => <div key={li}>{ln.split(' ').filter(Boolean).map((w, wi) =>
     <span key={wi} style={{marginRight: '0.22em', display: 'inline-block'}}>{w}</span>)}</div>);
-  const echoes = ec && frame >= ec.at && frame < ec.at + ec.frames && !L.plate ? [0, 0.22].map((lag, j) => {
-    const q = prog(frame, ec.at + lag * ec.frames, ec.at + ec.frames, 'exit');
+  const echoes = ec && frame >= ec.at && frame < ec.at + ec.frames && !L.plate ? [-1, 1].map((dir, j) => {
+    // контуры расходятся вверх и вниз от надписи (стопка контурного текста из референса) и гаснут
+    const q = prog(frame, ec.at + 0.15 * j * ec.frames, ec.at + ec.frames, 'enter');
     if (q <= 0 || q >= 1) return null;
-    return <React.Fragment key={`echo${j}`}>{block(undefined, 0, {color: 'transparent', textShadow: 'none',
-      WebkitTextStroke: `2px ${L.plate ? palette.on_photo : color}`, opacity: (0.6 - 0.15 * j) * (1 - q) * blockOpacity},
-      1 + (0.16 + 0.1 * j) * q, plain)}</React.Fragment>;
+    return <React.Fragment key={`echo${j}`}>{block(undefined, dir * (18 + 110 * q), {color: 'transparent', textShadow: 'none',
+      WebkitTextStroke: `3px ${L.plate ? palette.on_photo : color}`, opacity: 0.8 * (1 - q) * blockOpacity}, 1, plain)}</React.Fragment>;
   }) : null;
 
   // мягкая тень сверху на пёстром/светлом фоне под белым текстом (как в ScriptText; только apple)
