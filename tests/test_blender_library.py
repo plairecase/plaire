@@ -16,7 +16,7 @@ def test_open_angles_only_in_open_reveal():
 def test_next_tune_moves_towards_real_and_is_json():
     real, got = [45.0, 25.0, 35.0], [66.0, 15.0, 23.0]             # 3D светлее и бледнее
     t = bl.next_tune({}, real, got)
-    assert t["value"] < 1.0 and t["sat"] > 1.0
+    assert t["value"] < 1.0 and t["sat"] > 1.0 and t["spec"] < 1.0
     json.dumps(t)                                                    # без numpy-типов
     dark = bl.next_tune({}, [20.0, 0.5, 0.5], [35.0, 0.4, 0.6])     # чёрный: оттенок не трогаем
     assert "hue" not in dark and dark["value"] < 1.0

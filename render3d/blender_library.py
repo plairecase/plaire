@@ -36,7 +36,7 @@ BG = (0.93, 0.89, 0.84)            # тёплый бежевый фон (пал�
 STONE = (0.86, 0.82, 0.76)         # травертин
 CASE_H = 0.6                       # длинная сторона чехла в сцене, м (настоящий 8 см — масштаб для глубины резкости)
 CAM_DIST = 3.6                     # чехол ≈ 55 % ширины кадра 9:16 (владелец 16.12: «слишком сильный зум»)
-DEFAULT_TUNE = {"black": {"value": 0.7}, "cognac": {}}
+DEFAULT_TUNE = {"black": {"value": 0.35, "spec": 0.5}, "cognac": {"spec": 0.7}}
 
 
 def _ease(t: float) -> float:
@@ -200,6 +200,7 @@ def tune_materials(objs, tune: dict) -> int:
     import colorsys
     hue, sat, val = float(tune.get("hue", 0.0)), float(tune.get("sat", 1.0)), float(tune.get("value", 1.0))
     rough = tune.get("roughness")
+    spec = tune.get("spec")                                  # × «Specular IOR Level»: блик светлой студии на коже
     n, seen = 0, set()
     for o in objs:
         for slot in getattr(o, "material_slots", []):
@@ -213,6 +214,10 @@ def tune_materials(objs, tune: dict) -> int:
                 continue
             if rough is not None and not b.inputs["Roughness"].is_linked:
                 b.inputs["Roughness"].default_value = float(rough)
+            if spec is not None:
+                si = b.inputs.get("Specular IOR Level") or b.inputs.get("Specular")
+                if si is not None and not si.is_linked:
+                    si.default_value = 0.5 * float(spec)
             if abs(hue) < 0.05 and abs(sat - 1) < 1e-3 and abs(val - 1) < 1e-3:
                 continue
             bc = b.inputs["Base Color"]
@@ -499,8 +504,14 @@ def next_tune(t: dict, real, got) -> dict:
     """Шаг подстройки: светлота — по L (линейный свет ~ ((L+16)/116)^3), насыщенность — по хроме, оттенок — по углу a/b."""
     t = dict(t)
     real, got = [float(x) for x in real], [float(x) for x in got]
-    ratio = ((real[0] + 16) / max(got[0] + 16, 1)) ** 3
-    t["value"] = round(min(max(t.get("value", 1.0) * min(max(ratio, 0.6), 1.6), 0.25), 2.5), 3)
+    ratio = min(max(((real[0] + 16) / max(got[0] + 16, 1)) ** 3, 0.5), 1.6)
+    if ratio < 1:
+        # 3D светлее: темнее кожа и слабее блик светлой студии (16.12: чёрный упирался в value 0.25 и оставался
+        # серым — серость давал блик, а не цвет кожи)
+        t["value"] = round(min(max(t.get("value", 1.0) * ratio ** 0.6, 0.08), 2.5), 3)
+        t["spec"] = round(min(max(t.get("spec", 1.0) * ratio ** 0.4, 0.15), 1.0), 3)
+    else:
+        t["value"] = round(min(max(t.get("value", 1.0) * ratio, 0.08), 2.5), 3)
     cr, cg = math.hypot(real[1], real[2]), math.hypot(got[1], got[2])
     if cr > 8 and cg > 4:
         t["sat"] = round(min(max(t.get("sat", 1.0) * min(max(cr / cg, 0.75), 1.35), 0.4), 2.0), 3)

@@ -86,8 +86,7 @@ jobs:
             work/lib/stills/stills.jpg
           if-no-files-found: ignore
           retention-days: 3
-      - name: Проверочные кадры в ветку autoedit-reports
-        if: ${{ inputs.stills }}
+      - name: План и цвет (и проверочные кадры) в ветку autoedit-reports
         run: bash scripts/push_lib_report.sh work/lib/plan_report.md work/lib/stills/stills.jpg work/lib/colour.jpg
 
   render:
