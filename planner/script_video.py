@@ -419,6 +419,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     elif kind3:
         roles = [c["role"] for c in clips]
         tl = _transition(kind3, ctx, chosen3, clips, roles, [False] * len(clips), [], screens, unit, fps, model, C)
+        why_ab = dict(getattr(ctx, "trans3d_why", None) or {})
         if not tl and getattr(ctx, "trans3d_last", False) and TRANS3D[kind3]["poses"] == "AB":
             # владелец 16.12 «добавь 3D»: на последнем подборе кадров склейки «закрыт → закрыт» так и нет —
             # «падение сверху» (нужен только закрытый чехол в плане B) вместо ролика без 3D
@@ -454,7 +455,11 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             if kind3 == "t_push_through":                 # влёт в кожу — приземления нет, магнит не к месту
                 sfx[:] = [x for x in sfx if not (x.get("force") and x["kind"] == "magnet")]
         else:
-            notes.append(f"3D-переход {kind3} не встал: нет склейки, где чехол закрыт в конце A и начале B")
+            why_d = getattr(ctx, "trans3d_why", None) or {}
+            fmt = lambda w: ", ".join(f"{k} — {n}" for k, n in w.items()) or "склеек нет"   # noqa: E731
+            notes.append(f"3D-переход {kind3} не встал: нет склейки, где чехол закрыт в конце A и начале B"
+                         f" ({fmt(why_ab)})" + (f"; запасной t_drop_in тоже ({fmt(why_d)})"
+                                                 if getattr(ctx, "trans3d_last", False) else ""))
     if vp.get("energy", True):
         energize(clips, three, unit, fps, screens, [bbox(x) for x, _, _ in chosen3])
     mstyle = vp.get("motion_style") or ("apple" if script.get("type") == "premium_product" else "native")

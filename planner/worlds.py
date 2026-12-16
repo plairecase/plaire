@@ -905,23 +905,31 @@ def _transition(kind, ctx, chosen, clips, clip_roles, after3d, seg3d_layers, scr
     # кандидаты: склейка клипа k-1 → k, оба реальные, не после 3D-плана и не перед ним
     cands = []
     Df = int(round(D * fps))
+    why: dict = {}                                       # почему склейки не подошли — в замечание отчёта
+    skip = lambda r: why.__setitem__(r, why.get(r, 0) + 1)   # noqa: E731
+    ctx.trans3d_why = why
     for k in range(1, len(clips)):
         if clip_roles[k] in ("loop", "card") or after3d[k] or any(l["afterClip"] in (k - 1, k) for l in seg3d_layers):
+            skip("луп/карточка/3D-план")
             continue
         a_shot, b_shot = real[k - 1], real[k]
         a_closed = v(a_shot).get("end_state") in ("closed", "closing")
         b_closed = v(b_shot).get("start_state") in ("closed", "closing")
         if ("A" in poses and not a_closed) or ("B" in poses and not b_closed):
+            skip("чехол открыт" + (" в A" if "A" in poses and not a_closed else " в B"))
             continue                                       # поза открытого чехла не совпадёт с моделью без клапана
         # владелец 16.12 «не было 3D»: 17.12 переход не сел — в A чехол у края кадра, в B чехол на весь кадр.
         # Посадка 3D надёжна, когда чехол в B целиком в кадре и не у края, а в A не у края.
         ga, gb = _fit3d(a_shot), _fit3d(b_shot)
         if gb and (gb[0] > 0.85 or gb[2] > 0.62 or not 0.18 <= gb[1] <= 0.82):
+            skip("в B чехол на весь кадр или у края")
             continue
         if ga and not 0.15 <= ga[1] <= 0.85:
+            skip("в A чехол у края")
             continue
         changed = v(a_shot).get("world") != v(b_shot).get("world")
         if kind == "t_push_through" and not changed:
+            skip("тот же мир")
             continue                                       # «влёт в фактуру» — только на смене мира
         # поворот / переворот через ребро — и между мирами (студия ↔ улица): владелец 04.12 — «уличные кадры с 3D-
         # переходом на чехол»; чехол закрыт с обеих сторон, попадание в позу B проверяет 3d_landing
@@ -933,9 +941,9 @@ def _transition(kind, ctx, chosen, clips, clip_roles, after3d, seg3d_layers, scr
         else:
             start = cut - Df // 2                          # симметрично вокруг склейки
         land = start + Df
-        if start - clips[k - 1]["from"] < int(0.35 * fps):
-            continue
-        if clips[k]["from"] + clips[k]["durationInFrames"] - land < int(0.35 * fps):
+        if start - clips[k - 1]["from"] < int(0.35 * fps) or \
+                clips[k]["from"] + clips[k]["durationInFrames"] - land < int(0.35 * fps):
+            skip("план короче перехода")
             continue
         score = 1.0 + (2.0 if gb and 0.2 <= gb[2] <= 0.5 else 0.0)   # чехол B среднего размера — посадка точнее
         if kind == "t_flip_profile" and (clip_roles[k] == "profile" or clip_roles[k - 1] == "profile"):
