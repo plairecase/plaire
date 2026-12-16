@@ -225,8 +225,8 @@ export const Stage: React.FC<{spec: StageSpec}> = ({spec}) => {
           <div style={{position: 'absolute', left: 0, width: W, top: spec.logoTop ?? 300, display: 'flex',
             flexDirection: 'column', alignItems: 'center', opacity: logoIn,
             transform: `translateY(${(1 - logoIn) * 30}px) scale(${1.06 - 0.06 * logoIn})`}}>
-            {/* логотип раскрывается слева направо (маска), как финалы AirPods / Speedy Tigers */}
-            <div style={{clipPath: `inset(0 ${(100 - 100 * logoIn).toFixed(1)}% 0 0)`}}>
+            {/* логотип проявляется из расфокуса целиком (шторка слева направо в кадре читалась как «PLAIR|» — QC 16.12) */}
+            <div style={{filter: logoIn < 0.98 ? `blur(${((1 - logoIn) * 18).toFixed(1)}px)` : undefined}}>
               {spec.logo ? (
                 // PNG владельца — только форма (альфа), цвет — как у текста сцены
                 <div style={{width: 560, height: Math.round(560 * (spec.logoAspect ?? 0.2513)), backgroundColor: spec.ink,

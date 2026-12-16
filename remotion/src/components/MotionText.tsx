@@ -205,7 +205,6 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
   };
 
   const body = lines.map((ln, li) => {
-    const ws = ln.split(' ').filter(Boolean);
     let lineClip: React.CSSProperties = {};
     let wipeLine: React.ReactNode = null;
     if (e.preset === 'line_wipe') {
@@ -223,10 +222,15 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
           ...(trackX > 1.0005 ? {transform: `scaleX(${trackX.toFixed(4)})`,
             transformOrigin: L.style.textAlign === 'center' ? '50% 50%' : '0% 50%'} : {})}}>
         <div style={lineClip}>
-          {ws.map((w, wi) => {
-            const i = k++;
-            return <span key={wi} style={{marginRight: '0.22em', display: 'inline-block'}}>{renderWord(w, i)}</span>;
-          })}
+          {/* части фразы между « · » не рвутся («€19 · No / code needed» → «€19 · / No code needed») */}
+          {(ln.includes(' · ') ? ln.split(/(?<= ·) /) : [ln]).map((part, gi, parts) => (
+            <span key={gi} style={parts.length > 1 ? {display: 'inline-block', whiteSpace: 'nowrap'} : undefined}>
+              {part.split(' ').filter(Boolean).map((w, wi) => {
+                const i = k++;
+                return <span key={wi} style={{marginRight: '0.22em', display: 'inline-block'}}>{renderWord(w, i)}</span>;
+              })}
+            </span>
+          ))}
         </div>
         {wipeLine}
         </div>

@@ -234,8 +234,9 @@ def tail_black(video: Path) -> list[str]:
     return ["чёрные кадры в конце"] if dark else []
 
 
-def edge_bands(video: Path, fps: int = 30) -> list[str]:
-    """Нет чёрных полос у верхнего / нижнего края (сдвинутый план без поля открывает чёрное), кадр каждые 0.5 с."""
+def edge_bands(video: Path, fps: int = 30, skip: list[tuple[float, float]] | None = None) -> list[str]:
+    """Нет чёрных полос у верхнего / нижнего края (сдвинутый план без поля открывает чёрное), кадр каждые 0.5 с.
+    skip — отрезки (с), где чёрное поле задумано: тёмные 3D-вставки гибрида."""
     import cv2
 
     cap = cv2.VideoCapture(str(video))
@@ -248,6 +249,9 @@ def edge_bands(video: Path, fps: int = 30) -> list[str]:
         h = g.shape[0]
         e = max(8, h // 60)
         body = g[h // 5: 4 * h // 5].mean()
+        t = k * 0.5
+        if any(a - 0.1 <= t <= b + 0.1 for a, b in (skip or [])):
+            continue
         if body > 35 and any(b.mean() < 6 and b.std() < 3 for b in (g[:e], g[-e:])):   # ровный чёрный, не тень
             bad.append(round(k * 0.5, 1))
     return [f"чёрная полоса у края кадра на {', '.join(map(str, bad[:5]))} с"] if bad else []
@@ -1163,7 +1167,10 @@ def main(argv=None) -> int:
         final = mix.mux(silent, d / "_audio.wav", d / "video.mp4")
         errs = probe_ok(final, "promote" if p.purpose == "promote" else p.template)
         errs += tail_black(final)
-        errs += edge_bands(final, p.props.get("fps", 30))
+        fps_ = p.props.get("fps", 30)
+        dark_ = [(c["from"] / fps_, (c["from"] + c["durationInFrames"]) / fps_) for c in p.props["clips"]
+                 if str(c.get("lib3d", "")).startswith("dark_")]
+        errs += edge_bands(final, fps_, dark_)
         # HyperFrames: независимый взгляд на готовый файл — склейки и где на кадре текст (замечания в отчёт)
         try:
             from qc import hf_check

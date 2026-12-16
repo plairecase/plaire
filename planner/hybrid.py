@@ -132,7 +132,9 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None) -> list[str]:
     # открытие: дальше последнего кадра клипа сцена держит его (Freeze) — открытый чехол стоит
     st.update(src=f"lib3d/{e['file']}", startFrom=s0 if open_c else max(0, min(s0, L - st["durationInFrames"])),
               clipFrames=L,
-              points=e.get("points"), animateIn=False, hookIn=True, caseRise=HOOK_RISE, caseScale=0.86, caseY=170)
+              points=e.get("points"), animateIn=False, hookIn=True, caseRise=HOOK_RISE,
+              # открытый чехол камера cut_open снимает дальше (видна створка) — крупнее, чтобы чехол не терялся под текстом
+              caseScale=1.12 if open_c else 0.86, caseY=140 if open_c else 170)
     stages.append(st)
     hook = st
     for key in ("matteWanted", "loopOfBehind"):          # «текст за чехлом» по маске SAM здесь не нужен
