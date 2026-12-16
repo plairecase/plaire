@@ -419,6 +419,14 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     elif kind3:
         roles = [c["role"] for c in clips]
         tl = _transition(kind3, ctx, chosen3, clips, roles, [False] * len(clips), [], screens, unit, fps, model, C)
+        if not tl and getattr(ctx, "trans3d_last", False) and TRANS3D[kind3]["poses"] == "AB":
+            # владелец 16.12 «добавь 3D»: на последнем подборе кадров склейки «закрыт → закрыт» так и нет —
+            # «падение сверху» (нужен только закрытый чехол в плане B) вместо ролика без 3D
+            tl = _transition("t_drop_in", ctx, chosen3, clips, roles, [False] * len(clips), [], screens, unit, fps,
+                             model, C)
+            if tl:
+                notes.append(f"3D-переход {kind3}: нет склейки «закрыт → закрыт» — взят t_drop_in")
+                kind3 = "t_drop_in"
         if tl:
             three.append(tl)
             trans_used = kind3

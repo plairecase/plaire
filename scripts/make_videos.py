@@ -1547,6 +1547,7 @@ def main(argv=None) -> int:
                     vp_ = sc_.get("visual_pack") or {}
                     sc_ = xm_.relayout(sc_, script_video.grid_unit(track.beats, vp_.get("pace") or "medium")[0],
                                        shots)
+                ctx.trans3d_last = not (k_ < 5 and k_ + 1 < tries)   # последний подбор — запасной 3D-переход
                 built = script_video.build(ctx, sc_, track, motion_on=motion_on)
             except script_video.ScriptError as e:
                 # сетка зависит от темпа трека: текст не успевают прочитать / длина вне рамок → другой трек
