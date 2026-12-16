@@ -112,8 +112,9 @@ def text_errors(items: list[dict], cover_text: str) -> list[str]:
 VISION = {"type": "object", "properties": {
     "looks_like_real_photo": {"type": "boolean"}, "case_true_color": {"type": "boolean"},
     "text_readable": {"type": "boolean"}, "cutout_artifacts": {"type": "boolean"},
-    "notes": {"type": "string"}},
-    "required": ["looks_like_real_photo", "case_true_color", "text_readable", "cutout_artifacts", "notes"],
+    "texture_natural": {"type": "boolean"}, "notes": {"type": "string"}},
+    "required": ["looks_like_real_photo", "case_true_color", "text_readable", "cutout_artifacts",
+                 "texture_natural", "notes"],
     "additionalProperties": False}
 
 
@@ -133,7 +134,8 @@ def vision(cover_jpg: Path, src_bgr, color: str, client, model: str, usage=None)
                {"type": "text", "text": f"This is a product cover for a {colour} eco-leather condom case. Does the cover "
                 "look like a real considered product photo (not a video still, not CGI)? Is the case the same colour as "
                 "in the original frame? Is the headline readable? Are there cutout artifacts (halo, jagged or missing "
-                "edges, cut fingers)? notes — short, in Russian."}]
+                "edges, cut fingers)? Is the leather texture natural (texture_natural: not waxy/plastic, no painted-on "
+                "grain, logo and stitching not smeared)? notes — short, in Russian."}]
     resp = client.messages.create(model=model, max_tokens=500, messages=[{"role": "user", "content": content}],
                                   output_config={"effort": "low", "format": {"type": "json_schema", "schema": VISION}})
     if usage is not None:
@@ -141,6 +143,7 @@ def vision(cover_jpg: Path, src_bgr, color: str, client, model: str, usage=None)
     if resp.stop_reason == "refusal":
         raise RuntimeError("модель отказалась отвечать")
     r = json.loads("".join(b.text for b in resp.content if b.type == "text"))
-    r["failed"] = [k for k in ("looks_like_real_photo", "case_true_color", "text_readable") if not r.get(k)] + \
+    r["failed"] = [k for k in ("looks_like_real_photo", "case_true_color", "text_readable", "texture_natural")
+                   if not r.get(k, True)] + \
         (["cutout_artifacts"] if r.get("cutout_artifacts") else [])
     return r

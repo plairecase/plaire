@@ -79,6 +79,7 @@ class Ctx:
     avoid_texts: set = field(default_factory=set)  # надписи кадров последних дней и уже готовых роликов дня
     day_hooks: set = field(default_factory=set)  # хуки уже готовых роликов этого запуска — не повторять никогда
     trans3d_only: bool = False                   # 3D-модель только в переходах (решение владельца 30.11): без 3D-планов и 3D-финала
+    text_behind: dict | None = None              # «текст за чехлом» на хуке (этап C §4.2): настройки render.matte или None
     trans3d_last: bool = False                   # последний подбор кадров: нет «закрыт → закрыт» — запасной 3D-переход t_drop_in
     trans3d_why: dict = field(default_factory=dict)  # почему 3D-переход не встал (по склейкам) — в отчёт
 

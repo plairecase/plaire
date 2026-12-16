@@ -44,6 +44,12 @@ def build_all(jobs: list[dict], *, get_src, remotion: Path, work: Path, index: d
     → (результаты по порядку jobs, новый covers_index, новый agents_budget)."""
     index = {"items": list((index or {}).get("items") or [])}
     budget = Budget(budget_data, (cfg.get("budget") or {}).get("monthly_usd", 10.0))
+    from covers import grade
+    from render import upscale
+    est = upscale.settings(cfg)
+    grade.ESR = {**est, "on": est["on"] and upscale.available(),
+                 "mix": float(((cfg.get("quality") or {}).get("esrgan_mix", 0.6))),
+                 "budget_s": float(((cfg.get("quality") or {}).get("esrgan_budget_s", 150))), "spent": 0.0}
     day: list[str] = []
     out = []
     cur_day = None

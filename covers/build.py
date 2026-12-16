@@ -128,6 +128,11 @@ def make(segments: list, *, name: str, color: str, cover: dict, get_src, out_dir
             notes.append(f"кадр {cand['file']}@{cand['t']}: маска чехла не найдена")
             skipped["маска не найдена"] = skipped.get("маска не найдена", 0) + 1
             continue
+        ok_m, why_m = segment.mask_check(mk, workimg, color)   # движки качества, этап C §4.1
+        mk["check"] = "ok" if ok_m else why_m
+        if not ok_m:
+            mk["clean"] = False                          # маска с дырами / не по размеру — без вырезки на студийный фон
+            notes.append(f"кадр {cand['file']}@{cand['t']}: {why_m} — без вырезки (B2–B4)")
         bgl = workimg[mk["fg"] < 0.1]
         dark = float(bgl.mean()) / 255 < 0.25 if len(bgl) else False
         street = (world or "").startswith(("street", "life", "pocket"))     # тёмная студия — не улица
@@ -258,10 +263,14 @@ def make(segments: list, *, name: str, color: str, cover: dict, get_src, out_dir
             entry = {"id": name, "recipe": rs, "frame": f"{cand['file']}@{cand['t']:.2f}",
                      "frame_src": {"file": cand["file"], "t": cand["t"]}, "frame_phash": cand["phash"],
                      "phash": ph, "thumb": qc.thumb_b64(rendered), "text": layout.plain(text)}
-            log(f"  обложка {name}: {rs}, кадр {entry['frame']}, ΔE {de:.2f}, попытка {attempts}")
+            log(f"  обложка {name}: {rs}, кадр {entry['frame']}, ΔE {de:.2f}, попытка {attempts}"
+                + (f"; апскейл {comp['upscale']}× — {comp.get('esr_note') or comp.get('upscaler')}"
+                   if comp.get("upscaler") else ""))
             return {"status": "ok", "recipe": rs, "frame": entry["frame"], "phash": ph, "attempts": attempts,
                     "delta_e": round(de, 2), "contrast": ratios, "mask": {"model": mk["model"], "iou": mk["iou"]},
-                    "upscale": comp["upscale"], "zoom": round(geo["zoom"], 3), "jpeg_q": q, "cover_text": text,
+                    "upscale": comp["upscale"], "upscaler": comp.get("upscaler") or "",
+                    "upscaler_note": comp.get("esr_note") or "", "mask_check": mk.get("check") or "",
+                    "zoom": round(geo["zoom"], 3), "jpeg_q": q, "cover_text": text,
                     "vision": vis, "notes": notes, "skipped": skipped, "index_entry": entry,
                     "files": {"cover": str(jpg), "grid": str(grid), "src": str(work / f"coversrc_{name}.jpg")}}
     if budget is not None and claude:

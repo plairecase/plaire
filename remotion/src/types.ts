@@ -26,6 +26,8 @@ export type ClipSpec = {
   holdStart?: number;  // луп-разбег: кадров стоп-кадра в начале (разбег короче лупа)
   // виртуальная камера Apple motion: наезд по кривой move, линейный дрейф (% кадра/с, x/y), motion blur на переходах
   camera?: {drift?: [number, number]; motionBlur?: number};
+  // «текст за чехлом» (движки качества, этап C): альфа-видео чехла того же плана (SAM 2.1), кладётся поверх текста
+  matte?: string;
 };
 
 /** Apple-style motion текста (planner/motion.py → MotionText): кадры относительно начала экрана. */

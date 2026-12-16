@@ -321,6 +321,21 @@ def quality_line(q: dict) -> str:
     return "; ".join(parts)
 
 
+def quality_c_line(q: dict, cover: dict, skip: str | None = None) -> str:
+    """Строка отчёта этапа C: «текст за чехлом» (SAM 2.1), апскейл обложки (Real-ESRGAN), проверка маски BiRefNet."""
+    tb = q.get("text_behind")
+    parts = [("текст за чехлом: да (IoU ≥ " + str(tb.get("iou_min")) + f", за чехлом до {tb.get('cover') or 0:.0%} строки, "
+              f"{tb.get('time_s')} с)") if tb and tb.get("applied") else
+             f"текст за чехлом: нет ({tb.get('why')})" if tb else
+             f"текст за чехлом: нет ({skip})" if skip else "текст за чехлом: не в этом ролике"]
+    if cover.get("status") == "ok":
+        parts.append("обложка: " + (cover.get("upscaler_note") or (f"апскейл {cover.get('upscale')}× lanczos"
+                                                                    if cover.get("upscaler") else "без апскейла")))
+        if cover.get("mask_check") and cover["mask_check"] != "ok":
+            parts.append(f"маска обложки: {cover['mask_check']}")
+    return "; ".join(parts)
+
+
 class _Heartbeat:
     """Сторож: если сборка молчит 10 мин, в лог пишется, где она стоит (стек всех потоков).
     16.12 ролик завис после рендера на 75 мин без единой строки — так причина будет видна."""
@@ -776,6 +791,63 @@ def main(argv=None) -> int:
             return {**qcfg, "stabilize": False, "denoise": False}
         return qcfg
 
+    from render import matte as matte_mod
+    mst = matte_mod.settings(cfg)
+    if args.quality_compare and quality_on:
+        os.environ["PLAIRE_QCMP_DIR"] = str(WORK)          # обложка: «до/после» апскейла (covers/grade._esrgan)
+    qc_time: dict = {"s": 0.0}
+    qc_limit = float((cfg.get("quality") or {}).get("stage_c_limit_min", 6)) * 60
+
+    def text_behind(p, fps_: int) -> None:
+        """«Текст за чехлом» (этап C §4.2): маска чехла SAM 2.1 для планов с matteWanted (хук и его луп).
+        Не вышло на любом из них — обычная раскладка (script_video.apply_fallback), причина в отчёт."""
+        from planner import script_video as sv
+        want = [c for c in p.props.get("clips") or [] if c.get("matteWanted")]
+        if not want:
+            return
+        rect = next((sc.get("textRect") for sc in p.props.get("screens") or [] if sc.get("behind")), None)
+        t0, why, done = time.time(), "", []
+        if qc_time["s"] >= qc_limit:
+            why = "лимит этапа C исчерпан"
+        for k, c in enumerate(want):
+            if why:
+                break
+            rel = c["src"].rsplit(".", 1)[0].replace("clips/c", "clips/m") + ".webm"
+            try:
+                r = matte_mod.make(REMOTION / "public" / c["src"], REMOTION / "public" / rel, p.color, fps_,
+                                   rect if rect and k == 0 else None, mst, push=c.get("pushIn"))
+            except Exception as e:                       # noqa: BLE001 — нет модели/памяти: текст поверх
+                r = {"ok": False, "why": f"SAM 2.1: {str(e)[:160]}"}
+            print(f"    текст за чехлом {c['src']}: " + ("маска готова" if r["ok"] else f"нет — {r['why']}")
+                  + (f" (IoU ≥ {r.get('iou_min')}, за чехлом до {r.get('cover', 0):.0%} строки, {r.get('time_s')} с"
+                     + (", из кэша" if r.get("cached") else "") + ")" if r.get("iou_min") is not None else ""),
+                  flush=True)
+            if not r["ok"]:
+                why = r["why"]
+                break
+            done.append((c, rel, r))
+        sec = time.time() - t0
+        qc_time["s"] += sec
+        timing["качество (этап C)"] = timing.get("качество (этап C)", 0) + sec
+        if why:
+            sv.apply_fallback(p.props)
+            p.text_behind = {"applied": False, "why": why}
+            for _, rel, _ in done:
+                (REMOTION / "public" / rel).unlink(missing_ok=True)
+            return
+        for c, rel, r in done:
+            c["matte"] = rel
+            c.pop("matteWanted", None)
+            c.pop("loopOfBehind", None)
+        shift = int(done[0][2].get("shift") or 0)          # надпись — на глубину по маске (хук и его луп)
+        for sc in p.props.get("screens") or []:
+            if sc.get("behind"):
+                sc["top"] = int(sc["top"]) + shift
+        if folder != "_xmas_TEST":
+            ctx.text_behind = None                       # 1 ролик из 3 — в этом запуске больше не делаем
+        p.text_behind = {"applied": True, "iou_min": min(r["iou_min"] for _, _, r in done),
+                         "cover": done[0][2].get("cover"), "time_s": round(sec, 1)}
+
     def produce(p, name: str) -> dict:
         """Нарезка → рендер → звук → проверки (техника, план fix-03, визуальная Claude)."""
         t1 = time.time()
@@ -851,6 +923,7 @@ def main(argv=None) -> int:
             sg.out = rel
         if whole is not None:
             whole.unlink(missing_ok=True)
+        text_behind(p, fps_)
         if getattr(p, "motion_style", None):
             # виртуальная камера: наезд по кривой move, дрейф продолжает движение конца прошлого плана (§4.1)
             from planner import motion as motion_mod
@@ -950,6 +1023,8 @@ def main(argv=None) -> int:
                 import copy
                 from render import compare as compare_mod
                 lp = copy.deepcopy(p.props)
+                from planner import script_video as sv_
+                sv_.apply_fallback(lp)                   # «до» — без «текста за чехлом» (обычная раскладка)
                 first_l = None
                 for k_, (sg, clip) in enumerate(zip(p.segments, lp["clips"])):
                     rel = f"clips/L{clip_no[0]}_{k_}.mp4"
@@ -968,18 +1043,33 @@ def main(argv=None) -> int:
                 pb, pa = export_mod.probe(legacy), export_mod.probe(silent)
                 st_ = sum(1 for c in p.quality_clips if c.get("stabilized"))
                 dn_ = sum(1 for c in p.quality_clips if c.get("denoised"))
-                compare_mod.sheet(legacy, silent, WORK / f"q_compare_{name}.jpg", title=name, notes=(
+                tb_ = getattr(p, "text_behind", None) or {}
+                foc_ = []
+                if tb_.get("applied") and p.props.get("screens"):
+                    # этап C: первая строка — надпись хука, «до» поверх чехла, «после» за чехлом
+                    sc_ = p.props["screens"][0]
+                    tr_ = sc_.get("textRect") or [120, 300, 960, 500]
+                    fps_c = p.props.get("fps", 30)
+                    foc_.append(((sc_["from"] + 0.7 * sc_["durationInFrames"]) / fps_c,
+                                 (tr_[0] + tr_[2]) // 2, tr_[3]))
+                compare_mod.sheet(legacy, silent, WORK / f"q_compare_{name}.jpg", title=name, focus=foc_,
+                                  after_label="AFTER (stage A + C)" if foc_ else "AFTER (stage A)", notes=(
                     f"{pb['bitrate'] // 1000} kbps, {pb['size'] / 1e6:.1f} MB\ncolor {pb['matrix']}/{pb['range']}\n"
                     f"stab: old rule ({sum(1 for sg in p.segments if sg.stabilize)} clips)",
                     f"{pa['bitrate'] // 1000} kbps, {pa['size'] / 1e6:.1f} MB, {p.quality.get('metric')} "
                     f"{p.quality.get('score')}\ncolor {pa['matrix']}/{pa['range']}\n"
-                    f"stab {st_} / denoise {dn_} clips"))
+                    f"stab {st_} / denoise {dn_} clips"
+                    + ("\ntext behind case (SAM 2.1)" if (getattr(p, "text_behind", None) or {}).get("applied") else "")))
                 p.quality["compare"] = {"before_kbps": pb["bitrate"] // 1000, "before_mb": round(pb["size"] / 1e6, 2),
                                         "before_color": f"{pb['matrix']}/{pb['range']}"}
                 legacy.unlink(missing_ok=True)
                 print(f"  сравнение до/после: work/q_compare_{name}.jpg ({time.time() - ta_:.0f} с)", flush=True)
             except Exception as e:                       # noqa: BLE001 — сравнение не должно ронять тест
                 print(f"  сравнение до/после не вышло: {str(e)[:200]}", flush=True)
+        if getattr(p, "text_behind", None):
+            p.quality["text_behind"] = p.text_behind
+            if p.text_behind.get("applied"):
+                p.quality["engines"].append("sam2.1")
         if any(c.get("stabilized") for c in p.quality_clips):
             p.quality["engines"].append("vidstab")
         if any(c.get("denoised") for c in p.quality_clips):
@@ -1257,6 +1347,16 @@ def main(argv=None) -> int:
               auto_profile3d=cfg.get("edit", {}).get("style") != "calm",
               trans3d_only=cfg.get("edit", {}).get("three_d") == "transitions",
               max3d_share=c3.get("max_share_of_duration", 0.3))
+    # «текст за чехлом» (этап C §4.2): не чаще 1 ролика из 3 (used.json «text_behind»), тест — всегда
+    tb_hist = [d_.get("date", "") for d_ in used_all.get("days", []) if any(d_.get("text_behind") or [])]
+    tb_why = ("выключен" if not (quality_on and mst["on"]) else
+              "нет SAM 2.1/torch" if not matte_mod.available() else
+              "нет VP9 в ffmpeg" if not matte_mod.has_vp9_alpha() else
+              "" if folder == "_xmas_TEST" or matte_mod.due(tb_hist, f"{now:%Y-%m-%d}", mst["every"]) else
+              f"был {max(tb_hist)} — не чаще 1 ролика из {mst['every']}")
+    ctx.text_behind = None if tb_why else mst
+    if quality_on and mst["on"]:
+        print("  текст за чехлом: " + (tb_why or "можно в этом запуске"), flush=True)
     skipped: list[str] = []
     bpm_cycle = cfg.get("beat_grid_bpm", [120])
     want = [(st, "organic") for st in ("premium", "native") for _ in range(cfg["style_mix"].get(st, 0))]
@@ -1737,6 +1837,8 @@ def main(argv=None) -> int:
                 "framings": [x for r in results for x in r.get("framings", [])],
                 "segments": [f"{sg.file_id}#{sg.src_start:.2f}-{sg.src_start + sg.src_dur:.2f}"
                              for r in results for sg in r["plan"].segments],
+                "text_behind": [bool((getattr(r["plan"], "text_behind", None) or {}).get("applied"))
+                                and folder != "_xmas_TEST" for r in results],
                 "sfx": sorted({c_["file"] for r in results for c_ in (getattr(r["plan"], "sfx", None) or [])
                                if c_.get("file")})})
             used_all["days"] = used_all["days"][-400:]           # история на год: тексты не повторяются
@@ -1825,6 +1927,10 @@ def main(argv=None) -> int:
               "- чехол в кадре: " + ("; ".join(getattr(p, "visible_notes", None) or []) or "во всех планах ✅"),
               f"- звук: {snd}; SFX: " + (", ".join(f"{c['kind']} «{c['file']}» {c['t']:.1f} с" for c in p.sfx) or "нет"),
               *([f"- качество (этап A): " + quality_line(r["quality"])] if r.get("quality") else []),
+              *([f"- качество (этап C): " + quality_c_line(r.get("quality") or {}, r.get("cover") or {},
+                                                          next((sc_.get("behindSkip") for sc_ in p.props["screens"]
+                                                               if sc_.get("behindSkip")), None) or tb_why or None)]
+                if r.get("quality") is not None else []),
               (f"- HyperFrames: " + ("; ".join(n_.replace("HyperFrames: ", "") for n_ in p.hf.get("notes", []))
                                      or p.hf.get("skipped", "—")) if getattr(p, "hf", None) else "- HyperFrames: —"),
               f"- попыток: {r.get('attempts_total', r.get('attempts', 1))} (взята {r.get('attempts', 1)}-я); луп SSIM: {p.checks.get('loop_ssim', '—')}",
