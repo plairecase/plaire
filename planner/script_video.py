@@ -446,7 +446,9 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             # надпись плана A уходит вместе со взлётом чехла (первые 40 % перехода, до вспышки) — хуку хватает
             # времени на чтение и на быстром треке (06.12: «время чтения ❌» у хука 1.53 с при норме 1.55)
             a_end = tl["from"] + max(tl.get("fade", 0), round(0.4 * tl["durationInFrames"]))
-            for sc in screens:
+            # t_drop_in: склейка уже на tl.from + fade — надпись A кончается на ней, а не висит над планом B
+            # (16.12 x18a: «исчезает раньше конца плана» — надпись A тянулась на 6 кадров в план B)
+            for sc in screens if kind3 != "t_drop_in" else []:
                 if sc["from"] + sc["durationInFrames"] == tl["from"] + tl.get("fade", 0) and sc["from"] < tl["from"]:
                     sc["durationInFrames"] = a_end - sc["from"]
             for sc in screens:
