@@ -1516,6 +1516,15 @@ def main(argv=None) -> int:
                     and any("не встал: нет склейки" in n for n in built.notes)):
                 print(f"  сценарий {sc_['id']}: 3D-переход не встал в этот подбор кадров — ещё попытка", flush=True)
                 continue
+            # владелец 16.12 «добавь 3D»: во втором мире (перчатки — чехол крупно на весь кадр) 3D не сел ни в
+            # одном подборе — тот же ролик в студии, где чехол среднего размера и переход садится
+            fb_ = sc_.get("fallback")
+            if ((sc_.get("visual_pack") or {}).get("transition_3d") and fb_ and fb_.get("world") != sc_.get("world")
+                    and any("не встал: нет склейки" in n for n in built.notes)):
+                print(f"  сценарий {sc_['id']}: в мире {sc_.get('world')} 3D-переход не встаёт — "
+                      f"собираю {fb_['id']}", flush=True)
+                scripts[vi] = fb_
+                return make_script_plan(vi)
             break
         built.track, built.track_path = track, tpath
         if sc_["id"] in no3d:
