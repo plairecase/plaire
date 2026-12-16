@@ -1213,7 +1213,7 @@ def main(argv=None) -> int:
                 cv2.imwrite(str(WORK / f"3d_{name}.jpg"), sheet3d,
                             [cv2.IMWRITE_JPEG_QUALITY, 85])
         vq = None
-        cap = cfg["claude"].get("max_usd_per_run", 0.25)
+        cap = spend_cap
         if vision_usage is not None and vision_usage.cost_usd >= cap and not vision_off["why"]:
             vision_off["why"] = f"лимит расходов на запуск ${cap:.2f}"        # кредит не уходит на повторы
         if daily_quiet:
@@ -1277,6 +1277,19 @@ def main(argv=None) -> int:
         args.no_vision = True
     if args.no_vision:
         vision_off["why"] = "тестовый запуск без Claude"
+    # общий лимит Claude на день и месяц — на все запуски вместе (журнал _autoedit_state/agents_budget.json)
+    from covers.budget import gate as spend_gate, left_today
+    spend_cap = cfg["claude"].get("max_usd_per_run", 0.25)
+    if not args.local and not args.no_vision:
+        bud_, why_ = spend_gate(cfg, drive.read_json(f"{dcfg['state']}/agents_budget.json", {}))
+        if why_:
+            print(f"  визуальная проверка выключена: {why_}", flush=True)
+            args.no_vision = True
+            vision_off["why"] = why_
+        else:
+            spend_cap = min(spend_cap, left_today(cfg, bud_))
+            print(f"  Claude: сегодня ${bud_.today:.3f}, за месяц ${bud_.spent:.2f} из ${bud_.limit:.2f}; "
+                  f"на этот запуск не больше ${spend_cap:.2f}", flush=True)
     if not args.local and not args.no_vision:
         try:
             from analyze import vision as vis
@@ -1994,6 +2007,16 @@ def main(argv=None) -> int:
     if vision_usage and vision_usage.calls:
         u = vision_usage.as_dict()
         L.append(f"- Claude (визуальная проверка): {u['calls']} запросов ≈ ${u['cost_usd']:.3f}")
+        if not args.local:                                # в общий журнал расходов (лимит дня и месяца)
+            try:
+                from covers.budget import Budget
+                bd_ = drive.read_json(f"{dcfg['state']}/agents_budget.json", {})
+                b_ = Budget(bd_, (cfg.get("budget") or {}).get("monthly_usd", 10.0))
+                b_.add(u["cost_usd"], u["calls"], "qc")
+                drive.write_json(f"{dcfg['state']}/agents_budget.json", bd_)
+                L.append(f"- Claude за сегодня ${b_.today:.3f}, за месяц ${b_.spent:.2f} из ${b_.limit:.2f}")
+            except Exception as e:                       # noqa: BLE001
+                print(f"  журнал расходов Claude не записан: {str(e)[:120]}", flush=True)
     md = "\n".join(L)
     (WORK / "videos_report.md").write_text(md)
     print(md)

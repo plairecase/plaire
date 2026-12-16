@@ -341,6 +341,22 @@ def main(argv=None) -> int:
             errors.append(f"Claude: {e}")
             client = None
 
+    # общий лимит Claude (день и месяц, все запуски вместе): исчерпан — размечает автоматика, как раньше
+    spend = None
+    if client is not None and not args.local:
+        from covers.budget import gate as spend_gate
+        spend_data = drive.read_json(f"{dcfg['state']}/agents_budget.json", {})
+        spend, why_ = spend_gate(cfg, spend_data)
+        if why_:
+            print(f"Claude: {why_} — разметка без Claude", flush=True)
+            errors.append(f"Claude: {why_}")
+            client, usage, spend = None, None, None
+            cfg = {**cfg, "index": {**cfg["index"], "labeler": "auto"}}
+            auto = True
+    elif client is None and not auto:
+        cfg = {**cfg, "index": {**cfg["index"], "labeler": "auto"}}   # нет ключа / кредита — автоматика
+        auto = vision_on = True
+
     # список исходников
     with timer.run("список файлов"):
         if args.local:
@@ -354,7 +370,7 @@ def main(argv=None) -> int:
     for fid, f in index["files"].items():
         f["deleted"] = fid not in live_ids
 
-    todo = []
+    todo, relabel_todo = [], []
     for f in videos:
         fid = f.get("ID") or f["Name"]
         old = index["files"].get(fid)
@@ -365,11 +381,21 @@ def main(argv=None) -> int:
             # тот же файл (ID и размер), сменилась только отметка времени — разметку Claude автоматика не затирает
             old["key"] = file_key(f)
             continue
+        # владелец 16.12 пополнил кредит: дубли, размеченные автоматикой, переразмечает Claude (сначала новые;
+        # не больше index.relabel_per_run за запуск и в пределах лимита денег)
+        relabel = client is not None and old and old.get("shots") and \
+            all((s_.get("vision") or {}).get("labeler") == "auto" for s_ in old["shots"])
         if args.force or not old or old.get("key") != file_key(f) or untagged:
             todo.append(f)
+        elif relabel:
+            relabel_todo.append(f)
+    todo += relabel_todo[:int(cfg["index"].get("relabel_per_run", 10))]
 
     new_files = []
     cap = cfg["claude"].get("max_usd_index_run", 1.0)
+    if spend is not None:
+        from covers.budget import left_today
+        cap = min(cap, left_today(cfg, spend))
     for i, f in enumerate(todo, 1):
         if usage is not None and usage.cost_usd >= cap:
             errors.append(f"лимит разметки ${cap:.2f} за запуск — остальные {len(todo) - i + 1} файлов завтра")
@@ -398,6 +424,13 @@ def main(argv=None) -> int:
         hist = index.setdefault("usage_log", [])
         hist.append({"at": now(), **usage.as_dict()})
         index["usage_log"] = hist[-200:]
+        if spend is not None and usage.calls and not args.local:
+            spend_data2 = drive.read_json(f"{dcfg['state']}/agents_budget.json", {})
+            from covers.budget import Budget
+            b2 = Budget(spend_data2, (cfg.get("budget") or {}).get("monthly_usd", 10.0))
+            b2.add(usage.cost_usd, usage.calls, "index")
+            drive.write_json(f"{dcfg['state']}/agents_budget.json", spend_data2)
+            print(f"Claude (разметка): ${usage.cost_usd:.3f}; сегодня ${b2.today:.3f}, месяц ${b2.spent:.2f}", flush=True)
     out = WORK / "clips_index.json"
     out.write_text(json.dumps(index, ensure_ascii=False, indent=1))
     if not args.local:
