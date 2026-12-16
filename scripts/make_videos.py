@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import faulthandler
 import json
 import os
 import random
@@ -320,7 +321,31 @@ def quality_line(q: dict) -> str:
     return "; ".join(parts)
 
 
+class _Heartbeat:
+    """Сторож: если сборка молчит 10 мин, в лог пишется, где она стоит (стек всех потоков).
+    16.12 ролик завис после рендера на 75 мин без единой строки — так причина будет видна."""
+
+    def __init__(self, stream, idle_s: int = 600):
+        self._s, self._idle = stream, idle_s
+        self._arm()
+
+    def _arm(self):
+        try:
+            faulthandler.dump_traceback_later(self._idle, repeat=True, file=sys.__stderr__)
+        except Exception:                                # noqa: BLE001 — сторож не должен ронять сборку
+            pass
+
+    def write(self, x):
+        self._arm()
+        return self._s.write(x)
+
+    def __getattr__(self, k):
+        return getattr(self._s, k)
+
+
 def main(argv=None) -> int:
+    if not isinstance(sys.stdout, _Heartbeat):
+        sys.stdout = _Heartbeat(sys.stdout)
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", default="test", choices=["test", "daily"])
     ap.add_argument("--force", action="store_true", help="daily: пересобрать, даже если ролики дня уже есть")
