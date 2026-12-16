@@ -8,6 +8,34 @@ import shutil
 import subprocess
 from pathlib import Path
 
+
+def run_ff(cmd: list, timeout: float = 300, **kw):
+    """ffmpeg/ffprobe без чтения stdin, со сроком и в своей группе процессов.
+    16.12: сведение SFX на ffmpeg 8.1 в Actions дважды не завершилось (75 мин до снятия задачи) —
+    теперь через timeout секунд процесс гасится, и вызывающий решает, что делать дальше."""
+    import os
+    import signal
+    if cmd and cmd[0] == "ffmpeg" and "-nostdin" not in cmd:
+        cmd = [cmd[0], "-nostdin", *cmd[1:]]
+    check = kw.pop("check", False)
+    cap = kw.pop("capture_output", False)
+    text = kw.pop("text", False)
+    pr = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE if cap else None,
+                          stderr=subprocess.PIPE if cap else None, text=text, start_new_session=True, **kw)
+    try:
+        so, se = pr.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(pr.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        pr.communicate()
+        raise
+    res = subprocess.CompletedProcess(cmd, pr.returncode, so, se)
+    if check:
+        res.check_returncode()
+    return res
+
 # классификация по имени файла (раздел 9 инструкции)
 KINDS = {
     "shutter": ("shutter",),                       # раньше «click»: затвор — для склеек-«щелчков» и вспышек
@@ -116,7 +144,7 @@ def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 1.0, 
 
 
 def _measure(src: Path) -> dict:
-    res = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(src), "-af",
+    res = run_ff(["ffmpeg", "-hide_banner", "-i", str(src), "-af",
                           "loudnorm=I=-14:TP=-1:LRA=11:print_format=json", "-f", "null", "-"],
                          capture_output=True, text=True)
     m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", res.stderr, re.S)
@@ -128,7 +156,7 @@ def render(cues: list[dict], sfx_dir: Path, duration: float, out: Path) -> dict:
     out.parent.mkdir(parents=True, exist_ok=True)
     raw = out.with_name(out.stem + "_raw.wav")
     if not cues:
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+        run_ff(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
                         "anullsrc=channel_layout=stereo:sample_rate=48000", "-t", f"{duration:.3f}", str(out)],
                        check=True)
         return {"silent": True, "lufs": None, "true_peak": None}
@@ -140,8 +168,8 @@ def render(cues: list[dict], sfx_dir: Path, duration: float, out: Path) -> dict:
         parts.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,afade=t=out:st=1.2:d=0.4,"
                      f"atrim=0:1.6,volume={c.get('gain_db', -6)}dB,adelay={ms}|{ms}[a{i}]")
     mix = "".join(f"[a{i}]" for i in range(len(cues)))
-    fc = ";".join(parts) + f";{mix}amix=inputs={len(cues)}:normalize=0,apad,atrim=0:{duration:.3f}[out]"
-    subprocess.run(cmd + ["-filter_complex", fc, "-map", "[out]", "-ar", "48000", str(raw)], check=True)
+    fc = ";".join(parts) + f";{mix}amix=inputs={len(cues)}:normalize=0,apad=whole_dur={duration:.3f},atrim=0:{duration:.3f}[out]"
+    run_ff(cmd + ["-filter_complex", fc, "-map", "[out]", "-ar", "48000", str(raw)], check=True)
     return normalize(raw, out)
 
 
@@ -154,7 +182,7 @@ def render_clean(cues: list[dict], sfx_dir: Path, duration: float, out: Path, so
     src = out.with_name(out.stem + "_src.wav")
     parts, cmd, k = [], ["ffmpeg", "-v", "error", "-y"], 0
     for x in source:
-        has_a = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
+        has_a = run_ff(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
                                 "-of", "csv=p=0", str(x["path"])], capture_output=True, text=True).stdout.strip()
         if not has_a or x["dur"] <= 0.1:
             continue
@@ -167,8 +195,8 @@ def render_clean(cues: list[dict], sfx_dir: Path, duration: float, out: Path, so
     src_ok = False
     if k:
         fc = ";".join(parts) + ";" + "".join(f"[s{i}]" for i in range(k)) + \
-            f"amix=inputs={k}:normalize=0,apad,atrim=0:{duration:.3f}[out]"
-        res = subprocess.run(cmd + ["-filter_complex", fc, "-map", "[out]", "-ar", "48000", str(src)],
+            f"amix=inputs={k}:normalize=0,apad=whole_dur={duration:.3f},atrim=0:{duration:.3f}[out]"
+        res = run_ff(cmd + ["-filter_complex", fc, "-map", "[out]", "-ar", "48000", str(src)],
                              capture_output=True, text=True)
         try:
             src_ok = res.returncode == 0 and float(_measure(src).get("input_i", "-99")) > -50
@@ -188,8 +216,8 @@ def render_clean(cues: list[dict], sfx_dir: Path, duration: float, out: Path, so
                      f"atrim=0:1.6,volume={c.get('gain_db', -6)}dB,adelay={ms}|{ms}[a{i}]")
     n = len(cues) + 1
     fc = ";".join(parts) + ";" + "".join(f"[a{i}]" for i in range(n)) + \
-        f"amix=inputs={n}:normalize=0,apad,atrim=0:{duration:.3f}[out]"
-    subprocess.run(cmd + ["-filter_complex", fc, "-map", "[out]", "-ar", "48000", str(raw)], check=True)
+        f"amix=inputs={n}:normalize=0,apad=whole_dur={duration:.3f},atrim=0:{duration:.3f}[out]"
+    run_ff(cmd + ["-filter_complex", fc, "-map", "[out]", "-ar", "48000", str(raw)], check=True)
     src.unlink(missing_ok=True)
     return {**normalize(raw, out), "source": True}
 
@@ -211,7 +239,7 @@ def normalize(raw: Path, out: Path) -> dict:
         thr = max(-60.0, float(m0["input_i"]) - 8)
         ratio = min(20.0, max(2.0, crest / 2))
         pre = out.with_name(f"{out.stem}_cmp.wav")
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-af",
+        run_ff(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-af",
                         f"aresample=192000,acompressor=threshold={thr:.1f}dB:ratio={ratio:.1f}:attack=0.2:release=60:"
                         f"knee=4,aresample=48000", "-ar", "48000", str(pre)], check=True)
         cur = pre
@@ -219,7 +247,7 @@ def normalize(raw: Path, out: Path) -> dict:
     tmp = out.with_name(f"{out.stem}_try.wav")
 
     def apply(g: float) -> tuple[float, float]:
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(base), "-af",
+        run_ff(["ffmpeg", "-v", "error", "-y", "-i", str(base), "-af",
                         f"volume={g:.2f}dB,aresample=192000,alimiter=limit=0.7:attack=1:release=60:level=false,"
                         f"aresample=48000", "-ar", "48000", str(tmp)], check=True)
         m_ = _measure(tmp)
@@ -262,9 +290,9 @@ def normalize(raw: Path, out: Path) -> dict:
 
 def mux(video: Path, audio: Path, out: Path) -> Path:
     # длина = длина видео: короткий звук добиваем тишиной, длинный обрезаем
-    dur = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(video)],
+    dur = run_ff(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(video)],
                          capture_output=True, text=True).stdout.strip()
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(audio), "-map", "0:v", "-map", "1:a",
+    run_ff(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(audio), "-map", "0:v", "-map", "1:a",
                     "-c:v", "copy", "-af", "apad", "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-t", dur,
                     "-movflags", "+faststart", str(out)], check=True)
     return out

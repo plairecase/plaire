@@ -11,6 +11,8 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from audio.mix import run_ff
+
 AUDIO_EXT = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".aif", ".aiff"}
 VIDEO_EXT = {".mp4", ".mov", ".m4v", ".webm"}          # звук из видео (скачанные из TikTok ролики в Music)
 
@@ -39,7 +41,7 @@ def analyze(path: Path, length_s: float, rng: random.Random) -> Track:
     if path.suffix.lower() in VIDEO_EXT:                 # видео → звуковая дорожка wav (librosa читает надёжно)
         wav = path.with_suffix(".audio.wav")
         if not wav.exists():
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(path), "-vn", "-ac", "2", "-ar", "44100", str(wav)],
+            run_ff(["ffmpeg", "-v", "error", "-y", "-i", str(path), "-vn", "-ac", "2", "-ar", "44100", str(wav)],
                            check=True, timeout=120)
         path = wav
     y, sr = librosa.load(str(path), sr=22050, mono=True)
@@ -90,7 +92,7 @@ def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], s
         return mix.render(sfx_cues, sfx_dir, duration, out)
     out.parent.mkdir(parents=True, exist_ok=True)
     music = out.with_name(out.stem + "_music.wav")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-stream_loop", "-1", "-ss", f"{track.start_s:.3f}",
+    run_ff(["ffmpeg", "-v", "error", "-y", "-stream_loop", "-1", "-ss", f"{track.start_s:.3f}",
                     "-i", str(track_path),
                     "-t", f"{duration:.3f}", "-af",
                     f"aresample=48000,aformat=channel_layouts=stereo,afade=t=in:d=0.3,"
@@ -113,17 +115,17 @@ def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], s
         sx = "".join(f"[s{i}]" for i in range(1, len(cues) + 1))
         fc = (";".join(parts) + f";[0:a]{sx}amix=inputs={len(cues) + 1}:normalize=0:duration=first[out]")
         both = out.with_name(out.stem + "_both.wav")
-        subprocess.run(cmd + ["-filter_complex", fc, "-map", "[out]", str(both)], check=True)
+        run_ff(cmd + ["-filter_complex", fc, "-map", "[out]", str(both)], check=True)
         music.unlink(missing_ok=True)
         music = both
     m = mix._measure(music)
     ln = (f"loudnorm=I=-14:TP=-1:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}:"
           f"measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(music), "-af", ln, "-ar", "48000", str(out)], check=True)
+    run_ff(["ffmpeg", "-v", "error", "-y", "-i", str(music), "-af", ln, "-ar", "48000", str(out)], check=True)
     after = mix._measure(out)
     if abs(float(after["input_i"]) + 14) > 1 or float(after["input_tp"]) > -1:    # дожать усилением + лимитер
         fixed = out.with_name(out.stem + "_fix.wav")
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(out), "-af",
+        run_ff(["ffmpeg", "-v", "error", "-y", "-i", str(out), "-af",
                         "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", str(fixed)], check=True)
         fixed.replace(out)
         after = mix._measure(out)
