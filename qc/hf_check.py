@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import subprocess
 from pathlib import Path
 
@@ -28,12 +29,27 @@ def available() -> bool:
 
 
 def _measure(*args: str, timeout: int = 180) -> dict:
-    r = subprocess.run(["hyperframes", "measure", *args], capture_output=True, text=True, timeout=timeout, env=ENV)
-    out = r.stdout[r.stdout.find("{"):] if "{" in r.stdout else ""
+    # своя группа процессов: по таймауту гасим и браузер, который держит трубы, — иначе
+    # subprocess.run(timeout=…) ждёт закрытия stdout вечно (16.12 ролик завис на 75 мин после рендера)
+    pr = subprocess.Popen(["hyperframes", "measure", *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          text=True, env=ENV, start_new_session=True)
+    try:
+        so, se = pr.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(pr.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        try:
+            pr.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            pass
+        return {"ok": False, "error": f"нет ответа за {timeout} с"}
+    out = so[so.find("{"):] if "{" in so else ""
     try:
         return json.loads(out)
     except json.JSONDecodeError:
-        return {"ok": False, "error": (r.stderr or r.stdout)[-300:]}
+        return {"ok": False, "error": (se or so)[-300:]}
 
 
 def _frame_size(video: Path) -> tuple[int, int]:
