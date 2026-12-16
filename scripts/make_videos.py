@@ -1628,8 +1628,16 @@ def main(argv=None) -> int:
                     and any("не встал: нет склейки" in n for n in built.notes)):
                 print(f"  сценарий {sc_['id']}: в мире {sc_.get('world')} 3D-переход не встаёт — "
                       f"собираю {fb_['id']}", flush=True)
+                orig_ = scripts[vi]
                 scripts[vi] = fb_
-                return make_script_plan(vi)
+                res_ = make_script_plan(vi)
+                if res_ is not None:
+                    return res_
+                # 16.12 x16a: в студии кадров не хватило — лучше ролик во втором мире без 3D, чем никакого
+                scripts[vi] = orig_
+                skipped[:] = [x_ for x_ in skipped if not x_.startswith(f"{fb_['id']}:")]
+                print(f"  сценарий {fb_['id']} не собрался — оставляю {sc_['id']} без 3D-перехода", flush=True)
+                built.notes.append(f"запасной ролик в студии ({fb_['id']}) не собрался — этот без 3D")
             break
         built.track, built.track_path = track, tpath
         if sc_["id"] in no3d:
