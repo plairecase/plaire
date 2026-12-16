@@ -1043,7 +1043,17 @@ def main(argv=None) -> int:
                 pb, pa = export_mod.probe(legacy), export_mod.probe(silent)
                 st_ = sum(1 for c in p.quality_clips if c.get("stabilized"))
                 dn_ = sum(1 for c in p.quality_clips if c.get("denoised"))
-                compare_mod.sheet(legacy, silent, WORK / f"q_compare_{name}.jpg", title=name, notes=(
+                tb_ = getattr(p, "text_behind", None) or {}
+                foc_ = []
+                if tb_.get("applied") and p.props.get("screens"):
+                    # этап C: первая строка — надпись хука, «до» поверх чехла, «после» за чехлом
+                    sc_ = p.props["screens"][0]
+                    tr_ = sc_.get("textRect") or [120, 300, 960, 500]
+                    fps_c = p.props.get("fps", 30)
+                    foc_.append(((sc_["from"] + 0.7 * sc_["durationInFrames"]) / fps_c,
+                                 (tr_[0] + tr_[2]) // 2, tr_[3]))
+                compare_mod.sheet(legacy, silent, WORK / f"q_compare_{name}.jpg", title=name, focus=foc_,
+                                  after_label="AFTER (stage A + C)" if foc_ else "AFTER (stage A)", notes=(
                     f"{pb['bitrate'] // 1000} kbps, {pb['size'] / 1e6:.1f} MB\ncolor {pb['matrix']}/{pb['range']}\n"
                     f"stab: old rule ({sum(1 for sg in p.segments if sg.stabilize)} clips)",
                     f"{pa['bitrate'] // 1000} kbps, {pa['size'] / 1e6:.1f} MB, {p.quality.get('metric')} "
