@@ -29,7 +29,10 @@ const Words: React.FC<{lines: string[]; anim: string; frame: number; fps: number
     <>
       {lines.map((ln, li) => (
         <div key={li}>
-          {ln.split(' ').filter(Boolean).map((w, wi) => {
+          {/* части фразы между « · » не рвутся («€19 · No / code needed» → «€19 · / No code needed») */}
+          {(ln.includes(' · ') ? ln.split(/(?<= ·) /) : [ln]).map((part, gi, parts) => (
+          <span key={gi} style={parts.length > 1 ? {display: 'inline-block', whiteSpace: 'nowrap'} : undefined}>
+          {part.split(' ').filter(Boolean).map((w, wi) => {
             const i = k++;
             let p = 1;
             if (animateIn && (anim === 'words' || anim === 'reveal')) {
@@ -45,6 +48,8 @@ const Words: React.FC<{lines: string[]; anim: string; frame: number; fps: number
               </span>
             );
           })}
+          </span>
+          ))}
         </div>
       ))}
     </>

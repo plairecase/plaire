@@ -30,7 +30,10 @@ SLIM = ("slim", "thin", "flat", "pocket", "тонк")
 OPEN = ("magnet", "open", "inside", "holds", "closure", "откр", "магнит")
 # деталь 3D-чехла ← ключевое слово факта brand.json (подпись выноски — сам факт, дословно)
 FEATURE_FACT = (("magnet", "magnet"), ("window", "holds"), ("edge", "slim"), ("face", "leather"))
-LOGO_FRAME = 30                   # cut_drop: чехол садится на ~27-м кадре — логотип сразу за посадкой
+DROP_LAND = 27                    # cut_drop: кадр клипа, на котором чехол садится
+DROP_AT = 10                      # кадр клипа на первом кадре финала: чехол уже в кадре (свайп не открывает пустое поле)
+HOOK_OPEN_AT = 36                 # cut_open: кадр клипа на первом кадре хука — створка уже идёт, внутри видно окошко
+HOOK_RISE = 60                    # хук: чехол поднимается на место за 0.6 с (движение с кадра 0)
 
 
 def _has(text: str, words) -> bool:
@@ -116,13 +119,20 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None) -> list[str]:
         return st
 
     stages, flashes, used = [], [], {beats[0], beats[-1]}
-    # --- хук: текст целиком с кадра 0 (обложка), чехол парит поверх нижней четверти букв
+    # --- хук: первая строка с кадра 0 (обложка), остальные врезаются; чехол поднимается на место поверх нижней
+    # четверти букв и открывается — видно, что внутри (QC: «первый кадр не объясняет продукт», «нет движения в 2 с»).
+    # Если в середине будет сцена с открытием (выноски к магниту) — в хуке чехол парит, открытие не повторяем
     k0 = beats[0]
-    cid, e = hook_c
+    mid_open = any(_has(text_of(i), OPEN) for i in beats[1:-1]) and n >= 5
+    open_c = None if mid_open else _clip(lib, "cut_open", C)
+    cid, e = open_c or hook_c
     st = base("hook", k0, 0, WHIP)
     L = int(e.get("frames", 90))
-    st.update(src=f"lib3d/{e['file']}", startFrom=max(0, min(12, L - st["durationInFrames"])), clipFrames=L,
-              points=e.get("points"), animateIn=False)
+    s0 = HOOK_OPEN_AT if open_c else 12
+    # открытие: дальше последнего кадра клипа сцена держит его (Freeze) — открытый чехол стоит
+    st.update(src=f"lib3d/{e['file']}", startFrom=s0 if open_c else max(0, min(s0, L - st["durationInFrames"])),
+              clipFrames=L,
+              points=e.get("points"), animateIn=False, hookIn=True, caseRise=HOOK_RISE, caseScale=0.86, caseY=170)
     stages.append(st)
     hook = st
     for key in ("matteWanted", "loopOfBehind"):          # «текст за чехлом» по маске SAM здесь не нужен
@@ -133,19 +143,26 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None) -> list[str]:
     loop_i = next((i for i, c in enumerate(clips) if c.get("role") == "loop"), None)
     st = base("end", kl, WHIP, 0)
     Le = int(e_e.get("frames", 60))
-    st.update(src=f"lib3d/{e_e['file']}", startFrom=WHIP, clipFrames=Le, points=e_e.get("points"),
-              animateIn=True, textFront=True, caseScale=0.82, caseY=300, logo=logo, logoAt=LOGO_FRAME,
-              logoTop=300, textBottom=760, site=(brand.get("product") or {}).get("site"))
+    land = DROP_LAND - DROP_AT                            # кадр сцены, на котором чехол садится
+    site = (brand.get("product") or {}).get("site")
+    if site and site.lower().replace("https://", "").strip("/") in (st.get("text") or "").lower():
+        site = None                                       # сайт уже в тексте бита — второй строкой не повторяем
+    # текст и логотип — после посадки: чехол не пролетает сквозь буквы
+    st.update(src=f"lib3d/{e_e['file']}", startFrom=WHIP + DROP_AT, clipFrames=Le, points=e_e.get("points"),
+              animateIn=True, textFront=True, textAt=land + 6, caseScale=0.82, caseY=300, logo=logo,
+              logoAt=land + 3, logoTop=300, textBottom=760, site=site)
     stages.append(st)
     # посадка чехла — один магнитный щелчок (SFX не перегружаем: владелец 16.12)
-    land_t = round((st["from"] + 27) / fps, 2)
+    land_t = round((st["from"] + land) / fps, 2)
     plan.sfx[:] = [x for x in plan.sfx if not (st["from"] / fps - 0.05 <= x["t"] <= end_of(kl) / fps)]
     plan.sfx.append({"t": land_t, "kind": "magnet", "gain_db": -7, "force": True})
     if loop_i is not None:
         # луп: последние кадры повторяют хук (сцену), иначе склейка в начало видна
         lc = clips[loop_i]
+        # кончается ровно кадром 0 хука: видна только первая строка, чехол опускается на HOOK_RISE
         ls = {**hook, "kind": "loop", "from": lc["from"], "durationInFrames": lc["durationInFrames"], "pre": 0,
-              "post": 0, "startFrom": max(0, hook["startFrom"] - lc["durationInFrames"])}
+              "post": 0, "startFrom": max(0, hook["startFrom"] - lc["durationInFrames"]), "hookIn": False,
+              "firstLineOnly": True, "caseRise": 0, "caseSink": hook.get("caseRise", 0)}
         stages.append(ls)
         for s in screens:
             if s.get("role") == "loop":

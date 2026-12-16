@@ -55,6 +55,12 @@ def lib3d_segment(cid: str, e: dict, dur_s: float, color: str) -> Segment:
     st = round(max(0.0, min(L - dur_s, 0.12 * L)), 3)
     if e.get("shot") == "open_reveal":                   # створка открывается на 25–80 % клипа — бит кончается
         st = round(max(0.0, min(L - dur_s, 0.86 * L - dur_s)), 3)   # уже открытым чехлом (видно окошко)
+    elif e.get("shot") in ("dark_macro_edge", "dark_macro_open", "dark_reveal"):
+        # тёмные планы раскрываются к концу (ребро целиком, створка открыта, чехол освещён) — берём хвост:
+        # начало почти чёрное (QC 16.12: «кадр почти полностью чёрный, кейс — узкая полоска»)
+        st = round(max(0.0, L - dur_s), 3)
+    elif e.get("shot") == "dark_macro_logo":             # наезд: в начале слово PLAIRE целиком, в конце — «LAIR»
+        st = 0.0
     return Segment(file_id="lib3d", name=f"lib3d/{e['file']}", shot_id=f"lib3d:{cid}", src_start=st,
                    src_dur=round(dur_s, 3), hdr=False, bbox=[0.0, 0.0, 1.0, 1.0], locked=True, color=color,
                    shake=0.0)
@@ -510,7 +516,11 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         sc3 = BEATS.get(c.get("role"), {}).get("three")
         if not sc3 or not motion_on or mstyle != "apple":
             continue                                       # свет «край → заполнение» — приём apple, native на реальном плане
-        if getattr(ctx, "trans3d_only", False) and not script.get("allow_3d_beats"):
+        if getattr(ctx, "hybrid_on", False):
+            # гибрид: 3D — сцены хука и финала и одна вставка; остальные биты — реальные кадры (владелец 16.12:
+            # «середина — реальные кадры и 3D-вставки»; тест x16a: 3D-бит + вставка оставили 1 реальный план из 5)
+            notes.append(f"3D-бит {c['role']}: гибрид — реальный план (3D в сценах гибрида)")
+        elif getattr(ctx, "trans3d_only", False) and not script.get("allow_3d_beats"):
             # владелец 30.11 и 03.12: 3D-модель только в переходах — бит идёт на реальном плане
             notes.append(f"3D-бит {c['role']}: 3D только в переходах (config edit.three_d) — на реальном плане")
         elif k == 0:

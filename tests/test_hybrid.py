@@ -93,3 +93,37 @@ def test_loop_gets_hook_stage_copy():
     loop = [s for s in p.props["stages"] if s["kind"] == "loop"]
     assert loop and loop[0]["text"] == "Bold one." and loop[0]["from"] == p.props["clips"][-1]["from"]
     assert all(s.get("stage") for s in p.props["screens"] if s["role"] == "loop")
+
+
+def test_hook_opens_case_unless_middle_shows_opening():
+    # тест x16a 16.12: хук — первая строка с кадра 0, чехол поднимается и открывается (видно, что внутри)
+    p = _plan(["Secret Santa idea. / Bold one.", "A condom case", "Ultra-slim, eco-leather", "€19 · No code needed",
+               "plaire.eu"])
+    hybrid.apply(p, _lib(), BRAND)
+    hook = p.props["stages"][0]
+    assert hook["src"].startswith("lib3d/cut_open_") and hook["hookIn"] and hook["caseRise"] > 0
+    assert hook["startFrom"] == hybrid.HOOK_OPEN_AT
+    # в середине сцена с открытием (выноски к магниту) — в хуке чехол парит, открытие не повторяем
+    p2 = _plan(["Bold one.", "Daily carry", "Opens with a magnet", "Pocket size", "Get yours."])
+    hybrid.apply(p2, _lib(), BRAND)
+    assert p2.props["stages"][0]["src"].startswith("lib3d/cut_float_")
+
+
+def test_end_card_lands_before_text_and_no_double_site():
+    p = _plan(["Bold one.", "A condom case", "Ultra-slim, eco-leather", "€19 · No code needed", "plaire.eu"])
+    hybrid.apply(p, _lib(), BRAND, "brand_logo/plaire.png")
+    end = p.props["stages"][-1]
+    land = hybrid.DROP_LAND - hybrid.DROP_AT
+    assert end["startFrom"] - end["pre"] == hybrid.DROP_AT              # чехол уже в кадре на свайпе — не пустое поле
+    assert end["logoAt"] > land and end["textAt"] > land                # текст и логотип — после посадки
+    assert end["site"] is None                                          # «plaire.eu» уже в тексте бита
+    assert any(abs(x["t"] - (end["from"] + land) / 30) < 0.02 and x["kind"] == "magnet" for x in p.sfx)
+
+
+def test_dark_shots_use_lit_tail_and_logo_start():
+    from planner.script_video import lib3d_segment
+    e = {"file": "x.mp4", "frames": 75, "fps": 30}
+    edge = lib3d_segment("dark_macro_edge_cognac", {**e, "shot": "dark_macro_edge"}, 1.9, "cognac")
+    assert abs(edge.src_start - (2.5 - 1.9)) < 0.01                     # хвост: ребро освещено целиком
+    logo = lib3d_segment("dark_macro_logo_cognac", {**e, "shot": "dark_macro_logo"}, 1.9, "cognac")
+    assert logo.src_start == 0.0                                        # начало: PLAIRE целиком, не «LAIR»

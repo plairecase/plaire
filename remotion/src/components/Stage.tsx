@@ -20,16 +20,53 @@ const lerp = (f: number, a: number, b: number, from = 0, to = 1, e = ease('enter
 const CASE_TOP = 627 / 1920;
 const CASE_HALF = (1289 - 627) / 1920 / 2;
 
-/** Размер крупного слова: самая длинная строка во всю ширину зоны текста, не больше max. */
-const bigSize = (lines: string[], width: number, max: number) => {
-  const longest = Math.max(...lines.map((l) => l.length), 1);
-  return Math.round(Math.min(max, width / (0.56 * longest)));
+/** Раскладка крупного текста (reference: слова во всю ширину, 1–2 слова в строке). Перебираем переносы между словами
+ *  (« / » сценария — обязательный перенос), не больше 4 строк; размер — по самой длинной строке и по высоте зоны
+ *  (room — от верха безопасной зоны до низа текста; overlap — доля нижней строки, ушедшая за чехол).
+ *  Штраф: перенос внутри имени («Secret | Santa»), строка из одного короткого слова или из одного знака. */
+export const bigLayout = (text: string, width: number, room: number, cap: number, overlap = 0) => {
+  const words: string[] = [];
+  const forced: boolean[] = [];
+  text.split(' / ').forEach((sg, si) => sg.split(' ').filter(Boolean).forEach((w, wi) => {
+    words.push(w);
+    forced.push(si > 0 && wi === 0);
+  }));
+  const opt = words.map((_, i) => i).filter((i) => i > 0 && !forced[i]);
+  let best = {lines: [words.join(' ')], size: 0, score: -1};
+  const tries = opt.length > 11 ? 1 : 1 << opt.length;
+  for (let m = 0; m < tries; m++) {
+    const brk = new Set(words.map((_, i) => i).filter((i) => forced[i]));
+    opt.forEach((i, b) => {
+      if (m & (1 << b)) brk.add(i);
+    });
+    if (brk.size > 3) continue;
+    const lines: string[][] = [[]];
+    words.forEach((w, i) => {
+      if (brk.has(i)) lines.push([]);
+      lines[lines.length - 1].push(w);
+    });
+    const strs = lines.map((l) => l.join(' '));
+    const longest = Math.max(...strs.map((l) => l.length), 1);
+    const size = Math.floor(Math.min(lines.length > 1 ? cap * 0.92 : cap, width / (0.52 * longest),
+      room / Math.max(0.5, 0.96 * lines.length - overlap)));
+    let score = size * Math.pow(0.95, lines.length - 1);
+    brk.forEach((i) => {
+      const a = words[i - 1];
+      const b = words[i];
+      if (/^[A-Z]/.test(a) && /^[A-Z]/.test(b) && !/[.,!?:;·]$/.test(a)) score *= 0.85;
+      if (/^[·•|—–-]/.test(b)) score *= 0.6;
+    });
+    if (lines.length > 1 && lines.some((l) => l.length === 1 && l[0].length <= 2)) score *= 0.8;
+    if (strs.some((l) => !/[\p{L}\p{N}]/u.test(l))) score *= 0.5;
+    if (score > best.score) best = {lines: strs, size, score};
+  }
+  return best;
 };
 
 const BigWords: React.FC<{text: string; frame: number; fps: number; total: number; color: string; bottom: number;
-  animateIn: boolean; exitAt: number}> = ({text, frame, fps, total, color, bottom, animateIn, exitAt}) => {
-  const lines = text.split(' / ');
-  const size = bigSize(lines, 940, lines.length > 1 ? 168 : 210);
+  animateIn: boolean; hookIn?: boolean; exitAt: number; room: number; overlap?: number; firstLineOnly?: boolean}> = (
+  {text, frame, fps, total, color, bottom, animateIn, hookIn, exitAt, room, overlap = 0, firstLineOnly}) => {
+  const {lines, size} = bigLayout(text, 940, room, 210, overlap);
   const lh = Math.round(size * 0.96);
   let k = 0;
   const unit = Math.round(0.09 * fps);
@@ -37,24 +74,31 @@ const BigWords: React.FC<{text: string; frame: number; fps: number; total: numbe
     <div style={{position: 'absolute', left: 0, width: W, top: bottom - lh * lines.length, textAlign: 'center',
       fontFamily: FAMILY, fontWeight: 700, fontSize: size, lineHeight: `${lh}px`, letterSpacing: '-0.045em',
       color}}>
-      {lines.map((ln, li) => (
-        <div key={li} style={{overflow: 'visible', whiteSpace: 'nowrap'}}>
-          {ln.split(' ').filter(Boolean).map((w, wi) => {
-            const i = k++;
-            // слова влетают снизу по очереди (кинетика Lipton / iPhone 13); у хука — целиком с кадра 0
-            const p = animateIn ? lerp(frame, i * unit, i * unit + Math.round(0.42 * fps)) : 1;
-            // уход: слова уезжают вверх с расфокусом перед сменой плана
-            const q = lerp(frame, exitAt + i * 2, Math.min(total, exitAt + i * 2 + Math.round(0.22 * fps)), 0, 1,
-              ease('exit'));
-            const y = (1 - p) * 70 - q * 60;
-            const blur = (1 - p) * 12 + q * 14;
-            return (
-              <span key={wi} style={{display: 'inline-block', marginRight: '0.2em', transform: `translateY(${y}%)`,
-                opacity: p * (1 - q), filter: blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : undefined}}>{w}</span>
-            );
-          })}
-        </div>
-      ))}
+      {lines.map((ln, li) => {
+        // хук: первая строка с кадра 0 (первый кадр — обложка), остальные врезаются по очереди с толчком масштаба
+        const h = hookIn && li > 0 ? lerp(frame, 3 + (li - 1) * 4, 3 + (li - 1) * 4 + Math.round(0.2 * fps), 0, 1,
+          ease('settle')) : firstLineOnly && li > 0 ? 0 : 1;
+        return (
+          <div key={li} style={{overflow: 'visible', whiteSpace: 'nowrap', opacity: h,
+            transform: h < 1 ? `scale(${(1.16 - 0.16 * h).toFixed(3)})` : undefined,
+            filter: h < 0.98 ? `blur(${((1 - h) * 10).toFixed(1)}px)` : undefined}}>
+            {ln.split(' ').filter(Boolean).map((w, wi) => {
+              const i = k++;
+              // слова влетают снизу по очереди (кинетика Lipton / iPhone 13); у хука — построчно (выше)
+              const p = animateIn && !hookIn ? lerp(frame, i * unit, i * unit + Math.round(0.42 * fps)) : 1;
+              // уход: слова уезжают вверх с расфокусом перед сменой плана
+              const q = lerp(frame, exitAt + i * 2, Math.min(total, exitAt + i * 2 + Math.round(0.22 * fps)), 0, 1,
+                ease('exit'));
+              const y = (1 - p) * 70 - q * 60;
+              const blur = (1 - p) * 12 + q * 14;
+              return (
+                <span key={wi} style={{display: 'inline-block', marginRight: '0.2em', transform: `translateY(${y}%)`,
+                  opacity: p * (1 - q), filter: blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : undefined}}>{w}</span>
+              );
+            })}
+          </div>
+        );
+      })}
     </div>
   );
 };
@@ -134,21 +178,31 @@ export const Stage: React.FC<{spec: StageSpec}> = ({spec}) => {
   // верх чехла сейчас: по точке лицевой стороны (кадр рендера), иначе по постановке камеры
   const top = ((face ? face[1] - CASE_HALF : CASE_TOP) * H - H / 2) * scale + H / 2 + dy;
   const place = (p: Pt): [number, number] => [((p[0] * W) - W / 2) * scale + W / 2, ((p[1] * H) - H / 2) * scale + H / 2 + dy];
+  // хук: чехол поднимается на место за первые 0.6 с — движение с кадра 0, текст стоит по конечному положению
+  const rise = (spec.caseRise ? (1 - lerp(frame, 0, Math.round(0.6 * fps))) * spec.caseRise : 0)
+    + (spec.caseSink ? lerp(frame, total - Math.round(0.6 * fps), total, 0, 1, ease('exit')) * spec.caseSink : 0);
+  const textFrame = frame - (spec.textAt ?? pre);
+  const SAFE_TOP = 270;
   const field = spec.field2 ? `radial-gradient(circle at 50% 46%, ${spec.field2} 0%, ${spec.field} 72%)` : spec.field;
   const logoIn = spec.logoAt != null ? lerp(frame, spec.logoAt, spec.logoAt + Math.round(0.7 * fps)) : 0;
-  const textBottom = spec.textBottom ?? Math.round(top + 0.25 * bigSize((spec.text ?? '').split(' / '), 940,
-    (spec.text ?? '').includes(' / ') ? 168 : 210));
+  const above = bigLayout(spec.text ?? '', 940, top - SAFE_TOP, 210, 0.25);
+  const textBottom = spec.textBottom ?? Math.round(top + 0.25 * above.size);
+  // финал: текст под логотипом — зона от низа логотипа до textBottom
+  const logoBottom = spec.logoAt != null ? (spec.logoTop ?? 300) + Math.round(560 * (spec.logoAspect ?? 0.2513)) + 50 : SAFE_TOP;
   const exitAt = post > 0 ? total - post - Math.round(0.12 * fps) : total + 1;
   return (
     <AbsoluteFill style={{transform: `translateX(${tx}%)`, filter: blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : undefined}}>
       <AbsoluteFill style={{background: field}} />
       <AbsoluteFill style={{transform: `scale(${push})`}}>
         {spec.text && !spec.textFront ? (
-          <BigWords text={spec.text} frame={frame - pre} fps={fps} total={total - pre} color={spec.ink}
-            bottom={textBottom} animateIn={!!spec.animateIn} exitAt={exitAt - pre} />
+          <BigWords text={spec.text} frame={textFrame} fps={fps} total={total - pre} color={spec.ink}
+            bottom={textBottom} animateIn={!!spec.animateIn} hookIn={spec.hookIn} exitAt={exitAt - pre}
+            firstLineOnly={spec.firstLineOnly}
+            room={spec.textBottom != null ? spec.textBottom - SAFE_TOP : top - SAFE_TOP}
+            overlap={spec.textBottom != null ? 0 : 0.25} />
         ) : null}
         {spec.src ? (
-          <AbsoluteFill style={{transform: `translateY(${dy}px) scale(${scale})`}}>
+          <AbsoluteFill style={{transform: `translateY(${dy + rise}px) scale(${scale})`}}>
             {(() => {
               const v = (
                 <OffthreadVideo src={staticFile(spec.src)} startFrom={Math.max(0, (spec.startFrom ?? 0) - pre)} muted
@@ -160,8 +214,9 @@ export const Stage: React.FC<{spec: StageSpec}> = ({spec}) => {
           </AbsoluteFill>
         ) : null}
         {spec.text && spec.textFront ? (
-          <BigWords text={spec.text} frame={frame - pre} fps={fps} total={total - pre} color={spec.ink}
-            bottom={spec.textBottom ?? 560} animateIn={!!spec.animateIn} exitAt={exitAt - pre} />
+          <BigWords text={spec.text} frame={textFrame} fps={fps} total={total - pre} color={spec.ink}
+            bottom={spec.textBottom ?? 560} animateIn={!!spec.animateIn} hookIn={spec.hookIn} exitAt={exitAt - pre}
+            room={(spec.textBottom ?? 560) - logoBottom} />
         ) : null}
         {spec.callouts?.length ? (
           <Callouts spec={spec} frame={frame} fps={fps} clipFrame={clipFrame} top={top} place={place} />

@@ -1463,6 +1463,7 @@ def main(argv=None) -> int:
         print(f"  гибрид: включён; логотип — {'файл владельца' if hybrid_logo else 'векторный PLAIRE'}", flush=True)
     elif hyb_cfg.get("enabled"):
         print("  гибрид: в 3D-библиотеке ещё нет клипов без фона — ролики как раньше", flush=True)
+    ctx.hybrid_on = hybrid_on                             # script_video: без 3D-битов — 3D даёт гибрид
     if ctx.lessons:
         print("  уроки (доля ошибок в последних роликах): " + ", ".join(f"{k} {v:.0%}" for k, v in ctx.lessons.items()),
               flush=True)
