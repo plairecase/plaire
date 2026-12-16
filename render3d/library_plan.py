@@ -1,0 +1,321 @@
+"""Библиотека 3D-планов Blender: план рендера, сборка клипов, выгрузка (workflow blender_library.yml).
+
+    python -m render3d.library_plan plan [--force] [--stills]   # модели, подбор цвета, список кусков → GITHUB_OUTPUT
+    python -m render3d.library_plan render --shot turntable --color cognac --part 0/3   # кусок клипа
+    python -m render3d.library_plan finish                      # кадры → mp4, лист превью, Диск, manifest.json
+
+На Диск пишем только в `_autoedit_state/3d_library/` (правило владельца: писать можно только в Done и
+_autoedit_state). В лог и в отчёт — имена файлов, без ID Диска (репозиторий публичный). Реальные кадры в отчёт
+не попадают: в листе только 3D и плашки среднего цвета.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+WORK = ROOT / "work" / "lib"
+MODELS = WORK / "models"
+LIB_DIR = "3d_library"
+COLORS = ("cognac", "black")
+PARTS = 3                       # кусков на клип: ~25 кадров × ~35 с ≈ 15 мин на задание
+STILL_AT = (0.15, 0.5, 0.85)
+
+
+def _cfg() -> dict:
+    return json.loads((ROOT / "config.json").read_text())
+
+
+def lib_cfg(cfg: dict) -> dict:
+    d = {"shots": None, "samples": 24, "res": "1080x1920", "parts": PARTS}
+    d.update(cfg.get("3d", {}).get("blender", {}))
+    return d
+
+
+def script_hash() -> str:
+    h = hashlib.sha1()
+    for p in ("render3d/blender_library.py",):
+        h.update((ROOT / p).read_bytes())
+    return h.hexdigest()[:10]
+
+
+def model_key(f: dict) -> str:
+    return hashlib.sha1(f"{f['Name']}|{f.get('Size')}|{f.get('ModTime')}".encode()).hexdigest()[:10]
+
+
+def clip_id(shot: str, color: str) -> str:
+    return f"{shot}_{color}" if shot != "two_colours" else "two_colours"
+
+
+def fetch_models(drive, cfg) -> dict[str, dict]:
+    """GLB владельца (риг с открытием, если есть) → work/lib/models/<цвет>.glb; {цвет: запись Диска}."""
+    from render3d.pick import pick_models
+    folder = cfg["drive"]["models3d"]
+    got = {}
+    for col, f in pick_models(drive.list_files(folder)).items():
+        if col not in COLORS:
+            continue
+        drive.download(folder, f["Name"], MODELS / f"{col}.glb", f.get("Size"), f.get("ID"))
+        got[col] = f
+        print(f"  модель {col}: {f['Name']}", flush=True)
+    return got
+
+
+def _out(name: str, value) -> None:
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    gh = os.environ.get("GITHUB_OUTPUT")
+    if gh:
+        with open(gh, "a") as fh:
+            fh.write(f"{name}={text}\n")
+    print(f"  {name} = {text[:400]}", flush=True)
+
+
+def real_lab(drive, cfg, color: str):
+    """Средний Lab кожи на лучшем реальном кадре того же цвета (как check_models; сам кадр никуда не выгружаем)."""
+    from render3d import check_models as cm
+    dcfg = cfg["drive"]
+    index = drive.read_json(f"{dcfg['state']}/clips_index.json", {})
+    src_cache = ROOT / "work" / "src"
+
+    def get_src(name, f):
+        return drive.download(dcfg["sources"], name, src_cache / name, f.get("size"), f.get("id"))
+    path, bbox = cm.real_frame(color, index, cfg, get_src)
+    if not path:
+        return None
+    return [float(x) for x in cm.mean_lab_real(path, bbox)]
+
+
+def _swatch(lab, label: str):
+    import cv2
+    import numpy as np
+    px = np.array([[lab]], dtype=np.float32)
+    bgr = (cv2.cvtColor(px, cv2.COLOR_LAB2BGR)[0, 0] * 255).clip(0, 255)
+    im = np.full((120, 270, 3), bgr, np.uint8)
+    cv2.putText(im, label, (8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
+    return im
+
+
+def stills(shots, models: dict, tunes: dict, out: Path) -> Path | None:
+    """Быстрая проверка постановки: каждый план × цвет в 3 моментах (540×960, 16 сэмплов) → лист."""
+    import cv2
+    import numpy as np
+    from render3d import blender_library as bl
+    rows = []
+    for shot in shots:
+        for col in (COLORS if shot != "two_colours" else ("cognac",)):
+            if col not in models or (shot == "two_colours" and len(models) < 2):
+                continue
+            ims = []
+            for at in STILL_AT:
+                other = "black" if col == "cognac" else "cognac"
+                sc, info = bl.build(shot, str(MODELS / f"{col}.glb"), col, bl.SHOTS[shot][1],
+                                    str(MODELS / f"{other}.glb") if shot == "two_colours" else None,
+                                    tunes.get(col, {}).get("tune"), tunes.get(other, {}).get("tune"))
+                p = bl.render(sc, out / f"{shot}_{col}_{int(at * 100)}", 16, (540, 960), still=at)[0]
+                im = cv2.resize(cv2.imread(str(p)), (270, 480))
+                cv2.putText(im, f"{clip_id(shot, col)} {int(at * 100)}%", (6, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.45,
+                            (0, 0, 170), 1, cv2.LINE_AA)
+                ims.append(im)
+            print(f"  кадры {clip_id(shot, col)}: риг {info['rig_curves']} кривых", flush=True)
+            rows.append(np.hstack(ims))
+    if not rows:
+        return None
+    sheet = out / "stills.jpg"
+    cv2.imwrite(str(sheet), np.vstack(rows), [cv2.IMWRITE_JPEG_QUALITY, 85])
+    return sheet
+
+
+def cmd_plan(a) -> int:
+    from analyze import drive
+    from render3d import blender_library as bl
+    cfg = _cfg()
+    lc = lib_cfg(cfg)
+    WORK.mkdir(parents=True, exist_ok=True)
+    state = cfg["drive"]["state"]
+    manifest = drive.read_json(f"{state}/{LIB_DIR}/manifest.json", {}) or {}
+    models = fetch_models(drive, cfg)
+    if not models:
+        print("::warning::в Plaire／3D нет моделей cognac/black (.glb)")
+        _out("matrix", {"include": []})
+        return 0
+    sh = script_hash()
+    keys = {c: model_key(f) for c, f in models.items()}
+    report = [f"# 3D-библиотека Blender — план ({time.strftime('%Y-%m-%d %H:%M', time.gmtime())} UTC)", "",
+              f"- скрипт: {sh}; модели: " + ", ".join(f"{c} — {f['Name']}" for c, f in models.items())]
+
+    # 1. цвет 3D к реальному кадру (только если модель или скрипт изменились)
+    tunes = dict(manifest.get("tunes", {}))
+    swatches = []
+    for col in models:
+        old = tunes.get(col, {})
+        if not a.force and old.get("key") == f"{keys[col]}|{sh}" and old.get("tune") is not None:
+            report.append(f"- цвет {col}: как раньше {old['tune']} (ΔE2000 {old.get('dE')})")
+            continue
+        try:
+            lab = real_lab(drive, cfg, col)
+        except Exception as e:                                   # noqa: BLE001
+            print(f"  реальный кадр {col} недоступен: {e}", flush=True)
+            lab = None
+        if lab is None:
+            tunes[col] = {"key": f"{keys[col]}|{sh}", "tune": dict(bl.DEFAULT_TUNE.get(col, {})), "dE": None}
+            report.append(f"- цвет {col}: реального кадра нет — по умолчанию {tunes[col]['tune']}")
+            continue
+        res = bl.calibrate(str(MODELS / f"{col}.glb"), col, lab, WORK / "cal")
+        tunes[col] = {"key": f"{keys[col]}|{sh}", "tune": res["tune"], "dE": res["dE"],
+                      "real_lab": [round(x, 1) for x in lab]}
+        report.append(f"- цвет {col}: ΔE2000 {res['dE']} → материал {res['tune']} (попыток {len(res['log'])})")
+        for r in res["log"]:
+            print(f"    {col} попытка {r['try']}: {r.get('tune')} ΔE {r.get('dE')}", flush=True)
+        last = res["log"][-1] if res["log"] else {}
+        if last.get("lab3d"):
+            swatches.append((_swatch(lab, f"{col}: real (mean)"), _swatch(last["lab3d"], f"{col}: 3D  dE {res['dE']}")))
+    if swatches:
+        import cv2
+        import numpy as np
+        cv2.imwrite(str(WORK / "colour.jpg"), np.vstack([np.hstack(p) for p in swatches]))
+
+    shots = lc["shots"] or list(bl.SHOTS)
+    shots = [s for s in shots if s in bl.SHOTS]
+    if a.stills:
+        sheet = stills(shots, models, tunes, WORK / "stills")
+        report.append(f"- проверочные кадры: {'stills.jpg' if sheet else 'нет'}")
+    # 2. что рендерить: изменилась модель / скрипт / нет клипа — или --force
+    include = []
+    clips = manifest.get("clips", {})
+    for shot in ([] if a.stills else shots):
+        for col in (COLORS if shot != "two_colours" else ("cognac",)):
+            if col not in models or (shot == "two_colours" and len(models) < 2):
+                continue
+            cid = clip_id(shot, col)
+            key = f"{keys[col]}|{keys.get('black', '')}|{sh}" if shot == "two_colours" else f"{keys[col]}|{sh}"
+            if not a.force and clips.get(cid, {}).get("key") == key:
+                continue
+            for k in range(int(lc["parts"])):
+                include.append({"clip": cid, "shot": shot, "color": col, "part": f"{k}/{lc['parts']}", "key": key})
+    report.append(f"- к рендеру: {len({x['clip'] for x in include})} клипов, {len(include)} кусков")
+    (WORK / "plan_report.md").write_text("\n".join(report) + "\n")
+    (WORK / "tunes.json").write_text(json.dumps(tunes, ensure_ascii=False))
+    print("\n".join(report), flush=True)
+    _out("matrix", {"include": include})
+    _out("count", str(len(include)))
+    return 0
+
+
+def cmd_render(a) -> int:
+    """Кусок клипа: модели с Диска, подстройка цвета из плана → кадры PNG в work/lib/frames/<клип>."""
+    from analyze import drive
+    from render3d import blender_library as bl
+    cfg = _cfg()
+    lc = lib_cfg(cfg)
+    fetch_models(drive, cfg)
+    tp = WORK / "tunes.json"
+    tunes = json.loads(tp.read_text()) if tp.exists() else {}
+    other = "black" if a.color == "cognac" else "cognac"
+    args = ["--model", str(MODELS / f"{a.color}.glb"), "--color", a.color, "--shot", a.shot,
+            "--out", str(WORK / "frames" / clip_id(a.shot, a.color)), "--samples", str(lc["samples"]),
+            "--res", lc["res"], "--part", a.part,
+            "--tune", json.dumps(tunes.get(a.color, {}).get("tune") or {})]
+    if a.shot == "two_colours":
+        args += ["--model2", str(MODELS / f"{other}.glb"), "--tune2", json.dumps(tunes.get(other, {}).get("tune") or {})]
+    return bl.main(args)
+
+
+def encode(frames_dir: Path, out: Path) -> bool:
+    pngs = sorted(frames_dir.glob("f*.png"))
+    if not pngs:
+        return False
+    # PNG sRGB → H.264 BT.709 без смены цвета (только матрица yuv), качество с запасом для монтажа
+    cmd = ["ffmpeg", "-y", "-v", "error", "-framerate", "30", "-start_number", str(int(pngs[0].stem[1:])),
+           "-i", str(frames_dir / "f%04d.png"), "-c:v", "libx264", "-preset", "slow", "-crf", "14",
+           "-pix_fmt", "yuv420p", "-vf", "scale=out_color_matrix=bt709:out_range=tv",
+           "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-movflags", "+faststart",
+           str(out)]
+    return subprocess.run(cmd).returncode == 0
+
+
+def cmd_finish(a) -> int:
+    import cv2
+    import numpy as np
+    from analyze import drive
+    from render3d import blender_library as bl
+    cfg = _cfg()
+    state = cfg["drive"]["state"]
+    manifest = drive.read_json(f"{state}/{LIB_DIR}/manifest.json", {}) or {}
+    manifest.setdefault("clips", {})
+    tunes_p = WORK / "tunes.json"
+    if tunes_p.exists():
+        manifest["tunes"] = json.loads(tunes_p.read_text())
+    plan = json.loads(os.environ.get("PLAN_MATRIX") or '{"include": []}')["include"]
+    by_clip: dict[str, dict] = {}
+    for x in plan:
+        by_clip.setdefault(x["clip"], x)
+    frames_root = Path(a.frames)
+    out = WORK / "clips"
+    out.mkdir(parents=True, exist_ok=True)
+    rows, lines = [], ["", "## Клипы", ""]
+    for cid, x in sorted(by_clip.items()):
+        d = out / cid
+        d.mkdir(exist_ok=True)
+        for part_dir in frames_root.glob(f"frames-{cid}-*"):
+            for p in part_dir.rglob("f*.png"):
+                p.replace(d / p.name)
+        pngs = sorted(d.glob("f*.png"))
+        need = bl.SHOTS[x["shot"]][1]
+        if len(pngs) < need:
+            lines.append(f"- ❌ {cid}: кадров {len(pngs)} из {need} — не выгружаю")
+            continue
+        mp4 = out / f"{cid}.mp4"
+        if not encode(d, mp4):
+            lines.append(f"- ❌ {cid}: ffmpeg не собрал")
+            continue
+        drive.upload(mp4, f"{state}/{LIB_DIR}/{cid}.mp4")
+        manifest["clips"][cid] = {"shot": x["shot"], "color": x["color"] if cid != "two_colours" else "both",
+                                  "file": f"{cid}.mp4", "frames": len(pngs), "fps": 30,
+                                  "desc": bl.SHOTS[x["shot"]][0], "key": x["key"],
+                                  "open_max": round(max(bl.open_angles(x["shot"], need))),
+                                  "rendered": time.strftime("%Y-%m-%d"), "bytes": mp4.stat().st_size}
+        lines.append(f"- ✅ {cid}: {len(pngs)} кадров, {mp4.stat().st_size // 1024} КБ — {bl.SHOTS[x['shot']][0]}")
+        ims = []
+        for at in (0.05, 0.35, 0.65, 0.95):
+            im = cv2.resize(cv2.imread(str(pngs[min(int(at * len(pngs)), len(pngs) - 1)])), (270, 480))
+            cv2.putText(im, f"{cid} {int(at * 100)}%", (6, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 0, 170), 1,
+                        cv2.LINE_AA)
+            ims.append(im)
+        rows.append(np.hstack(ims))
+    if rows:
+        cv2.imwrite(str(WORK / "sheet.jpg"), np.vstack(rows), [cv2.IMWRITE_JPEG_QUALITY, 85])
+    manifest["version"] = 1
+    manifest["updated"] = time.strftime("%Y-%m-%d %H:%M", time.gmtime())
+    drive.write_json(f"{state}/{LIB_DIR}/manifest.json", manifest)
+    rep = WORK / "plan_report.md"
+    text = (rep.read_text() if rep.exists() else "# 3D-библиотека Blender\n") + "\n".join(lines) + "\n"
+    (WORK / "report.md").write_text(text)
+    print(text, flush=True)
+    return 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("plan")
+    p.add_argument("--force", action="store_true", help="перерендерить и перекалибровать всё")
+    p.add_argument("--stills", action="store_true", help="только проверочные кадры, без рендера клипов")
+    r = sub.add_parser("render")
+    r.add_argument("--shot", required=True)
+    r.add_argument("--color", required=True)
+    r.add_argument("--part", required=True)
+    f = sub.add_parser("finish")
+    f.add_argument("--frames", default="frames")
+    a = ap.parse_args(argv)
+    return {"plan": cmd_plan, "render": cmd_render, "finish": cmd_finish}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

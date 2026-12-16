@@ -102,6 +102,13 @@
         "hue": 14.7,
         "sat": 1.08
       }
+    },
+    "blender": {
+      "_note": "библиотека 3D-планов Blender (workflow blender_library.yml, этап E): сэмплы Cycles, размер, кусков на клип; shots=null — все планы",
+      "shots": null,
+      "samples": 24,
+      "res": "1080x1920",
+      "parts": 3
     }
   },
   "qc": {

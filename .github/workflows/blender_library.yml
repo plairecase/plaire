@@ -1,0 +1,193 @@
+# Библиотека 3D-планов в Blender (этап E брифа движков; владелец 16.12: «делай улучшение 3D и библиотеку Blender»).
+# План (модели, подбор цвета 3D к реальному кадру) → рендер кусками параллельно (Cycles, CPU) → mp4 в
+# _autoedit_state/3d_library/ на Диске + лист превью в ветку autoedit-reports (только 3D, без реальных кадров).
+# Перерисовываются только планы, у которых поменялась модель или скрипт. Claude не вызывается, платных сервисов нет.
+name: 3D — библиотека Blender
+
+on:
+  schedule:
+    - cron: "37 21 * * 0"     # воскресенье 21:37 UTC — далеко от утреннего ролика
+  workflow_dispatch:
+    inputs:
+      stills:
+        description: "Только проверочные кадры (без рендера клипов)"
+        type: boolean
+        default: false
+      force:
+        description: "Перерисовать всё и заново подобрать цвет"
+        type: boolean
+        default: false
+
+concurrency:
+  group: blender-library
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # только для превью в ветку autoedit-reports
+
+env:
+  BPY_VERSION: "5.3.1"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Кеш ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ffmpeg-btbn
+          key: quality-a-v1-${{ github.run_id }}
+          restore-keys: quality-a-v1-
+      - name: Установить ffmpeg и rclone
+        timeout-minutes: 20
+        run: bash scripts/install_tools.sh
+      - name: Blender (bpy) и OpenCV
+        run: pip install -q "bpy==$BPY_VERSION" opencv-python-headless==5.1.0.95
+      - name: Кеш исходников
+        uses: actions/cache@v4
+        with:
+          path: work/src
+          key: sources-v1-${{ github.run_id }}
+          restore-keys: sources-v1-
+      - name: Подключить Google Диск
+        env:
+          GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
+          GDRIVE_OAUTH_TOKEN: ${{ secrets.GDRIVE_OAUTH_TOKEN }}
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: bash scripts/setup_rclone.sh
+      - name: План
+        id: plan
+        env:
+          IN_STILLS: ${{ inputs.stills }}
+          IN_FORCE: ${{ inputs.force }}
+        run: |
+          args=()
+          [ "$IN_STILLS" = "true" ] && args+=(--stills)
+          [ "$IN_FORCE" = "true" ] && args+=(--force)
+          python -m render3d.library_plan plan "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plan
+          path: |
+            work/lib/tunes.json
+            work/lib/plan_report.md
+            work/lib/colour.jpg
+            work/lib/stills/stills.jpg
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Проверочные кадры в ветку autoedit-reports
+        if: ${{ inputs.stills }}
+        run: bash scripts/push_lib_report.sh work/lib/plan_report.md work/lib/stills/stills.jpg work/lib/colour.jpg
+
+  render:
+    needs: plan
+    if: ${{ needs.plan.outputs.count != '0' && needs.plan.outputs.count != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 12        # остальное — ежедневным запускам
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: rclone
+        timeout-minutes: 20
+        run: command -v rclone || sudo timeout 300 apt-get install -y -qq rclone || bash scripts/install_tools.sh
+      - name: Blender (bpy)
+        run: pip install -q "bpy==$BPY_VERSION"
+      - uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: work/lib
+      - name: Подключить Google Диск
+        env:
+          GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
+          GDRIVE_OAUTH_TOKEN: ${{ secrets.GDRIVE_OAUTH_TOKEN }}
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: bash scripts/setup_rclone.sh
+      - name: Рендер куска
+        env:
+          SHOT: ${{ matrix.shot }}
+          COLOR: ${{ matrix.color }}
+          PART: ${{ matrix.part }}
+        run: python -m render3d.library_plan render --shot "$SHOT" --color "$COLOR" --part "$PART"
+      - name: Имя куска
+        id: nm
+        env:
+          CLIP: ${{ matrix.clip }}
+          PART: ${{ matrix.part }}
+        run: echo "name=frames-${CLIP}-${PART%%/*}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.nm.outputs.name }}
+          path: work/lib/frames/${{ matrix.clip }}
+          retention-days: 2
+          compression-level: 0
+
+  finish:
+    needs: [plan, render]
+    if: ${{ always() && needs.plan.result == 'success' && needs.plan.outputs.count != '0' && needs.plan.outputs.count != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Кеш ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ffmpeg-btbn
+          key: quality-a-v1-${{ github.run_id }}
+          restore-keys: quality-a-v1-
+      - name: Установить ffmpeg и rclone
+        timeout-minutes: 20
+        run: bash scripts/install_tools.sh
+      - name: Пакеты
+        run: pip install -q opencv-python-headless==5.1.0.95 numpy==2.5.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: work/lib
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          path: frames
+      - name: Подключить Google Диск
+        env:
+          GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
+          GDRIVE_OAUTH_TOKEN: ${{ secrets.GDRIVE_OAUTH_TOKEN }}
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: bash scripts/setup_rclone.sh
+      - name: Клипы → Диск, manifest.json
+        env:
+          PLAN_MATRIX: ${{ needs.plan.outputs.matrix }}
+        run: python -m render3d.library_plan finish --frames frames
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clips
+          path: work/lib/clips/*.mp4
+          retention-days: 7
+      - name: Превью в ветку autoedit-reports
+        if: always()
+        run: bash scripts/push_lib_report.sh work/lib/report.md work/lib/sheet.jpg work/lib/colour.jpg
