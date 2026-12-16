@@ -126,10 +126,13 @@ jobs:
         run: bash scripts/setup_rclone.sh
 
       - name: Разметить новые видео (только новые файлы из Videos, и подпапки)
-        # владелец 02.12: «полностью без Claude, автоматизируй» — разметка компьютерным зрением (index.labeler = auto);
+        # разметка: index.labeler (claude — Haiku в пределах лимита, иначе компьютерное зрение, как 02.12);
         # подсказка — подпапка в Videos (street / studio / gloves / life). Ошибка разметки не останавливает монтаж
         continue-on-error: true
         timeout-minutes: 30
+        env:
+          # владелец 16.12 пополнил кредит: разметка — Claude Haiku в пределах лимита дня/месяца (covers/budget.gate)
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python -m analyze.index 2>&1 | tail -40
 
       - name: Собрать ролики

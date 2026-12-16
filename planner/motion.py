@@ -43,6 +43,7 @@ NATIVE_OK = {"settle", "word_cascade", "scale_punch", "underline_draw", "word_ro
 # и всё время показа текст толкается в такт (pulse)
 ENTER_APPLE = ("slam_in", "pop_in", "blur_rise", "mask_up", "word_cascade", "line_wipe", "letter_rise", "tracking_settle")
 ACCENT_APPLE = ("highlight_box", "color_sweep", "scale_punch", "underline_draw", "weight_pulse")
+ECHO = False                        # контурное эхо надписи (см. assign)
 PULSE = 0.025                       # толчок масштаба на долю (2.5 %), затухает за долю
 NARROW = {"slim", "ultra-slim", "flat", "thin", "narrow", "slimmer", "flatter"}   # «шрифт изображает смысл»: сжимается
 _STRIP = re.compile(r"[^\w€'-]+", re.UNICODE)
@@ -264,8 +265,11 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
         # контурное «эхо» надписи (рекламный кинетический шрифт из референсов): в момент посадки два контура текста
         # расходятся от него и гаснут за ≈ 0.5 с; у хука — вместе с акцентом (на кадре 0 хук чистый)
         e_at = land if i else (a_start if a_start is not None else round(0.25 * fps))
+        # 16.12 (вечер): на шрифте 92 px контуры читаются как двоение текста, а не приём — выключено
+        # (ECHO = True включает; нужен крупный шрифт как в референсе)
         sc["motion"]["echo"] = {"at": int(max(0, e_at - 1)), "frames": round(0.5 * fps)} \
-            if style == "apple" and not loop and e_at + round(0.5 * fps) <= (x_start if exit_ else n) else None
+            if ECHO and style == "apple" and not loop and i and e_at + round(0.5 * fps) <= (x_start if exit_ else n) \
+            else None
         # толчок в такт: после посадки (у хука — после акцента) до выхода; луп последнюю долю стоит (= кадр 0)
         p_start = land if i else (a_land if a_land is not None else round(beat))
         p_end = x_start if exit_ else (n - round(beat) if loop or sc.get("holdEnd") else n)

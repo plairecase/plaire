@@ -9,18 +9,31 @@
 from __future__ import annotations
 
 EDGE = 0.15
-MIN_SEEN = 0.8
+MIN_SEEN = 0.9            # 16.12 «не хочу видеть глупых ошибок»: чехол виден ≥ 90 % плана
 AREA_MIN = 0.006            # пятно чехла ≥ 0.6 % кадра
+EDGE_AREA_MIN = 0.04       # у края кадра — только крупное пятно (≥ 4 % кадра)
 SOLID_MIN = 0.6             # и плотное (тёмный фон / тени — рыхлые)
 
 
 def blob(fr, color: str):
-    """Пятно цвета чехла на кадре: маска или None (нет пятна / мелкое / рыхлое)."""
+    """Пятно цвета чехла на кадре: маска или None (нет пятна / мелкое / рыхлое / уезжает за край кадра)."""
+    import numpy as np
     from analyze.pose3d import case_mask
     hull, solidity = case_mask(fr, color)
     if hull is None:
         return None
-    return hull if float(hull.mean()) >= AREA_MIN and solidity >= SOLID_MIN else None
+    area = float(hull.mean())
+    if area < AREA_MIN or solidity < SOLID_MIN:
+        return None
+    # 16.12 ролик 4: в конце чехол уезжал за край, а «уголок у края» считался чехлом. Пятно у края кадра
+    # засчитываем, только если оно крупное (чехол крупно, обрезан краем) — мелкий кусок у края = чехол уходит
+    ys, xs = np.nonzero(hull)
+    h, w = hull.shape[:2]
+    m = 0.01
+    edge = xs.min() <= m * w or xs.max() >= (1 - m) * w or ys.min() <= m * h or ys.max() >= (1 - m) * h
+    if edge and area < EDGE_AREA_MIN:
+        return None
+    return hull
 
 
 def seen(fr, color: str) -> bool:
@@ -66,8 +79,13 @@ def track(src, a: float, b: float, hdr: bool, bbox, color: str, fps: int = 4) ->
 
 
 def share(tr: list[tuple[float, bool]], a: float, b: float) -> float:
+    """Доля кадров [a, b] с чехлом; конец плана (последние 0.5 с) без чехла — штраф: зритель видит
+    уходящий чехол прямо перед склейкой (16.12 ролик 4)."""
     xs = [ok for t, ok in tr if a <= t <= b]
-    return sum(xs) / len(xs) if xs else 0.0
+    if not xs:
+        return 0.0
+    tail = [ok for t, ok in tr if b - 0.5 <= t <= b]
+    return sum(xs) / len(xs) - (0.5 if tail and not all(tail) else 0.0)
 
 
 def refine(sg, src) -> dict | None:
@@ -79,7 +97,7 @@ def refine(sg, src) -> dict | None:
     if not tr:
         return None
     before = share(tr, sg.src_start, sg.src_start + sg.src_dur)
-    res = {"before": round(before, 2), "after": round(before, 2), "moved": 0.0}
+    res = {"before": round(max(0.0, before), 2), "after": round(max(0.0, before), 2), "moved": 0.0}
     if before >= MIN_SEEN or hi <= lo:
         return res
     best, best_t = before, sg.src_start
@@ -93,5 +111,5 @@ def refine(sg, src) -> dict | None:
     if best > before:
         res["moved"] = round(best_t - sg.src_start, 2)
         sg.src_start = round(best_t, 3)
-        res["after"] = round(best, 2)
+        res["after"] = round(max(0.0, best), 2)
     return res

@@ -163,6 +163,9 @@ jobs:
       - name: Разметить новые видео (только новые файлы из Videos, и подпапки)
         continue-on-error: true
         timeout-minutes: 30
+        env:
+          # владелец 16.12 пополнил кредит: разметка — Claude Haiku в пределах лимита дня/месяца (covers/budget.gate)
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python -m analyze.index 2>&1 | tail -40
 
       - name: Калибровка порогов качества

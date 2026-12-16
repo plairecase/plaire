@@ -913,6 +913,11 @@ def _transition(kind, ctx, chosen, clips, clip_roles, after3d, seg3d_layers, scr
             skip("луп/карточка/3D-план")
             continue
         a_shot, b_shot = real[k - 1], real[k]
+        # 16.12 ролик 4: 3D-кувырок между двумя кусками одного дубля — тот же чехол на том же фоне «превращается» в
+        # себя же, а на входе модель просвечивает поверх настоящего чехла. 3D-переход — только между разными дублями
+        if (a_shot.get("file") or {}).get("id") and (a_shot.get("file") or {}).get("id") == (b_shot.get("file") or {}).get("id"):
+            skip("тот же дубль")
+            continue
         a_closed = v(a_shot).get("end_state") in ("closed", "closing")
         b_closed = v(b_shot).get("start_state") in ("closed", "closing")
         if ("A" in poses and not a_closed) or ("B" in poses and not b_closed):
@@ -954,6 +959,8 @@ def _transition(kind, ctx, chosen, clips, clip_roles, after3d, seg3d_layers, scr
             skip("план короче перехода")
             continue
         score = 1.0 + (2.0 if gb and 0.2 <= gb[2] <= 0.5 else 0.0)   # чехол B среднего размера — посадка точнее
+        if changed:
+            score += 1.5                                   # 3D-переход оправдан сменой места (студия ↔ улица ↔ перчатки)
         if kind == "t_flip_profile" and (clip_roles[k] == "profile" or clip_roles[k - 1] == "profile"):
             score += 5                                     # переворот на ребро — рядом с планом торца / Ultra-slim
         if kind == "t_spin_match" and clip_roles[k] != clip_roles[k - 1]:

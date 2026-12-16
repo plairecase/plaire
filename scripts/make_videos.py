@@ -479,7 +479,11 @@ def main(argv=None) -> int:
     all_tracks = list(tracks_pool)
     broken: set[str] = set()
 
+    vocal_later: list = []                               # треки со словами — после инструментальных
+
     def next_track():
+        if not tracks_pool and vocal_later:
+            return vocal_later.pop(0)
         if not tracks_pool:                              # треков меньше, чем роликов — повторяем
             tracks_pool.extend(t for t in all_tracks if t not in broken)
             tracks_pool.sort(key=lambda t_: -last_used.get(t_, -1))
@@ -499,10 +503,19 @@ def main(argv=None) -> int:
                     broken.add(name)
                     print(f"  трек {name}: в словах {', '.join(ly['explicit'])} — не берём", flush=True)
                     continue
+                # владелец 16.12 «как профессиональный монтажёр»: под рекламу — инструментал; трек со словами
+                # (случайный текст поверх надписей ролика) — только если без слов не нашлось (до 4 проверок)
+                if ly.get("vocals") and tracks_pool and len(vocal_later) < 4:
+                    vocal_later.append((tr_, path))
+                    print(f"  трек {name}: со словами («{(ly.get('text') or '')[:40]}») — сначала ищу без слов",
+                          flush=True)
+                    continue
                 return tr_, path
             except Exception as e:                       # noqa: BLE001 — битый трек пропускаем
                 broken.add(name)
                 print(f"  трек {name}: {e}", flush=True)
+        if vocal_later:
+            return vocal_later.pop(0)
         return None, None
 
     # --- SFX-библиотека
