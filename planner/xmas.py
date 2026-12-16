@@ -516,4 +516,7 @@ def relayout(sc: dict, unit: float, shots) -> dict:
     for key in ("id", "fallback"):
         if key in sc:
             new[key] = sc[key]
+    # 3D-переход мог быть заменён монтажёром (первый не сел в план B — другой или склейка): замену не теряем
+    if "transition_3d" in (sc.get("visual_pack") or {}):
+        new["visual_pack"] = {**(new.get("visual_pack") or {}), "transition_3d": sc["visual_pack"]["transition_3d"]}
     return new

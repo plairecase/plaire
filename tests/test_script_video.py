@@ -377,3 +377,27 @@ def test_sfx_pick_cap_one_hit_no_repeats():
     assert [c for c in out if c["kind"] == "hit"][0]["file"] == "808 hit.wav"
     files = [c["file"] for c in out]
     assert len(files) == len(set(files))
+
+
+def test_sfx_forced_respect_gap_but_keep_3d_layers():
+    import random
+    from audio import mix
+    lib = {"whoosh": [f"w{i}.wav" for i in range(8)], "hit": ["end hit.wav"], "magnet": ["m.wav"]}
+    cues = [{"t": t, "kind": "whoosh", "force": True} for t in (2.5, 3.0, 3.8, 4.2, 6.0, 6.9)]
+    cues += [{"t": 8.0, "kind": "whoosh", "force": True, "t3d": True},
+             {"t": 8.4, "kind": "whoosh", "force": True, "t3d": True},
+             {"t": 8.8, "kind": "magnet", "force": True, "t3d": True}]
+    out = mix.pick(lib, cues, random.Random(0), duration=14.0)
+    plain = sorted(c["t"] for c in out if not c.get("t3d"))
+    assert all(b - a >= 1.0 for a, b in zip(plain, plain[1:]))
+    assert sum(1 for c in out if c.get("t3d")) == 3            # переход звучит целиком
+    assert len(out) <= 4 + 1                                  # cap 14/3 → 4 (+ низкий удар под магнитом)
+
+
+def test_transition_skips_case_filling_frame_b():
+    from planner import worlds
+    shot = lambda bb: {"shot": {"id": "x", "vision": {"case_bbox": bb}}, "file": {"probe": {"width": 1080, "height": 1920}}}
+    w, cx, h = worlds._fit3d(shot([0.0, 0.2, 1.0, 0.65]))
+    assert w > 0.85 and h > 0.62                              # 17.12: чехол на весь кадр — посадка 3D не сядет
+    w, cx, h = worlds._fit3d(shot([0.35, 0.4, 0.3, 0.3]))
+    assert 0.18 <= cx <= 0.82 and h <= 0.62

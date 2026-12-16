@@ -266,7 +266,10 @@ def mark_expired(xmas, today: dt.date, cutoff, promo: bool) -> list[str]:
     """Праздники 2.2/2.3: манифесты дней сезона до сегодня; что уже вышло — по `_publish/done` (только чтение)."""
     cfg = json.loads((ROOT / "config.json").read_text())
     st, done = cfg["drive"]["state"], cfg["drive"]["done"]
-    pub_ids = {f["Name"][:-5] for f in drive.list_files("_publish/done") if f["Name"].endswith(".json")}
+    try:
+        pub_ids = {f["Name"][:-5] for f in drive.list_files("_publish/done") if f["Name"].endswith(".json")}
+    except Exception:                                    # noqa: BLE001 — нет папки публикаций: ничего ещё не вышло
+        pub_ids = set()
     marked: list[str] = []
     for f in drive.list_files(f"{st}/manifests"):
         name = f["Name"]
@@ -275,7 +278,10 @@ def mark_expired(xmas, today: dt.date, cutoff, promo: bool) -> list[str]:
         man = drive.read_json(f"{st}/manifests/{name}", {})
         if not any(it.get("season") for it in man.get("items") or []):
             continue
-        dirs = json.loads(drive._run("lsjson", f"{drive.REMOTE}{done}/{name[:10]}", "--dirs-only") or "[]")
+        try:
+            dirs = json.loads(drive._run("lsjson", f"{drive.REMOTE}{done}/{name[:10]}", "--dirs-only") or "[]")
+        except Exception:                                # noqa: BLE001 — манифест теста (_xmas_TEST): папки дня нет
+            dirs = []
         posted = set()
         for d in dirs:
             if d["ID"] in pub_ids:
@@ -717,6 +723,7 @@ def main(argv=None) -> int:
                 why = f"ошибка: {e}"
             if why:
                 print(f"  3D-переход {l['scene']} убран: {why} — обычная склейка", flush=True)
+                p.trans_removed = (getattr(p, "trans_removed", None) or []) + [f"{l['scene']}: {why}"]
                 layers.remove(l)
                 cb["transitionIn"] = l.get("restoreClip") or {"type": "punch", "frames": 4}
                 if l.get("restoreClipOut"):
@@ -1121,6 +1128,9 @@ def main(argv=None) -> int:
             print(f"  3d_landing: IoU {res['iou']}, угол {res.get('angle_diff')}°", flush=True)
             if not res["ok"]:
                 errs.append(f"3D-переход не попал в план B (IoU {res['iou']} < 0.8 или угол > 5°)")
+        for tr_ in (getattr(p, "trans_removed", None) or []) if getattr(p, "script", None) else []:
+            # владелец 16.12: «не было 3D-анимации» — переход, убранный из-за позы чехла, тоже повод для новой попытки
+            errs.append(f"3D-переход не попал в план B (поза не определилась — {tr_})")
         # праздничный план заканчивается CTA (docs/xmas-2026.md 3.2), лупа нет — разрыв не проверяем
         if p.purpose == "organic" and not (getattr(p, "script", None) or {}).get("locked_text"):
             ss = loop_ssim(final)
@@ -1727,7 +1737,11 @@ def main(argv=None) -> int:
                         if not errs_ and not capqc.repeats({k_: cand_}, day_ + recent_):
                             caps[k_] = cand_
                             break
-            cap_errs = capqc.too_long(caps) + capqc.repeats(caps, day_ + recent_)
+            # праздники (docs/xmas-2026.md 3.3): закреплённый комментарий задан брифом и одинаков 15–23 и 24–28 —
+            # повтор намеренный, проверяем только подписи TikTok и Instagram
+            keys_ = ("tiktok", "instagram") if (getattr(r["plan"], "script", None) or {}).get("locked_text") \
+                else ("tiktok", "instagram", "pinned_comment")
+            cap_errs = capqc.too_long(caps) + capqc.repeats(caps, day_ + recent_, keys=keys_)
             if cap_errs:
                 r["errors"] = list(r.get("errors") or []) + cap_errs
             (up / "caption_tiktok.txt").write_text(caps["tiktok"] + "\n", encoding="utf-8")

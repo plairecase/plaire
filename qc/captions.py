@@ -61,12 +61,14 @@ def similarity(a: str, b: str) -> float:
     return round(difflib.SequenceMatcher(None, a_, b_).ratio(), 3)
 
 
-def repeats(caps: dict, others: list[dict], label: str = "") -> list[str]:
-    """caps / others — {"tiktok", "instagram", "pinned_comment"}; → ошибки «повтор подписи»."""
+def repeats(caps: dict, others: list[dict], label: str = "",
+            keys: tuple = ("tiktok", "instagram", "pinned_comment")) -> list[str]:
+    """caps / others — {"tiktok", "instagram", "pinned_comment"}; → ошибки «повтор подписи» (каждая — один раз)."""
     out = []
     for o in others:
-        for k in ("tiktok", "instagram", "pinned_comment"):
+        for k in keys:
             s = similarity(caps.get(k) or "", o.get(k) or "")
-            if s >= SIMILAR:
-                out.append(f"подпись {k} похожа на {o.get('_where', label) or 'прошлый ролик'} ({s:.2f} ≥ {SIMILAR})")
+            msg = f"подпись {k} похожа на {o.get('_where', label) or 'прошлый ролик'} ({s:.2f} ≥ {SIMILAR})"
+            if s >= SIMILAR and msg not in out:
+                out.append(msg)
     return out
