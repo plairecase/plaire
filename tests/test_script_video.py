@@ -303,7 +303,7 @@ def test_energy_push_keeps_case_off_text():
     small = [{"from": 0, "durationInFrames": 72, "role": "a", "pushIn": [1.0, 1.04]}]
     script_video.energize(small, [], 0.6, 30, sc, [(760 / 1920, 1250 / 1920)])
     e = small[0]["pushIn"][1]
-    assert 1.04 < e <= 1.07 and 960 + (760 - 960) * e >= 530 - 1
+    assert 1.0 < e <= 1.04 and 960 + (760 - 960) * e >= 530 - 1
 
 
 def test_text_after_3d_lands_with_case():

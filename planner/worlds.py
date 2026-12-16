@@ -927,6 +927,14 @@ def _transition(kind, ctx, chosen, clips, clip_roles, after3d, seg3d_layers, scr
         if ga and not 0.15 <= ga[1] <= 0.85:
             skip("в A чехол у края")
             continue
+        # смесь цветов (16.12): модель — цвета плана B; в переходах «A → B» чехол один и тот же — цвет A = цвет B
+        cb = v(b_shot).get("color") or C
+        if "A" in poses and (v(a_shot).get("color") or C) != cb:
+            skip("в A и B разный цвет")
+            continue
+        if cb != C and not (getattr(ctx, "models", None) or {}).get(cb):
+            skip("нет 3D-модели цвета B")
+            continue
         changed = v(a_shot).get("world") != v(b_shot).get("world")
         if kind == "t_push_through" and not changed:
             skip("тот же мир")
@@ -952,10 +960,12 @@ def _transition(kind, ctx, chosen, clips, clip_roles, after3d, seg3d_layers, scr
             score += 2                                     # смена ракурса
         if kind == "t_drop_in" and v(b_shot).get("world") == "studio_paper":
             score += 5                                     # вход в студийный план
-        cands.append((score + ctx.rng.random(), k, cut, start, land))
+        cands.append((score + ctx.rng.random(), k, cut, start, land, cb))
     if not cands:
         return None
-    _, k, cut, start, land = max(cands)
+    _, k, cut, start, land, cb = max(cands)
+    if cb != C:
+        model, C = ctx.models[cb], cb
     # склейку закрывает 3D; после «влёта в фактуру» план B выходит из наезда
     orig_tin = dict(clips[k].get("transitionIn") or {"type": "punch", "frames": 4})
     orig_tout = clips[k - 1].get("transitionOut")

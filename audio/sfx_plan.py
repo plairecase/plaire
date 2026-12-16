@@ -27,7 +27,7 @@ def enrich(props: dict, cues: list[dict], fps: int, hard_stop: tuple[float, floa
         e = m.get("enter") or {}
         if k > 0 and e.get("preset") and e["preset"] != "settle":
             t_in = (f0 + e.get("land", 0)) / fps_
-            if e["preset"] == "pop_in":
+            if e["preset"] in ("pop_in", "slam_in"):
                 out.append({"t": round(t_in - 0.05, 2), "kind": "pop", "gain_db": -13})
             else:
                 out.append({"t": round(t_in, 2), "kind": "tick", "gain_db": -16})

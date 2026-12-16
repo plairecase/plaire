@@ -610,7 +610,7 @@ def main(argv=None) -> int:
                 if sc["from"] < c["from"] + dur and c["from"] + cut < sc["from"] + sc["durationInFrames"]:
                     lines = max(1, -(-len(sc["text"]) // 17))
                     text_bottom = max(text_bottom or 0, (sc.get("top") or 300) + lines * 100 + (56 if sc.get("eyebrow") else 0))
-            k_ = 1.18
+            k_ = 1.08                                     # владелец 16.12: «слишком сильный зум» (было 1.18)
             extra_dy = round((960 - text_bottom) * (k_ - 1) * base) if text_bottom and text_bottom < 960 else 0
             b = dict(c, **{"from": c["from"] + cut, "durationInFrames": dur - cut, "startFrom": cut,
                            "pushIn": [round(base * k_, 3), round(base * (k_ + 0.02), 3)],
@@ -1075,7 +1075,9 @@ def main(argv=None) -> int:
         if any(c.get("denoised") for c in p.quality_clips):
             p.quality["engines"].append("hqdn3d")
         clean_ = None
-        if getattr(p, "script", None) and p.script.get("clean_source_audio"):
+        if getattr(p, "script", None) and p.script.get("clean_source_audio") and p.audio_mode == "sfx_only":
+            # владелец 16.12: «делай видео только с музыкой, не надо там много отдельных файлов» — clean-версию
+            # (SFX + живой звук) собираем, только если ролик сам без музыки
             # праздники (docs/xmas-2026.md): clean — SFX + живой звук исходника под каждым планом;
             # владелец 14.12 «добавь музыку» — рядом и версия с музыкой (она рекомендуемая)
             fps_ = p.props.get("fps", 30)
@@ -1727,7 +1729,7 @@ def main(argv=None) -> int:
     visible = {s_["id"]: (s_.get("vision") or {}).get("case_visible_ratio")
                for f_ in index["files"].values() for s_ in f_.get("shots", [])}
     jobs = []
-    for k_, r in enumerate(results):
+    for k_, r in enumerate(results if (cfg.get("covers") or {}).get("enabled", True) else []):
         p = r["plan"]
         sc_ = getattr(p, "script", None) or {}
         ser_ = sc_.get("series")
@@ -1949,6 +1951,7 @@ def main(argv=None) -> int:
               ("- обложка: " + (f"{r['cover']['recipe']}, кадр {r['cover']['frame']}, ΔE {r['cover']['delta_e']}, "
                                 f"попыток {r['cover']['attempts']}; " + "; ".join(r["cover"].get("notes", [])[:2])
                                 if (r.get("cover") or {}).get("status") == "ok"
+                                else "выключена (config covers.enabled)" if not r.get("cover")
                                 else "cover: failed — " + (r.get("cover") or {}).get("reason", "")[:200])), ""]
     if skipped:
         L.append(f"- Пропущены шаблоны (мало исходников): {', '.join(skipped)}")

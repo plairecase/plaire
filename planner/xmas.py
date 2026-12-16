@@ -300,7 +300,20 @@ def _durations(texts: list[tuple[str, str]], unit: float, cap_s: float = 4.0) ->
 
 def _usable(shots, colour, world, need, min_dur):
     from planner.daily_format import _usable as du
-    return du(shots, colour, world, need, min_dur) if shots is not None else 1
+    if shots is None:
+        return 1
+    if world is None:                                         # смесь (MIX): любой мир, оба цвета
+        from agents.beats import NEEDS
+        from agents.caster import case_big
+        return len({s["file"]["id"] for s in shots if s["shot"]["vision"].get("color") in ("black", "cognac")
+                    and s["shot"]["vision"].get("focus_ok") is not False and s["shot"]["dur"] >= min_dur
+                    and NEEDS[need](s) and case_big(s)})
+    return du(shots, colour, world, need, min_dur)
+
+
+# владелец 16.12: «можешь мешать видео с чехлами разного цвета, уличные и студийные видео тоже» — праздничный
+# ролик берёт планы всех миров и обоих цветов (хук — цвет ролика); False — один мир и один цвет, как раньше
+MIX = True
 
 
 def _relax(beats: list[dict], shots, colour: str, world: str, unit: float) -> None:
@@ -310,7 +323,7 @@ def _relax(beats: list[dict], shots, colour: str, world: str, unit: float) -> No
     import types
     from agents import caster
     ctx = types.SimpleNamespace(rng=random.Random(0), recent_shots=set(), avoid_first=set(), avoid_segments={})
-    probe = {"beats": beats, "world": world, "reuse_shots": True}
+    probe = {"beats": beats, "world": world, "reuse_shots": True, "mix": world is None}
     order = list(range(1, len(beats) - 1))[::-1] + [len(beats) - 1, 0]
     for j in [None] + order:
         if j is not None:
@@ -333,15 +346,18 @@ def build_script(day: dt.date, video: dict, phase: str, colour: str, world: str,
                  promo: bool, cutoff: dt.date | None, tags: str, seed: int, k: int, unit: float | None = None) -> dict:
     from agents.beats import PACES
     txt = resolve(video, day, promo, cutoff)
+    if MIX:
+        world = None
     pace = "slow" if "slow" in (video.get("shots") or "") else pack["pace"]
     unit = unit or 60.0 / PACES[pace]
     items = [("hook", txt["hook"])] + [("screen", s) for s in txt["screens"]] + [("cta", c) for c in txt["cta"]]
     cap_s = 4.0
     if shots is not None:                                     # самый длинный годный план этого цвета и мира
         from agents.caster import EDGE, case_big
-        ds = [x["shot"]["dur"] - 2 * EDGE - 0.1 for x in shots if x["shot"]["vision"].get("color") == colour
-              and x["shot"]["vision"].get("world") == world and x["shot"]["vision"].get("focus_ok") is not False
-              and case_big(x)]
+        ds = [x["shot"]["dur"] - 2 * EDGE - 0.1 for x in shots
+              if (x["shot"]["vision"].get("color") == colour or (world is None and x["shot"]["vision"].get("color") in ("black", "cognac")))
+              and (world is None or x["shot"]["vision"].get("world") == world)
+              and x["shot"]["vision"].get("focus_ok") is not False and case_big(x)]
         cap_s = min(4.0, max(ds)) if ds else 2.4
     units = _durations(items, unit, cap_s)
     # длинная строка плана не влезает в 2 строки L1 (92 px) — весь ролик в L3 (тот же шрифт, 70 px), текст не меняем
@@ -358,6 +374,8 @@ def build_script(day: dt.date, video: dict, phase: str, colour: str, world: str,
         prefs = ["hero_closed", "open_action"] if kind in ("hook", "cta") else _need_prefs(text)
         need = next((x for x in prefs if _usable(shots, col, world, x, dur + 0.4)), "any")
         sn["need"] = need
+        if world is None and "color" not in sn and n > 1:
+            sn["mix_colors"] = True                            # хук — цвет ролика, дальше — оба цвета
         role = "a_introducing_open" if kind == "hook" else "cta" if kind == "cta" else ROLE_OF.get(need, "a_fact_single")
         b = {"n": n, "beats": [start, start + u - 1], "role": role, "shot_need": sn, "on_screen": text}
         if n == 1:
@@ -366,14 +384,26 @@ def build_script(day: dt.date, video: dict, phase: str, colour: str, world: str,
         start += u
     if shots is not None:
         _relax(beats, shots, colour, world, unit)
+    # владелец 16.12: «добавь 3D-анимации» — кроме 3D-перехода, один средний бит идёт 3D-планом (линия света по
+    # чехлу или hero reveal с отъездом от макро); текст бита тот же, под 3D — реальный план (нет модели — виден он)
+    mids = [b for b in beats[1:] if b["role"] != "cta" and not (b.get("shot_need") or {}).get("color")
+            and not any(w in b["on_screen"] for w in ("€", "FIRST20", "code", "Order", "ship"))]
+    if mids:
+        b3 = max(mids, key=lambda b: b["beats"][1] - b["beats"][0])
+        d3 = (b3["beats"][1] - b3["beats"][0] + 1) * unit
+        role3 = "a_hero_show_3d" if d3 >= 2.5 else "a_detail_light_line" if d3 >= 1.5 else None
+        if role3 and (shots is None or _usable(shots, colour, world, "hero_closed", d3 + 0.4)):
+            b3["role"] = role3
+            b3["shot_need"] = {**b3["shot_need"], "need": "hero_closed", "color": colour}
     colours_name = {"cognac": "Cognac", "black": "Black"}
     tt = f"{txt['tiktok']}\n{tags}"
     hook_lines = txt["hook"].split(" / ")
-    tag = {"studio_paper": "studio", "gloves": "gloves"}.get(world, world)
+    tag = {"studio_paper": "studio", "gloves": "gloves", None: "mix"}.get(world, world)
     return {
         "id": f"{day.isoformat()}_{video['id']}_{tag}_{colour}" + ("_spare" if k else ""),
         "type": TYPE_MAP.get(video["type"], "premium_product"), "purpose": "organic", "series": None,
-        "brief_id": f"{SEASON}_{video['id']}", "world": world, "color": colour,
+        "brief_id": f"{SEASON}_{video['id']}", "world": world, "color": colour, "mix": world is None,
+        "allow_3d_beats": True,
         "locked_text": True, "reuse_shots": True, "season": SEASON, "phase": phase, "plan_id": video["id"], "slot": video["slot"],
         "xmas_type": video["type"], "promote_ok": bool(video["promote_ok"]), "organic_only": video["organic_only"],
         "promo": "FIRST20" if (txt["promo"] or PINNED_PROMO in pinned(day, promo)) else None, "cutoff_used": txt["cutoff_used"], "shot_hint": video.get("shots") or "",

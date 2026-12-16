@@ -40,6 +40,8 @@ export type MotionSpec = {
   stagger: number;
   // «текст живёт в музыке» (владелец 04.12: больше анимации текста): лёгкий толчок масштаба на каждую долю
   pulse?: {beat: number; start: number; end: number; amp?: number} | null;
+  // контурное «эхо» надписи в момент посадки (владелец 16.12: motion как в reference video)
+  echo?: {at: number; frames: number} | null;
 };
 
 export type TextScreen = {

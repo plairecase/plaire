@@ -43,10 +43,14 @@ def candidates(beat: dict, shots: list[dict], color: str, world: str | None, dur
         raise ValueError(f"бит {beat['n']}: неизвестный need «{need}»")
     w = sn.get("world") or world
     out = []
+    mix = bool(sn.get("mix_colors")) and not sn.get("color")
     color = sn.get("color") or color                    # бит с другим цветом (праздники: «Cognac» → «Black»)
     for s in shots:
         c = v(s).get("color")
-        if c != color and not (sn.get("case_optional") and c in (None, "none")):
+        # владелец 16.12: «можешь мешать видео с чехлами разного цвета, уличные и студийные» — оба цвета
+        if mix and c in ("black", "cognac"):
+            pass
+        elif c != color and not (sn.get("case_optional") and c in (None, "none")):
             continue
         if w and v(s).get("world") != w:
             continue
@@ -62,6 +66,16 @@ def candidates(beat: dict, shots: list[dict], color: str, world: str | None, dur
             continue
         out.append(s)
     return out
+
+
+def width916(s: dict) -> float | None:
+    """Ширина чехла в кадре 9:16 после заполнения (доля), None — нет разметки."""
+    try:
+        from planner.templates import _geom
+        g = _geom(s)
+    except Exception:                                    # noqa: BLE001 — разметка неполная
+        return None
+    return g[0] if g else None
 
 
 def overlap(ctx, s: dict, a: float, b: float) -> float:
@@ -87,7 +101,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             why_all.append(f"{C}: нет кадра для " + ", ".join(f"бита {b['n']} ({b['role']}: {need_of(b)})" for b in empty))
             continue
 
-        def score(s, prev, used, first):
+        def score(s, prev, used, first, need=None):
             sc = v(s).get("hero_score", 0) / 3 + ctx.rng.random() * 0.8
             if prev is not None:
                 a_, b_ = v(prev).get("end_state"), v(s).get("start_state")
@@ -101,9 +115,24 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                 sc -= 6                                         # первый план — не как в последние дни
             if world and v(s).get("world") != world:
                 sc -= 1
+            if mixed:
+                # смесь миров и цветов: соседние планы — разные (студия ↔ улица ↔ перчатки, коньяк ↔ чёрный)
+                if prev is not None and v(prev).get("world") != v(s).get("world"):
+                    sc += 0.9
+                if prev is not None and v(prev).get("color") != v(s).get("color"):
+                    sc += 0.6
+                if first and v(s).get("color") != C:
+                    sc -= 3                                     # хук — цвет ролика (3D, подписи, обложка)
+            w9 = width916(s)
+            if w9 is not None and need != "detail_macro":
+                if w9 > 0.75:
+                    sc -= 2.5                                   # 16.12 «слишком сильный зум»: чехол на весь кадр
+                elif 0.3 <= w9 <= 0.6:
+                    sc += 0.8                                   # чехол целиком, с воздухом вокруг
             return sc
 
         best = None
+        mixed = bool(script.get("mix"))
 
         def dfs(i, prev, used, acc):
             nonlocal best
@@ -118,7 +147,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             ok_ = (lambda s: used.count(s["shot"]["id"]) < 2 and (prev is None or prev["shot"]["id"] != s["shot"]["id"])) \
                 if reuse else (lambda s: s["shot"]["id"] not in used)
             opts = sorted((s for s in pool if ok_(s)),
-                          key=lambda s: score(s, prev, used, i == 0) - 4 * used.count(s["shot"]["id"]),
+                          key=lambda s: score(s, prev, used, i == 0, need_of(b)) - 4 * used.count(s["shot"]["id"]),
                           reverse=True)[:4]
             for s in opts:
                 acc.append((b, s, d))

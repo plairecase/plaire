@@ -88,7 +88,7 @@ def validate(script: dict, unit: float) -> list[str]:
     return errs
 
 
-PUSH_END = 1.07     # плавный наезд камеры за план (было 1.04)
+PUSH_END = 1.04     # плавный наезд камеры за план (владелец 16.12: «слишком сильный зум», было 1.07)
 
 
 def energize(clips: list[dict], three: list[dict], unit: float, fps: int, screens: list[dict] | None = None,
@@ -159,7 +159,7 @@ def _place_text(sc: dict, shot: dict, clips: list[dict], clip_idx: int, world: s
     shift_px, scale = 0.0, 1.0
     for _ in range(16):
         scale = 1 + 2 * shift_px / 1920 + 0.02
-        if 0.5 + (top - 0.5) * scale + shift_px / 1920 >= need_top or scale > 1.35:
+        if 0.5 + (top - 0.5) * scale + shift_px / 1920 >= need_top or scale > 1.12:   # 16.12: было 1.35 — «зум»
             break
         shift_px += 30
     fill = False
@@ -418,12 +418,15 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         notes.append(f"нет 3D-модели цвета {C} — склейка")
     elif kind3:
         roles = [c["role"] for c in clips]
-        tl = _transition(kind3, ctx, chosen3, clips, roles, [False] * len(clips), [], screens, unit, fps, model, C)
+        # 3D-бит (hero reveal / линия света) уже занимает свой план — переход не ставим на его склейки
+        is3d = [bool(BEATS.get(r_, {}).get("three")) and bool(script.get("allow_3d_beats")) for r_ in roles]
+        after3d = [is3d[k_] or (k_ > 0 and is3d[k_ - 1]) for k_ in range(len(roles))]
+        tl = _transition(kind3, ctx, chosen3, clips, roles, after3d, [], screens, unit, fps, model, C)
         why_ab = dict(getattr(ctx, "trans3d_why", None) or {})
         if not tl and getattr(ctx, "trans3d_last", False) and TRANS3D[kind3]["poses"] == "AB":
             # владелец 16.12 «добавь 3D»: на последнем подборе кадров склейки «закрыт → закрыт» так и нет —
             # «падение сверху» (нужен только закрытый чехол в плане B) вместо ролика без 3D
-            tl = _transition("t_drop_in", ctx, chosen3, clips, roles, [False] * len(clips), [], screens, unit, fps,
+            tl = _transition("t_drop_in", ctx, chosen3, clips, roles, after3d, [], screens, unit, fps,
                              model, C)
             if tl:
                 notes.append(f"3D-переход {kind3}: нет склейки «закрыт → закрыт» — взят t_drop_in")
@@ -470,7 +473,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         sc3 = BEATS.get(c.get("role"), {}).get("three")
         if not sc3 or not motion_on or mstyle != "apple":
             continue                                       # свет «край → заполнение» — приём apple, native на реальном плане
-        if getattr(ctx, "trans3d_only", False):
+        if getattr(ctx, "trans3d_only", False) and not script.get("allow_3d_beats"):
             # владелец 30.11 и 03.12: 3D-модель только в переходах — бит идёт на реальном плане
             notes.append(f"3D-бит {c['role']}: 3D только в переходах (config edit.three_d) — на реальном плане")
         elif k == 0:
@@ -552,10 +555,11 @@ def checks(plan: Plan, unit: float) -> dict:
     on_grid = all(abs(f / fps / unit - round(f / fps / unit)) * unit * fps <= 1.01 for f in cuts)
     reading = all(sc["durationInFrames"] / fps + 1e-6 >= reading_s(sc["text"]) or sc.get("role") == "loop"
                   for sc in plan.props["screens"])
-    return {"world": main, "world_share": round(share, 2),
-            "world_consistency": share >= 0.75 - 1e-3 and sum(1 for a, b in zip(worlds, worlds[1:]) if a != b) <= 1,
-            "hands_consistency": sum(1 for a, b in zip(hands, hands[1:]) if a != b) <= 1,
-            "color_consistency": len(set(colors)) <= 1,
+    mixed = bool((getattr(plan, "script", None) or {}).get("mix"))   # 16.12: смесь миров и цветов — намеренно
+    return {"world": main, "world_share": round(share, 2), "mixed": mixed,
+            "world_consistency": mixed or (share >= 0.75 - 1e-3 and sum(1 for a, b in zip(worlds, worlds[1:]) if a != b) <= 1),
+            "hands_consistency": mixed or sum(1 for a, b in zip(hands, hands[1:]) if a != b) <= 1,
+            "color_consistency": mixed or len(set(colors)) <= 1,
             "reading_time_ok": reading, "cuts_on_beats": on_grid, "whole_bars": True,
             "first_cut_s": round(cuts[0] / fps, 2) if cuts else None,
             "max_shot_s": round(max(x["dur"] for x in shots), 2),

@@ -175,6 +175,11 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
       const p = frame < t0 ? 0 : appleSpring({frame, fps, preset: e.spring ?? 'magnet', delay: t0});
       st = {...st, opacity: Math.min(1, p * 3), transform: `translateY(${((1 - p) * 30).toFixed(1)}px) scale(${(0.5 + 0.5 * p).toFixed(4)})`,
         transformOrigin: '50% 80%'};
+    } else if (e.preset === 'slam_in') {
+      // рекламный «удар»: слово влетает с 1.7× и размытием, садится на долю на пружине snappy
+      const p = frame < t0 ? 0 : appleSpring({frame, fps, preset: e.spring ?? 'snappy', delay: t0});
+      st = {...st, opacity: Math.min(1, p * 2.5), transform: `scale(${(1.7 - 0.7 * p).toFixed(4)})`,
+        transformOrigin: '50% 60%', filter: p < 0.97 ? `blur(${((1 - p) * 10).toFixed(1)}px)` : undefined};
     } else if (e.preset === 'word_cascade') {
       const p = frame < t0 ? 0 : appleSpring({frame, fps, preset: e.spring ?? 'snappy', delay: t0});
       st = {...st, opacity: Math.min(1, p * 2), transform: `translateY(${-(1 - p) * 20}px)`};
@@ -229,18 +234,32 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
     );
   });
 
-  const block = (clip?: string, dy = 0) => (
+  const block = (clip?: string, dy = 0, over: React.CSSProperties = {}, sc = 1, content: React.ReactNode = body) => (
     <div style={{position: 'absolute', top: s.top ?? 300, fontFamily: `'${VAR_FAMILY}', sans-serif`, fontWeight: L.weight,
       color: L.plate ? palette.on_photo : color, textShadow: L.plate ? undefined : shadowOf(s.color ?? 'white'),
       textWrap: 'balance', ...L.style, letterSpacing: L.style.letterSpacing,
       opacity: blockOpacity * (split ? 1 - split : 1),
-      transform: `translate(${driftPx.toFixed(2)}px, ${(blockY + dy).toFixed(2)}px) scale(${blockScale.toFixed(4)})`,
+      transform: `translate(${driftPx.toFixed(2)}px, ${(blockY + dy).toFixed(2)}px) scale(${(blockScale * sc).toFixed(4)})`,
       transformOrigin: L.style.textAlign === 'center' ? '50% 50%' : '0% 50%',
       filter: blockBlur > 0.2 ? `blur(${blockBlur.toFixed(1)}px)` : undefined,
-      clipPath: clip}}>
-      {body}
+      clipPath: clip, ...over}}>
+      {content}
     </div>
   );
+
+  // контурное эхо (кинетическая типографика референсов): два контура той же надписи расходятся от неё и гаснут.
+  // Только контур (без заливки) — чехол под ним виден; слова те же
+  const ec = m.echo;
+  // у эха — простые строки, без акцентов (плашка маркера и белое слово не повторяются контуром)
+  const plain = lines.map((ln, li) => <div key={li}>{ln.split(' ').filter(Boolean).map((w, wi) =>
+    <span key={wi} style={{marginRight: '0.22em', display: 'inline-block'}}>{w}</span>)}</div>);
+  const echoes = ec && frame >= ec.at && frame < ec.at + ec.frames && !L.plate ? [0, 0.22].map((lag, j) => {
+    const q = prog(frame, ec.at + lag * ec.frames, ec.at + ec.frames, 'exit');
+    if (q <= 0 || q >= 1) return null;
+    return <React.Fragment key={`echo${j}`}>{block(undefined, 0, {color: 'transparent', textShadow: 'none',
+      WebkitTextStroke: `2px ${L.plate ? palette.on_photo : color}`, opacity: (0.6 - 0.15 * j) * (1 - q) * blockOpacity},
+      1 + (0.16 + 0.1 * j) * q, plain)}</React.Fragment>;
+  }) : null;
 
   // мягкая тень сверху на пёстром/светлом фоне под белым текстом (как в ScriptText; только apple)
   const inP = e.preset === 'settle' ? 1 : prog(frame, e.start, e.land, 'enter');
@@ -255,5 +274,5 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
     // split_reveal: строка «разрезается» по горизонтали, половины уходят вверх и вниз
     return <>{scrim}{block('inset(0 0 50% 0)', -60 * split)}{block('inset(50% 0 0 0)', 60 * split)}</>;
   }
-  return <>{scrim}{block()}</>;
+  return <>{scrim}{echoes}{block()}</>;
 };

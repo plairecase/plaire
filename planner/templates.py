@@ -157,7 +157,7 @@ def raw_bbox(s: dict) -> tuple[float, float]:
 
 # fix-01 §7: премиум — чехол 55–65 % ширины кадра, центр на 0.45–0.50 высоты; макро — до 85 %;
 # увеличение не больше 1.5× (иначе мыло). Цвет и свет не трогаем — только кадр.
-FRAME_TARGET, FRAME_MACRO, ZOOM_MAX = 0.60, 0.85, 1.2   # мягко: разметка ширины неточна, сильное увеличение режет чехол
+FRAME_TARGET, FRAME_MACRO, ZOOM_MAX = 0.50, 0.85, 1.2   # 16.12 владелец: «слишком сильный зум» (было 0.60)   # мягко: разметка ширины неточна, сильное увеличение режет чехол
 
 
 # владелец 03.12: «ролики те же» — кадр одного дубля каждый раз кадрируется по-новому (общий / средний /
@@ -216,8 +216,8 @@ def framing_variants(s: dict) -> list[tuple[float, float, float]]:
     short = min(pr.get("width") or 1080, pr.get("height") or 1920)
     zres = min(ZOOM_VAR_MAX, max(ZOOM_MAX, ZOOM_MAX * short / 1080))      # 720p/1080p — до 1.2, 4K — до 2.0
     out = [base]
-    for z in (1.0, 1.3, 1.6, 2.0):
-        if z > zres + 1e-6 or wf * z > 0.85 or (bot - top) * z > 0.6 or wf * z < MIN_PRODUCT_W:
+    for z in (1.0, 1.3):                                  # 16.12: без крупных 1.6 / 2.0 — «слишком сильный зум»
+        if z > zres + 1e-6 or wf * z > 0.6 or (bot - top) * z > 0.55 or wf * z < MIN_PRODUCT_W:
             continue
         w = (1.0, 0.0, 0.0) if z == 1.0 else _window(z, xc, top, bot)
         if w[0] > 1.0 and (bot - w[2]) * w[0] > 0.95:                   # низ чехла упёрся бы в подпись

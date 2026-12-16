@@ -24,6 +24,8 @@ PRESETS = {
     "tracking_settle": {"kind": "enter", "ease": "enter", "ms": 700},
     "line_wipe":       {"kind": "enter", "ease": "move", "ms": 500},
     "pop_in":          {"kind": "enter", "spring": "magnet"},      # TikTok: слова выпрыгивают 0.5 → 1 с отскоком
+    # владелец 16.12: «качественный motion как в reference video» — слово «влетает» с 1.7× (с размытием) и бьёт на долю
+    "slam_in":         {"kind": "enter", "spring": "snappy"},
     "scale_punch":     {"kind": "accent", "spring": "snappy"},
     "highlight_box":   {"kind": "accent", "ease": "enter", "ms": 450},  # TikTok: плашка-маркер под словом
     "underline_draw":  {"kind": "accent", "ease": "enter", "ms": 400},
@@ -39,7 +41,7 @@ NATIVE_OK = {"settle", "word_cascade", "scale_punch", "underline_draw", "word_ro
              "pop_in", "highlight_box"}
 # владелец 04.12: «на текст больше анимации» (под TikTok) — в пулах pop_in и highlight_box, у хука — плашка-маркер,
 # и всё время показа текст толкается в такт (pulse)
-ENTER_APPLE = ("pop_in", "blur_rise", "mask_up", "word_cascade", "line_wipe", "letter_rise", "tracking_settle")
+ENTER_APPLE = ("slam_in", "pop_in", "blur_rise", "mask_up", "word_cascade", "line_wipe", "letter_rise", "tracking_settle")
 ACCENT_APPLE = ("highlight_box", "color_sweep", "scale_punch", "underline_draw", "weight_pulse")
 PULSE = 0.025                       # толчок масштаба на долю (2.5 %), затухает за долю
 NARROW = {"slim", "ultra-slim", "flat", "thin", "narrow", "slimmer", "flatter"}   # «шрифт изображает смысл»: сжимается
@@ -131,7 +133,8 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
         if i == 0:
             enter = "settle"
         elif loop:
-            enter = "blur_rise" if style == "apple" else "word_cascade"
+            lp = ["blur_rise", "word_cascade"] if style == "apple" else ["word_cascade"]
+            enter = next((x for x in lp if not avoid or x not in avoid), lp[0])
         else:
             if meta.get("motion") in PRESETS and PRESETS[meta["motion"]]["kind"] == "enter":
                 enter = meta["motion"]                      # сценарист заказал пресет
@@ -258,6 +261,11 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
                       "pct_per_s": 0.0 if loop else round(rng.uniform(*tm["text_drift_pct_per_s"]), 2)},
             "stagger": round(rng.uniform(*tm["word_stagger_ms"]) / 1000 * fps, 2),
         }
+        # контурное «эхо» надписи (рекламный кинетический шрифт из референсов): в момент посадки два контура текста
+        # расходятся от него и гаснут за ≈ 0.5 с; у хука — вместе с акцентом (на кадре 0 хук чистый)
+        e_at = land if i else (a_start if a_start is not None else round(0.25 * fps))
+        sc["motion"]["echo"] = {"at": int(max(0, e_at - 1)), "frames": round(0.5 * fps)} \
+            if style == "apple" and not loop and e_at + round(0.5 * fps) <= (x_start if exit_ else n) else None
         # толчок в такт: после посадки (у хука — после акцента) до выхода; луп последнюю долю стоит (= кадр 0)
         p_start = land if i else (a_land if a_land is not None else round(beat))
         p_end = x_start if exit_ else (n - round(beat) if loop or sc.get("holdEnd") else n)
