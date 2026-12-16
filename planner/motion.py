@@ -24,7 +24,7 @@ PRESETS = {
     "tracking_settle": {"kind": "enter", "ease": "enter", "ms": 700},
     "line_wipe":       {"kind": "enter", "ease": "move", "ms": 500},
     "pop_in":          {"kind": "enter", "spring": "magnet"},      # TikTok: слова выпрыгивают 0.5 → 1 с отскоком
-    # владелец 16.12: «качественный motion как в reference video» — слово «влетает» с 1.7× (с размытием) и бьёт на долю
+    # владелец 16.12: «качественный motion как в reference video» — слово «влетает» с 1.4× (с размытием) и бьёт на долю
     "slam_in":         {"kind": "enter", "spring": "snappy"},
     "scale_punch":     {"kind": "accent", "spring": "snappy"},
     "highlight_box":   {"kind": "accent", "ease": "enter", "ms": 450},  # TikTok: плашка-маркер под словом

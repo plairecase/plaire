@@ -176,9 +176,9 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
       st = {...st, opacity: Math.min(1, p * 3), transform: `translateY(${((1 - p) * 30).toFixed(1)}px) scale(${(0.5 + 0.5 * p).toFixed(4)})`,
         transformOrigin: '50% 80%'};
     } else if (e.preset === 'slam_in') {
-      // рекламный «удар»: слово влетает с 1.7× и размытием, садится на долю на пружине snappy
+      // рекламный «удар»: слово влетает с 1.4× и размытием (1.7× выходил за безопасную зону), садится на долю на пружине snappy
       const p = frame < t0 ? 0 : appleSpring({frame, fps, preset: e.spring ?? 'snappy', delay: t0});
-      st = {...st, opacity: Math.min(1, p * 2.5), transform: `scale(${(1.7 - 0.7 * p).toFixed(4)})`,
+      st = {...st, opacity: Math.min(1, p * 2.5), transform: `scale(${(1.4 - 0.4 * p).toFixed(4)})`,
         transformOrigin: '50% 60%', filter: p < 0.97 ? `blur(${((1 - p) * 10).toFixed(1)}px)` : undefined};
     } else if (e.preset === 'word_cascade') {
       const p = frame < t0 ? 0 : appleSpring({frame, fps, preset: e.spring ?? 'snappy', delay: t0});
