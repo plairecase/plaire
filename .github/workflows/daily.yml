@@ -83,6 +83,21 @@ jobs:
           path: ~/.cache/whisper
           key: whisper-base-v1
 
+      - name: Кеш модели CLIP
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: clip-vitb32-openai-v1
+
+      # владелец 16.12 «чехол в каждом плане, используй все движки»: CLIP (MIT) подтверждает, что пятно цвета — чехол,
+      # а не ложемент коробки / тень. Не встал — проверка только по цвету, как раньше
+      - name: CLIP (чехол в кадре)
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          pip install -q open_clip_torch==4.3.0
+          python -c "from qc import case_clip as c; print('CLIP:', c.available())"
+
       - name: Кеш моделей вырезания (обложки v3)
         uses: actions/cache@v4
         with:

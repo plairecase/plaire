@@ -86,6 +86,9 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
     """→ {"ok", "why", "color", "world", "chosen": [{"beat", "shot", "src_start", "dur"}]}"""
     from planner.worlds import fresh_start
 
+    # владелец 16.12: «чехол в каждом плане» — планы, где проверка кадров (цвет + CLIP) не нашла чехла, не берём
+    bad = getattr(ctx, "bad_shots", None) or set()
+    shots = [s for s in shots if s["shot"]["id"] not in bad]
     beats = [b for b in script["beats"] if b["role"] != "loop"]
     loop = next((b for b in script["beats"] if b["role"] == "loop"), None)
     loop_s = (loop["beats"][1] - loop["beats"][0] + 1) * unit if loop else 0.0

@@ -854,10 +854,11 @@ def main(argv=None) -> int:
         p.quality_clips = []
         for sg in p.segments:
             get_src(sg.name)
-        # владелец 16.12: «некоторые фрагменты не имеют чехла» — отрезок туда, где чехол в кадре (planner/visible)
-        from planner import visible as visible_mod
-        p.visible_notes = []
-        for k_, sg in enumerate(p.segments):
+        # владелец 16.12: «некоторые фрагменты не имеют чехла» — отрезок туда, где чехол в кадре (planner/visible);
+        # ролики по сценарию проверены ещё при подборе кадров (check_visible)
+        if getattr(p, "visible_notes", None) is None:
+            p.visible_notes = []
+        for k_, sg in enumerate(p.segments if not hasattr(p, "_vis_done") else []):
             try:
                 vr = visible_mod.refine(sg, local_src[sg.name])
             except Exception as e:                       # noqa: BLE001 — проверка не должна ронять монтаж
@@ -1569,6 +1570,31 @@ def main(argv=None) -> int:
     ALT3D = {k_: worlds.DAILY3D[(i_ + 1) % len(worlds.DAILY3D)] for i_, k_ in enumerate(worlds.DAILY3D)}
     ALT3D["t_flip_profile"] = "t_spin_match"
 
+    from planner import visible as visible_mod
+    nbad = [0]
+
+    def check_visible(p) -> set:
+        """Чехол в каждом плане — до рендера: отрезок сдвигается туда, где чехол виден (цвет + CLIP); не нашли
+        в дубле — план в ctx.bad_shots (подбор кадров заново без него). → id планов без чехла."""
+        p.visible_notes, bad_ = [], set()
+        p._vis_done = True
+        for k_, sg in enumerate(p.segments):
+            try:
+                vr = visible_mod.refine(sg, get_src(sg.name))
+            except Exception as e:                       # noqa: BLE001 — проверка не должна ронять монтаж
+                print(f"  чехол в кадре {sg.name}: проверка не вышла ({str(e)[:100]})", flush=True)
+                continue
+            if vr and (vr["moved"] or vr["after"] < visible_mod.MIN_SEEN):
+                msg = (f"план {k_ + 1} {sg.name}: чехол виден {vr['before']:.0%} → "
+                       + (f"сдвиг {vr['moved']:+.2f} с, теперь {vr['after']:.0%}" if vr["moved"] else
+                          "лучше в дубле нет"))
+                p.visible_notes.append(msg)
+                print("  чехол в кадре: " + msg, flush=True)
+            if vr and vr["after"] < visible_mod.MIN_SEEN and sg.shot_id:
+                bad_.add(sg.shot_id)
+                p.visible_bad = getattr(p, "visible_bad", []) + [f"{sg.name} {sg.src_start:.1f} с"]
+        return bad_
+
     def make_script_plan(vi: int):
         sc_ = scripts[vi]
         if sc_["id"] in no3d:                             # 3D-переход не попал в кадр B → склейка (замечание в отчёт)
@@ -1640,6 +1666,15 @@ def main(argv=None) -> int:
                 skipped[:] = [x_ for x_ in skipped if not x_.startswith(f"{fb_['id']}:")]
                 print(f"  сценарий {fb_['id']} не собрался — оставляю {sc_['id']} без 3D-перехода", flush=True)
                 built.notes.append(f"запасной ролик в студии ({fb_['id']}) не собрался — этот без 3D")
+            # владелец 16.12 «чини уже»: план без чехла (коробка, тень вместо чехла) — подбор кадров заново без него
+            bad_ = check_visible(built)
+            if bad_ and nbad[0] < 6 and k_ + 1 < tries:
+                nbad[0] += 1
+                ctx.bad_shots |= bad_
+                # в лог — имена файлов, не id (в id плана — id файла на Диске, а лог публичный)
+                print(f"  сценарий {sc_['id']}: чехла не видно ({', '.join(getattr(built, 'visible_bad', []))}) — "
+                      f"подбираю кадры без этих планов", flush=True)
+                continue
             break
         built.track, built.track_path = track, tpath
         if sc_["id"] in no3d:

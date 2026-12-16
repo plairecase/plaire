@@ -2,7 +2,8 @@
 
 Индекс знает только долю дубля, где виден чехол (case_visible_ratio ≥ 0.55), но не где именно — отрезок мог
 попасть в часть дубля без чехла. Перед нарезкой проверяем кадры отрезка (4 к/с, кадрирование как в нарезке) детектором
-по цвету (analyze.pose3d.case_mask: крупное плотное пятно цвета чехла). Виден меньше чем в 80 % кадров — ищем внутри
+по цвету (analyze.pose3d.case_mask: крупное плотное пятно цвета чехла) + CLIP (qc/case_clip.py: пятно — чехол,
+а не ложемент коробки или тень). Виден меньше чем в 80 % кадров — ищем внутри
 того же дубля отрезок той же длины, где виден (ближайший к исходному); не нашли — оставляем лучший и пишем в отчёт.
 """
 from __future__ import annotations
@@ -13,14 +14,37 @@ AREA_MIN = 0.006            # пятно чехла ≥ 0.6 % кадра
 SOLID_MIN = 0.6             # и плотное (тёмный фон / тени — рыхлые)
 
 
-def seen(fr, color: str) -> bool:
+def blob(fr, color: str):
+    """Пятно цвета чехла на кадре: маска или None (нет пятна / мелкое / рыхлое)."""
     from analyze.pose3d import case_mask
-    if color not in ("black", "cognac"):
-        return True
     hull, solidity = case_mask(fr, color)
     if hull is None:
-        return False
-    return float(hull.mean()) >= AREA_MIN and solidity >= SOLID_MIN
+        return None
+    return hull if float(hull.mean()) >= AREA_MIN and solidity >= SOLID_MIN else None
+
+
+def seen(fr, color: str) -> bool:
+    if color not in ("black", "cognac"):
+        return True
+    return blob(fr, color) is not None
+
+
+def confirm(frames: list, color: str) -> list[bool]:
+    """Чехол виден на кадрах: пятно цвета + (если есть) CLIP подтверждает, что пятно — чехол, а не коробка/тень."""
+    if color not in ("black", "cognac"):
+        return [True] * len(frames)
+    from qc import case_clip
+    masks = [blob(f, color) for f in frames]
+    ok = [m is not None for m in masks]
+    idx = [i for i, m in enumerate(masks) if m is not None]
+    crops = [case_clip.crop_around(frames[i], masks[i]) for i in idx]
+    keep = [(i, c) for i, c in zip(idx, crops) if c is not None and c.size]
+    ps = case_clip.p_case([c for _, c in keep])
+    if ps is None:
+        return ok                                      # CLIP нет — только цвет (как раньше)
+    for (i, _), p in zip(keep, ps):
+        ok[i] = p >= case_clip.P_MIN
+    return ok
 
 
 def track(src, a: float, b: float, hdr: bool, bbox, color: str, fps: int = 4) -> list[tuple[float, bool]]:
@@ -37,7 +61,8 @@ def track(src, a: float, b: float, hdr: bool, bbox, color: str, fps: int = 4) ->
     if r.returncode != 0 or not n:
         return []
     arr = np.frombuffer(r.stdout[:n * w * h * 3], np.uint8).reshape(n, h, w, 3)
-    return [(round(a + (i + 0.5) / fps, 3), seen(arr[i], color)) for i in range(n)]
+    oks = confirm([arr[i] for i in range(n)], color)
+    return [(round(a + (i + 0.5) / fps, 3), oks[i]) for i in range(n)]
 
 
 def share(tr: list[tuple[float, bool]], a: float, b: float) -> float:
