@@ -197,7 +197,7 @@ def _text_behind(sc: dict, shot: dict, segm, clips: list[dict], c_before: dict, 
         why = f"чехол мелкий ({bot - top:.0%} высоты)"
     elif (getattr(segm, "shake", None) or 0) > st.get("shake_max", 0.006):
         why = "план трясётся"
-    line_h = {"L2": 190, "L3": 80}.get(lay, 100)
+    line_h = {"L2": 190, "L3": 84}.get(lay, 104)          # высота строки как в MotionText (L1 92/104, L3 70/84)
     new_top = int(top * 1920 - block + 0.35 * line_h)   # за чехлом — только низ последней строки (~35 % её высоты)
     if not why and new_top < 260:
         why = "над чехлом нет места под надпись"
@@ -210,11 +210,12 @@ def _text_behind(sc: dict, shot: dict, segm, clips: list[dict], c_before: dict, 
         c.pop(k, None)
     c["pushIn"] = list(c_before["pushIn"])
     sc["top"], sc["behind"] = new_top, True
-    # ширина последней строки (оценка ~0.255 × высота строки на знак, по центру) — по ней меряем, насколько
-    # чехол заходит на буквы (render/matte.text_depth)
+    # ширина последней строки — по ней меряем, насколько чехол заходит на буквы (render/matte.text_depth)
     last = sc["text"].split(" / ")[-1]
-    half = min(TEXT_X[1] - TEXT_X[0], int(len(last) * 0.255 * line_h)) // 2
-    sc["textRect"] = [540 - half, new_top, 540 + half, new_top + block, line_h]
+    # ширина ≈ 0.42 × высота строки на знак (замер по кадрам теста 16.12); L1 — от левого поля, L2/L3 — по центру
+    width = min(TEXT_X[1] - TEXT_X[0], int(len(last) * 0.42 * line_h))
+    x0 = TEXT_X[0] if lay == "L1" else 540 - width // 2
+    sc["textRect"] = [x0, new_top, x0 + width, new_top + block, line_h]
     c["matteWanted"] = True
     if segm is not None:
         segm.locked = True                              # надпись поставлена по этому кадру — отрезок не сдвигаем
