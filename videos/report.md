@@ -1,8 +1,8 @@
 # Шаг 4. Тестовые ролики (_xmas_TEST)
 
-seed: `95279` (повторить тот же монтаж: run с этим seed)
+seed: `96955` (повторить тот же монтаж: run с этим seed)
 
-**Праздники 2026-12-17** — фаза gift, промо FIRST20 вкл, отсечка 2026-12-20.
+**Праздники 2026-12-18** — фаза gift, промо FIRST20 вкл, отсечка 2026-12-20.
 
 ## Индекс
 - годных планов: 27
@@ -22,28 +22,30 @@ seed: `95279` (повторить тот же монтаж: run с этим seed
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_script_organic
-- organic, 14.1 с, 6 планов, цвет black, сетка 136 BPM
+- organic, 7.8 с, 4 планов, цвет cognac, сетка 123 BPM
 - монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
-- планы: a_introducing_open (studio_paper, black) → a_fact_single (studio_paper, black) → open_inside (studio_paper, black) → open_inside (studio_paper, black) → a_fact_single (studio_paper, black) → cta (studio_paper, black)
-- тексты: «Still in his wallet?» → «Stop keeping condoms / in your wallet» → «Give him a case instead» → «Holds 2» → «Order by Dec 20 for Christmas» → «Free EU shipping · Link in bio»
-- 3D: переход t_spin_match, 3D-планы нет, финал нет, модель black, доля 3D 6 %
-- проверки: первая склейка 2.63 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.65 с, цена на экране: нет
-- сценарий `2026-12-17_x17b_studio_black` (problem_solution): a_introducing_open → a_fact_single → open_inside → open_inside → a_fact_single → cta; раскладка L3, анимация words, звук music
-- исходники: IMG_1384.MOV, IMG_1386.MOV
+- планы: a_introducing_open (studio_paper, cognac) → a_fact_single (studio_paper, cognac) → a_fact_single (studio_paper, cognac) → cta (studio_paper, cognac)
+- тексты: «Christmas party season >» → «Condom case in the pocket» → «Ultra-slim» → «plaire.eu»
+- 3D: переход нет, 3D-планы нет, финал нет, модель cognac, доля 3D 0 %
+- проверки: первая склейка 1.93 с, склейки на долях ✅, целые такты ✅, самый длинный план 1.95 с, цена на экране: нет
+- сценарий `2026-12-18_x18a_studio_cognac` (premium_product): a_introducing_open → a_fact_single → a_fact_single → cta; раскладка L1, анимация reveal, звук music; замечания монтажа: 3D-переход t_flip_profile не встал: нет склейки, где чехол закрыт в конце A и начале B
+- исходники: IMG_1438.MOV, IMG_1440.MOV
 - чехол в кадре: во всех планах ✅
-- звук: музыка «ssstik.io_1796312766440», 136 BPM, с 0.0 с; слова (Whisper): «I'm gonna lie if I take over and I stay another day If that's all right, you sou»; -14.0 LUFS, пик -6.5 dBTP; SFX: hit «hit 808.wav» 2.6 с, whoosh «soft whoosh 1.wav» 11.1 с, whoosh «swhoosh.wav» 11.3 с, magnet «gear click.wav» 11.9 с, hit «end hit.wav» 11.9 с
-- качество (этап A): x264 crf 17, vmaf 98.18, 7315 кбит/с, 12.89 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 0 из 6; шумоподавление 0; шум планов 4.7, 5.8, 1.78, 3.8, 5.61, 5.66
-- HyperFrames: склейки по плану найдены 4/4
+- звук: музыка «ssstik.io_1796312943901», 123 BPM, с 4.1 с; слова (Whisper): «Я скажу с ума, не мало, мало, мало, мало, мало, мало, мало, тебя, знаю я с ума, »; -14.0 LUFS, пик -4.6 dBTP; SFX: whoosh «air.wav» 0.2 с, hit «hit 808.wav» 1.9 с, whoosh «harsh whoosh 1.wav» 5.6 с
+- качество (этап A): x264 crf 17, vmaf 98.04, 8770 кбит/с, 8.55 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 0 из 4; шумоподавление 0; шум планов 1.11, 8.24, 5.59, 7.02
+- качество (этап C): текст за чехлом: да (IoU ≥ 0.978, за чехлом до 40% строки, 134.8 с); обложка: без апскейла
+- HyperFrames: склейки по плану найдены 3/3; надпись 1 «Christmas party season >» выходит из безопасной зоны (x 99–797)
 - попыток: 1 (взята 1-я); луп SSIM: —
 - визуально (Claude): —
-- проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами; подпись tiktok похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (1.00 ≥ 0.8)
-- обложка: cover: failed — C4-B2-L2-G0-T4-M1 [IMG_1386.MOV@4.21]: pHash близко к обложке 01_script_organic (4 < 12); SSIM с обложкой 01_script_organic 0.84 ≥ 0.75; C3-B3-L3-G0-T3-M3 [IMG_1386.MOV@4.21]: pHash близко к обложке 0
+- проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
+- обложка: C1-B1-L2-G0-T1-M2, кадр IMG_1438.MOV@1.52, ΔE 0.31, попыток 1; лимит бюджета агентов — кадр по сумме баллов, без Claude; визуальная проверка обложки не выполнена (400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.)
 
 ## Время
 
-- качество (этап A): 2.4 мин
-- нарезка: 3.8 мин
-- рендер: 2.3 мин
-- обложки: 2.3 мин
-- загрузка на Диск: 4.1 мин
-- всего: 18.0 мин
+- качество (этап A): 1.0 мин
+- качество (этап C): 2.2 мин
+- нарезка: 3.9 мин
+- рендер: 0.8 мин
+- обложки: 1.1 мин
+- загрузка на Диск: 1.2 мин
+- всего: 17.0 мин
