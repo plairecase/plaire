@@ -1,6 +1,6 @@
 # Шаг 4. Тестовые ролики (2026-12-16)
 
-seed: `30969` (повторить тот же монтаж: run с этим seed)
+seed: `43088` (повторить тот же монтаж: run с этим seed)
 
 **Праздники 2026-12-16** — фаза gift, промо FIRST20 вкл, отсечка 2026-12-20.
 
@@ -22,31 +22,32 @@ seed: `30969` (повторить тот же монтаж: run с этим seed
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_script_organic
-- organic, 10.4 с, 5 планов, цвет cognac, сетка 92 BPM
-- монтаж по сценарию: мир studio_paper 56 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
-- планы: a_introducing_open (gloves, cognac, руки gloves) → a_detail_light_line (studio_paper, cognac) → a_fact_single (studio_paper, black) → cta (gloves, cognac, руки gloves) → cta (studio_paper, black)
-- тексты: «Secret Santa idea. / Bold one.» → «A condom case» → «Ultra-slim, eco-leather» → «€19 · No code needed» → «plaire.eu»
-- 3D: переход нет, 3D-планы light_line, финал нет, модель cognac, доля 3D 19 %
-- проверки: первая склейка 2.6 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.6 с, цена на экране: нет
-- сценарий `2026-12-16_x16a_mix_cognac` (gift_behind): a_introducing_open → a_detail_light_line → a_fact_single → cta → cta; раскладка L1, анимация reveal, звук music; замечания монтажа: 3D-переход не попал в кадр B — заменён склейкой
-- исходники: IMG_1384.MOV, IMG_1438.MOV, IMG_1948.MOV
-- чехол в кадре: план 1 IMG_1948.MOV: чехол виден 70% → сдвиг +0.96 с, теперь 100%; план 4 IMG_1948.MOV: чехол виден 0% → сдвиг +2.00 с, теперь 100%
-- звук: музыка «ssstik.io_1796313221517», 92 BPM, с 10.7 с; слова (Whisper): «I fell on my face, I got up and on, I fell on my face, and up on my own, I fell »; -14.1 LUFS, пик -1.0 dBTP; SFX: whoosh «soft whoosh 2.wav» 0.2 с, hit «end hit.wav» 2.6 с, whoosh «harsh whoosh 1.wav» 6.3 с
-- качество (этап A): x264 crf 17, vmaf 98.05, 7714 кбит/с, 10.03 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 1 из 5 (кроп 0.0%); шумоподавление 0; шум планов 2.97, 1.11, 6.09, 0.85, 5.02
-- качество (этап C): текст за чехлом: нет (над чехлом нет места под надпись)
-- HyperFrames: склейки по плану найдены 4/4; надпись 1 «Secret Santa idea. / Bold one.» выходит из безопасной зоны (x 0–882); надпись 4 «€19 · No code needed» выходит из безопасной зоны (x 0–906)
+- organic, 12.5 с, 6 планов, цвет cognac, сетка 96 BPM
+- монтаж по сценарию: мир studio_paper 50 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
+- планы: a_introducing_open (lifestyle_other, cognac, руки bare) → a_detail_light_line (gloves, cognac, руки gloves) → a_fact_single (studio_paper, black) → open_inside (studio_paper, cognac) → a_fact_single (gloves, cognac, руки gloves) → cta (studio_paper, cognac)
+- тексты: «€29 → €19» → «For the first 20 buyers» → «No code needed» → «Condom case, holds 2» → «Order by Dec 20 for Christmas» → «plaire.eu»
+- 3D: переход нет, 3D-планы нет, финал нет, модель cognac, доля 3D 0 %
+- проверки: первая склейка 1.87 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.51 с, цена на экране: нет
+- сценарий `2026-12-16_x16b_mix_cognac` (premium_product): a_introducing_open → a_detail_light_line → a_fact_single → open_inside → a_fact_single → cta; раскладка L1, анимация words, звук music; замечания монтажа: 3D-бит a_detail_light_line: Blender «light_sweep_cognac»; 3D-переход не попал в кадр B — заменён склейкой
+- исходники: IMG_1384.MOV, IMG_1438.MOV, IMG_1440.MOV, IMG_1945.mov, IMG_1948.MOV, lib3d/light_sweep_cognac.mp4
+- чехол в кадре: план 3 IMG_1384.MOV: момент лучше (красивее/резче, +0.66) — сдвиг -0.85 с; план 4 IMG_1440.MOV: момент лучше (красивее/резче, +0.69) — сдвиг +1.00 с; план 5 IMG_1948.MOV: чехол виден 0% → сдвиг +2.25 с, теперь 100%
+- звук: музыка «ssstik.io_1795714360011.audio», 96 BPM, с 0.0 с; слов нет (Whisper); -14.0 LUFS, пик -1.1 dBTP; SFX: whoosh «soft whoosh 1.wav» 0.3 с, hit «hit 808.wav» 1.9 с, whoosh «swoosh 1.wav» 5.4 с, whoosh «harsh whoosh 2.wav» 9.8 с
+- качество (этап A): x264 crf 17, vmaf 98.36, 8872 кбит/с, 13.9 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 1 из 6 (кроп 0.0%); шумоподавление 0; шум планов 0.97, 0.94, 6.09, 8.29, 2.9, 4.89
+- качество (этап C): текст за чехлом: нет (маска дрожит (IoU соседних кадров 0.48 < 0.9))
+- HyperFrames: склейки по плану найдены 5/5; надпись 1 «€29 → €19» выходит из безопасной зоны (x 0–1080); надпись 5 «Order by Dec 20 for Christmas» выходит из безопасной зоны (x 0–883)
 - попыток: 3 (взята 3-я); луп SSIM: —
-- визуально (Claude): ❌ text_readable, shots_feel_continuous, text_matches_shot, one_location, first_frame_explains_product, hook_states_benefit, looks_cheap; В первом кадре нет открытого кейса и презерватива — товар выглядит как обычный кошелёк, а хук «Secret Santa idea. Bold one.» не называет пользу; Текст в кадре 3 размыт и бледный на светлом фоне, плохо читается; Текст «Ultra-slim, eco-leather» в кадре 6 размыт и контрастность низкая
-- проверка: ❌ визуально: text_readable, shots_feel_continuous, text_matches_shot, one_location, first_frame_explains_product, hook_states_benefit, looks_cheap; подпись tiktok похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (1.00 ≥ 0.8)
+- визуально (Claude): ❌ text_not_cut, text_matches_shot; Кадр 1: хук «€29 → €19» называет цену, а не пользу или проблему, и сам по себе не объясняет, что это футляр для презервативов; Кадр 6: текст «Order by Dec 20 for Christmas» перекрыт листом растения и плохо читается на пёстром фоне; Кадр 7: тот же текст частично закрыт листьями, плашка на слове «Christmas» выглядит неаккуратно
+- проверка: ❌ визуально: text_not_cut, text_matches_shot
 - обложка: выключена (config covers.enabled)
 
 ## Время
 
-- качество (этап A): 3.5 мин
-- нарезка: 3.1 мин
-- рендер: 7.7 мин
-- обложки: 0.1 мин
-- загрузка на Диск: 2.2 мин
-- всего: 30.1 мин
-- Claude (визуальная проверка): 8 запросов ≈ $0.099
-- Claude за сегодня $0.107, за месяц $0.11 из $10.00
+- качество (этап A): 5.2 мин
+- качество (этап C): 3.4 мин
+- нарезка: 7.8 мин
+- рендер: 3.3 мин
+- обложки: 0.9 мин
+- загрузка на Диск: 3.0 мин
+- всего: 37.0 мин
+- Claude (визуальная проверка): 8 запросов ≈ $0.103
+- Claude за сегодня $0.210, за месяц $0.21 из $10.00
