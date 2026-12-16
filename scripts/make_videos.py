@@ -1081,8 +1081,13 @@ def main(argv=None) -> int:
             fps_ = p.props.get("fps", 30)
             src_ = [{"path": get_src(sg.name), "start": sg.src_start, "dur": sg.src_dur, "at": c_["from"] / fps_}
                     for sg, c_ in zip(p.segments, p.props["clips"]) if not sg.reverse]
-            clean_ = mix.render_clean(p.sfx, sfx_dir, p.duration_s, d / "_audio_clean.wav", src_)
-            mix.mux(silent, d / "_audio_clean.wav", d / "video_clean.mp4")
+            try:
+                clean_ = mix.render_clean(p.sfx, sfx_dir, p.duration_s, d / "_audio_clean.wav", src_)
+                mix.mux(silent, d / "_audio_clean.wav", d / "video_clean.mp4")
+            except (subprocess.SubprocessError, OSError) as e:   # clean — дополнительная версия, ролик не держит
+                clean_ = None
+                print(f"  версия clean не собрана ({type(e).__name__}: {str(e)[:120]}); "
+                      f"SFX: {', '.join(c['file'] for c in p.sfx)}", flush=True)
         if getattr(p, "script", None) and p.audio_mode == "sfx_only" and clean_ is not None:
             shutil.copy2(d / "_audio_clean.wav", d / "_audio.wav")
             audio = clean_
