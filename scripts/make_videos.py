@@ -268,7 +268,7 @@ def mark_expired(xmas, today: dt.date, cutoff, promo: bool) -> list[str]:
     cfg = json.loads((ROOT / "config.json").read_text())
     st, done = cfg["drive"]["state"], cfg["drive"]["done"]
     try:
-        pub_ids = {f["Name"][:-5] for f in drive.list_files("_publish/done") if f["Name"].endswith(".json")}
+        pub_ids = {f["Name"][:-5] for f in drive.list_files("_publish/done", missing_ok=True) if f["Name"].endswith(".json")}
     except Exception:                                    # noqa: BLE001 — нет папки публикаций: ничего ещё не вышло
         pub_ids = set()
     marked: list[str] = []
@@ -280,7 +280,7 @@ def mark_expired(xmas, today: dt.date, cutoff, promo: bool) -> list[str]:
         if not any(it.get("season") for it in man.get("items") or []):
             continue
         try:
-            dirs = json.loads(drive._run("lsjson", f"{drive.REMOTE}{done}/{name[:10]}", "--dirs-only") or "[]")
+            dirs = json.loads(drive._run("lsjson", f"{drive.REMOTE}{done}/{name[:10]}", "--dirs-only", missing_ok=True) or "[]")
         except Exception:                                # noqa: BLE001 — манифест теста (_xmas_TEST): папки дня нет
             dirs = []
         posted = set()

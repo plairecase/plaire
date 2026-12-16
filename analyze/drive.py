@@ -25,15 +25,20 @@ TRANSIENT = ("ratelimitexceeded", "userratelimitexceeded", "rate limit", "direct
 BACKOFF = (20, 45, 90)
 
 
-def _run(*args: str, input_text: str | None = None, timeout: int = 900) -> str:
+def _run(*args: str, input_text: str | None = None, timeout: int = 900, missing_ok: bool = False) -> str:
+    """missing_ok: папки может не быть (_publish/done, Done/<дата> теста) — «directory not found» сразу даёт
+    пустой ответ, без повторов (16.12: три такие папки съели 17 мин запуска на повторах)."""
     import time
 
+    net = [*NET[:-1], "1"] if missing_ok else NET              # --retries 1: отсутствие папки повтором не лечится
     for attempt in range(len(BACKOFF) + 1):
         try:
-            res = subprocess.run(["rclone", *args, *NET], input=input_text, capture_output=True, text=True,
+            res = subprocess.run(["rclone", *args, *net], input=input_text, capture_output=True, text=True,
                                  timeout=timeout)
         except subprocess.TimeoutExpired as e:
             raise DriveError(f"rclone {args[0]}: нет ответа {timeout} с") from e
+        if missing_ok and res.returncode != 0 and "directory not found" in res.stderr.lower():
+            return ""
         if res.returncode == 0 or attempt == len(BACKOFF):
             break
         if not any(t in res.stderr.lower() for t in TRANSIENT):
@@ -45,9 +50,9 @@ def _run(*args: str, input_text: str | None = None, timeout: int = 900) -> str:
     return res.stdout
 
 
-def list_files(folder: str) -> list[dict]:
-    """Файлы папки (без подпапок): Name, Size, ModTime, ID, MimeType."""
-    out = _run("lsjson", f"{REMOTE}{folder}", "--files-only", "--fast-list")
+def list_files(folder: str, missing_ok: bool = False) -> list[dict]:
+    """Файлы папки (без подпапок): Name, Size, ModTime, ID, MimeType. missing_ok — нет папки → []."""
+    out = _run("lsjson", f"{REMOTE}{folder}", "--files-only", "--fast-list", missing_ok=missing_ok)
     return json.loads(out or "[]")
 
 
