@@ -16,6 +16,8 @@ __pycache__/
 # рендер
 remotion/public/clips/
 remotion/public/models/
+remotion/public/lib3d/
+remotion/public/brand_logo/
 reports_preview/
 
 # обложки v3: временные фоны для CoverStill

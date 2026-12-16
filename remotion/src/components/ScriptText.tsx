@@ -137,7 +137,7 @@ const ScreenView: React.FC<{s: TextScreen}> = ({s}) => {
 
 export const ScriptText: React.FC<{screens: TextScreen[]}> = ({screens}) => (
   <>
-    {screens.map((s, i) => (
+    {screens.map((s, i) => s.stage ? null : (
       <Sequence key={i} from={s.from} durationInFrames={s.durationInFrames} layout="none">
         {s.motion ? <MotionText s={s} /> : <ScreenView s={s} />}
       </Sequence>

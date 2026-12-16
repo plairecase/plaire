@@ -6,6 +6,7 @@ import {EndFrame} from '../components/EndFrame';
 import {Hook} from '../components/Hook';
 import {NativeText} from '../components/NativeText';
 import {ScriptText} from '../components/ScriptText';
+import {StageLayer} from '../components/Stage';
 import type {VideoProps} from '../types';
 
 /** Общий рендер для шаблонов p_* и n_*: план монтажа приходит готовым из planner/. */
@@ -28,6 +29,7 @@ export const Video: React.FC<VideoProps> = (p) => (
     {p.textMode === 'script' ? <ScriptText screens={p.screens} /> : p.style === 'premium' ? <Hook screens={p.screens} color={p.textColor} anim={p.textAnim}
       flies={(p.threeD ?? []).filter((l) => l.type === 'fly').map((l) => ({from: l.from, dur: l.durationInFrames}))} /> : <NativeText screens={p.screens} />}
     {p.clips.some((c) => c.matte) ? <MatteLayer clips={p.clips} /> : null}
+    {p.stages?.length || p.flashes?.length ? <StageLayer stages={p.stages ?? []} flashes={p.flashes ?? []} /> : null}
     {(p.threeD ?? []).map((l, i) => l.type !== 'fly' ? null : (
       <Sequence key={`fly${i}`} from={l.from} durationInFrames={l.durationInFrames} layout="none">
         <Case3D src={l.model} scene={l.type} total={l.durationInFrames} tune={l.tune} />

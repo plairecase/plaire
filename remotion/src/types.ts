@@ -60,6 +60,7 @@ export type TextScreen = {
   layout?: 'L1' | 'L2' | 'L3' | 'L4' | 'L5';   // ролики по сценарию: раскладка текста (ScriptText)
   anim?: 'none' | 'slide_up' | 'words' | 'reveal' | 'type_on';
   motion?: MotionSpec;      // Apple-style motion (docs/apple-motion.md), при config.motion.apple_enabled или тесте
+  stage?: boolean;          // текст этого экрана рисует сцена (Stage), не ScriptText
 };
 
 export type EndFrameSpec = {
@@ -103,6 +104,45 @@ export type Layer3D = {
   durationInFrames: number;
 };
 
+/** Выноска к детали 3D-чехла (точки деталей из рендера Blender, manifest 3d_library). */
+export type CalloutSpec = {
+  feature: string;          // magnet | window | edge | face | logo
+  label: string;            // факт из brand.json (product.facts), не выдумываем
+  side: 'left' | 'right';
+  at: number;               // кадр появления от начала сцены
+};
+
+/** Сцена reference-приёмов (planner/hybrid.py → Stage): поле, крупное слово, 3D-чехол без фона, выноски, логотип. */
+export type StageSpec = {
+  from: number;
+  durationInFrames: number;
+  kind: 'hook' | 'feature' | 'end' | 'loop';
+  field: string;            // цвет поля
+  field2?: string;          // центр радиального градиента поля (светлее)
+  ink: string;              // цвет текста, выносок и логотипа
+  text?: string;            // текст бита крупно (тот же, что в сценарии; « / » — перенос)
+  textBottom?: number;      // y нижнего края текста, px (иначе — над чехлом с заходом за него на четверть букв)
+  textFront?: boolean;      // текст перед чехлом (финал: под логотипом)
+  animateIn?: boolean;      // слова влетают по очереди (у хука — целиком с кадра 0)
+  src?: string;             // public/: webm чехла без фона
+  startFrom?: number;       // кадр клипа на склейке (начало бита)
+  clipFrames?: number;      // длина клипа, кадров: дальше держим последний кадр
+  points?: Record<string, Record<string, [number, number, boolean]>>;   // кадр клипа (с 1) → деталь → [x, y, видно]
+  callouts?: CalloutSpec[];
+  caseScale?: number;       // масштаб слоя чехла
+  caseY?: number;           // сдвиг слоя чехла вниз, px
+  logo?: string;            // public/: PNG логотипа владельца (нет — векторный Wordmark)
+  logoAt?: number;          // кадр появления логотипа от начала сцены
+  logoAspect?: number;      // высота / ширина PNG логотипа
+  logoTop?: number;
+  site?: string;
+  pre?: number;             // кадров свайпа до склейки (сцена въезжает поверх прошлого плана)
+  post?: number;            // кадров свайпа после склейки (сцена уезжает, открывая следующий план)
+};
+
+/** Вспышка света на склейке (вход и выход тёмной 3D-вставки). */
+export type FlashSpec = {at: number; up?: number; down?: number; peak?: number; color?: string};
+
 export type VideoProps = {
   template: string;
   style: 'premium' | 'native';
@@ -115,4 +155,6 @@ export type VideoProps = {
   threeD?: Layer3D[];
   textAnim?: 'words' | 'fade' | 'reveal';   // fade — текст проявляется целиком (спокойный монтаж)
   textMode?: 'script';      // ролик по сценарию агентов: текст рисует ScriptText (раскладки L1–L5)
+  stages?: StageSpec[];     // reference-приёмы: сцены поверх реальных планов (их текст рисует сама сцена)
+  flashes?: FlashSpec[];
 };

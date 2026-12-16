@@ -1055,6 +1055,10 @@ def main(argv=None) -> int:
         d.mkdir(parents=True, exist_ok=True)
         t1 = time.time()
         print(f"  рендер {name}…", flush=True)
+        for st_ in p.props.get("stages") or []:            # гибрид: клипы без фона из 3D-библиотеки → public/
+            if st_.get("src") and not (REMOTION / "public" / st_["src"]).exists():
+                (REMOTION / "public" / st_["src"]).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(get_src(st_["src"]), REMOTION / "public" / st_["src"])
         silent = render(p.props, COMP_ID[p.template], d / "_silent.mp4", cfg)
         timing["рендер"] = timing.get("рендер", 0) + time.time() - t1
         p.quality = {"engines": [], "clips": p.quality_clips}
@@ -1447,6 +1451,18 @@ def main(argv=None) -> int:
         except Exception as e:                           # noqa: BLE001 — без библиотеки — Three.js, как раньше
             print(f"  3D-библиотека недоступна: {e}", flush=True)
         print(f"  3D-библиотека Blender: {len(ctx.lib3d)} клипов", flush=True)
+    # гибрид (владелец 16.12, приёмы из Reference): сцены на цветном поле, выноски, тёмные вставки, финал с логотипом
+    hyb_cfg = cfg.get("hybrid") or {}
+    hybrid_on = bool(hyb_cfg.get("enabled")) and any(k.startswith("cut_float_") for k in ctx.lib3d) \
+        and any(k.startswith("cut_drop_") for k in ctx.lib3d)
+    hybrid_logo = None
+    if hybrid_on:
+        from render import logo as logo_mod
+        hybrid_logo = None if args.local else logo_mod.fetch(hyb_cfg.get("logo_url", ""),
+                                                             REMOTION / "public" / "brand_logo" / "plaire.png")
+        print(f"  гибрид: включён; логотип — {'файл владельца' if hybrid_logo else 'векторный PLAIRE'}", flush=True)
+    elif hyb_cfg.get("enabled"):
+        print("  гибрид: в 3D-библиотеке ещё нет клипов без фона — ролики как раньше", flush=True)
     if ctx.lessons:
         print("  уроки (доля ошибок в последних роликах): " + ", ".join(f"{k} {v:.0%}" for k, v in ctx.lessons.items()),
               flush=True)
@@ -1706,6 +1722,8 @@ def main(argv=None) -> int:
             sc_ = {**sc_, "visual_pack": {**(sc_.get("visual_pack") or {}), "transition_3d": None}}
         elif sc_["id"] in alt3d:                          # первый переход не сел → пробуем другой (поворот ↔ ребро)
             sc_ = {**sc_, "visual_pack": {**(sc_.get("visual_pack") or {}), "transition_3d": alt3d[sc_["id"]]}}
+        if hybrid_on:                                     # 3D даёт гибрид (сцены и вставки) — без пролётов Three.js
+            sc_ = {**sc_, "visual_pack": {**(sc_.get("visual_pack") or {}), "transition_3d": None}}
         mode_ = (sc_.get("audio") or {}).get("mode") or (sc_.get("visual_pack") or {}).get("audio_mode") or "music"
         pick_framings()
         tries = max(1, len(all_tracks)) if mode_ == "music" else 1
@@ -1782,6 +1800,13 @@ def main(argv=None) -> int:
                 continue
             break
         built.track, built.track_path = track, tpath
+        if hybrid_on:
+            from planner import hybrid as hybrid_mod
+            built.notes += hybrid_mod.apply(built, ctx.lib3d, json.loads((ROOT / "brand.json").read_text()),
+                                            "brand_logo/plaire.png" if hybrid_logo else None)
+            for st_ in built.props.get("stages") or []:
+                if st_.get("logo") and hybrid_logo:
+                    st_["logoAspect"] = hybrid_logo["aspect"]
         if sc_["id"] in no3d:
             built.notes.append("3D-переход не попал в кадр B — заменён склейкой")
         print(f"  сценарий {sc_['id']}: " + "; ".join(f"бит {c['n']} {c['role']} → {c['file']} {c['in']:.2f}–{c['out']:.2f}"

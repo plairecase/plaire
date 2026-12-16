@@ -1,0 +1,233 @@
+"""Гибрид в каждом ролике (владелец 16.12, приёмы из Reference: «крупная типографика, чехол на цветных фонах,
+выноски с линиями, тёмное кино-3D и переходы»; «гибрид в каждом ролике»: хук типографикой, середина — реальные кадры
+и 3D-вставки, финал — 3D).
+
+Поверх готового плана script_video.build:
+* хук — сцена: поле бренда, текст хука крупно, 3D-чехол без фона (cut_float) поверх нижней четверти букв;
+* финал — сцена: чехол влетает и садится (cut_drop), логотип владельца, текст последнего бита;
+* середина — реальные кадры; на одном бите по смыслу надписи — сцена с выносками (cut_open / cut_edge,
+  подписи — только факты из brand.json) или тёмная 3D-вставка (dark_*) со вспышками на склейках;
+* 3D-битов — около половины ролика (не больше ceil(n/2)) (реальные кадры дают живость и доверие).
+
+Тексты битов не меняются и не добавляются (правило праздничного брифа §8): сцена показывает тот же текст бита.
+Выбор детерминирован (по смыслу надписи и id сценария), без случайности.
+"""
+from __future__ import annotations
+
+import math
+
+from planner.script_video import lib3d_segment
+
+# поле бренда (brand.json palette) под цвет чехла: (поле, центр поля, текст). Коньячный чехол — на светлом
+# камне/песке, чёрный — на тёплом тане/коньяке: контраст чехла и поля, как банки Monster на белом
+FIELDS = {
+    "cognac": (("#E7E2DA", "#F5F4F0", "#121212"), ("#BAAC9B", "#D2C7BA", "#121212")),
+    "black": (("#C27F61", "#D69A7E", "#F5F4F0"), ("#7D3617", "#9B4A27", "#F5F4F0")),
+}
+WHIP = 6                          # кадров свайпа сцены на склейке
+SLIM = ("slim", "thin", "flat", "pocket", "тонк")
+OPEN = ("magnet", "open", "inside", "holds", "closure", "откр", "магнит")
+# деталь 3D-чехла ← ключевое слово факта brand.json (подпись выноски — сам факт, дословно)
+FEATURE_FACT = (("magnet", "magnet"), ("window", "holds"), ("edge", "slim"), ("face", "leather"))
+LOGO_FRAME = 30                   # cut_drop: чехол садится на ~27-м кадре — логотип сразу за посадкой
+
+
+def _has(text: str, words) -> bool:
+    t = (text or "").lower()
+    return any(w in t for w in words)
+
+
+def _fact(facts: list[str], feature: str) -> str | None:
+    key = dict(FEATURE_FACT)[feature]
+    return next((f for f in facts if key in f.lower()), None)
+
+
+def _clip(lib: dict, shot: str, color: str) -> tuple[str, dict] | None:
+    cid = f"{shot}_{color}"
+    e = lib.get(cid)
+    return (cid, e) if e and e.get("file") else None
+
+
+def _callouts(e: dict, features: list[str], facts: list[str], text: str, start: int, pre: int, dur: int,
+              fps: int) -> list[dict]:
+    """Выноска появляется, когда деталь впервые видна в кадре сцены (точки из рендера), и не раньше 0.25 с.
+    Факт, который уже есть в надписи бита, второй раз не подписываем."""
+    pts = e.get("points") or {}
+    out = []
+    for feat in features:
+        label = _fact(facts, feat)
+        if not label or _has(text, [dict(FEATURE_FACT)[feat]]):
+            continue
+        first = None
+        for k in range(dur):
+            row = pts.get(str(start - pre + k + 1)) or {}
+            p = row.get(feat)
+            if p and p[2]:
+                first = k
+                break
+        if first is None:
+            continue
+        x = (pts.get(str(start - pre + first + 1)) or {})[feat][0]
+        out.append({"feature": feat, "label": label, "side": "left" if x < 0.5 else "right",
+                    "at": max(first + 3, pre + round(0.25 * fps)) + 6 * len(out)})
+    sides = [c["side"] for c in out]
+    if len(out) == 2 and sides[0] == sides[1]:            # две подписи на одной стороне налезут друг на друга
+        out[1]["side"] = "right" if sides[0] == "left" else "left"
+    return out
+
+
+def apply(plan, lib: dict, brand: dict, logo: str | None = None) -> list[str]:
+    """Переделывает план в гибрид. Возвращает замечания для отчёта; план без нужных клипов не трогает."""
+    p = plan.props
+    fps = p["fps"]
+    clips, screens = p["clips"], p["screens"]
+    C = plan.color
+    sid = (getattr(plan, "script", None) or {}).get("id", "")
+    notes: list[str] = []
+    hook_c, end_c = _clip(lib, "cut_float", C), _clip(lib, "cut_drop", C)
+    if not hook_c or not end_c:
+        return [f"гибрид: в 3D-библиотеке нет клипов без фона цвета {C} — ролик как раньше"]
+    beats = [i for i, c in enumerate(clips) if c.get("role") != "loop"]
+    n = len(beats)
+    if n < 3:
+        return ["гибрид: меньше 3 битов — ролик как раньше"]
+    field, field2, ink = FIELDS.get(C, FIELDS["cognac"])[sum(map(ord, sid)) % 2]
+    facts = list((brand.get("product") or {}).get("facts") or [])
+
+    def screen_of(ci: int) -> dict | None:
+        return next((s for s in screens if s["from"] == clips[ci]["from"] and s.get("role") != "loop"), None)
+
+    def text_of(ci: int) -> str:
+        s = screen_of(ci)
+        return str(s.get("text") or "") if s else ""
+
+    def end_of(ci: int) -> int:
+        return clips[ci]["from"] + clips[ci]["durationInFrames"]
+
+    def base(kind: str, ci: int, pre: int, post: int) -> dict:
+        s = screen_of(ci)
+        if s is not None:
+            s["stage"] = True                              # текст бита рисует сцена
+        st = {"kind": kind, "from": clips[ci]["from"] - pre, "field": field, "field2": field2, "ink": ink,
+              "pre": pre, "post": post, "durationInFrames": clips[ci]["durationInFrames"] + pre + post}
+        if s is not None and s.get("text"):
+            st["text"] = s["text"]
+        return st
+
+    stages, flashes, used = [], [], {beats[0], beats[-1]}
+    # --- хук: текст целиком с кадра 0 (обложка), чехол парит поверх нижней четверти букв
+    k0 = beats[0]
+    cid, e = hook_c
+    st = base("hook", k0, 0, WHIP)
+    L = int(e.get("frames", 90))
+    st.update(src=f"lib3d/{e['file']}", startFrom=max(0, min(12, L - st["durationInFrames"])), clipFrames=L,
+              points=e.get("points"), animateIn=False)
+    stages.append(st)
+    hook = st
+    for key in ("matteWanted", "loopOfBehind"):          # «текст за чехлом» по маске SAM здесь не нужен
+        clips[k0].pop(key, None)
+    # --- финал: чехол влетает и садится, логотип, текст последнего бита перед чехлом
+    kl = beats[-1]
+    cid_e, e_e = end_c
+    loop_i = next((i for i, c in enumerate(clips) if c.get("role") == "loop"), None)
+    st = base("end", kl, WHIP, 0)
+    Le = int(e_e.get("frames", 60))
+    st.update(src=f"lib3d/{e_e['file']}", startFrom=WHIP, clipFrames=Le, points=e_e.get("points"),
+              animateIn=True, textFront=True, caseScale=0.82, caseY=300, logo=logo, logoAt=LOGO_FRAME,
+              logoTop=300, textBottom=760, site=(brand.get("product") or {}).get("site"))
+    stages.append(st)
+    # посадка чехла — один магнитный щелчок (SFX не перегружаем: владелец 16.12)
+    land_t = round((st["from"] + 27) / fps, 2)
+    plan.sfx[:] = [x for x in plan.sfx if not (st["from"] / fps - 0.05 <= x["t"] <= end_of(kl) / fps)]
+    plan.sfx.append({"t": land_t, "kind": "magnet", "gain_db": -7, "force": True})
+    if loop_i is not None:
+        # луп: последние кадры повторяют хук (сцену), иначе склейка в начало видна
+        lc = clips[loop_i]
+        ls = {**hook, "kind": "loop", "from": lc["from"], "durationInFrames": lc["durationInFrames"], "pre": 0,
+              "post": 0, "startFrom": max(0, hook["startFrom"] - lc["durationInFrames"])}
+        stages.append(ls)
+        for s in screens:
+            if s.get("role") == "loop":
+                s["stage"] = True
+    # --- середина: 3D-битов — около половины ролика (не больше ceil(n/2))
+    room = max(0, math.ceil(n / 2) - 2)
+    mid = [i for i in beats[1:-1]]
+    order = sorted(mid, key=lambda i: abs(i - (beats[0] + beats[-1]) / 2))   # от середины ролика к краям
+    feat_i = next((i for i in order if _has(text_of(i), OPEN)), None)
+    slim_i = next((i for i in order if _has(text_of(i), SLIM) and i != feat_i), None)
+    # не больше одной сцены с выносками и одной тёмной вставки; между 3D-битами — реальный кадр
+    picks: list[tuple[int, str]] = []
+
+    def free(i: int) -> bool:
+        return i not in used and all(abs(i - x) > 1 for x, _ in picks)
+    if room and feat_i is not None and _clip(lib, "cut_open", C):
+        picks.append((feat_i, "feature_open"))
+    if len(picks) < room:
+        dark = None
+        if slim_i is not None and free(slim_i) and _clip(lib, "dark_macro_edge", C):
+            dark = (slim_i, "dark_macro_edge")
+        else:
+            rest = [i for i in order if free(i)]
+            what = "dark_reveal" if sum(map(ord, sid)) % 2 or not _clip(lib, "dark_macro_logo", C) else "dark_macro_logo"
+            if rest and _clip(lib, what, C):
+                dark = (rest[0], what)
+        if dark:
+            picks.append(dark)
+    if len(picks) < room and not any(w.startswith("feature") for _, w in picks):
+        rest = [i for i in order if free(i)]
+        if rest:
+            picks.append((rest[0], "feature_float"))
+    for ci, what in picks:
+        dur_f = clips[ci]["durationInFrames"]
+        if what.startswith("feature"):
+            shot_f, feats = ("cut_open", ["magnet", "window"]) if what == "feature_open" else ("cut_float", ["face", "edge"])
+            cid_f, e_f = _clip(lib, shot_f, C)
+            Lf = int(e_f.get("frames", 90))
+            st = base("feature", ci, WHIP, WHIP)
+            # клип начинается так, чтобы деталь показалась через ~0.35 с после склейки: бит короткий (1–2 с),
+            # выноске нужно время на чтение
+            vis = [int(k) for k, row in (e_f.get("points") or {}).items()
+                   if any((row.get(f_) or [0, 0, False])[2] for f_ in feats)]
+            want = (min(vis) - 1 - round(0.35 * fps)) if vis else 12
+            start = max(WHIP, min(Lf - dur_f - WHIP, want))
+            st.update(src=f"lib3d/{e_f['file']}", startFrom=start, clipFrames=Lf, points=e_f.get("points"),
+                      animateIn=True, textFront=True, textBottom=560, caseY=140)
+            st["callouts"] = _callouts(e_f, feats, facts, st.get("text", ""), start, WHIP,
+                                       st["durationInFrames"], fps)
+            stages.append(st)
+            notes.append(f"гибрид: бит {ci + 1} — сцена с выносками ({', '.join(c['label'] for c in st['callouts']) or 'детали не видны — без выносок'})")
+        else:
+            got = _clip(lib, what, C)
+            if not got or ci >= len(plan.segments):
+                continue
+            cid_d, e_d = got
+            if e_d.get("frames", 0) / e_d.get("fps", 30) < plan.segments[ci].src_dur + 0.05:
+                notes.append(f"гибрид: {cid_d} короче бита {ci + 1} — реальный кадр")
+                continue
+            plan.segments[ci] = lib3d_segment(cid_d, e_d, plan.segments[ci].src_dur, C)
+            c = clips[ci]
+            for key in ("offsetY", "zoom", "fill", "fillColor", "fillGradient", "roomFor", "detailPull"):
+                c.pop(key, None)
+            c["lib3d"] = cid_d
+            c["pushIn"] = [1.0, 1.0]
+            c["transitionIn"] = {"type": "cut", "frames": 0}
+            if ci > 0:
+                clips[ci - 1].pop("transitionOut", None)
+            if ci + 1 < len(clips):
+                clips[ci + 1]["transitionIn"] = {"type": "cut", "frames": 0}
+                c.pop("transitionOut", None)
+            flashes += [{"at": c["from"], "up": 2, "down": 6}, {"at": end_of(ci), "up": 2, "down": 5, "peak": 0.7}]
+            s = screen_of(ci)
+            if s is not None:
+                s["color"], s["scrim"] = "white", False     # белый текст на тёмной сцене
+            notes.append(f"гибрид: бит {ci + 1} — тёмная 3D-вставка «{cid_d}» со вспышками на склейках")
+        used.add(ci)
+    p["stages"] = sorted(stages, key=lambda s: s["from"])
+    p["flashes"] = flashes
+    share = (sum(clips[i]["durationInFrames"] for i in used)) / max(1, p["durationInFrames"])
+    plan.hybrid = {"stages": [s["kind"] for s in p["stages"]], "dark": [c.get("lib3d") for c in clips if c.get("lib3d")],
+                   "field": field, "share3d": round(share, 2),
+                   "logo": "файл владельца" if logo else "векторный PLAIRE"}
+    notes.insert(0, f"гибрид: хук и финал — сцены на поле {field} (чехол {C}), логотип — {plan.hybrid['logo']}; "
+                    f"3D {share:.0%} ролика")
+    return notes
