@@ -103,7 +103,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 12        # остальное — ежедневным запускам
+      max-parallel: 16        # из 20 заданий GitHub: 4 остаются ежедневным запускам и публикации
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
