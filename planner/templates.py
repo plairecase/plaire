@@ -82,6 +82,7 @@ class Ctx:
     text_behind: dict | None = None              # «текст за чехлом» на хуке (этап C §4.2): настройки render.matte или None
     trans3d_last: bool = False                   # последний подбор кадров: нет «закрыт → закрыт» — запасной 3D-переход t_drop_in
     trans3d_why: dict = field(default_factory=dict)  # почему 3D-переход не встал (по склейкам) — в отчёт
+    lessons: dict = field(default_factory=dict)  # доля ошибок проверки Claude в последних роликах (agents/lessons)
     bad_shots: set = field(default_factory=set)  # планы, где чехла не видно (planner/visible + CLIP) — не брать
 
 

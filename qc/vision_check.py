@@ -60,13 +60,14 @@ the camera moves) — not a static product lying still.
 - issues: short list of concrete problems, in Russian."""
 
 
-def check(sheet: Path, purpose: str = "organic", client=None, usage=None, intent: str = "") -> dict:
+def check(sheet: Path, purpose: str = "organic", client=None, usage=None, intent: str = "",
+          relax: set | None = None, mixed: bool = False) -> dict:
     """Проверка с повтором: если первая не прошла, проверяем второй раз и считаем ошибкой только то,
     что не прошло оба раза (ответы модели заметно «плавают» от раза к разу)."""
-    r1 = _check_once(sheet, purpose, client, usage, intent)
+    r1 = _check_once(sheet, purpose, client, usage, intent, relax, mixed)
     if r1["pass"]:
         return r1
-    r2 = _check_once(sheet, purpose, client, usage, intent)
+    r2 = _check_once(sheet, purpose, client, usage, intent, relax, mixed)
     both = [k for k in r1["failed"] if k in r2["failed"]]
     r2["issues"] = r1["issues"][:3] + [i for i in r2["issues"] if i not in r1["issues"]][:3]
     r2["failed"], r2["pass"] = both, not both
@@ -74,7 +75,8 @@ def check(sheet: Path, purpose: str = "organic", client=None, usage=None, intent
     return r2
 
 
-def _check_once(sheet: Path, purpose: str = "organic", client=None, usage=None, intent: str = "") -> dict:
+def _check_once(sheet: Path, purpose: str = "organic", client=None, usage=None, intent: str = "",
+                relax: set | None = None, mixed: bool = False) -> dict:
     from analyze import vision as vis
 
     client = client or vis.make_client()
@@ -85,9 +87,13 @@ def _check_once(sheet: Path, purpose: str = "organic", client=None, usage=None, 
         model=model, max_tokens=3000, system=SYSTEM,
         messages=[{"role": "user", "content": [
             {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": data}},
-            {"type": "text", "text": f"Purpose: {purpose}. Editor's intent: {intent or 'one world, one colour'}. "
-                                     "One colour per video is intentional (do not ask for the second colour). "
-                                     "A planned single world change explained by its text is allowed. Review this video."}]}],
+            {"type": "text", "text": f"Purpose: {purpose}. Editor's intent: {intent or 'one world, one colour'}. " + (
+                # владелец 16.12: «мешай чехлы разного цвета, уличные и студийные» — смесь задумана
+                "Mixing locations (studio paper, street with bare hands, white gloves) and both case colours across "
+                "shots is intentional (a fast-cut montage); judge each shot on its own, not continuity between shots. "
+                if mixed else
+                "One colour per video is intentional (do not ask for the second colour). "
+                "A planned single world change explained by its text is allowed. ") + "Review this video."}]}],
         output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}},
         betas=["server-side-fallback-2026-07-01"], fallbacks="default")
     if usage:
@@ -105,6 +111,10 @@ def _check_once(sheet: Path, purpose: str = "organic", client=None, usage=None, 
         fails.append("looks_like_ad")
     if r.get("looks_cheap"):
         fails.append("looks_cheap")
+    # не ошибки этого ролика: смесь мест задумана (mixed), текст утверждён владельцем и не меняется (locked) —
+    # повтор проверки и пересборка их не исправят, только потратят кредит. В отчёт — как замечание
+    r["advisory"] = [k for k in fails if relax and k in relax]
+    fails = [k for k in fails if not (relax and k in relax)]
     r["pass"] = not fails
     r["failed"] = fails
     return r

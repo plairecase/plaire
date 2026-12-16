@@ -1260,7 +1260,15 @@ def main(argv=None) -> int:
                     {"p_gloves_pov": "one world: white gloves on grey; one colour; open → close → edge → on palm → loop",
                           "p_studio_to_life": "studio paper, then ONE planned change to street with bare hands "
                                               "(text 'Made to carry.'), then back to the first frame (loop)"}.get(p.template, "")
-                vq = vision_check.check(sheet, p.purpose, vision_client, vision_usage, intent)
+                sc0 = getattr(p, "script", None) or {}
+                mixed_ = bool(sc0.get("mix"))
+                relax_ = ({"one_location", "shots_feel_continuous"} if mixed_ else set()) | \
+                    ({"hook_states_benefit"} if sc0.get("locked_text") else set())
+                vq = vision_check.check(sheet, p.purpose, vision_client, vision_usage, intent, relax_, mixed_)
+                if vq.get("advisory"):
+                    print(f"  визуально (замечания, не ошибки): {', '.join(vq['advisory'])}", flush=True)
+                lessons_new.append({"day": today_s, "failed": list(vq.get("failed") or []),
+                                    "issues": list(vq.get("issues") or [])[:4], "mixed": mixed_})
                 if not vq["pass"]:
                     errs.append("визуально: " + ", ".join(vq["failed"]))
             except Exception as e:                       # noqa: BLE001 — нет ответа → ролик всё равно собираем
@@ -1379,6 +1387,17 @@ def main(argv=None) -> int:
               auto_profile3d=cfg.get("edit", {}).get("style") != "calm",
               trans3d_only=cfg.get("edit", {}).get("three_d") == "transitions",
               max3d_share=c3.get("max_share_of_duration", 0.3))
+    # «обучение монтажёра» (владелец 16.12): что проверка Claude находила в последних роликах — журнал
+    # _autoedit_state/editor_lessons.json; доля ошибки за 14 последних роликов сдвигает выбор кадров (agents/caster)
+    # без новых вызовов Claude
+    today_s = tallinn_now().date().isoformat()
+    lessons_new: list = []
+    lessons_all = {} if args.local else drive.read_json(f"{dcfg['state']}/editor_lessons.json", {})
+    from agents.lessons import rates as lesson_rates
+    ctx.lessons = lesson_rates(lessons_all.get("items", []))
+    if ctx.lessons:
+        print("  уроки (доля ошибок в последних роликах): " + ", ".join(f"{k} {v:.0%}" for k, v in ctx.lessons.items()),
+              flush=True)
     # «текст за чехлом» (этап C §4.2): не чаще 1 ролика из 3 (used.json «text_behind»), тест — всегда
     tb_hist = [d_.get("date", "") for d_ in used_all.get("days", []) if any(d_.get("text_behind") or [])]
     tb_why = ("выключен" if not (quality_on and mst["on"]) else
@@ -2020,6 +2039,14 @@ def main(argv=None) -> int:
     if skipped:
         L.append(f"- Пропущены шаблоны (мало исходников): {', '.join(skipped)}")
     L += ["## Время", ""] + [f"- {k}: {v / 60:.1f} мин" for k, v in timing.items()]
+    if lessons_new and not args.local:
+        try:
+            la_ = drive.read_json(f"{dcfg['state']}/editor_lessons.json", {})
+            la_["items"] = (la_.get("items") or []) + lessons_new
+            la_["items"] = la_["items"][-60:]
+            drive.write_json(f"{dcfg['state']}/editor_lessons.json", la_)
+        except Exception as e:                           # noqa: BLE001
+            print(f"  журнал уроков не записан: {str(e)[:120]}", flush=True)
     if vision_usage and vision_usage.calls:
         u = vision_usage.as_dict()
         L.append(f"- Claude (визуальная проверка): {u['calls']} запросов ≈ ${u['cost_usd']:.3f}")

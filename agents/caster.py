@@ -127,6 +127,9 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                 if first and v(s).get("color") != C:
                     sc -= 3                                     # хук — цвет ролика (3D, подписи, обложка)
             w9 = width916(s)
+            # уроки прошлых проверок + правило монтажёра «первый план — с действием» (agents/lessons)
+            from agents.lessons import shot_bonus
+            sc += shot_bonus(getattr(ctx, "lessons", None) or {}, v(s), first, w9)
             if w9 is not None and need != "detail_macro":
                 if w9 > 0.75:
                     sc -= 2.5                                   # 16.12 «слишком сильный зум»: чехол на весь кадр
