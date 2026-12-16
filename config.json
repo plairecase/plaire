@@ -260,7 +260,9 @@
     "text_behind_max_s": 3.0,
     "text_behind_case_h_min": 0.22,
     "text_behind_shake_max": 0.006,
-    "text_behind_depth_max": 0.5,
+    "text_behind_depth_max": 0.25,
+    "text_behind_layouts": ["L2"],
+    "_note_text_behind": "16.12: Claude-проверка дважды — «текст обрезан чехлом» (L1, за чехлом 40 % строки); эффект только для крупного шрифта L2 и не больше четверти строки",
     "text_behind_show_min": 0.3,
     "stage_c_limit_min": 6
   }

@@ -34,7 +34,8 @@ def settings(cfg: dict | None) -> dict:
             "max_s": float(q.get("text_behind_max_s", 3.0)), "case_h_min": float(q.get("text_behind_case_h_min", 0.22)),
             "shake_max": float(q.get("text_behind_shake_max", 0.006)),
             "depth_max": float(q.get("text_behind_depth_max", 0.5)),
-            "show_min": float(q.get("text_behind_show_min", 0.3))}
+            "show_min": float(q.get("text_behind_show_min", 0.3)),
+            "layouts": tuple(q.get("text_behind_layouts") or ("L1", "L2", "L3"))}
 
 
 def available() -> bool:

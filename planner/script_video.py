@@ -224,8 +224,8 @@ def _text_behind(sc: dict, shot: dict, segm, clips: list[dict], c_before: dict, 
     top, bot = bbox(shot)
     block = _block(sc)
     why = None
-    if lay not in ("L1", "L2", "L3"):
-        why = f"раскладка {lay}"
+    if lay not in st.get("layouts", ("L1", "L2", "L3")):
+        why = f"раскладка {lay}: мелкий шрифт за чехлом читается как обрезанный (QC 16.12)"
     elif d > st.get("max_s", 3.0):
         why = f"план хука {d:.1f} с > {st.get('max_s', 3.0):.0f} с"
     elif c_before.get("detailPull"):
@@ -235,7 +235,7 @@ def _text_behind(sc: dict, shot: dict, segm, clips: list[dict], c_before: dict, 
     elif (getattr(segm, "shake", None) or 0) > st.get("shake_max", 0.006):
         why = "план трясётся"
     line_h = {"L2": 190, "L3": 84}.get(lay, 104)          # высота строки как в MotionText (L1 92/104, L3 70/84)
-    new_top = int(top * 1920 - block + 0.35 * line_h)   # за чехлом — только низ последней строки (~35 % её высоты)
+    new_top = int(top * 1920 - block + 0.2 * line_h)    # за чехлом — только низ последней строки (~20 % её высоты)
     if not why and new_top < 260:
         why = "над чехлом нет места под надпись"
     if why:
