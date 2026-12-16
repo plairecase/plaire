@@ -1,12 +1,16 @@
 """Библиотека 3D-планов Blender: план рендера, сборка клипов, выгрузка (workflow blender_library.yml).
 
-    python -m render3d.library_plan plan [--force] [--stills]   # модели, подбор цвета, список кусков → GITHUB_OUTPUT
+    python -m render3d.library_plan plan [--force] [--stills] [--shots cut_float,dark_reveal]
+                                                                # модели, подбор цвета, список кусков → GITHUB_OUTPUT
     python -m render3d.library_plan render --shot turntable --color cognac --part 0/3   # кусок клипа
     python -m render3d.library_plan finish                      # кадры → mp4, лист превью, Диск, manifest.json
 
 На Диск пишем только в `_autoedit_state/3d_library/` (правило владельца: писать можно только в Done и
 _autoedit_state). В лог и в отчёт — имена файлов, без ID Диска (репозиторий публичный). Реальные кадры в отчёт
 не попадают: в листе только 3D и плашки среднего цвета.
+
+Планы двух модулей: студийные blender_library.SHOTS (mp4) и пакет под reference blender_pack.SHOTS — чехол без фона
+(WebM VP9 с альфа-каналом + точки деталей для выносок в manifest) и тёмное кино (mp4).
 """
 from __future__ import annotations
 
@@ -39,11 +43,34 @@ def lib_cfg(cfg: dict) -> dict:
     return d
 
 
-def script_hash() -> str:
+def script_hash(shot: str | None = None) -> str:
+    """Ключ скрипта. Планы пакета зависят от обоих файлов, студийные — только от blender_library.py: правка пакета
+    не перерисовывает готовую студийную библиотеку."""
+    from render3d import blender_pack as pack
     h = hashlib.sha1()
-    for p in ("render3d/blender_library.py",):
+    files = ["render3d/blender_library.py"] + (["render3d/blender_pack.py"] if shot in pack.SHOTS else [])
+    for p in files:
         h.update((ROOT / p).read_bytes())
     return h.hexdigest()[:10]
+
+
+def all_shots() -> dict:
+    from render3d import blender_library as bl
+    from render3d import blender_pack as pack
+    return {**bl.SHOTS, **pack.SHOTS}
+
+
+def shot_kind(shot: str) -> str:
+    """studio — студийный план (mp4), alpha — без фона (webm с альфой), dark — тёмное кино (mp4)."""
+    from render3d import blender_pack as pack
+    return pack.kind(shot) if shot in pack.SHOTS else "studio"
+
+
+def open_max(shot: str) -> int:
+    from render3d import blender_library as bl
+    from render3d import blender_pack as pack
+    mod = pack if shot in pack.SHOTS else bl
+    return round(max(mod.open_angles(shot, all_shots()[shot][1])))
 
 
 def model_key(f: dict) -> str:
@@ -103,11 +130,27 @@ def _swatch(lab, label: str):
     return im
 
 
+FIELD_BGR = (52, 92, 150)       # плашка под кадры без фона в листах превью (тёплый коньячный, только для просмотра)
+
+
+def flat(png: Path):
+    """Кадр для листа превью: без фона — на цветной плашке (как его положит монтаж), иначе как есть."""
+    import cv2
+    import numpy as np
+    im = cv2.imread(str(png), cv2.IMREAD_UNCHANGED)
+    if im is None or im.ndim == 2 or im.shape[2] == 3:
+        return cv2.imread(str(png))
+    a = im[:, :, 3:4].astype(np.float32) / 255.0
+    bg = np.empty_like(im[:, :, :3]); bg[:] = FIELD_BGR
+    return (im[:, :, :3] * a + bg * (1 - a)).astype(np.uint8)
+
+
 def stills(shots, models: dict, tunes: dict, out: Path) -> Path | None:
     """Быстрая проверка постановки: каждый план × цвет в 3 моментах (540×960, 16 сэмплов) → лист."""
     import cv2
     import numpy as np
     from render3d import blender_library as bl
+    from render3d import blender_pack as pack
     rows = []
     for shot in shots:
         for col in (COLORS if shot != "two_colours" else ("cognac",)):
@@ -116,11 +159,15 @@ def stills(shots, models: dict, tunes: dict, out: Path) -> Path | None:
             ims = []
             for at in STILL_AT:
                 other = "black" if col == "cognac" else "cognac"
-                sc, info = bl.build(shot, str(MODELS / f"{col}.glb"), col, bl.SHOTS[shot][1],
-                                    str(MODELS / f"{other}.glb") if shot == "two_colours" else None,
-                                    tunes.get(col, {}).get("tune"), tunes.get(other, {}).get("tune"))
+                if shot in pack.SHOTS:
+                    sc, info = pack.build(shot, str(MODELS / f"{col}.glb"), col, pack.SHOTS[shot][1],
+                                          tunes.get(col, {}).get("tune"))
+                else:
+                    sc, info = bl.build(shot, str(MODELS / f"{col}.glb"), col, bl.SHOTS[shot][1],
+                                        str(MODELS / f"{other}.glb") if shot == "two_colours" else None,
+                                        tunes.get(col, {}).get("tune"), tunes.get(other, {}).get("tune"))
                 p = bl.render(sc, out / f"{shot}_{col}_{int(at * 100)}", 16, (540, 960), still=at)[0]
-                im = cv2.resize(cv2.imread(str(p)), (270, 480))
+                im = cv2.resize(flat(p), (270, 480))
                 cv2.putText(im, f"{clip_id(shot, col)} {int(at * 100)}%", (6, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.45,
                             (0, 0, 170), 1, cv2.LINE_AA)
                 ims.append(im)
@@ -182,8 +229,13 @@ def cmd_plan(a) -> int:
         import numpy as np
         cv2.imwrite(str(WORK / "colour.jpg"), np.vstack([np.hstack(p) for p in swatches]))
 
-    shots = lc["shots"] or list(bl.SHOTS)
-    shots = [s for s in shots if s in bl.SHOTS]
+    from render3d import blender_pack as pack
+    shots = (lc["shots"] or list(bl.SHOTS)) + (lc.get("pack_shots") or list(pack.SHOTS))
+    if a.shots:                                                  # ручной запуск: только названные планы
+        want = {x.strip() for x in a.shots.split(",") if x.strip()}
+        shots = [s for s in shots if s in want]
+    shots = [s for s in dict.fromkeys(shots) if s in all_shots()]
+    report.append(f"- планы: {', '.join(shots)}")
     if a.stills:
         sheet = stills(shots, models, tunes, WORK / "stills")
         report.append(f"- проверочные кадры: {'stills.jpg' if sheet else 'нет'}")
@@ -195,7 +247,8 @@ def cmd_plan(a) -> int:
             if col not in models or (shot == "two_colours" and len(models) < 2):
                 continue
             cid = clip_id(shot, col)
-            key = f"{keys[col]}|{keys.get('black', '')}|{sh}" if shot == "two_colours" else f"{keys[col]}|{sh}"
+            ssh = script_hash(shot)
+            key = f"{keys[col]}|{keys.get('black', '')}|{ssh}" if shot == "two_colours" else f"{keys[col]}|{ssh}"
             if not a.force and clips.get(cid, {}).get("key") == key:
                 continue
             for k in range(int(lc["parts"])):
@@ -223,6 +276,9 @@ def cmd_render(a) -> int:
             "--out", str(WORK / "frames" / clip_id(a.shot, a.color)), "--samples", str(lc["samples"]),
             "--res", lc["res"], "--part", a.part,
             "--tune", json.dumps(tunes.get(a.color, {}).get("tune") or {})]
+    from render3d import blender_pack as pack
+    if a.shot in pack.SHOTS:
+        return pack.main(args)
     if a.shot == "two_colours":
         args += ["--model2", str(MODELS / f"{other}.glb"), "--tune2", json.dumps(tunes.get(other, {}).get("tune") or {})]
     return bl.main(args)
@@ -232,6 +288,14 @@ def encode(frames_dir: Path, out: Path) -> bool:
     pngs = sorted(frames_dir.glob("f*.png"))
     if not pngs:
         return False
+    if out.suffix == ".webm":
+        # без фона: VP9 с альфа-каналом (Remotion OffthreadVideo transparent), почти без потерь; цвет не меняем
+        cmd = ["ffmpeg", "-y", "-v", "error", "-framerate", "30", "-start_number", str(int(pngs[0].stem[1:])),
+               "-i", str(frames_dir / "f%04d.png"), "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-crf", "16",
+               "-b:v", "0", "-row-mt", "1", "-auto-alt-ref", "0", "-deadline", "good", "-cpu-used", "2",
+               "-vf", "scale=out_color_matrix=bt709:out_range=tv",
+               "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", str(out)]
+        return subprocess.run(cmd).returncode == 0
     # PNG sRGB → H.264 BT.709 без смены цвета (только матрица yuv), качество с запасом для монтажа
     cmd = ["ffmpeg", "-y", "-v", "error", "-framerate", "30", "-start_number", str(int(pngs[0].stem[1:])),
            "-i", str(frames_dir / "f%04d.png"), "-c:v", "libx264", "-preset", "slow", "-crf", "14",
@@ -245,8 +309,8 @@ def cmd_finish(a) -> int:
     import cv2
     import numpy as np
     from analyze import drive
-    from render3d import blender_library as bl
     cfg = _cfg()
+    shots = all_shots()
     state = cfg["drive"]["state"]
     manifest = drive.read_json(f"{state}/{LIB_DIR}/manifest.json", {}) or {}
     manifest.setdefault("clips", {})
@@ -265,27 +329,32 @@ def cmd_finish(a) -> int:
         d = out / cid
         d.mkdir(exist_ok=True)
         for part_dir in frames_root.glob(f"frames-{cid}-*"):
-            for p in part_dir.rglob("f*.png"):
+            for p in list(part_dir.rglob("f*.png")) + list(part_dir.rglob("points.json")):
                 p.replace(d / p.name)
         pngs = sorted(d.glob("f*.png"))
-        need = bl.SHOTS[x["shot"]][1]
+        need = shots[x["shot"]][1]
         if len(pngs) < need:
             lines.append(f"- ❌ {cid}: кадров {len(pngs)} из {need} — не выгружаю")
             continue
-        mp4 = out / f"{cid}.mp4"
-        if not encode(d, mp4):
+        kind = shot_kind(x["shot"])
+        vid = out / f"{cid}.{'webm' if kind == 'alpha' else 'mp4'}"
+        if not encode(d, vid):
             lines.append(f"- ❌ {cid}: ffmpeg не собрал")
             continue
-        drive.upload(mp4, f"{state}/{LIB_DIR}/{cid}.mp4")
-        manifest["clips"][cid] = {"shot": x["shot"], "color": x["color"] if cid != "two_colours" else "both",
-                                  "file": f"{cid}.mp4", "frames": len(pngs), "fps": 30,
-                                  "desc": bl.SHOTS[x["shot"]][0], "key": x["key"],
-                                  "open_max": round(max(bl.open_angles(x["shot"], need))),
-                                  "rendered": time.strftime("%Y-%m-%d"), "bytes": mp4.stat().st_size}
-        lines.append(f"- ✅ {cid}: {len(pngs)} кадров, {mp4.stat().st_size // 1024} КБ — {bl.SHOTS[x['shot']][0]}")
+        drive.upload(vid, f"{state}/{LIB_DIR}/{vid.name}")
+        entry = {"shot": x["shot"], "color": x["color"] if cid != "two_colours" else "both",
+                 "file": vid.name, "frames": len(pngs), "fps": 30, "kind": kind, "alpha": kind == "alpha",
+                 "desc": shots[x["shot"]][0], "key": x["key"], "open_max": open_max(x["shot"]),
+                 "rendered": time.strftime("%Y-%m-%d"), "bytes": vid.stat().st_size}
+        pts = d / "points.json"
+        if pts.exists():
+            entry["points"] = json.loads(pts.read_text())      # {кадр: {деталь: [x, y, видно]}} — для выносок
+        manifest["clips"][cid] = entry
+        lines.append(f"- ✅ {cid}: {len(pngs)} кадров, {vid.stat().st_size // 1024} КБ"
+                     f"{', точки деталей' if pts.exists() else ''} — {shots[x['shot']][0]}")
         ims = []
         for at in (0.05, 0.35, 0.65, 0.95):
-            im = cv2.resize(cv2.imread(str(pngs[min(int(at * len(pngs)), len(pngs) - 1)])), (270, 480))
+            im = cv2.resize(flat(pngs[min(int(at * len(pngs)), len(pngs) - 1)]), (270, 480))
             cv2.putText(im, f"{cid} {int(at * 100)}%", (6, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 0, 170), 1,
                         cv2.LINE_AA)
             ims.append(im)
@@ -312,6 +381,7 @@ def main(argv=None) -> int:
     r.add_argument("--shot", required=True)
     r.add_argument("--color", required=True)
     r.add_argument("--part", required=True)
+    p.add_argument("--shots", default="", help="через запятую: только эти планы")
     f = sub.add_parser("finish")
     f.add_argument("--frames", default="frames")
     a = ap.parse_args(argv)

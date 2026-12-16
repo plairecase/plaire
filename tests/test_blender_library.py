@@ -65,3 +65,19 @@ def test_lib3d_pick_by_meaning():
     # открытие: бит кончается уже открытым чехлом (створка 25–80 % клипа)
     sg = lib3d_segment("open_reveal_cognac", lib["open_reveal_cognac"], 2.0, "cognac")
     assert sg.src_start + sg.src_dur >= 0.8 * 3.0 and sg.src_start + sg.src_dur <= 3.0
+
+
+def test_pack_shots_keys_kinds_and_open():
+    from render3d import blender_pack as pack
+    assert not set(pack.SHOTS) & set(bl.SHOTS)                       # имена клипов не пересекаются
+    for s, (desc, frames, kind) in pack.SHOTS.items():
+        assert desc and 45 <= frames <= 120 and kind in ("alpha", "dark")
+        assert lp.shot_kind(s) == kind
+    assert lp.shot_kind("turntable") == "studio"
+    # правка пакета не перерисовывает студийную библиотеку: у её планов ключ только от blender_library.py
+    assert lp.script_hash("turntable") == lp.script_hash()
+    assert lp.script_hash("cut_float") != lp.script_hash()
+    assert lp.open_max("cut_float") == 0 and lp.open_max("cut_open") == 115
+    a = pack.open_angles("dark_macro_open", 90)
+    assert a[0] == 0.0 and all(y >= x - 1e-9 for x, y in zip(a, a[1:]))
+    assert set(lp.all_shots()) == set(bl.SHOTS) | set(pack.SHOTS)

@@ -2,6 +2,7 @@
 # План (модели, подбор цвета 3D к реальному кадру) → рендер кусками параллельно (Cycles, CPU) → mp4 в
 # _autoedit_state/3d_library/ на Диске + лист превью в ветку autoedit-reports (только 3D, без реальных кадров).
 # Перерисовываются только планы, у которых поменялась модель или скрипт. Claude не вызывается, платных сервисов нет.
+# Пакет под reference (blender_pack.py): чехол без фона (webm с альфой + точки деталей) и тёмное кино-3D.
 name: 3D — библиотека Blender
 
 on:
@@ -17,6 +18,10 @@ on:
         description: "Перерисовать всё и заново подобрать цвет"
         type: boolean
         default: false
+      shots:
+        description: "Только эти планы (через запятую, пусто — все)"
+        type: string
+        default: ""
 
 concurrency:
   group: blender-library
@@ -71,10 +76,12 @@ jobs:
         env:
           IN_STILLS: ${{ inputs.stills }}
           IN_FORCE: ${{ inputs.force }}
+          IN_SHOTS: ${{ inputs.shots }}
         run: |
           args=()
           [ "$IN_STILLS" = "true" ] && args+=(--stills)
           [ "$IN_FORCE" = "true" ] && args+=(--force)
+          [ -n "$IN_SHOTS" ] && args+=(--shots "$IN_SHOTS")
           python -m render3d.library_plan plan "${args[@]}"
       - uses: actions/upload-artifact@v4
         with:
@@ -185,7 +192,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: clips
-          path: work/lib/clips/*.mp4
+          path: |
+            work/lib/clips/*.mp4
+            work/lib/clips/*.webm
           retention-days: 7
       - name: Превью в ветку autoedit-reports
         if: always()
