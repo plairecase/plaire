@@ -1294,8 +1294,11 @@ def main(argv=None) -> int:
         try:
             from analyze import vision as vis
             vision_client = vis.make_client()
-            vision_usage = vis.Usage(cfg["claude"]["model"], cfg["claude"]["price_in_per_m"],
-                                     cfg["claude"]["price_out_per_m"])
+            # по ценам модели проверки (Sonnet): вызовы Haiku (углы 3D) считаются с запасом — лимит не перерасходуется
+            cc_ = cfg["claude"]
+            vision_usage = vis.Usage(cc_.get("qc_model") or cc_["model"],
+                                     cc_.get("qc_price_in_per_m", cc_["price_in_per_m"]),
+                                     cc_.get("qc_price_out_per_m", cc_["price_out_per_m"]))
         except Exception as e:                           # noqa: BLE001
             print(f"  визуальная проверка недоступна: {e}", flush=True)
 

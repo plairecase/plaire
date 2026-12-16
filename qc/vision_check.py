@@ -79,7 +79,8 @@ def _check_once(sheet: Path, purpose: str = "organic", client=None, usage=None, 
 
     client = client or vis.make_client()
     data = base64.standard_b64encode(sheet.read_bytes()).decode("ascii")
-    model = json.loads((ROOT / "config.json").read_text())["claude"]["model"]
+    cc = json.loads((ROOT / "config.json").read_text())["claude"]
+    model = cc.get("qc_model") or cc["model"]
     resp = client.beta.messages.create(
         model=model, max_tokens=3000, system=SYSTEM,
         messages=[{"role": "user", "content": [

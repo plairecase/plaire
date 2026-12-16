@@ -48,7 +48,7 @@ def gate(cfg: dict, data: dict | None, est: float = 0.02) -> tuple["Budget", str
     запуски (ежедневные и ручные) вместе. → (журнал, причина отказа или None)."""
     bc = cfg.get("budget") or {}
     b = Budget(data, bc.get("monthly_usd", 10.0))
-    hard = float(bc.get("daily_hard_usd", 0.6))
+    hard = day_limit(cfg, b)
     if not b.allow(est):
         return b, f"лимит Claude на месяц ${b.limit:.2f} исчерпан (потрачено ${b.spent:.2f})"
     if b.today + est > hard:
@@ -56,6 +56,16 @@ def gate(cfg: dict, data: dict | None, est: float = 0.02) -> tuple["Budget", str
     return b, None
 
 
-def left_today(cfg: dict, b: "Budget") -> float:
+def day_limit(cfg: dict, b: "Budget") -> float:
+    """Лимит дня: остаток месяца (без сегодняшнего) поровну на оставшиеся дни, включая сегодня, но не больше
+    budget.daily_hard_usd — деньги растягиваются на весь месяц, а не уходят за день (как 5 € в прошлый раз)."""
+    import calendar
     bc = cfg.get("budget") or {}
-    return max(0.0, min(float(bc.get("daily_hard_usd", 0.6)) - b.today, b.limit - b.spent))
+    y, m, d = (int(x) for x in b.dkey.split("-"))
+    days_left = calendar.monthrange(y, m)[1] - d + 1
+    pace = max(0.0, b.limit - (b.spent - b.today)) / days_left
+    return round(min(float(bc.get("daily_hard_usd", 0.6)), pace), 4)
+
+
+def left_today(cfg: dict, b: "Budget") -> float:
+    return max(0.0, min(day_limit(cfg, b) - b.today, b.limit - b.spent))

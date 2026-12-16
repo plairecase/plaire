@@ -23,6 +23,10 @@
     "effort": "low",
     "price_in_per_m": 0.1,
     "price_out_per_m": 0.5,
+    "qc_model": "claude-sonnet-5-5",
+    "qc_price_in_per_m": 2.0,
+    "qc_price_out_per_m": 10.0,
+    "_note_qc_model": "владелец 16.12: «израсходуй $10 в месяц, аккуратно» — разметка (много вызовов) на Haiku, визуальная проверка готового ролика (1–3 вызова в день) на Sonnet: она решает, что ролик хороший",
     "max_workers": 4,
     "max_usd_per_run": 0.25,
     "max_usd_index_run": 0.3,
@@ -202,8 +206,8 @@
     "price_per_m": {"in": 0.1, "out": 0.5}
   },
   "budget": {
-    "monthly_usd": 9.0,
-    "_note_monthly": "владелец 16.12 пополнил 10 € (≈ $10.8): лимит $9 в месяц и $0.6 в день на ВСЕ запуски вместе (журнал _autoedit_state/agents_budget.json)",
+    "monthly_usd": 10.0,
+    "_note_monthly": "владелец 16.12: «израсходуй $10 в месяц, трать аккуратно» — $10 в месяц на ВСЕ запуски вместе; в день — остаток месяца поровну на оставшиеся дни, но не больше daily_hard_usd (журнал _autoedit_state/agents_budget.json)",
     "daily_soft_usd": 0.3,
     "daily_hard_usd": 0.6,
     "alert_at": 0.8
