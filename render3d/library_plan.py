@@ -80,6 +80,7 @@ def _out(name: str, value) -> None:
 def real_lab(drive, cfg, color: str):
     """Средний Lab кожи на лучшем реальном кадре того же цвета (как check_models; сам кадр никуда не выгружаем)."""
     from render3d import check_models as cm
+    cm.WORK.mkdir(parents=True, exist_ok=True)              # 16.12: без папки ffmpeg не писал кадр (I/O error)
     dcfg = cfg["drive"]
     index = drive.read_json(f"{dcfg['state']}/clips_index.json", {})
     src_cache = ROOT / "work" / "src"

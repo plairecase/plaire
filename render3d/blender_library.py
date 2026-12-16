@@ -314,6 +314,22 @@ def _key(obj, attr, frame, value):
     obj.keyframe_insert(data_path=attr, frame=frame)
 
 
+def _fit_end(cam, tgt, objs, frame: int, zmid: float, fill: float = 0.74):
+    """Камера в последнем кадре: чехол (с открытой створкой) занимает не больше fill ширины кадра 9:16."""
+    import bpy
+    sc = bpy.context.scene
+    sc.frame_set(frame)
+    bpy.context.view_layer.update()
+    mn, mx = _world_box(objs)
+    w = max(mx.x - mn.x, (mx.z - mn.z) * 9 / 16 / 0.9)
+    half = math.atan(18.0 * 9 / 16 / cam.data.lens)                 # сенсор 36 мм по высоте кадра 9:16
+    d = max(CAM_DIST * 0.9, w / fill / (2 * math.tan(half)) + max(0.0, -mn.y))
+    cx = (mn.x + mx.x) / 2
+    _key(cam, "location", frame, (cx, -d, zmid + 0.4 * d / CAM_DIST))
+    _key(tgt, "location", frame, (cx, 0, zmid))
+    sc.frame_set(1)
+
+
 def _sit(holder, objs, top: float, gap: float = 0.0):
     """Опустить чехол так, чтобы низ касался подиума (в кадре 1)."""
     import bpy
@@ -346,19 +362,35 @@ def build(shot: str, model: str, color: str, frames: int, model2: str | None = N
         for f, a in ((1, -30), (F, 30)):
             _key(case, "rotation_euler", f, (rz.x, rz.y, math.radians(a)))
     elif shot == "open_reveal":
-        # 3/4 слева: створка (петля слева) открывается к зрителю, видно окошко и ремешок
-        for f, a in ((1, 28), (F, 18)):
+        # 3/4: створка (петля слева) открывается к зрителю — видно окошко и ремешок; камера в конце сама
+        # отъезжает и сдвигается так, чтобы открытый чехол целиком был в кадре (16.12: створка уходила за край)
+        for f, a in ((1, 24), (F, 16)):
             _key(case, "rotation_euler", f, (rz.x, rz.y, math.radians(a)))
         _key(cam, "location", 1, (0, -CAM_DIST, zmid + 0.4))
-        _key(cam, "location", F, (0, -CAM_DIST * 0.88, zmid + 0.32))
+        _key(tgt, "location", 1, (0, 0, zmid))
+        _fit_end(cam, tgt, objs, F, zmid)
     elif shot == "light_sweep":
-        bpy.ops.object.light_add(type="AREA", location=(-1.3, -1.0, zmid + 0.25))
+        # «край → заполнение» (Apple): чехол в полутьме под контровым, световая полоса проходит слева направо,
+        # следом разгорается основной свет. Полоса видна бликом на коже, свет — на фоне
+        bpy.ops.object.light_add(type="AREA", location=(-1.4, -1.5, zmid + 0.3))
         bar = bpy.context.object
-        bar.data.shape, bar.data.size, bar.data.size_y, bar.data.energy = "RECTANGLE", 0.05, 1.6, 22
-        bar.rotation_euler = (math.radians(78), 0, 0)
-        _key(bar, "location", 1, (-1.3, -1.0, zmid + 0.25))
-        _key(bar, "location", F, (1.3, -1.0, zmid + 0.25))
-        _key(case, "rotation_euler", 1, (rz.x, rz.y, math.radians(-12)))
+        bar.data.shape, bar.data.size, bar.data.size_y, bar.data.energy = "RECTANGLE", 0.08, 1.8, 140
+        bar.data.color = (1.0, 0.97, 0.92)
+        bar.data.spread = math.radians(7)                  # «сотовая решётка»: узкий луч — полоса света, а не заливка
+        bar.rotation_euler = (math.radians(80), 0, 0)
+        _key(bar, "location", 1, (-1.4, -1.5, zmid + 0.3))
+        _key(bar, "location", int(F * 0.8), (1.4, -1.5, zmid + 0.3))
+        for name in ("key", "fill"):
+            L = bpy.data.objects[name].data
+            full = L.energy
+            for f, k in ((1, 0.08), (int(F * 0.3), 0.12), (int(F * 0.85), 1.0)):
+                L.energy = full * k
+                L.keyframe_insert("energy", frame=f)
+        bgs = sc.world.node_tree.nodes["Background"].inputs["Strength"]
+        for f, v in ((1, 0.05), (int(F * 0.3), 0.07), (int(F * 0.85), 0.25)):
+            bgs.default_value = v
+            bgs.keyframe_insert("default_value", frame=f)
+        _key(case, "rotation_euler", 1, (rz.x, rz.y, math.radians(-14)))
         _key(case, "rotation_euler", F, (rz.x, rz.y, math.radians(-6)))
         _key(cam, "location", 1, (0, -CAM_DIST, zmid + 0.4))
         _key(cam, "location", F, (0, -CAM_DIST * 0.9, zmid + 0.34))
@@ -372,7 +404,8 @@ def build(shot: str, model: str, color: str, frames: int, model2: str | None = N
         _key(cam, "location", F, (0, -1.7, 1.3))
     elif shot == "float_spin":
         z1 = case.location.z + 0.14
-        for f, a, dz in ((1, -90, 0.0), (F // 2, 0, 0.03), (F, 90, 0.0)):
+        # пол-оборота «к герою»: с 3/4 справа до 3/4 слева (16.12: ±90° — половину плана чехол стоял ребром)
+        for f, a, dz in ((1, -55, 0.0), (F // 2, -8, 0.03), (F, 30, 0.0)):
             _key(case, "rotation_euler", f, (rz.x, rz.y, math.radians(a)))
             _key(case, "location", f, (0, 0, z1 + dz))
         tgt.location.z = z1
