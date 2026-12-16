@@ -348,10 +348,11 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             f0, f1 = tl["from"] / fps, (tl["from"] + tl["durationInFrames"]) / fps
             cut_t = clips[tl["clipB"]]["from"] / fps
             sfx[:] = [x for x in sfx if not (f0 - 0.3 <= x["t"] <= f1 + 0.3)]
-            sfx += [{"t": round(f0 + 0.03, 2), "kind": "whoosh", "gain_db": -12, "force": True, "prefer": ("soft", "air")},
-                    {"t": round(max(f0, cut_t - 0.15), 2), "kind": "whoosh", "gain_db": -5, "force": True,
+            sfx += [{"t": round(f0 + 0.03, 2), "kind": "whoosh", "gain_db": -12, "force": True, "t3d": True,
+                     "prefer": ("soft", "air")},
+                    {"t": round(max(f0, cut_t - 0.15), 2), "kind": "whoosh", "gain_db": -5, "force": True, "t3d": True,
                      "prefer": ("swoosh", "swhoosh", "swish", "sweep")},
-                    {"t": round(f1 - 0.03, 2), "kind": "magnet", "gain_db": -6, "force": True}]
+                    {"t": round(f1 - 0.03, 2), "kind": "magnet", "gain_db": -6, "force": True, "t3d": True}]
             # надпись плана B садится вместе с чехлом (planner/motion: landOn — кадр, где 3D уже в позе B)
             land_f = tl["from"] + tl["durationInFrames"] - 1 - tl.get("fade", 0)
             # надпись плана A уходит вместе со взлётом чехла (первые 40 % перехода, до вспышки) — хуку хватает

@@ -47,20 +47,27 @@ def library(listing: list[dict]) -> dict[str, list[str]]:
 PRIORITY = {"magnet": 0, "click": 0, "hit": 0, "whoosh": 1, "shutter": 1, "rise": 1, "flicker": 2, "pop": 2, "tick": 3}
 
 
-def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 0.6, duration: float | None = None,
-         per_s: float = 2.0, recent: set | None = None) -> list[dict]:
+def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 1.0, duration: float | None = None,
+         per_s: float = 3.0, recent: set | None = None) -> list[dict]:
     """SFX на склейки, закрытие и 3D-переходы (владелец 04.12: «много, но уместных»; 04.12 (2): «перебор» —
     в меру; 05.12: «больше SFX в тему» — 0.6 → 0.3 с, мелкие звуки тише): не чаще 1 на min_gap с; в тесноте остаётся более важный звук; внутри 3D-перехода — только его
     слои. Магнит = короткий щелчок + тихий низкий удар под ним (в библиотеке нет «магнита» — так он весомее).
     Один и тот же файл два раза подряд не ставим.
-    Владелец 16.12: «SFX очень перегружен и повторяются — разные и уместные»: не чаще 1 на 0.6 с, всего не больше
-    1 на per_s секунд ролика (11 с → 5), удар (hit) на склейке — один на ролик, файл в ролике не повторяется
+    Владелец 16.12: «SFX очень перегружен и повторяются — разные и уместные»: не чаще 1 на 1 с, всего не больше
+    1 на per_s секунд ролика (14 с → 4), удар (hit) на склейке — один на ролик, файл в ролике не повторяется
     (пока есть другие), файлы последних роликов (recent) — в конце очереди."""
     forced = [c for c in cues if c.get("force")]
     hits = [c for c in forced if c["kind"] == "hit"]
     forced = [c for c in forced if c["kind"] != "hit"] + hits[:1]
     cap = max(3, int((duration or 0) / per_s)) if duration else None
-    forced = sorted(forced, key=lambda c: (PRIORITY.get(c["kind"], 2), c["t"]))
+    forced = sorted(forced, key=lambda c: (not c.get("t3d"), PRIORITY.get(c["kind"], 2), c["t"]))
+    # 17.12 после правки всё ещё 7 звуков за 14 с (вжух каждую секунду): обязательные звуки тоже не теснее min_gap,
+    # кроме слоёв одного 3D-перехода (разгон, вжух, магнит — один звук перехода)
+    fk: list[dict] = []
+    for c in forced:
+        if all(abs(c["t"] - k["t"]) >= min_gap or (c.get("t3d") and k.get("t3d")) for k in fk):
+            fk.append(c)
+    forced = fk
     if cap is not None:
         forced = forced[:cap]
     rest = sorted((c for c in cues if not c.get("force")

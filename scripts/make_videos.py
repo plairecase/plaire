@@ -702,6 +702,7 @@ def main(argv=None) -> int:
                 why = f"ошибка: {e}"
             if why:
                 print(f"  3D-переход {l['scene']} убран: {why} — обычная склейка", flush=True)
+                p.trans_removed = (getattr(p, "trans_removed", None) or []) + [f"{l['scene']}: {why}"]
                 layers.remove(l)
                 cb["transitionIn"] = l.get("restoreClip") or {"type": "punch", "frames": 4}
                 if l.get("restoreClipOut"):
@@ -1041,6 +1042,9 @@ def main(argv=None) -> int:
             print(f"  3d_landing: IoU {res['iou']}, угол {res.get('angle_diff')}°", flush=True)
             if not res["ok"]:
                 errs.append(f"3D-переход не попал в план B (IoU {res['iou']} < 0.8 или угол > 5°)")
+        for tr_ in (getattr(p, "trans_removed", None) or []) if getattr(p, "script", None) else []:
+            # владелец 16.12: «не было 3D-анимации» — переход, убранный из-за позы чехла, тоже повод для новой попытки
+            errs.append(f"3D-переход не попал в план B (поза не определилась — {tr_})")
         # праздничный план заканчивается CTA (docs/xmas-2026.md 3.2), лупа нет — разрыв не проверяем
         if p.purpose == "organic" and not (getattr(p, "script", None) or {}).get("locked_text"):
             ss = loop_ssim(final)

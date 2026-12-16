@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 
-from planner.templates import (Ctx, Plan, Segment, bbox, brand, case_center, check_item, frames, seg, text_color,
+from planner.templates import (_geom, framing, Ctx, Plan, Segment, bbox, brand, case_center, check_item, frames, seg, text_color,
                                usable_len)
 
 COMPAT = {"open": {"open", "closing"}, "closed": {"closed", "opening"},
@@ -878,6 +878,16 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
     return plan
 
 
+def _fit3d(s: dict):
+    """Чехол в кадре ролика после кадрирования: (ширина, центр x, высота) в долях кадра, или None."""
+    g = _geom(s)
+    if g is None:
+        return None
+    wf, xc, top, bot = g
+    z, x0, _ = framing(s)
+    return wf * z, (xc - x0) * z if z != 1.0 else xc, bbox(s)[1] - bbox(s)[0]
+
+
 def _transition(kind, ctx, chosen, clips, clip_roles, after3d, seg3d_layers, screens, ib, fps, model, C):
     """3D-переход между двумя реальными планами одного цвета (раздел 2).
 
@@ -903,6 +913,13 @@ def _transition(kind, ctx, chosen, clips, clip_roles, after3d, seg3d_layers, scr
         b_closed = v(b_shot).get("start_state") in ("closed", "closing")
         if ("A" in poses and not a_closed) or ("B" in poses and not b_closed):
             continue                                       # поза открытого чехла не совпадёт с моделью без клапана
+        # владелец 16.12 «не было 3D»: 17.12 переход не сел — в A чехол у края кадра, в B чехол на весь кадр.
+        # Посадка 3D надёжна, когда чехол в B целиком в кадре и не у края, а в A не у края.
+        ga, gb = _fit3d(a_shot), _fit3d(b_shot)
+        if gb and (gb[0] > 0.85 or gb[2] > 0.62 or not 0.18 <= gb[1] <= 0.82):
+            continue
+        if ga and not 0.15 <= ga[1] <= 0.85:
+            continue
         changed = v(a_shot).get("world") != v(b_shot).get("world")
         if kind == "t_push_through" and not changed:
             continue                                       # «влёт в фактуру» — только на смене мира
@@ -920,7 +937,7 @@ def _transition(kind, ctx, chosen, clips, clip_roles, after3d, seg3d_layers, scr
             continue
         if clips[k]["from"] + clips[k]["durationInFrames"] - land < int(0.35 * fps):
             continue
-        score = 1.0
+        score = 1.0 + (2.0 if gb and 0.2 <= gb[2] <= 0.5 else 0.0)   # чехол B среднего размера — посадка точнее
         if kind == "t_flip_profile" and (clip_roles[k] == "profile" or clip_roles[k - 1] == "profile"):
             score += 5                                     # переворот на ребро — рядом с планом торца / Ultra-slim
         if kind == "t_spin_match" and clip_roles[k] != clip_roles[k - 1]:
