@@ -1,6 +1,6 @@
 # Шаг 4. Тестовые ролики (_xmas_TEST)
 
-seed: `76135` (повторить тот же монтаж: run с этим seed)
+seed: `95279` (повторить тот же монтаж: run с этим seed)
 
 **Праздники 2026-12-17** — фаза gift, промо FIRST20 вкл, отсечка 2026-12-20.
 
@@ -23,27 +23,27 @@ seed: `76135` (повторить тот же монтаж: run с этим seed
 
 ## 01_script_organic
 - organic, 14.1 с, 6 планов, цвет black, сетка 136 BPM
-- монтаж по сценарию: мир gloves 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
-- планы: a_introducing_open (gloves, black, руки gloves) → a_fact_single (gloves, black, руки gloves) → open_inside (gloves, black, руки gloves) → a_fact_single (gloves, black, руки gloves) → a_fact_single (gloves, black, руки gloves) → cta (gloves, black, руки gloves)
+- монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
+- планы: a_introducing_open (studio_paper, black) → a_fact_single (studio_paper, black) → open_inside (studio_paper, black) → open_inside (studio_paper, black) → a_fact_single (studio_paper, black) → cta (studio_paper, black)
 - тексты: «Still in his wallet?» → «Stop keeping condoms / in your wallet» → «Give him a case instead» → «Holds 2» → «Order by Dec 20 for Christmas» → «Free EU shipping · Link in bio»
-- 3D: переход нет, 3D-планы нет, финал нет, модель black, доля 3D 6 %
+- 3D: переход t_spin_match, 3D-планы нет, финал нет, модель black, доля 3D 6 %
 - проверки: первая склейка 2.63 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.65 с, цена на экране: нет
-- сценарий `2026-12-17_x17b_gloves_black` (problem_solution): a_introducing_open → a_fact_single → open_inside → a_fact_single → a_fact_single → cta; раскладка L3, анимация words, звук music
-- исходники: IMG_1393.mov, IMG_1945.mov, IMG_1948.MOV
-- чехол в кадре: план 1 IMG_1945.mov: чехол виден 64% → лучше в дубле нет; план 6 IMG_1945.mov: чехол виден 18% → сдвиг +1.25 с, теперь 64%
-- звук: музыка «ssstik.io_1796313092113», 136 BPM, с 23.3 с; слов нет (Whisper); -14.0 LUFS, пик -1.9 dBTP; SFX: whoosh «soft whoosh 1.wav» 0.3 с, whoosh «swhoosh.wav» 2.5 с, hit «end hit.wav» 2.6 с, whoosh «soft whoosh 2.wav» 3.8 с, whoosh «harsh whoosh 2.wav» 4.7 с, whoosh «air.wav» 6.0 с, whoosh «harsh whoosh 1.wav» 6.9 с
-- качество (этап A): x264 crf 17, vmaf 99.04, 16546 кбит/с, 29.16 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 4 из 6 (кроп 0.0%, 0.0%, 0.0%, 0.0%); шумоподавление 0; шум планов 2.55, 2.09, 10.45, 13.51, 1.08, 2.67
-- HyperFrames: склейки по плану найдены 5/5, лишние склейки/вспышки на 6.60 с; надпись 1 «Still in his wallet?» выходит из безопасной зоны (x 0–1080); надпись 2 «Stop keeping condoms / in your wallet» выходит из безопасной зоны (x 0–1005); надпись 5 «Order by Dec 20 for Christmas» выходит из безопасной зоны (x 0–951); надпись 6 «Free EU shipping · Link in bio» выходит из безопасной зоны (x 0–1080)
-- попыток: 2 (взята 2-я); луп SSIM: —
+- сценарий `2026-12-17_x17b_studio_black` (problem_solution): a_introducing_open → a_fact_single → open_inside → open_inside → a_fact_single → cta; раскладка L3, анимация words, звук music
+- исходники: IMG_1384.MOV, IMG_1386.MOV
+- чехол в кадре: во всех планах ✅
+- звук: музыка «ssstik.io_1796312766440», 136 BPM, с 0.0 с; слова (Whisper): «I'm gonna lie if I take over and I stay another day If that's all right, you sou»; -14.0 LUFS, пик -6.5 dBTP; SFX: hit «hit 808.wav» 2.6 с, whoosh «soft whoosh 1.wav» 11.1 с, whoosh «swhoosh.wav» 11.3 с, magnet «gear click.wav» 11.9 с, hit «end hit.wav» 11.9 с
+- качество (этап A): x264 crf 17, vmaf 98.18, 7315 кбит/с, 12.89 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 0 из 6; шумоподавление 0; шум планов 4.7, 5.8, 1.78, 3.8, 5.61, 5.66
+- HyperFrames: склейки по плану найдены 4/4
+- попыток: 1 (взята 1-я); луп SSIM: —
 - визуально (Claude): —
-- проверка: ❌ motion: посадка надписи 6 не на долю (360 кадр); визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами; подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись tiktok похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись tiktok похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись tiktok похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись pinned_comment похожа на один из последних 10 роликов (1.00 ≥ 0.8)
-- обложка: cover: failed — нет годного кадра (отсеяно — чехол у края кадра: 15, нет места под текст: 10, чехол 2.0% кадра — мелко: 3, чехол виден < 80 % (индекс): 2, чехол 3.1% кадра — мелко: 2, чехол 3.3% кадра — мелко: 1, чех
+- проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами; подпись tiktok похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (1.00 ≥ 0.8)
+- обложка: cover: failed — C4-B2-L2-G0-T4-M1 [IMG_1386.MOV@4.21]: pHash близко к обложке 01_script_organic (4 < 12); SSIM с обложкой 01_script_organic 0.84 ≥ 0.75; C3-B3-L3-G0-T3-M3 [IMG_1386.MOV@4.21]: pHash близко к обложке 0
 
 ## Время
 
-- качество (этап A): 6.7 мин
-- нарезка: 8.3 мин
-- рендер: 5.3 мин
-- обложки: 0.8 мин
-- загрузка на Диск: 1.4 мин
-- всего: 26.0 мин
+- качество (этап A): 2.4 мин
+- нарезка: 3.8 мин
+- рендер: 2.3 мин
+- обложки: 2.3 мин
+- загрузка на Диск: 4.1 мин
+- всего: 18.0 мин
