@@ -1,6 +1,6 @@
 import React from 'react';
 import {Easing, interpolate, Sequence, spring, useCurrentFrame, useVideoConfig} from 'remotion';
-import {effects, FONT, motion, palette, TEXT_LEFT, TEXT_RIGHT, type} from '../brand';
+import {effects, FONT, motion, palette, TEXT_LEFT, TEXT_RIGHT, type, scrimBackground} from '../brand';
 import {DISPLAY_FAMILY} from '../fonts';
 import type {TextColor, TextScreen} from '../types';
 import {appear, disappear, msToFrames} from './anim';
@@ -57,7 +57,7 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'f
     {s.scrim ? (
       // разбор монтажа: белый текст на пёстром фоне читается только с мягким затемнением за ним
       <div style={{position: 'absolute', left: 0, right: 0, top: Math.max(0, top - 160), height: 560, opacity: out * 0.9,
-        background: 'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.38) 35%, rgba(0,0,0,0.3) 65%, rgba(0,0,0,0) 100%)'}} />
+        background: scrimBackground(s.scrimAlpha)}} />
     ) : null}
     <div style={{position: 'absolute', left: TEXT_LEFT, top, width: TEXT_RIGHT - TEXT_LEFT, opacity: out,
       // рост от точки 30 % ширины: строка до 840 px остаётся в кадре и при 115 % (края 82…1048 px)

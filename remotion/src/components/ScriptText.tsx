@@ -1,6 +1,6 @@
 import React from 'react';
 import {Easing, interpolate, Sequence, useCurrentFrame, useVideoConfig} from 'remotion';
-import {effects, FONT, palette, TEXT_LEFT, TEXT_RIGHT} from '../brand';
+import {effects, FONT, palette, TEXT_LEFT, TEXT_RIGHT, scrimBackground} from '../brand';
 import {DISPLAY_FAMILY} from '../fonts';
 import type {TextScreen} from '../types';
 import {msToFrames} from './anim';
@@ -124,7 +124,7 @@ const ScreenView: React.FC<{s: TextScreen}> = ({s}) => {
     <>
       {scrim ? (
         <div style={{position: 'absolute', left: 0, right: 0, top: Math.max(0, top - 160), height: 560, opacity: outP * 0.9,
-          background: 'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.38) 35%, rgba(0,0,0,0.3) 65%, rgba(0,0,0,0) 100%)'}} />
+          background: scrimBackground(s.scrimAlpha)}} />
       ) : null}
       <div style={{position: 'absolute', top, fontFamily: FAMILY, textWrap: 'balance', ...style,
         opacity: outP * inP, transform: `translateY(${(1 - inP) * 8}px)`}}>

@@ -25,6 +25,7 @@ class Track:
     start_s: float                     # с какой секунды трека начинается ролик
     beats: list[float] = field(default_factory=list)      # доли от начала ролика, с
     downbeats: list[float] = field(default_factory=list)  # сильные доли (каждая 4-я)
+    vocal_free: bool | None = None     # кусок выбран между вокальными партиями (Whisper); None — не проверяли
 
 
 def candidates(listing: list[dict], recent: set[str] | None = None) -> list[str]:
@@ -33,8 +34,12 @@ def candidates(listing: list[dict], recent: set[str] | None = None) -> list[str]
     return fresh or names
 
 
-def analyze(path: Path, length_s: float, rng: random.Random) -> Track:
-    """BPM, доли и отрезок трека с наибольшей энергией (обычно припев/дроп)."""
+def analyze(path: Path, length_s: float, rng: random.Random,
+            avoid: list[tuple[float, float]] | None = None, max_s: float | None = None) -> Track:
+    """BPM, доли и отрезок трека с наибольшей энергией (обычно припев/дроп).
+
+    avoid — где поют (lyrics.vocal_spans по первым max_s с): начало берём так, чтобы кусок ролика не задевал вокал
+    (запас 0.3 с); нет такого куска — как раньше, самый яркий."""
     import librosa
     import numpy as np
 
@@ -69,6 +74,14 @@ def analyze(path: Path, length_s: float, rng: random.Random) -> Track:
                      beats=[round(float(b - first), 3) for b in rel], downbeats=[round(float(b - first), 3) for b in down])
     # кандидаты начала: сильные доли, после которых хватает трека
     starts = [b for i, b in enumerate(beats) if i % 4 == 0 and b + need < dur and b > 3.0] or [0.0]
+    vocal_free = None
+    if avoid is not None:
+        lim = min(dur, max_s) if max_s else dur
+        clean = [s for s in starts if s + need <= lim
+                 and not any(a < s + need + 0.3 and b > s - 0.3 for a, b in avoid)]
+        vocal_free = bool(clean)
+        if clean:
+            starts = clean
     def energy(s):
         m = (t_rms >= s) & (t_rms < s + need)
         return float(rms[m].mean()) if m.any() else 0.0
@@ -79,7 +92,7 @@ def analyze(path: Path, length_s: float, rng: random.Random) -> Track:
     first_idx = int(np.argmin(np.abs(beats - start))) if len(beats) else 0
     down = [round(float(b) - start, 3) for i, b in enumerate(beats) if start <= b < start + need and (i - first_idx) % 4 == 0]
     return Track(file=path.name, title=Path(path.name).stem, bpm=round(bpm, 1), start_s=round(start, 2),
-                 beats=rel, downbeats=down)
+                 beats=rel, downbeats=down, vocal_free=vocal_free)
 
 
 def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], sfx_dir: Path,

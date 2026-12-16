@@ -1,6 +1,6 @@
 import React from 'react';
 import {interpolate, useCurrentFrame, useVideoConfig} from 'remotion';
-import {effects, palette, TEXT_LEFT, TEXT_RIGHT} from '../brand';
+import {effects, palette, TEXT_LEFT, TEXT_RIGHT, scrimBackground} from '../brand';
 import {VAR_FAMILY} from '../fonts';
 import {appleSpring, ease} from '../motion';
 import type {MotionSpec, TextScreen} from '../types';
@@ -267,7 +267,7 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
   const scrim = s.scrim && !L.plate && m.style === 'apple' ? (
     <div style={{position: 'absolute', left: 0, right: 0, top: Math.max(0, top - 160), height: 560,
       opacity: 0.9 * inP * blockOpacity * (1 - split),
-      background: 'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.38) 35%, rgba(0,0,0,0.3) 65%, rgba(0,0,0,0) 100%)'}} />
+      background: scrimBackground(s.scrimAlpha)}} />
   ) : null;
 
   if (split > 0) {

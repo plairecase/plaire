@@ -154,6 +154,30 @@ def ssim_frames(a, b) -> float:
     return round(((2 * ma * mb + c1) * (2 * cov + c2)) / ((ma ** 2 + mb ** 2 + c1) * (va + vb + c2)), 3)
 
 
+def text_tone(g) -> dict:
+    """Цвет надписи и сила затемнения по фону под ней (g — яркость 0…255 полосы текста в кадре).
+
+    ink — только на светлом спокойном фоне (или светлом почти без тёмных пятен); иначе белый с тенью, сила тени —
+    чтобы яркие места фона (90-й перцентиль) после затемнения были не светлее ~0.42: 16.12 Claude-проверка — белый
+    текст на белом столе «бледный, плохо читается» при прежних фиксированных 0.38.
+    """
+    import numpy as np
+    g = np.asarray(g, dtype=float) / 255.0
+    lum, detail = float(g.mean()), float(g.std() * 255)
+    p90, dark = float(np.percentile(g, 90)), float((g < 0.40).mean())
+    calm = detail < 32
+    out = {"measured": {"lum": round(lum, 2), "detail": round(detail, 1), "p90": round(p90, 2), "dark": round(dark, 2)}}
+    if lum > 0.6 and (calm or dark < 0.05):
+        out.update(color="ink", scrim=False)
+        return out
+    need = (1 - 0.42 / p90) / 0.9 if p90 > 0.42 else 0.0          # 0.9 — прозрачность слоя тени в компонентах
+    scrim = bool(need > 0.1 or not calm)
+    out.update(color="white", scrim=scrim)
+    if scrim:
+        out["scrimAlpha"] = round(min(max(need, 0.38), 0.62), 2)
+    return out
+
+
 def text_timeline(props: dict) -> list[str]:
     """fix-01 §9: нет интервалов > 1.5 с без текста; нет «хвостов» (текст пропал раньше конца плана)."""
     fps = props["fps"]
@@ -492,7 +516,15 @@ def main(argv=None) -> int:
             try:
                 path = music_dir / name if args.local else drive.download(dcfg["music"], name, music_dir / name,
                                                                          file_id=mids.get(name))
-                tr_ = music_mod.analyze(path, 13.0, rng)
+                try:                                     # где поют — чтобы взять кусок без слов (16.12)
+                    spans = lyrics_mod.vocal_spans(path)
+                except Exception as e:                   # noqa: BLE001
+                    spans = None
+                    print(f"  трек {name}: разметка вокала не вышла ({str(e)[:60]})", flush=True)
+                tr_ = music_mod.analyze(path, 13.0, rng, avoid=spans, max_s=120.0)
+                if spans:
+                    print(f"  трек {name}: вокал {len(spans)} фраз(ы); кусок без слов: "
+                          f"{'да, с ' + format(tr_.start_s, '.1f') + ' с' if tr_.vocal_free else 'нет'}", flush=True)
                 # Whisper: что спето в куске, который пойдёт в ролик; мат и откровенное — трек не берём
                 try:
                     ly = lyrics_mod.check(path, tr_.start_s, 16.0)
@@ -687,12 +719,8 @@ def main(argv=None) -> int:
             if y1 - y0 < 10:
                 continue
             g = cv2.cvtColor(fr[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY).astype(float)
-            lum, detail = g.mean() / 255, g.std()
-            lum, detail = float(lum), float(detail)
-            calm = detail < 32
-            sc["color"] = "ink" if lum > 0.6 and calm else "white"
-            sc["scrim"] = bool(sc["color"] == "white" and (not calm or lum > 0.45))   # пёстрый/светлый фон → мягкая тень сверху
-            sc["measured"] = {"lum": round(lum, 2), "detail": round(detail, 1)}
+            sc.pop("scrimAlpha", None)
+            sc.update(text_tone(g))
 
     def push_scale(clip: dict, f: int) -> float:
         s0, s1 = clip.get("pushIn") or [1.0, 1.0]
