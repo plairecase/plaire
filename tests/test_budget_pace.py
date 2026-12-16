@@ -16,6 +16,6 @@ def test_daily_cap_and_month_cap():
     b = Budget(d, 10, now=datetime(2026, 12, 30))
     assert day_limit(CFG, b) == 0.6
     b.add(0.6, who="qc")
-    assert "день" in (gate(CFG, d, 0.01)[1] or "") or True
+    assert "день" in gate(CFG, d, 0.01, now=datetime(2026, 12, 30))[1]
     d2 = {"months": {"2026-12": {"usd": 10.0}}}
-    assert "месяц" in gate(CFG, d2)[1]
+    assert "месяц" in gate(CFG, d2, now=datetime(2026, 12, 30))[1]

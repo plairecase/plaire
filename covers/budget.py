@@ -43,11 +43,11 @@ class Budget:
         self.dirty = True
 
 
-def gate(cfg: dict, data: dict | None, est: float = 0.02) -> tuple["Budget", str | None]:
+def gate(cfg: dict, data: dict | None, est: float = 0.02, now: datetime | None = None) -> tuple["Budget", str | None]:
     """Можно ли сейчас тратить Claude: лимит месяца (budget.monthly_usd) и дня (budget.daily_hard_usd) — на ВСЕ
     запуски (ежедневные и ручные) вместе. → (журнал, причина отказа или None)."""
     bc = cfg.get("budget") or {}
-    b = Budget(data, bc.get("monthly_usd", 10.0))
+    b = Budget(data, bc.get("monthly_usd", 10.0), now=now)
     hard = day_limit(cfg, b)
     if not b.allow(est):
         return b, f"лимит Claude на месяц ${b.limit:.2f} исчерпан (потрачено ${b.spent:.2f})"
