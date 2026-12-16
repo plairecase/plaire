@@ -42,3 +42,15 @@ def test_music_window_avoids_vocals(tmp_path):
     assert tr.vocal_free and tr.start_s + 14.0 <= 38.0 - 0.3 + 1e-6
     tr2 = music.analyze(p, 13.0, random.Random(1), avoid=[(0.0, 60.0)])
     assert tr2.vocal_free is False                                    # без чистого куска — как раньше
+
+
+def test_text_tone_bright_busy_midtones_go_white():
+    import numpy as np
+    from scripts.make_videos import text_tone
+    g = np.full((200, 800), 0.86 * 255)
+    for x in range(0, 800, 80):                    # «листья»: полосы средних тонов ~0.5 по светлому столу
+        g[:, x:x + 26] = 0.5 * 255
+    t = text_tone(g)
+    assert t["color"] == "white" and t["scrim"] and t["scrimAlpha"] >= 0.5
+    paper = np.full((200, 800), 0.9 * 255) + np.random.default_rng(1).normal(0, 6, (200, 800))
+    assert text_tone(paper)["color"] == "ink"     # светлая бумага с фактурой — тёмный текст как раньше

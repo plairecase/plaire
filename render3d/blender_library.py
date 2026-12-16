@@ -32,7 +32,11 @@ SHOTS = {
     "edge_reveal": ("чехол поворачивается с лица на ребро — видно, какой он тонкий", 75),
     "two_colours": ("оба цвета рядом на подиуме, камера медленно облетает", 75),
 }
-BG = (0.93, 0.89, 0.84)            # тёплый бежевый фон (палитра сайта: бумага / лён)
+BG = (0.93, 0.84, 0.72)            # тёплый бежевый фон (палитра сайта: бумага / лён)
+# подсветка фона (в студии — отдельный свет на бумагу): без неё AgX делал фон серым (195,193,191), а студийная
+# бумага в реальных планах — тёплая (~222,211,201); 16.12 Claude-проверка: «планы не как одно место»
+BG_GLOW = (1.0, 0.64, 0.36)
+BG_GLOW_STRENGTH = 1.0
 STONE = (0.86, 0.82, 0.76)         # травертин
 CASE_H = 0.6                       # длинная сторона чехла в сцене, м (настоящий 8 см — масштаб для глубины резкости)
 CAM_DIST = 3.6                     # чехол ≈ 55 % ширины кадра 9:16 (владелец 16.12: «слишком сильный зум»)
@@ -100,7 +104,11 @@ def _stage(plinth: bool = True, wide: bool = False) -> float:
     floor.location.y = 2.0
     mod = floor.modifiers.new("bevel", "BEVEL")
     mod.width, mod.segments = 3.0, 24
-    floor.data.materials.append(_mat("bg", BG, 0.9, 0.02))
+    m_bg = _mat("bg", BG, 0.9, 0.02)
+    b_bg = m_bg.node_tree.nodes["Principled BSDF"]
+    b_bg.inputs["Emission Color"].default_value = (*BG_GLOW, 1)
+    b_bg.inputs["Emission Strength"].default_value = BG_GLOW_STRENGTH
+    floor.data.materials.append(m_bg)
     bpy.ops.object.shade_smooth()
     if not plinth:
         return 0.0
@@ -392,9 +400,12 @@ def build(shot: str, model: str, color: str, frames: int, model2: str | None = N
                 L.energy = full * k
                 L.keyframe_insert("energy", frame=f)
         bgs = sc.world.node_tree.nodes["Background"].inputs["Strength"]
+        glow = bpy.data.materials["bg"].node_tree.nodes["Principled BSDF"].inputs["Emission Strength"]
         for f, v in ((1, 0.05), (int(F * 0.3), 0.07), (int(F * 0.85), 0.25)):
             bgs.default_value = v
             bgs.keyframe_insert("default_value", frame=f)
+            glow.default_value = BG_GLOW_STRENGTH * v / 0.25          # фон разгорается вместе со светом
+            glow.keyframe_insert("default_value", frame=f)
         _key(case, "rotation_euler", 1, (rz.x, rz.y, math.radians(-14)))
         _key(case, "rotation_euler", F, (rz.x, rz.y, math.radians(-6)))
         _key(cam, "location", 1, (0, -CAM_DIST, zmid + 0.4))

@@ -140,13 +140,18 @@ def ask_angles(client, usage, frA, frB, model: str) -> dict:
                    "LEFT edge is closer to the camera and the RIGHT edge farther. ±90 = only the thin edge is seen.\n"
                    "- pitch: rotation around the horizontal axis. Positive = the TOP edge is closer to the camera.\n"
                    "confident = false if the case is mostly hidden by hands or you cannot tell.")}]
+    # 16.12 x16b: «Expecting value: line 1 column 1» — 400 токенов не хватало (ответ обрывался до JSON) и
+    # переход убирался целиком; запас 1500 (Haiku: < $0.001), пустой/оборванный ответ → None (угол по маске)
     resp = client.beta.messages.create(
-        model=model, max_tokens=400, messages=[{"role": "user", "content": content}],
+        model=model, max_tokens=1500, messages=[{"role": "user", "content": content}],
         output_config={"effort": "low", "format": {"type": "json_schema", "schema": ANGLES}},
         betas=["server-side-fallback-2026-07-01"], fallbacks="default")
     if usage:
         usage.add(resp)
-    r = json.loads("".join(b.text for b in resp.content if b.type == "text"))
+    txt = "".join(b.text for b in resp.content if b.type == "text").strip()
+    if not txt or getattr(resp, "stop_reason", None) in ("max_tokens", "refusal"):
+        return {"confident": False, "why": f"нет ответа ({getattr(resp, 'stop_reason', None)})"}
+    r = json.loads(txt)
     for k in ("a", "b"):
         r[k]["yaw"] = max(-90.0, min(90.0, float(r[k]["yaw"])))
         r[k]["pitch"] = max(-60.0, min(60.0, float(r[k]["pitch"])))

@@ -165,9 +165,13 @@ def text_tone(g) -> dict:
     g = np.asarray(g, dtype=float) / 255.0
     lum, detail = float(g.mean()), float(g.std() * 255)
     p90, dark = float(np.percentile(g, 90)), float((g < 0.40).mean())
+    mid = float((g < 0.62).mean())                                   # средние тона (листья, тени, предметы)
     calm = detail < 32
-    out = {"measured": {"lum": round(lum, 2), "detail": round(detail, 1), "p90": round(p90, 2), "dark": round(dark, 2)}}
-    if lum > 0.6 and (calm or dark < 0.05):
+    out = {"measured": {"lum": round(lum, 2), "detail": round(detail, 1), "p90": round(p90, 2), "dark": round(dark, 2),
+                        "mid": round(mid, 2)}}
+    # 16.12 x16b: тёмный текст на листьях растения «плохо читается на пёстром фоне» — прежнее «dark < 0.05» пропускало
+    # средние тона; ink на неспокойном фоне — только если под текстом почти всё светлое
+    if lum > 0.6 and (calm or (dark < 0.05 and mid < 0.08)):
         out.update(color="ink", scrim=False)
         return out
     need = (1 - 0.42 / p90) / 0.9 if p90 > 0.42 else 0.0          # 0.9 — прозрачность слоя тени в компонентах
@@ -760,8 +764,15 @@ def main(argv=None) -> int:
                     ang = None
                     if vision_client is not None:
                         fa_img, fb_img = (A or B)["frame"], (B or A)["frame"]
-                        ang = pose3d.ask_angles(vision_client, vision_usage, fa_img, fb_img, cfg["claude"]["model"])
-                        if not ang["confident"]:
+                        try:                             # угол от Claude — уточнение, без него переход всё равно ставим
+                            ang = pose3d.ask_angles(vision_client, vision_usage, fa_img, fb_img, cfg["claude"]["model"])
+                        except Exception as e_:          # noqa: BLE001
+                            print(f"  3D-переход {l['scene']}: угол от Claude не получен ({type(e_).__name__}) —"
+                                  " наклон по маске", flush=True)
+                            ang = None
+                        if ang and not ang.get("confident"):
+                            if ang.get("why"):
+                                print(f"  3D-переход {l['scene']}: угол от Claude — {ang['why']}; наклон по маске", flush=True)
                             ang = None                       # наклон — по сужению лицевой стороны; попадание проверит 3d_landing
                     if not why:
                         if A:
@@ -2053,7 +2064,10 @@ def main(argv=None) -> int:
               "- тексты: " + " → ".join(f"«{sc['text']}»" for sc in p.props['screens']),
               "- 3D: " + (lambda th: (f"переход {th.get('transition') or 'нет'}, 3D-планы "
                                       f"{', '.join(th.get('segment') or []) or 'нет'}, финал {th.get('endcard') or 'нет'}, модель {th.get('model')}, "
-                                      f"доля 3D {int(th.get('share', 0) * 100)} %") if th else "нет")(getattr(p, "three", None)),
+                                      f"доля 3D {int(th.get('share', 0) * 100)} %") if th else "нет")(getattr(p, "three", None))
+              + (lambda lb: f"; Blender: {', '.join(c['lib3d'] for c in lb)} "
+                            f"({sum(c['durationInFrames'] for c in lb) / p.props['fps']:.1f} с)" if lb else "")(
+                  [c for c in p.props.get("clips", []) if c.get("lib3d")]),
               f"- проверки: первая склейка {p.checks.get('first_cut_s')} с, склейки на долях "
               f"{'✅' if p.checks.get('cuts_on_beats', True) else '❌'}, целые такты {'✅' if p.checks.get('whole_bars', True) else '❌'}, "
               f"самый длинный план {p.checks.get('max_shot_s')} с, цена на экране: {'да' if p.checks.get('price_on_screen') else 'нет'}"
