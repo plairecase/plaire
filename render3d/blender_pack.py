@@ -95,6 +95,9 @@ def _ramp(light, pts, full=None):
         light.data.keyframe_insert("energy", frame=f)
 
 
+DARK_SPEC = 0.5                                             # × блик кожи в тёмных планах
+
+
 def build(shot: str, model: str, color: str, frames: int, tune: dict | None = None):
     import bpy
     bl._reset()
@@ -107,6 +110,10 @@ def build(shot: str, model: str, color: str, frames: int, tune: dict | None = No
         bl._lights()                                        # тот же студийный свет, что у калибровки цвета
     else:
         _dark_world()                                       # без отражателей: на скользящем свете створка белела (17.12)
+        # блик кожи по калибровке светлой студии; в темноте ключевой свет под скользящим углом делал створку и ребро
+        # белёсыми (чёрный чехол читался серым, 17.12) — в кино-планах блик слабее
+        tune = dict(tune or {})
+        tune["spec"] = round(float(tune.get("spec", bl.DEFAULT_TUNE.get(color, {}).get("spec", 1.0))) * DARK_SPEC, 3)
     case, thick, objs, rig = bl.import_case(model, color, angles, tune)
     sc.frame_start, sc.frame_end = 1, F
     case.location = (0, 0, 0)
