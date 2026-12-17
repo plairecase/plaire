@@ -1,44 +1,60 @@
 # ИИ-агенты: замер (этап 1) — сценарий на 2026-12-18
 
 - Разрешено на 2026-12-18: 6 сочетаний формат/цвет/мир; заблокировано ротацией: studio3d
-- Сценарист: 3 кандидатов за 82 с (batch)
-- Проверки кода: прошли 1 из 3
-- Критик: победитель — (13 из 21) за 62 с (batch)
+- Сценарист: кандидатов 3 за 82 с (batch)
+- Проверки кода: прошли 2 из 3
+- Критик: победитель 2026-12-18_ai2_problem_solution_black — 20 из 21 за 82 с (batch)
 
 ## Расход
 
 | агент | модель | режим | вход | кэш чтение | кэш запись | выход | поиски | $ |
 |---|---|---|---|---|---|---|---|---|
-| writer | claude-sonnet-5-5 | batch | 698 | 0 | 5270 | 3258 | 0 | 0.0275 |
-| critic | claude-sonnet-5-5 | batch | 395 | 0 | 1740 | 743 | 0 | 0.0076 |
-| scout | claude-haiku-5-5 | direct | 100 | 6170 | 43627 | 3515 | 5 | 0.0573 |
-| scout | claude-haiku-5-5 | direct | 839 | 0 | 0 | 404 | 0 | 0.0003 |
-| scout | claude-haiku-5-5 | direct | 1007 | 0 | 0 | 451 | 0 | 0.0003 |
-| scout | claude-haiku-5-5 | direct | 839 | 0 | 0 | 376 | 0 | 0.0003 |
-| scout | claude-haiku-5-5 | direct | 839 | 0 | 0 | 369 | 0 | 0.0003 |
-| scout | claude-haiku-5-5 | direct | 839 | 0 | 0 | 390 | 0 | 0.0003 |
-| scout | claude-haiku-5-5 | direct | 839 | 0 | 0 | 388 | 0 | 0.0003 |
-| scout | claude-haiku-5-5 | direct | 839 | 0 | 0 | 425 | 0 | 0.0003 |
+| writer | claude-sonnet-5-5 | batch | 4352 | 0 | 5270 | 3524 | 0 | 0.0325 |
+| critic | claude-sonnet-5-5 | batch | 1611 | 0 | 1740 | 896 | 0 | 0.0096 |
 
-Claude: за этот запуск $0.094; сегодня $0.274; за месяц $0.60 из $10.00 (writer $0.028, critic $0.008, scout $0.059)
+Claude: за этот запуск $0.042; сегодня $0.316; за месяц $0.64 из $10.00 (writer $0.060, critic $0.017, scout $0.059)
 
-## Победителя нет
+## Победитель
 
-лучший кандидат 2026-12-18_ai3_question_answer_cognac: 13 из 21 < порога 15 — завтра шаблон daily_format
+**2026-12-18_ai2_problem_solution_black** · формат problem_solution · black · мир studio_paper · 20 из 21
+
+Хук (pain): «Crushed condoms / in your pocket?»
+
+1. problem_hook [hero_closed, 5 долей]: «Crushed condoms / in your pocket?»
+2. reveal_inside [open_inside, 4 долей]: «Two, kept flat.»
+3. feature [hero_closed, 5 долей]: «Eco-leather. Ultra-slim.»
+4. loop [луп, 2 долей]
+
+TikTok:
+```
+Crushed in your pocket? Try a condom case
+Eco-leather, holds 2, hidden magnetic closure
+#condomcase #plaire #everydaycarry #midnightblack
+```
+Instagram:
+```
+A condom case that keeps two protected and flat, with a hidden magnetic closure. Free EU shipping · 14-day returns
+Link in bio — plaire.eu
+#condomcase #plaire #ecoleather
+```
+Закреплённый: What's the worst place you've found a crumpled condom? 👇
 
 ## Оценки критика
 
 | кандидат | hook | clarity | novelty | rhythm | text | captions | feasibility | сумма |
 |---|---|---|---|---|---|---|---|---|
-| 2026-12-18_ai3_question_answer_cognac | 2 | 1 | 2 | 2 | 2 | 1 | 3 | 13 |
+| 2026-12-18_ai2_problem_solution_black | 3 | 3 | 3 | 2 | 3 | 3 | 3 | 20 |
+| 2026-12-18_ai3_question_answer_cognac | 2 | 2 | 1 | 2 | 2 | 3 | 3 | 15 |
 
-**2026-12-18_ai3_question_answer_cognac**: hook — Вопрос «Where do you / carry a condom?» интригует и виден с кадра 0, но это стандартный вопрос без боли или неожиданности.; clarity — Слово condom есть, но почему кейс лучше кошелька или кармана не сказано: только «holds 2» и «Ultra-slim edge».; novelty — Архива нет, поэтому повторов нет; формат вопрос-ответ простой, но свежий для бренда.; rhythm — Действие в первом кадре (in_hand), открытый кейс как выплата во втором бите, есть луп; но финальный профиль слабее раскрытия, а луп без текста не замыкается на вопрос.; text — Текст короткий, без корпоративщины и пошлости; «Ultra-slim edge.» суховат, остроумия в голосе бренда маловато.; captions — Ключ «condom case» в первой строке TikTok есть и хэштеги подходят, но нет чёткого призыва к действию в TikTok; в Instagram хэштегов 3, но в TikTok их только 4 без CTA, а подпись Instagram начинается без ключа в самом начале.; feasibility — Все биты соответствуют заявленным типам кадров (in_hand, open_inside, profile, loop), эффекты из пакета.
+**2026-12-18_ai2_problem_solution_black**: hook — Боль-хук «Crushed condoms / in your pocket?» считывается сразу и цепляет без звука.; clarity — Сразу понятно, что это кейс для презервативов, и чем он лучше кармана: держит два плоскими.; novelty — Формат problem_solution с болевым хуком новый: в архиве только bold_claim и question с одинаковой структурой.; rhythm — Есть проблема, затем открытый кейс с содержимым и петля. Но первый кадр hero_closed статичен, действия нет.; text — «Two, kept flat.» и «Eco-leather. Ultra-slim.» короткие, спокойные, без корпоративного языка.; captions — «condom case» в первой строке, есть призыв «Link in bio», 4 релевантных хэштега в TikTok и 3 в Instagram.; feasibility — Все биты используют заявленные типы кадров, hero_closed и open_inside; эффектов сверх списка нет.
+
+**2026-12-18_ai3_question_answer_cognac**: hook — Вопрос «Where do you carry / a condom?» понятен, но мягче боли, и вопрос-хук уже часто использовался.; clarity — Ответ «In a case. Holds 2.» понятен, но не объясняет, чем кейс лучше кошелька или кармана.; novelty — Question-хук повторяет почти половину архива; новизна только в паре question_answer и мире gloves.; rhythm — Начинается с in_hand, то есть с действия, и есть открытый кейс. Но структура ответа повторяется в двух битах.; text — Тексты короткие и чистые, но «Slim eco-leather» звучит как характеристика, без остроумия.; captions — «condom case» в первой строке, есть призыв и 4 хэштега в TikTok. Закреплённый вопрос вовлекает.; feasibility — Биты in_hand, open_inside и profile соответствуют форматам; type_on и zoom_blur не выходят за пакет.
 
 ## Кандидаты
 
-- 2026-12-18_ai1_studio_to_life_cognac — studio_to_life, cognac, mix, comparison: «Wallet slot or / condom case?» — выбыл: похожесть хука: «Wallet slot or / condom case?» похож на ролик 2026-12-02 «Your wallet crushes condoms.» (TF-IDF 0.29, эмб 0.42); похожесть подписи TikTok: «Your wallet is not the best home for a condom case.» похож на ролик 2026-12-02 «Your wallet crushes condoms. The slim condom case by Plaire.» (TF-IDF 0.29)
-- 2026-12-18_ai2_problem_solution_black — problem_solution, black, studio_paper, pain: «Creased condom / in your wallet?» — выбыл: похожесть хука: «Creased condom / in your wallet?» похож на ролик 2026-12-02 «Your wallet crushes condoms.» (TF-IDF 0.43, эмб 0.56); похожесть подписи TikTok: «Crushed in your wallet? Try a condom case instead.» похож на ролик 2026-12-02 «Your wallet crushes condoms. The slim condom case by Plaire.» (TF-IDF 0.36)
-- 2026-12-18_ai3_question_answer_cognac — question_answer, cognac, gloves, question: «Where do you / carry a condom?» — прошёл проверки кода
+- 2026-12-18_ai1_studio_to_life_cognac — studio_to_life, cognac, mix, fact: «Ultra-slim condom case / in eco-leather» — выбыл: похожесть подписи TikTok: «A condom case that looks like a mini wallet» похож на ролик 2026-12-15 «a condom case that looks like a mini wallet. gift for him, sorted 🎁 €19 for the first 20 buyers, no code needed → plaire.eu · order by Dec 20 for Christmas» (TF-IDF 0.40); монтаж: бит 1: «Ultra-slim condom case / in eco-leather» — 3 строки на экране в L1, максимум 2 (сократить в сценарии)
+- 2026-12-18_ai2_problem_solution_black — problem_solution, black, studio_paper, pain: «Crushed condoms / in your pocket?» — прошёл проверки кода
+- 2026-12-18_ai3_question_answer_cognac — question_answer, cognac, gloves, question: «Where do you carry / a condom?» — прошёл проверки кода
 
 ## Для форматов не хватает кадров — снять
 
@@ -51,24 +67,6 @@ Claude: за этот запуск $0.094; сегодня $0.274; за меся�
 
 ## Идеи сценариста для монтажёра (пока не умеет)
 
-- Before/after split on one screen: crumpled wrapper in a wallet vs the closed case
-- Macro of the eco-leather stitching with a slow zoom for studio_detail
-- Black street_hands close_click shot as a satisfying magnet loop
-- Seamless loop: end on the closing click and cut to the same closed frame
-
-## Разведчик
-
-- Показ результата или товара в первом кадре (product/outcome showcase) · 0–1,5 с: готовый продукт в руке или на столе → 2–5 с: открытие кейса, короткий факт → 5–10 с: внутри, деталь → луп на первом кадре · Жёсткий кат в первом кадре без разгона, крупный план товара, текст-подпись поверх сразу — По данным выборки OpusClip за 2026 год, показ товара в первые секунды даёт самые высокие просмотры, и зритель не тратит внимание на контекст. (умеем; https://www.opus.pro/blog/tiktok-hooks-that-go-viral-2026)
-- Проблемный хук (problem hook) на прямом вопросе или ситуации из жизни · 0–2 с: ситуация «всё время теряю/мнусь» → 2–5 с: проблема в кадре → 5–9 с: тот же предмет решает её → финал с логотипом · Текст-вопрос крупной типографикой, склейка на смене состояния, без закадрового голоса — Проблемные хуки в бенчмарке ShortsIntel дают медианные просмотры почти вдвое выше обычных, потому что сразу говорят зрителю, зачем смотреть дальше. (умеем; https://www.shortsintel.com/statistics/tiktok-hook-benchmarks)
-- Ценовой или жёсткий факт в первой фразе (price/deal, bold claim) · 0–1,5 с: цифра или утверждение крупным текстом (например, размер или цена) → 1,5–5 с: товар, доказательство в кадре → 5–8 с: вывод и мягкий CTA · Акцентная типографика на кадре, цифра появляется со слога музыки, без лишних слов (до 9 слов) — В выборке TikTok Shop ценовые открытия связаны с большими продажами на просмотр, а короткий текст читается без звука. (умеем; https://www.xyla.ai/tiktok-hooks-for-products/)
-- Трансформация «до/после» с синхронизацией на бит · 0–2 с: исходное состояние (мятый, пустой карман) → склейка на долю музыки → 2–6 с: результат (аккуратный кошелёк-кейс) → 6–9 с: луп на начальный кадр · Склейки на долях музыки, быстрый свайп или наезд как переход между состояниями — Переход на бит даёт повод пересмотреть момент склейки, что поднимает досмотр и повторные просмотры. (умеем; https://www.d365a.com/instagram-reels-strategy-2026/)
-- Вопрос → ответ с «секретом» от первого лица · 0–2 с: вопрос «ищешь, что носить каждый день?» → 2–4 с: POV в руке, «вот что я ношу» → 4–8 с: факт (толщина, эко-кожа) → 8–10 с: открытие и петля · Закадровый голос или титры от первого лица, реальный план в руке, текст-ответ появляется после паузы — Мужская аудитория реагирует на вопрос про повседневную вещь, и POV от первого лица звучит как личная рекомендация, а не реклама. (умеем; https://octer.ai/tiktok-shop-video-generator/7689990961253879061/emma-hezlin-kasut-kulit-asli-untuk-lelaki)
-- Детальный макро-пролёт по предмету без слов (ASMR-подобный показ) · 0–2 с: крупный план кромки или шва → 2–5 с: пан по фактуре и фурнитуре → 5–8 с: переворот и вид сзади → финал с логотипом · Наезд и медленный пан по кожаной фактуре на цветном поле, музыка без слов, SFX щелчка на закрытии — Показ фактуры с нескольких сторон создаёт ощущение качества для мужской аудитории, где важны материалы. (умеем; https://octer.ai/tiktok-shop-video-generator/7688415967617027360/chameleon700-paazomu-luxury-original-man-watch)
-- Видео без голоса: только текст-оверлеи и музыка · 0–2 с: текст-хук на кадре → 2–6 с: три крупных плана (открыт, внутри, в руке) с короткими подписями → 6–10 с: цена или CTA · Крупная типографика по таймингу, субтитры на каждый шаг, музыка без слов вместо озвучки — Большинство просмотров идут без звука, поэтому текст должен нести смысл сам, а музыка держит темп. (умеем; https://eliivator.com/blog/tiktok-product-videos-that-convert-mplisb4f)
-- Сравнение двух состояний на одном кадре (split-screen comparison) · 0–2 с: левая половина — кошелёк с телефонами и картами сваливаются в кучу → 2–5 с: правая половина — Plaire, всё внутри → 5–8 с: вывод и финал · Разделение кадра по вертикали или горизонтали с синхронной анимацией двух клипов — Сравнение на одном кадре мгновенно показывает выгоду, но у редактора пока нет сплит-экрана с синхронной анимацией. (не умеем; https://www.cloudecommerce.com/blog/how-to-create-viral-product-videos-for-tiktok-shop-in-2026-the-complete-guide/)
-
-Доработки монтажёра (решает владелец):
-- Сплит-экран со сравнением двух клипов и синхронной анимацией (вертикальный и горизонтальный делитель) для сценариев «до/после» и «было/стало».
-- Маркировка AI-контента в финальном видео, если синтетические кадры или переозвучка изменили картинку (требование TikTok Shop, см. sprites.ai).
-
-Reference: новых разобрано 7, всего в кэше 7
+- Split-screen 3D scale: a small case on the left and a huge macro of the stitching on the right, on a coloured field.
+- Before/after wipe on a beat: a crumpled pack becomes a case, with a click SFX on the magnet.
+- Slow macro pan over the eco-leather texture with the text revealing word by word on a coloured field.
