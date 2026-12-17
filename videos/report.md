@@ -1,6 +1,6 @@
 # Шаг 4. Тестовые ролики (_xmas_TEST)
 
-seed: `81501` (повторить тот же монтаж: run с этим seed)
+seed: `83654` (повторить тот же монтаж: run с этим seed)
 
 **Праздники 2026-12-16** — фаза gift, промо FIRST20 вкл, отсечка 2026-12-20.
 
@@ -22,31 +22,31 @@ seed: `81501` (повторить тот же монтаж: run с этим seed
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_script_organic
-- organic, 11.9 с, 5 планов, цвет cognac, сетка 162 BPM
+- organic, 10.4 с, 5 планов, цвет cognac, сетка 92 BPM
 - монтаж по сценарию: мир studio_paper 62 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
 - планы: a_introducing_open (studio_paper, cognac) → a_detail_light_line (gloves, cognac, руки gloves) → a_fact_single (studio_paper, black) → cta (studio_paper, black) → cta (gloves, cognac, руки gloves)
 - тексты: «Secret Santa idea. / Bold one.» → «A condom case» → «Ultra-slim, eco-leather» → «€19 · No code needed» → «plaire.eu»
-- 3D: переход нет, 3D-планы нет, финал нет, модель cognac, доля 3D 0 %; Blender: dark_macro_edge_cognac (2.2 с)
-- проверки: первая склейка 2.97 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.97 с, цена на экране: нет
-- сценарий `2026-12-16_x16a_mix_cognac` (gift_behind): a_introducing_open → a_detail_light_line → a_fact_single → cta → cta; раскладка L1, анимация reveal, звук music; замечания монтажа: 3D-бит a_detail_light_line: гибрид — реальный план (3D в сценах гибрида); гибрид: хук — реальный кадр, финал — сцена на поле #E7E2DA (чехол cognac), логотип — файл владельца; 3D 38% ролика; гибрид: бит 3 — тёмная 3D-вставка «dark_macro_edge_cognac» со вспышками на склейках
-- исходники: IMG_1278.mov, IMG_1384.MOV, IMG_1438.MOV, IMG_1948.MOV, lib3d/dark_macro_edge_cognac.mp4
-- чехол в кадре: план 1 IMG_1438.MOV: момент лучше (красивее/резче/с движением, +0.79) — сдвиг +1.00 с; план 2 IMG_1948.MOV: чехол виден 0% → сдвиг +2.25 с, теперь 100%; план 3 IMG_1384.MOV: момент лучше (красивее/резче, +0.39) — сдвиг -0.50 с; план 5 IMG_1278.mov: чехол виден 6% → сдвиг -1.33 с, теперь 100%
-- звук: музыка «ssstik.io_1796313010636», 162 BPM, с 17.9 с; слова (Whisper): «Hey, yeah, I'll scream it that's not what I pulled off the light my test Yeah, m»; -14.2 LUFS, пик -1.0 dBTP; SFX: whoosh «swhoosh.wav» 2.8 с, hit «hit 808.wav» 3.0 с, flicker «flash flicker.wav» 5.2 с, whoosh «harsh whoosh 1.wav» 7.2 с, whoosh «swoosh 1.wav» 9.4 с, magnet «tap.wav» 10.0 с, hit «end hit.wav» 10.0 с
-- качество (этап A): x264 crf 17, vmaf 97.84, 5728 кбит/с, 8.5 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 1 из 5 (кроп 3.6%); шумоподавление 0; шум планов 4.7, 2.95, 0.15, 5.61, 1.08
+- 3D: переход нет, 3D-планы нет, финал нет, модель cognac, доля 3D 0 %; Blender: dark_macro_edge_cognac (1.9 с)
+- проверки: первая склейка 2.6 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.6 с, цена на экране: нет
+- сценарий `2026-12-16_x16a_mix_cognac` (gift_behind): a_introducing_open → a_detail_light_line → a_fact_single → cta → cta; раскладка L1, анимация reveal, звук music; замечания монтажа: 3D-бит a_detail_light_line: гибрид — реальный план (3D в сценах гибрида); гибрид: хук — реальный кадр, финал — сцена на поле #E7E2DA (чехол cognac), логотип — файл владельца; 3D 37% ролика; гибрид: бит 3 — тёмная 3D-вставка «dark_macro_edge_cognac» со вспышками на склейках
+- исходники: IMG_1384.MOV, IMG_1438.MOV, IMG_1948.MOV, lib3d/dark_macro_edge_cognac.mp4
+- чехол в кадре: план 1 IMG_1438.MOV: момент лучше (красивее/резче/с движением, +0.66) — сдвиг +1.00 с; план 2 IMG_1948.MOV: чехол виден 0% → сдвиг +2.25 с, теперь 100%; план 3 IMG_1384.MOV: момент лучше (красивее/резче, +0.55) — сдвиг -0.77 с; план 5 IMG_1948.MOV: момент лучше (красивее/резче, +0.58) — сдвиг -0.98 с
+- звук: музыка «ssstik.io_1796313221517», 92 BPM, с 10.7 с; слова (Whisper): «I fell on my face, I got up and on, I fell on my face, and up on my own, I fell »; -14.1 LUFS, пик -1.0 dBTP; SFX: whoosh «sweep.wav» 2.4 с, hit «end hit.wav» 2.6 с, flicker «flash flicker.wav» 4.5 с, whoosh «swoosh 2.wav» 6.3 с, whoosh «soft whoosh 2.wav» 8.2 с, magnet «gear click.wav» 8.8 с, hit «end hit.wav» 8.8 с
+- качество (этап A): x264 crf 17, vmaf 97.98, 5776 кбит/с, 7.51 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 0 из 5; шумоподавление 0; шум планов 1.05, 2.85, 0.17, 5.83, 2.85
 - качество (этап C): текст за чехлом: нет (раскладка L1: мелкий шрифт за чехлом читается как обрезанный (QC 16.12))
-- HyperFrames: склейки по плану найдены 4/4; надпись 1 «Secret Santa idea. / Bold one.» выходит из безопасной зоны (x 98–825); надпись 2 «A condom case» выходит из безопасной зоны (x 35–859)
+- HyperFrames: склейки по плану найдены 4/4; надпись 2 «A condom case» выходит из безопасной зоны (x 28–842)
 - попыток: 1 (взята 1-я); луп SSIM: —
-- визуально (Claude): ❌ text_readable, first_frame_explains_product, empty_background_ratio, looks_like_ad; В первом кадре виден только закрытый кошелёк, презерватива нет, а текст «Secret Santa idea. Bold one.» не называет продукт, поэтому не ясно, что это кейс для презервативов; Хук «Secret Santa idea. Bold one.» передаёт настроение, а не пользу или проблему; Рук нет ни в одном кадре, кейс нигде не открыт, не видно, что внутри лежат 2 презерватива
+- визуально (Claude): ❌ text_readable, first_frame_explains_product, empty_background_ratio, looks_like_ad; В первом кадре кейс закрыт, презерватива не видно, а текст «Secret Santa idea. Bold one.» не называет продукт — непонятно, что это кейс для презервативов; Хук «Secret Santa idea. Bold one.» передаёт настроение, а не выгоду или проблему; Кейс нигде не показан открытым, презервативов внутри нет, главная фишка «holds 2» не раскрыта
 - проверка: ❌ визуально: text_readable, first_frame_explains_product, empty_background_ratio, looks_like_ad; подпись tiktok похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (1.00 ≥ 0.8)
 - обложка: выключена (config covers.enabled)
 
 ## Время
 
-- качество (этап A): 1.6 мин
-- нарезка: 1.7 мин
-- рендер: 1.1 мин
-- обложки: 0.1 мин
-- загрузка на Диск: 3.2 мин
-- всего: 27.0 мин
-- Claude (визуальная проверка): 2 запросов ≈ $0.031
-- Claude за сегодня $0.062, за месяц $0.39 из $10.00
+- качество (этап A): 1.4 мин
+- нарезка: 1.2 мин
+- рендер: 2.2 мин
+- обложки: 0.9 мин
+- загрузка на Диск: 3.1 мин
+- всего: 37.0 мин
+- Claude (визуальная проверка): 2 запросов ≈ $0.030
+- Claude за сегодня $0.092, за месяц $0.42 из $10.00
