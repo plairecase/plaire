@@ -451,3 +451,31 @@ def test_hook_opens_with_camera_reveal_unless_loop():
     looped = script_video.build(ctx(), script(), TRACK)
     assert "transitionIn" not in looped.props["clips"][0]
     assert not [c for c in sfx_plan.transitions(looped.props, looped.sfx, 30) if c["t"] < 0.3 and c.get("cut") == 0]
+
+
+def test_sfx_zoom_cuts_also_alternate():
+    """Ролик дня 17.12: 5 склеек-наездов, у каждой свой «вжух» (обязательный через одну) — звучали только «вжухи».
+    Чередование считает все склейки: после 3 «вжухов» подряд — затвор; удар первого наезда остаётся."""
+    import random
+    from audio import mix, sfx_plan
+    fps, beat = 30, 60
+    clips = [{"from": i * beat, "durationInFrames": beat} for i in range(6)]
+    cues = []
+    for k, c in enumerate(clips[1:]):
+        t = c["from"] / fps
+        cues.append({"t": round(t - 0.2, 2), "kind": "whoosh", "gain_db": -8, "force": k % 2 == 0, "zcut": True})
+        if k == 0:
+            cues.append({"t": round(t, 2), "kind": "hit", "gain_db": -15, "force": True})
+    cues = sfx_plan.transitions({"clips": clips, "screens": []}, cues, fps)
+    lib = {"whoosh": ["soft whoosh 1.wav", "swoosh 1.wav", "swoosh 2.wav", "harsh whoosh 1.wav", "swhoosh.wav"],
+           "shutter": ["shutter 1.wav"], "hit": ["hit 808.wav"]}
+    out = mix.pick(lib, cues, random.Random(0), duration=len(clips) * beat / fps)
+    by_cut = {}
+    for c in out:
+        if c.get("cut") is not None:
+            by_cut.setdefault(c["cut"], []).append(c["kind"])
+    assert set(by_cut) == {c["from"] for c in clips[1:]}
+    main = ["whoosh" if "whoosh" in ks else ks[0] if ks[0] != "hit" else ks[-1] for ks in
+            (by_cut[c["from"]] for c in clips[1:])]
+    assert main == ["whoosh", "whoosh", "whoosh", "shutter", "whoosh"], by_cut
+    assert "hit" in by_cut[clips[1]["from"]]

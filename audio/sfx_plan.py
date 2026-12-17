@@ -16,12 +16,13 @@ GAIN = {"whoosh": -9, "magnet": -5, "click": -7, "shutter": -9, "pop": -10, "tic
 SWISH = ("swish", "air", "soft")                          # короткий мягкий «вжик» — маркер, подчёркивание
 # владелец 17.12: «больше SFX при переходах — именно вжух больше всего, но иногда чередуй с чем-то»
 CUT_WHOOSH = ("whoosh", "swoosh")                       # настоящие «вжухи»; air/slide — когда они кончились
-CUT_ALT_EVERY = 4                                         # каждая 4-я обычная склейка — щелчок затвора, не «вжух»
+CUT_ALT_EVERY = 4                                         # после 3 «вжухов» подряд 4-я склейка — щелчок затвора
 
 
 def transitions(props: dict, cues: list[dict], fps: int, hard_stop: tuple[float, float] | None = None) -> list[dict]:
     """Звук на КАЖДОЙ склейке (владелец 17.12). Чаще всего — «вжух» (разные файлы), иногда другое:
-    склейка со вспышкой (вход в тёмную 3D-вставку) — «флеш», каждая CUT_ALT_EVERY-я обычная склейка — затвор.
+    склейка со вспышкой (вход в тёмную 3D-вставку) — «флеш», после 3 «вжухов» подряд — затвор (считаются все
+    склейки, и наезды со своим «вжухом»).
     Склейка, у которой уже есть свой обязательный звук (магнит, 3D-переход, свайп сцены), не дублируется;
     необязательный «вжух» склейки становится обязательным. Все звуки одной склейки — одна группа (cut):
     audio.mix.pick не разводит их по интервалу (разгон + удар наезда звучат вместе)."""
@@ -30,7 +31,7 @@ def transitions(props: dict, cues: list[dict], fps: int, hard_stop: tuple[float,
     clips = props.get("clips") or []
     flash_in = {f["at"] for f in props.get("flashes") or [] if f.get("peak", 1.0) >= 0.95}
     flash_any = {f["at"] for f in props.get("flashes") or []}
-    k_plain = 0
+    run = 0                                               # «вжухов» подряд — после CUT_ALT_EVERY-1 будет другой звук
     # отъезд камеры на старте хука (script_video.HOOK_REVEAL) — мягкий «вжух», пик к посадке кадра (~0.3 с)
     if clips and (clips[0].get("transitionIn") or {}).get("reveal") and not any(c["t"] < 0.3 for c in out):
         out.append({"t": 0.0, "kind": "whoosh", "gain_db": -14, "force": True, "cut": 0, "prefer": SWISH})
@@ -40,24 +41,28 @@ def transitions(props: dict, cues: list[dict], fps: int, hard_stop: tuple[float,
         if hard_stop and hard_stop[0] - 0.1 <= t <= hard_stop[1]:
             continue
         near = [c for c in out if t - 0.35 <= c["t"] <= t + 0.15]
-        if any(c.get("force") and c["kind"] not in ("pop", "tick") for c in near):
+        forced = [c for c in near if c.get("force") and c["kind"] not in ("pop", "tick")]
+        # звуки самой склейки-наезда («вжух» разгона и удар) — не особое событие: склейка идёт в общий счёт
+        if any(not ((c["kind"] == "whoosh" and c.get("zcut")) or c["kind"] == "hit") for c in forced):
+            # своё событие (магнит, 3D-переход, свайп сцены) — его звук и есть звук склейки
             own = [c for c in near if c["kind"] == "whoosh" and not c.get("force")]
             if own and not any(c.get("force") and c["kind"] == "whoosh" for c in near):
-                own[0]["force"] = True                    # разгон наезда + удар: оба звучат
+                own[0]["force"] = True
             for c in near:
                 if c.get("force"):
                     c.setdefault("cut", f)
+            if any(c["kind"] == "whoosh" for c in forced):
+                run += 1
             continue
+        # 17.12 (ролик дня): у наездов свой «вжух», и прежний счёт только «голых» склеек до затвора не доходил —
+        # все 5 склеек были «вжух». Теперь считаются все склейки: после 3 «вжухов» подряд — затвор
         if f in flash_in:
             kind, at, prefer, gain = "flicker", t - 0.02, ("flash",), -11
-        elif f in flash_any:
-            kind, at, prefer, gain = "whoosh", t - 0.1, CUT_WHOOSH, -11
+        elif f not in flash_any and run >= CUT_ALT_EVERY - 1:
+            kind, at, prefer, gain = "shutter", t - 0.02, ("shutter",), -12
         else:
-            k_plain += 1
-            if k_plain % CUT_ALT_EVERY == 3 % CUT_ALT_EVERY:
-                kind, at, prefer, gain = "shutter", t - 0.02, ("shutter",), -12
-            else:
-                kind, at, prefer, gain = "whoosh", t - 0.1, CUT_WHOOSH, -11
+            kind, at, prefer, gain = "whoosh", t - 0.1, CUT_WHOOSH, -11
+        run = run + 1 if kind == "whoosh" else 0
         wh = [c for c in near if c["kind"] == "whoosh"]
         if kind == "whoosh" and wh:                       # свой «вжух» склейки (наезд — с разгоном) — обязательный
             for c in wh[:1]:
@@ -67,7 +72,11 @@ def transitions(props: dict, cues: list[dict], fps: int, hard_stop: tuple[float,
                 if c["kind"] == "hit" and c.get("force"):
                     c["cut"] = f
             continue
-        out = [c for c in out if c not in near or c.get("force")]
+        # затвор / флеш вместо «вжуха» наезда: разгон убираем, удар (если есть) звучит вместе со щелчком
+        out = [c for c in out if c not in near or (c.get("force") and c["kind"] == "hit")]
+        for c in out:
+            if c in near:
+                c["cut"] = f
         out.append({"t": round(max(0.0, at), 2), "kind": kind, "gain_db": gain, "force": True, "cut": f,
                     "prefer": prefer})
     return out
