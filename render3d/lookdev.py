@@ -267,45 +267,61 @@ def strap_split(users, img_node) -> dict | None:
     vals = lum[mask > 0]
     if vals.size < 50:
         return None
-    top = max(float(vals.max()), 1e-6)
-    v8 = np.clip(vals / top * 255, 0, 255).astype(np.uint8)
-    t8, _ = cv2.threshold(v8, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    hi = v8 > t8                                        # классы — в той же шкале, что и порог Оцу
-    share = float(hi.mean())
-    m_hi = float(vals[hi].mean()) if hi.any() else 0.0
-    m_lo = float(vals[~hi].mean()) if (~hi).any() else 0.0
-    thr = math.sqrt(max(m_lo, 1e-4) * max(m_hi, 1e-4))  # порог для шейдера — между средними (яркость в разах)
-    ok = 0.02 < share < 0.98 and m_hi > 1.8 * max(m_lo, 1e-3) and m_hi - m_lo > 0.02
-    # какая часть — ремешок, решает форма (в текстуре ремешок бывает и светлее, и темнее окна): ремешок — прямая
-    # полоса (площадь ≈ площади описанного прямоугольника, вытянута), окно — овал или две его половины по бокам
-    rect = {}
-    if ok:
-        k = max(1, int(math.ceil(max(W, H) / 1024)))
-        bright = (lum > thr) & (mask > 0)
-        for name, mm in (("hi", bright), ("lo", (~bright) & (mask > 0))):
-            sm = cv2.morphologyEx(mm[::k, ::k].astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-            n, lab, st, _ = cv2.connectedComponentsWithStats(sm, connectivity=8)
-            if n < 2:
-                rect[name] = (0.0, 1.0)
+    k = max(1, int(math.ceil(max(W, H) / 1024)))
+    msk = mask[::k, ::k] > 0
+    lsm = lum[::k, ::k]
+
+    def shape(mm):
+        """(заполнение описанного прямоугольника, вытянутость) самой большой части маски."""
+        sm = cv2.morphologyEx(mm.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        n, lab, st, _ = cv2.connectedComponentsWithStats(sm, connectivity=8)
+        if n < 2:
+            return 0.0, 1.0
+        big = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+        if st[big, cv2.CC_STAT_AREA] < 30:
+            return 0.0, 1.0
+        ys, xs = np.nonzero(lab == big)
+        (_, _), (rw, rh), _ = cv2.minAreaRect(np.stack([xs, ys], 1).astype(np.float32))
+        return float(st[big, cv2.CC_STAT_AREA]) / max(rw * rh, 1.0), max(rw, rh) / max(min(rw, rh), 1.0)
+
+    # ремешок — прямая вытянутая полоса другой яркости, чем окно (в текстуре бывает и светлее, и темнее окна):
+    # перебор порогов, у каждого — обе стороны; лучшая полоса по заполнению прямоугольника
+    best = None
+    for q in [0.5] + [x / 20 for x in range(2, 19)]:
+        t = float(np.quantile(vals, q))
+        for side in ("hi", "lo"):
+            part = (lsm > t) & msk if side == "hi" else (lsm <= t) & msk
+            sh = float(part.sum()) / max(float(msk.sum()), 1.0)
+            if not 0.06 < sh < 0.6:
                 continue
-            big = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
-            ys, xs = np.nonzero(lab == big)
-            (_, _), (rw, rh), _ = cv2.minAreaRect(np.stack([xs, ys], 1).astype(np.float32))
-            area = float(st[big, cv2.CC_STAT_AREA])
-            rect[name] = (round(area / max(rw * rh, 1.0), 3), round(max(rw, rh) / max(min(rw, rh), 1.0), 2))
-        cand = max(("hi", "lo"), key=lambda x: rect[x][0])
-        other = "lo" if cand == "hi" else "hi"
-        ok = rect[cand][0] >= 0.86 and rect[cand][1] >= 1.8 and rect[cand][0] - rect[other][0] >= 0.05
-        strap_hi = cand == "hi"
-    else:
-        strap_hi = True
+            a_in = vals[vals > t] if side == "hi" else vals[vals <= t]
+            a_out = vals[vals <= t] if side == "hi" else vals[vals > t]
+            if a_in.size < 20 or a_out.size < 20:
+                continue
+            m_in, m_out = float(a_in.mean()), float(a_out.mean())
+            if max(m_in, m_out) < 1.25 * max(min(m_in, m_out), 1e-3):
+                continue
+            fill, el = shape(part)
+            if el >= 1.8 and (best is None or fill > best[0]):
+                best = (fill, el, t, side, sh, m_in, m_out)
+    ok = best is not None and best[0] >= 0.86
+    if best is None:
+        best = (0.0, 1.0, float(np.median(vals)), "hi", 0.0, 0.0, 0.0)
+    fill, el, t_cut, side, share, m_in, m_out = best
+    # порог шейдера — посередине щели между частями (для двухцветной текстуры порог Оцу/квантиль = цвет одной части)
+    lower, upper = vals[vals <= t_cut], vals[vals > t_cut]
+    thr = math.sqrt(max(float(lower.max()) if lower.size else t_cut, 1e-4)
+                    * max(float(upper.min()) if upper.size else t_cut, 1e-4))
+    strap_hi = side == "hi"
+    m_hi, m_lo = (m_in, m_out) if strap_hi else (m_out, m_in)
+    rect = {"fill": round(fill, 3), "elong": round(el, 2)}
     # вершины окна (не ремешка) — для эллипса окна (кольцо, тень у края)
     win = None
     if ok:
         win = {(on, vi) for on, vi, (x, y) in loops
                if (lum[min(int(y), H - 1), min(int(x), W - 1)] > thr) != strap_hi}
     return {"ok": ok, "thr": round(thr, 4), "share": round(share, 3), "lo": round(m_lo, 4), "hi": round(m_hi, 4),
-            "rect": rect, "strap": "hi" if strap_hi else "lo", "strap_lum": round(m_hi if strap_hi else m_lo, 4),
+            "rect": rect, "strap": "hi" if strap_hi else "lo", "strap_lum": round(m_in, 4),
             "dark_verts": win}
 
 
@@ -324,7 +340,7 @@ def _strap_shader(m, b, img_node, color_src, normal_src, sp: dict, color: str) -
     bw = nt.nodes.new("ShaderNodeRGBToBW")
     L.new(img_node.outputs["Color"], bw.inputs["Color"])
     thr = sp["thr"]
-    fac = _map(nt, bw.outputs["Val"], thr * 0.8, thr * 1.25, *((0.0, 1.0) if sp.get("strap") == "hi" else (1.0, 0.0)))
+    fac = _map(nt, bw.outputs["Val"], thr * 0.93, thr * 1.07, *((0.0, 1.0) if sp.get("strap") == "hi" else (1.0, 0.0)))
     mix = nt.nodes.new("ShaderNodeMixShader")
     L.new(fac, mix.inputs["Fac"])
     L.new(b.outputs["BSDF"], mix.inputs[1])
