@@ -96,6 +96,28 @@ def _ramp(light, pts, full=None):
 
 
 DARK_SPEC = 0.5                                             # × блик кожи в тёмных планах
+KICK = 1.0                                                  # × яркость кромочных полос в планах без фона
+
+
+def _kickers(case, objs, k: float = KICK) -> list:
+    """Кромочный свет предметной съёмки: узкие полосы сзади-сверху и сзади-справа рисуют тонкую светлую линию по
+    верхней кромке и правому ребру — чехол отделяется от цветного поля и читается объёмным, а не плоским квадратом.
+    Свет связан только с чехлом (light linking): пол-ловушку не освещает — тень не светлеет; стоит за плоскостью
+    чехла, по касательной — лицевая сторона и цвет кожи по калибровке не меняются; теней не даёт."""
+    import bpy
+    rec = bpy.data.collections.new("kick_receivers")
+    for o in objs:
+        if o.type == "MESH":
+            rec.objects.link(o)
+    out = []
+    for name, loc, size, size_y, e in (("kick_top", (-0.2, 1.4, 1.3), 0.06, 1.8, 160.0),
+                                       ("kick_side", (1.4, 1.5, 0.3), 0.06, 1.4, 110.0)):
+        L = _area(name, loc, (0, 0, 0), size, e * k, (1.0, 0.96, 0.9), size_y=size_y)
+        L.data.use_shadow = False
+        L.light_linking.receiver_collection = rec
+        _aim(L, case)
+        out.append(L)
+    return out
 
 
 def build(shot: str, model: str, color: str, frames: int, tune: dict | None = None):
@@ -131,6 +153,7 @@ def build(shot: str, model: str, color: str, frames: int, tune: dict | None = No
         for L in sc.objects:                                # тень даёт только ключевой свет: компактное пятно под
             if L.type == "LIGHT" and L.name != "key":         # чехлом, а не полоса во всю ширину от заполняющего
                 L.data.use_shadow = False
+        _kickers(case, objs)
         if shot == "cut_float":
             for f, a, dz in ((1, -35, 0.0), (F // 2, -5, 0.025), (F, 25, 0.0)):
                 bl._key(case, "rotation_euler", f, (rz[0], rz[1], math.radians(a)))
