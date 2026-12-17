@@ -105,6 +105,10 @@ def dynamic_prompt(brief: dict, n: int = 3) -> str:
             L.append(f"- {r.get('date')} | {r.get('format') or '-'} | {r.get('mechanic') or '-'} | "
                      f"{r.get('hook_pattern') or '-'} | {' → '.join(r.get('structure') or [])} | "
                      f"{r.get('caption_pattern') or '-'} | {'yes' if r.get('published') else 'no'}")
+    if brief.get("hook_words"):
+        L.append("\n## Words already worn out in recent hooks and caption first lines (count) — build the hook and the"
+                 " caption around something else; the code rejects hooks similar to recent ones")
+        L.append(", ".join(f"{w} ×{n}" for w, n in brief["hook_words"]))
     if brief.get("lessons"):
         L.append("\n## Editor lessons (share of recent videos that failed this check)")
         L += [f"- {k}: {v:.0%}" for k, v in brief["lessons"].items()]

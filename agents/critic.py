@@ -60,17 +60,19 @@ def decide(cfg: dict, res: dict, ids: list[str]) -> dict:
     th = int((cfg.get("agents") or {}).get("critic_min_score", 15))
     rows = {r["id"]: r for r in res.get("scores") or [] if r.get("id") in ids}
     if not rows:
-        return {"winner": None, "total": 0, "weak": [], "asks": [], "scores": {}, "why": "критик не оценил кандидатов"}
+        return {"winner": None, "best": None, "total": 0, "weak": [], "asks": [], "scores": {},
+                "why": "критик не оценил кандидатов"}
     best = max(rows, key=lambda i: (total(rows[i]), i == res.get("winner")))
     t = total(rows[best])
-    if t < th:
-        return {"winner": None, "total": t, "weak": [], "asks": [], "scores": rows,
-                "why": f"лучший кандидат {best}: {t} из 21 < порога {th} — завтра шаблон daily_format"}
     weak = [k for k in CRITERIA if int((rows[best].get(k) or {}).get("score", 0)) < 2]
     asks = [a for a in (res.get("asks") or []) if a.strip()][:3] if weak and best == res.get("winner") else []
     if weak and not asks:
         asks = [f"{k}: {(rows[best].get(k) or {}).get('why', '')}" for k in weak][:3]
-    return {"winner": best, "total": t, "weak": weak, "asks": asks, "scores": rows, "why": ""}
+    if t < th:
+        # ниже порога: одна доработка лучшего (если есть пункты < 2), потом повторная оценка; иначе — шаблон
+        return {"winner": None, "best": best, "total": t, "weak": weak, "asks": asks, "scores": rows,
+                "why": f"лучший кандидат {best}: {t} из 21 < порога {th} — завтра шаблон daily_format"}
+    return {"winner": best, "best": best, "total": t, "weak": weak, "asks": asks, "scores": rows, "why": ""}
 
 
 def judge(client, spend: llm.Spend, cfg: dict, scripts: list[dict], recent_lines: list[str],

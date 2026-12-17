@@ -59,6 +59,18 @@ def recent_patterns(archive: list[dict], last: int) -> list[dict]:
     return out
 
 
+def hook_words(archive: list[dict], last: int, top: int = 12) -> list[tuple[str, int]]:
+    """Слова, которые чаще всего были в хуках и первых строках подписей последних роликов (без слов продукта).
+    Сценарист видит только слова и счёт, не тексты (правило 03.12), — чтобы не строить хук вокруг того же."""
+    from collections import Counter
+    c = Counter()
+    for r in [x for x in archive if not x.get("deleted")][-last:]:
+        words = set(sim.norm((r.get("hook") or "") + " " + sim.first_line(r.get("caption_tt") or "")).split())
+        c.update(w for w in words if len(w) > 2 and w not in sim.FUNC
+                 and w not in {"condom", "condoms", "case", "cases", "plaire"})
+    return [(w, n) for w, n in c.most_common(top) if n >= 2]
+
+
 def owner_view(archive: list[dict], last: int = 30) -> dict:
     """Решения владельца во вкладке публикаций: сколько роликов формата/механики опубликовано (последние 30)."""
     rec = [x for x in archive if not x.get("deleted")][-last:]
@@ -102,6 +114,7 @@ def make_brief(cfg: dict, state: dict, day: dt.date) -> tuple[dict, dict]:
     opts = fm.options(cfg, state["shots"], days, day)
     last = int((cfg.get("agents") or {}).get("archive_last", 30))
     brief = {"date": day.isoformat(), "weekday": day.strftime("%A"), "allowed": opts["allowed"],
+             "hook_words": hook_words(state["archive"], last),
              "need_studio3d": opts["need_studio3d"], "blocked": opts["blocked"], "avoid_world": opts["avoid_world"],
              "inventory": inventory(state["shots"], recent_files),
              "recent": recent_patterns(state["archive"], last),
@@ -133,7 +146,7 @@ def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.
         return out
     t0 = time.time()
     res, via = writer.write(client, spend, cfg, brand, brief, batch=batch)
-    log.append(f"Сценарист: {len(res.get('candidates') or [])} кандидатов за {time.time() - t0:.0f} с ({via})")
+    log.append(f"Сценарист: кандидатов {len(res.get('candidates') or [])} за {time.time() - t0:.0f} с ({via})")
     out["ideas_for_editor"] = res.get("ideas_for_editor") or []
     passed = []
     for i, c in enumerate(res.get("candidates") or []):
@@ -153,25 +166,39 @@ def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.
         return out
     t0 = time.time()
     dec, via = critic.judge(client, spend, cfg, [s for _, s in passed], critic_lines(state["archive"]), batch=batch)
-    log.append(f"Критик: победитель {dec['winner'] or '—'} ({dec['total']} из 21) за {time.time() - t0:.0f} с ({via})")
-    out["critic"] = {k: dec[k] for k in ("winner", "total", "weak", "asks", "scores", "why")}
-    if not dec["winner"]:
+    log.append(f"Критик: " + (f"победитель {dec['winner']}" if dec["winner"] else f"лучший {dec.get('best') or '—'}")
+               + f" — {dec['total']} из 21 за {time.time() - t0:.0f} с ({via})")
+    out["critic"] = {k: dec.get(k) for k in ("winner", "best", "total", "weak", "asks", "scores", "why")}
+    best = dec["winner"] or dec.get("best")
+    if not best or (not dec["winner"] and not dec["asks"]):
         out["why"] = dec["why"]
         return out
-    c_win, s_win = next((c, s) for c, s in passed if s["id"] == dec["winner"])
-    if dec["asks"]:
+    c_win, s_win = next((c, s) for c, s in passed if s["id"] == best)
+    if dec["asks"]:                                      # не больше одной доработки сценария в день (§6)
         try:
             c2 = writer.refine(client, spend, cfg, brand, brief, c_win, dec["asks"], batch=batch)
             if c2:
                 s2 = writer.to_script(c2, cfg, day, int(s_win["id"].split("_ai")[1].split("_")[0]) - 1)
                 errs2, s2 = chk.check(c2, s2, cfg, state["shots"], brief["allowed"], state["archive"])
                 if errs2:
-                    log.append("Доработка не прошла проверки кода — берём кандидата как есть: " + "; ".join(errs2[:3]))
-                else:
+                    log.append("Доработка не прошла проверки кода — " + ("берём кандидата как есть: " if dec["winner"]
+                                                                        else "") + "; ".join(errs2[:3]))
+                elif dec["winner"]:
                     c_win, s_win, out["refined"] = c2, s2, True
                     log.append("Доработка сценариста принята")
+                else:
+                    # исходный кандидат был ниже порога: доработку оценивает критик (одна повторная оценка)
+                    dec2, via2 = critic.judge(client, spend, cfg, [s2], critic_lines(state["archive"]), batch=batch)
+                    log.append(f"Доработка: критик {dec2['total']} из 21 ({via2})")
+                    out["critic_refined"] = {k: dec2.get(k) for k in ("winner", "total", "weak", "scores", "why")}
+                    if dec2["winner"]:
+                        c_win, s_win, out["refined"], dec = c2, s2, True, dec2
+                        log.append("Доработка прошла порог — берём её")
         except (llm.AgentOff, llm.AgentFailed) as e:
             log.append(f"Доработка не сделана: {e}")
+    if not dec["winner"]:
+        out["why"] = dec["why"] + (" (доработка не помогла)" if out.get("critic_refined") else "")
+        return out
     s_win = {**s_win, "critic_scores": {k: (v or {}).get("score") for k, v in dec["scores"][dec["winner"]].items()
                                         if k in critic.CRITERIA},
              "novelty_score": ((dec["scores"][dec["winner"]].get("novelty") or {}).get("score"))}
@@ -210,6 +237,10 @@ def report(out: dict, spend: llm.Spend, log: list[str], scout_res: dict | None, 
             L += [f"", f"**{cid}**: " + "; ".join(f"{k} — {(row.get(k) or {}).get('why', '')}" for k in critic.CRITERIA)]
         if out["critic"].get("asks"):
             L += ["", "Просьбы критика: " + "; ".join(out["critic"]["asks"])]
+        cr = out.get("critic_refined") or {}
+        for cid, row in (cr.get("scores") or {}).items():
+            L += ["", f"После доработки — **{cid}**: {critic.total(row)} из 21 (" + ", ".join(
+                f"{k} {(row.get(k) or {}).get('score', '')}" for k in critic.CRITERIA) + ")"]
     if out.get("candidates"):
         L += ["", "## Кандидаты", ""]
         for c in out["candidates"]:
@@ -270,7 +301,8 @@ def main(argv=None) -> int:
                                  {k: v for k, v in out.items() if k != "candidates"} |
                                  {"candidates": [{k: v for k, v in c.items() if k != "raw"} for c in out.get("candidates") or []]})
         from agents import scout
-        if a.mode in ("scout", "measure") or (a.mode == "evening" and scout.due(cfg, state["trends"], day)):
+        # разведчик — раз в 14 дней (§2.4); в замере — только если пора (первый замер 17.12 его уже сделал)
+        if a.mode == "scout" or (a.mode in ("evening", "measure") and scout.due(cfg, state["trends"], day)):
             try:
                 scout_res = scout.run(client, spend, cfg, drive, dt.datetime.now(dt.timezone.utc).date(), WORK)
             except Exception as e:                       # noqa: BLE001 — разведчик не нужен для ролика дня

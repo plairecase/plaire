@@ -403,3 +403,61 @@ def test_evening_full_flow_with_fake_models():
     assert [r["who"] for r in sp.rows] == ["writer", "critic"]
     md = evening.report(out, sp, ["x"], None, "measure")
     assert "Победитель" in md and "writer" in md and "| critic |" in md
+
+
+def test_evening_refines_once_below_threshold_and_rejudges():
+    from agents import evening
+    state = {"shots": SHOTS, "archive": [], "used": {"days": []}, "lessons": {}, "trends": {}, "ref_notes": {}}
+    sid = writer.to_script(GOOD, CFG, DAY, 0)["id"]
+    better = _cand(hook="Pocket-proof condom storage.")
+    better["beats"][0]["on_screen"] = better["hook"]
+    replies = iter([_msg({"candidates": [GOOD], "ideas_for_editor": []}),
+                    _msg({"scores": [_row(sid, [2, 1, 2, 2, 2, 1, 3])], "winner": sid, "asks": ["Say why a case."]}),
+                    _msg({"candidates": [better]}),
+                    _msg({"scores": [_row(sid, [3, 2, 2, 2, 3, 2, 3])], "winner": sid, "asks": []})])
+    calls = []
+
+    class C:
+        class messages:                                                       # noqa: N801
+            batches = None
+
+            @staticmethod
+            def create(**kw):
+                calls.append(kw)
+                return next(replies)
+    sp = _spend()
+    out = evening.run_writer_critic(C(), sp, CFG, state, DAY, False, [])
+    assert [r["who"] for r in sp.rows] == ["writer", "critic", "writer", "critic"]          # ровно одна доработка
+    assert out["refined"] and out["winner"] == sid and out["script"]["hook"]["text"][0] == "Pocket-proof condom storage."
+    assert out["critic_refined"]["total"] == 17
+    # доработка не дотянула до порога — шаблон, больше вызовов нет
+    replies2 = iter([_msg({"candidates": [GOOD], "ideas_for_editor": []}),
+                     _msg({"scores": [_row(sid, [2, 1, 2, 2, 2, 1, 3])], "winner": sid, "asks": ["x"]}),
+                     _msg({"candidates": [better]}),
+                     _msg({"scores": [_row(sid, [2, 2, 2, 2, 2, 1, 2])], "winner": sid, "asks": []})])
+    C.messages.create = staticmethod(lambda **kw: next(replies2))
+    sp = _spend()
+    out = evening.run_writer_critic(C(), sp, CFG, state, DAY, False, [])
+    assert out["winner"] is None and "доработка не помогла" in out["why"] and len(sp.rows) == 4
+
+
+def test_archive_reads_script_manifests_and_hook_words():
+    from agents import archivist, evening
+    man = {"date": "2026-12-14", "mode": "daily", "items": [
+        {"id": "2026-12-14_01", "type": "premium_product", "script_id": "2026-12-14_gloves_story_black",
+         "hook_id": "2026-12-14_gloves_story_black:hook", "template": "script",
+         "structure": "a_introducing_open(open) → a_fact_single → close_click → a_hard_stop_loop",
+         "files": {"music": "2026-12-14/2/video_music.mp4"},
+         "captions": {"tiktok": "your wallet crushes condoms 🖤 two condoms, one case\n#condomcase #plaire #edc"}},
+        {"id": "2026-12-17_01", "type": "problem_solution", "script_id": "2026-12-17_x17b_mix_black",
+         "hook_text": "Condom case > wallet.", "season": "xmas_2026", "files": {"clean": "2026-12-17/1/video_clean.mp4"},
+         "captions": {"tiktok": "x"}}]}
+    recs = archivist.from_manifest(man, "_autoedit_state/manifests/2026-12-14.json", {}, {}, {})
+    assert [r["format"] for r in recs] == ["gloves_story", "xmas"]
+    assert recs[0]["hook"] == "your wallet crushes condoms" and recs[1]["hook"] == "Condom case > wallet."
+    assert recs[0]["structure"] == ["a_introducing_open", "a_fact_single", "close_click", "a_hard_stop_loop"]
+    assert recs[1]["type"] == "problem_solution" and recs[0]["folder"] == "2026-12-14/2"
+    words = dict(evening.hook_words(recs + recs, 30))
+    assert words.get("wallet", 0) >= 2 and "condoms" not in words and "case" not in words
+    dyn = writer.dynamic_prompt({"date": "2026-12-18", "allowed": [], "hook_words": [("wallet", 9)]})
+    assert "wallet ×9" in dyn

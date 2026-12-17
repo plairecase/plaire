@@ -53,16 +53,54 @@ def _hook_text(item: dict, texts: dict) -> str:
     if t:
         return " ".join(t.get("screens") or [t.get("text", "")]).strip()
     cap = (item.get("captions") or {}).get("tiktok", "")
-    return re.sub(r"\s*The slim condom case by Plaire\.?", "", cap.split("\n")[0]).strip()
+    first = re.sub(r"\s*The slim condom case by Plaire\.?", "", cap.split("\n")[0]).strip()
+    if item.get("script_id"):
+        # ролики по сценариям до 18.12: текста хука в манифесте нет — берём начало подписи до эмодзи или конца фразы
+        first = re.split(r"[\U0001F000-\U0001FAFF\u2600-\u27BF]|(?<=[.!?])\s", first)[0].strip()
+    return first
+
+
+TYPES = ("premium_product", "problem_solution", "gift_behind")
+TEMPLATE_FORMATS = {"p_gloves_pov": "gloves_story", "p_street_pov": "street_pov", "p_life_pov": "life_pov",
+                    "p_studio_pov": "studio_pov", "p_studio_to_life": "studio_to_life"}
+FORMAT_IDS = ("studio3d", "studio_detail", "street_pov", "gloves_story", "life_pov", "studio_to_life",
+              "problem_solution", "question_answer", "walletcheck", "gift_behind")
+
+
+def _structure(it: dict) -> list[str]:
+    """Биты ролика списком: в манифестах сценариев — строка «a → b(…) → c»."""
+    st = it.get("structure")
+    if isinstance(st, str) and st.strip():
+        return [re.sub(r"\(.*?\)", "", x).strip() for x in st.split("→") if x.strip()]
+    if isinstance(st, list) and st:
+        return st
+    tl = [b.get("role") for b in it.get("beats_timeline") or [] if b.get("role")]
+    return tl or OLD_STRUCTURES.get(it.get("template"), ["hero_hook", "loop"])
+
+
+def _format(it: dict) -> str:
+    """Формат ролика (задание 17.12 §2.5): из манифеста, праздничный план, id сценария (…_studio3d_black), шаблон."""
+    if it.get("format"):
+        return it["format"]
+    if it.get("season"):
+        return "xmas"
+    sid = str(it.get("script_id") or "")
+    for f in sorted(FORMAT_IDS, key=len, reverse=True):
+        if f"_{f}_" in sid:
+            return f
+    return TEMPLATE_FORMATS.get(it.get("template"), "studio3d")
 
 
 def from_manifest(man: dict, src: str, texts: dict, folder_ids: dict, published: dict) -> list[dict]:
     from agents import similarity as sim
     out = []
     for it in man.get("items", []):
-        if it.get("type") != "video":
+        files = it.get("files") or {}
+        # с 04.12 (ролики по сценариям) поле type — тип сценария (premium_product…), а не «video»:
+        # роликом считаем любой элемент с файлом ролика
+        if it.get("type") != "video" and not (files.get("music") or files.get("clean")):
             continue
-        music = (it.get("files") or {}).get("music") or ""
+        music = files.get("music") or files.get("clean") or ""
         folder = music.rsplit("/", 1)[0] if "/" in music else ""
         if src.startswith("Done/") and folder and not folder.startswith(src.split("/")[1]):
             folder = f"{src.split('/')[1]}/{folder}"                # старые манифесты: путь внутри папки запуска
@@ -77,21 +115,18 @@ def from_manifest(man: dict, src: str, texts: dict, folder_ids: dict, published:
             "id": re.sub(r"[^\w]+", "_", folder) if folder else it["id"],
             "date": man.get("date") or it["id"][:10], "origin": "test" if test else "daily",
             "published": {"tiktok": bool(pub.get("tiktok")), "instagram": bool(pub.get("instagram"))},
-            "type": it.get("agent_type") or "premium_product",
-            "structure": it.get("structure") or OLD_STRUCTURES.get(it.get("template"), ["hero_hook", "loop"]),
+            "type": it.get("agent_type") or (it["type"] if it.get("type") in TYPES else "premium_product"),
+            "structure": _structure(it),
             "series": it.get("series"), "world": it.get("world"), "color": it.get("color"),
             "tone": it.get("tone") or ("calm" if it.get("purpose") == "promote" else "calm"),
             "purpose": it.get("purpose"), "template": it.get("template"),
-            "hook": script.get("hook_text") or _hook_text(it, texts), "hook_id": it.get("hook_id"),
+            "hook": it.get("hook_text") or script.get("hook_text") or _hook_text(it, texts), "hook_id": it.get("hook_id"),
             "hook_mechanic": it.get("hook_mechanic"), "on_screen": it.get("on_screen") or [],
             "caption_tt": tt, "caption_ig": ig, "caption_structure": it.get("caption_structure") or "legacy_facts",
             "hashtags": sim.hashtags(tt), "visual_pack": it.get("visual_pack") or dict(OLD_PACK),
             "clips": it.get("source_clips") or [], "music": (it.get("music") or {}).get("title"),
             # ИИ-агенты (задание 17.12 §2.5): формат ролика — для ротации и новизны
-            "format": it.get("format") or ("xmas" if it.get("season") else
-                                           {"p_gloves_pov": "gloves_story", "p_street_pov": "street_pov",
-                                            "p_life_pov": "life_pov", "p_studio_pov": "studio_pov",
-                                            "p_studio_to_life": "studio_to_life"}.get(it.get("template"), "studio3d")),
+            "format": _format(it),
             "first_frame_phash": None, "folder": folder, "folder_id": fid, "source": src,
         }
         out.append(rec)

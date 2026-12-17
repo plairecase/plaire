@@ -1684,8 +1684,13 @@ def main(argv=None) -> int:
     def script_fields(p) -> dict:
         sc_ = p.script
         return {"script_id": sc_["id"], "brief_id": sc_.get("brief_id"), "type": sc_.get("type"),
+                "agent_type": sc_.get("type"),      # тип сценария отдельным полем (type оставлен как был — его читают)
                 "angle": sc_.get("angle"), "structure": sc_.get("structure"),
                 "hook_mechanic": (sc_.get("hook") or {}).get("mechanic"), "series": sc_.get("series"),
+                # архив (agents/archivist): текст хука и надписей — для проверки похожести и паттернов сценариста
+                "hook_text": " / ".join(t for t in ((sc_.get("hook") or {}).get("text") or []) if t)
+                if isinstance((sc_.get("hook") or {}).get("text"), list) else (sc_.get("hook") or {}).get("text"),
+                "on_screen": [b.get("on_screen") for b in sc_.get("beats") or [] if b.get("on_screen")],
                 "visual_pack": sc_.get("visual_pack"), "audio_mode": p.audio_mode,
                 "rehook_at_beat": sc_.get("rehook_at_beat"), "payoff": sc_.get("payoff"),
                 "cast": getattr(p, "cast", None), "montage_notes": p.notes,
