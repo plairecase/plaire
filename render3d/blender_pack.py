@@ -106,9 +106,7 @@ def build(shot: str, model: str, color: str, frames: int, tune: dict | None = No
     if alpha:
         bl._lights()                                        # тот же студийный свет, что у калибровки цвета
     else:
-        _dark_world()
-        from render3d import lookdev
-        lookdev.reflectors(1.2)                             # в темноте — только блик по коже и магниту
+        _dark_world()                                       # без отражателей: на скользящем свете створка белела (17.12)
     case, thick, objs, rig = bl.import_case(model, color, angles, tune)
     sc.frame_start, sc.frame_end = 1, F
     case.location = (0, 0, 0)
