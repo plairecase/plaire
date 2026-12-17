@@ -111,7 +111,7 @@ def _whoosh(plan, t: float, fps: int) -> None:
     """Тихий «вжух» на свайпе сцены; другие звуки рядом убираем — один звук на событие (владелец 16.12)."""
     plan.sfx[:] = [x for x in plan.sfx if x.get("force") or abs(x["t"] - t) > 0.3]
     plan.sfx.append({"t": round(max(0.0, t), 2), "kind": "whoosh", "gain_db": -14, "force": True,
-                     "prefer": ("soft", "swish", "air", "slide")})
+                     "prefer": ("whoosh", "swoosh")})           # именно «вжух» (владелец 17.12), не «box slide»
 
 
 def apply(plan, lib: dict, brand: dict, logo: str | None = None) -> list[str]:

@@ -207,7 +207,9 @@ def text_timeline(props: dict) -> list[str]:
         bounds |= {l["from"], l["from"] + l["durationInFrames"]}
     for sc in props["screens"]:
         e = sc["from"] + sc["durationInFrames"]
-        if e < props["durationInFrames"] - 1 and min(abs(e - b) for b in bounds) > 3 and e not in covered:
+        # надпись тёмной вставки гаснет за 4 кадра до вспышки склейки (hybrid._end_early) — это не ошибка
+        tol = 6 if any(abs(e - fl["at"]) <= 6 for fl in props.get("flashes") or []) else 3
+        if e < props["durationInFrames"] - 1 and min(abs(e - b) for b in bounds) > tol and e not in covered:
             errs.append(f"«{sc['text']}» исчезает раньше конца плана")
     return errs
 
