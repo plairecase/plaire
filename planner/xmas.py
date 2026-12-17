@@ -371,10 +371,9 @@ def build_script(day: dt.date, video: dict, phase: str, colour: str, world: str,
         if kind == "screen" and text in ("Cognac", "Black"):
             sn["color"] = text.lower()
         col = sn.get("color", colour)
-        # владелец 17.12: хук — реальный кадр без 3D; чтобы он держал, в нём действие — рука открывает чехол
-        # (тест x16a 17.12 с лежащим чехлом: «нет движения в 2 с», «первый кадр не объясняет продукт»)
-        prefs = ["open_action", "hero_closed"] if kind == "hook" else ["hero_closed", "open_action"] if kind == "cta" \
-            else _need_prefs(text)
+        # хук — «hero_closed» (с открытием, open_action, тест x16a 17.12 не собрался: годный по индексу план отбросил
+        # подбор кадров — «чехла не видно», запасного кадра для бита нет)
+        prefs = ["hero_closed", "open_action"] if kind in ("hook", "cta") else _need_prefs(text)
         need = next((x for x in prefs if _usable(shots, col, world, x, dur + 0.4)), "any")
         sn["need"] = need
         if world is None and "color" not in sn and n > 1:
