@@ -137,6 +137,8 @@ def _lights(warm: bool = True):
                (1.0, 0.95, 0.88) if warm else (1, 1, 1))
     area("fill", (2.2, -1.7, 1.3), (math.radians(70), 0, math.radians(50)), 2.5, 80)
     area("rim", (0.7, 1.7, 1.9), (math.radians(-60), 0, math.radians(170)), 1.0, 200, (0.92, 0.95, 1.0))
+    from render3d import lookdev
+    lookdev.reflectors(1.6)                                 # блики предметной съёмки (кожа, магнит, фольга)
     world = bpy.data.worlds.new("w")
     bpy.context.scene.world = world
     world.use_nodes = True
@@ -300,6 +302,9 @@ def import_case(path: str, color: str, angles: list[float], tune: dict | None = 
     t = dict(DEFAULT_TUNE.get(color, {}))
     t.update(tune or {})
     tune_materials(objs, t)
+    from render3d import lookdev
+    ld = lookdev.apply(objs, color, scale=s)               # отлив, покрытие, полость, кромки, фольга, никель
+    print(f"  лукдев {color}: {ld}", flush=True)
     bpy.context.view_layer.update()
     return holder, size[thin] * s, objs, rig
 
@@ -469,6 +474,8 @@ def render(sc, out: Path, samples: int, res: tuple[int, int], still: float | Non
     sc.cycles.transmission_bounces, sc.cycles.volume_bounces, sc.cycles.transparent_max_bounces = 2, 0, 4
     sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False
     sc.render.use_persistent_data = True                   # текстуры и BVH не пересобираются на каждом кадре
+    from render3d import lookdev
+    lookdev.motion_blur(sc)
     sc.render.resolution_x, sc.render.resolution_y = res
     sc.render.resolution_percentage = 100
     sc.render.image_settings.file_format = "PNG"

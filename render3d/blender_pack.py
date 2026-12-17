@@ -107,6 +107,8 @@ def build(shot: str, model: str, color: str, frames: int, tune: dict | None = No
         bl._lights()                                        # тот же студийный свет, что у калибровки цвета
     else:
         _dark_world()
+        from render3d import lookdev
+        lookdev.reflectors(1.2)                             # в темноте — только блик по коже и магниту
     case, thick, objs, rig = bl.import_case(model, color, angles, tune)
     sc.frame_start, sc.frame_end = 1, F
     case.location = (0, 0, 0)
@@ -117,7 +119,8 @@ def build(shot: str, model: str, color: str, frames: int, tune: dict | None = No
     rz = tuple(case.rotation_euler)                         # копия: ключи не должны копить поворот
     if alpha:
         # чехол ≈ 45 % ширины кадра: по бокам место под крупное слово и выноски
-        cam, tgt = bl._camera((0, -bl.CAM_DIST, 0.3), (0, 0, zc), lens=75, fstop=4.0)
+        # f/2.8: дальний край чехла на повороте чуть мягче — глубина, как у предметной съёмки (было f/4 — всё резко)
+        cam, tgt = bl._camera((0, -bl.CAM_DIST, 0.3), (0, 0, zc), lens=75, fstop=2.8)
         floor = mn.z - 0.16
         _shadow_catcher(floor)
         for L in sc.objects:                                # тень даёт только ключевой свет: компактное пятно под

@@ -48,7 +48,7 @@ def script_hash(shot: str | None = None) -> str:
     не перерисовывает готовую студийную библиотеку."""
     from render3d import blender_pack as pack
     h = hashlib.sha1()
-    files = ["render3d/blender_library.py"] + (["render3d/blender_pack.py"] if shot in pack.SHOTS else [])
+    files = ["render3d/blender_library.py", "render3d/lookdev.py"] + (["render3d/blender_pack.py"] if shot in pack.SHOTS else [])
     for p in files:
         h.update((ROOT / p).read_bytes())
     return h.hexdigest()[:10]
