@@ -235,10 +235,33 @@ def _upstream_image(sock):
     return None
 
 
+# ремешок в развёртке модели (доли UV, 4 угла), найденный на чёрном чехле: у обоих цветов модель одна и та же,
+# а на коньячном ткань ремешка по яркости почти как окно — порог её не отделяет (17.12)
+STRAP_UV = None
+_LAST_BOX: list | None = None                           # последний найденный ремешок в этом процессе
+
+
+def _box_ok(box_n, lsm, msk) -> bool:
+    """Ремешок из другой модели подходит: внутри окна, разумной доли и с другой фактурой (яркость в 1.12 раза)."""
+    import cv2
+    import numpy as np
+    h, w = msk.shape
+    sm = np.zeros(msk.shape, np.uint8)
+    cv2.fillPoly(sm, [np.round(np.array(box_n) * [w, h]).astype(np.int32)], 1)
+    inside = (sm > 0) & msk
+    out = (~(sm > 0)) & msk
+    sh = float(inside.sum()) / max(float(msk.sum()), 1.0)
+    if not 0.1 < sh < 0.7 or inside.sum() < 30 or out.sum() < 30:
+        return False
+    a, b = float(lsm[inside].mean()), float(lsm[out].mean())
+    return max(a, b) >= 1.12 * max(min(a, b), 1e-4)
+
+
 def strap_split(users, img_node) -> dict | None:
     """В модели окошко и ремешок поперёк него — один материал «Window» с текстурой: окно тёмное, ремешок светлее
     (бежевый на коньячном, серый на чёрном). Порог линейной яркости — по пикселям текстуры под полигонами окна
     (Оцу), части различаются по яркости в разы; ремешок из двух — по форме. ok=False — ремешка не нашли."""
+    global _LAST_BOX
     import cv2
     import numpy as np
     im = img_node.image
@@ -311,12 +334,26 @@ def strap_split(users, img_node) -> dict | None:
     if best is None:
         best = (0.0, 1.0, float(np.median(vals)), "hi", 0.0, 0.0, 0.0, None)
     fill, el, t_cut, side, share, m_in, m_out, box = best
+    hh, ww = msk.shape
+    src = "texture" if ok else None
+    box_pts = cv2.boxPoints(box) if ok and box is not None else None
+    if not ok:                                          # ремешок с другой модели (та же развёртка)
+        for cand, name in ((STRAP_UV, "layout"), (_LAST_BOX, "other colour")):
+            if cand is not None and _box_ok(cand, lsm, msk):
+                box_pts = np.array(cand, np.float32) * [ww, hh]
+                ok, src = True, name
+                break
+    box_n = None
+    if ok and box_pts is not None:
+        box_n = [[round(float(x) / ww, 4), round(float(y) / hh, 4)] for x, y in box_pts]
+        if src == "texture":
+            _LAST_BOX = box_n
     # маска ремешка — чистый прямоугольник найденной полосы (в пределах окна), край смягчён: в шейдере по ней,
     # а не по порогу яркости (иначе узор ткани даёт «штрихкод» из фольги и ремешка)
     strap_mask = None
-    if ok and box is not None:
+    if ok and box_pts is not None:
         sm = np.zeros(msk.shape, np.uint8)
-        cv2.fillPoly(sm, [np.round(cv2.boxPoints(box)).astype(np.int32)], 255)
+        cv2.fillPoly(sm, [np.round(box_pts).astype(np.int32)], 255)
         sm = cv2.GaussianBlur(sm, (0, 0), 1.2) * msk
         strap_mask = sm.astype(np.float32) / 255.0
     # порог шейдера — посередине щели между частями (для двухцветной текстуры порог Оцу/квантиль = цвет одной части)
@@ -334,7 +371,7 @@ def strap_split(users, img_node) -> dict | None:
                if strap_mask is None or strap_mask[min(int(y) // k, hh - 1), min(int(x) // k, ww - 1)] < 0.5}
     return {"ok": ok, "thr": round(thr, 4), "share": round(share, 3), "lo": round(m_lo, 4), "hi": round(m_hi, 4),
             "rect": rect, "strap": "hi" if strap_hi else "lo", "strap_lum": round(m_in, 4),
-            "dark_verts": win, "mask": strap_mask}
+            "src": src, "box": box_n, "dark_verts": win, "mask": strap_mask}
 
 
 def _strap_shader(m, b, img_node, color_src, normal_src, sp: dict, color: str) -> None:
