@@ -98,7 +98,16 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
         pools = []
         for i, b in enumerate(beats):
             d = (b["beats"][1] - b["beats"][0] + 1) * unit
-            pools.append((b, d, candidates(b, shots, C, world, d)))
+            cand = candidates(b, shots, C, world, d)
+            # запасной вид кадра (shot_need.alt): хук с открытием чехла — нет годного плана (подбор кадров отбросил,
+            # «чехла не видно») → обычный показ, а не ролик без хука (тест x16a 17.12)
+            for alt in ([] if cand else list((b.get("shot_need") or {}).get("alt") or [])):
+                b2 = {**b, "shot_need": {**(b.get("shot_need") or {}), "need": alt, "alt": []}}
+                cand = candidates(b2, shots, C, world, d)
+                if cand:
+                    b = b2
+                    break
+            pools.append((b, d, cand))
         empty = [b for b, _, p in pools if not p]
         if empty:
             why_all.append(f"{C}: нет кадра для " + ", ".join(f"бита {b['n']} ({b['role']}: {need_of(b)})" for b in empty))

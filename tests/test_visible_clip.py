@@ -72,3 +72,23 @@ def test_hook_prefers_motion(monkeypatch):
     tr = [(round(0.125 + i * 0.25, 3), True, 5.0, 5.0, 3.0 if 2.0 <= 0.125 + i * 0.25 <= 3.0 else 0.2)
           for i in range(24)]
     assert visible.quality(tr, 2.0, 3.5, first=True) > visible.quality(tr, 0.5, 2.0, first=True)
+
+
+def test_caster_alt_need_when_opening_shot_rejected():
+    """Тест x16a 17.12: хук с открытием — единственный план с открытием отброшен («чехла не видно») → запасной
+    вид кадра (alt: hero_closed), ролик собирается."""
+    import types
+    from agents import caster
+    ctx = types.SimpleNamespace(bad_shots={"op#1"}, rng=__import__("random").Random(0), recent_shots=set(),
+                                avoid_first=set(), avoid_segments={})
+    mk = lambda sid, st, en: {"shot": {"id": sid, "dur": 5.0, "start": 0, "end": 5,                  # noqa: E731
+                                       "vision": {"color": "cognac", "start_state": st, "end_state": en}},
+                              "file": {"id": sid.split("#")[0], "name": sid}}
+    shots = [mk("op#1", "closed", "open"), mk("hc#1", "closed", "closed")]
+    beat = {"n": 1, "beats": [1, 2], "role": "a_introducing_open",
+            "shot_need": {"need": "open_action", "alt": ["hero_closed"]}}
+    r = caster.cast({"beats": [beat]}, shots, ctx, 0.5, ["cognac"])
+    assert r["ok"], r.get("why")
+    assert r["chosen"][0]["shot"]["shot"]["id"] == "hc#1"
+    r2 = caster.cast({"beats": [{**beat, "shot_need": {"need": "open_action"}}]}, shots, ctx, 0.5, ["cognac"])
+    assert not r2["ok"]                                   # без запасного вида — как раньше
