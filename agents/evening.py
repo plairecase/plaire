@@ -27,9 +27,9 @@ from agents import similarity as sim  # noqa: E402
 
 
 def inventory(shots: list[dict], recent_files: set) -> dict:
-    """{цвет: {мир: {need: (свежих дублей, всех дублей)}}} — по файлам, как считает монтажёр."""
+    """{цвет: {мир: {need: (свежих дублей, всех дублей, самый длинный план, с)}}} — по файлам, как монтажёр."""
     from agents.beats import NEEDS
-    from agents.caster import case_big
+    from agents.caster import EDGE, case_big
     out: dict = {}
     for colour in ("cognac", "black"):
         for w in fm.WORLDS:
@@ -37,11 +37,14 @@ def inventory(shots: list[dict], recent_files: set) -> dict:
             for nd, test in NEEDS.items():
                 if nd == "any":
                     continue
-                files = {s["file"]["name"] for s in shots if s["shot"]["vision"].get("color") == colour
-                         and s["shot"]["vision"].get("world") == w and s["shot"]["vision"].get("focus_ok") is not False
-                         and case_big(s) and test(s)}
+                ok = [s for s in shots if s["shot"]["vision"].get("color") == colour
+                      and s["shot"]["vision"].get("world") == w and s["shot"]["vision"].get("focus_ok") is not False
+                      and case_big(s) and test(s)]
+                files = {s["file"]["name"] for s in ok}
                 if files:
-                    row[nd] = (len(files - recent_files), len(files))
+                    # длина бита не больше годного плана: самый длинный план вида (без краёв дубля), с
+                    longest = max(s["shot"]["dur"] - 2 * EDGE for s in ok)
+                    row[nd] = (len(files - recent_files), len(files), round(longest, 1))
             if row:
                 out.setdefault(colour, {})[w] = row
     return out

@@ -1890,7 +1890,9 @@ def main(argv=None) -> int:
                 timing_ = any(w in str(e) for w in ("читается", "длина", "короче"))
                 # длина бита = доли × темп: на медленном треке кадр может не хватить по длине → другой трек
                 # (не больше 6 попыток — если кадра такого вида нет вовсе, дальше перебирать бессмысленно)
-                timing_ = timing_ or ("нет кадров" in str(e) and k_ < (1 if sc_.get("fallback") else 5))
+                # сценарий агентов: темп трека решает, влезет ли бит в план (замер 17.12) — до 5 треков, потом запасной
+                timing_ = timing_ or ("нет кадров" in str(e)
+                                      and k_ < (1 if sc_.get("fallback") and not sc_.get("agent") else 5))
                 if track is not None and timing_ and k_ + 1 < tries:
                     print(f"  сценарий {sc_['id']}: на треке {track.title} ({track.bpm:.0f} BPM) не встаёт — {e}",
                           flush=True)
@@ -2001,6 +2003,14 @@ def main(argv=None) -> int:
                 break
             p = make_script_plan(vi) if scripts else make_plan(vi, style, purpose)
             if not p:
+                if redo.get(vi) and best is not None:
+                    # пересборка с правками режиссёра не собралась (замер 17.12: без забракованных планов не хватило
+                    # кадров) — в Done первый вариант с пометкой, причина — в отчёт
+                    best["director_fixes"] = list(redo[vi]) + ["пересборка не собралась (не хватило кадров) — "
+                                                               "оставлен первый вариант"]
+                    vb_ = best.get("visual") or {}
+                    if use_director and "score" in vb_ and not vb_.get("pass"):
+                        best["errors"].append("_CHECK: " + ("; ".join(vb_.get("issues", [])[:3]) or "посмотреть ролик"))
                 break
             wname = f"{len(results) + 1:02d}_{p.template}_{p.purpose}__a{attempt + 1}"
             tried.append(wname)

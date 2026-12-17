@@ -124,7 +124,11 @@ def check(c: dict, script: dict, cfg: dict, shots: list[dict] | None, allowed: l
     errs += texts_errors(script)
     errs += [f"монтаж: {e}" for e in sv.validate({**script, "max_s": None}, UNIT)]
     if shots is not None and not errs:
-        why_f = feasible(script, shots)
+        # утром трек выбирается по темпу: на медленном доля длиннее, бит может не влезть в план —
+        # проверяем на самой длинной доле, которую примет монтаж (max_s / число долей), но не короче 0.5 с
+        n_units = max(b["beats"][1] for b in script["beats"])
+        worst = max(UNIT, (script.get("max_s") or 0) / n_units) if n_units else UNIT
+        why_f = feasible(script, shots, worst)
         if why_f:
             errs.append(why_f)
     script = {**script, "agent": {**(script.get("agent") or {}), "code_notes": notes}}

@@ -461,3 +461,21 @@ def test_archive_reads_script_manifests_and_hook_words():
     assert words.get("wallet", 0) >= 2 and "condoms" not in words and "case" not in words
     dyn = writer.dynamic_prompt({"date": "2026-12-18", "allowed": [], "hook_words": [("wallet", 9)]})
     assert "wallet ×9" in dyn
+
+
+def test_feasibility_on_the_slowest_track_the_montage_accepts():
+    # замер 17.12: бит 1 на 5 долей влезал в план 3 с при доле 0.5 с, а утром трек 89–96 BPM (доля 0.62–0.67 с) —
+    # «нет кадра для бита 1». Проверка — на самой длинной доле, которую примет монтаж (max_s / доли)
+    short = [dict(s, shot={**s["shot"], "dur": 3.0}) if s["shot"]["vision"]["start_state"] == "closed" else s
+             for s in SHOTS]
+    c = _cand()
+    c["beats"][0]["units"], c["beats"][1]["units"], c["beats"][2]["units"] = 5, 3, 6       # 5 × 0.656 = 3.3 с > 2.7
+    errs, _ = _check(c, shots=short)
+    assert any("нет кадр" in e for e in errs), errs
+    c["beats"][0]["units"], c["beats"][1]["units"] = 4, 4                                   # 4 × 0.656 = 2.6 с
+    assert _check(c, shots=short)[0] == []
+    from agents import evening
+    inv = evening.inventory(short, set())
+    assert inv["black"]["studio_paper"]["hero_closed"][2] == 2.7                             # самый длинный план, с
+    dyn = writer.dynamic_prompt({"date": "2026-12-18", "allowed": [], "inventory": inv})
+    assert "hero_closed 3/3 ≤2.7 s" in dyn

@@ -93,10 +93,13 @@ def dynamic_prompt(brief: dict, n: int = 3) -> str:
         L.append(f"The last 2 days were in world {brief['avoid_world']}: use other worlds.")
     inv = brief.get("inventory") or {}
     if inv:
-        L.append("\n## Shot inventory (fresh takes not used in the last 3 days / all takes)")
+        L.append("\n## Shot inventory (fresh takes not used in the last 3 days / all takes, longest usable shot)")
+        L.append("A beat cannot be longer than its longest shot. One unit can be up to 0.66 s on a slow track, so"
+                 " keep units x 0.66 s within the longest shot for that need.")
         for colour, ws in inv.items():
             for w, nd in ws.items():
-                L.append(f"- {colour}, {w}: " + ", ".join(f"{k} {a}/{b}" for k, (a, b) in sorted(nd.items())))
+                L.append(f"- {colour}, {w}: " + ", ".join(
+                    f"{k} {x[0]}/{x[1]}" + (f" ≤{x[2]:.1f} s" if len(x) > 2 else "") for k, x in sorted(nd.items())))
     rec = brief.get("recent") or []
     if rec:
         L.append("\n## Recent videos (newest last): format | hook mechanic | hook pattern | beats | caption pattern"
