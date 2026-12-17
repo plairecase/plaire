@@ -427,7 +427,13 @@ def main(argv=None) -> int:
     # праздники (docs/xmas-2026.md): «--scripts xmas:2026-12-15[:x15a]» — тест другой даты в Done/_xmas_TEST
     xmas_arg = str(args.scripts or "").split(":") if str(args.scripts or "").startswith("xmas") else None
     xmas_day = dt.date.fromisoformat(xmas_arg[1]) if xmas_arg and len(xmas_arg) > 1 and xmas_arg[1] else None
-    if xmas_day and xmas_day != now.date():
+    # «xmas:2026-12-15:x15b,x16a» — сценарии разных дней в одном запуске (подбор кадров не повторяет дубли
+    # между роликами запуска); любой сценарий не сегодняшнего дня — тест в Done/_xmas_TEST
+    xmas_ids = [x for x in (xmas_arg[2].split(",") if xmas_arg and len(xmas_arg) > 2 else []) if x]
+    from planner import xmas as xmas_plan_
+    xmas_id_days = {v_["id"]: d_["date"] for d_ in xmas_plan_.load_plan()["days"] for v_ in d_["videos"]} if xmas_ids else {}
+    if (xmas_day and xmas_day != now.date()) or any(xmas_id_days.get(x, now.date().isoformat()) != now.date().isoformat()
+                                                    for x in xmas_ids):
         folder = "_xmas_TEST"
     manifest_name = folder if daily else f"{folder}_{now:%H%M}_manual"
     if daily and not args.local and not args.force:
@@ -1440,7 +1446,12 @@ def main(argv=None) -> int:
             except ValueError:
                 continue
     ctx_avoid_first = {f for d in recent for f in d.get("first_shots", [])}
+    # те же штрафы по файлу (у дубля бывает несколько планов: IMG_1384 0–3 с и 3–6 с — для зрителя это один кадр)
+    file_of = {s_["shot"]["id"]: s_["file"]["name"] for s_ in shots}
+    ctx_first_files = {file_of[x] for x in ctx_avoid_first if x in file_of}
+    ctx_recent_files = {file_of[x] for x in ctx_recent_shots if x in file_of}
     ctx = Ctx(shots, texts, rng, cfg["render"]["fps"], cfg["render"]["dissolve_frames"], models=models,
+              first_files=ctx_first_files, recent_files=ctx_recent_files,
               avoid_hooks=set(ctx_avoid_hooks), avoid_first=set(ctx_avoid_first), avoid_texts=set(ctx_avoid_texts), avoid_segments=ctx_avoid_segments, recent_shots=ctx_recent_shots,
               new_from=cfg.get("edit", {}).get("new_worlds_from"),
               tunes=c3.get("material", {}), force3d=[],
@@ -1679,6 +1690,16 @@ def main(argv=None) -> int:
                                       one_colour=int(daily_cfg.get("per_day", 2)) == 1)
             ids_x = [x for x in (xmas_arg or [])[2:3] if x]
             scripts = [x for x in scripts if not ids_x or x["plan_id"] in ids_x[0].split(",")]
+            if xmas_ids:                                  # сценарии других дней — тексты и цвет своего дня
+                by_id = {x["plan_id"]: x for x in scripts}
+                for id_ in xmas_ids:
+                    day_ = dt.date.fromisoformat(xmas_id_days[id_]) if id_ in xmas_id_days else None
+                    if id_ in by_id or day_ is None or not xmas.phase_for(day_, xmas_cal):
+                        continue
+                    for x in xmas.scripts_for(day_, shots, used_all.get("days", []), xmas_cal, shop_,
+                                              one_colour=int(daily_cfg.get("per_day", 2)) == 1):
+                        by_id.setdefault(x["plan_id"], x)
+                scripts = [by_id[x] for x in xmas_ids if x in by_id]
             if not ids_x and int(daily_cfg.get("per_day", 2)) == 1:   # владелец 15.12: 1 ролик в день
                 scripts = xmas.pick_one(scripts, pub_day, xmas_cal)
         else:
@@ -1825,7 +1846,8 @@ def main(argv=None) -> int:
         if hybrid_on:
             from planner import hybrid as hybrid_mod
             built.notes += hybrid_mod.apply(built, ctx.lib3d, json.loads((ROOT / "brand.json").read_text()),
-                                            "brand_logo/plaire.png" if hybrid_logo else None)
+                                            "brand_logo/plaire.png" if hybrid_logo else None,
+                                            avoid_mid=run_mid)
             for st_ in built.props.get("stages") or []:
                 if st_.get("logo") and hybrid_logo:
                     st_["logoAspect"] = hybrid_logo["aspect"]
@@ -1834,6 +1856,33 @@ def main(argv=None) -> int:
         print(f"  сценарий {sc_['id']}: " + "; ".join(f"бит {c['n']} {c['role']} → {c['file']} {c['in']:.2f}–{c['out']:.2f}"
                                                      for c in built.cast), flush=True)
         return built
+
+    run_mid: set = set()                                  # 3D-приёмы середины роликов этого запуска (гибрид)
+
+    def remember_run(p) -> None:
+        """Ролик готов — следующий ролик запуска берёт другие дубли, другой мир хука и другой 3D-приём
+        (владелец 17.12 вечер: «3 уникальных видео»; у 17.12/4 и /5 были те же первые два плана и та же рука)."""
+        clips_, stg_ = p.props.get("clips") or [], p.props.get("stages") or []
+
+        def shown(i: int) -> bool:                        # план под 3D-сценой гибрида зритель не видит — не считаем
+            if i >= len(clips_):
+                return True
+            f0 = clips_[i]["from"] + clips_[i]["durationInFrames"] // 2
+            return not any(st["from"] <= f0 < st["from"] + st["durationInFrames"] for st in stg_)
+        segs = [sg for i, sg in enumerate(p.segments) if shown(i) and not str(sg.name).startswith("lib3d/")]
+        names = {sg.name for sg in segs}
+        for n_ in names:
+            ctx.run_files[n_] = ctx.run_files.get(n_, 0) + 1
+        ctx.recent_files |= names
+        ctx.recent_shots |= {sg.shot_id for sg in segs}
+        for sg in segs:
+            ctx.avoid_segments.setdefault(sg.file_id, []).append((sg.src_start, sg.src_start + sg.src_dur))
+        if p.segments:
+            ctx.first_files.add(p.segments[0].name)
+        hw = next((x.get("world") for x in getattr(p, "shots", []) or [] if x.get("role") != "loop"), None)
+        if hw:
+            ctx.run_hook_worlds.add(hw)
+        run_mid.update(getattr(p, "hybrid_mid", None) or [])
 
     for vi, (style, purpose) in enumerate(want):
         ctx.force3d = force_slots[vi] if vi < len(force_slots) else (force_slots[-1] if force_slots else [])
@@ -1889,6 +1938,7 @@ def main(argv=None) -> int:
             best["framings"] = note_framings(best["plan"])
             results.append(best)
             ctx.avoid_first.add(best["plan"].first_shot)
+            remember_run(best["plan"])
             ctx.avoid_hooks.add(best["plan"].hook_id)        # хук ролика дня не повторяется в следующем
             ctx.day_hooks.add(best["plan"].hook_id)
             ctx.avoid_texts |= set(getattr(best["plan"], "text_ids", []))

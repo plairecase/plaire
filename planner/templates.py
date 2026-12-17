@@ -75,6 +75,12 @@ class Ctx:
     calm: bool = False                           # спокойный монтаж (решение владельца 30.11): склейки, без эффектов
     new_from: str | None = None                  # шаблоны новых миров — только из съёмок, размеченных с этой даты
     recent_shots: set = field(default_factory=set)     # планы роликов последних 2 дней (штраф при выборе)
+    # владелец 17.12 вечер: «3 уникальных видео» — у двух роликов одного запуска был тот же первый дубль и тот же
+    # план с рукой: штраф стоял на план (shot id), а у дубля IMG_1384 два плана. Теперь — и по файлу
+    recent_files: set = field(default_factory=set)     # файлы роликов последних 2 дней и этого запуска
+    first_files: set = field(default_factory=set)      # файлы первых планов последних 3 дней и этого запуска
+    run_files: dict = field(default_factory=dict)      # файл → сколько роликов этого запуска его уже взяли
+    run_hook_worlds: set = field(default_factory=set)  # миры хуков роликов этого запуска
     avoid_segments: dict = field(default_factory=dict)  # file_id → [(от, до)] отрезки дублей последних дней
     avoid_texts: set = field(default_factory=set)  # надписи кадров последних дней и уже готовых роликов дня
     day_hooks: set = field(default_factory=set)  # хуки уже готовых роликов этого запуска — не повторять никогда

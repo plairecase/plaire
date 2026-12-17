@@ -129,8 +129,10 @@ def _whoosh(plan, t: float, fps: int) -> None:
                      "prefer": ("whoosh", "swoosh")})           # именно «вжух» (владелец 17.12), не «box slide»
 
 
-def apply(plan, lib: dict, brand: dict, logo: str | None = None) -> list[str]:
-    """Переделывает план в гибрид. Возвращает замечания для отчёта; план без нужных клипов не трогает."""
+def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set | None = None) -> list[str]:
+    """Переделывает план в гибрид. Возвращает замечания для отчёта; план без нужных клипов не трогает.
+    avoid_mid — 3D-приёмы середины, уже взятые роликами этого запуска (feature_open / dark / feature_float):
+    следующий ролик берёт другой, если может (владелец 17.12 вечер: «3 уникальных видео»)."""
     p = plan.props
     fps = p["fps"]
     clips, screens = p["clips"], p["screens"]
@@ -207,23 +209,37 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None) -> list[str]:
 
     def free(i: int) -> bool:
         return i not in used and all(abs(i - x) > 1 for x, _ in picks)
-    if room and feat_i is not None and _clip(lib, "cut_open", C):
-        picks.append((feat_i, "feature_open"))
-    if len(picks) < room:
-        dark = None
+
+    def opt_open():
+        return (feat_i, "feature_open") if feat_i is not None and free(feat_i) and _clip(lib, "cut_open", C) else None
+
+    def opt_dark():
         if slim_i is not None and free(slim_i) and _clip(lib, "dark_macro_edge", C):
-            dark = (slim_i, "dark_macro_edge")
-        else:
-            rest = [i for i in order if free(i)]
-            what = "dark_reveal" if sum(map(ord, sid)) % 2 or not _clip(lib, "dark_macro_logo", C) else "dark_macro_logo"
-            if rest and _clip(lib, what, C):
-                dark = (rest[0], what)
-        if dark:
-            picks.append(dark)
-    if len(picks) < room and not any(w.startswith("feature") for _, w in picks) and _clip(lib, "cut_float", C):
+            return slim_i, "dark_macro_edge"
         rest = [i for i in order if free(i)]
-        if rest:
-            picks.append((rest[0], "feature_float"))
+        what = "dark_reveal" if sum(map(ord, sid)) % 2 or not _clip(lib, "dark_macro_logo", C) else "dark_macro_logo"
+        return (rest[0], what) if rest and _clip(lib, what, C) else None
+
+    def opt_float():
+        rest = [i for i in order if free(i)]
+        return (rest[0], "feature_float") if rest and _clip(lib, "cut_float", C) else None
+
+    # порядок: приём, которого ещё не было в этом запуске → по смыслу надписи (магнит/окошко — выноски на открытом,
+    # «slim» — тёмное ребро) → по кругу от id сценария. Не больше одной сцены с выносками и одной тёмной вставки
+    opts = [("feature_open", opt_open, feat_i is not None), ("dark", opt_dark, slim_i is not None),
+            ("feature_float", opt_float, False)]
+    rot = sum(map(ord, sid)) % 3
+    avoid = avoid_mid or set()
+    opts = [o for _, o in sorted(enumerate(opts), key=lambda io: (io[1][0] in avoid, not io[1][2], (io[0] - rot) % 3))]
+    for name, fn, _ in opts:
+        if len(picks) >= room:
+            break
+        if name.startswith("feature") and any(w.startswith("feature") for _, w in picks):
+            continue
+        got = fn()
+        if got:
+            picks.append(got)
+    plan.hybrid_mid = ["dark" if not w.startswith("feature") else w for _, w in picks]
     for ci, what in picks:
         dur_f = clips[ci]["durationInFrames"]
         if what.startswith("feature"):

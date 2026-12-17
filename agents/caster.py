@@ -78,6 +78,11 @@ def width916(s: dict) -> float | None:
     return g[0] if g else None
 
 
+def worn_first(ctx, s: dict) -> bool:
+    """Первый план «затёрт»: этот план или этот дубль уже открывал ролик последних дней / этого запуска."""
+    return s["shot"]["id"] in ctx.avoid_first or s["file"]["name"] in (getattr(ctx, "first_files", None) or ())
+
+
 def overlap(ctx, s: dict, a: float, b: float) -> float:
     return sum(max(0.0, min(b, y) - max(a, x)) for x, y in ctx.avoid_segments.get(s["file"]["id"], []))
 
@@ -107,6 +112,18 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                 if cand:
                     b = b2
                     break
+            # хук: все годные планы уже открывали ролики (чёрный «закрыт → закрыт» — один дубль IMG_1384, им
+            # начинались все чёрные ролики 17.12) → к ним добавляем запасные виды и любой план, где чехол главный;
+            # выбор — по рейтингу (затёртый первый план −6), так что свежий сильный план выигрывает
+            if i == 0 and cand and all(worn_first(ctx, s) for s in cand):
+                sn0 = b.get("shot_need") or {}
+                have = {s["shot"]["id"] for s in cand}
+                for alt in list(sn0.get("alt") or []) + ["any"]:
+                    b2 = {**b, "shot_need": {**sn0, "need": alt, "alt": []}}
+                    for s in candidates(b2, shots, C, world, d):
+                        if s["shot"]["id"] not in have and not worn_first(ctx, s):
+                            have.add(s["shot"]["id"])
+                            cand.append(s)
             pools.append((b, d, cand))
         empty = [b for b, _, p in pools if not p]
         if empty:
@@ -123,8 +140,14 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                     sc += 0.5                                   # тот же дубль — действие продолжается
             if s["shot"]["id"] in ctx.recent_shots:
                 sc -= 2                                         # был в роликах последних 2 дней
-            if first and s["shot"]["id"] in ctx.avoid_first:
-                sc -= 6                                         # первый план — не как в последние дни
+            elif s["file"]["name"] in (getattr(ctx, "recent_files", None) or ()):
+                sc -= 1                                         # другой план того же дубля — тоже узнаётся
+            if first and worn_first(ctx, s):
+                sc -= 6                                         # первый план — не как в последние дни (и не тот же дубль)
+            # «3 уникальных видео» (владелец 17.12): дубль, уже взятый роликом этого запуска, — в конец очереди
+            sc -= 3 * min(2, (getattr(ctx, "run_files", None) or {}).get(s["file"]["name"], 0))
+            if first and v(s).get("world") in (getattr(ctx, "run_hook_worlds", None) or ()):
+                sc -= 1.5                                       # хук — из другого мира, чем у ролика перед ним
             if world and v(s).get("world") != world:
                 sc -= 1
             if mixed:
