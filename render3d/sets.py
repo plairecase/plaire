@@ -378,3 +378,62 @@ def text_zone_rgb(jpg) -> tuple[float, float, float]:
     zone = im[int(y0 + 0.08 * fh):int(y0 + 0.42 * fh), int(x0 + 0.12 * fw):int(x0 + 0.88 * fw)]
     b, g, r = (float(zone[..., i].mean()) / 255.0 for i in range(3))
     return (r, g, b)
+
+
+# ------------------------------------------------------------------ тёмные кино-планы (dark_*)
+DARK_GLOW = (0.42, 0.13, 0.035)   # тёплый коньячный отсвет в глубине (линейный RGB)
+DARK_GLOW_STRENGTH = 0.22         # фон остаётся тёмным: белый текст вставки читается
+
+
+def build_dark(case_bottom: float) -> list:
+    """Тёмная сцена не пустая (как Sauvage на камне, AirPods в дымке в Reference): чехол стоит на глянцевом чёрном
+    камне — отражение и контровые блики на нём, в глубине — тусклое тёплое пятно света. Фон остаётся тёмным."""
+    import bpy
+    objs = []
+    # глянцевый тёмный камень: верх — на уровне низа чехла, передний край под камерой, задний — далеко в расфокусе
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 2.5, case_bottom - 0.25))
+    st = bpy.context.object
+    st.name = "dark_stone"
+    st.scale = (10.0, 12.0, 0.5)
+    m = _mat("dark_stone", (0.012, 0.011, 0.01), 0.2, bump=0.004)
+    b = m.node_tree.nodes["Principled BSDF"]
+    spec = b.inputs.get("Specular IOR Level")
+    if spec is not None:
+        spec.default_value = 0.5
+    st.data.materials.append(m)
+    objs.append(st)
+    # тёплое пятно в глубине: светящаяся плоскость с радиальным градиентом (видна камере, сцену не светит)
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(0.0, 8.0, case_bottom + 1.2))
+    gl = bpy.context.object
+    gl.name = "dark_glow"
+    gl.scale = (16.0, 12.0, 1.0)
+    gl.rotation_euler = (math.radians(90), 0, 0)
+    gm = bpy.data.materials.new("dark_glow")
+    gm.use_nodes = True
+    nt = gm.node_tree
+    for nd in list(nt.nodes):
+        nt.nodes.remove(nd)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    gr = nt.nodes.new("ShaderNodeTexGradient")
+    gr.gradient_type = "SPHERICAL"
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (4.0, 3.2, 1.0)          # пятно ≈ 4 × 3.7 м на плоскости 16 × 12 м
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs["Vector"], gr.inputs["Vector"])
+    pw = nt.nodes.new("ShaderNodeMath")
+    pw.operation = "POWER"
+    pw.inputs[1].default_value = 2.0                             # мягкий спад к краям
+    nt.links.new(gr.outputs["Fac"], pw.inputs[0])
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = (*DARK_GLOW, 1)
+    mul = nt.nodes.new("ShaderNodeMath")
+    mul.operation = "MULTIPLY"
+    mul.inputs[1].default_value = DARK_GLOW_STRENGTH
+    nt.links.new(pw.outputs[0], mul.inputs[0])
+    nt.links.new(mul.outputs[0], em.inputs["Strength"])
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+    gl.data.materials.append(gm)
+    gl.visible_diffuse = gl.visible_glossy = gl.visible_shadow = False
+    objs.append(gl)
+    return objs
