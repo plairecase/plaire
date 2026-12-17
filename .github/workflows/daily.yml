@@ -195,6 +195,7 @@ jobs:
           cp work/contact_*.jpg rep/daily/ 2>/dev/null || true
           cp work/3d_*.jpg rep/daily/ 2>/dev/null || true
           cp work/sb_*.jpg rep/daily/ 2>/dev/null || true
+          cp work/dir_*.jpg rep/daily/ 2>/dev/null || true
           cp work/cover_*.jpg rep/daily/ 2>/dev/null || true
           cp work/hdr_compare.jpg rep/daily/ 2>/dev/null || true
           cp work_qc_old.txt rep/daily/qc_old.txt 2>/dev/null || true

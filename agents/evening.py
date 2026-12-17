@@ -1,0 +1,295 @@
+"""Вечерний запуск ИИ-агентов (задание 17.12 §4): сценарист → проверки кода → критик → (≤ 1 доработка)
+→ `_autoedit_state/agents/chosen/<завтра>.json`. Раз в 14 дней — разведчик.
+
+    python -m agents.evening --mode evening    # по расписанию: работает, только если agents.enabled или agents.shadow
+    python -m agents.evening --mode measure    # этап 1: по одному реальному вызову сценариста, критика и разведчика
+    python -m agents.evening --mode scout      # только разведчик
+
+Любой сбой агента не роняет утренний ролик: нет файла chosen — утром работает шаблон daily_format.
+Отчёт — work/agents_report.md (без ID файлов Диска и без ключей: репозиторий публичный).
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+WORK = ROOT / "work"
+sys.path.insert(0, str(ROOT))
+
+from agents import critic, formats as fm, llm, writer  # noqa: E402
+from agents import checks as chk  # noqa: E402
+from agents import similarity as sim  # noqa: E402
+
+
+def inventory(shots: list[dict], recent_files: set) -> dict:
+    """{цвет: {мир: {need: (свежих дублей, всех дублей)}}} — по файлам, как считает монтажёр."""
+    from agents.beats import NEEDS
+    from agents.caster import case_big
+    out: dict = {}
+    for colour in ("cognac", "black"):
+        for w in fm.WORLDS:
+            row = {}
+            for nd, test in NEEDS.items():
+                if nd == "any":
+                    continue
+                files = {s["file"]["name"] for s in shots if s["shot"]["vision"].get("color") == colour
+                         and s["shot"]["vision"].get("world") == w and s["shot"]["vision"].get("focus_ok") is not False
+                         and case_big(s) and test(s)}
+                if files:
+                    row[nd] = (len(files - recent_files), len(files))
+            if row:
+                out.setdefault(colour, {})[w] = row
+    return out
+
+
+def recent_patterns(archive: list[dict], last: int) -> list[dict]:
+    """Последние ролики как паттерны (правило 03.12: полные тексты прошлых хуков сценаристу не показываем)."""
+    out = []
+    for r in [x for x in archive if not x.get("deleted")][-last:]:
+        out.append({"date": r.get("date"), "format": r.get("format"), "mechanic": r.get("hook_mechanic"),
+                    "hook_pattern": sim.construction(r.get("hook") or ""),
+                    "structure": r.get("structure") or [],
+                    "caption_pattern": sim.construction(sim.first_line(r.get("caption_tt") or ""))[:70],
+                    "published": any((r.get("published") or {}).values())})
+    return out
+
+
+def owner_view(archive: list[dict], last: int = 30) -> dict:
+    """Решения владельца во вкладке публикаций: сколько роликов формата/механики опубликовано (последние 30)."""
+    rec = [x for x in archive if not x.get("deleted")][-last:]
+    by: dict = {}
+    for r in rec:
+        k = r.get("format") or "studio3d"
+        a, b = by.get(k, (0, 0))
+        by[k] = (a + bool(any((r.get("published") or {}).values())), b + 1)
+    return {f"format {k}": f"published {a} of {b}" for k, (a, b) in sorted(by.items())}
+
+
+def load_state(drive, cfg: dict) -> dict:
+    from analyze import drive as _d  # noqa: F401 — тот же модуль, что передан
+    from scripts.make_videos import load_shots
+    st = cfg["drive"]["state"]
+    index = drive.read_json(f"{st}/clips_index.json", {})
+    shots = load_shots(index, cfg) if index else []
+    try:
+        raw = drive._run("cat", f"{drive.REMOTE}{st}/archive/index.jsonl", missing_ok=True) or ""
+    except Exception:                                    # noqa: BLE001
+        raw = ""
+    archive = sorted((json.loads(x) for x in raw.splitlines() if x.strip()), key=lambda r: (r.get("date", ""), r.get("id", "")))
+    return {"shots": shots, "archive": archive,
+            "used": drive.read_json(f"{st}/used.json", {"days": []}),
+            "lessons": drive.read_json(f"{st}/editor_lessons.json", {}),
+            "trends": drive.read_json(f"{st}/agents/trends.json", {}),
+            "ref_notes": drive.read_json(f"{st}/agents/reference_notes.json", {}),
+            "budget": drive.read_json(f"{st}/agents_budget.json", {}),
+            "calendar": drive.read_json(f"{st}/calendar.json", None)}
+
+
+def make_brief(cfg: dict, state: dict, day: dt.date) -> tuple[dict, dict]:
+    from agents import lessons as lessons_mod
+    from agents import scout
+    days = state["used"].get("days", [])
+    recent_files = set()
+    by_id = {s["file"].get("id"): s["file"]["name"] for s in state["shots"]}
+    for d in days:
+        if d.get("date", "") >= (day - dt.timedelta(days=4)).isoformat():
+            recent_files |= {by_id.get(str(x).split("#")[0]) for x in d.get("shots", [])} - {None}
+    opts = fm.options(cfg, state["shots"], days, day)
+    last = int((cfg.get("agents") or {}).get("archive_last", 30))
+    brief = {"date": day.isoformat(), "weekday": day.strftime("%A"), "allowed": opts["allowed"],
+             "need_studio3d": opts["need_studio3d"], "blocked": opts["blocked"], "avoid_world": opts["avoid_world"],
+             "inventory": inventory(state["shots"], recent_files),
+             "recent": recent_patterns(state["archive"], last),
+             "lessons": lessons_mod.rates((state["lessons"] or {}).get("items") or []),
+             "trends": scout.hints(state["trends"], state["ref_notes"]),
+             "owner": owner_view(state["archive"], last)}
+    return brief, opts
+
+
+def critic_lines(archive: list[dict], last: int = 12) -> list[str]:
+    return [f"- {r['date']} | {r.get('format') or '-'} | {r.get('mechanic') or '-'} | {r['hook_pattern']} | "
+            f"{' → '.join(r['structure'])}" for r in recent_patterns(archive, last)]
+
+
+def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.date, batch: bool,
+                      log: list[str]) -> dict:
+    """→ запись chosen (или с winner = None и причиной)."""
+    from analyze.vision import VisionError  # noqa: F401
+    brand = json.loads((ROOT / "brand.json").read_text(encoding="utf-8"))
+    brief, opts = make_brief(cfg, state, day)
+    log.append(f"Разрешено на {day}: {len(brief['allowed'])} сочетаний формат/цвет/мир; "
+               f"заблокировано ротацией: {', '.join(brief['blocked']) or 'нет'}"
+               + ("; нужен studio3d (не было неделю)" if brief["need_studio3d"] else ""))
+    out = {"date": day.isoformat(), "created": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+           "winner": None, "script": None, "candidates": [], "eliminated": [], "shoot": opts["shoot"],
+           "ideas_for_editor": [], "critic": None, "refined": False}
+    if not brief["allowed"]:
+        out["why"] = "ни один формат не выполним — завтра шаблон daily_format"
+        return out
+    t0 = time.time()
+    res, via = writer.write(client, spend, cfg, brand, brief, batch=batch)
+    log.append(f"Сценарист: {len(res.get('candidates') or [])} кандидатов за {time.time() - t0:.0f} с ({via})")
+    out["ideas_for_editor"] = res.get("ideas_for_editor") or []
+    passed = []
+    for i, c in enumerate(res.get("candidates") or []):
+        sc = writer.to_script(c, cfg, day, i)
+        errs, sc = chk.check(c, sc, cfg, state["shots"], brief["allowed"], state["archive"])
+        out["candidates"].append({"id": sc["id"], "format": c.get("format"), "color": c.get("color"),
+                                  "world": c.get("world"), "hook": sc["hook"]["text"][0],
+                                  "mechanic": c.get("hook_mechanic"), "passed": not errs, "errors": errs[:6],
+                                  "script": sc, "raw": c})
+        if errs:
+            out["eliminated"].append(f"{sc['id']}: " + "; ".join(errs[:4]))
+        else:
+            passed.append((c, sc))
+    log.append(f"Проверки кода: прошли {len(passed)} из {len(out['candidates'])}")
+    if not passed:
+        out["why"] = "все кандидаты выбыли на проверках кода — завтра шаблон daily_format"
+        return out
+    t0 = time.time()
+    dec, via = critic.judge(client, spend, cfg, [s for _, s in passed], critic_lines(state["archive"]), batch=batch)
+    log.append(f"Критик: победитель {dec['winner'] or '—'} ({dec['total']} из 21) за {time.time() - t0:.0f} с ({via})")
+    out["critic"] = {k: dec[k] for k in ("winner", "total", "weak", "asks", "scores", "why")}
+    if not dec["winner"]:
+        out["why"] = dec["why"]
+        return out
+    c_win, s_win = next((c, s) for c, s in passed if s["id"] == dec["winner"])
+    if dec["asks"]:
+        try:
+            c2 = writer.refine(client, spend, cfg, brand, brief, c_win, dec["asks"], batch=batch)
+            if c2:
+                s2 = writer.to_script(c2, cfg, day, int(s_win["id"].split("_ai")[1].split("_")[0]) - 1)
+                errs2, s2 = chk.check(c2, s2, cfg, state["shots"], brief["allowed"], state["archive"])
+                if errs2:
+                    log.append("Доработка не прошла проверки кода — берём кандидата как есть: " + "; ".join(errs2[:3]))
+                else:
+                    c_win, s_win, out["refined"] = c2, s2, True
+                    log.append("Доработка сценариста принята")
+        except (llm.AgentOff, llm.AgentFailed) as e:
+            log.append(f"Доработка не сделана: {e}")
+    s_win = {**s_win, "critic_scores": {k: (v or {}).get("score") for k, v in dec["scores"][dec["winner"]].items()
+                                        if k in critic.CRITERIA},
+             "novelty_score": ((dec["scores"][dec["winner"]].get("novelty") or {}).get("score"))}
+    out.update(winner=s_win["id"], script=s_win)
+    return out
+
+
+def report(out: dict, spend: llm.Spend, log: list[str], scout_res: dict | None, mode: str) -> str:
+    L = [f"# ИИ-агенты: {('замер (этап 1)' if mode == 'measure' else 'вечерний запуск')} — сценарий на {out.get('date')}", ""]
+    L += [f"- {x}" for x in log]
+    L += ["", "## Расход", "", "| агент | модель | режим | вход | кэш чтение | кэш запись | выход | поиски | $ |",
+          "|---|---|---|---|---|---|---|---|---|"]
+    for r in spend.rows:
+        L.append(f"| {r['who']} | {r['model']} | {r['via']} | {r['input_tokens']} | {r['cache_read_input_tokens']} | "
+                 f"{r['cache_creation_input_tokens']} | {r['output_tokens']} | {r['web_search_requests']} | {r['usd']:.4f} |")
+    L += ["", spend.summary(), ""]
+    if out.get("script"):
+        sc = out["script"]
+        L += ["## Победитель", "", f"**{sc['id']}** · формат {sc.get('format')} · {sc.get('color')} · "
+              f"мир {sc.get('world') or 'студия → улица'} · {out['critic']['total']} из 21"
+              + (" · после доработки" if out.get("refined") else ""), "",
+              f"Хук ({sc['hook'].get('mechanic')}): «{sc['hook']['text'][0]}»", ""]
+        L += [f"{b['n']}. {b['role']} [{(b.get('shot_need') or {}).get('need', 'луп')}, {b['beats'][1] - b['beats'][0] + 1} долей]"
+              + (f": «{b['on_screen']}»" if b.get("on_screen") else "") for b in sc["beats"]]
+        L += ["", "TikTok:", "```", (sc.get("captions") or {}).get("tiktok", ""), "```", "Instagram:", "```",
+              (sc.get("captions") or {}).get("instagram", ""), "```", f"Закреплённый: {(sc.get('captions') or {}).get('pinned_comment', '')}", ""]
+    else:
+        L += ["## Победителя нет", "", out.get("why") or "—", ""]
+    if out.get("critic"):
+        L += ["## Оценки критика", "", "| кандидат | " + " | ".join(critic.CRITERIA) + " | сумма |",
+              "|---|" + "---|" * (len(critic.CRITERIA) + 1)]
+        for cid, row in (out["critic"].get("scores") or {}).items():
+            L.append(f"| {cid} | " + " | ".join(str((row.get(k) or {}).get("score", "")) for k in critic.CRITERIA)
+                     + f" | {critic.total(row)} |")
+        for cid, row in (out["critic"].get("scores") or {}).items():
+            L += [f"", f"**{cid}**: " + "; ".join(f"{k} — {(row.get(k) or {}).get('why', '')}" for k in critic.CRITERIA)]
+        if out["critic"].get("asks"):
+            L += ["", "Просьбы критика: " + "; ".join(out["critic"]["asks"])]
+    if out.get("candidates"):
+        L += ["", "## Кандидаты", ""]
+        for c in out["candidates"]:
+            L.append(f"- {c['id']} — {c['format']}, {c['color']}, {c['world']}, {c['mechanic']}: «{c['hook']}» — "
+                     + ("прошёл проверки кода" if c["passed"] else "выбыл: " + "; ".join(c["errors"][:3])))
+    if out.get("shoot"):
+        L += ["", "## Для форматов не хватает кадров — снять", ""] + [f"- {x}" for x in out["shoot"][:12]]
+    if out.get("ideas_for_editor"):
+        L += ["", "## Идеи сценариста для монтажёра (пока не умеет)", ""] + [f"- {x}" for x in out["ideas_for_editor"][:8]]
+    if scout_res:
+        L += ["", "## Разведчик", ""]
+        L += [f"- {r.get('mechanic')} · {r.get('structure')} · {r.get('technique')} — {r.get('note')} "
+              f"({'умеем' if r.get('can_do') else 'не умеем'}; {r.get('source')})" for r in scout_res.get("recipes") or []]
+        if scout_res.get("editor_todo"):
+            L += ["", "Доработки монтажёра (решает владелец):"] + [f"- {x}" for x in scout_res["editor_todo"]]
+        L.append(f"\nReference: новых разобрано {scout_res.get('reference_new', 0)}, всего в кэше "
+                 f"{scout_res.get('reference_total', 0)}")
+        if scout_res.get("errors"):
+            L += ["", "Ошибки разведчика: " + "; ".join(scout_res["errors"])]
+    return "\n".join(L) + "\n"
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mode", choices=["evening", "measure", "scout"], default="evening")
+    ap.add_argument("--day", help="дата сценария (по умолчанию завтра по UTC)")
+    ap.add_argument("--no-batch", action="store_true", help="без пакетного режима (дороже вдвое)")
+    a = ap.parse_args(argv)
+    cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+    ac = cfg.get("agents") or {}
+    if a.mode == "evening" and not (ac.get("enabled") or ac.get("shadow")):
+        print("ИИ-агенты выключены (config.agents.enabled = false, shadow = false) — вечерний запуск ничего не делает")
+        return 0
+    from analyze import drive
+    WORK.mkdir(exist_ok=True)
+    day = dt.date.fromisoformat(a.day) if a.day else (dt.datetime.now(dt.timezone.utc).date() + dt.timedelta(days=1))
+    st = cfg["drive"]["state"]
+    state = load_state(drive, cfg)
+    print(f"Годных планов: {len(state['shots'])}; в архиве {len(state['archive'])} роликов", flush=True)
+    spend = llm.Spend(cfg, state["budget"])
+    log: list[str] = []
+    client = llm.make_client()
+    out: dict = {"date": day.isoformat()}
+    scout_res = None
+    rc = 0
+    try:
+        if a.mode in ("evening", "measure"):
+            from planner import xmas
+            if a.mode == "evening" and xmas.phase_for(day, state["calendar"] or xmas.DEFAULT_CALENDAR):
+                log.append(f"{day} — праздничный слот (planner/xmas.py главный) — сценарий агентов не пишем")
+            else:
+                try:
+                    out = run_writer_critic(client, spend, cfg, state, day, not a.no_batch, log)
+                except (llm.AgentOff, llm.AgentFailed) as e:
+                    log.append(f"Сценарист/критик не сработали: {e} — завтра шаблон daily_format")
+                    out = {"date": day.isoformat(), "winner": None, "why": str(e)}
+                drive.write_json(f"{st}/agents/chosen/{day.isoformat()}.json",
+                                 {k: v for k, v in out.items() if k != "candidates"} |
+                                 {"candidates": [{k: v for k, v in c.items() if k != "raw"} for c in out.get("candidates") or []]})
+        from agents import scout
+        if a.mode in ("scout", "measure") or (a.mode == "evening" and scout.due(cfg, state["trends"], day)):
+            try:
+                scout_res = scout.run(client, spend, cfg, drive, dt.datetime.now(dt.timezone.utc).date(), WORK)
+            except Exception as e:                       # noqa: BLE001 — разведчик не нужен для ролика дня
+                log.append(f"Разведчик не сработал: {type(e).__name__}: {str(e)[:120]}")
+    except Exception as e:                               # noqa: BLE001 — сбой агента не роняет утренний ролик
+        log.append(f"Сбой агентов: {type(e).__name__}: {str(e)[:200]}")
+        rc = 0
+    finally:
+        if spend.rows:
+            drive.write_json(f"{st}/agents_budget.json", spend.data)
+        md = report(out, spend, log, scout_res, a.mode)
+        (WORK / "agents_report.md").write_text(md, encoding="utf-8")
+        print(md, flush=True)
+        import os
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+                fh.write(md)
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

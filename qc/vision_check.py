@@ -120,6 +120,124 @@ def _check_once(sheet: Path, purpose: str = "organic", client=None, usage=None, 
     return r
 
 
+
+# ------------------------------------------------------------ режиссёр-контролёр (задание 17.12 §2.3)
+FIX_OPS = ("swap_shot", "extend_beat", "move_text", "shorten_text", "change_transition")
+FAIL_KEYS = CHECKS + ["empty_background_ratio"]
+DIRECTOR_SYSTEM = """You are the supervising director of a small product studio. You review an auto-edited 9:16 \
+video (6–10 s, TikTok / Reels, watched without sound) for Plaire: a slim eco-leather condom case that looks like a \
+mini wallet (holds 2 condoms, hidden magnetic closure; Cognac Brown or Midnight Black). The edit mixes real footage \
+with intentional 3D shots of the same case (a 3D case on a coloured field, dark cinematic 3D macro inserts, a logo end \
+card) and fast transitions (push/whip blur) — those are the house style, not errors.
+
+You get 1–2 contact sheets (3×3 frames, left→right, top→bottom; two frames per beat, labelled by beat number), the \
+on-screen text timeline in seconds, the script one line per beat and the results of the automatic code checks.
+Judge like a senior editor: would this stop a scroll, is the product clear in 3 s, is every text readable and about \
+its shot, is the case visible and well framed, does it feel premium and alive (not static, not cheap).
+
+Return JSON:
+- pass: true if you would publish it as is.
+- score: 0–10 overall.
+- failed: the check keys that fail, only from this list: %s.
+- issues: up to 5 concrete problems, in Russian.
+- fixes: up to 3 MACHINE fixes the editor can apply automatically (no wishes). Allowed ops:
+  swap_shot (beat n: use a different shot for this beat — wrong/weak/blurred shot, case not visible),
+  extend_beat (beat n, ms: make this beat longer — text not readable in time or the payoff is too short),
+  move_text (beat n, zone top|bottom: the text covers the case or sits on a busy area),
+  shorten_text (beat n: the text is too long for its beat),
+  change_transition (to: zoom_blur | zoom_spin | none | t_spin_match | t_flip_profile | t_tumble | t_spiral | t_toss).
+  Unused fields: beat 0, ms 0, zone "none", to "none". If pass is true, fixes may be empty.""" % ", ".join(CHECKS + ["empty_background_ratio"])
+
+
+def director_schema() -> dict:
+    fix = {"type": "object", "properties": {
+        "op": {"type": "string", "enum": list(FIX_OPS)}, "beat": {"type": "integer"}, "ms": {"type": "integer"},
+        "zone": {"type": "string", "enum": ["top", "bottom", "none"]},
+        "to": {"type": "string", "enum": ["none", "zoom_blur", "zoom_spin", "t_spin_match", "t_flip_profile",
+                                          "t_tumble", "t_spiral", "t_toss"]},
+        "why": {"type": "string"}},
+        "required": ["op", "beat", "ms", "zone", "to", "why"], "additionalProperties": False}
+    return {"type": "object", "properties": {
+        "pass": {"type": "boolean"}, "score": {"type": "integer"},
+        "failed": {"type": "array", "items": {"type": "string", "enum": FAIL_KEYS}},
+        "issues": {"type": "array", "items": {"type": "string"}},
+        "fixes": {"type": "array", "items": fix}},
+        "required": ["pass", "score", "failed", "issues", "fixes"], "additionalProperties": False}
+
+
+def beat_sheets(video: Path, clips: list[dict], out_prefix: Path, width: int = 768) -> list[Path]:
+    """1–2 листа 3×3 (≈ 768 px по ширине): по 2 кадра на бит (30 % и 75 % его длины), подпись — номер бита."""
+    import cv2
+    import numpy as np
+    picks = []
+    for k, c in enumerate(clips):
+        n = c.get("n") or (k + 1)
+        for frac in (0.3, 0.75):
+            picks.append((n, int(c["from"] + frac * max(1, c["durationInFrames"] - 1))))
+    picks = picks[:18]
+    cap = cv2.VideoCapture(str(video))
+    tw = width // 3
+    th = int(tw * 16 / 9)
+    tiles = []
+    for n, f in picks:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, f)
+        ok, fr = cap.read()
+        if not ok:
+            continue
+        t = cv2.resize(fr, (tw, th))
+        cv2.rectangle(t, (0, 0), (64, 30), (0, 0, 0), -1)
+        cv2.putText(t, f"b{n}", (6, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
+        tiles.append(t)
+    cap.release()
+    out = []
+    for s in range(0, len(tiles), 9):
+        part = tiles[s:s + 9]
+        while len(part) % 3:
+            part.append(np.full_like(part[0], 255))
+        sheet = np.vstack([np.hstack(part[i:i + 3]) for i in range(0, len(part), 3)])
+        path = out_prefix.with_name(f"{out_prefix.name}_{len(out) + 1}.jpg")
+        cv2.imwrite(str(path), sheet, [cv2.IMWRITE_JPEG_QUALITY, 82])
+        out.append(path)
+    return out[:2]
+
+
+def text_timeline(props: dict) -> str:
+    fps = props.get("fps", 30)
+    return "\n".join(f"- {sc['from'] / fps:.2f}–{(sc['from'] + sc['durationInFrames']) / fps:.2f} s, "
+                     f"layout {sc.get('layout', 'L1')}, top {sc.get('top', '?')} px: «{sc.get('text', '')}»"
+                     for sc in props.get("screens") or [] if sc.get("text"))
+
+
+def direct(sheets: list[Path], timeline: str, script_lines: str, code_checks: str, client, spend, cfg: dict) -> dict:
+    """Один вызов режиссёра. → {"pass", "score", "failed", "issues", "fixes", "via"}; AgentOff/AgentFailed — наружу."""
+    from agents import llm
+    ac = cfg.get("agents") or {}
+    content = []
+    for i, sh in enumerate(sheets[:2], 1):
+        content.append({"type": "text", "text": f"Contact sheet {i}:"})
+        content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                     "data": base64.standard_b64encode(sh.read_bytes()).decode("ascii")}})
+    content.append({"type": "text", "text": f"On-screen text timeline:\n{timeline}\n\nScript (one line per beat):\n"
+                                            f"{script_lines}\n\nCode checks:\n{code_checks or '-'}\n\nReview this video."})
+    params = {"model": ac.get("director_model", "claude-sonnet-5-5"),
+              "max_tokens": int((ac.get("max_tokens") or {}).get("director", 3500)),
+              "system": llm.system_blocks(DIRECTOR_SYSTEM),
+              "messages": [{"role": "user", "content": content}],
+              "output_config": {"effort": (ac.get("effort") or {}).get("director", "low"),
+                                "format": {"type": "json_schema", "schema": director_schema()}}}
+    est = 0.02 + params["max_tokens"] * 10 / 1e6
+    msg, via = llm.call(client, spend, "director", params, est_usd=est, batch=False)
+    r = llm.parse_json(msg)
+    r["failed"] = [k for k in r.get("failed") or [] if k in FAIL_KEYS]
+    r["fixes"] = [f for f in r.get("fixes") or [] if f.get("op") in FIX_OPS][:3]
+    r["via"] = via
+    return r
+
+
+def script_lines(script: dict) -> str:
+    return "\n".join(f"- beat {b['n']} {b['role']} [{(b.get('shot_need') or {}).get('need', 'loop')}]: "
+                     f"«{b.get('on_screen', '')}»" for b in script.get("beats") or [])
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fixtures", action="store_true")

@@ -1,0 +1,120 @@
+# ИИ-агенты (задание 17.12 §4): вечером — свежий архив → сценарист (Sonnet, пакет) → проверки кода → критик
+# (Sonnet, пакет) → ≤ 1 доработка → _autoedit_state/agents/chosen/<завтра>.json; раз в 14 дней — разведчик.
+# По расписанию ничего не тратит, пока владелец не включил агентов (config.json agents.enabled или agents.shadow).
+# Вручную: mode = measure — этап 1 (по одному реальному вызову сценариста, критика и разведчика, отчёт с ценой).
+# Сбой агентов не роняет утренний ролик: нет сценария — утром работает шаблон daily_format.
+name: ИИ-агенты (вечер)
+
+on:
+  schedule:
+    - cron: "17 19 * * *"      # 19:17 UTC (agents.batch_cron_utc)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "evening — сценарий на завтра; measure — замер этапа 1; scout — только разведчик"
+        type: choice
+        options: [measure, evening, scout]
+        default: measure
+      day:
+        description: "Дата сценария ГГГГ-ММ-ДД (пусто — завтра)"
+        required: false
+        default: ""
+
+concurrency:
+  group: plaire-autoedit
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # только для отчёта в ветку autoedit-reports (без видео, без ID Диска)
+
+jobs:
+  agents:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Включены ли агенты
+        id: gate
+        env:
+          IN_MODE: ${{ inputs.mode || 'evening' }}
+        run: |
+          on=$(python -c "import json;a=json.load(open('config.json')).get('agents',{});print('1' if a.get('enabled') or a.get('shadow') else '0')")
+          if [ "$IN_MODE" = "evening" ] && [ "$on" != "1" ]; then
+            echo "ИИ-агенты выключены (agents.enabled = false, shadow = false) — ничего не делаю"
+            echo "run=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Установить ffmpeg и rclone
+        if: steps.gate.outputs.run == '1'
+        timeout-minutes: 20
+        run: bash scripts/install_tools.sh
+
+      - name: Кеш модели эмбеддингов
+        if: steps.gate.outputs.run == '1'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-minilm-l6-v2
+
+      - name: Python-пакеты (+ эмбеддинги для похожести)
+        if: steps.gate.outputs.run == '1'
+        run: |
+          pip install -q -r requirements.txt
+          pip install -q --extra-index-url https://download.pytorch.org/whl/cpu torch -r agents/requirements.txt \
+            || echo "эмбеддинги не встали — похожесть только по TF-IDF"
+          python -m spacy download en_core_web_sm || echo "spaCy-модель не скачалась — конструкции по словарю"
+
+      - name: Подключить Google Диск
+        if: steps.gate.outputs.run == '1'
+        env:
+          GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
+          GDRIVE_OAUTH_TOKEN: ${{ secrets.GDRIVE_OAUTH_TOKEN }}
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: bash scripts/setup_rclone.sh
+
+      # архив должен быть свежим, иначе проверка похожести слепая (задание §4)
+      - name: Архив роликов
+        if: steps.gate.outputs.run == '1' && inputs.mode != 'scout'
+        continue-on-error: true
+        timeout-minutes: 20
+        run: python -m agents.archivist update | tail -5
+
+      - name: Агенты
+        if: steps.gate.outputs.run == '1'
+        continue-on-error: true
+        timeout-minutes: 55
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          IN_MODE: ${{ inputs.mode || 'evening' }}
+          IN_DAY: ${{ inputs.day }}
+        run: |
+          args=(--mode "$IN_MODE")
+          [ -n "$IN_DAY" ] && args+=(--day "$IN_DAY")
+          python -m agents.evening "${args[@]}"
+
+      - name: Отчёт в ветку autoedit-reports
+        if: always() && steps.gate.outputs.run == '1'
+        run: |
+          [ -f work/agents_report.md ] || exit 0
+          git config user.name "plaire-autoedit"
+          git config user.email "plaire-autoedit@users.noreply.github.com"
+          if git fetch -q origin autoedit-reports 2>/dev/null; then
+            git worktree add -q rep FETCH_HEAD && git -C rep checkout -q -B autoedit-reports
+          else
+            git worktree add -q --orphan -b autoedit-reports rep
+          fi
+          mkdir -p rep/agents
+          cp work/agents_report.md rep/agents/report.md
+          cp work/agents_report.md "rep/agents/report_$(date -u +%F_%H%M).md"
+          cd rep && git add -A
+          git commit -q -m "ИИ-агенты $(date -u +%F\ %H:%M) (run ${{ github.run_id }})" && git push -q origin autoedit-reports || echo "нечего коммитить"

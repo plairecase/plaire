@@ -412,6 +412,8 @@ def main(argv=None) -> int:
     ap.add_argument("--scripts", help="агенты, этап 2: JSON со сценариями (файл или файл:id1,id2)")
     ap.add_argument("--only", default="all", choices=["all", "premium", "promote"],
                     help="собрать только один ролик (тест этапа 3D)")
+    ap.add_argument("--director", action="store_true",
+                    help="ИИ-агенты (задание 17.12): режиссёр-контролёр вместо простой проверки Claude (≤ 2 вызова на ролик)")
     args = ap.parse_args(argv)
 
     cfg = json.loads((ROOT / "config.json").read_text())
@@ -435,6 +437,14 @@ def main(argv=None) -> int:
     if (xmas_day and xmas_day != now.date()) or any(xmas_id_days.get(x, now.date().isoformat()) != now.date().isoformat()
                                                     for x in xmas_ids):
         folder = "_xmas_TEST"
+    # ИИ-агенты (задание 17.12): «--scripts agents:2026-12-18» — ролик по сценарию агентов (chosen/<дата>.json);
+    # пока агенты не включены владельцем (этапы 1–2) — тест в Done/_agents_TEST, не в папку дня
+    agents_cfg = cfg.get("agents") or {}
+    agents_arg = str(args.scripts or "").startswith("agents")
+    if agents_arg and not (daily and agents_cfg.get("enabled")):
+        folder = "_agents_TEST"
+    # режиссёр: ежедневный запуск со включёнными агентами, ручной «agents:<дата>» с vision=true или --director
+    use_director = bool(args.director or (daily and agents_cfg.get("enabled")) or (agents_arg and not args.no_vision))
     manifest_name = folder if daily else f"{folder}_{now:%H%M}_manual"
     if daily and not args.local and not args.force:
         if drive.read_json(f"{dcfg['state']}/manifests/{folder}.json", None):
@@ -1308,7 +1318,16 @@ def main(argv=None) -> int:
         cap = spend_cap
         if vision_usage is not None and vision_usage.cost_usd >= cap and not vision_off["why"]:
             vision_off["why"] = f"лимит расходов на запуск ${cap:.2f}"        # кредит не уходит на повторы
-        if daily_quiet:
+        dir_done = False
+        if use_director and getattr(p, "script", None) and director_client is not None:
+            vq = run_director(p, final, name, errs)
+            if vq is not None and "_off" in vq:
+                vq = None                                    # режиссёр выключен (лимит/сбой) → проверка как раньше
+            else:
+                dir_done = True
+        if dir_done:
+            pass
+        elif daily_quiet:
             pass                                             # без Claude по настройке qc.daily_vision = false
         elif vision_off["why"] and (vision_client is not None or args.no_vision):
             errs.append(f"визуальная проверка не выполнена ({vision_off['why']}) — посмотрите ролик сами")
@@ -1401,6 +1420,46 @@ def main(argv=None) -> int:
                                      cc_.get("qc_price_out_per_m", cc_["price_out_per_m"]))
         except Exception as e:                           # noqa: BLE001
             print(f"  визуальная проверка недоступна: {e}", flush=True)
+
+    # режиссёр-контролёр (ИИ-агенты, задание 17.12 §2.3): ≤ 2 вызова на ролик, машинные правки, ≤ 1 пересборка
+    director_client = director_spend = None
+    director_calls: dict = {}
+    if use_director and not args.local:
+        try:
+            from agents import llm as llm_a
+            director_client = llm_a.make_client()
+            director_spend = llm_a.Spend(cfg, drive.read_json(f"{dcfg['state']}/agents_budget.json", {}))
+            print("  режиссёр-контролёр включён (Sonnet, ≤ 2 вызова на ролик)", flush=True)
+        except Exception as e:                           # noqa: BLE001 — без режиссёра — проверка как раньше
+            print(f"  режиссёр недоступен: {str(e)[:120]}", flush=True)
+
+    def run_director(p, final, name: str, errs: list) -> dict | None:
+        from agents import llm as llm_a
+        sid = p.script["id"]
+        if director_calls.get(sid, 0) >= int(agents_cfg.get("director_max_calls", 2)):
+            errs.append("режиссёр: лимит вызовов на ролик — пересборку не смотрел")
+            return None
+        try:
+            sheets = vision_check.beat_sheets(final, p.props["clips"], WORK / f"dir_{name}")
+            director_calls[sid] = director_calls.get(sid, 0) + 1
+            r_ = vision_check.direct(sheets, vision_check.text_timeline(p.props), vision_check.script_lines(p.script),
+                                     "; ".join(errs) or "все проверки кода прошли", director_client, director_spend, cfg)
+        except (llm_a.AgentOff, llm_a.AgentFailed) as e:
+            print(f"  режиссёр: {e}", flush=True)
+            return {"_off": str(e)}
+        except Exception as e:                           # noqa: BLE001 — листы кадров не собрались
+            print(f"  режиссёр: {type(e).__name__}: {str(e)[:120]}", flush=True)
+            return {"_off": str(e)}
+        print(f"  режиссёр: {'ПРОШЁЛ' if r_['pass'] else 'НЕ ПРОШЁЛ'} {r_['score']}/10; "
+              f"{', '.join(r_['failed']) or '—'}; правки: "
+              + ("; ".join(f"{f_['op']}(бит {f_['beat']})" for f_ in r_["fixes"]) or "—"), flush=True)
+        for i_ in r_.get("issues", [])[:5]:
+            print(f"     · {i_}", flush=True)
+        lessons_new.append({"day": today_s, "failed": list(r_["failed"]), "issues": list(r_["issues"])[:4],
+                            "mixed": bool(p.script.get("mix")), "by": "director"})
+        if not r_["pass"]:
+            errs.append("режиссёр: " + (", ".join(r_["failed"]) or f"оценка {r_['score']}/10"))
+        return r_
 
     # --- 3D-модели чехла из Plaire／3D (по имени файла: cognac / black)
     models: dict[str, str] = {}
@@ -1631,6 +1690,9 @@ def main(argv=None) -> int:
                 "rehook_at_beat": sc_.get("rehook_at_beat"), "payoff": sc_.get("payoff"),
                 "cast": getattr(p, "cast", None), "montage_notes": p.notes,
                 "novelty_score": sc_.get("novelty_score"), "critic_scores": sc_.get("critic_scores"),
+                "format": sc_.get("format") or ("xmas" if sc_.get("season") else "studio3d"),
+                "agents": ({"brief_id": sc_.get("brief_id"), "hook_options": sc_.get("hook_options"),
+                            "director_fixes": sc_.get("director_fixes")} if sc_.get("brief_id") == "agents_writer" else None),
                 "weak": sc_.get("weak"), "ad_policy_check": p.purpose == "promote",
                 "pinned_comment": ((sc_.get("captions") or {}).get("pinned_comment") or "").strip() or None,
                 "motion_style": getattr(p, "motion_style", None), "text_motion": getattr(p, "text_motion", None),
@@ -1673,7 +1735,32 @@ def main(argv=None) -> int:
     # ручной запуск в формате дня (новые ролики, нумерация дальше); «daily:black» — только этот цвет
     fmt_manual = str(args.scripts or "").partition(":")[0] in ("daily", "xmas")
     fmt_colours = [c for c in str(args.scripts or "").partition(":")[2].split(",") if c] if fmt_manual else []
-    if args.scripts and not fmt_manual:                  # «файл» или «файл:id1,id2» — только эти сценарии
+    agents_note = None
+    if agents_arg or (daily and agents_cfg.get("enabled") and not args.scripts and args.only == "all"):
+        # сценарий агентов на эту дату (вечерний запуск, agents/evening.py); праздничная логика главнее в свои даты
+        a_day = str(args.scripts).partition(":")[2] if agents_arg and ":" in str(args.scripts) else now.date().isoformat()
+        from planner import xmas as xmas_a
+        cal_a = (None if args.local else drive.read_json(f"{dcfg['state']}/calendar.json", None)) or xmas_a.DEFAULT_CALENDAR
+        chosen_ = None if args.local else drive.read_json(f"{dcfg['state']}/agents/chosen/{a_day}.json", None)
+        if not agents_arg and xmas_a.phase_for(now.date(), cal_a):
+            agents_note = "праздничный слот — ролик по праздничному плану, сценарий агентов не берём"
+        elif chosen_ and chosen_.get("script"):
+            sc_a = dict(chosen_["script"])
+            from planner import daily_format as df_a
+            fb_ = [x for x in df_a.scripts_for(now.date(), shots, used_all.get("days", [])) if x["color"] == sc_a["color"]]
+            if fb_:
+                sc_a["fallback"] = fb_[0]                  # сценарий не встал на кадрах/треках — закреплённый формат
+            scripts = [sc_a]
+            agents_note = (f"сценарий агентов {sc_a['id']} (формат {sc_a.get('format')}, критик "
+                           f"{(chosen_.get('critic') or {}).get('total', '?')} из 21)")
+            motion_on = True
+        else:
+            agents_note = ("сценария агентов на " + a_day + " нет" + (f" ({chosen_.get('why')})" if chosen_ else "")
+                           + " — шаблон daily_format")
+            if agents_arg:
+                raise SystemExit(f"Нет сценария агентов на {a_day} (_autoedit_state/agents/chosen/{a_day}.json)")
+        print(f"  ИИ-агенты: {agents_note}", flush=True)
+    if args.scripts and not fmt_manual and not agents_arg:   # «файл» или «файл:id1,id2» — только эти сценарии
         sp_, _, ids_ = str(args.scripts).partition(":")
         scripts = json.loads(Path(sp_).read_text(encoding="utf-8"))["scripts"]
         if ids_:
@@ -1896,6 +1983,7 @@ def main(argv=None) -> int:
             ctx.run_hook_worlds.add(hw)
         run_mid.update(getattr(p, "hybrid_mid", None) or [])
 
+    redo: dict = {}                                       # слот → правки режиссёра (пересборка уже была)
     for vi, (style, purpose) in enumerate(want):
         ctx.force3d = force_slots[vi] if vi < len(force_slots) else (force_slots[-1] if force_slots else [])
         best = None
@@ -1930,7 +2018,26 @@ def main(argv=None) -> int:
                         no3d.add(sid_)
                     best = r
                     continue
-                best = r if best is None or len(r["errors"]) <= len(best["errors"]) else best
+                vq_ = r.get("visual") or {}
+                if use_director and vq_.get("fixes") and not vq_.get("pass") and not redo.get(vi):
+                    from agents import fixes as fixes_a
+                    new_sc, bad_, notes_ = fixes_a.apply(scripts[vi], vq_["fixes"], getattr(p, "cast", None))
+                    redo[vi] = notes_
+                    scripts[vi] = new_sc
+                    ctx.bad_shots |= bad_
+                    print(f"  режиссёр: правки → одна пересборка: {'; '.join(notes_)}", flush=True)
+                    best = r
+                    continue
+                if redo.get(vi) and best is not None:          # после пересборки — лучшая по оценке режиссёра
+                    s_old = (best.get("visual") or {}).get("score", -1)
+                    best = r if vq_.get("score", -1) >= s_old else best
+                    best.setdefault("director_fixes", redo[vi])
+                else:
+                    best = r if best is None or len(r["errors"]) <= len(best["errors"]) else best
+                vb_ = best.get("visual") or {}
+                if use_director and vb_ and "score" in vb_ and not vb_.get("pass"):
+                    # задание 17.12 §2.3: после второго «не прошёл» ролик всё равно в Done — с пометкой и списком
+                    best["errors"].append("_CHECK: " + ("; ".join(vb_.get("issues", [])[:3]) or "посмотреть ролик"))
                 break
             if not r["errors"] or all(e.startswith("визуальная проверка не выполнена") for e in r["errors"]):
                 best = r                                  # без проверки Claude попытки ничего не изменят
@@ -2091,6 +2198,11 @@ def main(argv=None) -> int:
                 "first_shots": [r["plan"].first_shot for r in results],
                 "shots": [x["shot"] for r in results for x in r["plan"].shots if x.get("shot")],
                 "templates": [r["plan"].template for r in results],
+                # ИИ-агенты (задание 17.12 §2.5): ротация форматов и миров
+                "formats": [(getattr(r["plan"], "script", None) or {}).get("format")
+                            or ("xmas" if (getattr(r["plan"], "script", None) or {}).get("season") else "studio3d")
+                            for r in results],
+                "worlds": [getattr(r["plan"], "world", None) for r in results],
                 "tracks": [Path(str(getattr(r["plan"], "track_path", None))).name for r in results
                            if getattr(r["plan"], "track_path", None)],
                 "framings": [x for r in results for x in r.get("framings", [])],
@@ -2216,6 +2328,28 @@ def main(argv=None) -> int:
             drive.write_json(f"{dcfg['state']}/editor_lessons.json", la_)
         except Exception as e:                           # noqa: BLE001
             print(f"  журнал уроков не записан: {str(e)[:120]}", flush=True)
+    if director_spend is not None and director_spend.rows:
+        L.append(f"- Режиссёр-контролёр: {len(director_spend.rows)} вызов(а) ≈ ${director_spend.total('director'):.3f} "
+                 f"(вход {sum(r_['input_tokens'] + r_['cache_read_input_tokens'] + r_['cache_creation_input_tokens'] for r_ in director_spend.rows)}"
+                 f", выход {sum(r_['output_tokens'] for r_ in director_spend.rows)} токенов)")
+        for r in results:
+            if r.get("director_fixes"):
+                L.append(f"  - {r['folder']}: правки режиссёра — " + "; ".join(r["director_fixes"]))
+        if not args.local:
+            try:
+                from covers.budget import Budget
+                bd_ = drive.read_json(f"{dcfg['state']}/agents_budget.json", {})
+                b_ = Budget(bd_, (cfg.get("budget") or {}).get("monthly_usd", 10.0))
+                for r_ in director_spend.rows:
+                    b_.add(r_["usd"], 1, "director")
+                drive.write_json(f"{dcfg['state']}/agents_budget.json", bd_)
+                by_ = b_.month.get("by") or {}
+                L.append(f"- Claude за сегодня ${b_.today:.3f}, за месяц ${b_.spent:.2f} из ${b_.limit:.2f} (по агентам: "
+                         + ", ".join(f"{k_} ${float(v_):.3f}" for k_, v_ in sorted(by_.items())) + ")")
+            except Exception as e:                       # noqa: BLE001
+                print(f"  журнал расходов режиссёра не записан: {str(e)[:120]}", flush=True)
+    if agents_note:
+        L.append(f"- ИИ-агенты: {agents_note}")
     if vision_usage and vision_usage.calls:
         u = vision_usage.as_dict()
         L.append(f"- Claude (визуальная проверка): {u['calls']} запросов ≈ ${u['cost_usd']:.3f}")

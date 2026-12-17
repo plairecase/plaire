@@ -1,0 +1,131 @@
+"""Проверки кандидатов сценариста кодом, до критика (задание 17.12 §2.1, «не вызывать модель там, где хватает кода»).
+
+Кандидат выбывает, если:
+- (формат, цвет, мир) не из разрешённых на завтра (ротация, кадры) или каркас битов не как у формата;
+- в тексте на экране или в подписях есть то, чего нет в brand.json (qc/text_check: цена, числа, скидки, отзывы,
+  «leather» без «eco-», запрещённые фразы и хэштеги);
+- не читается: время чтения, ≤ 2 строки, длина роликa, «condom» в первых двух надписях (planner/script_video.validate);
+- хук или первая строка подписи похожи на ролики из архива (agents/similarity, пороги config.agents.similarity);
+  тогда сначала пробуем запасной хук;
+- под какой-то бит нет плана (agents/caster, как в монтаже).
+Причина каждого выбывания — в отчёт.
+"""
+from __future__ import annotations
+
+import random
+
+from agents import formats as fm
+from agents import similarity as sim
+
+UNIT = 0.5          # оценка доли сетки (трек ≈ 120 BPM); монтажёр потом подбирает трек, на котором всё встаёт
+
+
+def _recent(archive: list[dict], last: int) -> list[dict]:
+    return [r for r in archive if r.get("hook") or r.get("caption_tt")][-last:]
+
+
+def similar(text: str, others: list[tuple[str, str]], th_tfidf: float, th_emb: float | None,
+            corpus: list[str]) -> str | None:
+    """Похож ли текст на один из прошлых (дата, текст). → причина или None."""
+    if not text.strip():
+        return None
+    tf = sim.Tfidf(corpus + [text])
+    for day, o in others:
+        if not o.strip():
+            continue
+        t = tf.sim(text, o)
+        e = sim.emb_sim(text, o) if th_emb is not None else None
+        if t >= th_tfidf or (e is not None and e >= th_emb):
+            return f"«{text}» похож на ролик {day} «{o}» (TF-IDF {t:.2f}" + (f", эмб {e:.2f}" if e is not None else "") + ")"
+    return None
+
+
+def texts_errors(script: dict) -> list[str]:
+    from qc import text_check
+    errs = []
+    screens = [b.get("on_screen") or "" for b in script["beats"] if b.get("on_screen")]
+    for i, s in enumerate(screens, 1):
+        errs += [f"экран {i} «{s}»: {e}" for e in text_check.check_screen(s.replace(" / ", " "))]
+    cap = script.get("captions") or {}
+    errs += [f"TikTok: {e}" for e in text_check.check_caption(cap.get("tiktok", ""), "tiktok", screens)]
+    errs += [f"Instagram: {e}" for e in text_check.check_caption(cap.get("instagram", ""), "instagram", screens)]
+    errs += [f"закреплённый комментарий: {e}" for e in text_check._common_errors(cap.get("pinned_comment", ""))
+             if not e.startswith("эмодзи")]
+    for c_ in ("tiktok", "instagram"):
+        first = (cap.get(c_) or "").strip().split("\n")[0].lower()
+        if first.startswith("plaire") or "the slim condom case by plaire" in (cap.get(c_) or "").lower():
+            errs.append(f"{c_}: подпись начинается с бренда / запрещённая строка")
+    return errs
+
+
+def structure_errors(c: dict, cfg: dict, allowed: list) -> list[str]:
+    from agents.writer import UNITS_TOTAL
+    cat = fm.catalogue(cfg)
+    f = cat.get(c.get("format"))
+    if not f:
+        return [f"неизвестный формат {c.get('format')}"]
+    errs = []
+    if allowed is not None and (c["format"], c["color"], c["world"]) not in {tuple(a) for a in allowed}:
+        errs.append(f"{c['format']} / {c['color']} / {c['world']} не из разрешённых на завтра (ротация или кадры)")
+    roles = [b["role"] for b in c.get("beats") or []]
+    want = [r for r, _ in f["skeleton"]]
+    if roles != want:
+        errs.append(f"биты {' → '.join(roles)} не как у формата {c['format']}: {' → '.join(want)}")
+    else:
+        for b, (r, nds) in zip(c["beats"], f["skeleton"]):
+            if nds and b.get("need") not in nds and b.get("need") != "none":
+                errs.append(f"бит {r}: вид кадра {b.get('need')} не из {nds}")
+    total = sum(max(1, int(b.get("units") or 0)) for b in c.get("beats") or [])
+    if total not in UNITS_TOTAL:
+        errs.append(f"{total} долей, нужно {UNITS_TOTAL}")
+    return errs
+
+
+def feasible(script: dict, shots: list[dict], unit: float = UNIT) -> str | None:
+    from agents import caster
+    from planner.templates import Ctx
+    ctx = Ctx(shots=shots, texts=[], rng=random.Random(0), fps=30, dissolve=0)
+    try:
+        r = caster.cast(script, shots, ctx, unit, [script["color"]])
+    except Exception as e:                               # noqa: BLE001
+        return f"подбор кадров: {e}"
+    return None if r.get("ok") else ("нет кадров: " + (r.get("why") or "?"))
+
+
+def check(c: dict, script: dict, cfg: dict, shots: list[dict] | None, allowed: list | None,
+          archive: list[dict]) -> tuple[list[str], dict]:
+    """→ (причины выбывания, сценарий — возможно с запасным хуком). Пустой список — кандидат идёт к критику."""
+    from planner import script_video as sv
+    errs = structure_errors(c, cfg, allowed)
+    if errs:
+        return errs, script
+    sc = (cfg.get("agents") or {}).get("similarity") or {}
+    last = int((cfg.get("agents") or {}).get("archive_last", 30))
+    recent = _recent(archive, last)
+    corpus = [r.get("hook", "") for r in archive] + [sim.first_line(r.get("caption_tt", "")) for r in archive]
+    hooks_old = [(r.get("date", "?"), r.get("hook", "")) for r in recent]
+    caps_old = [(r.get("date", "?"), sim.first_line(r.get("caption_tt", ""))) for r in recent]
+    why_h = similar(script["hook"]["text"][0], hooks_old, sc.get("hook_tfidf", 0.24), sc.get("hook_emb"), corpus)
+    notes = []
+    if why_h and script.get("hook_backup"):
+        alt = script["hook_backup"].strip()
+        why_b = similar(alt, hooks_old, sc.get("hook_tfidf", 0.24), sc.get("hook_emb"), corpus)
+        if not why_b:
+            notes.append(f"основной хук похож на старый ({why_h}) — взят запасной «{alt}»")
+            script = {**script, "hook": {**script["hook"], "text": [alt]},
+                      "beats": [({**b, "on_screen": alt} if i == 0 else b) for i, b in enumerate(script["beats"])]}
+            why_h = None
+    if why_h:
+        errs.append("похожесть хука: " + why_h)
+    why_c = similar(sim.first_line((script.get("captions") or {}).get("tiktok", "")), caps_old,
+                    sc.get("caption_tfidf", 0.2), sc.get("caption_emb"), corpus)
+    if why_c:
+        errs.append("похожесть подписи TikTok: " + why_c)
+    errs += texts_errors(script)
+    errs += [f"монтаж: {e}" for e in sv.validate({**script, "max_s": None}, UNIT)]
+    if shots is not None and not errs:
+        why_f = feasible(script, shots)
+        if why_f:
+            errs.append(why_f)
+    script = {**script, "agent": {**(script.get("agent") or {}), "code_notes": notes}}
+    return errs, script

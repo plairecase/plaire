@@ -19,7 +19,7 @@ on:
         options: [all, premium, promote]
         default: all
       scripts:
-        description: "Агенты: файл сценариев (например agents/scripts/stage2_manual.json) — ролики по сценариям"
+        description: "Сценарии: файл (agents/scripts/….json) или agents:ГГГГ-ММ-ДД — сценарий ИИ-агентов (с vision=true — режиссёр)"
         required: false
         default: ""
       motion:
@@ -230,6 +230,7 @@ jobs:
           cp work/3d_*.jpg rep/videos/ 2>/dev/null || true
           cp work/land_*.jpg rep/videos/ 2>/dev/null || true
           cp work/sb_*.jpg rep/videos/ 2>/dev/null || true
+          cp work/dir_*.jpg rep/videos/ 2>/dev/null || true
           cp work/q_*.jpg rep/videos/ 2>/dev/null || true
           cp work/cover_*.jpg rep/videos/ 2>/dev/null || true
           cp work/hdr_compare.jpg rep/videos/ 2>/dev/null || true

@@ -421,6 +421,10 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                             "beatFrames": round(unit * fps)})
             c_before = {**clips[-1], "pushIn": list(clips[-1]["pushIn"])}
             _place_text(screens[-1], s, clips, len(clips) - 1, W)
+            # правка режиссёра (задание 17.12 §2.3, move_text): надпись бита — в указанную зону безопасной области
+            zone = b.get("text_zone")
+            if zone in ("top", "bottom"):
+                screens[-1]["top"] = 300 if zone == "top" else max(300, 1248 - _block(screens[-1]))
             if i == 0 and getattr(ctx, "text_behind", None):
                 _text_behind(screens[-1], s, segments[-1], clips, c_before, d, ctx.text_behind)
         t += d

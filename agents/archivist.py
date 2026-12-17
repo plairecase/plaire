@@ -87,6 +87,11 @@ def from_manifest(man: dict, src: str, texts: dict, folder_ids: dict, published:
             "caption_tt": tt, "caption_ig": ig, "caption_structure": it.get("caption_structure") or "legacy_facts",
             "hashtags": sim.hashtags(tt), "visual_pack": it.get("visual_pack") or dict(OLD_PACK),
             "clips": it.get("source_clips") or [], "music": (it.get("music") or {}).get("title"),
+            # ИИ-агенты (задание 17.12 §2.5): формат ролика — для ротации и новизны
+            "format": it.get("format") or ("xmas" if it.get("season") else
+                                           {"p_gloves_pov": "gloves_story", "p_street_pov": "street_pov",
+                                            "p_life_pov": "life_pov", "p_studio_pov": "studio_pov",
+                                            "p_studio_to_life": "studio_to_life"}.get(it.get("template"), "studio3d")),
             "first_frame_phash": None, "folder": folder, "folder_id": fid, "source": src,
         }
         out.append(rec)
