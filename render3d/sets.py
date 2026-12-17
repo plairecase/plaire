@@ -436,4 +436,78 @@ def build_dark(case_bottom: float) -> list:
     gl.data.materials.append(gm)
     gl.visible_diffuse = gl.visible_glossy = gl.visible_shadow = False
     objs.append(gl)
+    objs.append(_smoke(case_bottom))
     return objs
+
+
+SMOKE = 0.14                      # яркость дымки на тёплом пятне (аддитивно, не светит сцену)
+SMOKE_FRAMES, SMOKE_RISE = 90, 0.12   # за 3 с струи уходят вверх на долю текстуры
+
+
+def _smoke(case_bottom: float):
+    """Тонкая дымка за чехлом (как в Reference AirPods/Sauvage): вытянутый шум на прозрачной плоскости,
+    в расфокусе читается струями дыма. Без объёма — дёшево для CPU."""
+    import bpy
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(0.25, 4.5, case_bottom + 1.0))
+    sm = bpy.context.object
+    sm.name = "dark_smoke"
+    sm.scale = (5.0, 4.0, 1.0)
+    sm.rotation_euler = (math.radians(90), math.radians(-14), 0)
+    m = bpy.data.materials.new("dark_smoke")
+    m.use_nodes = True
+    nt = m.node_tree
+    for nd in list(nt.nodes):
+        nt.nodes.remove(nd)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (1.4, 0.45, 1.0)       # струи вытянуты вверх
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    loc = mp.inputs["Location"]                                 # дым медленно поднимается за клип
+    for f, dz in ((1, 0.0), (SMOKE_FRAMES, -SMOKE_RISE)):
+        loc.default_value = (0.0, dz, 0.0)
+        loc.keyframe_insert("default_value", frame=f)
+    wv = nt.nodes.new("ShaderNodeTexNoise")                     # изгиб струй
+    wv.inputs["Scale"].default_value = 1.6
+    wv.inputs["Detail"].default_value = 2.0
+    nt.links.new(mp.outputs["Vector"], wv.inputs["Vector"])
+    nz = nt.nodes.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = 2.2
+    nz.inputs["Detail"].default_value = 6.0
+    nz.inputs["Roughness"].default_value = 0.62
+    if "Distortion" in nz.inputs:
+        nz.inputs["Distortion"].default_value = 1.8
+    mix = nt.nodes.new("ShaderNodeVectorMath")
+    mix.operation = "ADD"
+    nt.links.new(mp.outputs["Vector"], mix.inputs[0])
+    nt.links.new(wv.outputs["Color"], mix.inputs[1])
+    nt.links.new(mix.outputs["Vector"], nz.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeMapRange")                   # только плотные струи, между ними пусто
+    ramp.inputs["From Min"].default_value = 0.52
+    ramp.inputs["From Max"].default_value = 0.78
+    nt.links.new(nz.outputs["Fac"], ramp.inputs["Value"])
+    gr = nt.nodes.new("ShaderNodeTexGradient")                  # гаснет к краям плоскости
+    gr.gradient_type = "SPHERICAL"
+    mp2 = nt.nodes.new("ShaderNodeMapping")
+    mp2.inputs["Scale"].default_value = (2.0, 2.0, 1.0)
+    nt.links.new(tc.outputs["Object"], mp2.inputs["Vector"])
+    nt.links.new(mp2.outputs["Vector"], gr.inputs["Vector"])
+    a = nt.nodes.new("ShaderNodeMath")
+    a.operation = "MULTIPLY"
+    nt.links.new(ramp.outputs["Result"], a.inputs[0])
+    nt.links.new(gr.outputs["Fac"], a.inputs[1])
+    k = nt.nodes.new("ShaderNodeMath")
+    k.operation = "MULTIPLY"
+    k.inputs[1].default_value = SMOKE
+    nt.links.new(a.outputs[0], k.inputs[0])
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = (1.0, 0.72, 0.5, 1)
+    nt.links.new(k.outputs[0], em.inputs["Strength"])
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    add = nt.nodes.new("ShaderNodeAddShader")
+    nt.links.new(em.outputs["Emission"], add.inputs[0])
+    nt.links.new(tr.outputs["BSDF"], add.inputs[1])
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(add.outputs["Shader"], out.inputs["Surface"])
+    sm.data.materials.append(m)
+    sm.visible_diffuse = sm.visible_glossy = sm.visible_shadow = False
+    return sm
