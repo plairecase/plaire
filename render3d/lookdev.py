@@ -272,17 +272,20 @@ def strap_split(users, img_node) -> dict | None:
     lsm = lum[::k, ::k]
 
     def shape(mm):
-        """(заполнение описанного прямоугольника, вытянутость) самой большой части маски."""
-        sm = cv2.morphologyEx(mm.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        """(заполнение описанного прямоугольника, вытянутость, прямоугольник) самой большой части маски.
+        Ткань ремешка с мелким узором режется порогом на «рябь» — сначала закрытие, потом открытие."""
+        sm = cv2.morphologyEx(mm.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
+        sm = cv2.morphologyEx(sm, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
         n, lab, st, _ = cv2.connectedComponentsWithStats(sm, connectivity=8)
         if n < 2:
-            return 0.0, 1.0
+            return 0.0, 1.0, None
         big = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
         if st[big, cv2.CC_STAT_AREA] < 30:
-            return 0.0, 1.0
+            return 0.0, 1.0, None
         ys, xs = np.nonzero(lab == big)
-        (_, _), (rw, rh), _ = cv2.minAreaRect(np.stack([xs, ys], 1).astype(np.float32))
-        return float(st[big, cv2.CC_STAT_AREA]) / max(rw * rh, 1.0), max(rw, rh) / max(min(rw, rh), 1.0)
+        box = cv2.minAreaRect(np.stack([xs, ys], 1).astype(np.float32))
+        (rw, rh) = box[1]
+        return (float(st[big, cv2.CC_STAT_AREA]) / max(rw * rh, 1.0), max(rw, rh) / max(min(rw, rh), 1.0), box)
 
     # ремешок — прямая вытянутая полоса другой яркости, чем окно (в текстуре бывает и светлее, и темнее окна):
     # перебор порогов, у каждого — обе стороны; лучшая полоса по заполнению прямоугольника
@@ -301,13 +304,21 @@ def strap_split(users, img_node) -> dict | None:
             m_in, m_out = float(a_in.mean()), float(a_out.mean())
             if max(m_in, m_out) < 1.25 * max(min(m_in, m_out), 1e-3):
                 continue
-            fill, el = shape(part)
+            fill, el, box = shape(part)
             if el >= 1.8 and (best is None or fill > best[0]):
-                best = (fill, el, t, side, sh, m_in, m_out)
+                best = (fill, el, t, side, sh, m_in, m_out, box)
     ok = best is not None and best[0] >= 0.86
     if best is None:
-        best = (0.0, 1.0, float(np.median(vals)), "hi", 0.0, 0.0, 0.0)
-    fill, el, t_cut, side, share, m_in, m_out = best
+        best = (0.0, 1.0, float(np.median(vals)), "hi", 0.0, 0.0, 0.0, None)
+    fill, el, t_cut, side, share, m_in, m_out, box = best
+    # маска ремешка — чистый прямоугольник найденной полосы (в пределах окна), край смягчён: в шейдере по ней,
+    # а не по порогу яркости (иначе узор ткани даёт «штрихкод» из фольги и ремешка)
+    strap_mask = None
+    if ok and box is not None:
+        sm = np.zeros(msk.shape, np.uint8)
+        cv2.fillPoly(sm, [np.round(cv2.boxPoints(box)).astype(np.int32)], 255)
+        sm = cv2.GaussianBlur(sm, (0, 0), 1.2) * msk
+        strap_mask = sm.astype(np.float32) / 255.0
     # порог шейдера — посередине щели между частями (для двухцветной текстуры порог Оцу/квантиль = цвет одной части)
     lower, upper = vals[vals <= t_cut], vals[vals > t_cut]
     thr = math.sqrt(max(float(lower.max()) if lower.size else t_cut, 1e-4)
@@ -318,11 +329,12 @@ def strap_split(users, img_node) -> dict | None:
     # вершины окна (не ремешка) — для эллипса окна (кольцо, тень у края)
     win = None
     if ok:
+        hh, ww = msk.shape
         win = {(on, vi) for on, vi, (x, y) in loops
-               if (lum[min(int(y), H - 1), min(int(x), W - 1)] > thr) != strap_hi}
+               if strap_mask is None or strap_mask[min(int(y) // k, hh - 1), min(int(x) // k, ww - 1)] < 0.5}
     return {"ok": ok, "thr": round(thr, 4), "share": round(share, 3), "lo": round(m_lo, 4), "hi": round(m_hi, 4),
             "rect": rect, "strap": "hi" if strap_hi else "lo", "strap_lum": round(m_in, 4),
-            "dark_verts": win}
+            "dark_verts": win, "mask": strap_mask}
 
 
 def _strap_shader(m, b, img_node, color_src, normal_src, sp: dict, color: str) -> None:
@@ -337,10 +349,33 @@ def _strap_shader(m, b, img_node, color_src, normal_src, sp: dict, color: str) -
         L.new(_scale_color(nt, color_src, 0.3) if dark_it else color_src, st.inputs["Base Color"])
     if normal_src is not None:
         L.new(normal_src, st.inputs["Normal"])
-    bw = nt.nodes.new("ShaderNodeRGBToBW")
-    L.new(img_node.outputs["Color"], bw.inputs["Color"])
-    thr = sp["thr"]
-    fac = _map(nt, bw.outputs["Val"], thr * 0.93, thr * 1.07, *((0.0, 1.0) if sp.get("strap") == "hi" else (1.0, 0.0)))
+    st.inputs["Roughness"].default_value = 0.8
+    spec = _inp(st, "Specular IOR Level", "Specular")
+    if spec is not None:
+        spec.default_value = 0.2                        # ткань/кожа ремешка без блика (в темноте белела)
+    mk = sp.get("mask")
+    if mk is not None:
+        import numpy as np
+        import bpy
+        h, w = mk.shape
+        im = bpy.data.images.new(f"strap_mask_{m.name}", w, h, alpha=False, float_buffer=True)
+        im.colorspace_settings.name = "Non-Color"
+        px = np.zeros((h, w, 4), np.float32)
+        px[..., 0] = px[..., 1] = px[..., 2] = mk
+        px[..., 3] = 1.0
+        im.pixels.foreach_set(px.ravel())
+        tn = nt.nodes.new("ShaderNodeTexImage")
+        tn.image = im
+        tn.interpolation = "Linear"
+        if img_node.inputs["Vector"].is_linked:           # та же развёртка, что у текстуры окна
+            L.new(img_node.inputs["Vector"].links[0].from_socket, tn.inputs["Vector"])
+        fac = tn.outputs["Color"]
+    else:
+        bw = nt.nodes.new("ShaderNodeRGBToBW")
+        L.new(img_node.outputs["Color"], bw.inputs["Color"])
+        thr = sp["thr"]
+        fac = _map(nt, bw.outputs["Val"], thr * 0.93, thr * 1.07,
+                   *((0.0, 1.0) if sp.get("strap") == "hi" else (1.0, 0.0)))
     mix = nt.nodes.new("ShaderNodeMixShader")
     L.new(fac, mix.inputs["Fac"])
     L.new(b.outputs["BSDF"], mix.inputs[1])
@@ -436,7 +471,7 @@ def apply(objs, color: str, scale: float = 1.0) -> dict:
                 dv = {vi for on, vi in (sp or {}).get("dark_verts") or () if on == ro.name}
                 reg = window_region(ro, rk, dv or None)
                 out["window_found"] = reg is not None
-                out["strap"] = {k: v for k, v in (sp or {}).items() if k != "dark_verts"} or None
+                out["strap"] = {k: v for k, v in (sp or {}).items() if k not in ("dark_verts", "mask")} or None
                 foil(m, reg, dims, sp, color)
                 out["foil"] += 1
             elif "magnet" in n or b.inputs["Metallic"].default_value > 0.5:
