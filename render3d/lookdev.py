@@ -238,7 +238,7 @@ def _upstream_image(sock):
 def strap_split(users, img_node) -> dict | None:
     """В модели окошко и ремешок поперёк него — один материал «Window» с текстурой: окно тёмное, ремешок светлее
     (бежевый на коньячном, серый на чёрном). Порог линейной яркости — по пикселям текстуры под полигонами окна
-    (Оцу); ремешок — более светлая часть (в разы). ok=False — в текстуре одна часть (ремешка не нашли)."""
+    (Оцу), части различаются по яркости в разы; ремешок из двух — по форме. ok=False — ремешка не нашли."""
     import cv2
     import numpy as np
     im = img_node.image
@@ -276,13 +276,40 @@ def strap_split(users, img_node) -> dict | None:
     m_lo = float(vals[~hi].mean()) if (~hi).any() else 0.0
     thr = math.sqrt(max(m_lo, 1e-4) * max(m_hi, 1e-4))  # порог для шейдера — между средними (яркость в разах)
     ok = 0.02 < share < 0.98 and m_hi > 1.8 * max(m_lo, 1e-3) and m_hi - m_lo > 0.02
-    # вершины окна (не ремешка) — для эллипса окна: яркость текстуры в их UV ниже порога
-    dark = {(on, vi) for on, vi, (x, y) in loops if lum[min(int(y), H - 1), min(int(x), W - 1)] <= thr} if ok else None
+    # какая часть — ремешок, решает форма (в текстуре ремешок бывает и светлее, и темнее окна): ремешок — прямая
+    # полоса (площадь ≈ площади описанного прямоугольника, вытянута), окно — овал или две его половины по бокам
+    rect = {}
+    if ok:
+        k = max(1, int(math.ceil(max(W, H) / 1024)))
+        bright = (lum > thr) & (mask > 0)
+        for name, mm in (("hi", bright), ("lo", (~bright) & (mask > 0))):
+            sm = cv2.morphologyEx(mm[::k, ::k].astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+            n, lab, st, _ = cv2.connectedComponentsWithStats(sm, connectivity=8)
+            if n < 2:
+                rect[name] = (0.0, 1.0)
+                continue
+            big = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+            ys, xs = np.nonzero(lab == big)
+            (_, _), (rw, rh), _ = cv2.minAreaRect(np.stack([xs, ys], 1).astype(np.float32))
+            area = float(st[big, cv2.CC_STAT_AREA])
+            rect[name] = (round(area / max(rw * rh, 1.0), 3), round(max(rw, rh) / max(min(rw, rh), 1.0), 2))
+        cand = max(("hi", "lo"), key=lambda x: rect[x][0])
+        other = "lo" if cand == "hi" else "hi"
+        ok = rect[cand][0] >= 0.86 and rect[cand][1] >= 1.8 and rect[cand][0] - rect[other][0] >= 0.05
+        strap_hi = cand == "hi"
+    else:
+        strap_hi = True
+    # вершины окна (не ремешка) — для эллипса окна (кольцо, тень у края)
+    win = None
+    if ok:
+        win = {(on, vi) for on, vi, (x, y) in loops
+               if (lum[min(int(y), H - 1), min(int(x), W - 1)] > thr) != strap_hi}
     return {"ok": ok, "thr": round(thr, 4), "share": round(share, 3), "lo": round(m_lo, 4), "hi": round(m_hi, 4),
-            "dark_verts": dark}
+            "rect": rect, "strap": "hi" if strap_hi else "lo", "strap_lum": round(m_hi if strap_hi else m_lo, 4),
+            "dark_verts": win}
 
 
-def _strap_shader(m, b, img_node, color_src, normal_src, thr: float, color: str) -> None:
+def _strap_shader(m, b, img_node, color_src, normal_src, sp: dict, color: str) -> None:
     """Ремешок поверх окна — кожа/ткань из текстуры модели (не металл); у чёрного чехла ремешок чёрный, как у
     настоящего (в текстуре модели — серый)."""
     nt, L = m.node_tree, m.node_tree.links
@@ -290,12 +317,14 @@ def _strap_shader(m, b, img_node, color_src, normal_src, thr: float, color: str)
     st.inputs["Metallic"].default_value = 0.0
     st.inputs["Roughness"].default_value = 0.72
     if color_src is not None:
-        L.new(_scale_color(nt, color_src, 0.3) if color == "black" else color_src, st.inputs["Base Color"])
+        dark_it = color == "black" and sp.get("strap_lum", 0.0) > 0.03
+        L.new(_scale_color(nt, color_src, 0.3) if dark_it else color_src, st.inputs["Base Color"])
     if normal_src is not None:
         L.new(normal_src, st.inputs["Normal"])
     bw = nt.nodes.new("ShaderNodeRGBToBW")
     L.new(img_node.outputs["Color"], bw.inputs["Color"])
-    fac = _map(nt, bw.outputs["Val"], thr * 0.8, thr * 1.25, 0.0, 1.0)
+    thr = sp["thr"]
+    fac = _map(nt, bw.outputs["Val"], thr * 0.8, thr * 1.25, *((0.0, 1.0) if sp.get("strap") == "hi" else (1.0, 0.0)))
     mix = nt.nodes.new("ShaderNodeMixShader")
     L.new(fac, mix.inputs["Fac"])
     L.new(b.outputs["BSDF"], mix.inputs[1])
@@ -356,7 +385,7 @@ def foil(m, region: dict | None, dims, strap: dict | None = None, color: str = "
     else:
         b.inputs["Base Color"].default_value = (*FOIL, 1)
     if strap and strap.get("ok") and img_node is not None:
-        _strap_shader(m, b, img_node, color_src, normal_src, strap["thr"], color)
+        _strap_shader(m, b, img_node, color_src, normal_src, strap, color)
 
 
 def apply(objs, color: str, scale: float = 1.0) -> dict:
