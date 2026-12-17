@@ -80,6 +80,42 @@ def _callouts(e: dict, features: list[str], facts: list[str], text: str, start: 
     return out
 
 
+def _end_early(s: dict, k: int) -> None:
+    """Надпись тёмной вставки гаснет за k кадров до склейки: на кадрах вспышки выхода (тёмное + белое = серое)
+    буквы не читаются (QC text_readable, тест x16a 16.12). Выход — тот же пресет, раньше; без выхода — blur_out_up."""
+    d = int(s.get("durationInFrames") or 0)
+    if d <= k + 15:
+        return
+    nd = d - k
+    s["durationInFrames"] = nd
+    m = s.get("motion")
+    if not m:
+        return
+    x = m.get("exit")
+    if x:
+        span = max(3, int(x["end"]) - int(x["start"]))
+        x["end"], x["start"] = nd, max(0, nd - span)
+    else:
+        x = m["exit"] = {"preset": "blur_out_up", "start": nd - 5, "end": nd}
+    enter = m.get("enter") or {}
+    if enter.get("land") is not None and enter["land"] > x["start"]:
+        x["start"] = min(nd - 1, int(enter["land"]))
+    a = m.get("accent")
+    if a and a.get("land") is not None and a["land"] > x["start"]:
+        m["accent"] = None                                # удар после начала выхода не нужен
+    for key in ("pulse", "echo"):
+        q = m.get(key)
+        if q and q.get("end") is not None:
+            q["end"] = min(int(q["end"]), int(x["start"]))
+
+
+def _whoosh(plan, t: float, fps: int) -> None:
+    """Тихий «вжух» на свайпе сцены; другие звуки рядом убираем — один звук на событие (владелец 16.12)."""
+    plan.sfx[:] = [x for x in plan.sfx if x.get("force") or abs(x["t"] - t) > 0.3]
+    plan.sfx.append({"t": round(max(0.0, t), 2), "kind": "whoosh", "gain_db": -14, "force": True,
+                     "prefer": ("soft", "swish", "air", "slide")})
+
+
 def apply(plan, lib: dict, brand: dict, logo: str | None = None) -> list[str]:
     """Переделывает план в гибрид. Возвращает замечания для отчёта; план без нужных клипов не трогает."""
     p = plan.props
@@ -152,12 +188,16 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None) -> list[str]:
     # текст и логотип — после посадки: чехол не пролетает сквозь буквы
     st.update(src=f"lib3d/{e_e['file']}", startFrom=WHIP + DROP_AT, clipFrames=Le, points=e_e.get("points"),
               animateIn=True, textFront=True, textAt=land + 6, caseScale=0.82, caseY=300, logo=logo,
-              logoAt=land + 3, logoTop=300, textBottom=760, site=site)
+              logoAt=land + 3, logoTop=300, textBottom=760, site=site,
+              impactAt=land)                              # посадка: короткий удар камеры (как у рекламных 3D-финалов)
     stages.append(st)
     # посадка чехла — один магнитный щелчок (SFX не перегружаем: владелец 16.12)
     land_t = round((st["from"] + land) / fps, 2)
     plan.sfx[:] = [x for x in plan.sfx if not (st["from"] / fps - 0.05 <= x["t"] <= end_of(kl) / fps)]
     plan.sfx.append({"t": land_t, "kind": "magnet", "gain_db": -7, "force": True})
+    # свайпы хук → реальный план и реальный план → финал: тихий «вжух» чуть раньше середины свайпа
+    _whoosh(plan, end_of(k0) / fps - 0.06, fps)
+    _whoosh(plan, st["from"] / fps - 0.06, fps)
     if loop_i is not None:
         # луп: последние кадры повторяют хук (сцену), иначе склейка в начало видна
         lc = clips[loop_i]
@@ -240,6 +280,7 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None) -> list[str]:
             s = screen_of(ci)
             if s is not None:
                 s["color"], s["scrim"] = "white", False     # белый текст на тёмной сцене
+                _end_early(s, 4)
             notes.append(f"гибрид: бит {ci + 1} — тёмная 3D-вставка «{cid_d}» со вспышками на склейках")
         used.add(ci)
     p["stages"] = sorted(stages, key=lambda s: s["from"])

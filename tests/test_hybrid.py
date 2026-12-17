@@ -127,3 +127,29 @@ def test_dark_shots_use_lit_tail_and_logo_start():
     assert abs(edge.src_start - (2.5 - 1.9)) < 0.01                     # хвост: ребро освещено целиком
     logo = lib3d_segment("dark_macro_logo_cognac", {**e, "shot": "dark_macro_logo"}, 1.9, "cognac")
     assert logo.src_start == 0.0                                        # начало: PLAIRE целиком, не «LAIR»
+
+
+def test_pro_edit_impact_whoosh_and_dark_text_ends_before_flash():
+    p = _plan(["Bold one.", "A condom case", "Ultra-slim, eco-leather", "€19 · No code needed", "plaire.eu"])
+    p.sfx.append({"t": round(p.props["clips"][0]["durationInFrames"] / 30, 2), "kind": "click", "gain_db": -10})
+    hybrid.apply(p, _lib(), BRAND, "brand_logo/plaire.png")
+    end = p.props["stages"][-1]
+    assert end["impactAt"] == hybrid.DROP_LAND - hybrid.DROP_AT          # удар камеры — на посадке чехла
+    wh = [x for x in p.sfx if x["kind"] == "whoosh" and x.get("force")]
+    assert len(wh) == 2                                                  # два свайпа сцены — два тихих «вжуха»
+    assert not any(x["kind"] == "click" for x in p.sfx)                  # щелчок у свайпа хука убран (один звук)
+    dark = [i for i, c in enumerate(p.props["clips"]) if c.get("lib3d")]
+    for ci in dark:
+        c = p.props["clips"][ci]
+        s = next(s for s in p.props["screens"] if s["from"] == c["from"] and s.get("role") != "loop")
+        assert s["from"] + s["durationInFrames"] <= c["from"] + c["durationInFrames"] - 4   # гаснет до вспышки
+
+
+def test_end_early_moves_motion_exit():
+    s = {"durationInFrames": 60, "motion": {"enter": {"land": 12}, "accent": {"land": 58},
+                                            "exit": {"preset": "depth_push", "start": 52, "end": 60},
+                                            "pulse": {"start": 12, "end": 52}}}
+    hybrid._end_early(s, 4)
+    m = s["motion"]
+    assert s["durationInFrames"] == 56 and m["exit"] == {"preset": "depth_push", "start": 48, "end": 56}
+    assert m["accent"] is None and m["pulse"]["end"] == 48

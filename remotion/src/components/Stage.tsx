@@ -190,10 +190,19 @@ export const Stage: React.FC<{spec: StageSpec}> = ({spec}) => {
   // финал: текст под логотипом — зона от низа логотипа до textBottom
   const logoBottom = spec.logoAt != null ? (spec.logoTop ?? 300) + Math.round(560 * (spec.logoAspect ?? 0.2513)) + 50 : SAFE_TOP;
   const exitAt = post > 0 ? total - post - Math.round(0.12 * fps) : total + 1;
+  // посадка чехла: камера вздрагивает вниз и успокаивается за ≈ 0.4 с (затухающий отскок + толчок масштаба 1.2 %)
+  let shakeY = 0;
+  let punch = 1;
+  if (spec.impactAt != null && frame >= spec.impactAt && frame < spec.impactAt + 13) {
+    const t = frame - spec.impactAt;
+    const k = Math.exp(-t / 3.2);
+    shakeY = 12 * k * Math.cos(t * 1.7);
+    punch = 1 + 0.012 * k;
+  }
   return (
     <AbsoluteFill style={{transform: `translateX(${tx}%)`, filter: blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : undefined}}>
       <AbsoluteFill style={{background: field}} />
-      <AbsoluteFill style={{transform: `scale(${push})`}}>
+      <AbsoluteFill style={{transform: `translateY(${shakeY.toFixed(2)}px) scale(${(push * punch).toFixed(5)})`}}>
         {spec.text && !spec.textFront ? (
           <BigWords text={spec.text} frame={textFrame} fps={fps} total={total - pre} color={spec.ink}
             bottom={textBottom} animateIn={!!spec.animateIn} hookIn={spec.hookIn} exitAt={exitAt - pre}
