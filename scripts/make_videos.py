@@ -1740,8 +1740,14 @@ def main(argv=None) -> int:
         mode_ = (sc_.get("audio") or {}).get("mode") or (sc_.get("visual_pack") or {}).get("audio_mode") or "music"
         pick_framings()
         tries = max(1, len(all_tracks)) if mode_ == "music" else 1
+        keep = None                                       # повтор из-за кадров — трек тот же
         for k_ in range(tries):
-            track, tpath = next_track() if mode_ == "music" else (None, None)
+            # 17.12: на каждый повтор подбора кадров брался новый трек — треки без слов ушли на неудачные попытки,
+            # ролик вышел с треком со словами. Новый трек — только когда мешает сам трек (темп, длина)
+            if keep is not None:
+                (track, tpath), keep = keep, None
+            else:
+                track, tpath = next_track() if mode_ == "music" else (None, None)
             try:
                 # пресеты текста — иначе, чем у роликов, уже собранных в этом запуске (Apple motion §3.1: ≥ 3 разных)
                 ctx.avoid_motion = set().union(*[set(getattr(x_["plan"], "text_motion", None) or [])
@@ -1784,6 +1790,7 @@ def main(argv=None) -> int:
             if ((sc_.get("visual_pack") or {}).get("transition_3d") and k_ < 5 and k_ + 1 < tries
                     and any("не встал: нет склейки" in n for n in built.notes)):
                 print(f"  сценарий {sc_['id']}: 3D-переход не встал в этот подбор кадров — ещё попытка", flush=True)
+                keep = (track, tpath)
                 continue
             # владелец 16.12 «добавь 3D»: во втором мире (перчатки — чехол крупно на весь кадр) 3D не сел ни в
             # одном подборе — тот же ролик в студии, где чехол среднего размера и переход садится
@@ -1810,6 +1817,7 @@ def main(argv=None) -> int:
                 # в лог — имена файлов, не id (в id плана — id файла на Диске, а лог публичный)
                 print(f"  сценарий {sc_['id']}: чехла не видно ({', '.join(getattr(built, 'visible_bad', []))}) — "
                       f"подбираю кадры без этих планов", flush=True)
+                keep = (track, tpath)
                 continue
             break
         built.track, built.track_path = track, tpath
