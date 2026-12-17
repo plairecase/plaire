@@ -20,6 +20,8 @@
 """
 from __future__ import annotations
 
+import math
+
 # золотая фольга (линейный RGB): sRGB ≈ (214, 178, 62) — упаковка в реальных кадрах владельца
 FOIL = (0.67, 0.44, 0.048)
 NICKEL = (0.80, 0.78, 0.75)
@@ -92,7 +94,10 @@ def _scale_color(nt, color_src, factor):
         v.inputs[0].default_value = color_src[:3]
     else:
         nt.links.new(color_src, v.inputs[0])
-    nt.links.new(factor, v.inputs[1])
+    if isinstance(factor, (int, float)):
+        v.inputs[1].default_value = (factor, factor, factor)
+    else:
+        nt.links.new(factor, v.inputs[1])
     return v.outputs["Vector"]
 
 
@@ -190,8 +195,9 @@ def nickel(m, scale: float = 1.0) -> None:
     nt.links.new(_bevel_normal(nt, None, 0.0003 * scale), b.inputs["Normal"])
 
 
-def window_region(obj, slot_index: int):
-    """Окошко в Generated-координатах (0–1 по габаритам сетки): центр и полуоси по двум осям плоскости окна."""
+def window_region(obj, slot_index: int, verts: set | None = None):
+    """Окошко в Generated-координатах (0–1 по габаритам сетки): центр и полуоси по двум осям плоскости окна.
+    verts — только эти вершины (без ремешка поверх окна), если их достаточно."""
     me = obj.data
     vs = me.vertices
     if not len(vs):
@@ -200,6 +206,8 @@ def window_region(obj, slot_index: int):
     hi = [max(v.co[i] for v in vs) for i in range(3)]
     span = [max(hi[i] - lo[i], 1e-9) for i in range(3)]
     idx = {i for p in me.polygons if p.material_index == slot_index for i in p.vertices}
+    if verts and len(verts & idx) >= 6:
+        idx &= verts
     if not idx:
         return None
     pts = [[(vs[i].co[k] - lo[k]) / span[k] for k in range(3)] for i in idx]
@@ -212,13 +220,101 @@ def window_region(obj, slot_index: int):
     return {"center": ctr, "half": half, "axes": axes, "dims": span}
 
 
-def foil(m, region: dict | None, dims) -> None:
+def _upstream_image(sock):
+    """Первая картинка-текстура выше по графу от входа (через узлы подстройки цвета)."""
+    seen, stack = set(), [lk.from_node for lk in sock.links]
+    while stack:
+        nd = stack.pop()
+        if nd.name in seen:
+            continue
+        seen.add(nd.name)
+        if nd.type == "TEX_IMAGE" and getattr(nd, "image", None) is not None:
+            return nd
+        for i in nd.inputs:
+            stack += [lk.from_node for lk in i.links]
+    return None
+
+
+def strap_split(users, img_node) -> dict | None:
+    """В модели окошко и ремешок поперёк него — один материал «Window» с текстурой: окно тёмное, ремешок светлее
+    (бежевый на коньячном, серый на чёрном). Порог линейной яркости — по пикселям текстуры под полигонами окна
+    (Оцу); ремешок — более светлая часть (в разы). ok=False — в текстуре одна часть (ремешка не нашли)."""
+    import cv2
+    import numpy as np
+    im = img_node.image
+    W, H = int(im.size[0]), int(im.size[1])
+    if W < 8 or H < 8:
+        return None
+    px = np.empty(W * H * 4, np.float32)
+    im.pixels.foreach_get(px)
+    rgb = px.reshape(H, W, 4)[..., :3]
+    if not im.is_float and im.colorspace_settings.name.lower().startswith("srgb"):
+        rgb = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    lum = rgb @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    mask = np.zeros((H, W), np.uint8)
+    loops = []                                          # (объект, вершина, пиксель UV)
+    for obj, slot_index in users:                       # материал окна может быть на нескольких объектах
+        me = obj.data
+        uv = me.uv_layers.active
+        if uv is None:
+            continue
+        for p in me.polygons:
+            if p.material_index != slot_index:
+                continue
+            pts = [(uv.data[li].uv[0] % 1.0 * W, uv.data[li].uv[1] % 1.0 * H) for li in p.loop_indices]
+            cv2.fillPoly(mask, [np.round(np.array(pts)).astype(np.int32)], 1)
+            loops += [(obj.name, me.loops[li].vertex_index, pts[k]) for k, li in enumerate(p.loop_indices)]
+    vals = lum[mask > 0]
+    if vals.size < 50:
+        return None
+    top = max(float(vals.max()), 1e-6)
+    v8 = np.clip(vals / top * 255, 0, 255).astype(np.uint8)
+    t8, _ = cv2.threshold(v8, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    hi = v8 > t8                                        # классы — в той же шкале, что и порог Оцу
+    share = float(hi.mean())
+    m_hi = float(vals[hi].mean()) if hi.any() else 0.0
+    m_lo = float(vals[~hi].mean()) if (~hi).any() else 0.0
+    thr = math.sqrt(max(m_lo, 1e-4) * max(m_hi, 1e-4))  # порог для шейдера — между средними (яркость в разах)
+    ok = 0.02 < share < 0.98 and m_hi > 1.8 * max(m_lo, 1e-3) and m_hi - m_lo > 0.02
+    # вершины окна (не ремешка) — для эллипса окна: яркость текстуры в их UV ниже порога
+    dark = {(on, vi) for on, vi, (x, y) in loops if lum[min(int(y), H - 1), min(int(x), W - 1)] <= thr} if ok else None
+    return {"ok": ok, "thr": round(thr, 4), "share": round(share, 3), "lo": round(m_lo, 4), "hi": round(m_hi, 4),
+            "dark_verts": dark}
+
+
+def _strap_shader(m, b, img_node, color_src, normal_src, thr: float, color: str) -> None:
+    """Ремешок поверх окна — кожа/ткань из текстуры модели (не металл); у чёрного чехла ремешок чёрный, как у
+    настоящего (в текстуре модели — серый)."""
+    nt, L = m.node_tree, m.node_tree.links
+    st = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    st.inputs["Metallic"].default_value = 0.0
+    st.inputs["Roughness"].default_value = 0.72
+    if color_src is not None:
+        L.new(_scale_color(nt, color_src, 0.3) if color == "black" else color_src, st.inputs["Base Color"])
+    if normal_src is not None:
+        L.new(normal_src, st.inputs["Normal"])
+    bw = nt.nodes.new("ShaderNodeRGBToBW")
+    L.new(img_node.outputs["Color"], bw.inputs["Color"])
+    fac = _map(nt, bw.outputs["Val"], thr * 0.8, thr * 1.25, 0.0, 1.0)
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    L.new(fac, mix.inputs["Fac"])
+    L.new(b.outputs["BSDF"], mix.inputs[1])
+    L.new(st.outputs["BSDF"], mix.inputs[2])
+    out = next((x for x in nt.nodes if x.type == "OUTPUT_MATERIAL"), None)
+    if out is not None:
+        L.new(mix.outputs["Shader"], out.inputs["Surface"])
+
+
+def foil(m, region: dict | None, dims, strap: dict | None = None, color: str = "cognac") -> None:
     """Окошко → фольга упаковки за ним: золото, мятая (Voronoi + шум в рельеф), кольцо презерватива, тень по краю."""
     nt = m.node_tree
     b = _principled(m)
     if b is None:
         return
     L = nt.links
+    img_node = _upstream_image(b.inputs["Base Color"])
+    color_src = b.inputs["Base Color"].links[0].from_socket if b.inputs["Base Color"].is_linked else None
+    normal_src = b.inputs["Normal"].links[0].from_socket if b.inputs["Normal"].is_linked else None
     for s in ("Base Color", "Roughness", "Metallic", "Normal"):
         sock = b.inputs[s]
         for lk in list(sock.links):
@@ -259,6 +355,8 @@ def foil(m, region: dict | None, dims) -> None:
         L.new(_scale_color(nt, FOIL, shade), b.inputs["Base Color"])
     else:
         b.inputs["Base Color"].default_value = (*FOIL, 1)
+    if strap and strap.get("ok") and img_node is not None:
+        _strap_shader(m, b, img_node, color_src, normal_src, strap["thr"], color)
 
 
 def apply(objs, color: str, scale: float = 1.0) -> dict:
@@ -278,9 +376,23 @@ def apply(objs, color: str, scale: float = 1.0) -> dict:
             if b is None:
                 continue
             if "window" in n:
-                reg = window_region(o, si)
+                img = _upstream_image(b.inputs["Base Color"])
+                # все объекты с этим материалом; эллипс окна — по объекту, где у окна больше всего полигонов
+                users = [(x, k) for x in objs if x.type == "MESH" for k, sl in enumerate(x.material_slots)
+                         if sl.material is m]
+                cnt = {(x.name, k): sum(1 for p in x.data.polygons if p.material_index == k) for x, k in users}
+                ro, rk = max(users, key=lambda u: cnt[(u[0].name, u[1])]) if users else (o, si)
+                sp = None
+                if img is not None:
+                    try:
+                        sp = strap_split(users, img)
+                    except Exception as ex:                     # без ремешка лучше, чем без ролика
+                        print(f"  лукдев: ремешок не отделён ({type(ex).__name__})", flush=True)
+                dv = {vi for on, vi in (sp or {}).get("dark_verts") or () if on == ro.name}
+                reg = window_region(ro, rk, dv or None)
                 out["window_found"] = reg is not None
-                foil(m, reg, dims)
+                out["strap"] = {k: v for k, v in (sp or {}).items() if k != "dark_verts"} or None
+                foil(m, reg, dims, sp, color)
                 out["foil"] += 1
             elif "magnet" in n or b.inputs["Metallic"].default_value > 0.5:
                 nickel(m, scale)
