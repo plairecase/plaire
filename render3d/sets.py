@@ -27,7 +27,7 @@ FIELDS = {
 }
 OVERSCAN = 1.8                    # плита шире кадра: сцена финала сдвигается на 300 px и сжимается до 0.82
 PLATE_RES = (1620, 2880)          # плита показывается в 1.8 раза больше кадра 1080×1920 — фон в расфокусе
-PLATE_SAMPLES = 96
+PLATE_SAMPLES = 32                # + OIDN: плита неподвижна и матовая (96 — 20 мин на задание CI)
 HOVER = 0.14                      # cut_float: чехол парит над подиумом (м сцены; чехол 0.6 м)
 WALL_Y = 2.3                      # стена циклорамы за чехлом
 INKS = ("#121212", "#F5F4F0")
@@ -229,24 +229,28 @@ def build(shot: str, field_hex: str, case_bottom: float, key_loc=(-1.8, -2.0, 2.
     for o in objs:
         col.objects.link(o)
     lights = _set_lights(objs, z_floor, key_loc)
-    return {"objs": objs, "lights": lights["lights"], "slats": lights["slats"], "solid": lights["solid"], "top": top,
-            "floor": z_floor}
+    return {"objs": objs, "lights": lights["lights"], "slats": lights["slats"], "solid": lights["solid"],
+            "sun_block": lights["sun_block"], "top": top, "floor": z_floor}
 
 
-SET_KEY = 220.0                   # Вт: ключевой свет декорации (стена в зоне текста ≈ цвет поля)
-SET_SUN = 4.0                     # Вт/м²: «солнце» сквозь жалюзи
-SET_POOL = 420.0                  # Вт: пятно на стене за чехлом
+SET_WINDOW = 380.0                # Вт: большое окно слева — мягкий дневной свет на чехол и декорацию
+SET_SUN = 5.0                     # Вт/м²: солнце (пятно на чехле и подиуме, полосы жалюзи на стене)
+SUN_DIR = (0.7, 0.5, -0.5)        # куда идёт солнце: слева спереди сверху (≈ 30° над горизонтом)
+WINDOW_LOC = (-2.5, -0.9, 1.9)    # над полом: окно слева чуть спереди, выше чехла
+WINDOW_SIZE = (2.2, 2.8)          # ширина × высота проёма, м сцены (чехол 0.6 м)
+DAYLIGHT = (0.97, 0.98, 1.0)      # небо в окне — нейтрально-холодный
+SUNLIGHT = (1.0, 0.9, 0.78)       # солнце — тёплое
+WORLD = ((0.62, 0.56, 0.5), 0.35)  # отражённый от комнаты свет: тёплый, слабый
 
 
 def _set_lights(objs, z_floor: float, key_loc) -> dict:
     from mathutils import Matrix, Vector
-    """Свет только на декорацию (light linking), студийный свет чехла её не освещает (его связывает build пакета):
-    свой ключевой там же, где у чехла (тень чехла на подиуме — с той же стороны, что свет на коже), пятно на стене за
-    чехлом и косые полосы «солнца сквозь жалюзи» слева сверху."""
+    """Естественный свет (владелец 17.12: «освещение пустое, нужно естественное»): один свет на всю сцену — и на
+    чехол, и на декорацию, как в комнате. Большое окно слева — мягкий дневной свет с падением яркости слева
+    направо и мягкой тенью чехла на подиуме; солнце сквозь жалюзи — тёплые косые полосы на чехле, подиуме, стене;
+    отражённый от стен свет (GI) и слабый свет комнаты (мир). Студийных софтбоксов, отражателей и кромочных
+    полос нет. key_loc не используется (совместимость)."""
     import bpy
-    rec = bpy.data.collections.new("set_receivers")
-    for o in objs:
-        rec.objects.link(o)
 
     def aim(L, loc):
         bpy.ops.object.empty_add(location=loc)
@@ -256,109 +260,109 @@ def _set_lights(objs, z_floor: float, key_loc) -> dict:
         c.target = e
         c.track_axis, c.up_axis = "TRACK_NEGATIVE_Z", "UP_Y"
     out = []
-    bpy.ops.object.light_add(type="AREA", location=key_loc)
-    k = bpy.context.object
-    k.name = "set_key"
-    k.data.size, k.data.energy, k.data.color = 1.8, SET_KEY, (1.0, 0.95, 0.88)
-    k.light_linking.receiver_collection = rec
-    aim(k, (0.0, 0.3, z_floor + 0.5))
-    out.append(k)
-    pool_at = (0.0, WALL_Y, z_floor + 1.25)
-    bpy.ops.object.light_add(type="SPOT", location=(0.1, -1.0, z_floor + 2.4))
-    pool = bpy.context.object
-    pool.name = "set_pool"
-    pool.data.energy, pool.data.spot_size, pool.data.spot_blend = SET_POOL, math.radians(30), 1.0
-    pool.data.shadow_soft_size, pool.data.color = 0.4, (1.0, 0.93, 0.84)
-    pool.light_linking.receiver_collection = rec
-    aim(pool, pool_at)
-    out.append(pool)
-    # «солнце из окна» слева сверху (сторона ключевого) сквозь окно с жалюзи: тёплые косые полосы на стене и арке.
-    # Солнце — параллельный свет: полосы чёткие на любом расстоянии; окно (рама и планки) — за кадром, выше и левее
-    sun_dir = Vector((0.62, 0.62, -0.48)).normalized()      # куда идёт свет
+    wx, wy, wz = WINDOW_LOC
+    bpy.ops.object.light_add(type="AREA", location=(wx, wy, z_floor + wz))
+    win = bpy.context.object
+    win.name = "set_window"
+    win.data.shape = "RECTANGLE"
+    win.data.size, win.data.size_y = WINDOW_SIZE
+    win.data.energy, win.data.color = SET_WINDOW, DAYLIGHT
+    aim(win, (0.0, 0.25, z_floor + 0.75))
+    out.append(win)
+    # солнце сквозь окно с жалюзи слева спереди сверху: чехол, подиум, арка и стена — в косых полосах света,
+    # чёткая тень чехла на подиуме и ступени
+    sun_dir = Vector(SUN_DIR).normalized()                  # куда идёт свет
     bpy.ops.object.light_add(type="SUN", location=(-3.0, -1.0, z_floor + 4.0))
     sun = bpy.context.object
     sun.name = "set_sun"
-    sun.data.energy, sun.data.angle, sun.data.color = SET_SUN, math.radians(1.6), (1.0, 0.86, 0.68)
+    sun.data.energy, sun.data.angle, sun.data.color = SET_SUN, math.radians(1.2), SUNLIGHT
     sun.rotation_euler = (-sun_dir).to_track_quat("Z", "Y").to_euler()
-    sun.light_linking.receiver_collection = rec
     out.append(sun)
-    win_at = Vector((0.35, WALL_Y, z_floor + 1.15))         # куда на стене падает окно
-    C = win_at - sun_dir * 2.4                              # центр окна
+    case_at = Vector((0.0, 0.0, z_floor + 0.95))            # середина чехла (на подиуме)
+    wall_at = Vector((0.35, WALL_Y, z_floor + 1.3))         # куда на стене ложатся полосы жалюзи
+    C = (case_at + wall_at) / 2 - sun_dir * 3.0             # окно — плоскость поперёк луча
     side = sun_dir.cross(Vector((0, 0, 1))).normalized()
     up = side.cross(sun_dir).normalized()
     rot = math.radians(22)                                  # планки наклонены — полосы косые
     across = (up * math.cos(rot) + side * math.sin(rot)).normalized()
     along = (side * math.cos(rot) - up * math.sin(rot)).normalized()
-    half_w, half_h = 0.55, 0.75                             # проём окна (по along / across)
+
+    def uv(P):
+        return (P - C).dot(along), (P - C).dot(across)
+    (uc, vc), (uw, vw) = uv(case_at), uv(wall_at)
+    pu, pv = 0.6, 0.62                                      # запас проёма вокруг чехла и полос
+    u0, u1 = min(uc, uw) - pu, max(uc, uw) + pu
+    v0, v1 = min(vc, vw) - pv, max(vc, vw) + pv
     occ = []
 
-    def board(center, u, v, su, sv, name):
-        """Плоская доска: длина su вдоль u, ширина sv вдоль v (нормаль — по лучу)."""
+    def board(u, v, su, sv, name):
+        """Плоская доска с центром (u, v) в плоскости окна: su вдоль along, sv вдоль across (нормаль — по лучу)."""
+        center = C + along * u + across * v
         bpy.ops.mesh.primitive_plane_add(size=1, location=center)
         b_ = bpy.context.object
         b_.name = name
-        n = u.cross(v).normalized()
-        m = Matrix((u, v, n)).transposed()
+        n = along.cross(across).normalized()
+        m = Matrix((along, across, n)).transposed()
         b_.matrix_world = Matrix.Translation(center) @ m.to_4x4() @ Matrix.Diagonal((su, sv, 1.0, 1.0))
         b_.visible_camera = b_.visible_glossy = b_.visible_diffuse = False
         occ.append(b_)
-    # рама: четыре широкие доски вокруг проёма (за ними — тень, свет только в окне)
-    big = 6.0
-    board(C + across * (half_h + big / 2), along, across, big * 2, big, "win_top")
-    board(C - across * (half_h + big / 2), along, across, big * 2, big, "win_bottom")
-    board(C + along * (half_w + big / 2), along, across, big, 2 * half_h, "win_right")
-    board(C - along * (half_w + big / 2), along, across, big, 2 * half_h, "win_left")
-    # жалюзи: шаг 9 см, планка 5 см
-    n_sl = int(2 * half_h / 0.09)
-    for k_ in range(n_sl):
-        c = C + across * (-half_h + 0.045 + k_ * 0.09)
-        board(c, along, across, 2 * half_w, 0.05, f"slat_{k_}")
-    blk = bpy.data.collections.new("set_window")
-    for o in occ:
-        blk.objects.link(o)
-    sun.light_linking.blocker_collection = blk
-    # остальной свет декорации окно не затеняет: его тени — только от декорации и чехла
+    # рама: четыре широкие доски вокруг проёма (за ними — тень, солнце только в окне)
+    big, um, vm, wu, wv = 6.0, (u0 + u1) / 2, (v0 + v1) / 2, u1 - u0, v1 - v0
+    board(um, v1 + big / 2, wu + 2 * big, big, "win_top")
+    board(um, v0 - big / 2, wu + 2 * big, big, "win_bottom")
+    board(u1 + big / 2, vm, big, wv, "win_right")
+    board(u0 - big / 2, vm, big, wv, "win_left")
+    # жалюзи на всё окно: шаг 9 см, планка 5 см — солнце ложится полосами на чехол, подиум и стену, как в комнате
+    # (вариант «жалюзи только на стену» оставлял чехол в ровном пятне — снова «пустой» студийный свет)
+    for k_ in range(int((v1 - v0) / 0.09)):
+        board(um, v0 + 0.045 + k_ * 0.09, wu, 0.05, f"slat_{k_}")
+    # тени солнца: рама с планками, декорация и чехол (его добавляет link_case_lights)
+    sun_block = bpy.data.collections.new("set_sun_block")
+    for o in occ + list(objs):
+        sun_block.objects.link(o)
+    sun.light_linking.blocker_collection = sun_block
+    # окно с дневным светом — по другую сторону рамы солнца: рама его не затеняет, тени — от декорации и чехла
     solid = bpy.data.collections.new("set_solid")
     for o in objs:
         solid.objects.link(o)
-    for L in (k, pool):
-        L.light_linking.blocker_collection = solid
-    return {"lights": out, "slats": occ, "solid": solid}
+    win.light_linking.blocker_collection = solid
+    w = bpy.context.scene.world
+    if w is not None and w.use_nodes and "Background" in w.node_tree.nodes:
+        bg = w.node_tree.nodes["Background"].inputs
+        bg["Color"].default_value = (*WORLD[0], 1)
+        bg["Strength"].default_value = WORLD[1]
+    return {"lights": out, "slats": occ, "solid": solid, "sun_block": sun_block}
 
 
 def link_case_lights(sc, case_objs, set_: dict) -> None:
-    """Студийный свет чехла (ключевой, заполняющий, контровой) — только на чехол: декорацию освещает свой свет.
-    Чехол отбрасывает тень от ключевого света декорации (на подиум, в клипе — ловушка тени)."""
+    """Естественный свет: студийные источники пакета (ключевой, заполняющий, контровой, отражатели) убираются —
+    чехол освещают окно, солнце и отражённый от декорации свет. Чехол отбрасывает тени от окна и солнца."""
     import bpy
-    rec = bpy.data.collections.new("case_receivers")
     for o in case_objs:
         if o.type == "MESH":
-            rec.objects.link(o)
             set_["solid"].objects.link(o)
-    for L in sc.objects:
-        if L.type == "LIGHT" and not L.name.startswith("set_") and L.light_linking.receiver_collection is None:
-            L.light_linking.receiver_collection = rec
+            set_["sun_block"].objects.link(o)
+    for o in list(sc.objects):
+        if (o.type == "LIGHT" and not o.name.startswith("set_")) or o.name.startswith("refl_"):
+            bpy.data.objects.remove(o, do_unlink=True)
 
 
 def case_pass(set_: dict) -> None:
-    """Клип: декорация — ловушка тени от чехла (сама невидима), не затеняет чехол. Свет декорации остаётся: тень
-    чехла на подиуме даёт её ключевой (чехол этот свет не видит)."""
-    for o in set_["objs"]:
+    """Клип: декорация и рама окна — ловушки тени (сами невидимы): свет на чехле тот же, что в плите (отражения
+    стен, тени декорации), а в альфу попадает только тень чехла — тень рамы и декорации уже есть в плите и
+    не удваивается (у ловушек она есть в обоих членах отношения)."""
+    for o in set_["objs"] + set_["slats"]:
         o.is_shadow_catcher = True
-        o.visible_shadow = False
-    for o in set_["slats"]:
-        o.hide_render = True                                # полосы жалюзи — в плите, в клипе не повторяем
+        o.visible_shadow = True
 
 
 def plate_pass(sc, set_: dict, case_objs) -> None:
     """Плита: декорация без чехла, весь свет, камера шире в OVERSCAN раз, фон непрозрачный."""
     for o in case_objs:
         o.hide_render = True
-    for o in set_["objs"]:
+    for o in set_["objs"] + set_["slats"]:
         o.is_shadow_catcher = False
         o.visible_shadow = True
-    for o in set_["slats"]:
-        o.hide_render = False
     for L in set_["lights"]:
         L.hide_render = False
     sc.render.film_transparent = False

@@ -29,7 +29,7 @@ WORK = ROOT / "work" / "lib"
 MODELS = WORK / "models"
 LIB_DIR = "3d_library"
 COLORS = ("cognac", "black")
-PARTS = 3                       # кусков на клип: ~25 кадров × ~35 с ≈ 15 мин на задание
+PARTS = 5                       # кусков на клип: ~18 кадров × ~3 мин (декорация, CI 4 ядра) ≈ 55 мин
 STILL_AT = (0.15, 0.5, 0.85)
 
 

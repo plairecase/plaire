@@ -100,32 +100,6 @@ def _ramp(light, pts, full=None):
 
 DARK_SPEC = 0.5                                             # × блик кожи в тёмных планах
 RIM_L_MACRO_EDGE = 0.2                                      # × левая контровая в макро ребра
-KICK = 0.4      # × яркость кромочных полос: на декорации (render3d/sets.py) чехол и так отделён от фона, при 1.0
-                # правое ребро светилось белой «хромовой» линией (проверочные кадры 17.12)
-KICK_SHOTS = ("cut_float", "cut_drop")                # где кромочный свет (_kickers) рисует линии по рёбрам
-
-
-def _kickers(case, objs, k: float = KICK) -> list:
-    """Кромочный свет предметной съёмки: узкие полосы сзади-сверху и сзади-справа рисуют тонкую светлую линию по
-    верхней кромке и правому ребру — чехол отделяется от цветного поля и читается объёмным, а не плоским квадратом.
-    Свет связан только с чехлом (light linking): пол-ловушку не освещает — тень не светлеет; стоит за плоскостью
-    чехла, по касательной — лицевая сторона и цвет кожи по калибровке не меняются; теней не даёт."""
-    import bpy
-    rec = bpy.data.collections.new("kick_receivers")
-    for o in objs:
-        if o.type == "MESH":
-            rec.objects.link(o)
-    out = []
-    for name, loc, size, size_y, e in (("kick_top", (-0.2, 1.4, 1.3), 0.06, 1.8, 160.0),
-                                       ("kick_side", (1.4, 1.5, 0.3), 0.06, 1.4, 110.0)):
-        L = _area(name, loc, (0, 0, 0), size, e * k, (1.0, 0.96, 0.9), size_y=size_y)
-        L.data.use_shadow = False
-        L.light_linking.receiver_collection = rec
-        _aim(L, case)
-        out.append(L)
-    return out
-
-
 CAM_Z = 0.8                                                 # камера над чехлом: видна верхняя кромка и толщина,
 CAM_AIM = -0.06                                             # подиум сверху (раньше — строго в лицо, «плоская карточка»)
 
@@ -162,16 +136,10 @@ def build(shot: str, model: str, color: str, frames: int, tune: dict | None = No
         # декорация: подиум под чехлом, стена, арка, свет на стене; в клипе — ловушка тени (sets.case_pass)
         from render3d import sets
         deco = sets.build(shot, field or sets.FIELDS[color][0][0], mn.z)
+        # естественный свет (владелец 17.12: «освещение пустое, нужно естественное»): студийные источники,
+        # отражатели и кромочные полосы убраны — чехол и декорацию освещает один свет комнаты (sets._set_lights)
         sets.link_case_lights(sc, objs, deco)
         sets.case_pass(deco)
-        for L in sc.objects:                                # тень даёт только ключевой свет: компактное пятно под
-            if L.type == "LIGHT" and L.name != "key" and not L.name.startswith("set_"):   # чехлом, а не полоса во всю ширину
-                L.data.use_shadow = False
-        # кромочный свет — только когда к камере лицо чехла: открытая створка изнутри смотрит назад (подкладка
-        # серо-белая), а торец на повороте cut_edge смотрит прямо в боковую полосу — блестящая кромка белела
-        # целиком (лист рендера 17.12; без полос — тёмный торец с бликом)
-        if shot in KICK_SHOTS:
-            _kickers(case, objs)
         if shot == "cut_float":
             for f, a, dz in ((1, -35, 0.0), (F // 2, -5, 0.025), (F, 25, 0.0)):
                 bl._key(case, "rotation_euler", f, (rz[0], rz[1], math.radians(a)))
