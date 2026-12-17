@@ -1,4 +1,4 @@
-"""Гибрид (planner/hybrid.py): сцены хука и финала, выноски только с фактами brand.json, тёмная вставка."""
+"""Гибрид (planner/hybrid.py): реальный хук, сцена финала, выноски только с фактами brand.json, тёмная вставка."""
 import json
 from pathlib import Path
 
@@ -45,21 +45,24 @@ def test_no_pack_clips_leaves_plan_alone():
     assert "stages" not in p.props and "гибрид" in notes[0]
 
 
-def test_hook_and_end_stages_text_unchanged():
+def test_hook_is_real_footage_end_stage_text_unchanged():
+    # владелец 17.12: «хук без 3D модели — это может убрать интерес зрителя»
     texts = ["Bold one.", "Daily carry", "Hidden magnet", "In any pocket", "Get yours."]
     p = _plan(texts)
     notes = hybrid.apply(p, _lib(), BRAND, "brand_logo/plaire.png")
     st = p.props["stages"]
     kinds = [s["kind"] for s in st]
-    assert kinds[0] == "hook" and kinds[-1] == "end"
-    assert st[0]["from"] == 0 and st[0]["text"] == "Bold one." and not st[0]["animateIn"]
+    assert "hook" not in kinds and kinds[-1] == "end"
+    assert all(s["from"] > p.props["clips"][0]["durationInFrames"] - 1 for s in st)   # кадры хука — реальные
+    assert not p.props["clips"][0].get("lib3d") and not p.props["screens"][0].get("stage")
+    assert p.segments[0].name == "a.mp4"
     assert st[-1]["text"] == "Get yours." and st[-1]["logo"] == "brand_logo/plaire.png"
     assert [s["text"] for s in p.props["screens"]] == texts              # тексты битов не меняются
-    assert p.props["screens"][0]["stage"] and p.props["screens"][-1]["stage"]
-    # 3D-битов не больше половины: 5 битов → хук, финал и ещё один
-    used = sum(1 for s in st if s["kind"] in ("hook", "end", "feature")) + len(p.props["flashes"]) // 2
-    assert used <= 3
-    assert any("гибрид" in n for n in notes)
+    assert p.props["screens"][-1]["stage"]
+    # 3D меньше половины: 5 битов → финал и одна вставка в середине
+    used = sum(1 for s in st if s["kind"] in ("end", "feature")) + len(p.props["flashes"]) // 2
+    assert used == 2
+    assert any("гибрид" in n and "хук — реальный кадр" in n for n in notes)
 
 
 def test_feature_callouts_only_brand_facts_and_visible():
@@ -87,26 +90,19 @@ def test_dark_insert_replaces_segment_with_flashes():
     assert c["from"] in ats and c["from"] + c["durationInFrames"] in ats
 
 
-def test_loop_gets_hook_stage_copy():
+def test_loop_repeats_real_hook_without_stage():
     p = _plan(["Bold one.", "Daily carry", "Hidden magnet", "Get yours."], loop=True)
     hybrid.apply(p, _lib(), BRAND)
-    loop = [s for s in p.props["stages"] if s["kind"] == "loop"]
-    assert loop and loop[0]["text"] == "Bold one." and loop[0]["from"] == p.props["clips"][-1]["from"]
-    assert all(s.get("stage") for s in p.props["screens"] if s["role"] == "loop")
+    assert not [s for s in p.props["stages"] if s["kind"] in ("loop", "hook")]
+    assert not any(s.get("stage") for s in p.props["screens"] if s["role"] == "loop")
 
 
-def test_hook_opens_case_unless_middle_shows_opening():
-    # тест x16a 16.12: хук — первая строка с кадра 0, чехол поднимается и открывается (видно, что внутри)
-    p = _plan(["Secret Santa idea. / Bold one.", "A condom case", "Ultra-slim, eco-leather", "€19 · No code needed",
-               "plaire.eu"])
-    hybrid.apply(p, _lib(), BRAND)
-    hook = p.props["stages"][0]
-    assert hook["src"].startswith("lib3d/cut_open_") and hook["hookIn"] and hook["caseRise"] > 0
-    assert hook["startFrom"] == hybrid.HOOK_OPEN_AT
-    # в середине сцена с открытием (выноски к магниту) — в хуке чехол парит, открытие не повторяем
-    p2 = _plan(["Bold one.", "Daily carry", "Opens with a magnet", "Pocket size", "Get yours."])
-    hybrid.apply(p2, _lib(), BRAND)
-    assert p2.props["stages"][0]["src"].startswith("lib3d/cut_float_")
+def test_no_cut_float_still_builds_end_and_middle():
+    lib = {k: v for k, v in _lib().items() if not k.startswith("cut_float")}
+    p = _plan(["Bold one.", "Daily carry", "Made to last", "In any pocket", "Every day", "Simple.", "Get yours."])
+    hybrid.apply(p, lib, BRAND)
+    kinds = [s["kind"] for s in p.props["stages"]]
+    assert kinds[-1] == "end" and all(not s.get("src", "").startswith("lib3d/cut_float") for s in p.props["stages"])
 
 
 def test_end_card_lands_before_text_and_no_double_site():
@@ -136,8 +132,8 @@ def test_pro_edit_impact_whoosh_and_dark_text_ends_before_flash():
     end = p.props["stages"][-1]
     assert end["impactAt"] == hybrid.DROP_LAND - hybrid.DROP_AT          # удар камеры — на посадке чехла
     wh = [x for x in p.sfx if x["kind"] == "whoosh" and x.get("force")]
-    assert len(wh) == 2                                                  # два свайпа сцены — два тихих «вжуха»
-    assert not any(x["kind"] == "click" for x in p.sfx)                  # щелчок у свайпа хука убран (один звук)
+    assert len(wh) == 1                                                  # свайп в финал — «вжух»
+    assert abs(wh[0]["t"] - (end["from"] / 30 - 0.06)) < 0.02
     dark = [i for i, c in enumerate(p.props["clips"]) if c.get("lib3d")]
     for ci in dark:
         c = p.props["clips"][ci]

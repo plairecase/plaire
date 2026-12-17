@@ -72,6 +72,7 @@ def library(listing: list[dict]) -> dict[str, list[str]]:
 
 
 # приоритет при тесноте: действие и склейка важнее надписи, надпись важнее мелкого акцента
+FORCED_GAP = 0.5                                       # с, обязательные звуки разных событий
 PRIORITY = {"magnet": 0, "click": 0, "hit": 0, "whoosh": 1, "shutter": 1, "rise": 1, "flicker": 2, "pop": 2, "tick": 3}
 
 
@@ -88,16 +89,16 @@ def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 1.0, 
     hits = [c for c in forced if c["kind"] == "hit"]
     forced = [c for c in forced if c["kind"] != "hit"] + hits[:1]
     cap = max(3, int((duration or 0) / per_s)) if duration else None
-    forced = sorted(forced, key=lambda c: (not c.get("t3d"), PRIORITY.get(c["kind"], 2), c["t"]))
-    # 17.12 после правки всё ещё 7 звуков за 14 с (вжух каждую секунду): обязательные звуки тоже не теснее min_gap,
-    # кроме слоёв одного 3D-перехода (разгон, вжух, магнит — один звук перехода)
+    forced = sorted(forced, key=lambda c: (not c.get("t3d"), c.get("cut") is None, PRIORITY.get(c["kind"], 2), c["t"]))
+    # 17.12 (владелец): «больше SFX при переходах» — звук склейки (cut) обязателен и не режется лимитом; обязательные
+    # звуки не теснее FORCED_GAP, кроме слоёв одного перехода (3D-переход; разгон + удар наезда одной склейки)
     fk: list[dict] = []
     for c in forced:
-        if all(abs(c["t"] - k["t"]) >= min_gap or (c.get("t3d") and k.get("t3d")) for k in fk):
+        if all(abs(c["t"] - k["t"]) >= FORCED_GAP or (c.get("t3d") and k.get("t3d"))
+               or (c.get("cut") is not None and c.get("cut") == k.get("cut")) for k in fk):
             fk.append(c)
     forced = fk
-    if cap is not None:
-        forced = forced[:cap]
+    # лимит per_s — только для необязательных мелких звуков (надписи): склейки, магнит, 3D-переходы звучат все
     rest = sorted((c for c in cues if not c.get("force")
                    and not any(abs(c["t"] - f["t"]) < 0.4 for f in forced)),
                   key=lambda c: (PRIORITY.get(c["kind"], 2), c["t"]))
@@ -129,7 +130,8 @@ def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 1.0, 
             if c["kind"] == "magnet" and not lib.get("magnet"):
                 pool = [n for n in pool if n.lower().startswith(("click", "gear click", "tap"))
                         and n != prev_file] or pool
-            pool = [n for n in pool if n not in used] or pool          # в ролике файл не повторяется
+            # в ролике файл не повторяется: сначала свободные из «prefer», потом любые свободные этого вида
+            pool = [n for n in pool if n not in used] or [n for n in sorted(names) if n not in used and n != prev_file] or pool
             pool = [n for n in pool if n not in recent] or pool        # и не тот, что в последних роликах
             f = rng.choice(pool)
             out.append({**c, "file": f})

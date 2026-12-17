@@ -1044,7 +1044,10 @@ def main(argv=None) -> int:
         # больше уместного звука (владелец 04.12): надписи, акценты, блик — поверх склеек и действий
         duck_ = getattr(p, "duck", None) or []
         p.sfx = sfx_plan.enrich(p.props, p.sfx, p.props.get("fps", 30), hard_stop=duck_[0] if duck_ else None)
-        # владелец 16.12: «SFX перегружен и повторяются» — не больше 1 на 2 с, файлы прошлых 3 дней — в конце очереди
+        # владелец 17.12: звук на каждой склейке — чаще «вжух», иногда затвор / флеш
+        p.sfx = sfx_plan.transitions(p.props, p.sfx, p.props.get("fps", 30), hard_stop=duck_[0] if duck_ else None)
+        # владелец 16.12: «SFX перегружен и повторяются» — файлы прошлых 3 дней в конце очереди; 17.12: звуки склеек
+        # обязательны, лимит 1 на 3 с — только для мелких звуков надписей
         recent_sfx = {f_ for d_ in used_all.get("days", [])[-3:] for f_ in d_.get("sfx", [])}
         p.sfx = mix.pick(lib, p.sfx, rng, duration=p.props["durationInFrames"] / p.props.get("fps", 30),
                          recent=recent_sfx)

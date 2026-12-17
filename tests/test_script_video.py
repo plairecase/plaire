@@ -389,9 +389,42 @@ def test_sfx_forced_respect_gap_but_keep_3d_layers():
              {"t": 8.8, "kind": "magnet", "force": True, "t3d": True}]
     out = mix.pick(lib, cues, random.Random(0), duration=14.0)
     plain = sorted(c["t"] for c in out if not c.get("t3d"))
-    assert all(b - a >= 1.0 for a, b in zip(plain, plain[1:]))
+    assert all(b - a >= mix.FORCED_GAP for a, b in zip(plain, plain[1:]))
     assert sum(1 for c in out if c.get("t3d")) == 3            # переход звучит целиком
-    assert len(out) <= 4 + 1                                  # cap 14/3 → 4 (+ низкий удар под магнитом)
+
+
+def test_sfx_every_cut_mostly_whoosh_sometimes_other():
+    """Владелец 17.12: «больше SFX при переходах — именно вжух больше всего, но иногда чередуй с чем-то»."""
+    import random
+    from audio import mix, sfx_plan
+    fps, beat = 30, 45
+    clips = [{"from": i * beat, "durationInFrames": beat} for i in range(8)]
+    props = {"clips": clips, "flashes": [{"at": 3 * beat, "up": 2, "down": 6},
+                                         {"at": 4 * beat, "up": 2, "down": 5, "peak": 0.7}], "screens": []}
+    cues = [{"t": round(2 * beat / fps - 0.2, 2), "kind": "whoosh", "gain_db": -8, "zcut": True, "force": False},
+            {"t": round(2 * beat / fps, 2), "kind": "hit", "force": True},
+            {"t": round(5 * beat / fps + 0.6, 2), "kind": "magnet", "force": True}]
+    cues = sfx_plan.transitions(props, cues, fps)
+    cuts = {c["cut"] for c in cues if c.get("cut") is not None}
+    assert cuts == {c["from"] for c in clips[1:]}                    # звук на каждой склейке
+    lib = {"whoosh": ["soft whoosh 1.wav", "soft whoosh 2.wav", "swoosh 1.wav", "swoosh 2.wav", "harsh whoosh 1.wav",
+                      "harsh whoosh 2.wav", "air.wav", "box slide 1.wav"],
+           "shutter": ["shutter 1.wav", "shutter 2.wav"], "flicker": ["flash flicker.wav"], "hit": ["hit 808.wav"],
+           "click": ["click.wav"]}
+    out = mix.pick(lib, cues, random.Random(0), duration=len(clips) * beat / fps)
+    by_cut = {}
+    for c in out:
+        if c.get("cut") is not None:
+            by_cut.setdefault(c["cut"], []).append(c["kind"])
+    assert set(by_cut) == {c["from"] for c in clips[1:]}             # ни одна склейка не выпала из-за лимита
+    main = [ks[0] if "whoosh" not in ks else "whoosh" for ks in by_cut.values()]
+    assert main.count("whoosh") >= len(main) / 2 + 1                 # «вжух» — больше всего
+    assert {"flicker", "shutter"} & set(main)                        # и иногда другое
+    assert by_cut[3 * beat] == ["flicker"]                           # вход во вспышку — «флеш»
+    assert sorted(by_cut[2 * beat]) == ["hit", "whoosh"]             # наезд: разгон + удар вместе
+    files = [c["file"] for c in out if c["kind"] == "whoosh"]
+    assert len(files) == len(set(files))                             # «вжухи» разные
+    assert any(c["kind"] == "magnet" for c in out)
 
 
 def test_transition_skips_case_filling_frame_b():
