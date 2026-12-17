@@ -291,6 +291,9 @@ def apply_fallback(props: dict) -> None:
                 c.update(frame_of(base))
 
 
+HOOK_REVEAL = {"type": "punch", "frames": 10, "reveal": True}           # отъезд на старте хука (ClipLayer: punch 1.12 → 1)
+
+
 def frame_of(c: dict) -> dict:
     """Кадрирование плана, которое луп повторяет за кадром 0: сдвиг под текст и поле цвета фона над ним
     (без поля сдвинутый план открывает чёрное сверху)."""
@@ -336,6 +339,11 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         zstyle = vp.get("cut_style") or ("zoom_spin" if sum(map(ord, script["id"])) % 2 else "zoom_blur")
         tin = b.get("transition_in") or (zstyle if calm else "punch")
         tr = None
+        if i == 0 and not cast.get("loop") and not ch.get("preroll"):
+            # владелец 17.12: хук — реальный кадр без 3D, и он не должен стоять. Первые кадры — отъезд камеры
+            # 112 % → 100 % (быстро в начале, мягкая посадка): ролик стартует с движения. Без лупа — иначе шов
+            # конец → кадр 0 прыгал бы по масштабу. Посадка за 0.33 с — к надписи кадр уже в покое
+            tr = dict(HOOK_REVEAL)
         if i > 0:
             tr = {"cut_on_beat": {"type": "cut", "frames": 0}, "cut": {"type": "cut", "frames": 0},
                   "punch": {"type": "punch", "frames": 4}, "zoom": {"type": "zoom", "frames": 6},

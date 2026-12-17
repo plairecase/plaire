@@ -31,6 +31,9 @@ def transitions(props: dict, cues: list[dict], fps: int, hard_stop: tuple[float,
     flash_in = {f["at"] for f in props.get("flashes") or [] if f.get("peak", 1.0) >= 0.95}
     flash_any = {f["at"] for f in props.get("flashes") or []}
     k_plain = 0
+    # отъезд камеры на старте хука (script_video.HOOK_REVEAL) — мягкий «вжух», пик к посадке кадра (~0.3 с)
+    if clips and (clips[0].get("transitionIn") or {}).get("reveal") and not any(c["t"] < 0.3 for c in out):
+        out.append({"t": 0.0, "kind": "whoosh", "gain_db": -14, "force": True, "cut": 0, "prefer": SWISH})
     for i in range(1, len(clips)):
         f = clips[i]["from"]
         t = f / fps_

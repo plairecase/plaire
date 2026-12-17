@@ -434,3 +434,20 @@ def test_transition_skips_case_filling_frame_b():
     assert w > 0.85 and h > 0.62                              # 17.12: чехол на весь кадр — посадка 3D не сядет
     w, cx, h = worlds._fit3d(shot([0.35, 0.4, 0.3, 0.3]))
     assert 0.18 <= cx <= 0.82 and h <= 0.62
+
+
+def test_hook_opens_with_camera_reveal_unless_loop():
+    """Владелец 17.12: хук — реальный кадр без 3D, и он не стоит: первые кадры — отъезд камеры 112 % → 100 %
+    и мягкий «вжух». В ролике с лупом — без отъезда: шов конец → кадр 0 прыгал бы по масштабу."""
+    from audio import sfx_plan
+    s = script()
+    s["beats"] = s["beats"][:3] + [{**s["beats"][3], "beats": [11, 16]}]   # без лупа, целые такты
+    p = script_video.build(ctx(), s, TRACK)
+    c0 = p.props["clips"][0]
+    assert c0["transitionIn"] == script_video.HOOK_REVEAL and c0["transitionIn"]["frames"] <= 12
+    cues = sfx_plan.transitions(p.props, p.sfx, 30)
+    first = [c for c in cues if c["t"] < 0.3]
+    assert len(first) == 1 and first[0]["kind"] == "whoosh" and first[0]["force"]
+    looped = script_video.build(ctx(), script(), TRACK)
+    assert "transitionIn" not in looped.props["clips"][0]
+    assert not [c for c in sfx_plan.transitions(looped.props, looped.sfx, 30) if c["t"] < 0.3 and c.get("cut") == 0]
