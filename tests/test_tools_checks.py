@@ -44,11 +44,13 @@ def test_sfx_in_measure_spaced_and_prioritized():
         "threeD": [{"type": "spin", "bgSharp": True, "from": 40, "durationInFrames": 23, "fade": 3}]}
     cues = sfx_plan.enrich(props, [{"t": 1.92, "kind": "whoosh"}, {"t": 2.7, "kind": "magnet"}], 30)
     assert [c["t"] for c in cues if c["kind"] == "pop"] == [round(80 / 30 - 0.05, 2)]   # слова выпрыгнули
-    assert {round(c["t"], 2) for c in cues if c["kind"] == "tick"} == {round(105 / 30, 2), round(140 / 30, 2)}
+    # 17.12 (вечер): у каждой надписи свой звук — тап (чуть раньше посадки) или мягкий «вжик»; акцент — тап
+    assert {round(c["t"], 2) for c in cues if c["kind"] == "tick"} == {round(105 / 30, 2), round(140 / 30 - 0.02, 2)}
+    assert all(c.get("force") and c.get("text") for c in cues if c["kind"] in ("pop",) or c["t"] == round(140 / 30 - 0.02, 2))
     assert any(c["kind"] == "whoosh" and c["t"] == round(8 / 30, 2) and c["gain_db"] <= -14 for c in cues)  # маркер
     assert any(c["kind"] == "flicker" and c.get("force") for c in cues)                 # вспышка 3D
     assert not any(c["t"] >= 6.0 for c in cues)                                         # луп без звуков текста
-    assert all(c["gain_db"] <= -13 for c in cues if c["kind"] in ("pop", "tick", "flicker"))
+    assert all(c["gain_db"] <= -12 for c in cues if c["kind"] in ("pop", "tick", "flicker"))   # тише склеек
     out = mix.pick(lib, cues, random.Random(0))
     ts = sorted(c["t"] for c in out if not c.get("layer") and not c.get("force"))
     assert all(b - a >= 0.3 - 1e-9 for a, b in zip(ts, ts[1:]))

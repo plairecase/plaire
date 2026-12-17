@@ -176,10 +176,28 @@ def test_camera_continues_motion_across_cut():
              {"from": 30, "durationInFrames": 30, "pushIn": [1.0, 1.0], "transitionIn": {"type": "whip", "frames": 6}}]
     flows = [{"start": (0, 0), "end": (3.0, 0.0)}, {"start": (0.0, 0.0), "end": (0, 0)}]
     checks = motion.camera(clips, flows, 30, random.Random(1))
-    assert clips[1]["camera"]["drift"][0] > 0 and abs(clips[1]["camera"]["drift"][0]) <= 1.5   # в ту же сторону, ≤ 1.5 %/с
+    pan = clips[1]["camera"]["pan"]
+    assert pan[2] > 0 and abs(pan[3]) < 1e-6 and pan[2] <= motion.PAN_PCT                     # в ту же сторону, ≤ 3 %
     assert clips[1]["camera"]["motionBlur"] == 6                                                # whip — с motion blur
-    assert clips[1]["pushIn"][1] >= 1.04
+    assert clips[1]["pushIn"][1] >= 1.06
+    # кадр к концу плана крупнее сдвига — края не открываются
+    assert motion.cover(pan[2], pan[3], 0) <= clips[1]["pushIn"][1]
     assert checks[0]["angle"] == 0.0
+
+
+def test_camera_moves_every_real_shot_without_edges():
+    from planner import motion
+    clips = [{"from": i * 45, "durationInFrames": 45, "pushIn": [1.0, 1.04]} for i in range(6)]
+    clips[3]["offsetY"] = 120                                                   # кадр на поле — не двигаем
+    motion.camera(clips, [{} for _ in clips], 30, random.Random(3))
+    moved = [c for c in clips if c["camera"].get("pan")]
+    assert len(moved) == 5 and "pan" not in clips[3]["camera"]
+    for c in moved:
+        p = c["camera"]["pan"]
+        roll = (c["camera"].get("roll") or [0, 0])[1]
+        assert abs(p[2]) + abs(p[3]) >= 1.0 or abs(roll) >= 1.0                 # кадр заметно едет
+        assert motion.cover(p[2], p[3], roll) <= c["pushIn"][1] + 1e-9 and c["pushIn"][1] <= 1.075 + 1e-9
+    assert any(c["camera"].get("roll") for c in moved)                          # палитра: есть и поворот
 
 
 def test_apple_beats_3d_detail_pull_and_hard_stop():
@@ -279,7 +297,10 @@ def test_energy_smooth_push_no_jumps_and_zoom_cuts_with_sfx():
     assert clips[-1]["role"] == "loop" and clips[-1]["pushIn"][0] == clips[0]["pushIn"][0]
     assert all(c["pushIn"][1] > c["pushIn"][0] for c in clips[:-1] if not c.get("detailPull"))
     zt = {c["transitionIn"]["type"] for c in clips[1:-1]}
-    assert len(zt) == 1 and zt <= {"zoom_blur", "zoom_spin"}
+    # 17.12 вечер: склейки чередуются — наезд сквозь склейку (один стиль на ролик) ↔ рывок вбок
+    assert zt <= {"zoom_blur", "zoom_spin", "whip_blur"} and len(zt - {"whip_blur"}) == 1
+    if len(clips) > 3:
+        assert "whip_blur" in zt
     # 16.12 «SFX перегружен»: «вжух» на каждой склейке-наезде (обязательный — на каждой второй), удар — один
     for k, c in enumerate(clips[1:-1]):
         t = c["from"] / 30
@@ -361,7 +382,7 @@ def test_daily_format_rejects_slow_track_and_underline_is_not_a_line():
 
 
 def test_sfx_pick_cap_one_hit_no_repeats():
-    """16.12: не больше 1 SFX на 2 с ролика, один удар, файлы в ролике не повторяются."""
+    """16.12: один удар, файлы в ролике не повторяются; 17.12 (вечер): «мало SFX» — до 1 звука на секунду ролика."""
     import random
     from audio import mix
     lib = {"whoosh": ["a whoosh.wav", "b swoosh.wav", "c sweep.wav", "d air.wav", "e swish.wav"], "hit": ["end hit.wav", "808 hit.wav"],
@@ -372,7 +393,7 @@ def test_sfx_pick_cap_one_hit_no_repeats():
                  {"t": 2.0 * k + 2.0, "kind": "hit", "force": True}]
     cues += [{"t": 0.3, "kind": "pop"}, {"t": 5.1, "kind": "tick"}]
     out = [c for c in mix.pick(lib, cues, random.Random(1), duration=11.5, recent={"end hit.wav"}) if not c.get("layer")]
-    assert len(out) <= 5
+    assert 7 <= len(out) <= 11
     assert sum(1 for c in out if c["kind"] == "hit") == 1
     assert [c for c in out if c["kind"] == "hit"][0]["file"] == "808 hit.wav"
     files = [c["file"] for c in out]

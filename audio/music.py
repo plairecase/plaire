@@ -122,9 +122,9 @@ def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], s
         parts = []
         for i, c in enumerate(cues, 1):
             cmd += ["-i", str(sfx_dir / c["file"])]
-            ms = int(c["t"] * 1000)
-            parts.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:1.6,"
-                         f"afade=t=out:st=1.2:d=0.4,volume={c['gain_db']}dB,adelay={ms}|{ms},apad[s{i}]")
+            ms, cut = mix.chain(c, sfx_dir)
+            parts.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,{cut},"
+                         f"volume={c['gain_db']}dB,adelay={ms}|{ms},apad[s{i}]")
         sx = "".join(f"[s{i}]" for i in range(1, len(cues) + 1))
         fc = (";".join(parts) + f";[0:a]{sx}amix=inputs={len(cues) + 1}:normalize=0:duration=first[out]")
         both = out.with_name(out.stem + "_both.wav")

@@ -109,16 +109,11 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
   const e = m.enter;
   const ef = e.frames;
 
-  // живой текст: дрейф 0.3–0.6 % кадра/с против камеры + микро-масштаб 1.00 → 1.02 за показ (кривая move)
-  const life = prog(frame, 0, total, 'move');
-  const driftPx = m.drift.dir * (m.drift.pct_per_s / 100) * 1080 * (total / fps) * life;
-  let blockScale = 1 + 0.02 * life;
-  // толчок в такт музыке: на каждой доле +2.5 % за 2 кадра и затухание (planner/motion.py → pulse)
-  const pl = m.pulse;
-  if (pl && pl.beat > 0 && frame >= pl.start && frame < pl.end) {
-    const ph = (frame - pl.start) % pl.beat;
-    blockScale *= 1 + (pl.amp ?? 0.025) * Math.min(1, ph / 2) * Math.exp(-ph / (pl.beat * 0.28));
-  }
+  // владелец 17.12 (вечер): «убери тряску текста» — после посадки надпись стоит неподвижно. Толчок в такт (pulse),
+  // дрейф и микро-масштаб за показ убраны: сдвиг и масштаб на доли пикселя за кадр перерисовывали буквы каждый кадр
+  // и читались как дрожание. Движение текста — только вход, акцент и выход
+  const driftPx = 0;
+  let blockScale = 1;
   let blockOpacity = 1;
   let blockBlur = 0;
   let blockY = 0;

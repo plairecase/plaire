@@ -337,6 +337,10 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         # 06.12: «переходы качественнее и энергичнее, с SFX» — радиальный смаз; у половины роликов с поворотом
         # (zoom_spin), выбор по id сценария — без случайности, у двух роликов дня обычно разные
         zstyle = vp.get("cut_style") or ("zoom_spin" if sum(map(ord, script["id"])) % 2 else "zoom_blur")
+        # владелец 17.12 вечер: «больше MOTION» — склейки чередуются: наезд сквозь склейку ↔ рывок камеры вбок
+        # (whip_blur, сторона чередуется), чтобы переходы не были одинаковыми
+        if calm and i > 0 and i % 2 == 0 and not b.get("transition_in"):
+            zstyle = "whip_blur"
         tin = b.get("transition_in") or (zstyle if calm else "punch")
         tr = None
         if i == 0 and not cast.get("loop") and not ch.get("preroll"):
@@ -349,7 +353,9 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                   "punch": {"type": "punch", "frames": 4}, "zoom": {"type": "zoom", "frames": 6},
                   "whip": {"type": "whip", "frames": 6},
                   "zoom_blur": {"type": "zoom_blur", "frames": 7},
-                  "zoom_spin": {"type": "zoom_spin", "frames": 7}}.get(tin, {"type": "cut", "frames": 0})
+                  "zoom_spin": {"type": "zoom_spin", "frames": 7},
+                  "whip_blur": {"type": "whip_blur", "frames": 7, "dir": 1 if (i // 2) % 2 else -1}}.get(
+                tin, {"type": "cut", "frames": 0})
         ov = tr["frames"] / fps if tr and tr["type"] in ("zoom", "whip") else 0.0
         segments.append(seg(s, max(s["shot"]["start"] + caster.EDGE, ch["src_start"] - ov), d + ov))
         if (b.get("shot_need") or {}).get("align") or (b.get("shot_need") or {}).get("case_optional") \
@@ -369,8 +375,10 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                 if tr["type"] == "whip":                    # свайп — с настоящим размытием движения (§4.3)
                     clip["camera"] = {"motionBlur": 6}
                     clips[-1].setdefault("camera", {})["motionBlur"] = 6
-            elif tr["type"] in ("zoom_blur", "zoom_spin"):
-                clips[-1]["transitionOut"] = {"type": tr["type"], "frames": 5}   # разгон в наезд до склейки
+            elif tr["type"] in ("zoom_blur", "zoom_spin", "whip_blur"):
+                # разгон в наезд / рывок до склейки
+                clips[-1]["transitionOut"] = {"type": tr["type"], "frames": 5,
+                                              **({"dir": tr["dir"]} if "dir" in tr else {})}
         clips.append(clip)
         chosen3.append((s, b["role"], round(d / unit)))
         kind = SFX.get(b.get("sfx"), None) if "sfx" in b else BEATS[b["role"]]["sfx"]
@@ -380,7 +388,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             vs.get("start_state") in ("open", "closing") and vs.get("end_state") == "closed")
         if kind == "magnet" and not closing:
             kind = None
-        zcut = i > 0 and mode == "music" and tr is not None and tr["type"] in ("zoom_blur", "zoom_spin")
+        zcut = i > 0 and mode == "music" and tr is not None and tr["type"] in ("zoom_blur", "zoom_spin", "whip_blur")
         if zcut and kind == "whoosh":
             kind = None                                     # «вжух» склейки-наезда ниже заменяет «вжух» бита
         if kind:

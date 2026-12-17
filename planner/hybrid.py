@@ -31,6 +31,11 @@ DROP_LAND = 27                    # cut_drop: кадр клипа, на кото
 DROP_AT = 10                      # кадр клипа на первом кадре финала: чехол уже в кадре (свайп не открывает пустое поле)
 
 
+# камера 3D-сцен: наезд за показ и проезд вбок, px (финал спокойнее: чехол садится, логотип)
+CAM_PUSH = {"feature": 0.07, "end": 0.05}
+CAM_PAN = {"feature": 24, "end": 14}
+
+
 def _has(text: str, words) -> bool:
     t = (text or "").lower()
     return any(w in t for w in words)
@@ -157,8 +162,11 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None) -> list[str]:
         s = screen_of(ci)
         if s is not None:
             s["stage"] = True                              # текст бита рисует сцена
+        # камера сцены (владелец 17.12 вечер: «больше MOTION»): наезд и проезд вбок — декорация и чехол едут
+        # вместе, текст и логотип стоят (Stage.tsx); сторона проезда чередуется
         st = {"kind": kind, "from": clips[ci]["from"] - pre, "field": field, "field2": field2, "ink": ink,
-              "pre": pre, "post": post, "durationInFrames": clips[ci]["durationInFrames"] + pre + post}
+              "pre": pre, "post": post, "durationInFrames": clips[ci]["durationInFrames"] + pre + post,
+              "camPush": CAM_PUSH.get(kind, 0.07), "camPan": CAM_PAN.get(kind, 22) * (1 if ci % 2 else -1)}
         if s is not None and s.get("text"):
             st["text"] = s["text"]
         return st

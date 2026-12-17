@@ -82,9 +82,18 @@ def transitions(props: dict, cues: list[dict], fps: int, hard_stop: tuple[float,
     return out
 
 
+TAPS = ("phone tap", "tap", "click")                       # тихий тап входа надписи / выноски
+TEXT_IN = ("tick", "whoosh")                              # дальше по очереди: тап, короткий мягкий «вжик»
+
+
 def enrich(props: dict, cues: list[dict], fps: int, hard_stop: tuple[float, float] | None = None) -> list[dict]:
+    """Звук надписей, акцентов, выносок, логотипа и света. Владелец 17.12 (вечер): «мало SFX» — у каждой надписи
+    свой обязательный звук на посадке (первая «выпрыгивающая» — «поп», дальше по очереди тап и мягкий «вжик»;
+    тихо и не ближе 0.3 с к склейке), у каждой выноски — тап, у логотипа финала — нарастание с ударом ровно на
+    его появлении (riser into hit, align=peak)."""
     out = list(cues)
     fps_ = fps or 30
+    n_in, popped = 0, False
     for k, sc in enumerate(props.get("screens", [])):
         m = sc.get("motion") or {}
         if not sc.get("text") or not m or sc.get("role") == "loop":
@@ -93,10 +102,15 @@ def enrich(props: dict, cues: list[dict], fps: int, hard_stop: tuple[float, floa
         e = m.get("enter") or {}
         if k > 0 and e.get("preset") and e["preset"] != "settle":
             t_in = (f0 + e.get("land", 0)) / fps_
-            if e["preset"] in ("pop_in", "slam_in"):
-                out.append({"t": round(t_in - 0.05, 2), "kind": "pop", "gain_db": -13})
+            if e["preset"] in ("pop_in", "slam_in") and not popped:
+                popped = True
+                out.append({"t": round(t_in - 0.05, 2), "kind": "pop", "gain_db": -12, "force": True, "text": True})
             else:
-                out.append({"t": round(t_in, 2), "kind": "tick", "gain_db": -16})
+                kind = TEXT_IN[n_in % len(TEXT_IN)]
+                n_in += 1
+                out.append({"t": round(t_in - (0.02 if kind == "tick" else 0.12), 2), "kind": kind,
+                            "gain_db": -14 if kind == "tick" else -15, "force": True, "text": True,
+                            "prefer": TAPS if kind == "tick" else SWISH})
         a = m.get("accent") or {}
         if a.get("preset") in ("highlight_box", "underline_draw", "color_sweep"):
             out.append({"t": round((f0 + a["start"]) / fps_, 2), "kind": "whoosh", "gain_db": -15 if k else -14,
@@ -109,6 +123,14 @@ def enrich(props: dict, cues: list[dict], fps: int, hard_stop: tuple[float, floa
             T3 = max(1, l["durationInFrames"] - 1 - (l.get("fade") or 0))
             out.append({"t": round((l["from"] + 0.5 * T3) / fps_, 2), "kind": "flicker", "gain_db": -15,
                         "force": True})
+    # сцены гибрида: тап на каждой выноске (точка у детали), нарастание с ударом под логотип финала
+    for st in props.get("stages") or []:
+        for c in st.get("callouts") or []:
+            out.append({"t": round((st["from"] + c["at"]) / fps_, 2), "kind": "tick", "gain_db": -12, "force": True,
+                        "text": True, "prefer": TAPS})
+        if st.get("logoAt") is not None:
+            out.append({"t": round((st["from"] + st["logoAt"]) / fps_, 2), "kind": "rise", "gain_db": -9,
+                        "force": True, "t3d": True, "align": "peak", "lead": 1.4, "prefer": ("riser into hit", "riser")})
     for l in props.get("threeD", []):
         if l.get("type") == "light_line":
             out.append({"t": round((l["from"] + 0.35 * l["durationInFrames"]) / fps, 2), "kind": "flicker",

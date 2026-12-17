@@ -1,10 +1,12 @@
 export type TextColor = 'ink' | 'white';
 
-export type TransitionType = 'cut' | 'zoom' | 'push' | 'whip' | 'punch' | 'impact' | 'zoom_blur' | 'zoom_spin';
+export type TransitionType = 'cut' | 'zoom' | 'push' | 'whip' | 'punch' | 'impact' | 'zoom_blur' | 'zoom_spin'
+  | 'whip_blur';
 
 export type Transition = {
   type: TransitionType;
   frames: number;           // длительность перехода (для zoom/push/whip = перекрытие планов)
+  dir?: number;             // whip_blur: 1 — входящий прилетает справа (камера рвётся вправо), −1 — слева
 };
 
 export type ClipSpec = {
@@ -24,8 +26,9 @@ export type ClipSpec = {
   freeze?: boolean;         // луп спокойного монтажа: стоп-кадр (кадр 0 ролика)
   preroll?: boolean;   // луп = живой разбег дубля перед кадром 0
   holdStart?: number;  // луп-разбег: кадров стоп-кадра в начале (разбег короче лупа)
-  // виртуальная камера Apple motion: наезд по кривой move, линейный дрейф (% кадра/с, x/y), motion blur на переходах
-  camera?: {drift?: [number, number]; motionBlur?: number};
+  // виртуальная камера Apple motion: наезд по кривой move, линейный дрейф (% кадра/с, x/y), motion blur на переходах;
+  // pan — проезд за план [x0, y0, x1, y1] в % кадра, roll — поворот [от, до] в градусах (кривая move, 17.12 вечер)
+  camera?: {drift?: [number, number]; motionBlur?: number; pan?: [number, number, number, number]; roll?: [number, number]};
   // «текст за чехлом» (движки качества, этап C): альфа-видео чехла того же плана (SAM 2.1), кладётся поверх текста
   matte?: string;
 };
@@ -38,7 +41,7 @@ export type MotionSpec = {
   exit: {preset: string; start: number; end: number} | null;
   drift: {dir: number; pct_per_s: number};
   stagger: number;
-  // «текст живёт в музыке» (владелец 04.12: больше анимации текста): лёгкий толчок масштаба на каждую долю
+  // толчок масштаба на каждую долю — выключен (17.12 вечер «убери тряску текста»), поле оставлено для старых планов
   pulse?: {beat: number; start: number; end: number; amp?: number} | null;
   // контурное «эхо» надписи в момент посадки (владелец 16.12: motion как в reference video)
   echo?: {at: number; frames: number} | null;
@@ -130,6 +133,8 @@ export type StageSpec = {
   caseSink?: number;        // луп: чехол опускается на столько px за последние 0.6 с (конец = кадр 0 хука)
   firstLineOnly?: boolean;  // луп: та же раскладка текста, видна только первая строка (как кадр 0 хука)
   impactAt?: number;        // кадр сцены, на котором чехол садится: короткий затухающий удар камеры
+  camPush?: number;         // наезд камеры сцены за показ (0.07 = 1 → 1.07; декорация и чехол, текст стоит)
+  camPan?: number;          // боковой проезд камеры, px: от −camPan до +camPan за показ (знак — направление)
   src?: string;             // public/: webm чехла без фона
   bg?: string;              // public/: плита студийной декорации (Blender, JPG; подиум, стена, арка, свет) вместо поля
   bgScale?: number;         // плита шире кадра во столько раз (двигается и масштабируется вместе с чехлом)

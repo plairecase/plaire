@@ -39,12 +39,13 @@ PRESETS = {
 HEAVY = {"morph_to_next", "split_reveal", "word_roll", "kinetic_burst"}
 NATIVE_OK = {"settle", "word_cascade", "scale_punch", "underline_draw", "word_roll", "blur_out_up", "follow_object",
              "pop_in", "highlight_box"}
-# владелец 04.12: «на текст больше анимации» (под TikTok) — в пулах pop_in и highlight_box, у хука — плашка-маркер,
-# и всё время показа текст толкается в такт (pulse)
+# владелец 04.12: «на текст больше анимации» (под TikTok) — в пулах pop_in и highlight_box, у хука — плашка-маркер.
+# Владелец 17.12 (вечер): «убери тряску текста» — толчков в такт (pulse) и дрейфа больше нет: после посадки надпись
+# стоит неподвижно (движение — во входе, акценте и выходе)
 ENTER_APPLE = ("slam_in", "pop_in", "blur_rise", "mask_up", "word_cascade", "line_wipe", "letter_rise", "tracking_settle")
 ACCENT_APPLE = ("highlight_box", "color_sweep", "scale_punch", "underline_draw", "weight_pulse")
 ECHO = False                        # контурное эхо надписи (см. assign)
-PULSE = 0.025                       # толчок масштаба на долю (2.5 %), затухает за долю
+PULSE = 0.0                         # толчок масштаба на долю: выключен (17.12 «тряска текста»; было 2.5 %)
 NARROW = {"slim", "ultra-slim", "flat", "thin", "narrow", "slimmer", "flatter"}   # «шрифт изображает смысл»: сжимается
 _STRIP = re.compile(r"[^\w€'-]+", re.UNICODE)
 
@@ -257,9 +258,8 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
             "enter": {"preset": enter, "start": e_start, "land": land, "frames": ef, **({"spring": espring} if espring else {})},
             "accent": {"preset": accent, "word": widx, "start": a_start, "land": a_land} if accent else None,
             "exit": {"preset": exit_, "start": x_start, "end": n} if exit_ else None,
-            # луп кончается как кадр 0 — без бокового дрейфа (живёт микро-масштабом)
-            "drift": {"dir": -1 if i % 2 == 0 else 1,
-                      "pct_per_s": 0.0 if loop else round(rng.uniform(*tm["text_drift_pct_per_s"]), 2)},
+            # 17.12 (вечер): без дрейфа — медленный сдвиг на доли пикселя за кадр читался как дрожание букв
+            "drift": {"dir": -1 if i % 2 == 0 else 1, "pct_per_s": 0.0},
             "stagger": round(rng.uniform(*tm["word_stagger_ms"]) / 1000 * fps, 2),
         }
         # контурное «эхо» надписи (рекламный кинетический шрифт из референсов): в момент посадки два контура текста
@@ -274,7 +274,7 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
         p_start = land if i else (a_land if a_land is not None else round(beat))
         p_end = x_start if exit_ else (n - round(beat) if loop or sc.get("holdEnd") else n)
         sc["motion"]["pulse"] = {"beat": round(beat, 3), "start": int(p_start), "end": int(p_end), "amp": PULSE} \
-            if beat >= 6 and p_end - p_start >= beat else None
+            if PULSE and beat >= 6 and p_end - p_start >= beat else None
         for p in (enter, accent, exit_):
             if p:
                 used.append(p)
@@ -350,14 +350,37 @@ def angle(a: tuple[float, float], b: tuple[float, float]) -> float | None:
     return round(math.degrees(math.acos(c)), 1)
 
 
+# движение камеры по плану (владелец 17.12 вечер: «больше MOTION в видео, я уже куча раз умолял»): каждый реальный
+# план всё время едет — проезд вбок, подъём кадра, лёгкий поворот — по кривой move, без толчков (06.12: «слишком
+# дёрганное»). Палитра идёт по кругу с номера плана; если прошлый план кончился движением — едем туда же (§4.1)
+MOVES = ({"pan": (-1.0, 0.0)}, {"pan": (0.6, 0.0), "roll": 1.0}, {"pan": (1.0, 0.0)}, {"pan": (0.0, 1.0)},
+         {"pan": (-0.6, 0.0), "roll": -1.0})
+PAN_PCT = 3.0          # проезд за план, % кадра (≈ 32 px по ширине)
+ROLL_DEG = 1.2         # поворот за план, градусы
+PUSH_MOVE = (1.06, 1.075)   # кадр к концу плана крупнее — проезд и поворот не открывают края (владелец 16.12:
+#                             «слишком сильный зум» — не больше 1.075)
+
+
+def cover(px: float, py: float, roll_deg: float) -> float:
+    """Во сколько раз кадр должен быть крупнее, чтобы сдвиг (px, py — % ширины/высоты) и поворот не открыли края
+    (кадр 9:16, поворот вокруг центра)."""
+    th = math.radians(abs(roll_deg))
+    c, sn = math.cos(th), math.sin(th)
+    return max(c + 16 / 9 * sn + 2 * abs(px) / 100, c + 9 / 16 * sn + 2 * abs(py) / 100)
+
+
 def camera(clips: list[dict], flows: list[dict], fps: int, rng, style: str = "apple") -> list[dict]:
-    """Виртуальная камера на реальных планах: наезд 1.00 → 1.04–1.06 (кривая move) и дрейф, продолжающий
-    движение конца прошлого плана (≤ 1.5 % кадра/с). flows[i] = {"start": (dx, dy), "end": (dx, dy)} в % кадра/с.
-    → проверки склеек: [{"cut": i, "angle": град | None}]."""
+    """Виртуальная камера на реальных планах: наезд 1.00 → 1.06–1.075 (кривая move) и движение за план — проезд
+    ≤ 3 % кадра и/или поворот ≤ 1.2° (camera.pan / camera.roll), в сторону движения конца прошлого плана, если оно
+    было; иначе — по палитре MOVES. Кадр к концу плана крупнее ровно настолько, чтобы края не открылись.
+    Не трогает луп, стоп-кадр, медленный показ детали, кадр на поле (offsetY / fill) и тёмные 3D-вставки.
+    flows[i] = {"start": (dx, dy), "end": (dx, dy)} в % кадра/с. → проверки склеек: [{"cut": i, "angle": град | None}]."""
     tm = TOKENS["timing"]
     lo, hi = tm["camera_push"]
     vmax = tm["drift_max_pct_per_s"]
+    has_loop = any(c.get("role") == "loop" for c in clips)
     checks = []
+    vel: dict[int, tuple[float, float]] = {}             # движение камеры плана, % кадра/с (для проверки склеек)
     for i, c in enumerate(clips):
         if c.get("role") == "loop" or c.get("freeze"):
             continue                                     # луп кончается кадром 0 — его камеру не трогаем
@@ -376,20 +399,47 @@ def camera(clips: list[dict], flows: list[dict], fps: int, rng, style: str = "ap
                 n = math.hypot(*drift)
                 if n > vmax:
                     drift = (round(drift[0] * vmax / n, 3), round(drift[1] * vmax / n, 3))
-        if drift:
-            cam["drift"] = list(drift)
         if i > 0 and not c.get("detailPull"):
             # наезд не у плана 0: его масштаб на кадре 0 = кадр лупа; у «детали → целого» свой отъезд
             c["pushIn"] = [round(s0, 3), round(s0 * rng.uniform(lo + 0.04, hi), 3)]
+        moving = not (c.get("detailPull") or c.get("offsetY") or c.get("fill") or c.get("fillColor")
+                      or c.get("lib3d") or s0 < 1.0 or (i == 0 and has_loop))
+        T = max(1, c["durationInFrames"]) / fps
+        if moving:
+            mv = MOVES[i % len(MOVES)]
+            own_f = (flows[i].get("end") or flows[i].get("start")) if i < len(flows) else None
+            if drift and math.hypot(*drift) > 1e-6:      # продолжаем движение прошлого плана (§4.1)
+                n = math.hypot(*drift)
+                dx, dy, roll = drift[0] / n, drift[1] / n, 0.0
+            elif own_f and math.hypot(*own_f) >= 0.3:    # картинка едет сама — камера с ней, а не навстречу
+                n = math.hypot(*own_f)
+                dx, dy, roll = own_f[0] / n, own_f[1] / n, mv.get("roll", 0.0) * ROLL_DEG
+            else:
+                (dx, dy), roll = mv["pan"], mv.get("roll", 0.0) * ROLL_DEG
+            s1 = max((c.get("pushIn") or [s0, s0])[1], round(s0 * rng.uniform(*PUSH_MOVE), 3))
+            c["pushIn"] = [round(s0, 3), round(s1, 3)]
+            a = PAN_PCT
+            while a > 0.4 and cover(a * dx, a * dy, roll) > s1 - 0.005:
+                a -= 0.1
+            if cover(0, 0, roll) > s1 - 0.005:
+                roll = 0.0
+            cam["pan"] = [0.0, 0.0, round(a * dx, 2), round(a * dy, 2)]
+            if roll:
+                cam["roll"] = [0.0, round(roll, 2)]
+            vel[i] = (a * dx / T, a * dy / T)
+        elif drift:
+            cam["drift"] = list(drift)
+            vel[i] = drift
         if not cam["motionBlur"]:
             cam.pop("motionBlur")
         c["camera"] = cam
         if i > 0 and i - 1 < len(flows) and i < len(flows):
             a_end = flows[i - 1].get("end", (0.0, 0.0))
-            ad = (clips[i - 1].get("camera") or {}).get("drift") or (0.0, 0.0)
+            ad = vel.get(i - 1, (0.0, 0.0))
             a_end = (a_end[0] + ad[0], a_end[1] + ad[1])
             b_start = flows[i].get("start", (0.0, 0.0))
-            b_tot = (b_start[0] + (drift or (0, 0))[0], b_start[1] + (drift or (0, 0))[1])
+            bv = vel.get(i, (0.0, 0.0))
+            b_tot = (b_start[0] + bv[0], b_start[1] + bv[1])
             checks.append({"cut": i, "angle": angle(a_end, b_tot)})
     return checks
 

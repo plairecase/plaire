@@ -106,9 +106,11 @@ const BigWords: React.FC<{text: string; frame: number; fps: number; total: numbe
 type Pt = [number, number, boolean];
 
 const Callouts: React.FC<{spec: StageSpec; frame: number; fps: number; clipFrame: number; top: number;
-  place: (p: Pt) => [number, number]}> = ({spec, frame, fps, clipFrame, top, place}) => {
+  clipAt: (f: number) => number; placeAt: (p: Pt, f: number) => [number, number]}> = (
+  {spec, frame, fps, clipFrame, clipAt, top, placeAt}) => {
   const pts = spec.points ?? {};
-  const row = pts[String(clipFrame)] ?? pts[String(Math.max(1, clipFrame - 1))];
+  const rowAt = (cf: number) => pts[String(cf)] ?? pts[String(Math.max(1, cf - 1))];
+  const row = rowAt(clipFrame);
   if (!row) return null;
   return (
     <svg width={W} height={H} style={{position: 'absolute', inset: 0, overflow: 'visible'}}>
@@ -121,12 +123,18 @@ const Callouts: React.FC<{spec: StageSpec; frame: number; fps: number; clipFrame
         const pIn = lerp(frame, t0, t0 + Math.round(0.5 * fps));
         const vis = pIn * (seenNow ? 1 : 0.0);
         if (vis < 0.01) return null;
-        const [x, y] = place(pt);
+        // точка детали — за чехлом и камерой сцены (кадр сейчас)
+        const [x, y] = placeAt(pt, frame);
+        // подпись и колено линии стоят (17.12 вечер: «убери тряску текста»): их место — по кадру, где выноска
+        // дорисована, а за деталью едет только точка и первый отрезок линии
+        const fRef = t0 + Math.round(0.45 * fps);
+        const ref = (rowAt(clipAt(fRef))?.[c.feature] as Pt | undefined) ?? pt;
+        const [xr, yr] = placeAt(ref, fRef);
         const left = c.side === 'left';
         const ex = left ? 130 : W - 130;             // конец линии у края зоны текста
         // подпись — над чехлом, не на коже (читается на поле), с шагом, если выносок две
-        const ey = Math.min(y - 90, top - 40 - 70 * i);
-        const elbowX = x + (left ? -70 : 70);
+        const ey = Math.round(Math.min(yr - 90, top - 40 - 70 * i));
+        const elbowX = Math.round(xr + (left ? -70 : 70));
         const len = Math.hypot(elbowX - x, ey - y) + Math.abs(ex - elbowX);
         const draw = lerp(frame, t0 + 3, t0 + Math.round(0.45 * fps));
         const lab = lerp(frame, t0 + Math.round(0.25 * fps), t0 + Math.round(0.6 * fps));
@@ -139,7 +147,7 @@ const Callouts: React.FC<{spec: StageSpec; frame: number; fps: number; clipFrame
               strokeLinecap="round" strokeDasharray={len} strokeDashoffset={len * (1 - draw)} />
             <text x={ex} y={ey - 20} textAnchor={left ? 'start' : 'end'} fill={spec.ink} opacity={lab}
               style={{fontFamily: FAMILY, fontWeight: 700, fontSize: 52, letterSpacing: '-0.015em'}}
-              transform={`translate(0 ${(1 - lab) * 14})`}>{c.label}</text>
+              transform={`translate(0 ${((1 - lab) * 14).toFixed(2)})`}>{c.label}</text>
           </g>
         );
       })}
@@ -169,16 +177,39 @@ export const Stage: React.FC<{spec: StageSpec}> = ({spec}) => {
   const scale = spec.caseScale ?? 1;
   const bgScale = spec.bgScale ?? 1.8;
   const dy = spec.caseY ?? 0;
-  // лёгкий наезд всей сцены — кадр не стоит
-  const push = interpolate(frame, [0, total], [1, 1.035], clamp);
+  // камера сцены (владелец 17.12 вечер: «больше motion»): наезд 1 → 1.07 и боковой проезд по кривой move —
+  // кадр всё время едет. Двигаются только декорация и чехол (вместе: тень чехла остаётся на подиуме);
+  // текст и логотип стоят неподвижно («убери тряску текста»)
   const last = (spec.clipFrames ?? 1e9) - 1;          // клип короче сцены — держим его последний кадр
-  const clipFrame = Math.min(last + 1, Math.max(1, (spec.startFrom ?? 0) - pre + frame + 1));
+  const clipAt = (f: number) => Math.min(last + 1, Math.max(1, (spec.startFrom ?? 0) - pre + f + 1));
+  const clipFrame = clipAt(frame);
   // текст стоит по положению чехла в первом кадре сцены — не прыгает вместе с ним
   const pts = spec.points?.[String(Math.max(1, (spec.startFrom ?? 0) - pre + 1))];
   const face = pts?.face as Pt | undefined;
   // верх чехла сейчас: по точке лицевой стороны (кадр рендера), иначе по постановке камеры
   const top = ((face ? face[1] - CASE_HALF : CASE_TOP) * H - H / 2) * scale + H / 2 + dy;
-  const place = (p: Pt): [number, number] => [((p[0] * W) - W / 2) * scale + W / 2, ((p[1] * H) - H / 2) * scale + H / 2 + dy];
+  // камера кадра f; посадка чехла: камера вздрагивает вниз и успокаивается за ≈ 0.4 с (затухающий отскок + толчок
+  // масштаба 1.2 %) — вздрагивают декорация и чехол, текст и логотип стоят
+  const camAt = (f: number) => {
+    let sy = 0;
+    let pu = 1;
+    if (spec.impactAt != null && f >= spec.impactAt && f < spec.impactAt + 13) {
+      const t = f - spec.impactAt;
+      const k = Math.exp(-t / 3.2);
+      sy = 12 * k * Math.cos(t * 1.7);
+      pu = 1 + 0.012 * k;
+    }
+    const c = lerp(f, 0, total, 0, 1, ease('move'));
+    return {s: (1 + (spec.camPush ?? 0.07) * c) * pu, x: (spec.camPan ?? 0) * (c - 0.5) * 2, y: sy};
+  };
+  const cam = camAt(frame);
+  // точка кадра рендера → экран: слой чехла (масштаб, сдвиг), затем камера сцены кадра f
+  const placeAt = (p: Pt, f: number): [number, number] => {
+    const c = camAt(f);
+    const x0 = ((p[0] * W) - W / 2) * scale + W / 2;
+    const y0 = ((p[1] * H) - H / 2) * scale + H / 2 + dy;
+    return [(x0 - W / 2) * c.s + W / 2 + c.x, (y0 - H / 2) * c.s + H / 2 + c.y];
+  };
   // хук: чехол поднимается на место за первые 0.6 с — движение с кадра 0, текст стоит по конечному положению
   const rise = (spec.caseRise ? (1 - lerp(frame, 0, Math.round(0.6 * fps))) * spec.caseRise : 0)
     + (spec.caseSink ? lerp(frame, total - Math.round(0.6 * fps), total, 0, 1, ease('exit')) * spec.caseSink : 0);
@@ -191,35 +222,29 @@ export const Stage: React.FC<{spec: StageSpec}> = ({spec}) => {
   // финал: текст под логотипом — зона от низа логотипа до textBottom
   const logoBottom = spec.logoAt != null ? (spec.logoTop ?? 300) + Math.round(560 * (spec.logoAspect ?? 0.2513)) + 50 : SAFE_TOP;
   const exitAt = post > 0 ? total - post - Math.round(0.12 * fps) : total + 1;
-  // посадка чехла: камера вздрагивает вниз и успокаивается за ≈ 0.4 с (затухающий отскок + толчок масштаба 1.2 %)
-  let shakeY = 0;
-  let punch = 1;
-  if (spec.impactAt != null && frame >= spec.impactAt && frame < spec.impactAt + 13) {
-    const t = frame - spec.impactAt;
-    const k = Math.exp(-t / 3.2);
-    shakeY = 12 * k * Math.cos(t * 1.7);
-    punch = 1 + 0.012 * k;
-  }
+  const camStyle: React.CSSProperties = {transform: `translate(${cam.x.toFixed(2)}px, ${cam.y.toFixed(2)}px) scale(${cam.s.toFixed(5)})`};
   return (
     <AbsoluteFill style={{transform: `translateX(${tx}%)`, filter: blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : undefined}}>
       <AbsoluteFill style={{background: field}} />
-      <AbsoluteFill style={{transform: `translateY(${shakeY.toFixed(2)}px) scale(${(push * punch).toFixed(5)})`}}>
-        {spec.bg ? (
-          // студийная декорация (подиум под чехлом, стена, арка, свет из окна): плита шире кадра, сдвиг и масштаб —
-          // как у слоя чехла, тень чехла на подиуме — в его клипе
+      {spec.bg ? (
+        // студийная декорация (подиум под чехлом, стена, арка, свет из окна): плита шире кадра, сдвиг и масштаб —
+        // как у слоя чехла, тень чехла на подиуме — в его клипе
+        <AbsoluteFill style={camStyle}>
           <AbsoluteFill style={{transform: `translateY(${dy}px) scale(${scale})`}}>
             <Img src={staticFile(spec.bg)} style={{position: 'absolute', width: W * bgScale, height: H * bgScale,
               left: -W * (bgScale - 1) / 2, top: -H * (bgScale - 1) / 2}} />
           </AbsoluteFill>
-        ) : null}
-        {spec.text && !spec.textFront ? (
-          <BigWords text={spec.text} frame={textFrame} fps={fps} total={total - pre} color={spec.ink}
-            bottom={textBottom} animateIn={!!spec.animateIn} hookIn={spec.hookIn} exitAt={exitAt - pre}
-            firstLineOnly={spec.firstLineOnly}
-            room={spec.textBottom != null ? spec.textBottom - SAFE_TOP : top - SAFE_TOP}
-            overlap={spec.textBottom != null ? 0 : 0.25} />
-        ) : null}
-        {spec.src ? (
+        </AbsoluteFill>
+      ) : null}
+      {spec.text && !spec.textFront ? (
+        <BigWords text={spec.text} frame={textFrame} fps={fps} total={total - pre} color={spec.ink}
+          bottom={textBottom} animateIn={!!spec.animateIn} hookIn={spec.hookIn} exitAt={exitAt - pre}
+          firstLineOnly={spec.firstLineOnly}
+          room={spec.textBottom != null ? spec.textBottom - SAFE_TOP : top - SAFE_TOP}
+          overlap={spec.textBottom != null ? 0 : 0.25} />
+      ) : null}
+      {spec.src ? (
+        <AbsoluteFill style={camStyle}>
           <AbsoluteFill style={{transform: `translateY(${dy + rise}px) scale(${scale})`}}>
             {(() => {
               const v = (
@@ -230,37 +255,37 @@ export const Stage: React.FC<{spec: StageSpec}> = ({spec}) => {
               return frame >= hold ? <Freeze frame={hold}>{v}</Freeze> : v;
             })()}
           </AbsoluteFill>
-        ) : null}
-        {spec.text && spec.textFront ? (
-          <BigWords text={spec.text} frame={textFrame} fps={fps} total={total - pre} color={spec.ink}
-            bottom={spec.textBottom ?? 560} animateIn={!!spec.animateIn} hookIn={spec.hookIn} exitAt={exitAt - pre}
-            room={(spec.textBottom ?? 560) - logoBottom} />
-        ) : null}
-        {spec.callouts?.length ? (
-          <Callouts spec={spec} frame={frame} fps={fps} clipFrame={clipFrame} top={top} place={place} />
-        ) : null}
-        {spec.logoAt != null ? (
-          <div style={{position: 'absolute', left: 0, width: W, top: spec.logoTop ?? 300, display: 'flex',
-            flexDirection: 'column', alignItems: 'center', opacity: logoIn,
-            transform: `translateY(${(1 - logoIn) * 30}px) scale(${1.06 - 0.06 * logoIn})`}}>
-            {/* логотип проявляется из расфокуса целиком (шторка слева направо в кадре читалась как «PLAIR|» — QC 16.12) */}
-            <div style={{filter: logoIn < 0.98 ? `blur(${((1 - logoIn) * 18).toFixed(1)}px)` : undefined}}>
-              {spec.logo ? (
-                // PNG владельца — только форма (альфа), цвет — как у текста сцены
-                <div style={{width: 560, height: Math.round(560 * (spec.logoAspect ?? 0.2513)), backgroundColor: spec.ink,
-                  maskImage: `url(${staticFile(spec.logo)})`, WebkitMaskImage: `url(${staticFile(spec.logo)})`,
-                  maskSize: '100% 100%', WebkitMaskSize: '100% 100%'}} />
-              ) : <Wordmark width={560} color={spec.ink} />}
-            </div>
-            {spec.site ? (
-              <div style={{marginTop: 26, fontFamily: FAMILY, fontWeight: 500, fontSize: 40, letterSpacing: '0.12em',
-                color: spec.ink, opacity: lerp(frame, spec.logoAt + Math.round(0.35 * fps), spec.logoAt + Math.round(0.9 * fps))}}>
-                {spec.site}
-              </div>
-            ) : null}
+        </AbsoluteFill>
+      ) : null}
+      {spec.text && spec.textFront ? (
+        <BigWords text={spec.text} frame={textFrame} fps={fps} total={total - pre} color={spec.ink}
+          bottom={spec.textBottom ?? 560} animateIn={!!spec.animateIn} hookIn={spec.hookIn} exitAt={exitAt - pre}
+          room={(spec.textBottom ?? 560) - logoBottom} />
+      ) : null}
+      {spec.callouts?.length ? (
+        <Callouts spec={spec} frame={frame} fps={fps} clipFrame={clipFrame} clipAt={clipAt} top={top} placeAt={placeAt} />
+      ) : null}
+      {spec.logoAt != null ? (
+        <div style={{position: 'absolute', left: 0, width: W, top: spec.logoTop ?? 300, display: 'flex',
+          flexDirection: 'column', alignItems: 'center', opacity: logoIn,
+          transform: `translateY(${(1 - logoIn) * 30}px) scale(${1.06 - 0.06 * logoIn})`}}>
+          {/* логотип проявляется из расфокуса целиком (шторка слева направо в кадре читалась как «PLAIR|» — QC 16.12) */}
+          <div style={{filter: logoIn < 0.98 ? `blur(${((1 - logoIn) * 18).toFixed(1)}px)` : undefined}}>
+            {spec.logo ? (
+              // PNG владельца — только форма (альфа), цвет — как у текста сцены
+              <div style={{width: 560, height: Math.round(560 * (spec.logoAspect ?? 0.2513)), backgroundColor: spec.ink,
+                maskImage: `url(${staticFile(spec.logo)})`, WebkitMaskImage: `url(${staticFile(spec.logo)})`,
+                maskSize: '100% 100%', WebkitMaskSize: '100% 100%'}} />
+            ) : <Wordmark width={560} color={spec.ink} />}
           </div>
-        ) : null}
-      </AbsoluteFill>
+          {spec.site ? (
+            <div style={{marginTop: 26, fontFamily: FAMILY, fontWeight: 500, fontSize: 40, letterSpacing: '0.12em',
+              color: spec.ink, opacity: lerp(frame, spec.logoAt + Math.round(0.35 * fps), spec.logoAt + Math.round(0.9 * fps))}}>
+              {spec.site}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </AbsoluteFill>
   );
 };

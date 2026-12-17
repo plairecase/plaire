@@ -12,7 +12,12 @@ import {easeIn} from './anim';
  *  punch — прямая склейка с коротким толчком масштаба 112 % → 100 % (в бит);
  *  zoom_blur — TikTok-наезд сквозь склейку (владелец 04.12: «переходы профессиональнее, под TikTok»):
  *    уходящий план разгоняется в наезд 1 → 1.32 с размытием и вспышкой света, жёсткая склейка ровно на доле,
- *    входящий выходит из того же наезда 1.32 → 1 и тормозит — без перекрытия и двойной экспозиции. */
+ *    входящий выходит из того же наезда 1.32 → 1 и тормозит — без перекрытия и двойной экспозиции.
+ *  whip_blur — рывок камеры вбок сквозь склейку (владелец 17.12 вечер: «больше motion»): уходящий план срывается
+ *    в сторону со смазом, входящий прилетает с той же стороны и тормозит. Без перекрытия планов (как zoom_blur):
+ *    кадр на время рывка чуть крупнее — края не открываются.
+ *  Камера плана (camera.pan / camera.roll): плавный проезд вбок/вверх и лёгкий поворот за план по кривой move —
+ *    кадр всё время едет, без толчков. */
 // кадр, опущенный под текст: только верхний край растворяется в поле (по бокам кадр не уменьшен — без краёв)
 const FILL_MASK = 'linear-gradient(to bottom, transparent 0%, black 9%)';
 
@@ -28,6 +33,16 @@ const Clip: React.FC<{clip: ClipSpec; matte?: boolean}> = ({clip, matte}) => {
   let ty = cam?.drift ? interpolate(frame, [0, total], [0, cam.drift[1] * total / fps], {easing: Easing.linear}) : 0;
   let blur = 0;
   let opacity = 1;
+  let rot = 0;
+  // проезд и поворот камеры за план (planner/script_video.energize проверяет, что кадр крупнее сдвига — без краёв)
+  if (cam?.pan || cam?.roll) {
+    const cm = interpolate(frame, [0, total], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: ease('move')});
+    if (cam.pan) {
+      tx += cam.pan[0] + (cam.pan[2] - cam.pan[0]) * cm;
+      ty += cam.pan[1] + (cam.pan[3] - cam.pan[1]) * cm;
+    }
+    if (cam.roll) rot += cam.roll[0] + (cam.roll[1] - cam.roll[0]) * cm;
+  }
 
   const tin = clip.transitionIn;
   if (tin && tin.type !== 'cut' && frame < tin.frames) {
@@ -60,7 +75,7 @@ const Clip: React.FC<{clip: ClipSpec; matte?: boolean}> = ({clip, matte}) => {
   // слоёв кадра с нарастающим масштабом (streak), лёгкое гауссово смягчение, вспышка света к склейке;
   // у zoom_spin ещё поворот 8° (в сторону склейки и обратно) — масштаб всегда перекрывает углы кадра
   let streak = 0;
-  let rot = 0;
+  let streakX = 0;                         // рывок вбок: слои смаза сдвинуты по горизонтали (знак — куда тянется след)
   const zoomT = (t?: {type: string}) => !!t && (t.type === 'zoom_blur' || t.type === 'zoom_spin');
   if (tin && zoomT(tin) && frame < tin.frames) {
     // выход из наезда: быстро в начале, мягкая посадка (кривая enter)
@@ -70,6 +85,16 @@ const Clip: React.FC<{clip: ClipSpec; matte?: boolean}> = ({clip, matte}) => {
     blur = Math.max(blur, 7 * (1 - p));
     bright = 1 + 0.26 * (1 - p);
     if (tin.type === 'zoom_spin') rot = -8 * (1 - p);
+  }
+  // рывок вбок (whip_blur): входящий прилетает со стороны dir и тормозит; кадр на время рывка до 116 % (сдвиг 7 %)
+  if (tin && tin.type === 'whip_blur' && frame < tin.frames) {
+    const p = interpolate(frame, [0, tin.frames], [0, 1], {easing: ease('enter'), extrapolateRight: 'clamp'});
+    const d = tin.dir ?? 1;
+    tx += d * 7 * (1 - p);
+    scale *= 1 + 0.16 * (1 - p);
+    streak = 1 - p;
+    streakX = d;
+    blur = Math.max(blur, 5 * (1 - p));
   }
   const tout = clip.transitionOut;
   if (tout && zoomT(tout) && frame >= total - tout.frames) {
@@ -81,6 +106,17 @@ const Clip: React.FC<{clip: ClipSpec; matte?: boolean}> = ({clip, matte}) => {
     blur = Math.max(blur, 7 * q);
     bright = Math.max(bright, 1 + 0.26 * q);
     if (tout.type === 'zoom_spin') rot = 8 * q;
+  }
+  if (tout && tout.type === 'whip_blur' && frame >= total - tout.frames) {
+    // уходящий срывается в сторону −dir (кривая exit: медленно → быстро), к склейке — пик смаза
+    const q = interpolate(frame, [total - tout.frames, total - 1], [0, 1], {easing: ease('exit'),
+      extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+    const d = tout.dir ?? 1;
+    tx -= d * 7 * q;
+    scale *= 1 + 0.16 * q;
+    streak = Math.max(streak, q);
+    streakX = -d;
+    blur = Math.max(blur, 5 * q);
   }
   // «текст за чехлом»: тот же план и те же трансформации, только чехол (альфа SAM 2.1) поверх текста.
   // На кадрах перехода (смаз, вспышка, размытие) чехол поверх не кладём — текст просто сверху, как обычно.
@@ -147,7 +183,9 @@ const Clip: React.FC<{clip: ClipSpec; matte?: boolean}> = ({clip, matte}) => {
       {STREAKS.map((k) => (
         <OffthreadVideo key={k} src={staticFile(clip.src)} startFrom={clip.startFrom ?? 0} muted
           style={{position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover',
-            transform: `scale(${(scale * (1 + 0.045 * streak * k)).toFixed(4)})`, opacity: 0.42 / (k + 0.6),
+            transform: streakX
+              ? `translateX(${(streakX * 1.8 * streak * k).toFixed(3)}%) scale(${scale.toFixed(4)})`
+              : `scale(${(scale * (1 + 0.045 * streak * k)).toFixed(4)})`, opacity: 0.42 / (k + 0.6),
             ...(clip.fillColor ? {maskImage: FILL_MASK, WebkitMaskImage: FILL_MASK} : {})}} />
       ))}
       </>

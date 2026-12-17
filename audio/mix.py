@@ -73,19 +73,23 @@ def library(listing: list[dict]) -> dict[str, list[str]]:
 
 # приоритет при тесноте: действие и склейка важнее надписи, надпись важнее мелкого акцента
 FORCED_GAP = 0.5                                       # с, обязательные звуки разных событий
+TEXT_GAP = 0.3                                         # с, тихий звук надписи / выноски до соседнего звука
 PRIORITY = {"magnet": 0, "click": 0, "hit": 0, "whoosh": 1, "shutter": 1, "rise": 1, "flicker": 2, "pop": 2, "tick": 3}
 
 
-def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 1.0, duration: float | None = None,
-         per_s: float = 3.0, recent: set | None = None) -> list[dict]:
+def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 0.6, duration: float | None = None,
+         per_s: float = 1.0, recent: set | None = None) -> list[dict]:
     """SFX на склейки, закрытие и 3D-переходы (владелец 04.12: «много, но уместных»; 04.12 (2): «перебор» —
     в меру; 05.12: «больше SFX в тему» — 0.6 → 0.3 с, мелкие звуки тише): не чаще 1 на min_gap с; в тесноте остаётся более важный звук; внутри 3D-перехода — только его
     слои. Магнит = короткий щелчок + тихий низкий удар под ним (в библиотеке нет «магнита» — так он весомее).
     Один и тот же файл два раза подряд не ставим.
     Владелец 16.12: «SFX очень перегружен и повторяются — разные и уместные»: не чаще 1 на 1 с, всего не больше
     1 на per_s секунд ролика (14 с → 4), удар (hit) на склейке — один на ролик, файл в ролике не повторяется
-    (пока есть другие), файлы последних роликов (recent) — в конце очереди."""
-    forced = [c for c in cues if c.get("force")]
+    (пока есть другие), файлы последних роликов (recent) — в конце очереди.
+    Владелец 17.12 (вечер): «мало SFX» — свой звук у каждой надписи, выноски и логотипа (обязательные, тихие,
+    не ближе 0.3 с к другим), остальные мелкие — до 1 звука на секунду ролика и не теснее 0.6 с."""
+    # действие (магнит на закрытии) звучит всегда — тихий звук надписи рядом уступает ему (17.12 вечер)
+    forced = [c for c in cues if c.get("force") or c["kind"] == "magnet"]
     hits = [c for c in forced if c["kind"] == "hit"]
     forced = [c for c in forced if c["kind"] != "hit"] + hits[:1]
     cap = max(3, int((duration or 0) / per_s)) if duration else None
@@ -94,12 +98,13 @@ def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 1.0, 
     # звуки не теснее FORCED_GAP, кроме слоёв одного перехода (3D-переход; разгон + удар наезда одной склейки)
     fk: list[dict] = []
     for c in forced:
-        if all(abs(c["t"] - k["t"]) >= FORCED_GAP or (c.get("t3d") and k.get("t3d"))
+        if all(abs(c["t"] - k["t"]) >= (TEXT_GAP if c.get("text") or k.get("text") else FORCED_GAP)
+               or (c.get("t3d") and k.get("t3d"))
                or (c.get("cut") is not None and c.get("cut") == k.get("cut")) for k in fk):
             fk.append(c)
     forced = fk
     # лимит per_s — только для необязательных мелких звуков (надписи): склейки, магнит, 3D-переходы звучат все
-    rest = sorted((c for c in cues if not c.get("force")
+    rest = sorted((c for c in cues if not c.get("force") and c["kind"] != "magnet"
                    and not any(abs(c["t"] - f["t"]) < 0.4 for f in forced)),
                   key=lambda c: (PRIORITY.get(c["kind"], 2), c["t"]))
     keep: list[dict] = []
@@ -118,8 +123,9 @@ def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 1.0, 
         if c["kind"] == "tick" and names:                 # мелкий акцент — самые короткие щелчки
             names = [n for n in names if any(w in n.lower() for w in ("tap", "click"))
                      and "gear" not in n.lower() and "keyboard" not in n.lower()] or names
-        if names:
-            # щелчок и звуки перехода — одиночные и короткие: без «нарастаний» и серий (charge…, x2, x3)
+        if names and c["kind"] != "rise":
+            # щелчок и звуки перехода — одиночные и короткие: без «нарастаний» и серий (charge…, x2, x3);
+            # нарастание к финалу (rise) — наоборот, именно оно
             names = [n for n in names if not any(w in n.lower() for w in ("charge", "riser", "build", "keyboard",
                                                                           "crash", "swell"))
                      and not re.search(r"x\s?\d", n.lower())] or names
@@ -145,6 +151,39 @@ def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 1.0, 
     return out
 
 
+_PEAKS: dict[str, float] = {}
+
+
+def peak_s(path: Path) -> float:
+    """Момент самого громкого места файла, с (у «riser into hit» — удар). Не прочитали — 0."""
+    key = str(path)
+    if key not in _PEAKS:
+        try:
+            import numpy as np
+            r = run_ff(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "1", "-ar", "8000", "-f", "f32le", "-"],
+                       capture_output=True, timeout=60)
+            a = np.abs(np.frombuffer(r.stdout, dtype=np.float32))
+            win = 80                                      # 10 мс
+            env = a[: len(a) // win * win].reshape(-1, win).max(axis=1)
+            _PEAKS[key] = float(np.argmax(env) * win / 8000) if len(env) else 0.0
+        except Exception:                                 # noqa: BLE001 — без замера звук просто с начала
+            _PEAKS[key] = 0.0
+    return _PEAKS[key]
+
+
+def chain(c: dict, sfx_dir: Path) -> tuple[int, str]:
+    """Кусок звука для сведения: (задержка, мс; atrim/afade). Обычно — первые 1.6 с с t.
+    align=peak (нарастание с ударом к финалу, 17.12 вечер): самое громкое место файла — ровно на t, перед ним —
+    не больше lead секунд нарастания, после — 0.8 с хвоста."""
+    if c.get("align") == "peak":
+        pk = peak_s(sfx_dir / c["file"])
+        a = max(0.0, pk - min(c["t"], c.get("lead", 1.6)))
+        ms = int(max(0.0, c["t"] - (pk - a)) * 1000)
+        end = pk + 0.8
+        return ms, f"atrim={a:.3f}:{end:.3f},asetpts=PTS-STARTPTS,afade=t=out:st={max(0.0, end - a - 0.4):.3f}:d=0.4"
+    return int(c["t"] * 1000), "atrim=0:1.6,afade=t=out:st=1.2:d=0.4"
+
+
 def _measure(src: Path) -> dict:
     res = run_ff(["ffmpeg", "-hide_banner", "-i", str(src), "-af",
                           "loudnorm=I=-14:TP=-1:LRA=11:print_format=json", "-f", "null", "-"],
@@ -166,9 +205,9 @@ def render(cues: list[dict], sfx_dir: Path, duration: float, out: Path) -> dict:
     parts = []
     for i, c in enumerate(cues):
         cmd += ["-i", str(sfx_dir / c["file"])]
-        ms = int(c["t"] * 1000)
-        parts.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,afade=t=out:st=1.2:d=0.4,"
-                     f"atrim=0:1.6,volume={c.get('gain_db', -6)}dB,adelay={ms}|{ms}[a{i}]")
+        ms, cut = chain(c, sfx_dir)
+        parts.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,{cut},"
+                     f"volume={c.get('gain_db', -6)}dB,adelay={ms}|{ms}[a{i}]")
     mix = "".join(f"[a{i}]" for i in range(len(cues)))
     fc = ";".join(parts) + f";{mix}amix=inputs={len(cues)}:normalize=0,apad=whole_dur={duration:.3f},atrim=0:{duration:.3f}[out]"
     run_ff(cmd + ["-filter_complex", fc, "-map", "[out]", "-ar", "48000", str(raw)], check=True)
@@ -213,9 +252,9 @@ def render_clean(cues: list[dict], sfx_dir: Path, duration: float, out: Path, so
     parts = ["[0:a]volume=-4dB[a0]"]
     for i, c in enumerate(cues, 1):
         cmd += ["-i", str(sfx_dir / c["file"])]
-        ms = int(c["t"] * 1000)
-        parts.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,afade=t=out:st=1.2:d=0.4,"
-                     f"atrim=0:1.6,volume={c.get('gain_db', -6)}dB,adelay={ms}|{ms}[a{i}]")
+        ms, cut = chain(c, sfx_dir)
+        parts.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,{cut},"
+                     f"volume={c.get('gain_db', -6)}dB,adelay={ms}|{ms}[a{i}]")
     n = len(cues) + 1
     fc = ";".join(parts) + ";" + "".join(f"[a{i}]" for i in range(n)) + \
         f"amix=inputs={n}:normalize=0,apad=whole_dur={duration:.3f},atrim=0:{duration:.3f}[out]"
