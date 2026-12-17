@@ -98,6 +98,7 @@ def _ramp(light, pts, full=None):
 DARK_SPEC = 0.5                                             # × блик кожи в тёмных планах
 RIM_L_MACRO_EDGE = 0.2                                      # × левая контровая в макро ребра
 KICK = 1.0                                                  # × яркость кромочных полос в планах без фона
+KICK_SHOTS = ("cut_float", "cut_drop")                # где кромочный свет (_kickers) рисует линии по рёбрам
 
 
 def _kickers(case, objs, k: float = KICK) -> list:
@@ -154,8 +155,11 @@ def build(shot: str, model: str, color: str, frames: int, tune: dict | None = No
         for L in sc.objects:                                # тень даёт только ключевой свет: компактное пятно под
             if L.type == "LIGHT" and L.name != "key":         # чехлом, а не полоса во всю ширину от заполняющего
                 L.data.use_shadow = False
-        if shot != "cut_open":                              # открытая створка изнутри смотрит назад — кромочный
-            _kickers(case, objs)                            # свет делал подкладку серо-белой (кадры 17.12)
+        # кромочный свет — только когда к камере лицо чехла: открытая створка изнутри смотрит назад (подкладка
+        # серо-белая), а торец на повороте cut_edge смотрит прямо в боковую полосу — блестящая кромка белела
+        # целиком (лист рендера 17.12; без полос — тёмный торец с бликом)
+        if shot in KICK_SHOTS:
+            _kickers(case, objs)
         if shot == "cut_float":
             for f, a, dz in ((1, -35, 0.0), (F // 2, -5, 0.025), (F, 25, 0.0)):
                 bl._key(case, "rotation_euler", f, (rz[0], rz[1], math.radians(a)))
