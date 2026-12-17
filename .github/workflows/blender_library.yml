@@ -100,7 +100,7 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.count != '0' && needs.plan.outputs.count != '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150   # кусок 30 кадров ≈ 70 мин + плиты декорации (часть 0) ≈ 20 мин на 4 ядрах
     strategy:
       fail-fast: false
       max-parallel: 16        # из 20 заданий GitHub: 4 остаются ежедневным запускам и публикации
