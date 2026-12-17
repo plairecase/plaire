@@ -83,7 +83,9 @@ def grid_unit(beats: list | None, pace: str) -> tuple[float, float]:
 
 def validate(script: dict, unit: float) -> list[str]:
     errs = unknown(script)
-    beats = script.get("beats") or []
+    # луп Apple (a_hard_stop_loop) проверяется как обычный луп — так же, как его собирает build()
+    beats = [({**b, "role": "loop", **LOOP_ALIASES[b["role"]]} if b.get("role") in LOOP_ALIASES else b)
+             for b in (script.get("beats") or [])]
     if not beats:
         return ["нет битов"]
     k = 1

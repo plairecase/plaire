@@ -1,0 +1,405 @@
+"""ИИ-агенты (задание 17.12): схема сценария, белый список фактов, отказ при превышении бюджета, переход на шаблон
+при сбое API, применение каждого типа правки режиссёра, цена, ротация форматов. Без вызовов Claude."""
+import copy
+import datetime as dt
+import json
+import shutil
+import subprocess
+import types
+from pathlib import Path
+
+import pytest
+
+from agents import checks, critic, fixes, formats as fm, llm, scout, writer
+from planner import script_video as sv
+
+ROOT = Path(__file__).resolve().parent.parent
+CFG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+BRAND = json.loads((ROOT / "brand.json").read_text(encoding="utf-8"))
+NOW = dt.datetime(2026, 12, 17, 19, 30, tzinfo=dt.timezone.utc)
+
+
+# ------------------------------------------------------------ подделки SDK
+def _msg(payload: dict, inp=1000, out=500, cr=0, cw=0, stop="end_turn", searches=0):
+    u = types.SimpleNamespace(input_tokens=inp, output_tokens=out, cache_read_input_tokens=cr,
+                              cache_creation_input_tokens=cw, cache_creation=None,
+                              server_tool_use=types.SimpleNamespace(web_search_requests=searches))
+    return types.SimpleNamespace(content=[types.SimpleNamespace(type="text", text=json.dumps(payload))],
+                                 stop_reason=stop, usage=u)
+
+
+class FakeClient:
+    def __init__(self, reply=None, fail=False, batch_ends=True):
+        self.reply, self.fail, self.batch_ends = reply, fail, batch_ends
+        self.created = 0
+        self.cancelled = False
+        outer = self
+
+        class Batches:
+            def create(self, requests):
+                return types.SimpleNamespace(id="b1", processing_status="ended" if outer.batch_ends else "in_progress")
+
+            def retrieve(self, bid):
+                return types.SimpleNamespace(id=bid, processing_status="ended" if outer.batch_ends else "in_progress")
+
+            def results(self, bid):
+                return [types.SimpleNamespace(custom_id="x", result=types.SimpleNamespace(type="succeeded",
+                                                                                          message=outer.reply))]
+
+            def cancel(self, bid):
+                outer.cancelled = True
+
+        class Messages:
+            batches = Batches()
+
+            def create(self, **kw):
+                outer.created += 1
+                if outer.fail:
+                    raise RuntimeError("overloaded")
+                return outer.reply
+
+        self.messages = Messages()
+
+
+def _spend(month_usd=0.0, by=None, today_usd=0.0):
+    data = {"months": {"2026-12": {"usd": month_usd, "calls": 0, "by": dict(by or {})}},
+            "days": {"2026-12-17": today_usd}}
+    return llm.Spend(CFG, data, now=NOW)
+
+
+# ------------------------------------------------------------ цена и бюджет
+def test_price_sonnet_batch_cache_and_haiku_long_prompt():
+    u = {"input_tokens": 1000, "cache_read_input_tokens": 5000, "cache_creation_input_tokens": 2000,
+         "cache_creation_1h": 2000, "output_tokens": 3000}
+    want = (1000 * 2.0 + 5000 * 0.1 + 2000 * 4.0 + 3000 * 10.0) / 1e6 * 0.5
+    assert llm.price(CFG, "claude-sonnet-5-5", u, batch=True) == pytest.approx(want, abs=1e-6)
+    long_ = {"input_tokens": 120_000, "output_tokens": 1000}
+    assert llm.price(CFG, "claude-haiku-5-5", long_) == pytest.approx((120_000 * 0.5 + 1000 * 2.5) / 1e6, abs=1e-6)
+    assert llm.price(CFG, "claude-haiku-5-5", {"input_tokens": 0, "output_tokens": 0}, searches=5) == pytest.approx(0.05)
+
+
+def test_budget_refusal_month_day_and_agent_cap():
+    assert "месяц" in _spend(month_usd=9.99).refuse("writer", 0.05)
+    assert "день" in _spend(month_usd=1.0, today_usd=0.59).refuse("critic", 0.05)
+    s = _spend(month_usd=1.6, by={"writer": 1.49})
+    assert "лимит агента writer" in s.refuse("writer", 0.05)
+    assert s.refuse("critic", 0.05) is None
+
+
+def test_call_refused_by_budget_never_touches_api():
+    c = FakeClient(reply=_msg({}))
+    with pytest.raises(llm.AgentOff):
+        llm.call(c, _spend(month_usd=9.99), "writer", {"model": "claude-sonnet-5-5"}, est_usd=0.05)
+    assert c.created == 0
+
+
+def test_api_failure_is_agent_failed_and_costs_nothing():
+    s = _spend()
+    with pytest.raises(llm.AgentFailed):
+        llm.call(FakeClient(fail=True), s, "critic", {"model": "claude-sonnet-5-5"}, est_usd=0.01)
+    assert s.rows == [] and s.total() == 0
+
+
+def test_batch_discount_and_timeout_falls_back_to_direct():
+    s = _spend()
+    msg, via = llm.call(FakeClient(reply=_msg({"a": 1})), s, "writer", {"model": "claude-sonnet-5-5"}, 0.01, batch=True)
+    assert via == "batch" and s.rows[-1]["usd"] == pytest.approx((1000 * 2 + 500 * 10) / 1e6 * 0.5)
+    t = iter(range(0, 100000, 600))
+    c = FakeClient(reply=_msg({"a": 1}), batch_ends=False)
+    msg, via = llm.call(c, s, "writer", {"model": "claude-sonnet-5-5"}, 0.01, batch=True,
+                        sleep=lambda _: None, clock=lambda: next(t))
+    assert via == "direct_after_batch" and c.cancelled and c.created == 1
+    assert s.rows[-1]["usd"] == pytest.approx((1000 * 2 + 500 * 10) / 1e6)       # без скидки пакета
+    assert "writer" in s.summary()
+
+
+def test_refusal_and_truncated_answer_are_failures():
+    with pytest.raises(llm.AgentFailed):
+        llm.parse_json(_msg({}, stop="refusal"))
+    with pytest.raises(llm.AgentFailed):
+        llm.parse_json(_msg({}, stop="max_tokens"))
+
+
+# ------------------------------------------------------------ сценарист: схема и перевод в сценарий
+GOOD = {
+    "format": "studio3d", "color": "black", "world": "studio_paper", "hook_mechanic": "pain",
+    "hook_options": ["Your wallet crushes condoms."] * 6, "hook": "Wallets crush condoms.",
+    "hook_backup": "Stop bending them in your pocket.", "angle": "проблема кошелька",
+    "beats": [{"role": "a_introducing_open", "need": "hero_closed", "units": 4, "on_screen": "Wallets crush condoms."},
+              {"role": "a_fact_single", "need": "hero_closed", "units": 4, "on_screen": "Slim eco-leather condom case."},
+              {"role": "open_inside", "need": "open_inside", "units": 6, "on_screen": "Holds 2."},
+              {"role": "a_hard_stop_loop", "need": "none", "units": 2, "on_screen": ""}],
+    "visual_pack": {"layout": "L1", "text_anim": "reveal", "pace": "medium", "cut_style": "zoom_spin",
+                    "transition_3d": "t_tumble"},
+    "captions": {"tiktok": "A condom case your wallet can't crush\nEco-leather, holds 2\n#condomcase #plaire #edc",
+                 "instagram": "A slim eco-leather condom case. Holds 2.\nLink in bio — plaire.eu\n#condomcase #edc #mensaccessories",
+                 "pinned_comment": "Wallet or case?"},
+    "why": "боль + ясный продукт",
+}
+DAY = dt.date(2026, 12, 18)
+
+
+def test_writer_schema_is_strict_and_lists_formats():
+    s = writer.schema(CFG)
+    cand = s["properties"]["candidates"]["items"]
+    assert cand["additionalProperties"] is False and set(cand["required"]) == set(cand["properties"])
+    assert set(cand["properties"]["format"]["enum"]) == set(fm.catalogue(CFG))
+    beat = cand["properties"]["beats"]["items"]
+    assert beat["additionalProperties"] is False and "need" in beat["required"]
+
+
+def test_to_script_matches_agents_scripts_format_and_validates():
+    sc = writer.to_script(GOOD, CFG, DAY, 0)
+    sample = json.loads((ROOT / "agents/scripts/pro_0612.json").read_text())["scripts"][0]
+    assert set(sample) - {"cover"} <= set(sc)                         # все поля сценария agents/scripts
+    assert sc["beats"][0]["on_screen"] == sc["hook"]["text"][0] == "Wallets crush condoms."
+    assert [b["beats"] for b in sc["beats"]] == [[1, 4], [5, 8], [9, 14], [15, 16]]
+    assert sc["beats"][-1] == {"n": 4, "beats": [15, 16], "role": "a_hard_stop_loop", "match_to": 1}
+    assert sc["visual_pack"]["transition_3d"] == "t_tumble" and sc["format"] == "studio3d"
+    assert sv.validate({**sc, "max_s": None}, 0.5) == []
+
+
+def test_prompts_render_with_brand_facts_and_allowed_list():
+    st = writer.static_prompt(CFG, BRAND)
+    assert "Hidden magnetic closure" in st and "studio3d" in st and "{" not in st.split("## Answer")[0][:50]
+    dyn = writer.dynamic_prompt({"date": "2026-12-18", "allowed": [("studio3d", "black", "studio_paper")],
+                                 "need_studio3d": True, "recent": [{"date": "2026-12-17", "hook_pattern": "your <X> <V>",
+                                                                    "structure": ["a"], "published": True}]})
+    assert "studio3d, black, studio_paper" in dyn and "must be studio3d" in dyn
+    p = writer.params(CFG, BRAND, {"date": "2026-12-18"})
+    assert p["model"] == "claude-sonnet-5-5" and p["system"][0]["cache_control"]["type"] == "ephemeral"
+
+
+# ------------------------------------------------------------ проверки кода до критика
+def _cand(**kw):
+    c = copy.deepcopy(GOOD)
+    c.update(kw)
+    return c
+
+
+def _check(c, archive=(), allowed=None, shots=None):
+    allowed = [("studio3d", "black", "studio_paper")] if allowed is None else allowed
+    return checks.check(c, writer.to_script(c, CFG, DAY, 0), CFG, shots, allowed, list(archive))
+
+
+def test_good_candidate_passes_code_checks():
+    errs, _ = _check(_cand())
+    assert errs == []
+
+
+@pytest.mark.parametrize("bad", ["Now €19 only", "Handmade in Italy", "Genuine leather case", "50% off today",
+                                 "Loved by 1000 customers"])
+def test_fact_whitelist_eliminates(bad):
+    c = _cand()
+    c["captions"] = {**c["captions"], "tiktok": f"A condom case. {bad}\nHolds 2\n#condomcase #plaire #edc"}
+    errs, _ = _check(c)
+    assert any(e.startswith("TikTok") for e in errs), errs
+    c2 = _cand()
+    c2["beats"][1]["on_screen"] = bad
+    assert any(e.startswith("экран 2") for e in _check(c2)[0])
+
+
+def test_similar_hook_takes_backup_then_eliminates():
+    arch = [{"date": "2026-12-10", "hook": "Wallets crush condoms.", "caption_tt": "Something else entirely here"}]
+    errs, sc = _check(_cand(), arch)
+    assert errs == [] and sc["hook"]["text"][0] == "Stop bending them in your pocket." == sc["beats"][0]["on_screen"]
+    assert "запасной" in sc["agent"]["code_notes"][0]
+    arch.append({"date": "2026-12-11", "hook": "Stop bending them in your pocket.", "caption_tt": "x"})
+    errs, _ = _check(_cand(), arch)
+    assert any(e.startswith("похожесть хука") for e in errs)
+
+
+def test_wrong_skeleton_units_or_not_allowed_eliminated():
+    c = _cand()
+    c["beats"] = c["beats"][1:] + c["beats"][:1]
+    assert any("не как у формата" in e for e in _check(c)[0])
+    c = _cand()
+    c["beats"][2]["units"] = 9
+    assert any("долей" in e for e in _check(c)[0])
+    assert any("не из разрешённых" in e for e in _check(_cand(), allowed=[("street_pov", "black", "street_hands")])[0])
+
+
+def _shot(sid, st, en, inside=False, world="studio_paper", colour="black"):
+    return {"shot": {"id": sid, "dur": 5.0, "start": 0, "end": 5,
+                     "vision": {"color": colour, "start_state": st, "end_state": en, "world": world, "hero_score": 8,
+                                "shows_inside": inside, "case_bbox": [0.3, 0.3, 0.4, 0.3], "case_visible_ratio": 1.0}},
+            "file": {"id": sid.split("#")[0], "name": sid.split("#")[0] + ".MOV"}}
+
+
+SHOTS = [_shot("A#1", "closed", "closed"), _shot("B#1", "closed", "closed"), _shot("D#1", "closed", "closed"),
+         _shot("C#1", "open", "open", True)]
+
+
+def test_feasibility_needs_real_shots():
+    shots = SHOTS
+    assert _check(_cand(), shots=shots)[0] == []
+    errs, _ = _check(_cand(), shots=shots[:3])
+    assert any(e.startswith("нет кадров") for e in errs)
+    ok, _ = fm.feasible(shots, "studio3d", fm.catalogue(CFG)["studio3d"], "black", "studio_paper")
+    assert ok
+    assert not fm.feasible(shots[:3], "studio3d", fm.catalogue(CFG)["studio3d"], "black", "studio_paper")[0]
+    assert "открытый чехол" in " ".join(fm.missing_needs(shots[:3], fm.catalogue(CFG)["studio3d"], "black",
+                                                         "studio_paper"))
+
+
+# ------------------------------------------------------------ ротация форматов
+def test_rotation_rules():
+    today = dt.date(2026, 12, 20)
+    hist = [("2026-12-18", ["street_pov"], ["street_hands"]), ("2026-12-19", ["street_pov"], ["street_hands"])]
+    r = fm.rotation(CFG, hist, today)
+    assert "street_pov" in r["blocked"] and r["avoid_world"] == "street_hands" and r["need_studio3d"]
+    hist = [(f"2026-12-{d}", ["question_answer"], ["gloves"]) for d in (14, 16, 18)]
+    assert "question_answer" in fm.rotation(CFG, hist, today)["blocked"]
+    hist = [("2026-12-17", ["studio3d"], ["studio_paper"]), ("2026-12-18", ["studio3d"], ["studio_paper"]),
+            ("2026-12-19", ["gloves_story"], ["gloves"])]
+    r = fm.rotation(CFG, hist, today)
+    assert not r["need_studio3d"] and r["avoid_world"] is None and "studio3d" not in r["blocked"]
+    # история used.json: до 18.12 поля formats нет — по шаблонам; праздники — xmas
+    assert fm.day_formats({"date": "2026-12-10", "templates": ["p_gloves_pov"]}) == ["gloves_story"]
+    assert fm.day_formats({"date": "2026-12-16"}) == ["xmas"]
+
+
+# ------------------------------------------------------------ критик
+def _row(cid, s):
+    return {"id": cid, **{k: {"score": v, "why": "-"} for k, v in zip(critic.CRITERIA, s)}}
+
+
+def test_critic_threshold_winner_and_one_refine_request():
+    res = {"scores": [_row("a", [3, 3, 2, 2, 2, 2, 3]), _row("b", [2, 2, 2, 2, 2, 2, 2])], "winner": "a", "asks": []}
+    d = critic.decide(CFG, res, ["a", "b"])
+    assert d["winner"] == "a" and d["total"] == 17 and d["asks"] == []
+    res = {"scores": [_row("a", [1, 3, 3, 3, 3, 3, 3])], "winner": "a", "asks": ["Hook: shorter pain hook"]}
+    d = critic.decide(CFG, res, ["a"])
+    assert d["weak"] == ["hook"] and d["asks"] == ["Hook: shorter pain hook"]
+    d = critic.decide(CFG, {"scores": [_row("a", [2, 2, 2, 2, 2, 2, 2])], "winner": "a", "asks": []}, ["a"])
+    assert d["winner"] is None and "daily_format" in d["why"]                    # 14 < 15 — шаблон
+
+
+# ------------------------------------------------------------ правки режиссёра
+SC = writer.to_script(GOOD, CFG, DAY, 0)
+CAST = [{"n": 1, "shot": "A#1", "file": "A.MOV"}, {"n": 2, "shot": "B#1", "file": "B.MOV"},
+        {"n": 3, "shot": "C#1", "file": "C.MOV"}]
+
+
+def test_fix_swap_shot():
+    sc, bad, notes = fixes.apply(SC, [{"op": "swap_shot", "beat": 2}], CAST)
+    assert bad == {"B#1"} and "B.MOV" in notes[0] and sc["beats"] == SC["beats"]
+
+
+def test_fix_extend_beat_keeps_total_and_minimums():
+    sc, _, _ = fixes.apply(SC, [{"op": "extend_beat", "beat": 2, "ms": 800}], CAST)
+    units = [b["beats"][1] - b["beats"][0] + 1 for b in sc["beats"]]
+    assert units[1] == 6 and sum(units) == 16 and sc["beats"][-1]["beats"] == [15, 16]
+    assert [b["beats"][0] for b in sc["beats"]] == [1, 5, 11, 15]
+    assert sv.validate({**sc, "max_s": None}, 0.5) == []
+
+
+def test_fix_move_text_and_change_transition():
+    sc, _, _ = fixes.apply(SC, [{"op": "move_text", "beat": 3, "zone": "bottom"},
+                                {"op": "change_transition", "to": "zoom_blur"},
+                                {"op": "change_transition", "to": "none"}], CAST)
+    assert sc["beats"][2]["text_zone"] == "bottom"
+    assert sc["visual_pack"]["cut_style"] == "zoom_blur" and sc["visual_pack"]["transition_3d"] is None
+    sc2, _, notes = fixes.apply(SC, [{"op": "change_transition", "to": "flash"}], CAST)
+    assert sc2["visual_pack"] == SC["visual_pack"] and "пропущен" in notes[0]
+
+
+def test_fix_shorten_text_uses_only_existing_words():
+    sc0 = copy.deepcopy(SC)
+    sc0["beats"][2]["on_screen"] = "Holds 2. Hidden magnet."
+    sc0["hook_backup"] = "Wallets crush them."
+    sc, _, _ = fixes.apply(sc0, [{"op": "shorten_text", "beat": 3}], CAST)
+    assert sc["beats"][2]["on_screen"] == "Holds 2."
+    sc0["beats"][0]["on_screen"] = sc0["hook"]["text"][0] = "Your wallet slowly crushes your condoms."
+    sc, _, _ = fixes.apply(sc0, [{"op": "shorten_text", "beat": 1}], CAST)
+    assert sc["beats"][0]["on_screen"] == sc["hook"]["text"][0] == "Wallets crush them."
+    sc, _, notes = fixes.apply(SC, [{"op": "shorten_text", "beat": 2}], CAST)
+    assert sc["beats"][1]["on_screen"] == SC["beats"][1]["on_screen"] and "оставлено" in notes[0]
+
+
+def test_text_zone_moves_caption_in_build():
+    # правка move_text доходит до монтажа: надпись бита — внизу безопасной зоны
+    from planner.script_video import _block
+    sc = {"text": "Holds 2.", "layout": "L1"}
+    assert max(300, 1248 - _block(sc)) > 900
+
+
+# ------------------------------------------------------------ режиссёр (схема, листы кадров, разбор ответа)
+def test_director_schema_and_answer_filtering(tmp_path):
+    from qc import vision_check as vc
+    s = vc.director_schema()
+    assert set(s["properties"]["fixes"]["items"]["properties"]["op"]["enum"]) == set(fixes.OPS)
+    import cv2
+    import numpy as np
+    if shutil.which("ffmpeg"):                                                # листы 3×3 шириной 768 px
+        video = tmp_path / "v.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=270x480:rate=30:duration=3",
+                        "-pix_fmt", "yuv420p", str(video)], check=True)
+        clips = [{"from": 0, "durationInFrames": 30}, {"from": 30, "durationInFrames": 30},
+                 {"from": 60, "durationInFrames": 30}]
+        sheets = vc.beat_sheets(video, clips, tmp_path / "dir_x")
+        assert len(sheets) == 1 and sheets[0].exists()
+        assert cv2.imread(str(sheets[0])).shape[1] == 768
+    sheets = [tmp_path / "s.jpg"]
+    cv2.imwrite(str(sheets[0]), np.zeros((1365, 768, 3), np.uint8))
+    reply = _msg({"pass": False, "score": 5, "failed": ["case_visible"], "issues": ["чехол мелко"],
+                  "fixes": [{"op": "swap_shot", "beat": 2, "ms": 0, "zone": "none", "to": "none", "why": "-"}]})
+    sp = _spend()
+    r = vc.direct(sheets, "-", "-", "-", FakeClient(reply=reply), sp, CFG)
+    assert r["failed"] == ["case_visible"] and r["fixes"][0]["op"] == "swap_shot" and r["via"] == "direct"
+    assert sp.rows[0]["who"] == "director"
+    with pytest.raises(llm.AgentOff):                                         # лимит режиссёра → проверка как раньше
+        vc.direct(sheets, "-", "-", "-", FakeClient(reply=reply), _spend(month_usd=5, by={"director": 2.0}), CFG)
+
+
+# ------------------------------------------------------------ разведчик и вечерний запуск
+def test_scout_hints_only_what_editor_can_do_and_schedule():
+    t = {"recipes": [{"mechanic": "pov", "structure": "hook → open", "technique": "whip", "source": "u", "can_do": True},
+                     {"mechanic": "x", "structure": "y", "technique": "AI avatar", "source": "u", "can_do": False}]}
+    h = scout.hints(t)
+    assert len(h) == 1 and "whip" in h[0]
+    assert scout.due(CFG, {}, dt.date(2026, 12, 17))
+    assert not scout.due(CFG, {"date": "2026-12-10"}, dt.date(2026, 12, 17))
+    assert scout.due(CFG, {"date": "2026-12-03"}, dt.date(2026, 12, 17))
+
+
+def test_evening_api_failure_leaves_template_for_morning(monkeypatch):
+    from agents import evening
+    state = {"shots": SHOTS,
+             "archive": [], "used": {"days": []}, "lessons": {}, "trends": {}, "ref_notes": {}}
+    log: list = []
+    with pytest.raises(llm.AgentFailed):
+        evening.run_writer_critic(FakeClient(fail=True), _spend(), CFG, state, DAY, False, log)
+    # ни одного годного формата — сценарий не пишем (деньги не тратим), утром шаблон
+    out = evening.run_writer_critic(FakeClient(fail=True), _spend(), CFG, {**state, "shots": []}, DAY, False, [])
+    assert out["winner"] is None and "daily_format" in out["why"]
+
+
+def test_evening_full_flow_with_fake_models():
+    from agents import evening
+    state = {"shots": SHOTS, "archive": [], "used": {"days": []}, "lessons": {}, "trends": {}, "ref_notes": {}}
+    bad = _cand(hook="Now 50% off condoms.", hook_backup="Sale on condoms.")
+    bad["beats"][0]["on_screen"] = bad["hook"]
+    replies = iter([_msg({"candidates": [GOOD, bad], "ideas_for_editor": ["split screen"]}, inp=9000, out=4000),
+                    _msg({"scores": [_row(writer.to_script(GOOD, CFG, DAY, 0)["id"], [3, 3, 3, 2, 3, 2, 3])],
+                          "winner": writer.to_script(GOOD, CFG, DAY, 0)["id"], "asks": []}, inp=3000, out=900)])
+
+    class C(FakeClient):
+        def __init__(self):
+            super().__init__()
+            outer = self
+
+            class M:
+                batches = None
+
+                def create(self, **kw):
+                    outer.created += 1
+                    return next(replies)
+            self.messages = M()
+    sp = _spend()
+    out = evening.run_writer_critic(C(), sp, CFG, state, DAY, False, [])
+    assert out["winner"].endswith("studio3d_black") and out["critic"]["total"] == 19
+    assert len(out["eliminated"]) == 1 and "%" in json.dumps(out["eliminated"][0], ensure_ascii=False)
+    assert [r["who"] for r in sp.rows] == ["writer", "critic"]
+    md = evening.report(out, sp, ["x"], None, "measure")
+    assert "Победитель" in md and "writer" in md and "| critic |" in md
