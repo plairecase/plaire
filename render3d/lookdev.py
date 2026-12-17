@@ -503,6 +503,8 @@ def apply(objs, color: str, scale: float = 1.0) -> dict:
                 if img is not None:
                     try:
                         sp = strap_split(users, img)
+                    except ImportError:                         # нет OpenCV в задании — ошибка настройки: рендер
+                        raise                                   # с золотым ремешком хуже, чем упавшее задание (17.12)
                     except Exception as ex:                     # без ремешка лучше, чем без ролика
                         print(f"  лукдев: ремешок не отделён ({type(ex).__name__})", flush=True)
                 dv = {vi for on, vi in (sp or {}).get("dark_verts") or () if on == ro.name}

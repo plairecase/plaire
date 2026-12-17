@@ -114,8 +114,10 @@ jobs:
       - name: rclone
         timeout-minutes: 20
         run: command -v rclone || sudo timeout 300 apt-get install -y -qq rclone || bash scripts/install_tools.sh
-      - name: Blender (bpy)
-        run: pip install -q "bpy==$BPY_VERSION"
+      - name: Blender (bpy) и OpenCV
+        # OpenCV нужен лукдеву (ремешок отделяется от фольги по текстуре окошка): без него рендер 17.12 дал золотой
+        # ремешок, а проверочные кадры (план, с OpenCV) — правильный
+        run: pip install -q "bpy==$BPY_VERSION" opencv-python-headless==5.1.0.95
       - uses: actions/download-artifact@v4
         with:
           name: plan

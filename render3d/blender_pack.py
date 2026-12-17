@@ -154,7 +154,8 @@ def build(shot: str, model: str, color: str, frames: int, tune: dict | None = No
         for L in sc.objects:                                # тень даёт только ключевой свет: компактное пятно под
             if L.type == "LIGHT" and L.name != "key":         # чехлом, а не полоса во всю ширину от заполняющего
                 L.data.use_shadow = False
-        _kickers(case, objs)
+        if shot != "cut_open":                              # открытая створка изнутри смотрит назад — кромочный
+            _kickers(case, objs)                            # свет делал подкладку серо-белой (кадры 17.12)
         if shot == "cut_float":
             for f, a, dz in ((1, -35, 0.0), (F // 2, -5, 0.025), (F, 25, 0.0)):
                 bl._key(case, "rotation_euler", f, (rz[0], rz[1], math.radians(a)))
