@@ -1,8 +1,6 @@
-# Шаг 4. Тестовые ролики (_xmas_TEST)
+# Шаг 4. Тестовые ролики (_agents_TEST)
 
-seed: `36035` (повторить тот же монтаж: run с этим seed)
-
-**Праздники 2026-12-15** — фаза gift, промо FIRST20 вкл, отсечка 2026-12-20.
+seed: `46044` (повторить тот же монтаж: run с этим seed)
 
 ## Индекс
 - годных планов: 25
@@ -22,29 +20,33 @@ seed: `36035` (повторить тот же монтаж: run с этим seed
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_script_organic
-- organic, 14.1 с, 7 планов, цвет black, сетка 136 BPM
-- монтаж по сценарию: мир studio_paper 75 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
-- планы: a_introducing_open (studio_paper, black) → a_detail_light_line (studio_paper, black) → a_fact_single (gloves, cognac, руки gloves) → open_inside (studio_paper, cognac) → a_fact_single (studio_paper, cognac) → cta (gloves, cognac, руки gloves) → cta (studio_paper, black)
-- тексты: «Gift for him / that isn't socks» → «A condom case» → «Looks like a mini wallet» → «Holds 2» → «Order by Dec 20 for Christmas» → «€19 for the first 20» → «plaire.eu»
-- 3D: переход нет, 3D-планы нет, финал нет, модель black, доля 3D 0 %; Blender: dark_macro_logo_black (2.2 с)
-- проверки: первая склейка 2.2 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.21 с, цена на экране: нет
-- сценарий `2026-12-15_x15a_mix_black` (gift_behind): a_introducing_open → a_detail_light_line → a_fact_single → open_inside → a_fact_single → cta → cta; раскладка L1, анимация reveal, звук music; замечания монтажа: 3D-бит a_detail_light_line: гибрид — реальный план (3D в сценах гибрида); гибрид: хук — реальный кадр, финал — сцена на поле #C27F61 (чехол black), студийная декорация (подиум, арка, свет из окна), логотип — файл владельца; 3D 44% ролика; гибрид: бит 4 — сцена с выносками (Hidden magnetic closure); гибрид: бит 2 — тёмная 3D-вставка «dark_macro_logo_black» со вспышками на склейках
-- исходники: IMG_1384.MOV, IMG_1438.MOV, IMG_1440.MOV, IMG_1948.MOV, lib3d/dark_macro_logo_black.mp4
-- чехол в кадре: план 3 IMG_1948.MOV: чехол виден 0% → сдвиг +2.07 с, теперь 100%; план 6 IMG_1948.MOV: чехол виден 7% → сдвиг -0.96 с, теперь 100%
-- звук: музыка «ssstik.io_1796313378281», 144 BPM, с 6.8 с; слов нет (Whisper); -14.3 LUFS, пик -1.5 dBTP; SFX: whoosh «soft whoosh 2.wav» 0.2 с, flicker «flash flicker.wav» 2.2 с, hit «end hit.wav» 2.2 с, tick «phone tap 1.wav» 3.1 с, whoosh «soft whoosh 1.wav» 4.2 с, pop «pop.wav» 4.8 с, whoosh «harsh whoosh 2.wav» 6.0 с, whoosh «air.wav» 6.5 с, whoosh «swoosh 2.wav» 7.7 с, tick «phone tap 2.wav» 8.8 с, shutter «shutter clicks 2.wav» 10.1 с, whoosh «box slide 2.wav» 10.5 с, whoosh «swhoosh.wav» 11.6 с, rise «riser into hit.wav» 12.4 с
-- качество (этап A): x264 crf 17, vmaf 98.11, 6399 кбит/с, 11.28 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 1 из 7 (кроп 0.0%); шумоподавление 0; шум планов 5.8, 0.36, 2.91, 8.3, 5.22, 0.89, 6.29
-- качество (этап C): текст за чехлом: нет (раскладка L1: мелкий шрифт за чехлом читается как обрезанный (QC 16.12))
-- HyperFrames: склейки по плану найдены 6/6; надпись 3 «Looks like a mini wallet» выходит из безопасной зоны (x 0–881); надпись 6 «€19 for the first 20» выходит из безопасной зоны (x 41–947)
-- попыток: 1 (взята 1-я); луп SSIM: —
-- визуально (Claude): —
-- проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами; подпись tiktok похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (1.00 ≥ 0.8)
+- organic, 7.6 с, 4 планов, цвет black, сетка 126 BPM
+- монтаж по сценарию: мир studio_paper 100 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
+- планы: a_introducing_open (studio_paper, black) → a_fact_single (studio_paper, black) → open_inside (studio_paper, black) → loop (studio_paper, black)
+- тексты: «Stop carrying condoms loose.» → «Midnight Black eco-leather.» → «Holds 2.» → «Stop carrying condoms loose.»
+- 3D: переход нет, 3D-планы нет, финал нет, модель black, доля 3D 0 %
+- проверки: первая склейка 1.9 с, склейки на долях ✅, целые такты ✅, самый длинный план 1.9 с, цена на экране: нет
+- сценарий `2026-12-18_studio3d_black` (premium_product): a_introducing_open → a_fact_single → open_inside → loop; раскладка L1, анимация words, звук music; замечания монтажа: гибрид: хук — реальный кадр, финал — сцена на поле #C27F61 (чехол black), студийная декорация (подиум, арка, свет из окна), логотип — файл владельца; 3D 25% ролика
+- исходники: IMG_1384.MOV, IMG_1386.MOV
+- чехол в кадре: во всех планах ✅
+- звук: музыка «ssstik.io_1795714331915.audio», 129 BPM, с 0.0 с; слов нет (Whisper); -14.3 LUFS, пик -1.0 dBTP; SFX: whoosh «soft whoosh 1.wav» 0.3 с, whoosh «swoosh 2.wav» 1.7 с, hit «end hit.wav» 1.9 с, pop «pop.wav» 2.3 с, whoosh «harsh whoosh 2.wav» 3.5 с, rise «riser into hit.wav» 4.3 с
+- качество (этап A): x264 crf 17, vmaf 97.43, 4887 кбит/с, 4.64 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 0 из 4; шумоподавление 0; шум планов 5.72, 5.04, 4.65
+- качество (этап C): текст за чехлом: нет (был 2026-12-16 — не чаще 1 ролика из 3)
+- HyperFrames: склейки по плану найдены 3/3
+- попыток: 1 (взята 1-я); луп SSIM: 0.983
+- визуально (Claude): ❌ first_2s_has_motion, empty_background_ratio, shots_feel_continuous, looks_cheap, text_matches_shot; Биты 1, 2 и 4 — почти одинаковый статичный кадр закрытого чёрного кейса на бежевом фоне; первые 2 с без заметного движения, ролик не останавливает скролл.; Нижняя половина кадра в битах 1, 2 и 4 пустая, продукт маленький и сдвинут вниз, что даёт много пустого фона и дешёвый вид.; Бит 3 («Holds 2.») показывает закрытый кейс на пьедестале, а не внутреннее содержимое (open_inside), поэтому текст не подтверждается кадром; на кейсе нет руки и нет масштаба.
+- проверка: ❌ режиссёр: first_2s_has_motion, empty_background_ratio, shots_feel_continuous, looks_cheap, text_matches_shot
 - обложка: выключена (config covers.enabled)
 
+- Пропущены шаблоны (мало исходников): 2026-12-18_studio3d_black: нет кадров: black: кадры есть, но один и тот же план нужен двум битам
 ## Время
 
-- качество (этап A): 2.2 мин
-- нарезка: 2.5 мин
-- рендер: 2.7 мин
-- обложки: 0.1 мин
-- загрузка на Диск: 1.0 мин
-- всего: 22.7 мин
+- качество (этап A): 1.3 мин
+- нарезка: 1.2 мин
+- рендер: 1.1 мин
+- обложки: 0.9 мин
+- загрузка на Диск: 0.9 мин
+- всего: 24.1 мин
+- Режиссёр-контролёр: 1 вызов(а) ≈ $0.017 (вход 3331, выход 658 токенов)
+- Claude за сегодня $0.332, за месяц $0.66 из $10.00 (по агентам: covers $0.000, critic $0.017, director $0.017, index $0.008, qc $0.500, scout $0.059, writer $0.060)
+- ИИ-агенты: сценарий агентов 2026-12-18_ai2_problem_solution_black (формат problem_solution, критик 20 из 21)
