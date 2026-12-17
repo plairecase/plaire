@@ -157,8 +157,28 @@ def collect(drive, cfg: dict, old: dict, frames: bool = True) -> list[dict]:
         if f["Name"] == "manifest.json":
             mans.append((f"{done}/{f['Path']}", f))
     print(f"  списки Диска: {time.time() - t0:.0f} с; манифестов {len(mans)}", flush=True)
+    # все манифесты — двумя копированиями rclone в work/ (по одному файлу — ~13 с на манифест, 17 мин на 77)
+    loc = WORK / "archive_manifests"
+    try:
+        drive._run("copy", f"{drive.REMOTE}{st}/manifests", str(loc / "state"), "--fast-list", "--include", "*.json")
+        drive._run("copy", f"{drive.REMOTE}{done}", str(loc / "done"), "--fast-list", "--include", "**/manifest.json")
+    except Exception as e:                                  # noqa: BLE001 — тогда по одному, как раньше
+        print(f"  манифесты одним копированием не скачались ({type(e).__name__}) — читаю по одному", flush=True)
+        loc = None
+
+    def _read(path: str) -> dict:
+        if loc is not None:
+            f_ = (loc / "state" / path[len(st) + len("/manifests/"):]) if path.startswith(f"{st}/manifests/") \
+                else (loc / "done" / path[len(done) + 1:])
+            if f_.exists():
+                try:
+                    return json.loads(f_.read_text(encoding="utf-8"))
+                except ValueError:
+                    return {}
+        return drive.read_json(path, {})
+
     for path, _ in sorted(mans):
-        man = drive.read_json(path, {})
+        man = _read(path)
         for r in from_manifest(man, path, texts, folder_ids, published):
             if r["folder"] and r["folder"] not in folder_ids:
                 r["deleted"] = True                          # ролик удалён из Done владельцем — в архиве с весом теста
