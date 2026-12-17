@@ -25,7 +25,7 @@ FOIL = (0.67, 0.44, 0.048)
 NICKEL = (0.80, 0.78, 0.75)
 NORMAL_KEEP = 0.75                 # сила карты нормалей кожи: крупная фактура текстуры издалека читалась «картоном»
 CAVITY = (0.90, 1.0, 0.62)         # отклонение нормали (cos) от … до → затемнение полости до 0.62
-SHEEN = {"cognac": 0.15, "black": 0.25}   # больше — кожа «пыльная», серее реальной
+SHEEN = {"cognac": 0.04, "black": 0.04}     # больше — на скользящем свете кожа белёсая (тёмные макро 17.12)
 COAT = 0.10
 
 
@@ -153,7 +153,7 @@ def leather(m, color: str, dims, coat: bool = True, scale: float = 1.0) -> None:
         sw.default_value = SHEEN.get(color, 0.35)
         sr = _inp(b, "Sheen Roughness")
         if sr is not None:
-            sr.default_value = 0.45
+            sr.default_value = 0.3
     if coat:
         cw = _inp(b, "Coat Weight", "Clearcoat")
         if cw is not None:
