@@ -17,14 +17,11 @@ from __future__ import annotations
 import math
 
 from planner.script_video import lib3d_segment
+from render3d.sets import FIELDS
 
 # поле бренда (brand.json palette) под цвет чехла: (поле, центр поля, текст). Коньячный чехол — на светлом
-# камне/песке, чёрный — на тёплом тане/коньяке: контраст чехла и поля, как банки Monster на белом
-FIELDS = {
-    "cognac": (("#E7E2DA", "#F5F4F0", "#121212"), ("#BAAC9B", "#D2C7BA", "#121212")),
-    # на тане — тёмный текст (светлый на нём ~2.7:1, не читается), на коньячном — светлый (~8:1)
-    "black": (("#C27F61", "#D69A7E", "#121212"), ("#7D3617", "#9B4A27", "#F5F4F0")),
-}
+# камне/песке, чёрный — на тёплом тане/коньяке: контраст чехла и поля, как банки Monster на белом. Те же цвета —
+# у студийной декорации 3D-библиотеки (render3d/sets.py: подиум, стена, арка в цвет поля) — FIELDS оттуда
 WHIP = 6                          # кадров свайпа сцены на склейке
 SLIM = ("slim", "thin", "flat", "pocket", "тонк")
 OPEN = ("magnet", "open", "inside", "holds", "closure", "откр", "магнит")
@@ -48,6 +45,19 @@ def _clip(lib: dict, shot: str, color: str) -> tuple[str, dict] | None:
     cid = f"{shot}_{color}"
     e = lib.get(cid)
     return (cid, e) if e and e.get("file") else None
+
+
+def _decor(st: dict, e: dict, k: int) -> None:
+    """Студийная декорация под сценой (владелец 17.12: «фон у 3D сцен пустой»): плита того же варианта поля, что у
+    сцены; текст — тёмный или светлый по яркости плиты в зоне текста. Нет плит (старый рендер) — поле, как раньше."""
+    plates = e.get("plates") or []
+    if not plates:
+        return
+    pl = next((x for x in plates if x.get("field") == st.get("field")), plates[min(k, len(plates) - 1)])
+    st["bg"] = f"lib3d/{pl['file']}"
+    st["bgScale"] = float(e.get("overscan") or 1.8)
+    if pl.get("ink"):
+        st["ink"] = pl["ink"]
 
 
 def _callouts(e: dict, features: list[str], facts: list[str], text: str, start: int, pre: int, dur: int,
@@ -129,7 +139,8 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None) -> list[str]:
     n = len(beats)
     if n < 3:
         return ["гибрид: меньше 3 битов — ролик как раньше"]
-    field, field2, ink = FIELDS.get(C, FIELDS["cognac"])[sum(map(ord, sid)) % 2]
+    var = sum(map(ord, sid)) % 2
+    field, field2, ink = FIELDS.get(C, FIELDS["cognac"])[var]
     facts = list((brand.get("product") or {}).get("facts") or [])
 
     def screen_of(ci: int) -> dict | None:
@@ -169,6 +180,7 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None) -> list[str]:
               animateIn=True, textFront=True, textAt=land + 6, caseScale=0.82, caseY=300, logo=logo,
               logoAt=land + 3, logoTop=300, textBottom=760, site=site,
               impactAt=land)                              # посадка: короткий удар камеры (как у рекламных 3D-финалов)
+    _decor(st, e_e, var)
     stages.append(st)
     # посадка чехла — один магнитный щелчок (SFX не перегружаем: владелец 16.12)
     land_t = round((st["from"] + land) / fps, 2)
@@ -221,6 +233,7 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None) -> list[str]:
                       animateIn=True, textFront=True, textBottom=560, caseY=140)
             st["callouts"] = _callouts(e_f, feats, facts, st.get("text", ""), start, WHIP,
                                        st["durationInFrames"], fps)
+            _decor(st, e_f, var)
             stages.append(st)
             three_d.add(ci)
             notes.append(f"гибрид: бит {ci + 1} — сцена с выносками ({', '.join(c['label'] for c in st['callouts']) or 'детали не видны — без выносок'})")
@@ -256,8 +269,9 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None) -> list[str]:
     p["flashes"] = flashes
     share = (sum(clips[i]["durationInFrames"] for i in three_d)) / max(1, p["durationInFrames"])
     plan.hybrid = {"stages": [s["kind"] for s in p["stages"]], "dark": [c.get("lib3d") for c in clips if c.get("lib3d")],
-                   "field": field, "share3d": round(share, 2),
+                   "field": field, "share3d": round(share, 2), "decor": sum(1 for s in p["stages"] if s.get("bg")),
                    "logo": "файл владельца" if logo else "векторный PLAIRE"}
-    notes.insert(0, f"гибрид: хук — реальный кадр, финал — сцена на поле {field} (чехол {C}), логотип — {plan.hybrid['logo']}; "
-                    f"3D {share:.0%} ролика")
+    notes.insert(0, f"гибрид: хук — реальный кадр, финал — сцена на поле {field} (чехол {C})"
+                    f"{', студийная декорация (подиум, арка, свет из окна)' if plan.hybrid['decor'] else ''}, "
+                    f"логотип — {plan.hybrid['logo']}; 3D {share:.0%} ролика")
     return notes

@@ -145,6 +145,40 @@ def flat(png: Path):
     return (im[:, :, :3] * a + bg * (1 - a)).astype(np.uint8)
 
 
+def on_plate(png: Path, plate: Path):
+    """Кадр без фона на плите декорации (центр плиты = кадр, как в монтаже при масштабе 1)."""
+    import cv2
+    import numpy as np
+    from render3d import sets
+    im = cv2.imread(str(png), cv2.IMREAD_UNCHANGED)
+    pl = cv2.imread(str(plate))
+    if im is None or pl is None or im.ndim == 2 or im.shape[2] == 3:
+        return flat(png)
+    h, w = im.shape[:2]
+    big = cv2.resize(pl, (int(round(w * sets.OVERSCAN)), int(round(h * sets.OVERSCAN))), interpolation=cv2.INTER_AREA)
+    y0, x0 = (big.shape[0] - h) // 2, (big.shape[1] - w) // 2
+    bg = big[y0:y0 + h, x0:x0 + w].astype(np.float32)
+    a = im[:, :, 3:4].astype(np.float32) / 255.0
+    return (im[:, :, :3] * a + bg * (1 - a)).astype(np.uint8)
+
+
+def clean_alpha(frames_dir: Path, floor: int = 7) -> int:
+    """Клип на плите: ловушка тени декорации даёт слабую (≤ 3 %) «пелену» по всему кадру — у сжатой и сдвинутой сцены
+    финала граница клипа читалась прямоугольником. Альфу ниже floor/255 обнуляем; тень у чехла много плотнее."""
+    import cv2
+    n = 0
+    for p in sorted(frames_dir.glob("f*.png")):
+        im = cv2.imread(str(p), cv2.IMREAD_UNCHANGED)
+        if im is None or im.ndim != 3 or im.shape[2] != 4:
+            continue
+        m = im[:, :, 3] < floor
+        if m.any():
+            im[:, :, 3][m] = 0
+            cv2.imwrite(str(p), im)
+            n += 1
+    return n
+
+
 def stills(shots, models: dict, tunes: dict, out: Path) -> Path | None:
     """Быстрая проверка постановки: каждый план × цвет в 3 моментах (540×960, 16 сэмплов) → лист."""
     import cv2
@@ -157,6 +191,11 @@ def stills(shots, models: dict, tunes: dict, out: Path) -> Path | None:
             if col not in models or (shot == "two_colours" and len(models) < 2):
                 continue
             ims = []
+            plate = None
+            if shot in pack.SHOTS and pack.kind(shot) == "alpha":   # декорация под кадры — как в монтаже
+                pl = pack.plates(shot, str(MODELS / f"{col}.glb"), col, tunes.get(col, {}).get("tune"),
+                                 out / f"{shot}_{col}_plate", res=(972, 1728), samples=16)
+                plate = out / f"{shot}_{col}_plate" / pl[0]["file"]
             for at in STILL_AT:
                 other = "black" if col == "cognac" else "cognac"
                 if shot in pack.SHOTS:
@@ -167,7 +206,7 @@ def stills(shots, models: dict, tunes: dict, out: Path) -> Path | None:
                                         str(MODELS / f"{other}.glb") if shot == "two_colours" else None,
                                         tunes.get(col, {}).get("tune"), tunes.get(other, {}).get("tune"))
                 p = bl.render(sc, out / f"{shot}_{col}_{int(at * 100)}", 16, (540, 960), still=at)[0]
-                im = cv2.resize(flat(p), (270, 480))
+                im = cv2.resize(on_plate(p, plate) if plate else flat(p), (270, 480))
                 cv2.putText(im, f"{clip_id(shot, col)} {int(at * 100)}%", (6, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.45,
                             (0, 0, 170), 1, cv2.LINE_AA)
                 ims.append(im)
@@ -329,14 +368,22 @@ def cmd_finish(a) -> int:
         d = out / cid
         d.mkdir(exist_ok=True)
         for part_dir in frames_root.glob(f"frames-{cid}-*"):
-            for p in list(part_dir.rglob("f*.png")) + list(part_dir.rglob("points.json")):
-                p.replace(d / p.name)
+            for p in list(part_dir.rglob("f*.png")) + list(part_dir.rglob("points.json")) \
+                    + list(part_dir.rglob("plate_*.jpg")) + list(part_dir.rglob("plates.json")):
+                if not p.parent.name.startswith("_plate"):     # рабочий кадр плиты — не кадр клипа
+                    p.replace(d / p.name)
         pngs = sorted(d.glob("f*.png"))
         need = shots[x["shot"]][1]
         if len(pngs) < need:
             lines.append(f"- ❌ {cid}: кадров {len(pngs)} из {need} — не выгружаю")
             continue
         kind = shot_kind(x["shot"])
+        plates_j = d / "plates.json"
+        plates = json.loads(plates_j.read_text()) if plates_j.exists() else []
+        plates = [pl for pl in plates if (d / pl["file"]).exists()]
+        plate0 = d / plates[0]["file"] if plates else None        # для листа превью (до переименования на Диске)
+        if plates:
+            print(f"  {cid}: пелена ловушки тени убрана в {clean_alpha(d)} кадрах", flush=True)
         vid = out / f"{cid}.{'webm' if kind == 'alpha' else 'mp4'}"
         if not encode(d, vid):
             lines.append(f"- ❌ {cid}: ffmpeg не собрал")
@@ -349,12 +396,23 @@ def cmd_finish(a) -> int:
         pts = d / "points.json"
         if pts.exists():
             entry["points"] = json.loads(pts.read_text())      # {кадр: {деталь: [x, y, видно]}} — для выносок
+        if plates:                                             # декорация: плиты по вариантам поля (render3d/sets.py)
+            from render3d import sets
+            for pl in plates:
+                name = f"{cid}_{pl['file']}"
+                drive.upload(d / pl["file"], f"{state}/{LIB_DIR}/{name}")
+                pl["file"] = name
+            entry["plates"] = plates
+            entry["overscan"] = sets.OVERSCAN
         manifest["clips"][cid] = entry
         lines.append(f"- ✅ {cid}: {len(pngs)} кадров, {vid.stat().st_size // 1024} КБ"
-                     f"{', точки деталей' if pts.exists() else ''} — {shots[x['shot']][0]}")
+                     f"{', точки деталей' if pts.exists() else ''}"
+                     f"{', декорация: ' + ', '.join(pl['field'] + ' → текст ' + pl['ink'] for pl in plates) if plates else ''}"
+                     f" — {shots[x['shot']][0]}")
         ims = []
         for at in (0.05, 0.35, 0.65, 0.95):
-            im = cv2.resize(flat(pngs[min(int(at * len(pngs)), len(pngs) - 1)]), (270, 480))
+            pf = pngs[min(int(at * len(pngs)), len(pngs) - 1)]
+            im = cv2.resize(on_plate(pf, plate0) if plate0 else flat(pf), (270, 480))
             cv2.putText(im, f"{cid} {int(at * 100)}%", (6, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 0, 170), 1,
                         cv2.LINE_AA)
             ims.append(im)

@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, Freeze, interpolate, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Freeze, Img, interpolate, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {FONT, H, W} from '../brand';
 import {DISPLAY_FAMILY} from '../fonts';
 import {ease} from '../motion';
@@ -167,6 +167,7 @@ export const Stage: React.FC<{spec: StageSpec}> = ({spec}) => {
     blur = Math.max(blur, q * 26);
   }
   const scale = spec.caseScale ?? 1;
+  const bgScale = spec.bgScale ?? 1.8;
   const dy = spec.caseY ?? 0;
   // лёгкий наезд всей сцены — кадр не стоит
   const push = interpolate(frame, [0, total], [1, 1.035], clamp);
@@ -203,6 +204,14 @@ export const Stage: React.FC<{spec: StageSpec}> = ({spec}) => {
     <AbsoluteFill style={{transform: `translateX(${tx}%)`, filter: blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : undefined}}>
       <AbsoluteFill style={{background: field}} />
       <AbsoluteFill style={{transform: `translateY(${shakeY.toFixed(2)}px) scale(${(push * punch).toFixed(5)})`}}>
+        {spec.bg ? (
+          // студийная декорация (подиум под чехлом, стена, арка, свет из окна): плита шире кадра, сдвиг и масштаб —
+          // как у слоя чехла, тень чехла на подиуме — в его клипе
+          <AbsoluteFill style={{transform: `translateY(${dy}px) scale(${scale})`}}>
+            <Img src={staticFile(spec.bg)} style={{position: 'absolute', width: W * bgScale, height: H * bgScale,
+              left: -W * (bgScale - 1) / 2, top: -H * (bgScale - 1) / 2}} />
+          </AbsoluteFill>
+        ) : null}
         {spec.text && !spec.textFront ? (
           <BigWords text={spec.text} frame={textFrame} fps={fps} total={total - pre} color={spec.ink}
             bottom={textBottom} animateIn={!!spec.animateIn} hookIn={spec.hookIn} exitAt={exitAt - pre}

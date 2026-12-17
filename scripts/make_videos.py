@@ -1065,9 +1065,10 @@ def main(argv=None) -> int:
         t1 = time.time()
         print(f"  рендер {name}…", flush=True)
         for st_ in p.props.get("stages") or []:            # гибрид: клипы без фона из 3D-библиотеки → public/
-            if st_.get("src") and not (REMOTION / "public" / st_["src"]).exists():
-                (REMOTION / "public" / st_["src"]).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(get_src(st_["src"]), REMOTION / "public" / st_["src"])
+            for key_ in ("src", "bg"):                     # клип чехла и плита студийной декорации
+                if st_.get(key_) and not (REMOTION / "public" / st_[key_]).exists():
+                    (REMOTION / "public" / st_[key_]).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(get_src(st_[key_]), REMOTION / "public" / st_[key_])
         silent = render(p.props, COMP_ID[p.template], d / "_silent.mp4", cfg)
         timing["рендер"] = timing.get("рендер", 0) + time.time() - t1
         p.quality = {"engines": [], "clips": p.quality_clips}

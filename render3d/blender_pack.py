@@ -3,9 +3,11 @@
 
 Две группы планов на той же модели и том же подборе цвета, что и blender_library:
 
-* cut_*  — чехол БЕЗ ФОНА (альфа-канал) с мягкой тенью (shadow catcher): монтаж кладёт его на цветное поле бренда,
-           крупное слово — между полем и чехлом («текст за чехлом» без масок), поверх — выноски. Для выносок
-           каждый кадр пишет точки деталей (магнит, окошко, ребро, лицевая сторона, тиснение) в points.json.
+* cut_*  — чехол БЕЗ ФОНА (альфа-канал) с тенью на подиуме студийной декорации (render3d/sets.py, владелец 17.12:
+           «фон у 3D сцен пустой»): монтаж кладёт его на плиту декорации (подиум, стена, арка, свет из окна; один
+           JPG на вариант поля), крупное слово — между плитой и чехлом («текст за чехлом» без масок), поверх —
+           выноски. Камера чуть сверху — видна толщина. Для выносок каждый кадр пишет точки деталей (магнит,
+           окошко, ребро, лицевая сторона, тиснение) в points.json.
 * dark_* — тёмное «кино»: чёрный фон, контровой свет, макро с малой глубиной резкости (как iPhone 16 Pro, AirPods,
            Sauvage в Reference).
 
@@ -19,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import shutil
 from pathlib import Path
 
 from render3d import blender_library as bl
@@ -122,7 +125,12 @@ def _kickers(case, objs, k: float = KICK) -> list:
     return out
 
 
-def build(shot: str, model: str, color: str, frames: int, tune: dict | None = None):
+CAM_Z = 0.8                                                 # камера над чехлом: видна верхняя кромка и толщина,
+CAM_AIM = -0.06                                             # подиум сверху (раньше — строго в лицо, «плоская карточка»)
+
+
+def build(shot: str, model: str, color: str, frames: int, tune: dict | None = None, field: str | None = None):
+    """field — цвет поля декорации (render3d/sets.py) для планов без фона; None — первый вариант под цвет чехла."""
     import bpy
     bl._reset()
     sc = bpy.context.scene
@@ -149,11 +157,14 @@ def build(shot: str, model: str, color: str, frames: int, tune: dict | None = No
     if alpha:
         # чехол ≈ 45 % ширины кадра: по бокам место под крупное слово и выноски
         # f/2.8: дальний край чехла на повороте чуть мягче — глубина, как у предметной съёмки (было f/4 — всё резко)
-        cam, tgt = bl._camera((0, -bl.CAM_DIST, 0.3), (0, 0, zc), lens=75, fstop=2.8)
-        floor = mn.z - 0.16
-        _shadow_catcher(floor)
+        cam, tgt = bl._camera((0, -bl.CAM_DIST, CAM_Z), (0, 0, CAM_AIM), lens=75, fstop=2.8)
+        # декорация: подиум под чехлом, стена, арка, свет на стене; в клипе — ловушка тени (sets.case_pass)
+        from render3d import sets
+        deco = sets.build(shot, field or sets.FIELDS[color][0][0], mn.z)
+        sets.link_case_lights(sc, objs, deco)
+        sets.case_pass(deco)
         for L in sc.objects:                                # тень даёт только ключевой свет: компактное пятно под
-            if L.type == "LIGHT" and L.name != "key":         # чехлом, а не полоса во всю ширину от заполняющего
+            if L.type == "LIGHT" and L.name != "key" and not L.name.startswith("set_"):   # чехлом, а не полоса во всю ширину
                 L.data.use_shadow = False
         # кромочный свет — только когда к камере лицо чехла: открытая створка изнутри смотрит назад (подкладка
         # серо-белая), а торец на повороте cut_edge смотрит прямо в боковую полосу — блестящая кромка белела
@@ -168,16 +179,21 @@ def build(shot: str, model: str, color: str, frames: int, tune: dict | None = No
             # влёт сверху: кувырок и посадка с лёгким перелётом (как банки Monster в Reference), смаз движения
             sc.render.use_motion_blur = True
             sc.render.motion_blur_shutter = 0.5
-            for f, z, rx, a in ((1, 1.6, 70, -120), (int(F * 0.45), -0.03, -6, -22), (int(F * 0.6), 0.01, 2, -16),
-                                (F, 0.0, 0, -14)):
+            # садится на подиум: касание на 0.45 (DROP_LAND монтажа), маленький отскок вверх — не сквозь подиум
+            for f, z, rx, a in ((1, 1.6, 70, -120), (int(F * 0.45), 0.0, -4, -22), (int(F * 0.55), 0.03, 2, -16),
+                                (int(F * 0.66), 0.0, 0, -14), (F, 0.0, 0, -14)):
                 bl._key(case, "location", f, (0, 0, z))
                 bl._key(case, "rotation_euler", f, (rz[0] + math.radians(rx), rz[1], math.radians(a)))
         elif shot == "cut_open":
             for f, a in ((1, 24), (F, 14)):
                 bl._key(case, "rotation_euler", f, (rz[0], rz[1], math.radians(a)))
-            bl._key(cam, "location", 1, cam.location[:])
-            bl._key(tgt, "location", 1, tgt.location[:])
+            # камера стоит (под ней — плита декорации одним кадром): сразу так, чтобы открытый чехол был в кадре
             bl._fit_end(cam, tgt, objs, F, zc, fill=0.62)
+            sc.frame_set(F)
+            end_c, end_t = tuple(cam.location), tuple(tgt.location)
+            bl._key(cam, "location", 1, end_c)
+            bl._key(tgt, "location", 1, end_t)
+            sc.frame_set(1)
         elif shot == "cut_edge":
             for f, a in ((1, -10), (int(F * 0.7), 78), (F, 82)):
                 bl._key(case, "rotation_euler", f, (rz[0], rz[1], math.radians(a)))
@@ -246,7 +262,8 @@ def build(shot: str, model: str, color: str, frames: int, tune: dict | None = No
             ins = _area("inside", (-0.6, -1.4, 0.8), (0, 0, 0), 0.5, 35, (1.0, 0.95, 0.9))
             _aim(ins, case)
     sc.frame_set(1)
-    return sc, {"rig_curves": rig, "thickness": round(thick, 4), "objs": objs, "case": case}
+    return sc, {"rig_curves": rig, "thickness": round(thick, 4), "objs": objs, "case": case,
+                "set": deco if alpha else None}
 
 
 # ------------------------------------------------------------------ точки деталей для выносок
@@ -322,6 +339,31 @@ def points(sc, objs, holder, frames: list[int] | None = None) -> dict:
     return out
 
 
+# ------------------------------------------------------------------ плиты декорации (render3d/sets.py)
+def plates(shot: str, model: str, color: str, tune: dict | None, out: Path, res=None, samples=None) -> list[dict]:
+    """Декорация без чехла для каждого варианта поля (sets.FIELDS): plate_<k>.jpg + текст под плиту (тёмный/светлый —
+    по зоне крупного текста). Камера та же, шире в OVERSCAN раз; кадр 1 (камера в планах без фона стоит)."""
+    import cv2
+    from render3d import sets
+    res_ = res or sets.PLATE_RES
+    got = []
+    for k, (field, _f2, _ink) in enumerate(sets.FIELDS[color]):
+        sc, info = build(shot, model, color, SHOTS[shot][1], tune, field=field)
+        sets.plate_pass(sc, info["set"], info["objs"])
+        sc.frame_set(1)
+        tmp = out / f"_plate{k}"
+        png = bl.render(sc, tmp, samples or sets.PLATE_SAMPLES, res_, still=0.0)[0]
+        jpg = out / f"plate_{k}.jpg"
+        cv2.imwrite(str(jpg), cv2.imread(str(png)), [cv2.IMWRITE_JPEG_QUALITY, 93])
+        shutil.rmtree(tmp, ignore_errors=True)              # f0001.png плиты не должен попасть к кадрам клипа
+        z = sets.text_zone_rgb(jpg)
+        got.append({"file": jpg.name, "field": field, "ink": sets.pick_ink(z), "zone": [round(x, 3) for x in z]})
+        print(f"  плита {shot}/{color} {k}: поле {field}, зона текста {got[-1]['zone']} → текст {got[-1]['ink']}",
+              flush=True)
+    (out / "plates.json").write_text(json.dumps(got))
+    return got
+
+
 def main(argv=None) -> int:
     import sys
     import time
@@ -350,6 +392,10 @@ def main(argv=None) -> int:
         print(f"  точки деталей: {len(pts)} кадров, {sorted(next(iter(pts.values())))}", flush=True)
     paths = bl.render(sc, a.out, a.samples, (w, h), a.still, part)
     print(f"{a.shot}/{a.color}: {len(paths)} кадров за {time.time() - t0:.0f} с → {a.out}", flush=True)
+    if kind(a.shot) == "alpha" and a.still is None and (part is None or part[0] == 0):
+        t1 = time.time()
+        plates(a.shot, a.model, a.color, json.loads(a.tune or "{}"), a.out)    # декорация — один раз на клип
+        print(f"  плиты декорации за {time.time() - t1:.0f} с", flush=True)
     return 0
 
 

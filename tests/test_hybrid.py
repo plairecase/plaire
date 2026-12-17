@@ -149,3 +149,26 @@ def test_end_early_moves_motion_exit():
     m = s["motion"]
     assert s["durationInFrames"] == 56 and m["exit"] == {"preset": "depth_push", "start": 48, "end": 56}
     assert m["accent"] is None and m["pulse"]["end"] == 48
+
+
+def test_stage_uses_decor_plate_of_its_field_variant_and_ink():
+    # владелец 17.12: «фон у 3D сцен пустой, добавь красивые детали как в reference» — плита студийной декорации
+    from render3d import sets
+    lib = _lib("black")
+    for s in ("cut_drop", "cut_open", "cut_float"):
+        lib[f"{s}_black"]["plates"] = [{"file": f"{s}_black_plate_{k}.jpg", "field": f[0], "ink": "#F5F4F0" if k else "#121212"}
+                                       for k, f in enumerate(sets.FIELDS["black"])]
+        lib[f"{s}_black"]["overscan"] = 1.8
+    p = _plan(["Bold one.", "Daily carry", "Hidden magnet", "In any pocket", "Get yours."], color="black")
+    notes = hybrid.apply(p, lib, BRAND)
+    for st in p.props["stages"]:
+        k = [f[0] for f in sets.FIELDS["black"]].index(st["field"])
+        assert st["bg"].startswith("lib3d/") and st["bg"].endswith(f"_plate_{k}.jpg")
+        assert st["bgScale"] == 1.8 and st["ink"] == ("#F5F4F0" if k else "#121212")
+    assert "студийная декорация" in notes[0]
+
+
+def test_stage_without_plates_keeps_flat_field():
+    p = _plan(["Bold one.", "Daily carry", "Hidden magnet", "In any pocket", "Get yours."])
+    hybrid.apply(p, _lib(), BRAND)
+    assert all("bg" not in st for st in p.props["stages"])

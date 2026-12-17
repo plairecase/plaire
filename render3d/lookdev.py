@@ -29,6 +29,8 @@ NORMAL_KEEP = 0.75                 # сила карты нормалей кож
 CAVITY = (0.90, 1.0, 0.62)         # отклонение нормали (cos) от … до → затемнение полости до 0.62
 SHEEN = {"cognac": 0.04, "black": 0.04}     # больше — на скользящем свете кожа белёсая (тёмные макро 17.12)
 COAT = {"cognac": 0.08, "black": 0.0}          # у чёрной кожи лак на скользящем свете даёт серо-белую створку
+BEVEL_LEATHER = 0.001              # радиус скругления кромки кожи в шейдере, м настоящего чехла
+MOTTLE = 0.045                     # ± неровность тона кожи крупными пятнами
 
 
 def _principled(m):
@@ -128,7 +130,9 @@ def leather(m, color: str, dims, coat: bool = True, scale: float = 1.0) -> None:
     L.new(_noise(nt, vec, 420.0, 4.0, 0.6), bump.inputs["Height"])
     if nmap_out is not None:
         L.new(nmap_out, bump.inputs["Normal"])
-    normal = _bevel_normal(nt, bump.outputs["Normal"], 0.0005 * scale)        # кромка ≈ 0.5 мм
+    # кромка ≈ 1 мм: сложенная и прошитая кожа скруглена — край ловит свет мягкой полосой (0.5 мм читался острым
+    # «картонным» углом, владелец 17.12: «слишком нереалистично»)
+    normal = _bevel_normal(nt, bump.outputs["Normal"], BEVEL_LEATHER * scale)
     L.new(normal, b.inputs["Normal"])
     cn = _inp(b, "Coat Normal")
     if cn is not None:
@@ -144,6 +148,10 @@ def leather(m, color: str, dims, coat: bool = True, scale: float = 1.0) -> None:
         cav = _map(nt, dot.outputs["Value"], CAVITY[0], CAVITY[1], CAVITY[2], 1.0)
         src = bc.links[0].from_socket if bc.is_linked else tuple(bc.default_value)
         L.new(_scale_color(nt, src, cav), bc)
+    # 2б. тон кожи неровный крупными пятнами ±MOTTLE (натуральная кожа прокрашена не идеально ровно)
+    src = bc.links[0].from_socket if bc.is_linked else tuple(bc.default_value)
+    mot = _map(nt, _noise(nt, vec, 3.5, 2.0, 0.5), 0.3, 0.7, 1.0 - MOTTLE, 1.0 + MOTTLE)
+    L.new(_scale_color(nt, src, mot), bc)
     # 3. матовость пятнами (кожа неровно впитывает пропитку) ±15 %
     rs = b.inputs["Roughness"]
     patch = _map(nt, _noise(nt, vec, 5.0, 2.0, 0.5), 0.3, 0.7, 0.85, 1.15)

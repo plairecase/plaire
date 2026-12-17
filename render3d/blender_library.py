@@ -135,7 +135,8 @@ def _lights(warm: bool = True):
         return L
     key = area("key", (-1.8, -2.0, 2.4), (math.radians(55), 0, math.radians(-40)), 1.8, 300,
                (1.0, 0.95, 0.88) if warm else (1, 1, 1))
-    area("fill", (2.2, -1.7, 1.3), (math.radians(70), 0, math.radians(50)), 2.5, 80)
+    # заполняющий слабее ключевого в 5.5 раз (было 3.75): светотень по лицу чехла — объём, а не ровная заливка
+    area("fill", (2.2, -1.7, 1.3), (math.radians(70), 0, math.radians(50)), 2.5, 55)
     area("rim", (0.7, 1.7, 1.9), (math.radians(-60), 0, math.radians(170)), 1.0, 200, (0.92, 0.95, 1.0))
     from render3d import lookdev
     lookdev.reflectors(1.6)                                 # блики предметной съёмки (кожа, магнит, фольга)

@@ -131,6 +131,8 @@ export type StageSpec = {
   firstLineOnly?: boolean;  // луп: та же раскладка текста, видна только первая строка (как кадр 0 хука)
   impactAt?: number;        // кадр сцены, на котором чехол садится: короткий затухающий удар камеры
   src?: string;             // public/: webm чехла без фона
+  bg?: string;              // public/: плита студийной декорации (Blender, JPG; подиум, стена, арка, свет) вместо поля
+  bgScale?: number;         // плита шире кадра во столько раз (двигается и масштабируется вместе с чехлом)
   startFrom?: number;       // кадр клипа на склейке (начало бита)
   clipFrames?: number;      // длина клипа, кадров: дальше держим последний кадр
   points?: Record<string, Record<string, [number, number, boolean]>>;   // кадр клипа (с 1) → деталь → [x, y, видно]
