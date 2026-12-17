@@ -649,3 +649,21 @@ plaire-autoedit/
 - Музыка без слов (16.12): Whisper размечает, где в треке поют (`lyrics.vocal_spans`, первые 120 с); кусок ролика
   берётся между вокальными партиями (`music.analyze(avoid=…)`), нет такого — трек со словами только после 4 проверок.
 
+- ИИ-агенты монтажа (задание 17.12 «4 ИИ-агента в пределах $10 в месяц»; выключены до «ок» владельца:
+  `config.agents.enabled = false`, `shadow = false`). Вечер 19:17 UTC — `agents_evening.yml` →
+  `python -m agents.evening`: сценарист (`agents/writer.py`, Sonnet, Batch API, 3 кандидата × 6 хуков + запасной)
+  → проверки кода (`agents/checks.py`: только факты brand.json, похожесть хука/подписи на архив — сначала запасной
+  хук, читаемость, каркас формата, есть ли кадры) → критик (`agents/critic.py`, 7 пунктов по 0–3, порог 15/21;
+  если у лучшего пункт < 2 — одна доработка в день; ниже порога после доработки — утром шаблон daily_format) →
+  `_autoedit_state/agents/chosen/<дата>.json`. Утром монтажёр берёт его (только при enabled; праздничный слот
+  planner/xmas.py главнее), режиссёр (`qc/vision_check.direct`, ≤ 2 вызова: листы кадров 3×3 ~768 px + текстовая
+  шкала) даёт правки swap_shot / extend_beat / move_text / shorten_text / change_transition (`agents/fixes.py`),
+  ≤ 1 перерендер; не прошёл дважды — ошибка `_CHECK:` в манифесте, ролик в Done. Разведчик (`agents/scout.py`, Haiku +
+  веб-поиск ≤ 5) — раз в 14 дней → `agents/trends.json`, плюс разбор новых файлов Reference (2 кадра по 384 px,
+  кэш навсегда). Форматы — `config.agents.formats` (каркасы битов), ротация — `agents/formats.py`.
+  Каждый вызов — через `covers/budget` (`who=`) и лимиты агентов `budget_usd_month`; журнал `agents_budget.json`.
+  Тест: `agents_evening.yml` mode=measure (сценарий на завтра + разведчик, если пора), затем `videos.yml`
+  scripts=`agents:<дата>` vision=true → `Done/_agents_TEST`. Архив (`agents/archivist.py`) читает и ролики по
+  сценариям (в манифесте `hook_text`, `on_screen`, `agent_type` с 18.12). Порядок: замер → тень 3 дня → включение
+  словом владельца → разведчик. Нельзя: Opus, Haiku > 100k токенов, больше 1 перерендера и 1 доработки в день,
+  модель там, где хватает кода; сценаристу — только паттерны и слова прошлых хуков, не тексты.
