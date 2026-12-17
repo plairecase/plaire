@@ -526,9 +526,16 @@ def main(argv=None) -> int:
 
     vocal_later: list = []                               # треки со словами — после инструментальных
 
+    def least_words():
+        """Трек со словами — только если без слов не нашлось: тот, где в куске ролика меньше всего слов."""
+        best_ = min(vocal_later, key=lambda tp: len(((tp[0].lyrics or {}).get("text") or "").split()))
+        vocal_later.remove(best_)
+        return best_
+
     def next_track():
         if not tracks_pool and vocal_later:
-            return vocal_later.pop(0)
+            return least_words()
+        vocal_seen = 0                                   # треков со словами за этот вызов
         if not tracks_pool:                              # треков меньше, чем роликов — повторяем
             tracks_pool.extend(t for t in all_tracks if t not in broken)
             tracks_pool.sort(key=lambda t_: -last_used.get(t_, -1))
@@ -557,18 +564,23 @@ def main(argv=None) -> int:
                     print(f"  трек {name}: в словах {', '.join(ly['explicit'])} — не берём", flush=True)
                     continue
                 # владелец 16.12 «как профессиональный монтажёр»: под рекламу — инструментал; трек со словами
-                # (случайный текст поверх надписей ролика) — только если без слов не нашлось (до 4 проверок)
-                if ly.get("vocals") and tracks_pool and len(vocal_later) < 4:
+                # (случайный текст поверх надписей ролика) — только если без слов не нашлось. 17.12: очередь треков
+                # со словами была до 4 на весь запуск — третий ролик взял пятый такой трек сразу, не проверив
+                # остальные. Теперь — до 8 проверок на каждый ролик, потом трек с наименьшим числом слов
+                if ly.get("vocals"):
                     vocal_later.append((tr_, path))
-                    print(f"  трек {name}: со словами («{(ly.get('text') or '')[:40]}») — сначала ищу без слов",
-                          flush=True)
-                    continue
+                    vocal_seen += 1
+                    if tracks_pool and vocal_seen < 8:
+                        print(f"  трек {name}: со словами («{(ly.get('text') or '')[:40]}») — сначала ищу без слов",
+                              flush=True)
+                        continue
+                    break
                 return tr_, path
             except Exception as e:                       # noqa: BLE001 — битый трек пропускаем
                 broken.add(name)
                 print(f"  трек {name}: {e}", flush=True)
         if vocal_later:
-            return vocal_later.pop(0)
+            return least_words()
         return None, None
 
     # --- SFX-библиотека
