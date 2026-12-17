@@ -1,8 +1,8 @@
-# Шаг 4. Тестовые ролики (_xmas_TEST)
+# Шаг 4. Тестовые ролики (2026-12-17)
 
-seed: `86352` (повторить тот же монтаж: run с этим seed)
+seed: `92537` (повторить тот же монтаж: run с этим seed)
 
-**Праздники 2026-12-16** — фаза gift, промо FIRST20 вкл, отсечка 2026-12-20.
+**Праздники 2026-12-17** — фаза gift, промо FIRST20 вкл, отсечка 2026-12-20.
 
 ## Индекс
 - годных планов: 25
@@ -22,31 +22,31 @@ seed: `86352` (повторить тот же монтаж: run с этим seed
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_script_organic
-- organic, 10.6 с, 5 планов, цвет cognac, сетка 136 BPM
-- монтаж по сценарию: мир studio_paper 57 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
-- планы: a_introducing_open (studio_paper, cognac) → a_detail_light_line (gloves, cognac, руки gloves) → a_fact_single (studio_paper, black) → cta (studio_paper, black) → cta (gloves, cognac, руки gloves)
-- тексты: «Secret Santa idea. / Bold one.» → «A condom case» → «Ultra-slim, eco-leather» → «€19 · No code needed» → «plaire.eu»
-- 3D: переход нет, 3D-планы нет, финал нет, модель cognac, доля 3D 0 %; Blender: dark_macro_edge_cognac (2.2 с)
-- проверки: первая склейка 2.2 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.21 с, цена на экране: нет
-- сценарий `2026-12-16_x16a_mix_cognac` (gift_behind): a_introducing_open → a_detail_light_line → a_fact_single → cta → cta; раскладка L1, анимация reveal, звук music; замечания монтажа: 3D-бит a_detail_light_line: гибрид — реальный план (3D в сценах гибрида); гибрид: хук — реальный кадр, финал — сцена на поле #E7E2DA (чехол cognac), логотип — файл владельца; 3D 42% ролика; гибрид: бит 3 — тёмная 3D-вставка «dark_macro_edge_cognac» со вспышками на склейках
-- исходники: IMG_1278.mov, IMG_1384.MOV, IMG_1438.MOV, IMG_1948.MOV, lib3d/dark_macro_edge_cognac.mp4
-- чехол в кадре: план 2 IMG_1948.MOV: чехол виден 0% → сдвиг +2.25 с, теперь 100%; план 3 IMG_1384.MOV: момент лучше (красивее/резче, +0.39) — сдвиг -0.52 с; план 5 IMG_1278.mov: чехол виден 6% → сдвиг -1.35 с, теперь 100%
-- звук: музыка «ssstik.io_1796313378281», 144 BPM, с 6.8 с; слов нет (Whisper); -14.1 LUFS, пик -1.0 dBTP; SFX: whoosh «air.wav» 2.0 с, hit «hit 808.wav» 2.2 с, flicker «flash flicker.wav» 4.4 с, whoosh «harsh whoosh 1.wav» 6.4 с, whoosh «harsh whoosh 2.wav» 8.1 с, magnet «click.wav» 8.7 с, hit «end hit.wav» 8.7 с
-- качество (этап A): x264 crf 17, vmaf 97.84, 5645 кбит/с, 7.48 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 1 из 5 (кроп 3.6%); шумоподавление 0; шум планов 1.11, 2.95, 0.16, 4.81, 1.08
-- качество (этап C): текст за чехлом: нет (раскладка L1: мелкий шрифт за чехлом читается как обрезанный (QC 16.12))
-- HyperFrames: склейки по плану найдены 4/4; надпись 2 «A condom case» выходит из безопасной зоны (x 0–839)
+- organic, 13.5 с, 6 планов, цвет black, сетка 89 BPM
+- монтаж по сценарию: мир studio_paper 70 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
+- планы: a_introducing_open (studio_paper, black) → a_detail_light_line (studio_paper, black) → slow_open (street_hands, black, руки bare) → open_inside (studio_paper, cognac) → a_fact_single (gloves, cognac, руки gloves) → cta (studio_paper, cognac)
+- тексты: «Still in his wallet?» → «Stop keeping condoms / in your wallet» → «Give him a case instead» → «Holds 2» → «Order by Dec 20 for Christmas» → «Free EU shipping · Link in bio»
+- 3D: переход нет, 3D-планы нет, финал нет, модель black, доля 3D 0 %
+- проверки: первая склейка 2.7 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.7 с, цена на экране: нет
+- сценарий `2026-12-17_x17b_mix_black` (problem_solution): a_introducing_open → a_detail_light_line → slow_open → open_inside → a_fact_single → cta; раскладка L3, анимация words, звук music; замечания монтажа: 3D-бит a_detail_light_line: гибрид — реальный план (3D в сценах гибрида); гибрид: хук — реальный кадр, финал — сцена на поле #7D3617 (чехол black), логотип — файл владельца; 3D 35% ролика; гибрид: бит 4 — сцена с выносками (Hidden magnetic closure)
+- исходники: 6796620381629818176.MP4, IMG_1384.MOV, IMG_1438.MOV, IMG_1440.MOV, IMG_1948.MOV
+- чехол в кадре: план 3 6796620381629818176.MP4: чехол виден 62% → сдвиг +1.00 с, теперь 100%; план 4 IMG_1440.MOV: момент лучше (красивее/резче, +0.69) — сдвиг +1.00 с; план 5 IMG_1948.MOV: чехол виден 0% → сдвиг +2.25 с, теперь 100%
+- звук: музыка «ssstik.io_1795780819059», 89 BPM, с 10.6 с; слов нет (Whisper); -14.0 LUFS, пик -2.5 dBTP; SFX: whoosh «soft whoosh 2.wav» 0.0 с, whoosh «swoosh 1.wav» 2.5 с, hit «hit 808.wav» 2.7 с, whoosh «sweep.wav» 4.5 с, whoosh «soft whoosh 1.wav» 6.5 с, shutter «shutter 1.wav» 8.8 с, whoosh «swhoosh.wav» 10.5 с, magnet «tap.wav» 11.2 с, hit «end hit.wav» 11.2 с
+- качество (этап A): x264 crf 17, vmaf 97.74, 5847 кбит/с, 9.84 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 1 из 6 (кроп 0.5%); шумоподавление 0; шум планов 5.61, 5.18, 0.41, 7.79, 3.05, 1.14
+- качество (этап C): текст за чехлом: нет (был 2026-12-16 — не чаще 1 ролика из 3)
+- HyperFrames: склейки по плану найдены 5/5; надпись 3 «Give him a case instead» выходит из безопасной зоны (x 25–1080); надпись 5 «Order by Dec 20 for Christmas» выходит из безопасной зоны (x 0–912)
 - попыток: 1 (взята 1-я); луп SSIM: —
-- визуально (Claude): ❌ text_readable, text_matches_shot, first_frame_explains_product, first_2s_has_motion, looks_like_ad; В первом кадре кейс закрыт, презерватива не видно, а хук «Secret Santa idea. Bold one.» не называет продукт и не говорит о пользе, это настроение; Кейс ни разу не открыт, нет двух презервативов, поэтому понятно только по тексту «A condom case», который появляется лишь в 3-м кадре; Кадр 5 почти полностью чёрный, виден только узкий коричневый край кейса, продукт не читается
-- проверка: ❌ визуально: text_readable, text_matches_shot, first_frame_explains_product, first_2s_has_motion, looks_like_ad; подпись tiktok похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (1.00 ≥ 0.8)
+- визуально (Claude): ❌ text_matches_shot, first_frame_explains_product, first_2s_has_motion, looks_like_ad; Кадр 1: закрытый чёрный кейс без презренатива внутри; презерватив не виден, смысл понятен только из текста «Still in his wallet?», который не называет продукт; Кадры 1–3 почти статичны: кейс лежит неподвижно, заметного движения в первые 2 секунды нет; Кадр 5: подпись «Holds 2» стоит рядом с открытым кейсом, где виден только один презерватив, а не два
+- проверка: ❌ визуально: text_matches_shot, first_frame_explains_product, first_2s_has_motion, looks_like_ad; подпись tiktok похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (1.00 ≥ 0.8)
 - обложка: выключена (config covers.enabled)
 
 ## Время
 
-- качество (этап A): 1.9 мин
-- нарезка: 2.3 мин
-- рендер: 1.1 мин
-- обложки: 0.1 мин
-- загрузка на Диск: 3.3 мин
-- всего: 23.1 мин
+- качество (этап A): 2.0 мин
+- нарезка: 1.7 мин
+- рендер: 1.5 мин
+- обложки: 1.5 мин
+- загрузка на Диск: 1.3 мин
+- всего: 29.9 мин
 - Claude (визуальная проверка): 2 запросов ≈ $0.029
-- Claude за сегодня $0.122, за месяц $0.45 из $10.00
+- Claude за сегодня $0.179, за месяц $0.51 из $10.00
