@@ -70,3 +70,47 @@ def test_hybrid_mid_technique_differs_within_run():
     assert p3.hybrid_mid and p3.hybrid_mid[0] not in set(p1.hybrid_mid) | set(p2.hybrid_mid)
     kinds = [[s["kind"] for s in p.props["stages"]] for p in (p1, p2, p3)]
     assert all(k[-1] == "end" for k in kinds)
+
+
+def test_band_crop_skips_3d_library_clips(tmp_path):
+    """Тёмная 3D-вставка (пол и фон почти чёрные) не режется как «плашка» — иначе чехол растягивался на весь кадр."""
+    import shutil
+    import subprocess
+    import pytest
+    from planner import media
+    if not shutil.which("ffmpeg"):
+        pytest.skip("нет ffmpeg")
+    for sub in ("src", "lib3d"):
+        d = tmp_path / sub
+        d.mkdir()
+        f = d / "dark.mp4"
+        # тёмный кадр 1080×1920: чёрные верх и низ, светлее только середина (как dark_reveal)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x101010:s=1080x1920:d=1",
+                        "-vf", "drawbox=x=300:y=800:w=480:h=420:color=0x606060:t=fill", "-frames:v", "5",
+                        str(f)], check=True)
+    assert media.band_crop(tmp_path / "src" / "dark.mp4", 0.05).startswith("crop=")   # обычный исходник — как раньше
+    assert media.band_crop(tmp_path / "lib3d" / "dark.mp4", 0.05) == ""
+
+
+def test_dark_insert_drops_real_shot_camera_pan():
+    texts = ["Bold one.", "Daily carry", "Eco-leather", "In any pocket", "Get yours."]
+    p = _plan(texts)
+    for c in p.props["clips"]:
+        c["camera"] = {"pan": [0, 0, 3.0, 0], "roll": [0, 1.2]}
+    hybrid.apply(p, _lib(), BRAND, avoid_mid={"feature_open", "feature_float"})
+    dark = [c for c in p.props["clips"] if c.get("lib3d")]
+    assert dark, p.hybrid_mid
+    assert all("pan" not in (c.get("camera") or {}) and "roll" not in (c.get("camera") or {}) for c in dark)
+
+
+def test_fresh_hook_first_even_if_scored_lower():
+    # затёртый хук без штрафа запуска набирает больше очков, чем свежий, взятый дважды в запуске, —
+    # но первым всё равно ставим свежий: «уникальное видео» начинается с другого кадра
+    shots = [_mk("IMG_1384#1", "IMG_1384.MOV", hero=9), _mk("IMG_1386#1", "IMG_1386.MOV", "open", "open", hero=6)]
+    ctx = _ctx(avoid_first={"IMG_1384#1"}, first_files={"IMG_1384.MOV"}, run_files={"IMG_1386.MOV": 2})
+    beat = {**HOOK, "shot_need": {"need": "any"}}
+    r = caster.cast({"beats": [beat]}, shots, ctx, 0.5, ["black"])
+    assert r["chosen"][0]["shot"]["file"]["name"] == "IMG_1386.MOV"
+    # свежего нет — затёртый (ролик всё равно собирается)
+    r2 = caster.cast({"beats": [beat]}, shots[:1], ctx, 0.5, ["black"])
+    assert r2["ok"] and r2["chosen"][0]["shot"]["file"]["name"] == "IMG_1384.MOV"

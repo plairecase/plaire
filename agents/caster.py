@@ -193,7 +193,20 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                 acc.pop()
 
         reuse = bool(script.get("reuse_shots"))
-        dfs(0, None, (), [])
+        # хук: сначала — только «незатёртые» планы (тест 17.12: штраф −6 не спас — третий ролик запуска снова
+        # открылся IMG_1384); полный набор — только если без затёртого хука сценарий не собрать
+        b0, d0, pool0 = pools[0]
+        fresh0 = [s for s in pool0 if not worn_first(ctx, s)]
+        top = sorted(pool0, key=lambda s: score(s, None, (), True, need_of(b0)), reverse=True)[:5]
+        print("  подбор кадров: хук — " + ", ".join(
+            f"{s['file']['name']} {score(s, None, (), True, need_of(b0)):+.1f}{' (был первым)' if worn_first(ctx, s) else ''}"
+            for s in top), flush=True)
+        for hp in ([fresh0, pool0] if fresh0 and len(fresh0) < len(pool0) else [pool0]):
+            pools[0] = (b0, d0, hp)
+            best = None
+            dfs(0, None, (), [])
+            if best is not None:
+                break
         if best is None:
             why_all.append(f"{C}: кадры есть, но один и тот же план нужен двум битам")
             continue

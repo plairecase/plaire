@@ -273,6 +273,10 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
             c = clips[ci]
             for key in ("offsetY", "zoom", "fill", "fillColor", "fillGradient", "roomFor", "detailPull"):
                 c.pop(key, None)
+            # проезд/поворот камеры реального плана (motion.camera) к 3D-вставке не относится: без наезда он открыл
+            # бы край кадра; у клипа Blender своя камера
+            for key in ("pan", "roll", "drift"):
+                (c.get("camera") or {}).pop(key, None)
             c["lib3d"] = cid_d
             c["pushIn"] = [1.0, 1.0]
             c["transitionIn"] = {"type": "cut", "frames": 0}
