@@ -165,13 +165,18 @@ def collect(drive, cfg: dict, old: dict) -> list[dict]:
     from agents import similarity as sim
     tmp = WORK / "archive_frames"
     tmp.mkdir(parents=True, exist_ok=True)
-    for r in recs.values():
+    # pHash первого кадра нужен только для последних роликов (config.agents.similarity.phash_last): считаем для
+    # роликов за 14 дней, не больше 20 скачиваний за запуск (новые первыми) — шаг архива укладывается в минуты
+    since = (dt.date.today() - dt.timedelta(days=14)).isoformat()
+    budget = 20
+    for r in sorted(recs.values(), key=lambda x: (x["date"], x["id"]), reverse=True):
         prev = old.get(r["id"]) or {}
         if prev.get("first_frame_phash"):
             r["first_frame_phash"] = prev["first_frame_phash"]
             continue
-        if r.get("deleted") or not r["folder"]:
+        if r.get("deleted") or not r["folder"] or r["date"] < since or budget <= 0:
             continue
+        budget -= 1
         try:
             mp4 = drive.download(f"{done}/{r['folder']}", "video_music.mp4", tmp / f"{r['id']}.mp4")
             cap = cv2.VideoCapture(str(mp4))
