@@ -133,8 +133,11 @@ def from_manifest(man: dict, src: str, texts: dict, folder_ids: dict, published:
     return out
 
 
-def collect(drive, cfg: dict, old: dict) -> list[dict]:
-    """Все ролики из манифестов на Диске; pHash первого кадра берётся из прошлого архива или считается заново."""
+def collect(drive, cfg: dict, old: dict, frames: bool = True) -> list[dict]:
+    """Все ролики из манифестов на Диске; pHash первого кадра берётся из прошлого архива или считается заново
+    (frames=False — не скачивать ролики: вечерним агентам pHash не нужен)."""
+    import time
+    t0 = time.time()
     texts = _texts()
     st, done = cfg["drive"]["state"], cfg["drive"]["done"]
     dirs = json.loads(drive._run("lsjson", f"{drive.REMOTE}{done}", "-R", "--dirs-only", "--fast-list") or "[]")
@@ -153,6 +156,7 @@ def collect(drive, cfg: dict, old: dict) -> list[dict]:
     for f in drive.list_files_recursive(done):
         if f["Name"] == "manifest.json":
             mans.append((f"{done}/{f['Path']}", f))
+    print(f"  списки Диска: {time.time() - t0:.0f} с; манифестов {len(mans)}", flush=True)
     for path, _ in sorted(mans):
         man = drive.read_json(path, {})
         for r in from_manifest(man, path, texts, folder_ids, published):
@@ -160,6 +164,7 @@ def collect(drive, cfg: dict, old: dict) -> list[dict]:
                 r["deleted"] = True                          # ролик удалён из Done владельцем — в архиве с весом теста
                 r["origin"] = "test"
             recs[r["id"]] = r
+    print(f"  манифесты прочитаны: {time.time() - t0:.0f} с; роликов {len(recs)}", flush=True)
     # pHash первого кадра: video_music.mp4 → кадр 0
     import cv2
     from agents import similarity as sim
@@ -168,7 +173,7 @@ def collect(drive, cfg: dict, old: dict) -> list[dict]:
     # pHash первого кадра нужен только для последних роликов (config.agents.similarity.phash_last): считаем для
     # роликов за 14 дней, не больше 20 скачиваний за запуск (новые первыми) — шаг архива укладывается в минуты
     since = (dt.date.today() - dt.timedelta(days=14)).isoformat()
-    budget = 20
+    budget = 20 if frames else 0
     for r in sorted(recs.values(), key=lambda x: (x["date"], x["id"]), reverse=True):
         prev = old.get(r["id"]) or {}
         if prev.get("first_frame_phash"):
@@ -188,6 +193,7 @@ def collect(drive, cfg: dict, old: dict) -> list[dict]:
             mp4.unlink(missing_ok=True)
         except Exception as e:                              # noqa: BLE001
             print(f"  {r['id']}: первый кадр недоступен: {e}", flush=True)
+    print(f"  первые кадры: {time.time() - t0:.0f} с", flush=True)
     return sorted(recs.values(), key=lambda r: (r["date"], r["id"]))
 
 
@@ -243,6 +249,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["update", "report", "calibrate"])
     ap.add_argument("--local", help="локальный index.jsonl вместо Диска (для отчёта/калибровки)")
+    ap.add_argument("--no-frames", action="store_true", help="не скачивать ролики ради pHash первого кадра")
     args = ap.parse_args(argv)
     WORK.mkdir(exist_ok=True)
     cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
@@ -250,7 +257,7 @@ def main(argv=None) -> int:
         from analyze import drive
         old_raw = drive._run("cat", f"{drive.REMOTE}{ARCH}") if drive.list_dirs("_autoedit_state").count("archive") else ""
         old = {r["id"]: r for r in (json.loads(x) for x in old_raw.splitlines() if x.strip())}
-        recs = collect(drive, cfg, old)
+        recs = collect(drive, cfg, old, frames=not args.no_frames)
         (WORK / "index.jsonl").write_text(dump_jsonl(recs), encoding="utf-8")
         drive._check_writable(ARCH)
         drive._run("rcat", f"{drive.REMOTE}{ARCH}", input_text=dump_jsonl(recs))

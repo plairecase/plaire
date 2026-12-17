@@ -87,7 +87,7 @@ jobs:
         if: steps.gate.outputs.run == '1' && inputs.mode != 'scout'
         continue-on-error: true
         timeout-minutes: 30
-        run: python -m agents.archivist update | tail -5
+        run: python -m agents.archivist update --no-frames | tail -8
 
       - name: Агенты
         if: steps.gate.outputs.run == '1'
