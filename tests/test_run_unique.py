@@ -114,3 +114,15 @@ def test_fresh_hook_first_even_if_scored_lower():
     # свежего нет — затёртый (ролик всё равно собирается)
     r2 = caster.cast({"beats": [beat]}, shots[:1], ctx, 0.5, ["black"])
     assert r2["ok"] and r2["chosen"][0]["shot"]["file"]["name"] == "IMG_1384.MOV"
+
+
+def test_closed_case_from_same_take_not_twice_in_a_row():
+    # предпросмотр x19a 18.12: хук и бит 2 — один дубль IMG_1384 (закрытый чехол) → 4.4 с одной картинки.
+    # Есть другой план — бит 2 берёт его (дубль с действием, например открытием, продолжать можно, как раньше)
+    b1 = {"n": 2, "beats": [3, 4], "role": "a_fact_single", "shot_need": {"need": "any"}}
+    shots = [_mk("IMG_1384#1", "IMG_1384.MOV", hero=9), _mk("IMG_1384#2", "IMG_1384.MOV", hero=9),
+             _mk("IMG_1438#1", "IMG_1438.MOV", hero=7)]
+    for seed in range(8):
+        r = caster.cast({"beats": [HOOK, b1]}, shots, _ctx(rng=random.Random(seed)), 0.5, ["black"])
+        files = [c["shot"]["file"]["name"] for c in r["chosen"]]
+        assert r["ok"] and files[0] != files[1], files

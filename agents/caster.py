@@ -137,7 +137,11 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                 if a_ and b_:
                     sc += 2 if b_ in COMPAT.get(a_, set()) else -3
                 if prev["file"]["id"] == s["file"]["id"]:
-                    sc += 0.5                                   # тот же дубль — действие продолжается
+                    # тот же дубль: действие продолжается (+); но закрытый чехол в обоих планах — та же картинка
+                    # второй раз подряд (предпросмотр x19a 18.12: хук и бит 2 — IMG_1384, 4.4 с одного кадра)
+                    still = v(prev).get("end_state") == "closed" and v(s).get("start_state") == "closed" \
+                        and v(s).get("end_state") == "closed"
+                    sc += -3 if still else 0.5
             if s["shot"]["id"] in ctx.recent_shots:
                 sc -= 2                                         # был в роликах последних 2 дней
             elif s["file"]["name"] in (getattr(ctx, "recent_files", None) or ()):
