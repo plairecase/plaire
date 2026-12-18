@@ -104,7 +104,8 @@ def from_manifest(man: dict, src: str, texts: dict, folder_ids: dict, published:
         folder = music.rsplit("/", 1)[0] if "/" in music else ""
         if src.startswith("Done/") and folder and not folder.startswith(src.split("/")[1]):
             folder = f"{src.split('/')[1]}/{folder}"                # старые манифесты: путь внутри папки запуска
-        test = man.get("mode") == "test" and (folder.startswith("TEST_") or "_CHECK" in folder)
+        test = (man.get("mode") == "test" and (folder.startswith("TEST_") or "_CHECK" in folder)) \
+            or folder.startswith(("_agents_TEST", "_xmas_TEST"))         # тесты агентов и праздников не публикуются
         caps = it.get("captions") or {}
         tt = re.sub(r"\n\[sound:[^\]]*\]\s*$", "", caps.get("tiktok", "")).strip()
         ig = re.sub(r"\n\[sound:[^\]]*\]\s*$", "", caps.get("instagram", "")).strip()

@@ -479,3 +479,18 @@ def test_feasibility_on_the_slowest_track_the_montage_accepts():
     assert inv["black"]["studio_paper"]["hero_closed"][2] == 2.7                             # самый длинный план, с
     dyn = writer.dynamic_prompt({"date": "2026-12-18", "allowed": [], "inventory": inv})
     assert "hero_closed 3/3 ≤2.7 s" in dyn
+
+
+def test_agents_test_videos_are_not_counted_as_shown():
+    from scripts.make_videos import drop_test_days
+    days = [{"date": "2026-12-17", "hooks": ["x17b:hook"], "shots": ["A#1"]},
+            {"date": "2026-12-18", "hooks": ["2026-12-18_ai2_problem_solution_black:hook"], "shots": ["IMG_1384#0"]},
+            {"date": "2026-12-18", "hooks": ["2026-12-18_studio3d_black:hook"], "shots": ["IMG_1384#1"]}]
+    tests = [{"date": "2026-12-18", "items": [{"hook_id": "2026-12-18_ai2_problem_solution_black:hook"}]},
+             {"date": "2026-12-18", "items": [{"hook_id": "2026-12-18_studio3d_black:hook"}]}]
+    assert [d["hooks"] for d in drop_test_days(days, tests)] == [["x17b:hook"]]
+    assert drop_test_days(days, []) == days
+    from agents import archivist
+    man = {"date": "2026-12-18", "mode": "manual", "items": [
+        {"id": "1", "type": "problem_solution", "files": {"music": "_agents_TEST/2/video_music.mp4"}, "captions": {}}]}
+    assert archivist.from_manifest(man, "_autoedit_state/manifests/_agents_TEST_0045_manual.json", {}, {}, {})[0]["origin"] == "test"

@@ -60,6 +60,17 @@ def tallinn_now() -> dt.datetime:
         return dt.datetime.now(dt.timezone.utc)
 
 
+def drop_test_days(days: list[dict], test_manifests: list[dict]) -> list[dict]:
+    """Дни used.json без тестовых роликов ИИ-агентов: день = запуск; совпадение по дате и набору хуков манифеста."""
+    drop = {(m.get("date"), tuple(sorted(str(it.get("hook_id") or "") for it in m.get("items") or [])))
+            for m in test_manifests if m.get("items")}
+    out = [d for d in days if (d.get("date"), tuple(sorted(str(h or "") for h in d.get("hooks") or []))) not in drop]
+    if len(out) < len(days):
+        print(f"  used.json: тестовые ролики агентов не считаются показанными — убрано дней {len(days) - len(out)}",
+              flush=True)
+    return out
+
+
 def load_shots(index: dict, cfg: dict) -> list[dict]:
     th = thresholds(index)
     excl = set(cfg.get("exclude_sources", {}))
@@ -455,6 +466,16 @@ def main(argv=None) -> int:
         cfg["qc"]["time_budget_min"] = cfg["qc"].get("daily_budget_min", 40)
     # used.json (раздел 11): что уже было в последние дни — хуки, первые планы, отрезки
     used_all = {"days": []} if args.local else drive.read_json(f"{dcfg['state']}/used.json", {"days": []})
+    if not args.local:
+        # тестовые ролики ИИ-агентов (Done/_agents_TEST: замер, тень) зрителю не показаны — их дни в used.json
+        # (17.12 ручной запуск записал их) не делают дубли «недавними» для ролика дня и не идут в ротацию форматов
+        try:
+            used_all["days"] = drop_test_days(used_all.get("days", []), [
+                drive.read_json(f"{dcfg['state']}/manifests/{f_['Name']}", {})
+                for f_ in drive.list_files(f"{dcfg['state']}/manifests")
+                if f_["Name"].startswith("_agents_TEST_") and f_["Name"].endswith(".json")])
+        except Exception as e_:                           # noqa: BLE001 — не мешает ролику дня
+            print(f"  used.json: тестовые ролики агентов не отфильтрованы ({type(e_).__name__})", flush=True)
     recent = [d for d in used_all.get("days", []) if d.get("date", "") >= f"{now - dt.timedelta(days=3):%Y-%m-%d}"]
     out_root = WORK / "out" / folder
     clips_dir = REMOTION / "public" / "clips"
@@ -2202,7 +2223,8 @@ def main(argv=None) -> int:
         drive.write_json(f"{dcfg['state']}/covers_index.json", cov_index_new)
         if cov_claude:
             drive.write_json(f"{dcfg['state']}/agents_budget.json", cov_budget_new)
-        if True:                                          # ручные запуски — тоже настоящие ролики: в used.json
+        # ручные запуски — тоже настоящие ролики: в used.json; тесты ИИ-агентов (_agents_TEST) — нет (не публикуются)
+        if folder != "_agents_TEST":
             used_all.setdefault("days", []).append({
                 "date": f"{now:%Y-%m-%d}", "hooks": [r["plan"].hook_id for r in results],
                 "texts": [x for r in results for x in getattr(r["plan"], "text_ids", [])],
