@@ -214,6 +214,8 @@ jobs:
 
       - name: Превью в ветку autoedit-reports
         if: always()
+        env:
+          IN_SCRIPTS: ${{ inputs.scripts }}
         run: |
           [ -f work/videos_report.md ] || [ -f work_qc_old.txt ] || exit 0
           mkdir -p work && touch work/videos_report.md
@@ -235,5 +237,11 @@ jobs:
           cp work/cover_*.jpg rep/videos/ 2>/dev/null || true
           cp work/hdr_compare.jpg rep/videos/ 2>/dev/null || true
           cp work_qc_old.txt rep/videos/qc_old.txt 2>/dev/null || true
+          # тень ИИ-агентов: отчёт ролика по сценарию агентов — рядом с отчётом агентов, по дате сценария
+          case "$IN_SCRIPTS" in agents:*)
+            mkdir -p rep/agents && d="${IN_SCRIPTS#agents:}" && d="${d//[^0-9-]/}"
+            cp work/videos_report.md "rep/agents/shadow_${d}.md"
+            for f in work/dir_*.jpg; do [ -f "$f" ] && cp "$f" "rep/agents/shadow_${d}_$(basename "$f")"; done ;;
+          esac
           cd rep && git add -A
           git commit -q -m "Ролики $(date -u +%F\ %H:%M) (run ${{ github.run_id }})" && git push -q origin autoedit-reports || echo "нечего коммитить"

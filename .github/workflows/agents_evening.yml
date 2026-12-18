@@ -26,6 +26,7 @@ concurrency:
 
 permissions:
   contents: write   # только для отчёта в ветку autoedit-reports (без видео, без ID Диска)
+  actions: write    # тень: запустить «Ролики (вручную)» по сценарию агентов (ролик для сравнения)
 
 jobs:
   agents:
@@ -44,9 +45,10 @@ jobs:
         env:
           IN_MODE: ${{ inputs.mode || 'evening' }}
         run: |
-          on=$(python -c "import json;a=json.load(open('config.json')).get('agents',{});print('1' if a.get('enabled') or a.get('shadow') else '0')")
+          # тень (этап 2) — до agents.shadow_until включительно (UTC); дальше сама выключается
+          on=$(python -c "import json,datetime as d;a=json.load(open('config.json')).get('agents',{});t=d.datetime.now(d.timezone.utc).date().isoformat();s=a.get('shadow') and (not a.get('shadow_until') or t<=a['shadow_until']);print('1' if a.get('enabled') or s else '0')")
           if [ "$IN_MODE" = "evening" ] && [ "$on" != "1" ]; then
-            echo "ИИ-агенты выключены (agents.enabled = false, shadow = false) — ничего не делаю"
+            echo "ИИ-агенты выключены (agents.enabled = false, тени нет или она закончилась) — ничего не делаю"
             echo "run=0" >> "$GITHUB_OUTPUT"
           else
             echo "run=1" >> "$GITHUB_OUTPUT"
@@ -101,6 +103,18 @@ jobs:
           args=(--mode "$IN_MODE")
           [ -n "$IN_DAY" ] && args+=(--day "$IN_DAY")
           python -m agents.evening "${args[@]}"
+
+      - name: Тень — ролик по сценарию агентов для сравнения
+        if: steps.gate.outputs.run == '1' && (inputs.mode || 'evening') == 'evening'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f work/agents_shadow_day.txt ] || { echo "тени нет или победителя нет — ролик сравнения не собираю"; exit 0; }
+          d=$(cat work/agents_shadow_day.txt)
+          # запуск встанет в очередь за этим (общая группа plaire-autoedit); ролик — в Done/_agents_TEST, не в used.json
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/videos.yml/dispatches" \
+            -f ref="${{ github.ref_name }}" -f "inputs[scripts]=agents:$d" -f "inputs[vision]=true"
+          echo "запущен ролик для сравнения по сценарию агентов на $d"
 
       - name: Отчёт в ветку autoedit-reports
         if: always() && steps.gate.outputs.run == '1'

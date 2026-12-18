@@ -494,3 +494,15 @@ def test_agents_test_videos_are_not_counted_as_shown():
     man = {"date": "2026-12-18", "mode": "manual", "items": [
         {"id": "1", "type": "problem_solution", "files": {"music": "_agents_TEST/2/video_music.mp4"}, "captions": {}}]}
     assert archivist.from_manifest(man, "_autoedit_state/manifests/_agents_TEST_0045_manual.json", {}, {}, {})[0]["origin"] == "test"
+
+
+def test_shadow_window_ends_by_itself():
+    from agents import evening
+    ac = {"enabled": False, "shadow": True, "shadow_until": "2026-12-20"}
+    assert evening.shadow_on(ac, dt.date(2026, 12, 18)) and evening.shadow_on(ac, dt.date(2026, 12, 20))
+    assert not evening.shadow_on(ac, dt.date(2026, 12, 21)) and not evening.active(ac, dt.date(2026, 12, 21))
+    assert evening.active({**ac, "enabled": True}, dt.date(2027, 1, 5))           # включены — тень не нужна
+    assert not evening.shadow_on({**ac, "enabled": True}, dt.date(2026, 12, 18))
+    assert not evening.active({"enabled": False, "shadow": False}, dt.date(2026, 12, 18))
+    cfg_ac = CFG["agents"]
+    assert cfg_ac["enabled"] is False                                              # ролик дня — как раньше

@@ -266,6 +266,16 @@ def report(out: dict, spend: llm.Spend, log: list[str], scout_res: dict | None, 
     return "\n".join(L) + "\n"
 
 
+def shadow_on(ac: dict, today: dt.date) -> bool:
+    """Тень (этап 2): включена владельцем и не закончилась (agents.shadow_until — последний вечер, UTC)."""
+    until = ac.get("shadow_until")
+    return bool(ac.get("shadow")) and not ac.get("enabled") and (not until or today.isoformat() <= str(until))
+
+
+def active(ac: dict, today: dt.date) -> bool:
+    return bool(ac.get("enabled")) or shadow_on(ac, today)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["evening", "measure", "scout"], default="evening")
@@ -274,8 +284,9 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
     ac = cfg.get("agents") or {}
-    if a.mode == "evening" and not (ac.get("enabled") or ac.get("shadow")):
-        print("ИИ-агенты выключены (config.agents.enabled = false, shadow = false) — вечерний запуск ничего не делает")
+    if a.mode == "evening" and not active(ac, dt.datetime.now(dt.timezone.utc).date()):
+        print("ИИ-агенты выключены (config.agents.enabled = false, тени нет или она закончилась) — вечерний запуск "
+              "ничего не делает")
         return 0
     from analyze import drive
     WORK.mkdir(exist_ok=True)
@@ -292,9 +303,13 @@ def main(argv=None) -> int:
     try:
         if a.mode in ("evening", "measure"):
             from planner import xmas
-            if a.mode == "evening" and xmas.phase_for(day, state["calendar"] or xmas.DEFAULT_CALENDAR):
+            holiday = xmas.phase_for(day, state["calendar"] or xmas.DEFAULT_CALENDAR)
+            if a.mode == "evening" and holiday and ac.get("enabled"):
                 log.append(f"{day} — праздничный слот (planner/xmas.py главный) — сценарий агентов не пишем")
             else:
+                if holiday:
+                    log.append(f"{day} — праздничный слот: утром ролик делает праздничный план, сценарий агентов — "
+                               "только для сравнения (тень)")
                 try:
                     out = run_writer_critic(client, spend, cfg, state, day, not a.no_batch, log)
                 except (llm.AgentOff, llm.AgentFailed) as e:
@@ -316,6 +331,9 @@ def main(argv=None) -> int:
     finally:
         if spend.rows:
             drive.write_json(f"{st}/agents_budget.json", spend.data)
+        if out.get("winner") and a.mode == "evening" and shadow_on(ac, dt.datetime.now(dt.timezone.utc).date()):
+            # тень (§5 этап 2): workflow соберёт по этому сценарию ролик для сравнения в Done/_agents_TEST
+            (WORK / "agents_shadow_day.txt").write_text(day.isoformat(), encoding="utf-8")
         md = report(out, spend, log, scout_res, a.mode)
         (WORK / "agents_report.md").write_text(md, encoding="utf-8")
         print(md, flush=True)
