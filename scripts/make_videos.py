@@ -60,6 +60,17 @@ def tallinn_now() -> dt.datetime:
         return dt.datetime.now(dt.timezone.utc)
 
 
+def split_preview(scripts: str | None) -> tuple[str | None, bool]:
+    """«preview:xmas:2026-12-19:x19a» → («xmas:2026-12-19:x19a», True): предпросмотр из формы workflow."""
+    s = str(scripts or "")
+    return (s[len("preview:"):] or None, True) if s.startswith("preview:") else (scripts, False)
+
+
+def is_preview(flag: bool, days: list, today) -> bool:
+    """Предпросмотр: явный (preview:) или праздничный сценарий будущего дня (его ролик соберёт ежедневный запуск)."""
+    return bool(flag or (days and min(days) > today))
+
+
 def drop_test_days(days: list[dict], test_manifests: list[dict]) -> list[dict]:
     """Дни used.json без тестовых роликов ИИ-агентов: день = запуск; совпадение по дате и набору хуков манифеста."""
     drop = {(m.get("date"), tuple(sorted(str(it.get("hook_id") or "") for it in m.get("items") or [])))
@@ -429,6 +440,9 @@ def main(argv=None) -> int:
     ap.add_argument("--director", action="store_true",
                     help="ИИ-агенты (задание 17.12): режиссёр-контролёр вместо простой проверки Claude (≤ 2 вызова на ролик)")
     args = ap.parse_args(argv)
+    # «preview:xmas:2026-12-19:x19a» — предпросмотр из формы workflow (полей ввода у формы больше нет)
+    args.scripts, pv_ = split_preview(args.scripts)
+    args.preview = args.preview or pv_
 
     cfg = json.loads((ROOT / "config.json").read_text())
     texts = json.loads((ROOT / "texts.json").read_text())["items"]
@@ -455,7 +469,11 @@ def main(argv=None) -> int:
     # запись теста в used.json увела бы его на другие кадры, сцену и приём середины (владелец 18.12)
     future_ = [dt.date.fromisoformat(xmas_id_days[x]) for x in xmas_ids if x in xmas_id_days] or \
         ([xmas_day] if xmas_day else [])
-    preview = bool(args.preview or (future_ and min(future_) > now.date()))
+    # 18.12: проверка по дате Таллина — сборки после полуночи стали «роликом дня» (Done/2026-12-19/1, 2):
+    # явный предпросмотр (preview:…) всегда в тест, по какой бы дате ни шёл запуск
+    preview = is_preview(args.preview, future_, now.date())
+    if preview and xmas_arg:
+        folder = "_xmas_TEST"
     # ИИ-агенты (задание 17.12): «--scripts agents:2026-12-18» — ролик по сценарию агентов (chosen/<дата>.json);
     # пока агенты не включены владельцем (этапы 1–2) — тест в Done/_agents_TEST, не в папку дня
     agents_cfg = cfg.get("agents") or {}
@@ -2227,6 +2245,7 @@ def main(argv=None) -> int:
                 except drive.DriveError as e:
                     print(f"  проверка {txt_.name}: {e}", flush=True)
         manifest = {"date": f"{now:%Y-%m-%d}", "mode": args.mode, "run_id": os.environ.get("GITHUB_RUN_ID"),
+                    **({"preview": True} if preview else {}),
                     "items": [manifest_item(i, r) for i, r in enumerate(results, 1)]}
         drive.write_json(f"{dcfg['state']}/manifests/{manifest_name}.json", manifest)   # в Done — только ролики
         xl_ = [json.dumps({"date": str(xmas_state.get("day")), "made_at": now.isoformat(timespec="minutes"),

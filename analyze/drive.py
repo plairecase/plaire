@@ -148,6 +148,17 @@ def remove_video_folder(path: str) -> None:
     _run("purge", f"{REMOTE}{path}", "--drive-use-trash=true")
 
 
+def move_video_folder(src: str, dst: str) -> None:
+    """Перенести папку одного ролика внутри Done (Done/<дата>/<номер> → Done/_xmas_TEST/<номер>): ничего не удаляет."""
+    import re
+
+    pat = r"Done/(\d{4}-\d{2}-\d{2}|_xmas_TEST|_agents_TEST)/\d{1,3}"
+    if not (re.fullmatch(pat, src) and re.fullmatch(pat, dst)):
+        raise DriveError(f"переносить можно только папку ролика внутри Done, а не «{src}» → «{dst}»")
+    _check_writable(dst)
+    _run("moveto", f"{REMOTE}{src}", f"{REMOTE}{dst}")
+
+
 UTF8_PROBE = "Plaire 👀👇🖤 — кириллица, ёЁ, €29 · ü é ñ · #mensstyle\n"
 
 

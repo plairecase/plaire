@@ -1,0 +1,43 @@
+# Предпросмотр, который записался как ролик дня, — обратно в тест (18.12: пробные сборки x19a после полуночи по
+# Таллину легли в Done/2026-12-19/1 и /2 и в used.json). Папки ролика переносятся в Done/_xmas_TEST (ничего не
+# удаляется), запись — из манифеста дня в манифест теста, день запуска — из used.json, строка — из журнала праздника.
+# Пишет только в Done и _autoedit_state.
+name: Предпросмотр обратно в тест
+on:
+  workflow_dispatch:
+    inputs:
+      folders:
+        description: "Папки роликов через запятую, например 2026-12-19/1,2026-12-19/2"
+        required: true
+
+concurrency:
+  group: plaire-autoedit
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  undo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Установить rclone
+        timeout-minutes: 20
+        run: bash scripts/install_tools.sh
+      - name: Подключить Google Диск
+        env:
+          GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
+          GDRIVE_OAUTH_TOKEN: ${{ secrets.GDRIVE_OAUTH_TOKEN }}
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: bash scripts/setup_rclone.sh
+      - name: Перенести
+        env:
+          IN_FOLDERS: ${{ inputs.folders }}
+        run: python -m scripts.undo_preview "$IN_FOLDERS"

@@ -19,7 +19,7 @@ on:
         options: [all, premium, promote]
         default: all
       scripts:
-        description: "Сценарии: файл (agents/scripts/….json) или agents:ГГГГ-ММ-ДД — сценарий ИИ-агентов (с vision=true — режиссёр)"
+        description: "Сценарии: файл (agents/scripts/….json), agents:ГГГГ-ММ-ДД — сценарий ИИ-агентов (с vision=true — режиссёр), xmas:ГГГГ-ММ-ДД:id; preview: впереди — предпросмотр (Done/_xmas_TEST, без used.json)"
         required: false
         default: ""
       motion:
