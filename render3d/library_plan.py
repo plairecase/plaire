@@ -45,17 +45,19 @@ def lib_cfg(cfg: dict) -> dict:
 
 
 def script_hash(shot: str | None = None) -> str:
-    """Ключ скрипта. Планы пакета зависят и от пакета с декорацией (sets.py), сцены — от blender_scenes.py и sets.py
-    (материалы декорации), студийные — только от blender_library.py и лукдева: правка пакета или сцен не
-    перерисовывает готовую студийную библиотеку, правка сцен — пакет."""
+    """Ключ скрипта. Планы пакета зависят и от пакета с декорацией (sets.py), сцены — от общего кода blender_scenes.py,
+    своей функции сцены и sets.py (материалы декорации), студийные — только от blender_library.py и лукдева: правка
+    пакета или сцен не перерисовывает студийную библиотеку, правка одной сцены — другие сцены и пакет."""
     from render3d import blender_pack as pack
     from render3d import blender_scenes as scenes
     h = hashlib.sha1()
     files = ["render3d/blender_library.py", "render3d/lookdev.py"] + (
         ["render3d/blender_pack.py", "render3d/sets.py"] if shot in pack.SHOTS else
-        ["render3d/blender_scenes.py", "render3d/sets.py"] if shot in scenes.SHOTS else [])   # декорация — часть плана
+        ["render3d/sets.py"] if shot in scenes.SHOTS else [])   # декорация — часть плана
     for p in files:
         h.update((ROOT / p).read_bytes())
+    if shot in scenes.SHOTS:                               # сцена — общий код и только своя функция (source_key)
+        h.update(scenes.source_key(shot).encode())
     return h.hexdigest()[:10]
 
 

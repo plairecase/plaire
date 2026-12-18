@@ -2,7 +2,7 @@
 уникальным»).
 
 Полный кадр (mp4): чехол в декорации бренда — травертин, штукатурка, лён, галька — при естественном свете без полос
-и узоров (владелец 17.12): солнце, окно, верхний свет галереи, пасмурное небо, тёплая лампа в глубине. У каждой сцены
+и узоров (владелец 17.12): солнце, окно, верхний свет галереи, пасмурное небо. У каждой сцены
 своя декорация, свой свет, своя камера и своё действие (SCENES — тест сторожит, что они не повторяются).
 
 Чехол — GLB владельца (как blender_library: не генерируется), цвет кожи — та же калибровка ΔE2000 к реальному кадру;
@@ -34,7 +34,7 @@ SHOTS = {
     "sc_pebble_stack": ("пасмурный свет из окна: чехол мягко опускается на стопку гладкой гальки", 75, "scene"),
     "sc_linen_flatlay": ("вид сверху: чехол ложится на льняную ткань, косое вечернее солнце, травертиновое блюдце", 75, "scene"),
     "sc_slot_slide": ("чехол выезжает из узкой щели между двумя плитами травертина — видно, какой он тонкий", 75, "scene"),
-    "sc_table_open": ("край каменного стола на уровне глаз: створка открывается в контровом вечернем свете, лампа в глубине", 90, "scene"),
+    "sc_table_open": ("край каменного стола на уровне глаз: створка открывается в контровом вечернем свете, ваза и чаша в глубине", 90, "scene"),
     "sc_gallery_turn": ("галерея: чехол на поворотном диске высокого постамента под верхним светом, камера снизу", 90, "scene"),
     "sc_wall_lean": ("чехол прислонён к стене, солнце сбоку кладёт его тень на стену, камера едет вбок", 90, "scene"),
     "sc_ring_float": ("чехол парит внутри каменного кольца и поворачивается, золотой боковой свет, камера отъезжает", 90, "scene"),
@@ -58,7 +58,7 @@ SCENES = {
     "sc_slot_slide": {"set": "две плиты на основании", "light": "дневное солнце справа спереди",
                       "camera": "лёгкий наезд сверху", "action": "выезжает из щели",
                       "tone": {"cognac": "stone", "black": "tan"}, "end_at": 0.85},
-    "sc_table_open": {"set": "край стола, лампа и ваза в глубине", "light": "контровое вечернее солнце",
+    "sc_table_open": {"set": "край стола, ваза и каменная чаша в глубине", "light": "контровое вечернее солнце",
                       "camera": "на уровне стола, макро", "action": "открывается",
                       "tone": {"cognac": "sand", "black": "stone"}, "end_at": 0.9},
     "sc_gallery_turn": {"set": "постамент, поворотный диск, ниша", "light": "верхний свет галереи",
@@ -235,6 +235,269 @@ def _loc(case, f, x=0.0, y=0.0, z=0.0):
     bl._key(case, "location", f, (x, y, z))
 
 
+# ------------------------------------------------------------------ сцены по одной: правка одной сцены
+# перерисовывает только её (ключ рендера — source_key: общий код + своя функция + свои записи SHOTS/SCENES)
+def _sc_morning_sun(k):
+    sc, case, objs, F, t, zb, zc, mn, mx, thick = k
+    zf = zb - 0.28
+    _cyc(zf, t["wall"], 1.9)
+    _box("block", (1.05, 0.56, 0.28), (0.06, 0.06, zf + 0.14), t["podium"], pores=0.35, bump=0.03)
+    _ball("pebble", 0.065, (0.43, 0.18, zb + 0.065), t["arch"])
+    # восход: солнце низко слева (8°) поднимается до 24°, тёплый янтарь → мягкий тёплый белый
+    # солнце спереди слева: длинная тень чехла лежит на стене за ним и укорачивается по мере подъёма
+    _sun([(1, (0.5, 0.84, -0.16), 3.2, (1.0, 0.56, 0.3)),
+          (F // 2, (0.48, 0.8, -0.3), 4.4, (1.0, 0.72, 0.5)),
+          (F, (0.45, 0.76, -0.45), 5.4, (1.0, 0.86, 0.72))], angle=2.0)
+    win = _soft("set_window", (-2.6, -1.0, zf + 1.9), (0, 0.3, zf + 0.6), 2.2, 110, SKY, size_y=2.8)
+    for f, k in ((1, 0.6), (F, 1.0)):                    # утро: небо светлеет вместе с солнцем
+        win.data.energy = 110 * k
+        win.data.keyframe_insert("energy", frame=f)
+    bg = _world((0.62, 0.56, 0.5), 0.12)
+    for f, v in ((1, 0.12), (F, 0.28)):
+        bg["Strength"].default_value = v
+        bg["Strength"].keyframe_insert("default_value", frame=f)
+    _rot(case, 1, -14)
+    _rot(case, F, -4)
+    cam, tgt = bl._camera((0, -3.95, zc + 0.6), (0, 0, zc + AIM_UP), lens=75, fstop=3.2)
+    _cam_track(cam, tgt, [(1, (0, -3.95, zc + 0.6), (0, 0, zc + AIM_UP)),
+                          (F, (0, -3.45, zc + 0.48), (0, 0, zc + AIM_UP))])
+
+
+def _sc_stone_steps(k):
+    sc, case, objs, F, t, zb, zc, mn, mx, thick = k
+    zf = zb - 0.66
+    _cyc(zf, t["wall"], 2.2)
+    # лестница уходит от камеры вверх и вправо-влево (не симметрично): чехол на средней ступени
+    for i, (y0, y1, top, dx) in enumerate(((-0.95, -0.28, zb - 0.22, 0.28), (-0.28, 0.3, zb, 0.0),
+                                           (0.3, 0.95, zb + 0.22, -0.3))):
+        _box(f"step{i}", (1.5, y1 - y0, top - zf), (dx, (y0 + y1) / 2, (top + zf) / 2),
+             (t["podium"], t["step"], t["podium"])[i], pores=0.3, bump=0.03, bevel=0.015)
+    _sun([(1, (0.62, 0.7, -0.35), 6.0, GOLD_SUN)], angle=3.0)
+    _soft("set_window", (-2.5, -0.9, zf + 1.9), (0, 0.25, zf + 0.75), 2.2, 70, (0.78, 0.86, 1.0), size_y=2.8)
+    _world((0.45, 0.5, 0.6), 0.15)
+    _rot(case, 1, 18)
+    cam, tgt = bl._camera((0, -3.7, zb + 0.08), (0, 0, zc + 0.1), lens=75, fstop=3.2)
+    # кран: снизу (видны подступенки) → сверху (видны проступи и тень чехла на ступени)
+    _cam_track(cam, tgt, [(1, (0.1, -3.75, zb + 0.08), (0, 0, zc + 0.1)),
+                          (F, (-0.05, -3.45, zc + 1.05), (0, 0, zc + AIM_UP))])
+
+
+def _sc_arcade_orbit(k):
+    from render3d import sets
+    sc, case, objs, F, t, zb, zc, mn, mx, thick = k
+    zf = zb - 0.5
+    wall = 1.7
+    _cyc(zf, t["wall"], wall)
+    _cyl("podium", 0.42, zf, zb, (0.0, 0.05), t["podium"], pores=0.35, bump=0.04)
+    for i, x in enumerate((-1.05, 0.0, 1.05)):
+        sets._arch(f"arch{i}", x, wall - 0.1, 0.78, 1.95, zf, 0.08, t["arch"])
+    _sun([(1, (-0.65, 0.55, -0.55), 5.0, WARM_SUN)], angle=2.5)
+    _soft("set_window", (2.6, -0.9, zf + 1.9), (0, 0.25, zf + 0.75), 2.2, 240, SKY, size_y=2.8)
+    _world((0.62, 0.56, 0.5), 0.3)
+    r, h = 3.75, zc + 0.55
+    cam, tgt = bl._camera((0, -r, h), (0, 0, zc + AIM_UP), lens=75, fstop=3.5)
+    keys = []
+    for k in range(7):                                   # дуга облёта −22° → +20° ключами через 1/6 клипа
+        a = math.radians(-22 + 42 * k / 6)
+        f = 1 + round((F - 1) * k / 6)
+        keys.append((f, (r * math.sin(a), -r * math.cos(a), h), (0, 0, zc + AIM_UP)))
+    _cam_track(cam, tgt, keys)
+
+
+def _sc_pebble_stack(k):
+    sc, case, objs, F, t, zb, zc, mn, mx, thick = k
+    # три гладких камня; верхний — почти плоский: чехол на нём стоит
+    # верхний камень шире чехла (0.6 против ~0.41): чехол стоит на почти плоской середине, а не на краю
+    top = zb + 0.006                                     # низ чехла чуть утоплен в изгиб камня — касание
+    zf = top - 0.415
+    _cyc(zf, t["wall"], 2.0)
+    for name, (rx, ry, rz_), z, col, spin in (("peb0", (0.42, 0.34, 0.1), zf + 0.1, t["arch"], 12),
+                                              ("peb1", (0.34, 0.27, 0.075), zf + 0.255, t["step"], -20),
+                                              ("peb2", (0.3, 0.21, 0.05), zf + 0.365, t["podium"], 8)):
+        o = _ball(name, 1.0, (0.0, 0.05, z), col, rough=0.5, scale=(rx, ry, rz_))
+        o.rotation_euler.z = math.radians(spin)
+    # пасмурно: без солнца, большое окно слева и светлое небо — мягкие тени без края
+    _soft("set_window", (-2.4, -1.1, zf + 1.6), (0, 0.1, zf + 0.5), 3.2, 520, SKY, size_y=3.2)
+    _soft("set_bounce", (2.2, -1.6, zf + 0.9), (0, 0, zf + 0.5), 2.0, 90, (1.0, 0.95, 0.9))
+    _world((0.6, 0.6, 0.6), 0.42)
+    for f, z, a in ((1, 0.32, -26), (int(F * 0.55), 0.0, -10), (int(F * 0.63), 0.01, -9), (int(F * 0.72), 0.0, -8),
+                    (F, 0.0, -8)):
+        _loc(case, f, z=z)
+        _rot(case, f, a)
+    cam, tgt = bl._camera((0.35, -3.75, zc + 0.72), (0, 0, zc + 0.06), lens=75, fstop=3.5)
+    _cam_track(cam, tgt, [(1, (0.35, -3.75, zc + 0.72), (0, 0, zc + 0.06))])
+
+
+def _sc_linen_flatlay(k):
+    import bpy
+    from render3d import sets
+    sc, case, objs, F, t, zb, zc, mn, mx, thick = k
+    # чехол лицом вверх (как hero_push), длинная сторона — вверх по кадру
+    case.rotation_euler = (math.radians(-90), 0, 0)
+    mn2, _ = _box_of(objs)
+    zl = 0.0                                             # уровень ткани
+    lift = zl + 0.006 - mn2.z                            # спина чехла на ткани
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=180, y_subdivisions=180, size=4.0, location=(0, 0, zl))
+    cloth = bpy.context.object
+    cloth.name = "linen"
+    tex = bpy.data.textures.new("folds", type="CLOUDS")
+    tex.noise_scale = 0.45
+    d = cloth.modifiers.new("folds", "DISPLACE")
+    d.texture, d.strength, d.mid_level = tex, 0.06, 0.5
+    cloth.data.materials.append(sets._mat("set_linen", t["wall"], 0.95, bump=0.05))
+    bpy.ops.object.shade_smooth()
+    _cyl("dish", 0.17, zl, zl + 0.045, (-0.36, -0.52), t["podium"], pores=0.3, bump=0.02)
+    _ball("sphere", 0.065, (0.43, -0.28, zl + 0.065), t["arch"])
+    # низкое вечернее солнце из левого верхнего угла кадра: длинная мягкая тень вправо-вниз
+    _sun([(1, (0.78, -0.42, -0.46), 4.6, (1.0, 0.72, 0.46))], angle=2.2)
+    _soft("set_fill", (1.6, 1.2, zl + 2.2), (0, 0, zl), 2.0, 60, SKY)
+    _world((0.55, 0.56, 0.6), 0.26)
+    for f, z, a in ((1, 0.34, 30), (int(F * 0.55), 0.0, 12), (int(F * 0.62), 0.006, 11), (int(F * 0.7), 0.0, 10),
+                    (F, 0.0, 10)):
+        _loc(case, f, z=lift + 0.012 + z)          # складки ткани ±3 см: спина чехла над ними
+        bl._key(case, "rotation_euler", f, (math.radians(-90), 0.0, math.radians(a)))
+    # камера почти отвесно (наклон 3°: при строго отвесной у «верха кадра» нет направления); верх кадра — +y,
+    # чехол в нижней половине, сверху — ткань под надпись
+    H, ty = 2.75, 0.24
+    cam, tgt = bl._camera((0, ty - 0.12, zl + H), (0, ty, zl), lens=50, fstop=3.2)
+    _cam_track(cam, tgt, [(1, (-0.06, ty - 0.16, zl + H + 0.18), (-0.06, ty - 0.04, zl)),
+                          (F, (0.03, ty - 0.1, zl + H), (0.03, ty + 0.02, zl))])
+
+
+def _sc_slot_slide(k):
+    import bpy
+    sc, case, objs, F, t, zb, zc, mn, mx, thick = k
+    # чехол поднимается из щели между двумя вертикальными плитами (как карта из кармана): вся группа — в 3/4
+    zs = -0.3                                            # верх плит
+    zf = zs - 0.62 - 0.12
+    _cyc(zf, t["wall"], 2.1)
+    bpy.ops.object.empty_add(location=(0, 0, 0))
+    grp = bpy.context.object
+    grp.name = "slot"
+    gap = thick / 2 + 0.012
+    for i, s in enumerate((-1, 1)):
+        sl = _box(f"slab{i}", (0.64, 0.07, 0.62), (0, s * (gap + 0.035), zs - 0.31), t["podium"], pores=0.35,
+                  bump=0.03, bevel=0.01)
+        sl.parent = grp
+    base = _box("base", (1.0, 0.6, 0.12), (0, 0, zf + 0.06), t["step"], bump=0.02)
+    base.parent = grp
+    case.parent = grp
+    grp.rotation_euler.z = math.radians(30)
+    for f, z, a in ((1, zs - 0.14, 0), (int(F * 0.1), zs - 0.14, 0), (int(F * 0.66), zs + 0.37, -6),
+                    (int(F * 0.74), zs + 0.355, -7), (F, zs + 0.36, -7)):
+        _loc(case, f, z=z)
+        _rot(case, f, a)
+    _sun([(1, (-0.6, 0.55, -0.58), 5.0, WARM_SUN)], angle=2.5)
+    _soft("set_window", (-2.5, -0.9, zf + 1.9), (0, 0.25, zf + 0.75), 2.2, 160, SKY, size_y=2.8)
+    _world((0.62, 0.56, 0.5), 0.28)
+    cam, tgt = bl._camera((0, -3.85, 0.85), (0, 0, 0.2), lens=75, fstop=3.5)
+    _cam_track(cam, tgt, [(1, (0, -3.85, 0.85), (0, 0, 0.2)), (F, (0, -3.5, 0.78), (0, 0, 0.2))])
+
+
+def _sc_table_open(k):
+    import bpy
+    sc, case, objs, F, t, zb, zc, mn, mx, thick = k
+    zf = zb - 0.8
+    _cyc(zf, t["wall"], 3.4)
+    # массивная каменная столешница до пола: низ кадра — камень, а не размытый пол под тонкой плитой
+    _box("table", (3.0, 1.7, zb - zf), (0, 0.33, (zb + zf) / 2), t["podium"], pores=0.3, bump=0.02, bevel=0.018)
+    # створка уходит влево — справа за чехлом спокойный натюрморт в расфокусе: высокая ваза, низкая каменная чаша
+    # и шар в ней (владелец 18.12: «С фонарем выглядит нелепо, поменяй» — светящегося шара-лампы больше нет)
+    _cyl("vase", 0.08, zb, zb + 0.4, (0.3, 1.25), t["arch"], bump=0.01)
+    _cyl("bowl", 0.13, zb, zb + 0.055, (0.46, 0.72), t["step"], pores=0.3, bump=0.02)
+    _ball("bowl_ball", 0.055, (0.44, 0.71, zb + 0.105), t["arch"])
+    # вечернее солнце сзади слева: контур по кромкам и створке; стена не заслоняет его (не отбрасывает тень)
+    _sun([(1, (0.42, -0.78, -0.33), 5.0, GOLD_SUN)], angle=3.0)
+    for o in bpy.data.objects:
+        if o.name.startswith("cyc"):
+            o.visible_shadow = False
+    # окно слева спереди: лицо чехла и стена в мягком свете (контровое солнце стену не освещает)
+    _soft("set_window", (-2.4, -1.6, zb + 1.3), (0.2, 1.2, zb + 0.4), 2.6, 330, SKY, size_y=2.6)
+    _world((0.6, 0.56, 0.52), 0.3)
+    _rot(case, 1, 22)
+    _rot(case, F, 14)
+    # камера на уровне стола: открытый чехол целиком в кадре (≤ FILL ширины), сверху — место под текст
+    # кадр — от ширины закрытого чехла: открытый в кадре в OPEN_WIDE раз шире (лист 18.12 на модели владельца).
+    # Габарит модели на открытом кадре давал камеру втрое дальше — чехол был на 17 % ширины кадра
+    lens = 85
+    half = math.atan(18.0 * 9 / 16 / lens)
+    dist = max(bl.CAM_DIST * 0.85, OPEN_WIDE * (mx.x - mn.x) / FILL / (2 * math.tan(half)) - mn.y)
+    cx = -0.25 * (mx.x - mn.x)                           # створка уходит влево — кадр чуть левее центра чехла
+    cam, tgt = bl._camera((cx + 0.12, -dist * 1.07, zb + 0.32), (cx, 0, zc + AIM_UP), lens=lens, fstop=2.4)
+    _cam_track(cam, tgt, [(1, (cx + 0.12, -dist * 1.07, zb + 0.32), (cx, 0, zc + AIM_UP)),
+                          (F, (cx + 0.06, -dist, zb + 0.3), (cx, 0, zc + AIM_UP))])
+
+
+def _sc_gallery_turn(k):
+    sc, case, objs, F, t, zb, zc, mn, mx, thick = k
+    disk_h = 0.025
+    zf = zb - disk_h - 1.0
+    wall = 1.8
+    _cyc(zf, t["wall"], wall, R=0.3)
+    _box("niche", (1.25, 0.08, 2.7), (0, wall - 0.05, zf + 1.35), t["step"], bump=0.015)
+    _box("pedestal", (0.62, 0.62, 1.0), (0, 0.04, zf + 0.5), t["podium"], pores=0.3, bump=0.03)
+    disk = _cyl("disk", 0.27, zb - disk_h, zb, (0.0, 0.04), t["arch"], bump=0.0)
+    # верхний свет галереи (фонарь в потолке): ровный, сверху, без солнца; слабое тёплое отражение от пола
+    _soft("set_sky", (0, 0.3, zb + 2.4), (0, 0.1, zb), 2.6, 420, SKY)
+    _soft("set_bounce", (1.8, -2.0, zb + 0.2), (0, 0, zb + 0.2), 1.8, 110, (1.0, 0.92, 0.84))
+    _world((0.66, 0.6, 0.54), 0.14)
+    for f, a in ((1, -40), (F, 40)):
+        _rot(case, f, a)
+        bl._key(disk, "rotation_euler", f, (0.0, 0.0, math.radians(a)))
+    cam, tgt = bl._camera((0, -3.6, zb - 0.06), (0, 0, zc + AIM_UP), lens=75, fstop=3.2)
+    _cam_track(cam, tgt, [(1, (0, -3.7, zb - 0.06), (0, 0, zc + AIM_UP)),
+                          (F, (0, -3.35, zb - 0.02), (0, 0, zc + AIM_UP))])
+
+
+def _sc_wall_lean(k):
+    sc, case, objs, F, t, zb, zc, mn, mx, thick = k
+    case.rotation_euler = (math.radians(-11), 0, math.radians(-8))   # верх уходит назад — к стене
+    lmn, lmx = _box_of(objs)
+    zf = lmn.z
+    wall = lmx.y + 0.004
+    _cyc(zf, t["wall"], wall, R=0.06)
+    _box("block", (0.3, 0.26, 0.17), (0.58, wall - 0.16, zf + 0.085), t["podium"], pores=0.3, bump=0.02)
+    _ball("fg", 0.16, (-0.48, -1.15, zf + 0.16), t["arch"])        # передний план в расфокусе
+    # солнце справа: тень чехла ложится на стену влево; мягкий отсвет комнаты спереди слева
+    _sun([(1, (-0.76, 0.55, -0.36), 5.4, (1.0, 0.8, 0.6))], angle=2.0)
+    _soft("set_bounce", (-2.0, -2.2, zf + 0.9), (0, 0, zf + 0.35), 2.0, 80, (1.0, 0.95, 0.9))
+    _world((0.6, 0.56, 0.52), 0.25)
+    zc = (lmn.z + lmx.z) / 2
+    cam, tgt = bl._camera((-0.45, -3.4, zc + 0.45), (-0.14, 0, zc + AIM_UP), lens=75, fstop=2.8)
+    _cam_track(cam, tgt, [(1, (-0.45, -3.4, zc + 0.45), (-0.14, 0, zc + AIM_UP)),
+                          (F, (0.45, -3.4, zc + 0.42), (0.14, 0, zc + AIM_UP))])
+
+
+def _sc_ring_float(k):
+    import bpy
+    from render3d import sets
+    sc, case, objs, F, t, zb, zc, mn, mx, thick = k
+    R, r = 0.47, 0.055
+    zr = zb - 0.22                                       # нижний край кольца — на основании
+    zring = zr + R + r
+    zf = zr - 0.12
+    _cyc(zf, t["wall"], 2.0)
+    bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=r, major_segments=160, minor_segments=32,
+                                     location=(0, 0, zring), rotation=(math.radians(90), 0, 0))
+    ring = bpy.context.object
+    ring.name = "ring"
+    ring.data.materials.append(sets._mat("set_ring", t["podium"], 0.8, bump=0.02, pores=0.3))
+    bpy.ops.object.shade_smooth()
+    _box("base", (0.5, 0.3, 0.13), (0, 0, zf + 0.065), t["step"], bump=0.02)
+    _sun([(1, (0.86, 0.34, -0.28), 6.0, GOLD_SUN)], angle=2.5)
+    _soft("set_bounce", (0.8, -2.6, zring + 0.3), (0, 0, zring), 2.0, 90, (1.0, 0.94, 0.88))
+    _world((0.5, 0.52, 0.6), 0.18)
+    for f, a, dz in ((1, -55, 0.0), (F // 2, -8, 0.022), (F, 35, 0.0)):
+        _rot(case, f, a)
+        _loc(case, f, z=zring + dz)
+    zc = zring
+    cam, tgt = bl._camera((0, -3.7, zc + 0.35), (0, 0, zc + 0.1), lens=75, fstop=3.5)
+    _cam_track(cam, tgt, [(1, (0, -3.7, zc + 0.35), (0, 0, zc + 0.1)), (F, (0, -4.35, zc + 0.42), (0, 0, zc + 0.1))])
+
+
+BUILDERS = {s: globals()[f"_{s}"] for s in SHOTS}
+
+
 def build(shot: str, model: str, color: str, frames: int, tune: dict | None = None):
     import bpy
     from render3d import sets
@@ -248,234 +511,30 @@ def build(shot: str, model: str, color: str, frames: int, tune: dict | None = No
     mn, mx = _box_of(objs)
     zb = mn.z                                                # низ чехла в покое (чехол стоит, центр в 0)
     t = sets.tones(field_of(shot, color))
-    zc = 0.0
-    if shot == "sc_morning_sun":
-        zf = zb - 0.28
-        _cyc(zf, t["wall"], 1.9)
-        _box("block", (1.05, 0.56, 0.28), (0.06, 0.06, zf + 0.14), t["podium"], pores=0.35, bump=0.03)
-        _ball("pebble", 0.065, (0.43, 0.18, zb + 0.065), t["arch"])
-        # восход: солнце низко слева (8°) поднимается до 24°, тёплый янтарь → мягкий тёплый белый
-        # солнце спереди слева: длинная тень чехла лежит на стене за ним и укорачивается по мере подъёма
-        _sun([(1, (0.5, 0.84, -0.16), 3.2, (1.0, 0.56, 0.3)),
-              (F // 2, (0.48, 0.8, -0.3), 4.4, (1.0, 0.72, 0.5)),
-              (F, (0.45, 0.76, -0.45), 5.4, (1.0, 0.86, 0.72))], angle=2.0)
-        win = _soft("set_window", (-2.6, -1.0, zf + 1.9), (0, 0.3, zf + 0.6), 2.2, 110, SKY, size_y=2.8)
-        for f, k in ((1, 0.6), (F, 1.0)):                    # утро: небо светлеет вместе с солнцем
-            win.data.energy = 110 * k
-            win.data.keyframe_insert("energy", frame=f)
-        bg = _world((0.62, 0.56, 0.5), 0.12)
-        for f, v in ((1, 0.12), (F, 0.28)):
-            bg["Strength"].default_value = v
-            bg["Strength"].keyframe_insert("default_value", frame=f)
-        _rot(case, 1, -14)
-        _rot(case, F, -4)
-        cam, tgt = bl._camera((0, -3.95, zc + 0.6), (0, 0, zc + AIM_UP), lens=75, fstop=3.2)
-        _cam_track(cam, tgt, [(1, (0, -3.95, zc + 0.6), (0, 0, zc + AIM_UP)),
-                              (F, (0, -3.45, zc + 0.48), (0, 0, zc + AIM_UP))])
-    elif shot == "sc_stone_steps":
-        zf = zb - 0.66
-        _cyc(zf, t["wall"], 2.2)
-        # лестница уходит от камеры вверх и вправо-влево (не симметрично): чехол на средней ступени
-        for i, (y0, y1, top, dx) in enumerate(((-0.95, -0.28, zb - 0.22, 0.28), (-0.28, 0.3, zb, 0.0),
-                                               (0.3, 0.95, zb + 0.22, -0.3))):
-            _box(f"step{i}", (1.5, y1 - y0, top - zf), (dx, (y0 + y1) / 2, (top + zf) / 2),
-                 (t["podium"], t["step"], t["podium"])[i], pores=0.3, bump=0.03, bevel=0.015)
-        _sun([(1, (0.62, 0.7, -0.35), 6.0, GOLD_SUN)], angle=3.0)
-        _soft("set_window", (-2.5, -0.9, zf + 1.9), (0, 0.25, zf + 0.75), 2.2, 70, (0.78, 0.86, 1.0), size_y=2.8)
-        _world((0.45, 0.5, 0.6), 0.15)
-        _rot(case, 1, 18)
-        cam, tgt = bl._camera((0, -3.7, zb + 0.08), (0, 0, zc + 0.1), lens=75, fstop=3.2)
-        # кран: снизу (видны подступенки) → сверху (видны проступи и тень чехла на ступени)
-        _cam_track(cam, tgt, [(1, (0.1, -3.75, zb + 0.08), (0, 0, zc + 0.1)),
-                              (F, (-0.05, -3.45, zc + 1.05), (0, 0, zc + AIM_UP))])
-    elif shot == "sc_arcade_orbit":
-        zf = zb - 0.5
-        wall = 1.7
-        _cyc(zf, t["wall"], wall)
-        _cyl("podium", 0.42, zf, zb, (0.0, 0.05), t["podium"], pores=0.35, bump=0.04)
-        for i, x in enumerate((-1.05, 0.0, 1.05)):
-            sets._arch(f"arch{i}", x, wall - 0.1, 0.78, 1.95, zf, 0.08, t["arch"])
-        _sun([(1, (-0.65, 0.55, -0.55), 5.0, WARM_SUN)], angle=2.5)
-        _soft("set_window", (2.6, -0.9, zf + 1.9), (0, 0.25, zf + 0.75), 2.2, 240, SKY, size_y=2.8)
-        _world((0.62, 0.56, 0.5), 0.3)
-        r, h = 3.75, zc + 0.55
-        cam, tgt = bl._camera((0, -r, h), (0, 0, zc + AIM_UP), lens=75, fstop=3.5)
-        keys = []
-        for k in range(7):                                   # дуга облёта −22° → +20° ключами через 1/6 клипа
-            a = math.radians(-22 + 42 * k / 6)
-            f = 1 + round((F - 1) * k / 6)
-            keys.append((f, (r * math.sin(a), -r * math.cos(a), h), (0, 0, zc + AIM_UP)))
-        _cam_track(cam, tgt, keys)
-    elif shot == "sc_pebble_stack":
-        # три гладких камня; верхний — почти плоский: чехол на нём стоит
-        # верхний камень шире чехла (0.6 против ~0.41): чехол стоит на почти плоской середине, а не на краю
-        top = zb + 0.006                                     # низ чехла чуть утоплен в изгиб камня — касание
-        zf = top - 0.415
-        _cyc(zf, t["wall"], 2.0)
-        for name, (rx, ry, rz_), z, col, spin in (("peb0", (0.42, 0.34, 0.1), zf + 0.1, t["arch"], 12),
-                                                  ("peb1", (0.34, 0.27, 0.075), zf + 0.255, t["step"], -20),
-                                                  ("peb2", (0.3, 0.21, 0.05), zf + 0.365, t["podium"], 8)):
-            o = _ball(name, 1.0, (0.0, 0.05, z), col, rough=0.5, scale=(rx, ry, rz_))
-            o.rotation_euler.z = math.radians(spin)
-        # пасмурно: без солнца, большое окно слева и светлое небо — мягкие тени без края
-        _soft("set_window", (-2.4, -1.1, zf + 1.6), (0, 0.1, zf + 0.5), 3.2, 520, SKY, size_y=3.2)
-        _soft("set_bounce", (2.2, -1.6, zf + 0.9), (0, 0, zf + 0.5), 2.0, 90, (1.0, 0.95, 0.9))
-        _world((0.6, 0.6, 0.6), 0.42)
-        for f, z, a in ((1, 0.32, -26), (int(F * 0.55), 0.0, -10), (int(F * 0.63), 0.01, -9), (int(F * 0.72), 0.0, -8),
-                        (F, 0.0, -8)):
-            _loc(case, f, z=z)
-            _rot(case, f, a)
-        cam, tgt = bl._camera((0.35, -3.75, zc + 0.72), (0, 0, zc + 0.06), lens=75, fstop=3.5)
-        _cam_track(cam, tgt, [(1, (0.35, -3.75, zc + 0.72), (0, 0, zc + 0.06))])
-    elif shot == "sc_linen_flatlay":
-        # чехол лицом вверх (как hero_push), длинная сторона — вверх по кадру
-        case.rotation_euler = (math.radians(-90), 0, 0)
-        mn2, _ = _box_of(objs)
-        zl = 0.0                                             # уровень ткани
-        lift = zl + 0.006 - mn2.z                            # спина чехла на ткани
-        bpy.ops.mesh.primitive_grid_add(x_subdivisions=180, y_subdivisions=180, size=4.0, location=(0, 0, zl))
-        cloth = bpy.context.object
-        cloth.name = "linen"
-        tex = bpy.data.textures.new("folds", type="CLOUDS")
-        tex.noise_scale = 0.45
-        d = cloth.modifiers.new("folds", "DISPLACE")
-        d.texture, d.strength, d.mid_level = tex, 0.06, 0.5
-        cloth.data.materials.append(sets._mat("set_linen", t["wall"], 0.95, bump=0.05))
-        bpy.ops.object.shade_smooth()
-        _cyl("dish", 0.17, zl, zl + 0.045, (-0.36, -0.52), t["podium"], pores=0.3, bump=0.02)
-        _ball("sphere", 0.065, (0.43, -0.28, zl + 0.065), t["arch"])
-        # низкое вечернее солнце из левого верхнего угла кадра: длинная мягкая тень вправо-вниз
-        _sun([(1, (0.78, -0.42, -0.46), 4.6, (1.0, 0.72, 0.46))], angle=2.2)
-        _soft("set_fill", (1.6, 1.2, zl + 2.2), (0, 0, zl), 2.0, 60, SKY)
-        _world((0.55, 0.56, 0.6), 0.26)
-        for f, z, a in ((1, 0.34, 30), (int(F * 0.55), 0.0, 12), (int(F * 0.62), 0.006, 11), (int(F * 0.7), 0.0, 10),
-                        (F, 0.0, 10)):
-            _loc(case, f, z=lift + 0.012 + z)          # складки ткани ±3 см: спина чехла над ними
-            bl._key(case, "rotation_euler", f, (math.radians(-90), 0.0, math.radians(a)))
-        # камера почти отвесно (наклон 3°: при строго отвесной у «верха кадра» нет направления); верх кадра — +y,
-        # чехол в нижней половине, сверху — ткань под надпись
-        H, ty = 2.75, 0.24
-        cam, tgt = bl._camera((0, ty - 0.12, zl + H), (0, ty, zl), lens=50, fstop=3.2)
-        _cam_track(cam, tgt, [(1, (-0.06, ty - 0.16, zl + H + 0.18), (-0.06, ty - 0.04, zl)),
-                              (F, (0.03, ty - 0.1, zl + H), (0.03, ty + 0.02, zl))])
-    elif shot == "sc_slot_slide":
-        # чехол поднимается из щели между двумя вертикальными плитами (как карта из кармана): вся группа — в 3/4
-        zs = -0.3                                            # верх плит
-        zf = zs - 0.62 - 0.12
-        _cyc(zf, t["wall"], 2.1)
-        bpy.ops.object.empty_add(location=(0, 0, 0))
-        grp = bpy.context.object
-        grp.name = "slot"
-        gap = thick / 2 + 0.012
-        for i, s in enumerate((-1, 1)):
-            sl = _box(f"slab{i}", (0.64, 0.07, 0.62), (0, s * (gap + 0.035), zs - 0.31), t["podium"], pores=0.35,
-                      bump=0.03, bevel=0.01)
-            sl.parent = grp
-        base = _box("base", (1.0, 0.6, 0.12), (0, 0, zf + 0.06), t["step"], bump=0.02)
-        base.parent = grp
-        case.parent = grp
-        grp.rotation_euler.z = math.radians(30)
-        for f, z, a in ((1, zs - 0.14, 0), (int(F * 0.1), zs - 0.14, 0), (int(F * 0.66), zs + 0.37, -6),
-                        (int(F * 0.74), zs + 0.355, -7), (F, zs + 0.36, -7)):
-            _loc(case, f, z=z)
-            _rot(case, f, a)
-        _sun([(1, (-0.6, 0.55, -0.58), 5.0, WARM_SUN)], angle=2.5)
-        _soft("set_window", (-2.5, -0.9, zf + 1.9), (0, 0.25, zf + 0.75), 2.2, 160, SKY, size_y=2.8)
-        _world((0.62, 0.56, 0.5), 0.28)
-        cam, tgt = bl._camera((0, -3.85, 0.85), (0, 0, 0.2), lens=75, fstop=3.5)
-        _cam_track(cam, tgt, [(1, (0, -3.85, 0.85), (0, 0, 0.2)), (F, (0, -3.5, 0.78), (0, 0, 0.2))])
-    elif shot == "sc_table_open":
-        zf = zb - 0.8
-        _cyc(zf, t["wall"], 3.4)
-        # массивная каменная столешница до пола: низ кадра — камень, а не размытый пол под тонкой плитой
-        _box("table", (3.0, 1.7, zb - zf), (0, 0.33, (zb + zf) / 2), t["podium"], pores=0.3, bump=0.02, bevel=0.018)
-        # створка уходит влево — справа за чехлом ваза и лампа (в кадре, в расфокусе)
-        _cyl("vase", 0.08, zb, zb + 0.4, (0.36, 1.15), t["arch"], bump=0.01)
-        # тёплая лампа в глубине — светлое пятно в расфокусе (настоящий источник, светит слабо)
-        lamp = _ball("lamp", 0.085, (0.52, 2.5, zb + 0.5), (1.0, 0.8, 0.6), rough=0.3)
-        b = lamp.data.materials[0].node_tree.nodes["Principled BSDF"]
-        b.inputs["Emission Color"].default_value = (1.0, 0.72, 0.45, 1)
-        b.inputs["Emission Strength"].default_value = 6.0
-        # вечернее солнце сзади слева: контур по кромкам и створке; стена не заслоняет его (не отбрасывает тень)
-        _sun([(1, (0.42, -0.78, -0.33), 5.0, GOLD_SUN)], angle=3.0)
-        for o in bpy.data.objects:
-            if o.name.startswith("cyc"):
-                o.visible_shadow = False
-        # окно слева спереди: лицо чехла и стена в мягком свете (контровое солнце стену не освещает)
-        _soft("set_window", (-2.4, -1.6, zb + 1.3), (0.2, 1.2, zb + 0.4), 2.6, 330, SKY, size_y=2.6)
-        _world((0.6, 0.56, 0.52), 0.3)
-        _rot(case, 1, 22)
-        _rot(case, F, 14)
-        # камера на уровне стола: открытый чехол целиком в кадре (≤ FILL ширины), сверху — место под текст
-        # кадр — от ширины закрытого чехла: открытый в кадре в OPEN_WIDE раз шире (лист 18.12 на модели владельца).
-        # Габарит модели на открытом кадре давал камеру втрое дальше — чехол был на 17 % ширины кадра
-        lens = 85
-        half = math.atan(18.0 * 9 / 16 / lens)
-        dist = max(bl.CAM_DIST * 0.85, OPEN_WIDE * (mx.x - mn.x) / FILL / (2 * math.tan(half)) - mn.y)
-        cx = -0.25 * (mx.x - mn.x)                           # створка уходит влево — кадр чуть левее центра чехла
-        cam, tgt = bl._camera((cx + 0.12, -dist * 1.07, zb + 0.32), (cx, 0, zc + AIM_UP), lens=lens, fstop=2.4)
-        _cam_track(cam, tgt, [(1, (cx + 0.12, -dist * 1.07, zb + 0.32), (cx, 0, zc + AIM_UP)),
-                              (F, (cx + 0.06, -dist, zb + 0.3), (cx, 0, zc + AIM_UP))])
-    elif shot == "sc_gallery_turn":
-        disk_h = 0.025
-        zf = zb - disk_h - 1.0
-        wall = 1.8
-        _cyc(zf, t["wall"], wall, R=0.3)
-        _box("niche", (1.25, 0.08, 2.7), (0, wall - 0.05, zf + 1.35), t["step"], bump=0.015)
-        _box("pedestal", (0.62, 0.62, 1.0), (0, 0.04, zf + 0.5), t["podium"], pores=0.3, bump=0.03)
-        disk = _cyl("disk", 0.27, zb - disk_h, zb, (0.0, 0.04), t["arch"], bump=0.0)
-        # верхний свет галереи (фонарь в потолке): ровный, сверху, без солнца; слабое тёплое отражение от пола
-        _soft("set_sky", (0, 0.3, zb + 2.4), (0, 0.1, zb), 2.6, 420, SKY)
-        _soft("set_bounce", (1.8, -2.0, zb + 0.2), (0, 0, zb + 0.2), 1.8, 110, (1.0, 0.92, 0.84))
-        _world((0.66, 0.6, 0.54), 0.14)
-        for f, a in ((1, -40), (F, 40)):
-            _rot(case, f, a)
-            bl._key(disk, "rotation_euler", f, (0.0, 0.0, math.radians(a)))
-        cam, tgt = bl._camera((0, -3.6, zb - 0.06), (0, 0, zc + AIM_UP), lens=75, fstop=3.2)
-        _cam_track(cam, tgt, [(1, (0, -3.7, zb - 0.06), (0, 0, zc + AIM_UP)),
-                              (F, (0, -3.35, zb - 0.02), (0, 0, zc + AIM_UP))])
-    elif shot == "sc_wall_lean":
-        case.rotation_euler = (math.radians(-11), 0, math.radians(-8))   # верх уходит назад — к стене
-        lmn, lmx = _box_of(objs)
-        zf = lmn.z
-        wall = lmx.y + 0.004
-        _cyc(zf, t["wall"], wall, R=0.06)
-        _box("block", (0.3, 0.26, 0.17), (0.58, wall - 0.16, zf + 0.085), t["podium"], pores=0.3, bump=0.02)
-        _ball("fg", 0.16, (-0.48, -1.15, zf + 0.16), t["arch"])        # передний план в расфокусе
-        # солнце справа: тень чехла ложится на стену влево; мягкий отсвет комнаты спереди слева
-        _sun([(1, (-0.76, 0.55, -0.36), 5.4, (1.0, 0.8, 0.6))], angle=2.0)
-        _soft("set_bounce", (-2.0, -2.2, zf + 0.9), (0, 0, zf + 0.35), 2.0, 80, (1.0, 0.95, 0.9))
-        _world((0.6, 0.56, 0.52), 0.25)
-        zc = (lmn.z + lmx.z) / 2
-        cam, tgt = bl._camera((-0.45, -3.4, zc + 0.45), (-0.14, 0, zc + AIM_UP), lens=75, fstop=2.8)
-        _cam_track(cam, tgt, [(1, (-0.45, -3.4, zc + 0.45), (-0.14, 0, zc + AIM_UP)),
-                              (F, (0.45, -3.4, zc + 0.42), (0.14, 0, zc + AIM_UP))])
-    elif shot == "sc_ring_float":
-        R, r = 0.47, 0.055
-        zr = zb - 0.22                                       # нижний край кольца — на основании
-        zring = zr + R + r
-        zf = zr - 0.12
-        _cyc(zf, t["wall"], 2.0)
-        bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=r, major_segments=160, minor_segments=32,
-                                         location=(0, 0, zring), rotation=(math.radians(90), 0, 0))
-        ring = bpy.context.object
-        ring.name = "ring"
-        ring.data.materials.append(sets._mat("set_ring", t["podium"], 0.8, bump=0.02, pores=0.3))
-        bpy.ops.object.shade_smooth()
-        _box("base", (0.5, 0.3, 0.13), (0, 0, zf + 0.065), t["step"], bump=0.02)
-        _sun([(1, (0.86, 0.34, -0.28), 6.0, GOLD_SUN)], angle=2.5)
-        _soft("set_bounce", (0.8, -2.6, zring + 0.3), (0, 0, zring), 2.0, 90, (1.0, 0.94, 0.88))
-        _world((0.5, 0.52, 0.6), 0.18)
-        for f, a, dz in ((1, -55, 0.0), (F // 2, -8, 0.022), (F, 35, 0.0)):
-            _rot(case, f, a)
-            _loc(case, f, z=zring + dz)
-        zc = zring
-        cam, tgt = bl._camera((0, -3.7, zc + 0.35), (0, 0, zc + 0.1), lens=75, fstop=3.5)
-        _cam_track(cam, tgt, [(1, (0, -3.7, zc + 0.35), (0, 0, zc + 0.1)), (F, (0, -4.35, zc + 0.42), (0, 0, zc + 0.1))])
-    else:
-        raise ValueError(shot)
+    BUILDERS[shot]((sc, case, objs, F, t, zb, 0.0, mn, mx, thick))
     sc.frame_set(1)
     return sc, {"rig_curves": rig, "thickness": round(thick, 4), "objs": objs, "case": case}
+
+
+def source_key(shot: str) -> str:
+    """Текст для ключа рендера сцены: общий код модуля без функций сцен и без таблиц SHOTS / SCENES / OPENING +
+    своя функция сцены + свои записи таблиц. Правка одной сцены перерисовывает только её (владелец 18.12 правил стол)."""
+    import ast
+    src = Path(__file__).read_text()
+    tree = ast.parse(src)
+    tables = {"SHOTS", "SCENES", "OPENING"}
+    cut, own = [], ""
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("_sc_"):
+            cut.append(node)
+            if node.name == f"_{shot}":
+                own = ast.get_source_segment(src, node)
+        elif isinstance(node, ast.Assign) and any(isinstance(x, ast.Name) and x.id in tables for x in node.targets):
+            cut.append(node)
+    lines = src.splitlines(keepends=True)
+    drop = {i for n in cut for i in range(n.lineno - 1, n.end_lineno)}
+    common = "".join(x for i, x in enumerate(lines) if i not in drop)
+    return common + own + repr(SHOTS[shot]) + repr(SCENES[shot]) + repr(OPENING.get(shot))
 
 
 # ------------------------------------------------------------------ цвет надписи бита над сценой

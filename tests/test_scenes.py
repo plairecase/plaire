@@ -131,3 +131,16 @@ def test_scene_segment_ends_when_action_done():
     assert abs(sg.src_start + sg.src_dur - 0.95 * 2.5) < 0.01              # чехол уже сел к концу бита
     e2 = {"file": "sc_arcade_orbit_cognac.mp4", "frames": 90, "fps": 30, "shot": "sc_arcade_orbit"}
     assert abs(lib3d_segment("sc_arcade_orbit_cognac", e2, 1.5, "cognac").src_start - 0.36) < 0.01
+
+
+def test_editing_one_scene_rerenders_only_it():
+    # владелец 18.12 правил одну сцену («с фонарём выглядит нелепо»): ключ сцены — общий код и своя функция
+    keys = {s: scenes.source_key(s) for s in scenes.SHOTS}
+    assert "bowl" in keys["sc_table_open"] and "bowl" not in keys["sc_ring_float"]
+    assert "torus" in keys["sc_ring_float"] and "torus" not in keys["sc_table_open"]
+    common = keys["sc_ring_float"].split("def _sc_ring_float")[0]
+    assert "def build(" in common and "def _sc_" not in common             # общий код в ключе каждой сцены
+    assert len({lp.script_hash(s) for s in scenes.SHOTS}) == 10
+    assert set(scenes.BUILDERS) == set(scenes.SHOTS)
+    src = (ROOT / "render3d" / "blender_scenes.py").read_text()
+    assert "Emission Strength" not in src.split("def _sc_table_open")[1].split("\ndef ")[0]   # без фонаря-лампы
