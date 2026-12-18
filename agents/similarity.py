@@ -161,6 +161,18 @@ def hamming(a: str, b: str) -> int:
     return bin(int(a, 16) ^ int(b, 16)).count("1")
 
 
+FACT_WORDS = {"eco", "leather", "eco-leather", "ultra", "slim", "ultra-slim", "holds", "hidden", "magnetic",
+              "magnet", "closure", "cognac", "brown", "midnight", "black", "free", "eu", "shipping", "returns",
+              "14-day", "day", "14", "2", "two"}
+
+
+def caption_core(caption: str) -> str:
+    """Подпись для сравнения новизны: первая строка без хэштегов, сайта и обязательных фактов бренда
+    (eco-leather, holds 2, ultra-slim, цвет, доставка) — их требует короткий формат описания, это не повтор."""
+    words = re.sub(r"[^\w\s'€-]", " ", first_line(caption).lower()).split()
+    return " ".join(w for w in words if w not in FACT_WORDS and w.strip("-") not in FACT_WORDS)
+
+
 def first_line(caption: str) -> str:
     """Первая строка подписи без хэштегов и plaire.eu: в однострочных описаниях (с 18.12) общий хвост
     «plaire.eu #plaire …» иначе делал бы все подписи похожими."""

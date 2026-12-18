@@ -64,7 +64,7 @@ Use the recent-video patterns below only to avoid repeating them; never copy a r
   one short sentence with "condom case" (facts only from the brand facts above, e.g. holds 2 / free EU shipping)
   + " plaire.eu " + exactly 3 hashtags, the first being #plaire. No emoji, no numbers that are not brand facts,
   no banned hashtags (#fyp, #viral …).
-  Example: "Your wallet crushes them. This condom case doesn't. Holds 2, free EU shipping. plaire.eu #plaire #condomcase #giftforhim"
+  Example of the FORM only (write your own words, never reuse it): "Cards go in the wallet, condoms get their own condom case. Holds 2. plaire.eu #plaire #condomcase #giftforhim"
   No extra lines, no "Link in bio" line, no hashtag lists. Do not start with "Plaire".
 - pinned_comment: one short question to the viewer ending with " 👇".
 

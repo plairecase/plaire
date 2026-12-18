@@ -521,7 +521,18 @@ def test_writer_caption_example_passes_checks():
     import re
     from qc.text_check import check_caption, short_caption
     txt = (ROOT / "agents" / "prompts" / "writer.md").read_text(encoding="utf-8")
-    ex = re.search(r'Example: "([^"]+)"', txt.split("## Captions", 1)[1]).group(1)
+    ex = re.search(r'Example[^"]*"([^"]+)"', txt.split("## Captions", 1)[1]).group(1)
     assert check_caption(ex, "tiktok") == [] and check_caption(ex, "instagram") == []
     assert short_caption(ex) == ex
     assert "#fyp" not in short_caption("Slim condom case.\nHolds 2.\n#fyp #plaire")
+
+
+def test_caption_novelty_ignores_mandatory_brand_facts():
+    from agents import similarity as sim
+    from agents.checks import similar
+    a = "An ultra-slim condom case in cognac eco-leather."
+    b = "secret santa but make it brave ultra-slim eco-leather condom case plaire.eu #plaire"
+    assert similar(sim.caption_core(a), [("d", sim.caption_core(b))], 0.2, None, [a, b]) is None
+    c = "A condom case that won't bulge in your pocket."
+    d = "Crushed in your pocket? Try a condom case"
+    assert similar(sim.caption_core(c), [("d", sim.caption_core(d))], 0.2, None, [c, d])

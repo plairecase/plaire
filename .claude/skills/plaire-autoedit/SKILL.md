@@ -325,7 +325,7 @@ Done/2026-11-27/
 Если нужного кадра нет, бери 3D-рендер или пропусти слайд (минимум 5 слайдов). Каждый слайд проходит валидатор текста.
 
 ### Подписи
-- **С 18.12 описания всегда короткие** (TikTok, Instagram, YouTube): одна строка до 150 символов — короткая фраза с «condom case» (факты только из brand.json) + `plaire.eu` + ровно 3 хэштега, первый `#plaire`; без `#fyp`/`#viral` (brand.json). Пример: `Your wallet crushes them. This condom case doesn't. Holds 2, free EU shipping. plaire.eu #plaire #condomcase #giftforhim`.
+- **С 18.12 описания всегда короткие** (TikTok, Instagram, YouTube): одна строка до 150 символов — короткая фраза с «condom case» (факты только из brand.json) + `plaire.eu` + ровно 3 хэштега, первый `#plaire`; без `#fyp`/`#viral` (brand.json). Пример: `Cards go in the wallet, condoms get their own condom case. Holds 2. plaire.eu #plaire #condomcase #giftforhim`.
 - `qc.text_check.short_caption()` приводит любую подпись к этой форме (уже короткие не трогает); её вызывают сборка (`make_videos`), праздничный план и публикация (`scripts/publish.py`, страховка). `check_caption` требует эту форму.
 - Если версия `music`: отдельной последней строкой `[sound: <title>, <bpm> BPM, from <start_s>s]` — для владельца, перед публикацией удаляется.
 

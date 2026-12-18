@@ -104,7 +104,7 @@ def check(c: dict, script: dict, cfg: dict, shots: list[dict] | None, allowed: l
     recent = _recent(archive, last)
     corpus = [r.get("hook", "") for r in archive] + [sim.first_line(r.get("caption_tt", "")) for r in archive]
     hooks_old = [(r.get("date", "?"), r.get("hook", "")) for r in recent]
-    caps_old = [(r.get("date", "?"), sim.first_line(r.get("caption_tt", ""))) for r in recent]
+    caps_old = [(r.get("date", "?"), sim.caption_core(r.get("caption_tt", ""))) for r in recent]
     why_h = similar(script["hook"]["text"][0], hooks_old, sc.get("hook_tfidf", 0.24), sc.get("hook_emb"), corpus)
     notes = []
     if why_h and script.get("hook_backup"):
@@ -117,7 +117,7 @@ def check(c: dict, script: dict, cfg: dict, shots: list[dict] | None, allowed: l
             why_h = None
     if why_h:
         errs.append("похожесть хука: " + why_h)
-    why_c = similar(sim.first_line((script.get("captions") or {}).get("tiktok", "")), caps_old,
+    why_c = similar(sim.caption_core((script.get("captions") or {}).get("tiktok", "")), caps_old,
                     sc.get("caption_tfidf", 0.2), sc.get("caption_emb"), corpus)
     if why_c:
         errs.append("похожесть подписи TikTok: " + why_c)
