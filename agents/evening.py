@@ -281,6 +281,7 @@ def main(argv=None) -> int:
     ap.add_argument("--mode", choices=["evening", "measure", "scout"], default="evening")
     ap.add_argument("--day", help="дата сценария (по умолчанию завтра по UTC)")
     ap.add_argument("--no-batch", action="store_true", help="без пакетного режима (дороже вдвое)")
+    ap.add_argument("--force", action="store_true", help="писать сценарий, даже если на этот день он уже есть")
     a = ap.parse_args(argv)
     cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
     ac = cfg.get("agents") or {}
@@ -292,6 +293,12 @@ def main(argv=None) -> int:
     WORK.mkdir(exist_ok=True)
     day = dt.date.fromisoformat(a.day) if a.day else (dt.datetime.now(dt.timezone.utc).date() + dt.timedelta(days=1))
     st = cfg["drive"]["state"]
+    if a.mode == "evening" and not a.force:
+        # сценарий на этот день уже написан (запуск вручную раньше расписания) — второй раз не платим
+        have = drive.read_json(f"{st}/agents/chosen/{day.isoformat()}.json", None)
+        if have and have.get("winner"):
+            print(f"Сценарий агентов на {day} уже есть ({have['winner']}) — вечерний запуск ничего не делает")
+            return 0
     state = load_state(drive, cfg)
     print(f"Годных планов: {len(state['shots'])}; в архиве {len(state['archive'])} роликов", flush=True)
     spend = llm.Spend(cfg, state["budget"])
