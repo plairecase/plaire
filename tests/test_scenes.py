@@ -144,3 +144,16 @@ def test_editing_one_scene_rerenders_only_it():
     assert set(scenes.BUILDERS) == set(scenes.SHOTS)
     src = (ROOT / "render3d" / "blender_scenes.py").read_text()
     assert "Emission Strength" not in src.split("def _sc_table_open")[1].split("\ndef ")[0]   # без фонаря-лампы
+
+
+def test_scene_text_moves_to_clean_top_zone():
+    # реальный план ставил надпись под чехлом (top 1100) — на сцене она легла бы на чехол: сверху, где мерили цвет
+    texts = ["Bold one.", "Daily carry", "Goes anywhere", "In any pocket", "Get yours."]
+    for lay, want in (("L3", 330), ("L1", 300)):
+        p = _plan(texts)
+        for s in p.props["screens"]:
+            s["top"], s["layout"] = 1100, lay
+        hybrid.apply(p, _scene_lib(), BRAND)
+        i = next(k for k, c in enumerate(p.props["clips"]) if str(c.get("lib3d", "")).startswith("sc_"))
+        assert p.props["screens"][i]["top"] == want
+        assert scenes.TEXT_ZONE[0] * 1920 <= want <= scenes.TEXT_ZONE[1] * 1920

@@ -219,7 +219,10 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
         exit_ = None
         if not sc.get("holdEnd") and i < len(screens) - 1:
             nxt_loop = screens[i + 1].get("role") == "loop"
-            if style == "apple" and heavy < 2 and not nxt_loop and n >= 1.6 * fps and rng.random() < 0.35:
+            # разрез строки — только на крупном шрифте (L1 92 px, L2): на L3 (70 px) половины строк на уходе
+            # читались как перечёркнутый / двоящийся текст (ролик 18.12, проверка Claude text_readable)
+            big = (sc.get("layout") or "L1") in ("L1", "L2")
+            if style == "apple" and big and heavy < 2 and not nxt_loop and n >= 1.6 * fps and rng.random() < 0.35:
                 exit_ = "split_reveal"
                 heavy += 1
             elif style == "apple" and i == len(screens) - 2 and rng.random() < 0.3:

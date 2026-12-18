@@ -331,6 +331,9 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
                 if s is not None:
                     s["color"] = "white" if e_d.get("ink") == LIGHT_INK else "ink"
                     s["scrim"] = False
+                    # надпись — в чистой зоне сцены сверху (её цвет мерили там, TEXT_ZONE): место под чехлом
+                    # реального плана (_place_text «под чехлом») на сцене легло бы на чехол и пол
+                    s["top"] = 330 if s.get("layout") == "L3" else 300
                 notes.append(f"гибрид: бит {ci + 1} — сцена Plaire «{cid_d}» ({e_d.get('desc', '')[:60]})")
                 used.add(ci)
                 continue

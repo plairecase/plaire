@@ -409,6 +409,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", default="test", choices=["test", "daily"])
     ap.add_argument("--force", action="store_true", help="daily: пересобрать, даже если ролики дня уже есть")
+    ap.add_argument("--preview", action="store_true",
+                    help="предпросмотр (владелец 18.12 «чтобы завтра вышел очень хороший ролик»): ролик в Done, но "
+                         "used.json и журнал праздника не трогаем — завтрашний выбор кадров, сцены и приёма тот же")
     ap.add_argument("--no-vision", action="store_true", help="без проверки Claude (тесты не тратят кредит)")
     ap.add_argument("--seed", type=int)
     ap.add_argument("--quality-compare", action="store_true",
@@ -448,6 +451,11 @@ def main(argv=None) -> int:
     if (xmas_day and xmas_day != now.date()) or any(xmas_id_days.get(x, now.date().isoformat()) != now.date().isoformat()
                                                     for x in xmas_ids):
         folder = "_xmas_TEST"
+    # предпросмотр: тест праздничного сценария будущего дня — ролик этого дня ещё соберёт ежедневный запуск;
+    # запись теста в used.json увела бы его на другие кадры, сцену и приём середины (владелец 18.12)
+    future_ = [dt.date.fromisoformat(xmas_id_days[x]) for x in xmas_ids if x in xmas_id_days] or \
+        ([xmas_day] if xmas_day else [])
+    preview = bool(args.preview or (future_ and min(future_) > now.date()))
     # ИИ-агенты (задание 17.12): «--scripts agents:2026-12-18» — ролик по сценарию агентов (chosen/<дата>.json);
     # пока агенты не включены владельцем (этапы 1–2) — тест в Done/_agents_TEST, не в папку дня
     agents_cfg = cfg.get("agents") or {}
@@ -2226,14 +2234,14 @@ def main(argv=None) -> int:
                            "phase": it_.get("phase"), "promo": bool(it_.get("promo")), "cutoff": it_.get("cutoff_used"),
                            "spare": "_spare" in str(it_.get("script_id"))}, ensure_ascii=False)
                for i_, it_ in enumerate(manifest["items"]) if it_.get("season")]
-        if xl_:                                            # праздники: что реально ушло в монтаж (раздел 1)
+        if xl_ and not preview:                       # праздники: что реально ушло в монтаж (раздел 1)
             lp_ = f"{dcfg['state']}/holiday/xmas_2026_log.jsonl"
             drive.write_text(lp_, drive.read_text(lp_, "") + "\n".join(xl_) + "\n")
         drive.write_json(f"{dcfg['state']}/covers_index.json", cov_index_new)
         if cov_claude:
             drive.write_json(f"{dcfg['state']}/agents_budget.json", cov_budget_new)
-        # ручные запуски — тоже настоящие ролики: в used.json; тесты ИИ-агентов (_agents_TEST) — нет (не публикуются)
-        if folder != "_agents_TEST":
+        # ручные запуски — тоже настоящие ролики: в used.json; тесты ИИ-агентов (_agents_TEST) и предпросмотр — нет
+        if folder != "_agents_TEST" and not preview:
             used_all.setdefault("days", []).append({
                 "date": f"{now:%Y-%m-%d}", "hooks": [r["plan"].hook_id for r in results],
                 "texts": [x for r in results for x in getattr(r["plan"], "text_ids", [])],
@@ -2270,6 +2278,9 @@ def main(argv=None) -> int:
     # --- отчёт
     hooks = {t["id"]: t for t in texts}
     L = [f"# Шаг 4. Тестовые ролики ({folder})", "", f"seed: `{seed}` (повторить тот же монтаж: run с этим seed)", ""]
+    if preview:
+        L += ["Предпросмотр: в used.json и журнал праздника не записан — ежедневный запуск выберет кадры, сцену "
+              "и приём середины так же, как здесь.", ""]
     if xmas_state:
         made_ = {(getattr(r["plan"], "script", None) or {}).get("plan_id") for r in results}
         plan_ids_ = [v_["id"] for v_ in (xmas_mod.day_plan(xmas_state["day"]) or {}).get("videos", [])]

@@ -500,3 +500,17 @@ def test_sfx_zoom_cuts_also_alternate():
             (by_cut[c["from"]] for c in clips[1:])]
     assert main == ["whoosh", "whoosh", "whoosh", "shutter", "whoosh"], by_cut
     assert "hit" in by_cut[clips[1]["from"]]
+
+
+def test_split_exit_only_on_big_text():
+    """Ролик 18.12: на L3 (70 px) уход «разрез строки» читался как перечёркнутый / двоящийся текст — только L1/L2."""
+    from planner import motion
+    seen = {"L1": set(), "L3": set()}
+    for lay in seen:
+        for seed in range(40):
+            sc = [{"from": 70 * k, "durationInFrames": 70, "text": t, "role": r, "layout": lay}
+                  for k, (t, r) in enumerate([("Why not just a wallet?", "hook"), ("01 — Holds 2, flat", "answer"),
+                                              ("02 — Hidden magnetic closure", "answer"), ("plaire.eu", "cta")])]
+            motion.assign(sc, "apple", 60 / 100, 30, random.Random(seed))
+            seen[lay] |= {(s["motion"].get("exit") or {}).get("preset") for s in sc}
+    assert "split_reveal" in seen["L1"] and "split_reveal" not in seen["L3"], seen
