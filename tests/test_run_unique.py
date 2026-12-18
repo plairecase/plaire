@@ -126,3 +126,22 @@ def test_closed_case_from_same_take_not_twice_in_a_row():
         r = caster.cast({"beats": [HOOK, b1]}, shots, _ctx(rng=random.Random(seed)), 0.5, ["black"])
         files = [c["shot"]["file"]["name"] for c in r["chosen"]]
         assert r["ok"] and files[0] != files[1], files
+
+
+def test_hybrid_3d_beat_takes_either_colour():
+    # гибрид: 3D-бит рисует реальный план — цвет 3D-модели не держит его на единственном чёрном дубле хука
+    def mk(sid, fname, color):
+        s = _mk(sid, fname, hero=8)
+        s["shot"]["vision"]["color"] = color
+        return s
+    shots = [mk("IMG_1384#1", "IMG_1384.MOV", "black"), mk("IMG_1384#2", "IMG_1384.MOV", "black"),
+             mk("IMG_1438#1", "IMG_1438.MOV", "cognac")]
+    b3 = {"n": 2, "beats": [3, 4], "role": "a_detail_light_line",
+          "shot_need": {"need": "hero_closed", "color": "black"}}
+    script = {"beats": [HOOK, b3], "mix": True}
+    for seed in range(6):
+        r = caster.cast(script, shots, _ctx(rng=random.Random(seed), hybrid_on=True), 0.5, ["black"])
+        assert [c["shot"]["file"]["name"] for c in r["chosen"]] == ["IMG_1384.MOV", "IMG_1438.MOV"]
+    # без гибрида 3D рисуется моделью цвета ролика — бит 2 остаётся чёрным
+    r = caster.cast(script, shots, _ctx(), 0.5, ["black"])
+    assert r["chosen"][1]["shot"]["shot"]["vision"]["color"] == "black"

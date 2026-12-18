@@ -103,6 +103,12 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
         pools = []
         for i, b in enumerate(beats):
             d = (b["beats"][1] - b["beats"][0] + 1) * unit
+            sn_b = b.get("shot_need") or {}
+            if i and script.get("mix") and getattr(ctx, "hybrid_on", False) and BEATS.get(b["role"], {}).get("three") \
+                    and sn_b.get("color") == C:
+                # гибрид: 3D-бит рисует реальный план (3D — сцены гибрида), цвет 3D-модели ему не нужен — оба цвета.
+                # Иначе чёрный бит 2 брал единственный чёрный студийный дубль хука (предпросмотр x19a 18.12)
+                b = {**b, "shot_need": {**{k: x for k, x in sn_b.items() if k != "color"}, "mix_colors": True}}
             cand = candidates(b, shots, C, world, d)
             # запасной вид кадра (shot_need.alt): хук с открытием чехла — нет годного плана (подбор кадров отбросил,
             # «чехла не видно») → обычный показ, а не ролик без хука (тест x16a 17.12)
