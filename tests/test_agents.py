@@ -555,3 +555,16 @@ def test_evening_attempts_cap_per_day():
     from agents import evening
     assert evening.attempts_of({"winner": None}) == 1          # запись до 18.12 без поля — одна попытка
     assert evening.attempts_of({"attempts": 2}) >= evening.MAX_ATTEMPTS
+
+
+def test_too_long_hook_swaps_to_fitting_backup():
+    c = _cand()
+    c["hook"] = "Where do your condoms go / on a long night out?"
+    c["beats"][0]["on_screen"] = c["hook"]
+    errs, s = _check(c)
+    assert errs == [], errs
+    assert s["hook"]["text"] == [c["hook_backup"]] and s["beats"][0]["on_screen"] == c["hook_backup"]
+    assert any("не влезает" in n for n in s["agent"]["code_notes"])
+    c["hook_backup"] = "Where do your condoms go on a long night out?"
+    errs2, _ = _check(c)
+    assert any(e.startswith("экран 1") for e in errs2)

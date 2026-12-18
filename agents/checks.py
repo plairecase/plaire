@@ -92,6 +92,13 @@ def feasible(script: dict, shots: list[dict], unit: float = UNIT) -> str | None:
     return None if r.get("ok") else ("нет кадров: " + (r.get("why") or "?"))
 
 
+def _hook_errs(script: dict) -> list[str]:
+    """Ошибки только первого экрана (хука): длина, строки в раскладке, время чтения."""
+    from planner import script_video as sv
+    errs = texts_errors(script) + [f"монтаж: {e}" for e in sv.validate({**script, "max_s": None}, UNIT)]
+    return [e for e in errs if e.startswith("экран 1 ") or e.startswith("монтаж: бит 1:")]
+
+
 CAPTION_BODIES = ["{colour} eco-leather condom case, holds 2.", "A condom case that looks like a mini wallet. Holds 2.",
                   "Ultra-slim {colour} condom case, hidden magnetic closure.", "Two condoms, one ultra-slim condom case.",
                   "Eco-leather condom case with a hidden magnet. Holds 2."]
@@ -149,6 +156,15 @@ def check(c: dict, script: dict, cfg: dict, shots: list[dict] | None, allowed: l
             why_h = None
     if why_h:
         errs.append("похожесть хука: " + why_h)
+    # основной хук не влезает на экран (слов > 6, 3 строки в раскладке, не успеть прочитать), а запасной влезает —
+    # берём запасной, как при похожести (кандидат не теряем из-за длины одной фразы)
+    if not why_h and not any("запасной" in n for n in notes) and script.get("hook_backup") and _hook_errs(script):
+        alt = script["hook_backup"].strip()
+        s2 = {**script, "hook": {**script["hook"], "text": [alt]},
+              "beats": [({**b, "on_screen": alt} if i == 0 else b) for i, b in enumerate(script["beats"])]}
+        if not _hook_errs(s2) and not similar(alt, hooks_old, sc.get("hook_tfidf", 0.24), sc.get("hook_emb"), corpus):
+            notes.append(f"основной хук не влезает на экран ({_hook_errs(script)[0]}) — взят запасной «{alt}»")
+            script = s2
     why_c = similar(sim.caption_core((script.get("captions") or {}).get("tiktok", "")), caps_old,
                     sc.get("caption_tfidf", 0.2), sc.get("caption_emb"), corpus)
     if why_c:

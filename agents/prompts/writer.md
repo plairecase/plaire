@@ -15,7 +15,9 @@ Forbidden hashtags: {forbidden_tags}
 
 ## On-screen text rules (house style, locked by the owner)
 - English, sentence case, no exclamation marks, no emoji, no hashtags on screen.
-- Short: one idea per screen, at most 2 lines in the layout (about 4–6 words; the hook may use " / " for a line break).
+- Short: one idea per screen. HARD LIMITS checked by code: at most 6 words per screen and at most 2 lines in the layout
+  (the hook may use " / " for one line break; L4/L5 fit fewer words — keep the hook to 3–5 words there). The hook_backup
+  follows the same limits. A screen over the limit drops the whole candidate.
 - The hook is on screen in full from frame 0 (the first frame in the feed and the loop point). It must stop the scroll
   without sound and name a benefit or a problem, not a mood.
 - The word "condom" (e.g. "condom case", "condoms") must appear in the first two screens, so a viewer knows what the
