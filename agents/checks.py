@@ -92,6 +92,38 @@ def feasible(script: dict, shots: list[dict], unit: float = UNIT) -> str | None:
     return None if r.get("ok") else ("нет кадров: " + (r.get("why") or "?"))
 
 
+CAPTION_BODIES = ["{colour} eco-leather condom case, holds 2.", "A condom case that looks like a mini wallet. Holds 2.",
+                  "Ultra-slim {colour} condom case, hidden magnetic closure.", "Two condoms, one ultra-slim condom case.",
+                  "Eco-leather condom case with a hidden magnet. Holds 2."]
+CAPTION_TAGS = ["#plaire #condomcase #edc", "#plaire #condomcase #giftforhim", "#plaire #condomcase #mensaccessories"]
+
+
+def fresh_captions(script: dict, caps_old: list[tuple[str, str]], sc: dict, corpus: list[str]) -> dict | None:
+    """Короткие подписи TikTok/Instagram из хука сценария (он уже прошёл проверку новизны) и фактов brand.json;
+    первая, что не похожа на прошлые и проходит check_caption. → {"tiktok", "instagram"} или None."""
+    from qc import text_check
+    hook = " ".join(script["hook"]["text"]).replace(" / ", " ").strip()
+    if hook and hook[-1] not in ".!?":
+        hook += "."
+    colour = {"black": "Black", "cognac": "Cognac"}.get(script.get("color") or "", "")
+    screens = [b.get("on_screen") or "" for b in script["beats"] if b.get("on_screen")]
+    n = int(sum(map(ord, script.get("id", ""))))                      # детерминированный сдвиг, без случайности
+    for i in range(len(CAPTION_BODIES) * len(CAPTION_TAGS)):
+        body = CAPTION_BODIES[(n + i) % len(CAPTION_BODIES)].format(colour=colour).strip()
+        body = body[:1].upper() + body[1:]
+        tags = CAPTION_TAGS[(n + i // len(CAPTION_BODIES)) % len(CAPTION_TAGS)]
+        tt = text_check.short_caption(f"{hook} {body} plaire.eu {tags}")
+        if "condom case" not in tt.lower():
+            continue
+        if similar(sim.caption_core(tt), caps_old, sc.get("caption_tfidf", 0.2), sc.get("caption_emb"), corpus):
+            continue
+        ig = tt[:1].upper() + tt[1:]
+        errs = [e for k, t in (("tiktok", tt), ("instagram", ig)) for e in text_check.check_caption(t, k, screens)]
+        if not errs:
+            return {"tiktok": tt, "instagram": ig}
+    return None
+
+
 def check(c: dict, script: dict, cfg: dict, shots: list[dict] | None, allowed: list | None,
           archive: list[dict]) -> tuple[list[str], dict]:
     """→ (причины выбывания, сценарий — возможно с запасным хуком). Пустой список — кандидат идёт к критику."""
@@ -119,6 +151,13 @@ def check(c: dict, script: dict, cfg: dict, shots: list[dict] | None, allowed: l
         errs.append("похожесть хука: " + why_h)
     why_c = similar(sim.caption_core((script.get("captions") or {}).get("tiktok", "")), caps_old,
                     sc.get("caption_tfidf", 0.2), sc.get("caption_emb"), corpus)
+    if why_c:
+        # подпись — не повод терять сценарий: код ставит короткую подпись из хука и фактов бренда (без модели)
+        alt = fresh_captions(script, caps_old, sc, corpus)
+        if alt:
+            notes.append(f"подпись TikTok похожа на старую ({why_c}) — код поставил «{alt['tiktok']}»")
+            script = {**script, "captions": {**(script.get("captions") or {}), **alt}}
+            why_c = None
     if why_c:
         errs.append("похожесть подписи TikTok: " + why_c)
     errs += texts_errors(script)

@@ -209,6 +209,14 @@ def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.
     return out
 
 
+MAX_ATTEMPTS = 2          # попыток сценария на один день без победителя (ручной запуск + вечер); --force — ещё
+
+
+def attempts_of(chosen: dict) -> int:
+    """Сколько раз уже писали сценарий на этот день (записи до 18.12 без поля — одна попытка)."""
+    return int(chosen.get("attempts") or 1)
+
+
 def report(out: dict, spend: llm.Spend, log: list[str], scout_res: dict | None, mode: str) -> str:
     L = [f"# ИИ-агенты: {('замер (этап 1)' if mode == 'measure' else 'вечерний запуск')} — сценарий на {out.get('date')}", ""]
     L += [f"- {x}" for x in log]
@@ -299,6 +307,10 @@ def main(argv=None) -> int:
         if have and have.get("winner"):
             print(f"Сценарий агентов на {day} уже есть ({have['winner']}) — вечерний запуск ничего не делает")
             return 0
+        if have and attempts_of(have) >= MAX_ATTEMPTS:
+            print(f"Сценарий агентов на {day} уже пробовали {attempts_of(have)} раза без победителя — больше не "
+                  "платим (--force, чтобы попробовать ещё); утром шаблон daily_format")
+            return 0
     state = load_state(drive, cfg)
     print(f"Годных планов: {len(state['shots'])}; в архиве {len(state['archive'])} роликов", flush=True)
     spend = llm.Spend(cfg, state["budget"])
@@ -322,6 +334,8 @@ def main(argv=None) -> int:
                 except (llm.AgentOff, llm.AgentFailed) as e:
                     log.append(f"Сценарист/критик не сработали: {e} — завтра шаблон daily_format")
                     out = {"date": day.isoformat(), "winner": None, "why": str(e)}
+                prev = drive.read_json(f"{st}/agents/chosen/{day.isoformat()}.json", None)
+                out["attempts"] = (attempts_of(prev) if prev else 0) + 1
                 drive.write_json(f"{st}/agents/chosen/{day.isoformat()}.json",
                                  {k: v for k, v in out.items() if k != "candidates"} |
                                  {"candidates": [{k: v for k, v in c.items() if k != "raw"} for c in out.get("candidates") or []]})

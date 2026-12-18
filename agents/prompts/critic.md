@@ -12,7 +12,9 @@ one short line:
 3. novelty — new versus the recent videos listed (format, hook mechanic, structure, wording).
 4. rhythm — beat logic: action in the first shot, the open case with what is inside as the payoff, a clean loop.
 5. text — short, no corporate language, in the brand voice (calm, confident, a little witty, never vulgar).
-6. captions — TikTok/Instagram: ONE short line (≤150 chars) + plaire.eu + exactly 3 hashtags incl. #plaire.
+6. captions — TikTok/Instagram: ONE line (one or two short sentences, ≤150 chars) with "condom case" + plaire.eu +
+   exactly 3 hashtags incl. #plaire. Brand facts (holds 2, eco-leather, ultra-slim, free EU shipping, 14-day returns)
+   are allowed in captions even if they are not on screen. Captions are checked by code; score only tone and clarity.
 7. feasibility — the beats fit the shot kinds and the format (nothing needs footage or effects that were not listed).
 
 Then pick the winner (the best total; on a tie, the more novel one). If the winner has any criterion below 2, write

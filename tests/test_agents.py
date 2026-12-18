@@ -536,3 +536,22 @@ def test_caption_novelty_ignores_mandatory_brand_facts():
     c = "A condom case that won't bulge in your pocket."
     d = "Crushed in your pocket? Try a condom case"
     assert similar(sim.caption_core(c), [("d", sim.caption_core(d))], 0.2, None, [c, d])
+
+
+def test_similar_caption_is_replaced_by_code_not_eliminated():
+    c = _cand()
+    c["captions"] = {**c["captions"], "tiktok": "Calm and tidy, the condom case. plaire.eu #plaire #condomcase #edc"}
+    arch = [{"date": "2026-12-10", "hook": "Something unrelated.", "caption_tt": "Calm and tidy, this condom case"}]
+    errs, s = _check(c, archive=arch)
+    assert errs == [], errs
+    new = s["captions"]["tiktok"]
+    assert new != c["captions"]["tiktok"] and new.startswith("Wallets crush condoms.")
+    assert any("код поставил" in n for n in s["agent"]["code_notes"])
+    from qc.text_check import check_caption
+    assert check_caption(new, "tiktok") == [] and check_caption(s["captions"]["instagram"], "instagram") == []
+
+
+def test_evening_attempts_cap_per_day():
+    from agents import evening
+    assert evening.attempts_of({"winner": None}) == 1          # запись до 18.12 без поля — одна попытка
+    assert evening.attempts_of({"attempts": 2}) >= evening.MAX_ATTEMPTS
