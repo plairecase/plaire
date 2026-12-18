@@ -73,7 +73,8 @@ SCENES = {
 PALETTE = {"paper": "#F5F4F0", "stone": "#E7E2DA", "sand": "#BAAC9B", "tan": "#C27F61", "cognac": "#7D3617"}
 OPENING = {"sc_table_open": (0.2, 0.75, 112.0)}            # доля начала, конца, угол створки
 AIM_UP = 0.2                    # камера смотрит выше центра чехла: чехол в нижней половине, сверху место под текст
-FILL = 0.62                      # открытый чехол — не шире этой доли кадра
+FILL = 0.66                      # открытый чехол — не шире этой доли кадра
+OPEN_WIDE = 1.9                  # открытый чехол в кадре шире закрытого (створка уходит влево и к камере)
 
 
 def kind(shot: str) -> str:
@@ -405,16 +406,12 @@ def build(shot: str, model: str, color: str, frames: int, tune: dict | None = No
         _rot(case, 1, 22)
         _rot(case, F, 14)
         # камера на уровне стола: открытый чехол целиком в кадре (≤ FILL ширины), сверху — место под текст
-        sc.frame_set(F)
-        omn, omx = _box_of(objs)
-        # открытая створка почти вдвое шире закрытого чехла; без рига (створка не открылась) — тот же запас,
-        # иначе чехол занял бы две трети кадра
-        wide = max(omx.x - omn.x, 1.55 * (mx.x - mn.x))
+        # кадр — от ширины закрытого чехла: открытый в кадре в OPEN_WIDE раз шире (лист 18.12 на модели владельца).
+        # Габарит модели на открытом кадре давал камеру втрое дальше — чехол был на 17 % ширины кадра
         lens = 85
         half = math.atan(18.0 * 9 / 16 / lens)
-        dist = max(bl.CAM_DIST * 0.85, wide / FILL / (2 * math.tan(half)) - omn.y)
-        cx = (omn.x + omx.x) / 2
-        sc.frame_set(1)
+        dist = max(bl.CAM_DIST * 0.85, OPEN_WIDE * (mx.x - mn.x) / FILL / (2 * math.tan(half)) - mn.y)
+        cx = -0.25 * (mx.x - mn.x)                           # створка уходит влево — кадр чуть левее центра чехла
         cam, tgt = bl._camera((cx + 0.12, -dist * 1.07, zb + 0.32), (cx, 0, zc + AIM_UP), lens=lens, fstop=2.4)
         _cam_track(cam, tgt, [(1, (cx + 0.12, -dist * 1.07, zb + 0.32), (cx, 0, zc + AIM_UP)),
                               (F, (cx + 0.06, -dist, zb + 0.3), (cx, 0, zc + AIM_UP))])
