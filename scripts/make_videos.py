@@ -1615,7 +1615,8 @@ def main(argv=None) -> int:
         if getattr(p, "script", None):
             # ролик по сценарию: подписи написал сценарист — монтажёр их не меняет, только проверяет
             cap = p.script.get("captions") or {}
-            tt, ig = cap.get("tiktok", "").strip(), cap.get("instagram", "").strip()
+            # описания всегда короткие (владелец 18.12): одна строка + plaire.eu + 3 хэштега — уже короткие не меняются
+            tt, ig = text_check.short_caption(cap.get("tiktok", "")), text_check.short_caption(cap.get("instagram", ""))
             screens = [sc["text"].replace(" / ", " ") for sc in p.props["screens"]]
             errs = text_check.check_caption(tt, "tiktok", screens) + text_check.check_caption(ig, "instagram", screens)
             errs = [e for e in errs if not e.startswith("эмодзи")]      # спецификация агентов: эмодзи — только в подписях
@@ -1655,8 +1656,8 @@ def main(argv=None) -> int:
                 f"{prod['price']} · {prod['shipping_short']} · {prod['returns']}"
         else:
             cta_tt, cta_ig = cb["cta_tiktok"][ci], ""
-        tt = f"{hook}\n{facts}\n{cta_tt}\n{tags}"
-        ig = f"{hook}\n{facts}\n" + (f"{cta_ig}\n" if cta_ig else "") + f"Link in bio — {prod['site']}\n{tags}"
+        tt = text_check.short_caption(f"{hook}\n{facts}\n{cta_tt}\n{tags}")
+        ig = text_check.short_caption(f"{hook}\n{facts}\n" + (f"{cta_ig}\n" if cta_ig else "") + f"{prod['site']}\n{tags}")
         screens = [sc["text"] for sc in p.props["screens"]]
         errs = text_check.check_caption(tt, "tiktok", screens) + text_check.check_caption(ig, "instagram", screens)
         if errs:
@@ -2184,6 +2185,8 @@ def main(argv=None) -> int:
                     if not capqc.repeats({k_: caps.get(k_) or ""}, day_ + recent_):
                         continue
                     for cand_ in opts_.get(k_) or []:
+                        if k_ != "pinned_comment":
+                            cand_ = text_check.short_caption(cand_)       # старые сценарии: длинные варианты
                         errs_ = [] if k_ == "pinned_comment" else [
                             e for e in text_check.check_caption(cand_, k_, scr_) if not e.startswith("эмодзи")]
                         if not errs_ and not capqc.repeats({k_: cand_}, day_ + recent_):

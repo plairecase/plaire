@@ -177,6 +177,9 @@ def cover_public_url(cover_id: str, jid: str) -> str | None:
     return f"https://drive.usercontent.google.com/download?id={m.group(1)}&export=download"
 
 
+from qc.text_check import short_caption  # noqa: E402
+
+
 def ig_publish(video: Path, caption: str, cover_url: str | None = None) -> dict:
     try:
         return _ig_publish(video, caption, cover_url)
@@ -425,12 +428,12 @@ def run(publish_all: bool) -> int:
             for p in job.get("platforms") or []:
                 try:
                     if p == "instagram":
-                        results[p] = ig_publish(video, job.get("caption_instagram") or "", cover_url)
+                        results[p] = ig_publish(video, short_caption(job.get("caption_instagram") or ""), cover_url)
                     elif p == "tiktok":
-                        results[p] = tiktok(video, job.get("caption_tiktok") or "")
+                        results[p] = tiktok(video, short_caption(job.get("caption_tiktok") or ""))
                     elif p == "youtube":
                         from scripts import youtube
-                        results[p] = youtube.publish(video, job.get("caption_youtube") or job.get("caption_tiktok") or "",
+                        results[p] = youtube.publish(video, short_caption(job.get("caption_youtube") or job.get("caption_tiktok") or ""),
                                                      jid, WORK)
                     else:
                         results[p] = {"ok": False, "error": "неизвестная площадка"}

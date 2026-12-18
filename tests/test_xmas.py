@@ -66,15 +66,16 @@ def test_fact_errors():
 
 def test_hashtags_condomcase_and_pool():
     tags = xmas.hashtags("gift", 1, []).split()
-    assert tags[0] == "#condomcase" and 3 <= len(tags) <= 5
-    assert all(t in xmas.HASHTAG_POOLS["gift"] for t in tags[1:])
+    assert tags[:2] == ["#plaire", "#condomcase"] and len(tags) == 3
+    assert all(t in xmas.HASHTAG_POOLS["gift"] for t in tags[2:])
     assert xmas.hashtags("gift", 1, [frozenset(tags)]) != " ".join(tags)
 
 
 def test_pinned_and_instagram():
     a = xmas.scripts_for(D15, calendar=cal())[0]
     assert a["captions"]["pinned_comment"].startswith("Ships free across the EU")
-    assert a["captions"]["instagram"].splitlines()[-1] == "Free shipping across the EU · plaire.eu"
+    ig = a["captions"]["instagram"]
+    assert len(ig.splitlines()) == 1 and len(ig) <= 150 and "plaire.eu" in ig
     late = xmas.scripts_for(D26, calendar=cal())[0]
     assert late["captions"]["pinned_comment"].startswith("Holds 2, eco-leather")
 

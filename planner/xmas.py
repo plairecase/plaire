@@ -212,28 +212,23 @@ def fact_errors(text: str, promo: bool, cutoff: dt.date | None) -> list[str]:
 
 # ---------------------------------------------------------------- подписи
 def hashtags(phase: str, seed: int, recent_sets: list[frozenset]) -> str:
-    """#condomcase + 2–4 из пула фазы; набор не повторяет последние 10 роликов."""
+    """Ровно 3 хэштега: #plaire #condomcase + 1 из пула фазы; набор не повторяет последние 10 роликов."""
     import itertools
     pool = HASHTAG_POOLS[phase]
     rot = lambda xs: xs[(seed * 7) % len(xs):] + xs[:(seed * 7) % len(xs)]      # noqa: E731
-    combos = [c for k in (3, 2, 4) for c in rot(list(itertools.combinations(pool, k)))]
+    combos = rot(list(itertools.combinations(pool, 1)))
     recent = set(recent_sets[-10:])
     for c in combos:
-        if frozenset(("#condomcase",) + c) not in recent:
-            return " ".join(("#condomcase",) + c)
-    return " ".join(("#condomcase",) + combos[0])
+        if frozenset(("#plaire", "#condomcase") + c) not in recent:
+            return " ".join(("#plaire", "#condomcase") + c)
+    return " ".join(("#plaire", "#condomcase") + combos[0])
 
 
 def instagram(tt: str, tags: str, seed: int) -> str:
-    """Подпись Instagram из TikTok: та же мысль с заглавной, строка фактов, хэштеги, последняя — доставка и сайт."""
+    """Подпись Instagram = та же короткая строка, что в TikTok: одна строка + plaire.eu + 3 хэштега."""
+    from qc.text_check import short_caption
     body = tt.strip()
-    body = re.sub(r"\s*(→\s*)?plaire\.eu$", "", body)
-    body = re.sub(r"[,.]?\s*link in bio$", "", body).rstrip(" ·,")
-    body = body[:1].upper() + body[1:]
-    low = body.lower()
-    facts = [f for f in IG_FACTS[seed % len(IG_FACTS):] + IG_FACTS[:seed % len(IG_FACTS)]
-             if not all(w in low for w in ("holds", "magnetic"))]
-    return f"{body}\n{facts[0]}\n{tags}\n{IG_LAST}"
+    return short_caption(body[:1].upper() + body[1:] + " " + tags)
 
 
 def pinned(day: dt.date, promo: bool) -> str:
@@ -402,7 +397,8 @@ def build_script(day: dt.date, video: dict, phase: str, colour: str, world: str,
             b3["role"] = role3
             b3["shot_need"] = {**b3["shot_need"], "need": "hero_closed", "color": colour}
     colours_name = {"cognac": "Cognac", "black": "Black"}
-    tt = f"{txt['tiktok']}\n{tags}"
+    from qc.text_check import short_caption
+    tt = short_caption(f"{txt['tiktok']} {tags}")
     hook_lines = txt["hook"].split(" / ")
     tag = {"studio_paper": "studio", "gloves": "gloves", None: "mix"}.get(world, world)
     return {

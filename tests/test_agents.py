@@ -131,8 +131,8 @@ GOOD = {
               {"role": "a_hard_stop_loop", "need": "none", "units": 2, "on_screen": ""}],
     "visual_pack": {"layout": "L1", "text_anim": "reveal", "pace": "medium", "cut_style": "zoom_spin",
                     "transition_3d": "t_tumble"},
-    "captions": {"tiktok": "A condom case your wallet can't crush\nEco-leather, holds 2\n#condomcase #plaire #edc",
-                 "instagram": "A slim eco-leather condom case. Holds 2.\nLink in bio — plaire.eu\n#condomcase #edc #mensaccessories",
+    "captions": {"tiktok": "A condom case your wallet can't crush. Eco-leather, holds 2. plaire.eu #condomcase #plaire #edc",
+                 "instagram": "A slim eco-leather condom case. Holds 2. plaire.eu #condomcase #plaire #edc",
                  "pinned_comment": "Wallet or case?"},
     "why": "боль + ясный продукт",
 }
@@ -191,7 +191,7 @@ def test_good_candidate_passes_code_checks():
                                  "Loved by 1000 customers"])
 def test_fact_whitelist_eliminates(bad):
     c = _cand()
-    c["captions"] = {**c["captions"], "tiktok": f"A condom case. {bad}\nHolds 2\n#condomcase #plaire #edc"}
+    c["captions"] = {**c["captions"], "tiktok": f"A condom case. {bad} Holds 2. plaire.eu #condomcase #plaire #edc"}
     errs, _ = _check(c)
     assert any(e.startswith("TikTok") for e in errs), errs
     c2 = _cand()
@@ -448,7 +448,7 @@ def test_archive_reads_script_manifests_and_hook_words():
          "hook_id": "2026-12-14_gloves_story_black:hook", "template": "script",
          "structure": "a_introducing_open(open) → a_fact_single → close_click → a_hard_stop_loop",
          "files": {"music": "2026-12-14/2/video_music.mp4"},
-         "captions": {"tiktok": "your wallet crushes condoms 🖤 two condoms, one case\n#condomcase #plaire #edc"}},
+         "captions": {"tiktok": "your wallet crushes condoms 🖤 two condoms, one case plaire.eu #condomcase #plaire #edc"}},
         {"id": "2026-12-17_01", "type": "problem_solution", "script_id": "2026-12-17_x17b_mix_black",
          "hook_text": "Condom case > wallet.", "season": "xmas_2026", "files": {"clean": "2026-12-17/1/video_clean.mp4"},
          "captions": {"tiktok": "x"}}]}
@@ -506,3 +506,22 @@ def test_shadow_window_ends_by_itself():
     assert not evening.active({"enabled": False, "shadow": False}, dt.date(2026, 12, 18))
     cfg_ac = CFG["agents"]
     assert cfg_ac["enabled"] is False                                              # ролик дня — как раньше
+
+
+def test_short_captions_tail_does_not_count_as_similar():
+    from agents import similarity as sim
+    from qc import captions as capqc
+    a = "Your wallet crushes them. This condom case doesn't. plaire.eu #plaire #condomcase #giftforhim"
+    b = "Two condoms, one slim case. plaire.eu #plaire #condomcase #edc"
+    assert sim.first_line(a) == "Your wallet crushes them. This condom case doesn't."
+    assert capqc.similarity(a, b) < capqc.SIMILAR
+
+
+def test_writer_caption_example_passes_checks():
+    import re
+    from qc.text_check import check_caption, short_caption
+    txt = (ROOT / "agents" / "prompts" / "writer.md").read_text(encoding="utf-8")
+    ex = re.search(r'Example: "([^"]+)"', txt.split("## Captions", 1)[1]).group(1)
+    assert check_caption(ex, "tiktok") == [] and check_caption(ex, "instagram") == []
+    assert short_caption(ex) == ex
+    assert "#fyp" not in short_caption("Slim condom case.\nHolds 2.\n#fyp #plaire")

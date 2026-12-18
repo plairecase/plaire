@@ -162,4 +162,7 @@ def hamming(a: str, b: str) -> int:
 
 
 def first_line(caption: str) -> str:
-    return (caption or "").strip().split("\n")[0]
+    """Первая строка подписи без хэштегов и plaire.eu: в однострочных описаниях (с 18.12) общий хвост
+    «plaire.eu #plaire …» иначе делал бы все подписи похожими."""
+    line = (caption or "").strip().split("\n")[0]
+    return re.sub(r"\s+", " ", re.sub(r"(?i)#\w+|\bplaire\.eu\b", " ", line)).strip()

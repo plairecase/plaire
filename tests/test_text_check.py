@@ -69,8 +69,8 @@ class Item(unittest.TestCase):
 
 
 class Caption(unittest.TestCase):
-    TT = "Finally, a real condom case.\nLooks like a mini wallet.\nLink in bio — plaire.eu\n#condomcase #plaire #datenight"
-    IG = "The condom case, redesigned.\nEco-leather. Holds 2.\nLink in bio — plaire.eu\n#condomcase #plaire #eco"
+    TT = "Finally, a real condom case. Looks like a mini wallet. plaire.eu #condomcase #plaire #datenight"
+    IG = "The condom case, redesigned. Eco-leather. Holds 2. plaire.eu #condomcase #plaire #eco"
 
     def test_good(self):
         self.assertEqual(check_caption(self.TT, "tiktok"), [])
@@ -82,9 +82,18 @@ class Caption(unittest.TestCase):
     def test_bad(self):
         self.assertNotEqual(check_caption(self.TT + " #fyp", "tiktok"), [])
         self.assertNotEqual(check_caption("Nice.\n#a #b", "tiktok"), [])
-        no_kw = "Nice case.\nplaire.eu\n#condomcase #plaire #x"
+        no_kw = "Nice case. plaire.eu #condomcase #plaire #x"
         self.assertNotEqual(check_caption(no_kw, "tiktok"), [])
         self.assertEqual(check_caption(no_kw, "tiktok", screen_texts=["Finally, a real condom case."]), [])
+        self.assertNotEqual(check_caption(self.TT + "\nsecond line", "tiktok"), [])
+
+    def test_short_caption_trim(self):
+        from scripts.publish import short_caption
+        long = "Slim condom case. Holds 2.\nFree EU shipping\nLink in bio — plaire.eu\n#condomcase #plaire #a #b #fyp"
+        out = short_caption(long)
+        self.assertEqual(check_caption(out, "tiktok"), [])
+        ok = "10/10 male purchase 👀 Discreet case, holds 2. plaire.eu #plaire #giftforhim #fyp"
+        self.assertEqual(short_caption(ok), ok)
 
 
 class Bank(unittest.TestCase):

@@ -203,6 +203,37 @@ def has_keyword(text: str) -> bool:
     return brand()["product"]["keyword"].lower() in text.lower()
 
 
+def short_caption(caption: str, limit: int = 150) -> str:
+    """Описания всегда короткие: одна строка + plaire.eu + ровно 3 хэштега."""
+    text = " ".join(l.strip() for l in (caption or "").splitlines()
+                    if l.strip() and not l.strip().startswith("[sound:"))
+    tags = list(dict.fromkeys(t.lower() for t in re.findall(r"#\w+", text)))
+    site = brand()["product"]["site"]
+    if (len(text) <= limit and len(tags) == 3 and "#plaire" in tags and site in text.lower()
+            and len((caption or "").strip().splitlines()) <= 1):
+        return (caption or "").strip()                              # уже короткая и полная — не трогаем
+    banned = set(brand().get("forbidden_hashtags") or [])       # #fyp и др. из brand.json не добавляем
+    tags = (["#plaire"] + [t for t in tags if t != "#plaire" and t not in banned] + ["#condomcase", "#giftforhim"])
+    tags = list(dict.fromkeys(tags))[:3]
+    body = re.sub(r"#\w+", "", text)
+    body = re.sub(r"(?i)link in bio\s*[—-]?\s*", "", body)
+    body = re.sub(r"(?i)\bplaire\.eu\b", "", body)
+    body = re.sub(r"\s*→\s*(?=·|$)", " ", body)                   # «… → plaire.eu» без сайта: стрелку убираем
+    body = re.sub(r"\s+", " ", body).strip(" ·—-→")
+    tail = " plaire.eu " + " ".join(tags)
+    room = limit - len(tail)
+    if len(body) > room:
+        # части: предложения и куски через « · »; первая — всегда, дальше — те, что влезают (по порядку),
+        # чтобы не терять товар из-за длинного промо-хвоста
+        parts = [x.strip(" ·") for x in re.split(r"(?<=[.!?👀])\s+|\s+·\s+", body) if x.strip(" ·")]
+        acc = parts[0] if len(parts[0]) <= room else ""
+        for c in parts[1:]:
+            if acc and len(acc) + 1 + len(c) <= room:
+                acc = acc + " " + c
+        body = acc or body[:room - 1].rsplit(" ", 1)[0] + "…"
+    return (body + tail).strip()
+
+
 def check_caption(text: str, platform: str, screen_texts: list[str] | None = None) -> list[str]:
     """Подпись TikTok / Instagram. screen_texts — тексты на экране этого ролика."""
     b = brand()
@@ -212,18 +243,18 @@ def check_caption(text: str, platform: str, screen_texts: list[str] | None = Non
     for t in tags:
         if t in b["forbidden_hashtags"]:
             errs.append(f"хэштег {t} не используем")
-    if not 3 <= len(tags) <= 5:
-        errs.append(f"хэштегов {len(tags)}, нужно 3–5")
+    if len(tags) != 3:
+        errs.append(f"хэштегов {len(tags)}, нужно ровно 3")
+    if "#plaire" not in tags:
+        errs.append("нужен #plaire")
+    if len([l for l in body.splitlines() if l.strip()]) > 1 or len(body.strip()) > 150:
+        errs.append("описание должно быть короткое: одна строка, до 150 символов")
+    if b["product"]["site"] not in body.lower():
+        errs.append(f"нужен {b['product']['site']}")
     first = next((l for l in body.splitlines() if l.strip()), "")
     if not has_keyword(first) and not any(has_keyword(s) for s in (screen_texts or [])):
-        errs.append(f"«{b['product']['keyword']}» нет ни на экране, ни в первой строке подписи")
-    if platform == "tiktok":
-        if "#condomcase" not in tags or "#plaire" not in tags:
-            errs.append("TikTok: нужны #condomcase и #plaire")
-    elif platform == "instagram":
-        if b["product"]["site"] not in body.lower():
-            errs.append(f"Instagram: нужна строка «Link in bio — {b['product']['site']}»")
-    else:
+        errs.append(f"«{b['product']['keyword']}» нет ни на экране, ни в подписи")
+    if platform not in ("tiktok", "instagram"):
         errs.append(f"неизвестная платформа {platform}")
     return errs
 

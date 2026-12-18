@@ -50,7 +50,7 @@ def too_long(caps: dict) -> list[str]:
 
 
 def _norm(text: str) -> str:
-    t = re.sub(r"#\w+", " ", text or "", flags=re.UNICODE).lower()
+    t = re.sub(r"#\w+|(?i:\bplaire\.eu\b)", " ", text or "", flags=re.UNICODE).lower()   # общий хвост описания
     return re.sub(r"\s+", " ", re.sub(r"[^\w€ ]+", " ", t, flags=re.UNICODE)).strip()
 
 

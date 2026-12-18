@@ -31,15 +31,12 @@ PACKS = [  # два разных визуальных пакета дня (от�
     {"layout": "L1", "text_anim": "reveal", "pace": "slow"},
     {"layout": "L1", "text_anim": "words", "pace": "medium"},
 ]
-TT = ["{hook_l} {emoji} {colour_l} eco-leather condom case, holds 2, hidden magnetic closure\n#condomcase #plaire #edc #everydaycarry",
-      "{fact_l} {emoji} a slim condom case in {colour_l} eco-leather — holds 2\n#condomcase #plaire #mensstyle #minimalstyle",
-      "{payoff_l} {emoji} {colour_l} condom case that looks like a mini wallet\n#condomcase #plaire #minimalstyle #designobjects"]
-IG = ["{hook} {colour} eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.\n"
-      "Free EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #everydaycarry #mensaccessories",
-      "{fact} A condom case that looks like a mini wallet. Holds 2.\n"
-      "Free EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #mensaccessories #minimalstyle",
-      "{payoff} {colour} eco-leather condom case, hidden magnetic closure.\n"
-      "Free EU shipping · 14-day returns\nLink in bio — plaire.eu\n#condomcase #designobjects #edc"]
+TT = ["{hook_l} {emoji} {colour_l} eco-leather condom case, holds 2. plaire.eu #plaire #condomcase #edc",
+      "{fact_l} {emoji} a slim condom case in {colour_l} eco-leather. plaire.eu #plaire #condomcase #mensstyle",
+      "{payoff_l} {emoji} {colour_l} condom case, looks like a mini wallet. plaire.eu #plaire #condomcase #giftforhim"]
+IG = ["{hook} {colour} eco-leather condom case, holds 2. Free EU shipping. plaire.eu #plaire #condomcase #edc",
+      "{fact} A condom case that looks like a mini wallet. plaire.eu #plaire #condomcase #mensaccessories",
+      "{payoff} {colour} eco-leather condom case. Free EU shipping. plaire.eu #plaire #condomcase #giftforhim"]
 PINNED = ["Black or cognac for you? 👇", "Where do yours live right now? 👇", "Wallet, pocket or bag? 👇",
           "Which colour would you carry? 👇", "Be honest: where are yours right now? 👇", "Team black or team cognac? 👇",
           "Would you gift one? 👇", "Rate the design from 1 to 10 👇", "Tag someone who needs one 👇",
@@ -54,20 +51,19 @@ TT_BODY = ["{colour_l} eco-leather condom case, holds 2, hidden magnetic closure
            "this condom case looks like a mini wallet and holds 2",
            "{colour_l} eco-leather condom case with room for 2",
            "a hidden magnet keeps this {colour_l} condom case shut"]
-TT_TAGS = ["#condomcase #plaire #edc #everydaycarry", "#condomcase #plaire #mensstyle #minimalstyle",
-           "#condomcase #plaire #minimalstyle #designobjects", "#condomcase #plaire #pocketessentials #edc"]
+# описания всегда короткие (владелец 18.12): одна строка + plaire.eu + ровно 3 хэштега, первый #plaire
+TT_TAGS = ["#plaire #condomcase #edc", "#plaire #condomcase #mensstyle",
+           "#plaire #condomcase #minimalstyle", "#plaire #condomcase #pocketessentials"]
 IG_BODY = ["{colour} eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.",
            "A condom case that looks like a mini wallet. Holds 2.",
            "{colour} eco-leather condom case with a hidden magnetic closure and room for two.",
            "An ultra-slim condom case in {colour} eco-leather. Holds 2.",
            "This condom case looks like a mini wallet and closes with a hidden magnet. {colour}.",
            "Holds 2. An ultra-slim {colour} eco-leather condom case with a hidden magnet."]
-IG_TAIL = ["Free EU shipping · 14-day returns\nLink in bio — plaire.eu",
-           "Ships free across the EU, 14 days to return.\nplaire.eu — link in bio",
-           "Link in bio: plaire.eu\nFree shipping in the EU · returns within 14 days",
-           "Shop at plaire.eu (link in bio).\n14-day returns, free EU shipping"]
-IG_TAGS = ["#condomcase #everydaycarry #mensaccessories", "#condomcase #mensaccessories #minimalstyle",
-           "#condomcase #designobjects #edc", "#condomcase #pocketessentials #minimalstyle"]
+IG_TAIL = ["Free EU shipping. plaire.eu", "Ships free across the EU. plaire.eu",
+           "14-day returns. plaire.eu", "plaire.eu"]
+IG_TAGS = ["#plaire #condomcase #everydaycarry", "#plaire #condomcase #mensaccessories",
+           "#plaire #condomcase #designobjects", "#plaire #condomcase #minimalstyle"]
 
 
 # Обложки v3 (docs/covers-v3.md §6): текст пишет сценарий, рендер его не придумывает. «*слово*» — акцент,
@@ -99,14 +95,16 @@ def caption_options(fmt: dict, seed: int) -> dict:
     """Варианты каждой подписи по отдельности (по кругу от seed, без случайности): монтажёр для каждого поля
     берёт первый, что не повторяет ролики дня и последние 10 (qc/captions, похожесть < 0.8)."""
     import itertools
+    from qc.text_check import short_caption
     lead_tt = ["{hook_l}", "{fact_l}", "{payoff_l}"]
     lead_ig = ["{hook}", "{fact}", "{payoff}"]
-    tt = [f"{l} {{emoji}} {b}\n{t}" for b, l, t in itertools.product(TT_BODY, lead_tt, TT_TAGS)]
-    ig = [f"{l} {b}\n{tl}\n{t}" for b, tl, l, t in itertools.product(IG_BODY, IG_TAIL, lead_ig, IG_TAGS)]
+    tt = [f"{l} {{emoji}} {b}. plaire.eu {t}" for b, l, t in itertools.product(TT_BODY, lead_tt, TT_TAGS)]
+    ig = [f"{l} {b} {tl} {t}" for b, tl, l, t in itertools.product(IG_BODY, IG_TAIL, lead_ig, IG_TAGS)]
     rot = lambda xs, k: xs[k % len(xs):] + xs[:k % len(xs)]                      # noqa: E731
-    uniq = lambda xs: list(dict.fromkeys(xs))                                     # noqa: E731
-    return {"tiktok": uniq(x.format(**fmt) for x in rot(tt, seed * 7)),
-            "instagram": uniq(x.format(**fmt) for x in rot(ig, seed * 11)),
+    # короткая форма; вариант, у которого при сокращении пропал «condom case», не берём
+    uniq = lambda xs: [x for x in dict.fromkeys(xs) if "condom case" in x.lower()]  # noqa: E731
+    return {"tiktok": uniq(short_caption(x.format(**fmt)) for x in rot(tt, seed * 7)),
+            "instagram": uniq(short_caption(x.format(**fmt)) for x in rot(ig, seed * 11)),
             "pinned_comment": rot(PINNED, seed * 5)}
 
 

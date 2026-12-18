@@ -325,8 +325,8 @@ Done/2026-11-27/
 Если нужного кадра нет, бери 3D-рендер или пропусти слайд (минимум 5 слайдов). Каждый слайд проходит валидатор текста.
 
 ### Подписи
-- TikTok: первая строка — хук, «condom case» в начале; 1–2 строки; CTA; 3–5 нишевых хэштегов (`#condomcase #plaire` + по теме), без `#fyp`/`#viral`.
-- Instagram: хук, 2–4 короткие строки, `Link in bio — plaire.eu`, 3–5 хэштегов.
+- **С 18.12 описания всегда короткие** (TikTok, Instagram, YouTube): одна строка до 150 символов — короткая фраза с «condom case» (факты только из brand.json) + `plaire.eu` + ровно 3 хэштега, первый `#plaire`; без `#fyp`/`#viral` (brand.json). Пример: `Your wallet crushes them. This condom case doesn't. Holds 2, free EU shipping. plaire.eu #plaire #condomcase #giftforhim`.
+- `qc.text_check.short_caption()` приводит любую подпись к этой форме (уже короткие не трогает); её вызывают сборка (`make_videos`), праздничный план и публикация (`scripts/publish.py`, страховка). `check_caption` требует эту форму.
 - Если версия `music`: отдельной последней строкой `[sound: <title>, <bpm> BPM, from <start_s>s]` — для владельца, перед публикацией удаляется.
 
 ### manifest.json
@@ -531,7 +531,7 @@ plaire-autoedit/
 
 **29.11.2026 (решение владельца: сначала ежедневный запуск)**
 - **Ежедневно** — workflow «Ролики дня» (`daily.yml`), cron `17 6 * * *` (08:17 по Таллину зимой) + ручной запуск (`force` — пересобрать день). **С 02.12.2026:** `Done/ГГГГ-ММ-ДД/<номер>/`: `video_music.mp4`, `cover.jpg` + `cover_grid.jpg` (обложки v3), `caption_tiktok.txt`, `caption_instagram.txt` — без `qc.txt`, `_CHECK`; манифест — `_autoedit_state/manifests/ГГГГ-ММ-ДД.json`. Если ролики дня уже есть — повторно не собирает.
-- **Подписи**: первая строка — хук (+ «The slim condom case by Plaire.», если в хуке нет «condom case»), факты `Eco-leather. Holds 2. Hidden magnetic closure.`, CTA (цена — только в promote), `Link in bio — plaire.eu` (IG), 4 хэштега `#condomcase #plaire #ecoleather #everydaycarry`, строка `[sound: …]` для владельца. Проверка валидатором.
+- **Подписи**: первая строка — хук (+ «The slim condom case by Plaire.», если в хуке нет «condom case»), факты `Eco-leather. Holds 2. Hidden magnetic closure.`, CTA (цена — только в promote), `Link in bio — plaire.eu` (IG), 4 хэштега `#condomcase #plaire #ecoleather #everydaycarry`, строка `[sound: …]` для владельца. Проверка валидатором. *(С 18.12 всё это сжимается `short_caption()` в одну строку + plaire.eu + 3 хэштега — см. выше.)*
 - **used.json** (`_autoedit_state`): хуки, первые планы, шаблоны и отрезки дня; хуки и первые планы последних 3 дней не повторяются. Тест в used.json не пишет.
 - **Ежедневно быстрее**: до 3 попыток на ролик, бюджет 40 мин. **Сбой** → задача (issue) в GitHub со ссылкой и концом лога; сам запуск не красный.
 - **3D-переходы этапов 3–4** (`t_spin_match`, `t_flip_profile`, `t_push_through`, `t_drop_in`) в коде есть, но по умолчанию не ставятся: на текущих исходниках чехол слишком крупный/обрезан и поза не определяется надёжно. Вернуться после пересъёмки по списку. Используются: пролёт (fly), 3D-финал promote, `s_profile` вместо ненадёжного кадра «торец».
