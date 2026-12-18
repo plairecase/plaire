@@ -1,18 +1,8 @@
-# 3D-библиотека Blender — план (2026-12-17 15:36 UTC)
+# 3D-библиотека Blender — план (2026-12-18 09:42 UTC)
 
 - скрипт: ca0b9fdc80; модели: cognac — plaire-case-cognac-brown-open-rig.glb, black — plaire-case-midnight-black-open-rig.glb
 - цвет cognac: как раньше {'spec': 0.337, 'value': 0.334, 'sat': 1.099, 'hue': 8.72} (ΔE2000 1.37)
 - цвет black: как раньше {'value': 0.169, 'spec': 0.308} (ΔE2000 1.9)
-- планы: dark_reveal, dark_macro_edge, dark_macro_logo, dark_macro_open
-- к рендеру: 8 клипов, 40 кусков
-
-## Клипы
-
-- ✅ dark_macro_edge_black: 75 кадров, 1095 КБ — макро в темноте: камера скользит вдоль ребра и прострочки, малая глубина резкости
-- ✅ dark_macro_edge_cognac: 75 кадров, 1097 КБ — макро в темноте: камера скользит вдоль ребра и прострочки, малая глубина резкости
-- ✅ dark_macro_logo_black: 75 кадров, 1202 КБ — макро в темноте: медленный наезд на тиснение PLAIRE
-- ✅ dark_macro_logo_cognac: 75 кадров, 1640 КБ — макро в темноте: медленный наезд на тиснение PLAIRE
-- ✅ dark_macro_open_black: 90 кадров, 2734 КБ — макро в темноте: створка приоткрывается — магнит и окошко в контровом свете
-- ✅ dark_macro_open_cognac: 90 кадров, 3315 КБ — макро в темноте: створка приоткрывается — магнит и окошко в контровом свете
-- ✅ dark_reveal_black: 90 кадров, 2953 КБ — чехол в темноте: контровой свет обрисовывает силуэт, по коже проходит полоса света
-- ✅ dark_reveal_cognac: 90 кадров, 3704 КБ — чехол в темноте: контровой свет обрисовывает силуэт, по коже проходит полоса света
+- планы: sc_morning_sun, sc_stone_steps, sc_arcade_orbit, sc_pebble_stack, sc_linen_flatlay, sc_slot_slide, sc_table_open, sc_gallery_turn, sc_wall_lean, sc_ring_float
+- проверочные кадры: stills.jpg
+- к рендеру: 0 клипов, 0 кусков
