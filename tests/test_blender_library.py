@@ -80,4 +80,5 @@ def test_pack_shots_keys_kinds_and_open():
     assert lp.open_max("cut_float") == 0 and lp.open_max("cut_open") == 115
     a = pack.open_angles("dark_macro_open", 90)
     assert a[0] == 0.0 and all(y >= x - 1e-9 for x, y in zip(a, a[1:]))
-    assert set(lp.all_shots()) == set(bl.SHOTS) | set(pack.SHOTS)
+    from render3d import blender_scenes as scenes
+    assert set(lp.all_shots()) == set(bl.SHOTS) | set(pack.SHOTS) | set(scenes.SHOTS)

@@ -6,7 +6,9 @@
 * хук — реальный кадр с текстом хука (план не трогаем; луп повторяет реальный хук);
 * финал — сцена: чехол влетает и садится (cut_drop), логотип владельца, текст последнего бита;
 * середина — реальные кадры; на одном бите по смыслу надписи — сцена с выносками (cut_open / cut_edge,
-  подписи — только факты из brand.json) или тёмная 3D-вставка (dark_*) со вспышками на склейках;
+  подписи — только факты из brand.json), тёмная 3D-вставка (dark_*) со вспышками на склейках или сцена Plaire
+  (sc_*, render3d/blender_scenes.py, владелец 18.12: «10 3д сцен … каждую уникальным») — полный кадр в декорации,
+  надпись бита поверх (цвет — из manifest по яркости зоны текста); сцены идут по очереди давно не бывших;
 * 3D-битов — меньше половины ролика (финал и одна вставка в середине на 5–6 битов).
 
 Тексты битов не меняются и не добавляются (правило праздничного брифа §8): сцена показывает тот же текст бита.
@@ -29,6 +31,9 @@ OPEN = ("magnet", "open", "inside", "holds", "closure", "откр", "магни�
 FEATURE_FACT = (("magnet", "magnet"), ("window", "holds"), ("edge", "slim"), ("face", "leather"))
 DROP_LAND = 27                    # cut_drop: кадр клипа, на котором чехол садится
 DROP_AT = 10                      # кадр клипа на первом кадре финала: чехол уже в кадре (свайп не открывает пустое поле)
+# сцена Plaire по смыслу надписи — только при равной давности (очередь давно не бывших важнее)
+SCENE_BY_TEXT = (("sc_slot_slide", SLIM), ("sc_table_open", OPEN))
+LIGHT_INK = "#F5F4F0"
 
 
 # камера 3D-сцен: наезд за показ и проезд вбок, px (финал спокойнее: чехол садится, логотип)
@@ -50,6 +55,24 @@ def _clip(lib: dict, shot: str, color: str) -> tuple[str, dict] | None:
     cid = f"{shot}_{color}"
     e = lib.get(cid)
     return (cid, e) if e and e.get("file") else None
+
+
+def scene_pick(lib: dict, color: str, dur_s: float, text: str, sid: str, recent: dict | None = None,
+               taken=()) -> tuple[str, dict] | None:
+    """Сцена Plaire цвета чехла, не короче бита: сначала не взятые в этом запуске, потом давно не бывшие
+    (recent: сцена → номер дня, когда была; нет — не было), при равенстве — по смыслу надписи, потом по id сценария.
+    Без случайности."""
+    recent = recent or {}
+    shots = sorted({e.get("shot") for cid, e in lib.items()
+                    if e.get("kind") == "scene" and e.get("file") and cid == f"{e.get('shot')}_{color}"
+                    and e.get("frames", 0) / e.get("fps", 30) >= dur_s + 0.05})
+    if not shots:
+        return None
+    rot = sum(map(ord, sid))
+    meaning = {sh for sh, words in SCENE_BY_TEXT if _has(text, words)}
+    best = min(shots, key=lambda sh: (sh in taken, recent.get(sh, -1), sh not in meaning,
+                                      (shots.index(sh) - rot) % len(shots)))
+    return f"{best}_{color}", lib[f"{best}_{color}"]
 
 
 def _decor(st: dict, e: dict, k: int) -> None:
@@ -129,10 +152,13 @@ def _whoosh(plan, t: float, fps: int) -> None:
                      "prefer": ("whoosh", "swoosh")})           # именно «вжух» (владелец 17.12), не «box slide»
 
 
-def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set | None = None) -> list[str]:
+def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set | None = None,
+          recent_scenes: dict | None = None) -> list[str]:
     """Переделывает план в гибрид. Возвращает замечания для отчёта; план без нужных клипов не трогает.
-    avoid_mid — 3D-приёмы середины, уже взятые роликами этого запуска (feature_open / dark / feature_float):
-    следующий ролик берёт другой, если может (владелец 17.12 вечер: «3 уникальных видео»)."""
+    avoid_mid — 3D-приёмы середины, уже взятые роликами этого запуска и последним днём (feature_open / dark /
+    feature_float / scene): следующий ролик берёт другой, если может (владелец 17.12 вечер: «3 уникальных видео»).
+    Сцена Plaire, если её нет в avoid_mid, — первая (владелец 18.12: новые сцены); recent_scenes — когда какая
+    сцена была (used.json): берётся давно не бывшая."""
     p = plan.props
     fps = p["fps"]
     clips, screens = p["clips"], p["screens"]
@@ -224,6 +250,13 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
         rest = [i for i in order if free(i)]
         return (rest[0], "feature_float") if rest and _clip(lib, "cut_float", C) else None
 
+    def opt_scene():
+        for i in [i for i in order if free(i)]:
+            got = scene_pick(lib, C, clips[i]["durationInFrames"] / fps, text_of(i), sid, recent_scenes)
+            if got:
+                return i, got[1]["shot"]
+        return None
+
     # порядок: приём, которого ещё не было в этом запуске → по смыслу надписи (магнит/окошко — выноски на открытом,
     # «slim» — тёмное ребро) → по кругу от id сценария. Не больше одной сцены с выносками и одной тёмной вставки
     opts = [("feature_open", opt_open, feat_i is not None), ("dark", opt_dark, slim_i is not None),
@@ -231,15 +264,19 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
     rot = sum(map(ord, sid)) % 3
     avoid = avoid_mid or set()
     opts = [o for _, o in sorted(enumerate(opts), key=lambda io: (io[1][0] in avoid, not io[1][2], (io[0] - rot) % 3))]
+    scene_opt = ("scene", opt_scene, True)
+    opts = [scene_opt] + opts if "scene" not in avoid else opts + [scene_opt]
     for name, fn, _ in opts:
         if len(picks) >= room:
             break
         if name.startswith("feature") and any(w.startswith("feature") for _, w in picks):
             continue
+        if name == "scene" and any(w.startswith("sc_") for _, w in picks):
+            continue
         got = fn()
         if got:
             picks.append(got)
-    plan.hybrid_mid = ["dark" if not w.startswith("feature") else w for _, w in picks]
+    plan.hybrid_mid = [w if w.startswith("feature") else "scene" if w.startswith("sc_") else "dark" for _, w in picks]
     for ci, what in picks:
         dur_f = clips[ci]["durationInFrames"]
         if what.startswith("feature"):
@@ -269,6 +306,7 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
             if e_d.get("frames", 0) / e_d.get("fps", 30) < plan.segments[ci].src_dur + 0.05:
                 notes.append(f"гибрид: {cid_d} короче бита {ci + 1} — реальный кадр")
                 continue
+            scene = what.startswith("sc_")
             plan.segments[ci] = lib3d_segment(cid_d, e_d, plan.segments[ci].src_dur, C)
             c = clips[ci]
             for key in ("offsetY", "zoom", "fill", "fillColor", "fillGradient", "roomFor", "detailPull"):
@@ -285,18 +323,29 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
             if ci + 1 < len(clips):
                 clips[ci + 1]["transitionIn"] = {"type": "cut", "frames": 0}
                 c.pop("transitionOut", None)
-            flashes += [{"at": c["from"], "up": 2, "down": 6}, {"at": end_of(ci), "up": 2, "down": 5, "peak": 0.7}]
             s = screen_of(ci)
+            three_d.add(ci)
+            if scene:
+                # сцена Plaire: светлая декорация, чистые склейки (вспышки — только у тёмного кино); надпись —
+                # тёмная или светлая по зоне текста готового клипа (manifest «ink», render3d/blender_scenes.py)
+                if s is not None:
+                    s["color"] = "white" if e_d.get("ink") == LIGHT_INK else "ink"
+                    s["scrim"] = False
+                notes.append(f"гибрид: бит {ci + 1} — сцена Plaire «{cid_d}» ({e_d.get('desc', '')[:60]})")
+                used.add(ci)
+                continue
+            flashes += [{"at": c["from"], "up": 2, "down": 6}, {"at": end_of(ci), "up": 2, "down": 5, "peak": 0.7}]
             if s is not None:
                 s["color"], s["scrim"] = "white", False     # белый текст на тёмной сцене
                 _end_early(s, 4)
-            three_d.add(ci)
             notes.append(f"гибрид: бит {ci + 1} — тёмная 3D-вставка «{cid_d}» со вспышками на склейках")
         used.add(ci)
     p["stages"] = sorted(stages, key=lambda s: s["from"])
     p["flashes"] = flashes
     share = (sum(clips[i]["durationInFrames"] for i in three_d)) / max(1, p["durationInFrames"])
-    plan.hybrid = {"stages": [s["kind"] for s in p["stages"]], "dark": [c.get("lib3d") for c in clips if c.get("lib3d")],
+    plan.hybrid = {"stages": [s["kind"] for s in p["stages"]],
+                   "dark": [c.get("lib3d") for c in clips if str(c.get("lib3d") or "").startswith("dark_")],
+                   "scenes": [c.get("lib3d") for c in clips if str(c.get("lib3d") or "").startswith("sc_")],
                    "field": field, "share3d": round(share, 2), "decor": sum(1 for s in p["stages"] if s.get("bg")),
                    "logo": "файл владельца" if logo else "векторный PLAIRE"}
     notes.insert(0, f"гибрид: хук — реальный кадр, финал — сцена на поле {field} (чехол {C})"

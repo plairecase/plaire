@@ -61,6 +61,8 @@ def lib3d_segment(cid: str, e: dict, dur_s: float, color: str) -> Segment:
         st = round(max(0.0, L - dur_s), 3)
     elif e.get("shot") == "dark_macro_logo":             # наезд: в начале слово PLAIRE целиком, в конце — «LAIR»
         st = 0.0
+    elif e.get("end_at"):                                # сцена Plaire: бит кончается, когда действие завершено
+        st = round(max(0.0, min(L - dur_s, float(e["end_at"]) * L - dur_s)), 3)   # (чехол сел, створка открыта)
     return Segment(file_id="lib3d", name=f"lib3d/{e['file']}", shot_id=f"lib3d:{cid}", src_start=st,
                    src_dur=round(dur_s, 3), hdr=False, bbox=[0.0, 0.0, 1.0, 1.0], locked=True, color=color,
                    shake=0.0)

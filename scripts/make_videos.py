@@ -1975,7 +1975,7 @@ def main(argv=None) -> int:
             from planner import hybrid as hybrid_mod
             built.notes += hybrid_mod.apply(built, ctx.lib3d, json.loads((ROOT / "brand.json").read_text()),
                                             "brand_logo/plaire.png" if hybrid_logo else None,
-                                            avoid_mid=run_mid)
+                                            avoid_mid=run_mid, recent_scenes=scene_age)
             for st_ in built.props.get("stages") or []:
                 if st_.get("logo") and hybrid_logo:
                     st_["logoAspect"] = hybrid_logo["aspect"]
@@ -1985,7 +1985,10 @@ def main(argv=None) -> int:
                                                      for c in built.cast), flush=True)
         return built
 
-    run_mid: set = set()                                  # 3D-приёмы середины роликов этого запуска (гибрид)
+    # 3D-приёмы середины роликов этого запуска (гибрид) — и последнего дня: приём вчерашнего ролика сегодня
+    # не первый (сцены Plaire через день, владелец 18.12); сцены Plaire — по очереди давно не бывших
+    run_mid: set = set(next((d_.get("mid3d") for d_ in reversed(used_all.get("days", [])) if d_.get("mid3d")), []))
+    scene_age = {s_: i_ for i_, d_ in enumerate(used_all.get("days", [])) for s_ in d_.get("scenes3d", [])}
 
     def remember_run(p) -> None:
         """Ролик готов — следующий ролик запуска берёт другие дубли, другой мир хука и другой 3D-приём
@@ -2011,6 +2014,9 @@ def main(argv=None) -> int:
         if hw:
             ctx.run_hook_worlds.add(hw)
         run_mid.update(getattr(p, "hybrid_mid", None) or [])
+        for c_ in p.props.get("clips") or []:             # сцена этого ролика — в конец очереди и для следующего
+            if str(c_.get("lib3d") or "").startswith("sc_"):
+                scene_age[c_["lib3d"].rsplit("_", 1)[0]] = len(used_all.get("days", [])) + 1
 
     redo: dict = {}                                       # слот → правки режиссёра (пересборка уже была)
     for vi, (style, purpose) in enumerate(want):
@@ -2251,7 +2257,11 @@ def main(argv=None) -> int:
                 "text_behind": [bool((getattr(r["plan"], "text_behind", None) or {}).get("applied"))
                                 and folder != "_xmas_TEST" for r in results],
                 "sfx": sorted({c_["file"] for r in results for c_ in (getattr(r["plan"], "sfx", None) or [])
-                               if c_.get("file")})})
+                               if c_.get("file")}),
+                # гибрид: приёмы середины и сцены Plaire — чередование по дням и очередь сцен (владелец 18.12)
+                "mid3d": [m_ for r in results for m_ in (getattr(r["plan"], "hybrid_mid", None) or [])],
+                "scenes3d": [c_["lib3d"].rsplit("_", 1)[0] for r in results for c_ in r["plan"].props.get("clips", [])
+                             if str(c_.get("lib3d") or "").startswith("sc_")]})
             used_all["days"] = used_all["days"][-400:]           # история на год: тексты не повторяются
             drive.write_json(f"{dcfg['state']}/used.json", used_all)
         timing["загрузка на Диск"] = time.time() - t

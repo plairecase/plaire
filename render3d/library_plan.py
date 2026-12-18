@@ -9,8 +9,9 @@
 _autoedit_state). В лог и в отчёт — имена файлов, без ID Диска (репозиторий публичный). Реальные кадры в отчёт
 не попадают: в листе только 3D и плашки среднего цвета.
 
-Планы двух модулей: студийные blender_library.SHOTS (mp4) и пакет под reference blender_pack.SHOTS — чехол без фона
-(WebM VP9 с альфа-каналом + точки деталей для выносок в manifest) и тёмное кино (mp4).
+Планы трёх модулей: студийные blender_library.SHOTS (mp4), пакет под reference blender_pack.SHOTS — чехол без фона
+(WebM VP9 с альфа-каналом + точки деталей для выносок в manifest) и тёмное кино (mp4), и 10 сцен Plaire
+blender_scenes.SHOTS (владелец 18.12) — полный кадр в декорации (mp4) с цветом надписи (`ink`) в manifest.
 """
 from __future__ import annotations
 
@@ -44,12 +45,15 @@ def lib_cfg(cfg: dict) -> dict:
 
 
 def script_hash(shot: str | None = None) -> str:
-    """Ключ скрипта. Планы пакета зависят и от пакета с декорацией (sets.py), студийные — только от
-    blender_library.py и лукдева: правка пакета не перерисовывает готовую студийную библиотеку."""
+    """Ключ скрипта. Планы пакета зависят и от пакета с декорацией (sets.py), сцены — от blender_scenes.py и sets.py
+    (материалы декорации), студийные — только от blender_library.py и лукдева: правка пакета или сцен не
+    перерисовывает готовую студийную библиотеку, правка сцен — пакет."""
     from render3d import blender_pack as pack
+    from render3d import blender_scenes as scenes
     h = hashlib.sha1()
     files = ["render3d/blender_library.py", "render3d/lookdev.py"] + (
-        ["render3d/blender_pack.py", "render3d/sets.py"] if shot in pack.SHOTS else [])   # декорация — часть плана
+        ["render3d/blender_pack.py", "render3d/sets.py"] if shot in pack.SHOTS else
+        ["render3d/blender_scenes.py", "render3d/sets.py"] if shot in scenes.SHOTS else [])   # декорация — часть плана
     for p in files:
         h.update((ROOT / p).read_bytes())
     return h.hexdigest()[:10]
@@ -58,19 +62,26 @@ def script_hash(shot: str | None = None) -> str:
 def all_shots() -> dict:
     from render3d import blender_library as bl
     from render3d import blender_pack as pack
-    return {**bl.SHOTS, **pack.SHOTS}
+    from render3d import blender_scenes as scenes
+    return {**bl.SHOTS, **pack.SHOTS, **scenes.SHOTS}
+
+
+def module_of(shot: str):
+    from render3d import blender_library as bl
+    from render3d import blender_pack as pack
+    from render3d import blender_scenes as scenes
+    return pack if shot in pack.SHOTS else scenes if shot in scenes.SHOTS else bl
 
 
 def shot_kind(shot: str) -> str:
-    """studio — студийный план (mp4), alpha — без фона (webm с альфой), dark — тёмное кино (mp4)."""
-    from render3d import blender_pack as pack
-    return pack.kind(shot) if shot in pack.SHOTS else "studio"
+    """studio — студийный план (mp4), alpha — без фона (webm с альфой), dark — тёмное кино (mp4),
+    scene — сцена Plaire в декорации (mp4)."""
+    mod = module_of(shot)
+    return mod.kind(shot) if hasattr(mod, "kind") else "studio"
 
 
 def open_max(shot: str) -> int:
-    from render3d import blender_library as bl
-    from render3d import blender_pack as pack
-    mod = pack if shot in pack.SHOTS else bl
+    mod = module_of(shot)
     return round(max(mod.open_angles(shot, all_shots()[shot][1])))
 
 
@@ -186,6 +197,7 @@ def stills(shots, models: dict, tunes: dict, out: Path) -> Path | None:
     import numpy as np
     from render3d import blender_library as bl
     from render3d import blender_pack as pack
+    from render3d import blender_scenes as scenes
     rows = []
     for shot in shots:
         for col in (COLORS if shot != "two_colours" else ("cognac",)):
@@ -202,14 +214,18 @@ def stills(shots, models: dict, tunes: dict, out: Path) -> Path | None:
                 if shot in pack.SHOTS:
                     sc, info = pack.build(shot, str(MODELS / f"{col}.glb"), col, pack.SHOTS[shot][1],
                                           tunes.get(col, {}).get("tune"))
+                elif shot in scenes.SHOTS:
+                    sc, info = scenes.build(shot, str(MODELS / f"{col}.glb"), col, scenes.SHOTS[shot][1],
+                                            tunes.get(col, {}).get("tune"))
                 else:
                     sc, info = bl.build(shot, str(MODELS / f"{col}.glb"), col, bl.SHOTS[shot][1],
                                         str(MODELS / f"{other}.glb") if shot == "two_colours" else None,
                                         tunes.get(col, {}).get("tune"), tunes.get(other, {}).get("tune"))
                 p = bl.render(sc, out / f"{shot}_{col}_{int(at * 100)}", 16, (540, 960), still=at)[0]
                 im = cv2.resize(on_plate(p, plate) if plate else flat(p), (270, 480))
-                cv2.putText(im, f"{clip_id(shot, col)} {int(at * 100)}%", (6, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.45,
-                            (0, 0, 170), 1, cv2.LINE_AA)
+                ink = f" text {scenes.ink_of([p])}" if shot in scenes.SHOTS else ""
+                cv2.putText(im, f"{clip_id(shot, col)} {int(at * 100)}%{ink}", (6, 18), cv2.FONT_HERSHEY_SIMPLEX,
+                            0.45, (0, 0, 170), 1, cv2.LINE_AA)
                 ims.append(im)
             print(f"  кадры {clip_id(shot, col)}: риг {info['rig_curves']} кривых", flush=True)
             rows.append(np.hstack(ims))
@@ -270,7 +286,9 @@ def cmd_plan(a) -> int:
         cv2.imwrite(str(WORK / "colour.jpg"), np.vstack([np.hstack(p) for p in swatches]))
 
     from render3d import blender_pack as pack
-    shots = (lc["shots"] or list(bl.SHOTS)) + (lc.get("pack_shots") or list(pack.SHOTS))
+    from render3d import blender_scenes as scenes
+    shots = (lc["shots"] or list(bl.SHOTS)) + (lc.get("pack_shots") or list(pack.SHOTS)) \
+        + (lc.get("scene_shots") or list(scenes.SHOTS))
     if a.shots:                                                  # ручной запуск: только названные планы
         want = {x.strip() for x in a.shots.split(",") if x.strip()}
         shots = [s for s in shots if s in want]
@@ -317,8 +335,11 @@ def cmd_render(a) -> int:
             "--res", lc["res"], "--part", a.part,
             "--tune", json.dumps(tunes.get(a.color, {}).get("tune") or {})]
     from render3d import blender_pack as pack
+    from render3d import blender_scenes as scenes
     if a.shot in pack.SHOTS:
         return pack.main(args)
+    if a.shot in scenes.SHOTS:
+        return scenes.main(args)
     if a.shot == "two_colours":
         args += ["--model2", str(MODELS / f"{other}.glb"), "--tune2", json.dumps(tunes.get(other, {}).get("tune") or {})]
     return bl.main(args)
@@ -394,6 +415,11 @@ def cmd_finish(a) -> int:
                  "file": vid.name, "frames": len(pngs), "fps": 30, "kind": kind, "alpha": kind == "alpha",
                  "desc": shots[x["shot"]][0], "key": x["key"], "open_max": open_max(x["shot"]),
                  "rendered": time.strftime("%Y-%m-%d"), "bytes": vid.stat().st_size}
+        if kind == "scene":                                    # сцена Plaire: цвет надписи бита и конец действия
+            from render3d import blender_scenes as scenes
+            entry["ink"] = scenes.ink_of(pngs[::max(1, len(pngs) // 6)])
+            if scenes.SCENES[x["shot"]].get("end_at"):
+                entry["end_at"] = scenes.SCENES[x["shot"]]["end_at"]
         pts = d / "points.json"
         if pts.exists():
             entry["points"] = json.loads(pts.read_text())      # {кадр: {деталь: [x, y, видно]}} — для выносок
@@ -409,6 +435,7 @@ def cmd_finish(a) -> int:
         lines.append(f"- ✅ {cid}: {len(pngs)} кадров, {vid.stat().st_size // 1024} КБ"
                      f"{', точки деталей' if pts.exists() else ''}"
                      f"{', декорация: ' + ', '.join(pl['field'] + ' → текст ' + pl['ink'] for pl in plates) if plates else ''}"
+                     f"{', текст ' + entry['ink'] if entry.get('ink') else ''}"
                      f" — {shots[x['shot']][0]}")
         ims = []
         for at in (0.05, 0.35, 0.65, 0.95):
