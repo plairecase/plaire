@@ -1,60 +1,41 @@
-# ИИ-агенты: замер (этап 1) — сценарий на 2026-12-18
+# ИИ-агенты: вечерний запуск — сценарий на 2026-12-19
 
-- Разрешено на 2026-12-18: 6 сочетаний формат/цвет/мир; заблокировано ротацией: studio3d
-- Сценарист: кандидатов 3 за 82 с (batch)
-- Проверки кода: прошли 2 из 3
-- Критик: победитель 2026-12-18_ai2_problem_solution_black — 20 из 21 за 82 с (batch)
+- 2026-12-19 — праздничный слот: утром ролик делает праздничный план, сценарий агентов — только для сравнения (тень)
+- Разрешено на 2026-12-19: 6 сочетаний формат/цвет/мир; заблокировано ротацией: studio3d
+- Сценарист: кандидатов 3 за 102 с (batch)
+- Проверки кода: прошли 1 из 3
+- Критик: лучший 2026-12-19_ai2_question_answer_cognac — 14 из 21 за 143 с (batch)
+- Доработка не прошла проверки кода — похожесть хука: «Condom bulge / in your pocket» похож на ролик 2026-12-18 «Crushed condoms / in your pocket?» (TF-IDF 0.42, эмб 0.73); похожесть подписи TikTok: «A condom case that won't bulge in your pocket.» похож на ролик 2026-12-18 «Crushed in your pocket? Try a condom case» (TF-IDF 0.24)
 
 ## Расход
 
 | агент | модель | режим | вход | кэш чтение | кэш запись | выход | поиски | $ |
 |---|---|---|---|---|---|---|---|---|
-| writer | claude-sonnet-5-5 | batch | 4352 | 0 | 5270 | 3524 | 0 | 0.0325 |
-| critic | claude-sonnet-5-5 | batch | 1611 | 0 | 1740 | 896 | 0 | 0.0096 |
+| writer | claude-sonnet-5-5 | batch | 5056 | 0 | 5270 | 4177 | 0 | 0.0365 |
+| critic | claude-sonnet-5-5 | batch | 1199 | 0 | 1740 | 682 | 0 | 0.0081 |
+| writer | claude-sonnet-5-5 | batch | 5896 | 5270 | 0 | 1571 | 0 | 0.0140 |
 
-Claude: за этот запуск $0.042; сегодня $0.316; за месяц $0.64 из $10.00 (writer $0.060, critic $0.017, scout $0.059)
+Claude: за этот запуск $0.059; сегодня $0.089; за месяц $0.76 из $10.00 (writer $0.111, critic $0.025, director $0.026, scout $0.059)
 
-## Победитель
+## Победителя нет
 
-**2026-12-18_ai2_problem_solution_black** · формат problem_solution · black · мир studio_paper · 20 из 21
-
-Хук (pain): «Crushed condoms / in your pocket?»
-
-1. problem_hook [hero_closed, 5 долей]: «Crushed condoms / in your pocket?»
-2. reveal_inside [open_inside, 4 долей]: «Two, kept flat.»
-3. feature [hero_closed, 5 долей]: «Eco-leather. Ultra-slim.»
-4. loop [луп, 2 долей]
-
-TikTok:
-```
-Crushed in your pocket? Try a condom case
-Eco-leather, holds 2, hidden magnetic closure
-#condomcase #plaire #everydaycarry #midnightblack
-```
-Instagram:
-```
-A condom case that keeps two protected and flat, with a hidden magnetic closure. Free EU shipping · 14-day returns
-Link in bio — plaire.eu
-#condomcase #plaire #ecoleather
-```
-Закреплённый: What's the worst place you've found a crumpled condom? 👇
+лучший кандидат 2026-12-19_ai2_question_answer_cognac: 14 из 21 < порога 15 — завтра шаблон daily_format
 
 ## Оценки критика
 
 | кандидат | hook | clarity | novelty | rhythm | text | captions | feasibility | сумма |
 |---|---|---|---|---|---|---|---|---|
-| 2026-12-18_ai2_problem_solution_black | 3 | 3 | 3 | 2 | 3 | 3 | 3 | 20 |
-| 2026-12-18_ai3_question_answer_cognac | 2 | 2 | 1 | 2 | 2 | 3 | 3 | 15 |
+| 2026-12-19_ai2_question_answer_cognac | 2 | 1 | 1 | 2 | 2 | 3 | 3 | 14 |
 
-**2026-12-18_ai2_problem_solution_black**: hook — Боль-хук «Crushed condoms / in your pocket?» считывается сразу и цепляет без звука.; clarity — Сразу понятно, что это кейс для презервативов, и чем он лучше кармана: держит два плоскими.; novelty — Формат problem_solution с болевым хуком новый: в архиве только bold_claim и question с одинаковой структурой.; rhythm — Есть проблема, затем открытый кейс с содержимым и петля. Но первый кадр hero_closed статичен, действия нет.; text — «Two, kept flat.» и «Eco-leather. Ultra-slim.» короткие, спокойные, без корпоративного языка.; captions — «condom case» в первой строке, есть призыв «Link in bio», 4 релевантных хэштега в TikTok и 3 в Instagram.; feasibility — Все биты используют заявленные типы кадров, hero_closed и open_inside; эффектов сверх списка нет.
+**2026-12-19_ai2_question_answer_cognac**: hook — Вопрос «Is this really / a condom case?» интригует на беззвучном просмотре, но это уже пятый вопросительный хук подряд, поэтому сила средняя.; clarity — Понятно, что это чехол для презервативов, но нет ответа, чем он лучше кошелька или кармана; «Ultra-slim.» объясняет слабо.; novelty — Формат вопрос-ответ с хуком-вопросом повторяет большую часть недавних видео; новизна только в перчатках и spin-зуме.; rhythm — Есть действие в первом кадре и раскрытие чехла с содержимым как кульминация, но профиль после раскрытия ослабляет финал; петля пустая, без текста.; text — Тексты короткие, спокойные, без корпоративщины и пошлости; «Yes. Two condoms inside.» уверенно, но остроумия немного.; captions — «condom case» в первой строке, есть призыв (ссылка в bio, вопрос в закрепе), 4 и 3 релевантных хештега.; feasibility — Все биты используют перечисленные планы (in_hand, open_inside, profile, loop), без лишних эффектов.
 
-**2026-12-18_ai3_question_answer_cognac**: hook — Вопрос «Where do you carry / a condom?» понятен, но мягче боли, и вопрос-хук уже часто использовался.; clarity — Ответ «In a case. Holds 2.» понятен, но не объясняет, чем кейс лучше кошелька или кармана.; novelty — Question-хук повторяет почти половину архива; новизна только в паре question_answer и мире gloves.; rhythm — Начинается с in_hand, то есть с действия, и есть открытый кейс. Но структура ответа повторяется в двух битах.; text — Тексты короткие и чистые, но «Slim eco-leather» звучит как характеристика, без остроумия.; captions — «condom case» в первой строке, есть призыв и 4 хэштега в TikTok. Закреплённый вопрос вовлекает.; feasibility — Биты in_hand, open_inside и profile соответствуют форматам; type_on и zoom_blur не выходят за пакет.
+Просьбы критика: Clarity: replace «Ultra-slim.» with a line that contrasts with a wallet or pocket, max 5 words, e.g. about not bulging in a pocket; Novelty: replace the hook «Is this really / a condom case?» with a pain or surprise hook that is not a question, max 5 words; Novelty: add a short on-screen line in the loop beat that closes the thought and ties back to the hook, max 3 words
 
 ## Кандидаты
 
-- 2026-12-18_ai1_studio_to_life_cognac — studio_to_life, cognac, mix, fact: «Ultra-slim condom case / in eco-leather» — выбыл: похожесть подписи TikTok: «A condom case that looks like a mini wallet» похож на ролик 2026-12-15 «a condom case that looks like a mini wallet. gift for him, sorted 🎁 €19 for the first 20 buyers, no code needed → plaire.eu · order by Dec 20 for Christmas» (TF-IDF 0.40); монтаж: бит 1: «Ultra-slim condom case / in eco-leather» — 3 строки на экране в L1, максимум 2 (сократить в сценарии)
-- 2026-12-18_ai2_problem_solution_black — problem_solution, black, studio_paper, pain: «Crushed condoms / in your pocket?» — прошёл проверки кода
-- 2026-12-18_ai3_question_answer_cognac — question_answer, cognac, gloves, question: «Where do you carry / a condom?» — прошёл проверки кода
+- 2026-12-19_ai1_problem_solution_black — problem_solution, black, studio_paper, pain: «Condom creased again» — выбыл: похожесть подписи TikTok: «Crushed condoms are over with this condom case.» похож на ролик 2026-12-18 «Crushed in your pocket? Try a condom case» (TF-IDF 0.22)
+- 2026-12-19_ai2_question_answer_cognac — question_answer, cognac, gloves, question: «Is this really / a condom case?» — прошёл проверки кода
+- 2026-12-19_ai3_studio_to_life_cognac — studio_to_life, cognac, mix, fact: «Ultra-slim condom case / in eco-leather» — выбыл: похожесть подписи TikTok: «An ultra-slim condom case in cognac eco-leather.» похож на ролик 2026-12-16 «secret santa but make it brave 😏 ultra-slim eco-leather condom case → plaire.eu · €19 for the first 20» (TF-IDF 0.23); монтаж: бит 1: «Ultra-slim condom case / in eco-leather» — 3 строки на экране в L4, максимум 2 (сократить в сценарии)
 
 ## Для форматов не хватает кадров — снять
 
@@ -67,6 +48,6 @@ Link in bio — plaire.eu
 
 ## Идеи сценариста для монтажёра (пока не умеет)
 
-- Split-screen 3D scale: a small case on the left and a huge macro of the stitching on the right, on a coloured field.
-- Before/after wipe on a beat: a crumpled pack becomes a case, with a click SFX on the magnet.
-- Slow macro pan over the eco-leather texture with the text revealing word by word on a coloured field.
+- Split-screen 3D: a small case on the left, a giant macro of the stitching on the right, on a coloured field
+- Before/after on the beat: a creased condom in the pocket, then a hard cut to the flat case
+- ASMR macro fly-over of the edge with a magnet click sound effect at the close
