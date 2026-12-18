@@ -209,10 +209,10 @@ def short_caption(caption: str, limit: int = 150) -> str:
                     if l.strip() and not l.strip().startswith("[sound:"))
     tags = list(dict.fromkeys(t.lower() for t in re.findall(r"#\w+", text)))
     site = brand()["product"]["site"]
+    banned = set(brand().get("forbidden_hashtags") or [])       # #fyp и др. из brand.json — никогда (владелец 18.12)
     if (len(text) <= limit and len(tags) == 3 and "#plaire" in tags and site in text.lower()
-            and len((caption or "").strip().splitlines()) <= 1):
+            and not set(tags) & banned and len((caption or "").strip().splitlines()) <= 1):
         return (caption or "").strip()                              # уже короткая и полная — не трогаем
-    banned = set(brand().get("forbidden_hashtags") or [])       # #fyp и др. из brand.json не добавляем
     tags = (["#plaire"] + [t for t in tags if t != "#plaire" and t not in banned] + ["#condomcase", "#giftforhim"])
     tags = list(dict.fromkeys(tags))[:3]
     body = re.sub(r"#\w+", "", text)

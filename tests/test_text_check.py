@@ -92,8 +92,13 @@ class Caption(unittest.TestCase):
         long = "Slim condom case. Holds 2.\nFree EU shipping\nLink in bio — plaire.eu\n#condomcase #plaire #a #b #fyp"
         out = short_caption(long)
         self.assertEqual(check_caption(out, "tiktok"), [])
-        ok = "10/10 male purchase 👀 Discreet case, holds 2. plaire.eu #plaire #giftforhim #fyp"
+        ok = "10/10 male purchase 👀 Discreet case, holds 2. plaire.eu #plaire #giftforhim #condomcase"
         self.assertEqual(short_caption(ok), ok)
+        # #fyp запрещён (brand.json, владелец 18.12): убирается даже из уже короткой подписи
+        fyp = "10/10 male purchase 👀 Discreet case, holds 2. plaire.eu #plaire #giftforhim #fyp"
+        self.assertEqual(short_caption(fyp), ok)
+        for t in ("#fyp", "#foryou", "#viral"):
+            self.assertNotIn(t, short_caption(f"Slim condom case. plaire.eu #plaire {t} #edc"))
 
 
 class Bank(unittest.TestCase):
