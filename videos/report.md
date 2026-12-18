@@ -1,6 +1,6 @@
 # Шаг 4. Тестовые ролики (2026-12-19)
 
-seed: `32761` (повторить тот же монтаж: run с этим seed)
+seed: `34860` (повторить тот же монтаж: run с этим seed)
 
 **Праздники 2026-12-19** — фаза gift, промо FIRST20 вкл, отсечка 2026-12-20.
 
@@ -22,31 +22,31 @@ seed: `32761` (повторить тот же монтаж: run с этим seed
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_script_organic
-- organic, 13.0 с, 6 планов, цвет black, сетка 129 BPM
-- монтаж по сценарию: мир studio_paper 71 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
-- планы: a_introducing_open (studio_paper, black) → a_detail_light_line (studio_paper, black) → a_fact_single (gloves, cognac, руки gloves) → a_fact_single (studio_paper, cognac) → cta (gloves, cognac, руки gloves) → cta (studio_paper, cognac)
+- organic, 12.5 с, 6 планов, цвет black, сетка 96 BPM
+- монтаж по сценарию: мир studio_paper 70 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
+- планы: a_introducing_open (studio_paper, black) → a_detail_light_line (gloves, cognac, руки gloves) → a_fact_single (studio_paper, cognac) → a_fact_single (studio_paper, black) → cta (gloves, cognac, руки gloves) → cta (studio_paper, black)
 - тексты: «To: him / From: you» → «An eco-leather condom case» → «Arrives in a Plaire box» → «Order by Dec 20 for Christmas» → «€19 for the first 20» → «plaire.eu»
-- 3D: переход нет, 3D-планы нет, финал нет, модель black, доля 3D 0 %; Blender: sc_table_open_black (1.9 с)
-- проверки: первая склейка 2.33 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.32 с, цена на экране: нет
-- сценарий `2026-12-19_x19a_mix_black` (gift_behind): a_introducing_open → a_detail_light_line → a_fact_single → a_fact_single → cta → cta; раскладка L1, анимация reveal, звук music; замечания монтажа: 3D-бит a_detail_light_line: гибрид — реальный план (3D в сценах гибрида); гибрид: хук — реальный кадр, финал — сцена на поле #C27F61 (чехол black), студийная декорация (подиум, арка, свет из окна), логотип — файл владельца; 3D 32% ролика; гибрид: бит 3 — сцена Plaire «sc_table_open_black» (край каменного стола на уровне глаз: створка открывается в к); движение на склейке 4: угол 71.5° ≥ 45° (кадры едут в разные стороны)
-- исходники: IMG_1384.MOV, IMG_1438.MOV, IMG_1948.MOV, lib3d/sc_table_open_black.mp4
-- чехол в кадре: план 3 IMG_1948.MOV: чехол виден 0% → сдвиг +2.25 с, теперь 100%; план 5 IMG_1948.MOV: чехол виден 0% → сдвиг +2.00 с, теперь 100%
-- звук: музыка «ssstik.io_1796313035331», 129 BPM, с 21.9 с; слов нет (Whisper); -14.0 LUFS, пик -6.5 dBTP; SFX: whoosh «soft whoosh 1.wav» 0.2 с, whoosh «sweep.wav» 2.1 с, hit «end hit.wav» 2.3 с, tick «click.wav» 3.2 с, whoosh «swhoosh.wav» 4.4 с, pop «pop.wav» 5.0 с, whoosh «harsh whoosh 1.wav» 6.3 с, whoosh «air.wav» 7.3 с, shutter «shutter 2.wav» 8.8 с, tick «phone tap 4.wav» 9.2 с, whoosh «soft whoosh 2.wav» 10.4 с, rise «riser into hit.wav» 11.1 с
-- качество (этап A): x264 crf 17, vmaf 97.99, 6443 кбит/с, 10.47 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 1 из 6 (кроп 0.0%); шумоподавление 0; шум планов 5.62, 5.55, 0.71, 1.11, 0.81, 5.02
+- 3D: переход нет, 3D-планы нет, финал нет, модель black, доля 3D 0 %; Blender: dark_macro_logo_black (1.9 с)
+- проверки: первая склейка 1.87 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.51 с, цена на экране: нет
+- сценарий `2026-12-19_x19a_mix_black` (gift_behind): a_introducing_open → a_detail_light_line → a_fact_single → a_fact_single → cta → cta; раскладка L1, анимация reveal, звук music; замечания монтажа: 3D-бит a_detail_light_line: гибрид — реальный план (3D в сценах гибрида); гибрид: хук — реальный кадр, финал — сцена на поле #C27F61 (чехол black), студийная декорация (подиум, арка, свет из окна), логотип — файл владельца; 3D 35% ролика; гибрид: бит 3 — тёмная 3D-вставка «dark_macro_logo_black» со вспышками на склейках
+- исходники: IMG_1384.MOV, IMG_1948.MOV, lib3d/dark_macro_logo_black.mp4
+- чехол в кадре: план 1 IMG_1384.MOV: момент лучше (красивее/резче/с движением, +0.43) — сдвиг -0.60 с; план 2 IMG_1948.MOV: чехол виден 0% → сдвиг +2.25 с, теперь 100%; план 5 IMG_1948.MOV: момент лучше (красивее/резче, +0.82) — сдвиг -0.80 с
+- звук: музыка «ssstik.io_1795714360011.audio», 96 BPM, с 0.0 с; слов нет (Whisper); -14.0 LUFS, пик -3.5 dBTP; SFX: whoosh «swoosh 2.wav» 1.7 с, hit «hit 808.wav» 1.9 с, tick «tap.wav» 2.5 с, flicker «flash flicker.wav» 3.8 с, whoosh «soft whoosh 1.wav» 4.3 с, whoosh «air.wav» 5.4 с, pop «pop.wav» 6.2 с, whoosh «sweep.wav» 8.0 с, tick «phone tap 3.wav» 8.8 с, whoosh «harsh whoosh 2.wav» 9.8 с, rise «riser into hit.wav» 10.5 с, whoosh «soft whoosh 2.wav» 11.2 с
+- качество (этап A): x264 crf 17, vmaf 98.13, 6432 кбит/с, 10.08 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 0 из 6; шумоподавление 0; шум планов 6.1, 2.95, 0.36, 5.35, 2.88, 5.86
 - качество (этап C): текст за чехлом: нет (раскладка L1: мелкий шрифт за чехлом читается как обрезанный (QC 16.12))
-- HyperFrames: склейки по плану найдены 5/5; надпись 5 «€19 for the first 20» выходит из безопасной зоны (x 16–847)
+- HyperFrames: склейки по плану найдены 5/5; надпись 2 «An eco-leather condom case» выходит из безопасной зоны (x 0–883); надпись 5 «€19 for the first 20» выходит из безопасной зоны (x 0–839)
 - попыток: 1 (взята 1-я); луп SSIM: —
-- визуально (Claude): ❌ text_matches_shot, first_frame_explains_product, first_2s_has_motion, empty_background_ratio, looks_like_ad; Первый кадр: закрытый чёрный кошелёк, презерватива нет, а текст «To: him From: you» не называет продукт — непонятно, что это кейс для презервативов; Хук «To: him / From: you» — настроение, а не выгода или проблема; Кадр 5 без текста, а кадр 4 «Arrives in a Plaire box» показывает кейс, а не коробку — текст не совпадает с кадром
-- проверка: ❌ визуально: text_matches_shot, first_frame_explains_product, first_2s_has_motion, empty_background_ratio, looks_like_ad
+- визуально (Claude): ❌ text_not_cut, text_matches_shot, first_frame_explains_product, first_2s_has_motion; В первом кадре закрытый чёрный кейс без презерватива и без текста, называющего продукт: «To: him From: you» не объясняет, что это кейс для презервативов; Хук «To: him From: you» не называет ни выгоды, ни проблемы, это настроение/подарочный приём; Кейс нигде не показан открытым, нет презервативов внутри, не видно «Holds 2»
+- проверка: ❌ визуально: text_not_cut, text_matches_shot, first_frame_explains_product, first_2s_has_motion; подпись tiktok похожа на один из последних 10 роликов (1.00 ≥ 0.8); подпись instagram похожа на один из последних 10 роликов (1.00 ≥ 0.8)
 - обложка: выключена (config covers.enabled)
 
 ## Время
 
-- качество (этап A): 1.8 мин
-- нарезка: 1.5 мин
-- рендер: 1.3 мин
-- обложки: 0.0 мин
-- загрузка на Диск: 0.9 мин
-- всего: 21.9 мин
+- качество (этап A): 1.5 мин
+- нарезка: 1.2 мин
+- рендер: 1.9 мин
+- обложки: 1.1 мин
+- загрузка на Диск: 2.0 мин
+- всего: 27.0 мин
 - Claude (визуальная проверка): 2 запросов ≈ $0.030
-- Claude за сегодня $0.271, за месяц $0.94 из $10.00
+- Claude за сегодня $0.301, за месяц $0.97 из $10.00
