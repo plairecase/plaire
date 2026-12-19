@@ -47,7 +47,9 @@ SWEEP_SCALE = 4.4                 # масштаб чехла: закрывае�
 CASE_HALF_H = (1289 - 627) / 2    # px: половина высоты чехла в кадре клипа cut_* (Stage.tsx CASE_TOP / CASE_HALF)
 CASE_HALF_W = 0.34 * 1080         # px: половина ширины (с запасом на поворот)
 LOGO_DY = 0.3 * (1289 - 627)      # px: тиснение PLAIRE ниже центра лицевой стороны (blender_pack: z = низ + 0.2 h)
-LOGO_MARGIN = 220                 # px: тиснение за нижним краем кадра с таким запасом (половина буквы + покачивание)
+LOGO_MARGIN = 620                 # px: тиснение за нижним краем кадра с таким запасом (половина буквы, покачивание,
+                                  # поворот ±4°). 220 мало: предпросмотр 19.12 (p19i) — на 2.4 с внизу кадра «IRE»
+SWEEP_DY = 36                     # px: вертикальный ход пролёта (Sweep.tsx: y0 + 36 → y0 − 36)
 
 
 # камера 3D-сцен: наезд за показ и проезд вбок, px (финал спокойнее: чехол садится, логотип)
@@ -187,20 +189,28 @@ def _sweep(plan, lib: dict, clips: list, beats: list, three_d: set, C: str, fps:
         cid, e = got
         L = int(e.get("frames", 90))
         start = max(0, min(L - SWEEP - 1, L // 3))
-        row = (e.get("points") or {}).get(str(start + SWEEP // 2 + 1)) or {}
-        face, logo_p = row.get("face"), row.get("logo")
+        pts = e.get("points") or {}
+        row = pts.get(str(start + SWEEP // 2 + 1)) or {}
+        face = row.get("face")
         cx, cy = (face[0], face[1]) if face else (0.5, 0.5)
         # владелец 19.12: «не нравятся кадры, где ты приближаешь надпись Plaire» — чехол проходит ниже центра кадра,
-        # тиснение (низ лицевой стороны) всё время за нижним краем; чехол по-прежнему закрывает кадр по высоте
-        dy = (logo_p[1] - cy) * 1920 if logo_p else LOGO_DY
-        dy = dy if dy > 0.05 * 1920 else LOGO_DY
-        S = SWEEP_SCALE
-        y0 = 960 + LOGO_MARGIN - dy * S
-        S = max(S, (960 + 60 + abs(y0)) / CASE_HALF_H)           # верх кадра тоже закрыт
-        y0 = 960 + LOGO_MARGIN - dy * S
+        # тиснение (низ лицевой стороны) всё время за нижним краем; чехол по-прежнему закрывает кадр по высоте.
+        # Тиснение — самое высокое за все кадры пролёта (чехол в клипе поворачивается) и с поворотом ±4°
+        dys = []
+        for f in range(start, start + SWEEP + 1):
+            lp = (pts.get(str(f)) or {}).get("logo")
+            if lp:
+                dys.append((lp[1] - cy) * 1920 * math.cos(math.radians(4))
+                           - abs(lp[0] - cx) * 1080 * math.sin(math.radians(4)))
+        dy = min(dys) if dys else LOGO_DY
+        dy = min(dy, LOGO_DY) if dy > 0.05 * 1920 else LOGO_DY
+        # тиснение: y0 + dy·S ≥ 960 + запас (+ ход); верх кадра: y0 − CASE_HALF_H·S ≤ −(960 + 60 + ход)
+        S = max(SWEEP_SCALE, (2 * 960 + 60 + LOGO_MARGIN + 2 * SWEEP_DY) / (CASE_HALF_H + dy))
+        y0 = 960 + LOGO_MARGIN + SWEEP_DY - dy * S
         return {"at": clips[k]["from"], "dur": SWEEP, "src": f"lib3d/{e['file']}", "startFrom": start,
                 "dir": 1 if k % 2 else -1, "scale": round(S, 3), "cx": round(cx, 3), "cy": round(cy, 3),
-                "x0": round(540 + CASE_HALF_W * S + 60), "y0": round(y0), "clip": k, "color": cid.rsplit("_", 1)[1]}
+                "x0": round(540 + CASE_HALF_W * S + 60), "y0": round(y0), "clip": k, "color": cid.rsplit("_", 1)[1],
+                "dy": round(dy, 1)}
     return None
 
 
@@ -419,7 +429,8 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
         clips[k]["transitionIn"] = {"type": "cut", "frames": 0}   # склейку закрывает чехол
         clips[k - 1].pop("transitionOut", None)
         _whoosh(plan, sweep["at"] / fps - 0.1, fps)
-        notes.append(f"гибрид: 3D-пролёт чехла ({sweep['color']}) на склейке {k}→{k + 1}")
+        notes.append(f"гибрид: 3D-пролёт чехла ({sweep['color']}) на склейке {k}→{k + 1} (масштаб {sweep['scale']}, "
+                     f"центр +{sweep['y0']} px, тиснение +{sweep['dy']} px от центра чехла)")
     p["stages"] = sorted(stages, key=lambda s: s["from"])
     p["flashes"] = flashes
     share = (sum(clips[i]["durationInFrames"] for i in three_d)) / max(1, p["durationInFrames"])

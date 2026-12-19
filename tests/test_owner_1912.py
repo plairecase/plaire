@@ -81,7 +81,7 @@ def test_sweep_keeps_logo_below_frame_and_covers_height():
     hybrid.apply(p, {**_scene_lib(), **_lib("black")}, BRAND)
     s = p.props["sweeps"][0]
     S, y0 = s["scale"], s["y0"]
-    assert y0 + hybrid.LOGO_DY * S - 40 > 960 + 60                       # тиснение за нижним краем, с покачиванием
+    assert y0 + hybrid.LOGO_DY * S - 40 > 960 + 500                      # тиснение далеко за нижним краем (p19i: «IRE»)
     assert y0 - hybrid.CASE_HALF_H * S + 40 < -960                        # верх кадра закрыт
     assert s["x0"] - hybrid.CASE_HALF_W * S >= 540                        # начало и конец — за краем кадра
 
