@@ -71,6 +71,15 @@ def is_preview(flag: bool, days: list, today) -> bool:
     return bool(flag or (days and min(days) > today))
 
 
+def run_folder(today, xmas_day, id_days: list, preview: bool) -> str:
+    """Папка Done запуска: день по Таллину; праздничный сценарий другой даты и любой предпросмотр — _xmas_TEST.
+    19.12 (сквозная проверка): «preview:daily:…» шёл в Done/<сегодня>, и ежедневный запуск этого дня счёл бы, что
+    ролик дня уже есть. _xmas_TEST весь код понимает как тест (журнал праздника, пометки, used.json не трогаются)."""
+    if preview or (xmas_day and xmas_day != today) or any(d and d != today.isoformat() for d in id_days):
+        return "_xmas_TEST"
+    return f"{today:%Y-%m-%d}"
+
+
 def drop_test_days(days: list[dict], test_manifests: list[dict]) -> list[dict]:
     """Дни used.json без тестовых роликов ИИ-агентов: день = запуск; совпадение по дате и набору хуков манифеста."""
     drop = {(m.get("date"), tuple(sorted(str(it.get("hook_id") or "") for it in m.get("items") or [])))
@@ -462,9 +471,6 @@ def main(argv=None) -> int:
     xmas_ids = [x for x in (xmas_arg[2].split(",") if xmas_arg and len(xmas_arg) > 2 else []) if x]
     from planner import xmas as xmas_plan_
     xmas_id_days = {v_["id"]: d_["date"] for d_ in xmas_plan_.load_plan()["days"] for v_ in d_["videos"]} if xmas_ids else {}
-    if (xmas_day and xmas_day != now.date()) or any(xmas_id_days.get(x, now.date().isoformat()) != now.date().isoformat()
-                                                    for x in xmas_ids):
-        folder = "_xmas_TEST"
     # предпросмотр: тест праздничного сценария будущего дня — ролик этого дня ещё соберёт ежедневный запуск;
     # запись теста в used.json увела бы его на другие кадры, сцену и приём середины (владелец 18.12)
     future_ = [dt.date.fromisoformat(xmas_id_days[x]) for x in xmas_ids if x in xmas_id_days] or \
@@ -472,8 +478,7 @@ def main(argv=None) -> int:
     # 18.12: проверка по дате Таллина — сборки после полуночи стали «роликом дня» (Done/2026-12-19/1, 2):
     # явный предпросмотр (preview:…) всегда в тест, по какой бы дате ни шёл запуск
     preview = is_preview(args.preview, future_, now.date())
-    if preview and xmas_arg:
-        folder = "_xmas_TEST"
+    folder = run_folder(now.date(), xmas_day, [xmas_id_days.get(x) for x in xmas_ids], preview)
     # ИИ-агенты (задание 17.12): «--scripts agents:2026-12-18» — ролик по сценарию агентов (chosen/<дата>.json);
     # пока агенты не включены владельцем (этапы 1–2) — тест в Done/_agents_TEST, не в папку дня
     agents_cfg = cfg.get("agents") or {}

@@ -47,3 +47,15 @@ def test_preview_prefix_and_future_date():
     assert not mv.is_preview(False, [d19], d19)                 # после полуночи по Таллину — уже ролик дня…
     assert mv.is_preview(True, [d19], d19)                      # …если не сказано preview: (18.12)
     assert not mv.is_preview(False, [], d19)
+
+
+def test_any_preview_goes_to_test_folder_not_day_folder():
+    """19.12: «preview:daily:…» клал ролик в Done/<сегодня> — ежедневный запуск дня пропустил бы свой ролик."""
+    import datetime as dt
+    from scripts import make_videos as mv
+    d19, d20 = dt.date(2026, 12, 19), dt.date(2026, 12, 20)
+    assert mv.run_folder(d19, None, [], True) == "_xmas_TEST"
+    assert mv.run_folder(d19, None, [], False) == "2026-12-19"
+    assert mv.run_folder(d19, d20, [], False) == "_xmas_TEST"
+    assert mv.run_folder(d19, None, ["2026-12-19"], False) == "2026-12-19"
+    assert mv.run_folder(d19, None, ["2026-12-19", "2026-12-20"], False) == "_xmas_TEST"
