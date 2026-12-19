@@ -2036,6 +2036,9 @@ def main(argv=None) -> int:
         """3D с открытием чехла — не чаще раза в неделю (владелец 19.12: «открывается чехол уже в 12 видео подряд»):
         не было в последние 6 дней и в роликах этого запуска."""
         from planner import hybrid as hm_
+        pause_ = str((cfg.get("hybrid") or {}).get("open_pause_until") or "")
+        if pause_ and now.date().isoformat() < pause_:      # used.json пишет приём середины только с 18.12 вечера
+            return False
         n_ = len(used_all.get("days", []))
         run_scenes = [s_ for s_, i_ in scene_age.items() if i_ > n_]          # сцены роликов этого запуска
         for d_ in used_all.get("days", [])[-6:] + [{"mid3d": sorted(run_mid), "scenes3d": run_scenes}]:
