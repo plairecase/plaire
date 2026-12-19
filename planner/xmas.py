@@ -505,8 +505,12 @@ def check_script(sc: dict, day: dt.date, calendar: dict | None = None) -> list[s
     want = [txt["hook"]] + txt["screens"] + txt["cta"]
     if on != want:
         errs.append(f"тексты ≠ план: {on} / {want}")
-    cap = sc["captions"]["tiktok"].split("\n")[0]
-    if cap != txt["tiktok"]:
+    # подпись — короткая (владелец 17.12, «Слегка обновим описание»): текст плана + 3 хэштега через short_caption
+    # (≤ 150 знаков, лишние придаточные целиком отбрасываются, «link in bio» → plaire.eu) — сверяем с тем же
+    from qc.text_check import short_caption
+    cap = sc["captions"]["tiktok"]
+    tags = " ".join(re.findall(r"#\S+", cap))
+    if cap != short_caption(f"{txt['tiktok']} {tags}"):
         errs.append("подпись TikTok ≠ план")
     for t in on + [sc["captions"]["tiktok"], sc["captions"]["instagram"], sc["captions"]["pinned_comment"]]:
         errs += [f"«{t[:40]}»: {e}" for e in fact_errors(t, promo, cutoff)]

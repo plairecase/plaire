@@ -169,3 +169,19 @@ def test_sweep_cut_and_scene_side_change_with_script():
         seen.add((sw[0]["clip"] if sw else None,
                   next((i for i, c in enumerate(p.props["clips"]) if str(c.get("lib3d") or "").startswith("sc_")), None)))
     assert len(seen) >= 2, seen
+
+
+def test_xmas_check_script_accepts_short_captions_for_every_day():
+    """Сухая проверка праздника сверяет подпись TikTok с тем же short_caption, что и монтаж (17.12): раньше каждый
+    день давал «подпись TikTok ≠ план», и настоящая ошибка потерялась бы среди ложных."""
+    import datetime as dt
+    import json as _json
+    from planner import xmas
+    for cut, promo in [(None, True), ("2026-12-20", True), ("2026-12-22", False)]:
+        cal = _json.loads(_json.dumps(xmas.DEFAULT_CALENDAR))
+        cal["xmas_cutoff"] = cut
+        cal["promo"]["first20"]["active"] = promo
+        for k in range(15, 29):
+            d = dt.date(2026, 12, k)
+            for sc in xmas.scripts_for(d, None, [], cal):
+                assert xmas.check_script(sc, d, cal) == [], (d, sc["plan_id"])
