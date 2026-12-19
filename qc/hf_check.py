@@ -59,6 +59,15 @@ def _frame_size(video: Path) -> tuple[int, int]:
     return w, h
 
 
+def overflow(x0: float, x1: float) -> bool:
+    """Надпись вне безопасной зоны SAFE_X. «Чернила» до самого края кадра (x ≤ 12 или ≥ 1068) — не текст: надпись
+    стоит с полем ≥ 60 px, а полоса замера идёт на всю ширину и на пёстром фоне (листья, руки) ловит фон
+    (19.12: «x 0–886», «x 0–1072» на ровных надписях)."""
+    if x0 <= 12 or x1 >= 1068:
+        return False
+    return x0 < SAFE_X[0] - TOL_PX or x1 > SAFE_X[1] + TOL_PX
+
+
 def check(video: Path, props: dict) -> dict:
     """→ {"notes": [...], "cuts": {...}, "ink": [...]} или {"skipped": причина}."""
     if not available():
@@ -123,7 +132,7 @@ def check(video: Path, props: dict) -> dict:
         # подчёркивание / маркер акцента — тонкая полоса (≈ 5 px при строке ≈ 46): не строка текста (06.12)
         lines = sum(1 for x in ls_ if x.get("height", 0) >= 0.4 * hmax)
         ink.append({"screen": i, "t": round(t, 2), "x": [round(x0), round(x1)], "lines": lines})
-        if x0 < SAFE_X[0] - TOL_PX or x1 > SAFE_X[1] + TOL_PX:
+        if overflow(x0, x1):
             notes.append(f"HyperFrames: надпись {i + 1} «{sc['text']}» выходит из безопасной зоны (x {x0:.0f}–{x1:.0f})")
         if lines > 2 and sc.get("layout") != "L2":
             notes.append(f"HyperFrames: надпись {i + 1} «{sc['text']}» видна в {lines} строки (или фон пёстрый)")

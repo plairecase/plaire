@@ -58,3 +58,12 @@ def test_sfx_in_measure_spaced_and_prioritized():
     assert mg and mg[0]["file"] in ("click.wav", "tap.wav")                 # действие не вытеснено надписью
     assert any(c.get("layer") and c["file"] == "hit 808.wav" and c["t"] == mg[0]["t"] for c in out)
     assert not any("keyboard" in c["file"] for c in out)
+
+
+def test_hf_safe_zone_ignores_background_ink_at_frame_edge():
+    # 19.12: пёстрый фон (листья, руки) давал «x 0–886» / «x 0–1072» на надписях внутри зоны
+    assert not hf_check.overflow(0, 886)
+    assert not hf_check.overflow(0, 1072)
+    assert not hf_check.overflow(126, 900)
+    assert hf_check.overflow(70, 900)        # текст правда залез за левое поле
+    assert hf_check.overflow(130, 1010)      # и за правое

@@ -185,3 +185,15 @@ def test_xmas_check_script_accepts_short_captions_for_every_day():
             d = dt.date(2026, 12, k)
             for sc in xmas.scripts_for(d, None, [], cal):
                 assert xmas.check_script(sc, d, cal) == [], (d, sc["plan_id"])
+
+
+def test_cut_angle_warning_skips_cuts_into_3d_stage():
+    """Склейка в 3D-сцену (финал / сцена гибрида): под Stage реальный план не виден — угол движения исходника
+    не предупреждение (19.12: «движение на склейке 5: угол 160°» на входе в финал)."""
+    from planner import motion
+    props = {"clips": [{"from": 0, "durationInFrames": 60}, {"from": 60, "durationInFrames": 60},
+                       {"from": 120, "durationInFrames": 60}],
+             "stages": [{"from": 114, "durationInFrames": 66}], "screens": [], "durationInFrames": 180}
+    _, warns = motion.qc(props, 30, 0.5, [], [{"cut": 1, "angle": 170.0}, {"cut": 2, "angle": 160.0}])
+    assert any("склейке 1" in w for w in warns)
+    assert not any("склейке 2" in w for w in warns)

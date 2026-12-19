@@ -518,7 +518,20 @@ def qc(props: dict, fps: int, unit: float, text_motion: list[str], cut_angles: l
                 and not (c.get("camera") or {}).get("motionBlur"):
             errs.append("motion: push/whip без motion blur")
             break
+    # склейка в 3D-сцену гибрида или из неё: под сценой (Stage на весь кадр) реальный план не виден, своё движение
+    # у Blender-клипа — угол по потоку исходника там ничего не значит (19.12: «угол 160°» на входе в финал)
+    covered = [(st["from"], st["from"] + st["durationInFrames"]) for st in props.get("stages") or []]
+
+    def hidden(k: int) -> bool:
+        if not 0 <= k < len(clips):
+            return False
+        c = clips[k]
+        a0, a1 = c["from"], c["from"] + c["durationInFrames"]
+        return bool(c.get("lib3d")) or any(x0 <= a0 + 1 and a1 - 1 <= x1 for x0, x1 in covered)
+
     for ca in cut_angles or []:
+        if hidden(ca["cut"]) or hidden(ca["cut"] - 1):
+            continue
         if ca["angle"] is not None and ca["angle"] >= 45:
             warns.append(f"движение на склейке {ca['cut']}: угол {ca['angle']}° ≥ 45° (кадры едут в разные стороны)")
     return errs, warns
