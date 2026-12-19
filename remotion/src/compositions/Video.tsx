@@ -7,6 +7,7 @@ import {Hook} from '../components/Hook';
 import {NativeText} from '../components/NativeText';
 import {ScriptText} from '../components/ScriptText';
 import {StageLayer} from '../components/Stage';
+import {SweepLayer} from '../components/Sweep';
 import type {VideoProps} from '../types';
 
 /** Общий рендер для шаблонов p_* и n_*: план монтажа приходит готовым из planner/. */
@@ -30,6 +31,7 @@ export const Video: React.FC<VideoProps> = (p) => (
       flies={(p.threeD ?? []).filter((l) => l.type === 'fly').map((l) => ({from: l.from, dur: l.durationInFrames}))} /> : <NativeText screens={p.screens} />}
     {p.clips.some((c) => c.matte) ? <MatteLayer clips={p.clips} /> : null}
     {p.stages?.length || p.flashes?.length ? <StageLayer stages={p.stages ?? []} flashes={p.flashes ?? []} /> : null}
+    {p.sweeps?.length ? <SweepLayer sweeps={p.sweeps} /> : null}
     {(p.threeD ?? []).map((l, i) => l.type !== 'fly' ? null : (
       <Sequence key={`fly${i}`} from={l.from} durationInFrames={l.durationInFrames} layout="none">
         <Case3D src={l.model} scene={l.type} total={l.durationInFrames} tune={l.tune} />

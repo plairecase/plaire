@@ -54,3 +54,21 @@ def test_street_shot_gets_into_mixed_video():
         r = caster.cast(script, shots, _ctx(rng=random.Random(seed)), 0.5, ["black"])
         worlds = [c["shot"]["shot"]["vision"]["world"] for c in r["chosen"]]
         assert r["ok"] and "street_hands" in worlds, worlds
+
+
+def test_sweep_on_cut_between_real_shots_prefers_colour_change():
+    from tests.test_hybrid import _lib
+    texts = ["Bold one.", "Daily carry", "Goes anywhere", "Gift ready", "Get yours."]
+    p = _plan(texts)
+    p.shots = [{"role": "a", "color": c} for c in ("black", "cognac", "cognac", "black", "black")]
+    lib = {**_scene_lib(), **_lib("black")}
+    hybrid.apply(p, lib, BRAND)
+    sw = p.props["sweeps"]
+    assert len(sw) == 1
+    k = sw[0]["clip"]
+    clips = p.props["clips"]
+    assert not clips[k].get("lib3d") and not clips[k - 1].get("lib3d")    # между реальными планами
+    assert k != len(clips) - 1                                            # не на финал
+    assert sw[0]["at"] == clips[k]["from"] and clips[k]["transitionIn"]["type"] == "cut"
+    assert p.shots[k - 1]["color"] != p.shots[k]["color"] and sw[0]["color"] == p.shots[k]["color"]
+    assert sw[0]["src"] == f"lib3d/cut_float_{sw[0]['color']}.webm"

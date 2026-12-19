@@ -132,8 +132,10 @@ def test_pro_edit_impact_whoosh_and_dark_text_ends_before_flash():
     end = p.props["stages"][-1]
     assert end["impactAt"] == hybrid.DROP_LAND - hybrid.DROP_AT          # удар камеры — на посадке чехла
     wh = [x for x in p.sfx if x["kind"] == "whoosh" and x.get("force")]
-    assert len(wh) == 1                                                  # свайп в финал — «вжух»
-    assert abs(wh[0]["t"] - (end["from"] / 30 - 0.06)) < 0.02
+    sw = [s_["at"] / 30 - 0.1 for s_ in p.props.get("sweeps") or []]     # 3D-пролёт на склейке — свой «вжух» (19.12)
+    fin = [x for x in wh if all(abs(x["t"] - t) > 0.02 for t in sw)]
+    assert len(fin) == 1 and len(wh) == 1 + len(sw)                      # свайп в финал — «вжух»
+    assert abs(fin[0]["t"] - (end["from"] / 30 - 0.06)) < 0.02
     dark = [i for i, c in enumerate(p.props["clips"]) if c.get("lib3d")]
     for ci in dark:
         c = p.props["clips"][ci]

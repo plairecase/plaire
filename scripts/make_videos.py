@@ -1150,7 +1150,8 @@ def main(argv=None) -> int:
         d.mkdir(parents=True, exist_ok=True)
         t1 = time.time()
         print(f"  рендер {name}…", flush=True)
-        for st_ in p.props.get("stages") or []:            # гибрид: клипы без фона из 3D-библиотеки → public/
+        # гибрид: клипы без фона из 3D-библиотеки → public/ (сцены и 3D-пролёты на склейках)
+        for st_ in (p.props.get("stages") or []) + (p.props.get("sweeps") or []):
             for key_ in ("src", "bg"):                     # клип чехла и плита студийной декорации
                 if st_.get(key_) and not (REMOTION / "public" / st_[key_]).exists():
                     (REMOTION / "public" / st_[key_]).parent.mkdir(parents=True, exist_ok=True)
@@ -1920,8 +1921,11 @@ def main(argv=None) -> int:
             sc_ = {**sc_, "visual_pack": {**(sc_.get("visual_pack") or {}), "transition_3d": None}}
         elif sc_["id"] in alt3d:                          # первый переход не сел → пробуем другой (поворот ↔ ребро)
             sc_ = {**sc_, "visual_pack": {**(sc_.get("visual_pack") or {}), "transition_3d": alt3d[sc_["id"]]}}
-        # гибрид: 3D-переход между реальными планами снова ставим (владелец 19.12: «нет 3D переходов, хотя они были
-        # бы уместны»); на финал он не встаёт (сцена финала), вставка середины его планы не закрывает (planner/hybrid)
+        # гибрид: 3D-переход — пролёт чехла Blender на склейке (planner/hybrid, владелец 19.12: «нет 3D переходов»).
+        # Пролёт Three.js с посадкой в позу B в смешанном ролике не встаёт (соседние планы разного цвета, допуск 5°):
+        # предпросмотр 19.12 — 10 пересборок, 55 мин, переход всё равно убран
+        if hybrid_on:
+            sc_ = {**sc_, "visual_pack": {**(sc_.get("visual_pack") or {}), "transition_3d": None}}
         mode_ = (sc_.get("audio") or {}).get("mode") or (sc_.get("visual_pack") or {}).get("audio_mode") or "music"
         pick_framings()
         tries = max(1, len(all_tracks)) if mode_ == "music" else 1

@@ -42,6 +42,10 @@ OPEN_MID = ("feature_open",)
 # (dark_macro_logo) не берём; тёмная вставка — полоса света по силуэту (dark_reveal) или ребро (dark_macro_edge)
 
 
+SWEEP = 14                        # кадров 3D-пролёта чехла на склейке (склейка — посередине)
+SWEEP_SCALE = 3.3                 # масштаб чехла на склейке: закрывает кадр 9:16 целиком
+
+
 # камера 3D-сцен: наезд за показ и проезд вбок, px (финал спокойнее: чехол садится, логотип)
 CAM_PUSH = {"feature": 0.07, "end": 0.05}
 CAM_PAN = {"feature": 24, "end": 14}
@@ -156,6 +160,35 @@ def _whoosh(plan, t: float, fps: int) -> None:
     plan.sfx[:] = [x for x in plan.sfx if x.get("force") or abs(x["t"] - t) > 0.3]
     plan.sfx.append({"t": round(max(0.0, t), 2), "kind": "whoosh", "gain_db": -14, "force": True,
                      "prefer": ("whoosh", "swoosh")})           # именно «вжух» (владелец 17.12), не «box slide»
+
+
+def _sweep(plan, lib: dict, clips: list, beats: list, three_d: set, C: str, fps: int) -> dict | None:
+    """3D-пролёт на склейке k−1 → k: оба плана — реальные (не сцена, не тёмная вставка, не финал), чехол — цвета
+    плана B (cut_float, нет — цвета ролика). Пролёт целиком внутри двух планов."""
+    shots = [x for x in (getattr(plan, "shots", None) or []) if x.get("role") != "loop"]
+    col = lambda i: (shots[i].get("color") if i < len(shots) else None) or C          # noqa: E731
+    cands = []
+    for j, k in enumerate(beats[1:-1], 1):
+        a = beats[j - 1]
+        if a != k - 1 or a in three_d or k in three_d or clips[k].get("lib3d") or clips[a].get("lib3d"):
+            continue
+        half = SWEEP // 2 + 2
+        if clips[k]["from"] - clips[a]["from"] < half or clips[k]["durationInFrames"] < half:
+            continue
+        cands.append((col(a) == col(k), k))
+    for _, k in sorted(cands):
+        got = _clip(lib, "cut_float", col(k)) or _clip(lib, "cut_float", C)
+        if not got:
+            continue
+        cid, e = got
+        L = int(e.get("frames", 90))
+        start = max(0, min(L - SWEEP - 1, L // 3))
+        face = ((e.get("points") or {}).get(str(start + SWEEP // 2 + 1)) or {}).get("face")
+        cx, cy = (face[0], face[1]) if face else (0.5, 0.5)
+        return {"at": clips[k]["from"], "dur": SWEEP, "src": f"lib3d/{e['file']}", "startFrom": start,
+                "dir": 1 if k % 2 else -1, "scale": SWEEP_SCALE, "cx": round(cx, 3), "cy": round(cy, 3),
+                "clip": k, "color": cid.rsplit("_", 1)[1]}
+    return None
 
 
 def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set | None = None,
@@ -364,10 +397,20 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
                 _end_early(s, 4)
             notes.append(f"гибрид: бит {ci + 1} — тёмная 3D-вставка «{cid_d}» со вспышками на склейках")
         used.add(ci)
+    # --- 3D-переход (владелец 19.12: «нет 3D переходов, хотя они были бы уместны»): пролёт чехла Blender на склейке
+    # двух реальных планов — лучше там, где меняется цвет чехла (пролёт «меняет» чехол), и раньше в ролике
+    sweep = _sweep(plan, lib, clips, beats, three_d, C, fps)
+    if sweep:
+        p["sweeps"] = [sweep]
+        k = sweep["clip"]
+        clips[k]["transitionIn"] = {"type": "cut", "frames": 0}   # склейку закрывает чехол
+        clips[k - 1].pop("transitionOut", None)
+        _whoosh(plan, sweep["at"] / fps - 0.1, fps)
+        notes.append(f"гибрид: 3D-пролёт чехла ({sweep['color']}) на склейке {k}→{k + 1}")
     p["stages"] = sorted(stages, key=lambda s: s["from"])
     p["flashes"] = flashes
     share = (sum(clips[i]["durationInFrames"] for i in three_d)) / max(1, p["durationInFrames"])
-    plan.hybrid = {"stages": [s["kind"] for s in p["stages"]],
+    plan.hybrid = {"stages": [s["kind"] for s in p["stages"]], "sweep": (sweep or {}).get("clip"),
                    "dark": [c.get("lib3d") for c in clips if str(c.get("lib3d") or "").startswith("dark_")],
                    "scenes": [c.get("lib3d") for c in clips if str(c.get("lib3d") or "").startswith("sc_")],
                    "field": field, "share3d": round(share, 2), "decor": sum(1 for s in p["stages"] if s.get("bg")),

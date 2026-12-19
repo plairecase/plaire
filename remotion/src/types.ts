@@ -156,6 +156,19 @@ export type StageSpec = {
 /** Вспышка света на склейке (вход и выход тёмной 3D-вставки). */
 export type FlashSpec = {at: number; up?: number; down?: number; peak?: number; color?: string};
 
+/** 3D-пролёт (владелец 19.12: «нет 3D переходов, хотя они были бы уместны»): чехол Blender без фона крупно
+ *  проносится по диагонали через кадр и на склейке закрывает её — позу настоящего чехла повторять не нужно. */
+export type SweepSpec = {
+  at: number;               // кадр склейки (чехол в центре кадра)
+  dur: number;              // кадров пролёта (склейка — посередине)
+  src: string;              // public/: webm чехла без фона
+  startFrom?: number;       // кадр клипа в начале пролёта
+  dir?: 1 | -1;             // 1 — снизу справа вверх влево, −1 — снизу слева вверх вправо
+  scale?: number;           // масштаб на склейке (чехол закрывает кадр)
+  cx?: number;              // центр чехла в кадре клипа, доли
+  cy?: number;
+};
+
 export type VideoProps = {
   template: string;
   style: 'premium' | 'native';
@@ -170,4 +183,5 @@ export type VideoProps = {
   textMode?: 'script';      // ролик по сценарию агентов: текст рисует ScriptText (раскладки L1–L5)
   stages?: StageSpec[];     // reference-приёмы: сцены поверх реальных планов (их текст рисует сама сцена)
   flashes?: FlashSpec[];
+  sweeps?: SweepSpec[];
 };
