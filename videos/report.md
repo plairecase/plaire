@@ -1,6 +1,6 @@
 # Шаг 4. Тестовые ролики (_xmas_TEST)
 
-seed: `48700` (повторить тот же монтаж: run с этим seed)
+seed: `50969` (повторить тот же монтаж: run с этим seed)
 
 Предпросмотр: в used.json и журнал праздника не записан — ежедневный запуск выберет кадры, сцену и приём середины так же, как здесь.
 
@@ -24,31 +24,31 @@ seed: `48700` (повторить тот же монтаж: run с этим seed
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_script_organic
-- organic, 12.5 с, 6 планов, цвет black, сетка 96 BPM
-- монтаж по сценарию: мир studio_paper 70 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
-- планы: a_introducing_open (studio_paper, black) → a_detail_light_line (gloves, cognac, руки gloves) → a_fact_single (studio_paper, cognac) → a_fact_single (studio_paper, black) → cta (gloves, cognac, руки gloves) → cta (studio_paper, cognac)
+- organic, 13.0 с, 6 планов, цвет black, сетка 129 BPM
+- монтаж по сценарию: мир studio_paper 50 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
+- планы: a_introducing_open (studio_paper, black) → a_detail_light_line (gloves, cognac, руки gloves) → a_fact_single (studio_paper, cognac) → a_fact_single (street_hands, black, руки bare) → cta (gloves, black, руки gloves) → cta (studio_paper, black)
 - тексты: «To: him / From: you» → «An eco-leather condom case» → «Arrives in a Plaire box» → «Order by Dec 20 for Christmas» → «€19 for the first 20» → «plaire.eu»
-- 3D: переход нет, 3D-планы нет, финал нет, модель black, доля 3D 0 %; Blender: sc_ring_float_black (2.5 с)
-- проверки: первая склейка 1.87 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.51 с, цена на экране: нет
-- сценарий `2026-12-19_x19a_mix_black` (gift_behind): a_introducing_open → a_detail_light_line → a_fact_single → a_fact_single → cta → cta; раскладка L1, анимация reveal, звук music; замечания монтажа: 3D-бит a_detail_light_line: гибрид — реальный план (3D в сценах гибрида); гибрид: хук — реальный кадр, финал — сцена на поле #C27F61 (чехол black), студийная декорация (подиум, арка, свет из окна), логотип — файл владельца; 3D 40% ролика; гибрид: бит 4 — сцена Plaire «sc_ring_float_black» (чехол парит внутри каменного кольца и поворачивается, золото); гибрид: 3D-пролёт чехла (cognac) на склейке 1→2
-- исходники: IMG_1384.MOV, IMG_1438.MOV, IMG_1948.MOV, lib3d/sc_ring_float_black.mp4
-- чехол в кадре: план 1 IMG_1384.MOV: момент лучше (красивее/резче/с движением, +0.43) — сдвиг -0.60 с; план 2 IMG_1948.MOV: чехол виден 0% → сдвиг +2.25 с, теперь 100%; план 5 IMG_1948.MOV: момент лучше (красивее/резче, +0.82) — сдвиг -0.80 с
-- звук: музыка «ssstik.io_1796313147311», 96 BPM, с 5.0 с; слов нет (Whisper); -14.0 LUFS, пик -2.4 dBTP; SFX: whoosh «sweep.wav» 1.7 с, whoosh «swoosh 1.wav» 1.8 с, hit «hit 808.wav» 1.9 с, tick «click.wav» 2.5 с, whoosh «swoosh 2.wav» 3.6 с, whoosh «soft whoosh 1.wav» 4.3 с, whoosh «harsh whoosh 1.wav» 5.4 с, tick «phone tap 3.wav» 6.2 с, shutter «shutter 2.wav» 8.2 с, pop «pop.wav» 8.7 с, whoosh «harsh whoosh 2.wav» 9.8 с, rise «riser into hit.wav» 10.5 с
-- качество (этап A): x264 crf 17, vmaf 97.74, 6404 кбит/с, 10.03 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 0 из 6; шумоподавление 0; шум планов 6.1, 2.95, 1.14, 0.66, 2.88, 4.89
+- 3D: переход нет, 3D-планы нет, финал нет, модель black, доля 3D 0 %; Blender: sc_pebble_stack_black (1.9 с)
+- проверки: первая склейка 2.33 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.32 с, цена на экране: нет
+- сценарий `2026-12-19_x19a_mix_black` (gift_behind): a_introducing_open → a_detail_light_line → a_fact_single → a_fact_single → cta → cta; раскладка L1, анимация reveal, звук music; замечания монтажа: 3D-бит a_detail_light_line: гибрид — реальный план (3D в сценах гибрида); гибрид: хук — реальный кадр, финал — сцена на поле #C27F61 (чехол black), студийная декорация (подиум, арка, свет из окна), логотип — файл владельца; 3D 32% ролика; гибрид: бит 3 — сцена Plaire «sc_pebble_stack_black» (пасмурный свет из окна: чехол мягко опускается на стопку гла); гибрид: 3D-пролёт чехла (cognac) на склейке 1→2; движение на склейке 5: угол 160.1° ≥ 45° (кадры едут в разные стороны)
+- исходники: 6796620381629818176.MP4, IMG_1384.MOV, IMG_1393.mov, IMG_1948.MOV, lib3d/sc_pebble_stack_black.mp4
+- чехол в кадре: план 2 IMG_1948.MOV: чехол виден 0% → сдвиг +2.25 с, теперь 100%; план 4 6796620381629818176.MP4: чехол виден 70% → сдвиг +1.00 с, теперь 100%; план 5 IMG_1393.mov: момент лучше (красивее/резче, +1.08) — сдвиг +1.00 с
+- звук: музыка «ssstik.io_1796313035331», 129 BPM, с 9.3 с; слов нет (Whisper); -14.0 LUFS, пик -5.8 dBTP; SFX: whoosh «soft whoosh 1.wav» 0.2 с, whoosh «sweep.wav» 2.1 с, whoosh «harsh whoosh 1.wav» 2.2 с, hit «end hit.wav» 2.3 с, tick «click.wav» 3.2 с, whoosh «swoosh 1.wav» 4.4 с, pop «pop.wav» 5.0 с, whoosh «air.wav» 6.3 с, whoosh «soft whoosh 2.wav» 7.3 с, shutter «shutter 2.wav» 8.8 с, tick «phone tap 4.wav» 9.2 с, whoosh «swhoosh.wav» 10.4 с, rise «riser into hit.wav» 11.1 с
+- качество (этап A): x264 crf 17, vmaf 98.09, 7861 кбит/с, 12.77 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 2 из 6 (кроп 0.0%, 0.0%); шумоподавление 0; шум планов 5.62, 2.88, 3.84, 0.4, 14.09, 5.55
 - качество (этап C): текст за чехлом: нет (раскладка L1: мелкий шрифт за чехлом читается как обрезанный (QC 16.12))
-- HyperFrames: склейки по плану найдены 5/5, лишние склейки/вспышки на 1.73 с; надпись 2 «An eco-leather condom case» выходит из безопасной зоны (x 0–881); надпись 5 «€19 for the first 20» выходит из безопасной зоны (x 0–841)
+- HyperFrames: склейки по плану найдены 5/5; надпись 2 «An eco-leather condom case» выходит из безопасной зоны (x 0–883); надпись 4 «Order by Dec 20 for Christmas» выходит из безопасной зоны (x 24–920)
 - попыток: 1 (взята 1-я); луп SSIM: —
-- визуально (Claude): ❌ text_readable, text_matches_shot, first_frame_explains_product, first_2s_has_motion, empty_background_ratio, looks_like_ad; В первом кадре кейс закрыт, презервативов не видно, текст «To: him From: you» не называет продукт — непонятно, что это кейс для презервативов; Кейс нигде не открыт, не показано «вмещает 2», нет демонстрации содержимого; Рука появляется только как размытый фрагмент в белой перчатке (кадры 3 и 7), по сути почти не видна
-- проверка: ❌ визуально: text_readable, text_matches_shot, first_frame_explains_product, first_2s_has_motion, empty_background_ratio, looks_like_ad
+- визуально (Claude): ❌ text_readable, text_matches_shot, first_frame_explains_product, first_2s_has_motion, empty_background_ratio; Первый кадр: закрытый чёрный кейс с текстом «To: him From: you» — не понятно, что это футляр для презервативов, нет открытого кейса и презервативов; Хук «To: him From: you» — настроение/подарок, не называет пользу или проблему; Кейс ни разу не показан открытым, нет презервативов внутри, не видно «holds 2»
+- проверка: ❌ визуально: text_readable, text_matches_shot, first_frame_explains_product, first_2s_has_motion, empty_background_ratio
 - обложка: выключена (config covers.enabled)
 
 ## Время
 
-- качество (этап A): 1.8 мин
-- нарезка: 2.3 мин
-- рендер: 2.5 мин
-- обложки: 0.1 мин
-- загрузка на Диск: 0.2 мин
-- всего: 26.1 мин
-- Claude (визуальная проверка): 2 запросов ≈ $0.031
-- Claude за сегодня $0.216, за месяц $1.19 из $10.00
+- качество (этап A): 1.9 мин
+- нарезка: 1.6 мин
+- рендер: 1.6 мин
+- обложки: 0.0 мин
+- загрузка на Диск: 0.1 мин
+- всего: 12.5 мин
+- Claude (визуальная проверка): 2 запросов ≈ $0.030
+- Claude за сегодня $0.246, за месяц $1.22 из $10.00
