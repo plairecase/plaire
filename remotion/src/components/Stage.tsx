@@ -126,7 +126,8 @@ const Callouts: React.FC<{spec: StageSpec; frame: number; fps: number; clipFrame
       nAbove += 1;
       return [up, false];
     }
-    const down = Math.round(Math.min(Math.max(bottom + 70, yr + 90) + 80 * nBelow, H - 400));
+    // низ чехла по точке лица занижен ≈ на 90 px (клип парящего чехла, наезд камеры 1.07): запас 150
+    const down = Math.round(Math.min(Math.max(bottom + 150, yr + 90) + 80 * nBelow, H - 400));
     nBelow += 1;
     return [down, true];
   };
