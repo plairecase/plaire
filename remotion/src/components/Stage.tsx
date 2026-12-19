@@ -166,6 +166,12 @@ const Callouts: React.FC<{spec: StageSpec; frame: number; fps: number; clipFrame
         const dot = lerp(frame, t0, t0 + Math.round(0.18 * fps), 0, 1, ease('settle'));
         return (
           <g key={i} opacity={vis}>
+            {/* подложка цвета поля: на чёрном чехле тёмная точка и линия тонули в коже (превью 21.12); на светлом
+                поле подложка того же цвета и не видна */}
+            <circle cx={x} cy={y} r={12 * dot + 4} fill={spec.field} opacity={0.9} />
+            <circle cx={x} cy={y} r={26 * dot} fill="none" stroke={spec.field} strokeWidth={8} opacity={0.6} />
+            <path d={`M ${x} ${y} L ${elbowX} ${ey} L ${ex} ${ey}`} fill="none" stroke={spec.field} strokeWidth={10}
+              strokeLinecap="round" strokeDasharray={len} strokeDashoffset={len * (1 - draw)} opacity={0.85} />
             <circle cx={x} cy={y} r={12 * dot} fill={spec.ink} />
             <circle cx={x} cy={y} r={26 * dot} fill="none" stroke={spec.ink} strokeWidth={3} opacity={0.55} />
             <path d={`M ${x} ${y} L ${elbowX} ${ey} L ${ex} ${ey}`} fill="none" stroke={spec.ink} strokeWidth={4}
