@@ -136,6 +136,8 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             why_all.append(f"{C}: нет кадра для " + ", ".join(f"бита {b['n']} ({b['role']}: {need_of(b)})" for b in empty))
             continue
 
+        world_of = {x["shot"]["id"]: str(v(x).get("world") or "") for _, _, p_ in pools for x in p_}
+
         def score(s, prev, used, first, need=None):
             sc = v(s).get("hero_score", 0) / 3 + ctx.rng.random() * 0.8
             if prev is not None:
@@ -168,6 +170,10 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                     sc += 0.6
                 if first and v(s).get("color") != C:
                     sc -= 3                                     # хук — цвет ролика (3D, подписи, обложка)
+                # владелец 19.12: «используй больше уличных кадров, а то пока очень много студийных» — первый уличный
+                # план ролика вперёд, второй — чуть вперёд
+                if str(v(s).get("world") or "").startswith("street"):
+                    sc += 1.5 if not any(world_of.get(u, "").startswith("street") for u in used) else 0.5
             w9 = width916(s)
             # уроки прошлых проверок + правило монтажёра «первый план — с действием» (agents/lessons)
             from agents.lessons import shot_bonus

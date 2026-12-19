@@ -34,6 +34,12 @@ DROP_AT = 10                      # кадр клипа на первом кад
 # сцена Plaire по смыслу надписи — только при равной давности (очередь давно не бывших важнее)
 SCENE_BY_TEXT = (("sc_slot_slide", SLIM), ("sc_table_open", OPEN))
 LIGHT_INK = "#F5F4F0"
+# владелец 19.12: «3д съемки где открывается чехол уже в 12 видео подряд, нужно придумать более уникальное» — 3D с
+# открытием чехла (выноски на открытом cut_open, сцена у стола) — не чаще раза в неделю (allow_open, make_videos)
+OPEN_SCENES = ("sc_table_open",)
+OPEN_MID = ("feature_open",)
+# владелец 19.12: «не нравятся кадры, где ты приближаешь 3д модель надпись Plaire» — наезд на тиснение
+# (dark_macro_logo) не берём; тёмная вставка — полоса света по силуэту (dark_reveal) или ребро (dark_macro_edge)
 
 
 # камера 3D-сцен: наезд за показ и проезд вбок, px (финал спокойнее: чехол садится, логотип)
@@ -58,14 +64,14 @@ def _clip(lib: dict, shot: str, color: str) -> tuple[str, dict] | None:
 
 
 def scene_pick(lib: dict, color: str, dur_s: float, text: str, sid: str, recent: dict | None = None,
-               taken=()) -> tuple[str, dict] | None:
+               taken=(), skip=()) -> tuple[str, dict] | None:
     """Сцена Plaire цвета чехла, не короче бита: сначала не взятые в этом запуске, потом давно не бывшие
     (recent: сцена → номер дня, когда была; нет — не было), при равенстве — по смыслу надписи, потом по id сценария.
     Без случайности."""
     recent = recent or {}
     shots = sorted({e.get("shot") for cid, e in lib.items()
                     if e.get("kind") == "scene" and e.get("file") and cid == f"{e.get('shot')}_{color}"
-                    and e.get("frames", 0) / e.get("fps", 30) >= dur_s + 0.05})
+                    and e.get("shot") not in skip and e.get("frames", 0) / e.get("fps", 30) >= dur_s + 0.05})
     if not shots:
         return None
     rot = sum(map(ord, sid))
@@ -153,7 +159,7 @@ def _whoosh(plan, t: float, fps: int) -> None:
 
 
 def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set | None = None,
-          recent_scenes: dict | None = None) -> list[str]:
+          recent_scenes: dict | None = None, allow_open: bool = True) -> list[str]:
     """Переделывает план в гибрид. Возвращает замечания для отчёта; план без нужных клипов не трогает.
     avoid_mid — 3D-приёмы середины, уже взятые роликами этого запуска и последним днём (feature_open / dark /
     feature_float / scene): следующий ролик берёт другой, если может (владелец 17.12 вечер: «3 уникальных видео»).
@@ -200,6 +206,11 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
         return st
 
     stages, flashes, used = [], [], {beats[0], beats[-1]}
+    # 3D-переход (Three.js, владелец 19.12: «нет 3D переходов, хотя они были бы уместны») идёт между двумя реальными
+    # планами — вставку середины на них не ставим
+    for l in p.get("threeD") or []:
+        if l.get("clipB") is not None:
+            used |= {int(l["clipB"]), int(l["clipB"]) - 1}
     three_d = {beats[-1]}
     # --- хук — реальный кадр (владелец 17.12): сцену хука не строим, текст и «текст за чехлом» — как в плане
     # --- финал: чехол влетает и садится, логотип, текст последнего бита перед чехлом
@@ -246,14 +257,14 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
         return i not in used and all(abs(i - x) > 1 for x, _ in picks)
 
     def opt_open():
-        return (feat_i, "feature_open") if feat_i is not None and free(feat_i) and _clip(lib, "cut_open", C) else None
+        return (feat_i, "feature_open") if allow_open and feat_i is not None and free(feat_i) \
+            and _clip(lib, "cut_open", C) else None
 
     def opt_dark():
         if slim_i is not None and free(slim_i) and _clip(lib, "dark_macro_edge", C):
             return slim_i, "dark_macro_edge"
         rest = [i for i in order if free(i)]
-        what = "dark_reveal" if sum(map(ord, sid)) % 2 or not _clip(lib, "dark_macro_logo", C) else "dark_macro_logo"
-        return (rest[0], what) if rest and _clip(lib, what, C) else None
+        return (rest[0], "dark_reveal") if rest and _clip(lib, "dark_reveal", C) else None
 
     def opt_float():
         rest = [i for i in order if free(i)]
@@ -261,7 +272,8 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
 
     def opt_scene():
         for i in [i for i in order if free(i)]:
-            got = scene_pick(lib, C, clips[i]["durationInFrames"] / fps, text_of(i), sid, recent_scenes)
+            got = scene_pick(lib, C, clips[i]["durationInFrames"] / fps, text_of(i), sid, recent_scenes,
+                             skip=() if allow_open else OPEN_SCENES)
             if got:
                 return i, got[1]["shot"]
         return None

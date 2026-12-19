@@ -26,6 +26,8 @@ class Track:
     beats: list[float] = field(default_factory=list)      # доли от начала ролика, с
     downbeats: list[float] = field(default_factory=list)  # сильные доли (каждая 4-я)
     vocal_free: bool | None = None     # кусок выбран между вокальными партиями (Whisper); None — не проверяли
+    looped: bool = False               # трек короче ролика — играл бы по кругу (стык слышен как «музыка тормозит»)
+    steady: bool | None = None         # в куске ролика ровный темп, без «тормоза» и провала громкости
 
 
 def candidates(listing: list[dict], recent: set[str] | None = None) -> list[str]:
@@ -71,9 +73,28 @@ def analyze(path: Path, length_s: float, rng: random.Random,
         first = rel[0] if rel else 0.0
         down = [round(b, 3) for i, b in enumerate(rel) if i % 4 == 0]
         return Track(file=path.name, title=Path(path.name).stem, bpm=round(bpm, 1), start_s=0.0,
-                     beats=[round(float(b - first), 3) for b in rel], downbeats=[round(float(b - first), 3) for b in down])
+                     beats=[round(float(b - first), 3) for b in rel], downbeats=[round(float(b - first), 3) for b in down],
+                     looped=True)
     # кандидаты начала: сильные доли, после которых хватает трека
     starts = [b for i, b in enumerate(beats) if i % 4 == 0 and b + need < dur and b > 3.0] or [0.0]
+    # владелец 19.12: «в момент музыка тормозит» — в куске ролика темп ровный (нет «тормоза» и пропавших долей) и
+    # громкость не проваливается; нет такого куска — как раньше
+    def steady(s):
+        bb = beats[(beats >= s) & (beats < s + need)]
+        if len(bb) < 6:
+            return False
+        d = np.diff(bb)
+        if float(np.max(np.abs(d - ib))) > 0.15 * ib:
+            return False
+        m = (t_rms >= s) & (t_rms < s + need)
+        if not m.any():
+            return False
+        w = max(1, int(round(max(0.4, ib) * len(rms) / max(dur, 0.1))))   # окно ~доля: удары не считаем провалом
+        sm = 20 * np.log10(np.maximum(np.convolve(rms[m], np.ones(w) / w, mode="valid"), 1e-6))
+        return bool(sm.size) and float(np.median(sm) - np.min(sm)) < 12.0
+    calm = [s for s in starts if steady(s)]
+    if calm:
+        starts = calm
     vocal_free = None
     if avoid is not None:
         lim = min(dur, max_s) if max_s else dur
@@ -92,7 +113,7 @@ def analyze(path: Path, length_s: float, rng: random.Random,
     first_idx = int(np.argmin(np.abs(beats - start))) if len(beats) else 0
     down = [round(float(b) - start, 3) for i, b in enumerate(beats) if start <= b < start + need and (i - first_idx) % 4 == 0]
     return Track(file=path.name, title=Path(path.name).stem, bpm=round(bpm, 1), start_s=round(start, 2),
-                 beats=rel, downbeats=down, vocal_free=vocal_free)
+                 beats=rel, downbeats=down, vocal_free=vocal_free, steady=bool(calm))
 
 
 def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], sfx_dir: Path,

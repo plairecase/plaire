@@ -1,0 +1,56 @@
+"""Правки владельца 19.12 (ночь): без наезда на надпись PLAIRE, 3D-переходы в гибриде, открытие чехла в 3D — редко,
+больше уличных планов."""
+import random
+
+from agents import caster
+from planner import hybrid
+from tests.test_hybrid import BRAND, _plan
+from tests.test_run_unique import HOOK, _ctx, _mk
+from tests.test_scenes import _scene_lib
+
+
+def test_dark_insert_never_zooms_into_logo():
+    texts = ["Bold one.", "Daily carry", "Goes anywhere", "Gift ready", "Get yours."]
+    for sid in ("a", "b", "c", "x19a", "x20b"):
+        p = _plan(texts)
+        p.script = {"id": sid}
+        hybrid.apply(p, _scene_lib(shots=[]), BRAND, avoid_mid={"scene", "feature_float"})
+        assert not any(str(c.get("lib3d", "")) .startswith("dark_macro_logo") for c in p.props["clips"])
+
+
+def test_no_opening_3d_when_not_allowed():
+    # надпись про магнит/открытие тянула выноски на открытом чехле (cut_open) и сцену у стола (sc_table_open)
+    texts = ["Bold one.", "Hidden magnet", "Opens in one move", "Holds two", "Get yours."]
+    for avoid in (set(), {"scene"}):
+        p = _plan(texts)
+        hybrid.apply(p, _scene_lib(shots=["sc_table_open"]), BRAND, avoid_mid=avoid, allow_open=False)
+        assert "feature_open" not in p.hybrid_mid
+        assert not any("table_open" in str(c.get("lib3d", "")) for c in p.props["clips"])
+    p = _plan(texts)
+    hybrid.apply(p, _scene_lib(shots=["sc_table_open"]), BRAND, avoid_mid={"scene"})
+    assert "feature_open" in p.hybrid_mid                              # разрешено — как раньше
+
+
+def test_mid_insert_keeps_3d_transition_shots_real():
+    texts = ["Bold one.", "Daily carry", "Goes anywhere", "In any pocket", "Get yours."]
+    p = _plan(texts)
+    p.props["threeD"] = [{"type": "spin", "clipA": 1, "clipB": 2, "from": 0, "durationInFrames": 20}]
+    hybrid.apply(p, _scene_lib(), BRAND)
+    ins = [i for i, c in enumerate(p.props["clips"]) if str(c.get("lib3d", "")).startswith(("sc_", "dark_"))]
+    assert ins and not set(ins) & {1, 2}
+
+
+def test_street_shot_gets_into_mixed_video():
+    def mk(sid, fname, world, hero):
+        s = _mk(sid, fname, world=world, hero=hero)
+        return s
+    def b(n, k):
+        return {"n": n, "beats": [k, k + 1], "role": "a_fact_single", "shot_need": {"need": "any"}}
+    shots = [mk("S1#1", "S1.MOV", "studio_paper", 9), mk("S2#1", "S2.MOV", "studio_paper", 9),
+             mk("G1#1", "G1.MOV", "gloves", 9), mk("G2#1", "G2.MOV", "gloves", 9),
+             mk("U1#1", "U1.MOV", "street_hands", 7)]
+    script = {"beats": [HOOK, b(2, 3), b(3, 5), b(4, 7)], "mix": True}
+    for seed in range(8):
+        r = caster.cast(script, shots, _ctx(rng=random.Random(seed)), 0.5, ["black"])
+        worlds = [c["shot"]["shot"]["vision"]["world"] for c in r["chosen"]]
+        assert r["ok"] and "street_hands" in worlds, worlds

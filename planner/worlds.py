@@ -908,9 +908,14 @@ def _transition(kind, ctx, chosen, clips, clip_roles, after3d, seg3d_layers, scr
     why: dict = {}                                       # почему склейки не подошли — в замечание отчёта
     skip = lambda r: why.__setitem__(r, why.get(r, 0) + 1)   # noqa: E731
     ctx.trans3d_why = why
+    # гибрид: последний план закрывает сцена финала (чехол влетает, логотип) — переход на него не ставим
+    last = max((i for i, r in enumerate(clip_roles) if r not in ("loop", "card")), default=-1)
     for k in range(1, len(clips)):
         if clip_roles[k] in ("loop", "card") or after3d[k] or any(l["afterClip"] in (k - 1, k) for l in seg3d_layers):
             skip("луп/карточка/3D-план")
+            continue
+        if getattr(ctx, "hybrid_on", False) and k == last:
+            skip("финал — сцена гибрида")
             continue
         a_shot, b_shot = real[k - 1], real[k]
         # 16.12 ролик 4: 3D-кувырок между двумя кусками одного дубля — тот же чехол на том же фоне «превращается» в

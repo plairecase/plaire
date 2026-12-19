@@ -582,6 +582,7 @@ def main(argv=None) -> int:
     broken: set[str] = set()
 
     vocal_later: list = []                               # треки со словами — после инструментальных
+    short_later: list = []                               # короткие (играли бы по кругу) — в самом конце
 
     def least_words():
         """Трек со словами — только если без слов не нашлось: тот, где в куске ролика меньше всего слов."""
@@ -606,7 +607,15 @@ def main(argv=None) -> int:
                 except Exception as e:                   # noqa: BLE001
                     spans = None
                     print(f"  трек {name}: разметка вокала не вышла ({str(e)[:60]})", flush=True)
-                tr_ = music_mod.analyze(path, 13.0, rng, avoid=spans, max_s=120.0)
+                tr_ = music_mod.analyze(path, 15.0, rng, avoid=spans, max_s=120.0)
+                # владелец 19.12: «в момент музыка тормозит» — короткий звук TikTok (≈10 с) играл по кругу: на стыке
+                # музыка обрывается и начинается снова. Такой трек — только если других нет
+                if getattr(tr_, "looped", False) and tracks_pool:
+                    short_later.append((tr_, path))
+                    print(f"  трек {name}: короче ролика — играл бы по кругу, беру другой", flush=True)
+                    continue
+                if getattr(tr_, "steady", None) is False:
+                    print(f"  трек {name}: ровного куска без «тормоза» нет — беру самый яркий", flush=True)
                 if spans:
                     print(f"  трек {name}: вокал {len(spans)} фраз(ы); кусок без слов: "
                           f"{'да, с ' + format(tr_.start_s, '.1f') + ' с' if tr_.vocal_free else 'нет'}", flush=True)
@@ -638,6 +647,8 @@ def main(argv=None) -> int:
                 print(f"  трек {name}: {e}", flush=True)
         if vocal_later:
             return least_words()
+        if short_later:
+            return short_later.pop(0)
         return None, None
 
     # --- SFX-библиотека
@@ -1909,8 +1920,8 @@ def main(argv=None) -> int:
             sc_ = {**sc_, "visual_pack": {**(sc_.get("visual_pack") or {}), "transition_3d": None}}
         elif sc_["id"] in alt3d:                          # первый переход не сел → пробуем другой (поворот ↔ ребро)
             sc_ = {**sc_, "visual_pack": {**(sc_.get("visual_pack") or {}), "transition_3d": alt3d[sc_["id"]]}}
-        if hybrid_on:                                     # 3D даёт гибрид (сцены и вставки) — без пролётов Three.js
-            sc_ = {**sc_, "visual_pack": {**(sc_.get("visual_pack") or {}), "transition_3d": None}}
+        # гибрид: 3D-переход между реальными планами снова ставим (владелец 19.12: «нет 3D переходов, хотя они были
+        # бы уместны»); на финал он не встаёт (сцена финала), вставка середины его планы не закрывает (planner/hybrid)
         mode_ = (sc_.get("audio") or {}).get("mode") or (sc_.get("visual_pack") or {}).get("audio_mode") or "music"
         pick_framings()
         tries = max(1, len(all_tracks)) if mode_ == "music" else 1
@@ -2001,7 +2012,8 @@ def main(argv=None) -> int:
             from planner import hybrid as hybrid_mod
             built.notes += hybrid_mod.apply(built, ctx.lib3d, json.loads((ROOT / "brand.json").read_text()),
                                             "brand_logo/plaire.png" if hybrid_logo else None,
-                                            avoid_mid=run_mid, recent_scenes=scene_age)
+                                            avoid_mid=run_mid, recent_scenes=scene_age,
+                                            allow_open=open_ok())
             for st_ in built.props.get("stages") or []:
                 if st_.get("logo") and hybrid_logo:
                     st_["logoAspect"] = hybrid_logo["aspect"]
@@ -2015,6 +2027,17 @@ def main(argv=None) -> int:
     # не первый (сцены Plaire через день, владелец 18.12); сцены Plaire — по очереди давно не бывших
     run_mid: set = set(next((d_.get("mid3d") for d_ in reversed(used_all.get("days", [])) if d_.get("mid3d")), []))
     scene_age = {s_: i_ for i_, d_ in enumerate(used_all.get("days", [])) for s_ in d_.get("scenes3d", [])}
+
+    def open_ok() -> bool:
+        """3D с открытием чехла — не чаще раза в неделю (владелец 19.12: «открывается чехол уже в 12 видео подряд»):
+        не было в последние 6 дней и в роликах этого запуска."""
+        from planner import hybrid as hm_
+        n_ = len(used_all.get("days", []))
+        run_scenes = [s_ for s_, i_ in scene_age.items() if i_ > n_]          # сцены роликов этого запуска
+        for d_ in used_all.get("days", [])[-6:] + [{"mid3d": sorted(run_mid), "scenes3d": run_scenes}]:
+            if set(d_.get("mid3d") or []) & set(hm_.OPEN_MID) or set(d_.get("scenes3d") or []) & set(hm_.OPEN_SCENES):
+                return False
+        return True
 
     def remember_run(p) -> None:
         """Ролик готов — следующий ролик запуска берёт другие дубли, другой мир хука и другой 3D-приём
