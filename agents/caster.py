@@ -194,8 +194,13 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             # и другим куском дубля; свежие планы — в первую очередь
             ok_ = (lambda s: used.count(s["shot"]["id"]) < 2 and (prev is None or prev["shot"]["id"] != s["shot"]["id"])) \
                 if reuse else (lambda s: s["shot"]["id"] not in used)
+            # дубль, уже показанный раньше в этом ролике (не соседним планом — там продолжение действия), — назад:
+            # предпросмотр x19a 19.12 — бит 5 снова взял перчатки IMG_1948 из бита 2, тот же ракурс второй раз
+            def seen(s):
+                return sum(1 for _, x, _ in acc[:-1] if x["file"]["id"] == s["file"]["id"])
             opts = sorted((s for s in pool if ok_(s)),
-                          key=lambda s: score(s, prev, used, i == 0, need_of(b)) - 4 * used.count(s["shot"]["id"]),
+                          key=lambda s: score(s, prev, used, i == 0, need_of(b)) - 4 * used.count(s["shot"]["id"])
+                          - 2.5 * seen(s),
                           reverse=True)[:4]
             for s in opts:
                 acc.append((b, s, d))

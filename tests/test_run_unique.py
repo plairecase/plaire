@@ -145,3 +145,18 @@ def test_hybrid_3d_beat_takes_either_colour():
     # без гибрида 3D рисуется моделью цвета ролика — бит 2 остаётся чёрным
     r = caster.cast(script, shots, _ctx(), 0.5, ["black"])
     assert r["chosen"][1]["shot"]["shot"]["vision"]["color"] == "black"
+
+
+def test_take_seen_earlier_in_video_goes_back():
+    # предпросмотр x19a 19.12: бит 5 снова взял перчатки IMG_1948 из бита 2 (другой кусок того же дубля) —
+    # есть другой дубль → берём его; если другого нет — повтор допустим (праздничный reuse_shots)
+    def b(n, k):
+        return {"n": n, "beats": [k, k + 1], "role": "a_fact_single", "shot_need": {"need": "any"}}
+    shots = [_mk("IMG_1384#1", "IMG_1384.MOV", hero=9), _mk("IMG_1948#1", "IMG_1948.MOV", hero=9),
+             _mk("IMG_1948#2", "IMG_1948.MOV", hero=9), _mk("IMG_1438#1", "IMG_1438.MOV", hero=9),
+             _mk("IMG_1393#1", "IMG_1393.MOV", hero=7)]
+    script = {"beats": [HOOK, b(2, 3), b(3, 5), b(4, 7)], "reuse_shots": True}
+    for seed in range(8):
+        r = caster.cast(script, shots, _ctx(rng=random.Random(seed)), 0.5, ["black"])
+        files = [c["shot"]["file"]["name"] for c in r["chosen"]]
+        assert r["ok"] and len(set(files)) == len(files), files
