@@ -371,6 +371,12 @@ def build_script(day: dt.date, video: dict, phase: str, colour: str, world: str,
         # тем же закрытым чехлом. Пока нет крупного открытия (список съёмок №5) — обычный показ, открытие — запасной
         prefs = ["hero_closed", "open_action"] if kind in ("hook", "cta") \
             else _need_prefs(text)
+        # владелец 19.12: «используй больше уличных кадров, а то пока очень много студийных». В смеси миров (MIX)
+        # обычный бит после хука ждал «закрытый чехол без движения» — уличные дубли (чехол в руке, открывают) в
+        # подбор не попадали вовсе, ролик собирался из 3 студийных дублей по два раза. Теперь — любой план, где
+        # чехол крупно (case_big), чехол в каждом плане проверяет visible.refine; надпись с действием — как была
+        if world is None and kind != "hook" and prefs[0] == "hero_closed":
+            prefs = ["any"]
         need = next((x for x in prefs if _usable(shots, col, world, x, dur + 0.4)), "any")
         sn["need"] = need
         if kind == "hook":

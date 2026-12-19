@@ -109,3 +109,20 @@ def test_big_flags_case_wider_than_frame_share():
     small = np.full((960, 540, 3), 200, np.uint8)
     small[400:600, 150:390] = 10
     assert visible.big([wide, small], "black") == [True, False]
+
+
+def test_mixed_xmas_beats_take_any_world_so_street_gets_in():
+    """19.12 «больше уличных кадров»: в смеси миров бит после хука — любой план с чехлом крупно (уличные дубли
+    в руке тоже), хук — закрытый чехол, надпись с действием — своё действие."""
+    import datetime as dt
+    from planner import xmas
+    scs = xmas.scripts_for(dt.date(2026, 12, 19), None, [])
+    assert scs
+    for sc in scs:
+        if not sc.get("mix"):
+            continue
+        needs = {b["n"]: (b["shot_need"] or {}).get("need") for b in sc["beats"]}
+        assert needs[1] == "hero_closed"
+        plain = [b for b in sc["beats"][1:] if b["role"] in ("a_fact_single", "cta")
+                 and not (b["shot_need"] or {}).get("color")]
+        assert plain and all(b["shot_need"]["need"] == "any" for b in plain)
