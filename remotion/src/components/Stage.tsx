@@ -106,12 +106,36 @@ const BigWords: React.FC<{text: string; frame: number; fps: number; total: numbe
 type Pt = [number, number, boolean];
 
 const Callouts: React.FC<{spec: StageSpec; frame: number; fps: number; clipFrame: number; top: number;
+  bottom: number; textEdge: number;
   clipAt: (f: number) => number; placeAt: (p: Pt, f: number) => [number, number]}> = (
-  {spec, frame, fps, clipFrame, clipAt, top, placeAt}) => {
+  {spec, frame, fps, clipFrame, clipAt, top, bottom, textEdge, placeAt}) => {
   const pts = spec.points ?? {};
   const rowAt = (cf: number) => pts[String(cf)] ?? pts[String(Math.max(1, cf - 1))];
   const row = rowAt(clipFrame);
   if (!row) return null;
+  // место подписей (19.12: «eco-leather» легла на заголовок «Shipping across the EU»): подпись — над чехлом, только
+  // если целиком помещается между низом заголовка и верхом чехла; иначе — под чехлом, на подиуме/поле. Подпись
+  // кегля 52 стоит над линией: её верх ≈ ey − 20 − 40
+  const LABEL_UP = 60;
+  let nAbove = 0;
+  let nBelow = 0;
+  // под чехлом подпись стоит под линией (линия приходит сверху от детали и не перечёркивает текст)
+  const yOf = (yr: number): [number, boolean] => {
+    const up = Math.round(Math.min(yr - 90, top - 40 - 70 * nAbove));
+    if (up - LABEL_UP >= textEdge + 24) {
+      nAbove += 1;
+      return [up, false];
+    }
+    const down = Math.round(Math.min(Math.max(bottom + 70, yr + 90) + 80 * nBelow, H - 400));
+    nBelow += 1;
+    return [down, true];
+  };
+  // место подписи — по кадру, где выноска дорисована (как и раньше), считаем по порядку выносок
+  const eys = (spec.callouts ?? []).map((c) => {
+    const fRef = c.at + Math.round(0.45 * fps);
+    const ref = (rowAt(clipAt(fRef))?.[c.feature] as Pt | undefined) ?? (row[c.feature] as Pt | undefined);
+    return ref ? yOf(placeAt(ref, fRef)[1]) : null;
+  });
   return (
     <svg width={W} height={H} style={{position: 'absolute', inset: 0, overflow: 'visible'}}>
       {(spec.callouts ?? []).map((c, i) => {
@@ -132,8 +156,8 @@ const Callouts: React.FC<{spec: StageSpec; frame: number; fps: number; clipFrame
         const [xr, yr] = placeAt(ref, fRef);
         const left = c.side === 'left';
         const ex = left ? 130 : W - 130;             // конец линии у края зоны текста
-        // подпись — над чехлом, не на коже (читается на поле), с шагом, если выносок две
-        const ey = Math.round(Math.min(yr - 90, top - 40 - 70 * i));
+        // подпись — не на коже (читается на поле) и не на заголовке: над чехлом или под ним (eys выше)
+        const [ey, under] = eys[i] ?? [Math.round(yr - 90), false];
         const elbowX = Math.round(xr + (left ? -70 : 70));
         const len = Math.hypot(elbowX - x, ey - y) + Math.abs(ex - elbowX);
         const draw = lerp(frame, t0 + 3, t0 + Math.round(0.45 * fps));
@@ -145,7 +169,7 @@ const Callouts: React.FC<{spec: StageSpec; frame: number; fps: number; clipFrame
             <circle cx={x} cy={y} r={26 * dot} fill="none" stroke={spec.ink} strokeWidth={3} opacity={0.55} />
             <path d={`M ${x} ${y} L ${elbowX} ${ey} L ${ex} ${ey}`} fill="none" stroke={spec.ink} strokeWidth={4}
               strokeLinecap="round" strokeDasharray={len} strokeDashoffset={len * (1 - draw)} />
-            <text x={ex} y={ey - 20} textAnchor={left ? 'start' : 'end'} fill={spec.ink} opacity={lab}
+            <text x={ex} y={under ? ey + 58 : ey - 20} textAnchor={left ? 'start' : 'end'} fill={spec.ink} opacity={lab}
               style={{fontFamily: FAMILY, fontWeight: 700, fontSize: 52, letterSpacing: '-0.015em'}}
               transform={`translate(0 ${((1 - lab) * 14).toFixed(2)})`}>{c.label}</text>
           </g>
@@ -188,6 +212,7 @@ export const Stage: React.FC<{spec: StageSpec}> = ({spec}) => {
   const face = pts?.face as Pt | undefined;
   // верх чехла сейчас: по точке лицевой стороны (кадр рендера), иначе по постановке камеры
   const top = ((face ? face[1] - CASE_HALF : CASE_TOP) * H - H / 2) * scale + H / 2 + dy;
+  const bottom = ((face ? face[1] + CASE_HALF : CASE_TOP + 2 * CASE_HALF) * H - H / 2) * scale + H / 2 + dy;
   // камера кадра f; посадка чехла: камера вздрагивает вниз и успокаивается за ≈ 0.4 с (затухающий отскок + толчок
   // масштаба 1.2 %) — вздрагивают декорация и чехол, текст и логотип стоят
   const camAt = (f: number) => {
@@ -263,7 +288,8 @@ export const Stage: React.FC<{spec: StageSpec}> = ({spec}) => {
           room={(spec.textBottom ?? 560) - logoBottom} />
       ) : null}
       {spec.callouts?.length ? (
-        <Callouts spec={spec} frame={frame} fps={fps} clipFrame={clipFrame} clipAt={clipAt} top={top} placeAt={placeAt} />
+        <Callouts spec={spec} frame={frame} fps={fps} clipFrame={clipFrame} clipAt={clipAt} top={top} bottom={bottom}
+          textEdge={!spec.text ? SAFE_TOP : spec.textFront ? (spec.textBottom ?? 560) : textBottom} placeAt={placeAt} />
       ) : null}
       {spec.logoAt != null ? (
         <div style={{position: 'absolute', left: 0, width: W, top: spec.logoTop ?? 300, display: 'flex',
