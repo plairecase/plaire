@@ -13,6 +13,8 @@ MIN_SEEN = 0.9            # 16.12 «не хочу видеть глупых ош
 AREA_MIN = 0.006            # пятно чехла ≥ 0.6 % кадра
 EDGE_AREA_MIN = 0.04       # у края кадра — только крупное пятно (≥ 4 % кадра)
 SOLID_MIN = 0.6             # и плотное (тёмный фон / тени — рыхлые)
+BIG_W = 0.8                 # чехол шире 80 % кадра 9:16 — «слишком сильный зум» (16.12); 19.12 предпросмотр: сдвиг
+                            # «туда, где чехол виден» увёл план в момент, где чехол на весь кадр и тиснение крупно
 
 
 def blob(fr, color: str):
@@ -40,6 +42,22 @@ def seen(fr, color: str) -> bool:
     if color not in ("black", "cognac"):
         return True
     return blob(fr, color) is not None
+
+
+def big(frames: list, color: str) -> list[bool]:
+    """Чехол на кадре шире BIG_W кадра (пятно цвета чехла)."""
+    import numpy as np
+    if color not in ("black", "cognac"):
+        return [False] * len(frames)
+    out = []
+    for f in frames:
+        m = blob(f, color)
+        if m is None:
+            out.append(False)
+            continue
+        xs = np.nonzero(m.any(axis=0))[0]
+        out.append(bool(len(xs)) and (xs.max() - xs.min() + 1) / m.shape[1] > BIG_W)
+    return out
 
 
 def confirm(frames: list, color: str) -> list[bool]:
@@ -98,17 +116,21 @@ def track(src, a: float, b: float, hdr: bool, bbox, color: str, fps: int = 4) ->
     arr = np.frombuffer(r.stdout[:n * w * h * 3], np.uint8).reshape(n, h, w, 3)
     frames = [arr[i] for i in range(n)]
     oks = confirm(frames, color)
+    bigs = big(frames, color)
     aes, sharp, mot = frame_scores(frames)
-    return [(round(a + (i + 0.5) / fps, 3), oks[i], aes[i], sharp[i], mot[i]) for i in range(n)]
+    return [(round(a + (i + 0.5) / fps, 3), oks[i], aes[i], sharp[i], mot[i], bigs[i]) for i in range(n)]
 
 
-def share(tr: list[tuple], a: float, b: float) -> float:
+def share(tr: list[tuple], a: float, b: float, nobig: bool = False) -> float:
     """Доля кадров [a, b] с чехлом; конец плана (последние 0.5 с) без чехла — штраф: зритель видит
-    уходящий чехол прямо перед склейкой (16.12 ролик 4)."""
-    xs = [x[1] for x in tr if a <= x[0] <= b]
+    уходящий чехол прямо перед склейкой (16.12 ролик 4). nobig — кадр, где чехол на весь кадр, не засчитываем
+    (для сдвига: в такой момент план не уводим)."""
+    def ok(x):
+        return x[1] and not (nobig and len(x) > 5 and x[5])
+    xs = [ok(x) for x in tr if a <= x[0] <= b]
     if not xs:
         return 0.0
-    tail = [x[1] for x in tr if b - 0.5 <= x[0] <= b]
+    tail = [ok(x) for x in tr if b - 0.5 <= x[0] <= b]
     return sum(xs) / len(xs) - (0.5 if tail and not all(tail) else 0.0)
 
 
@@ -156,7 +178,7 @@ def refine(sg, src, first: bool = False) -> dict | None:
     k = 0
     while lo + k * 0.25 <= hi + 1e-6:
         t = lo + k * 0.25
-        cands.append((t, share(tr, t, t + sg.src_dur), quality(tr, t, t + sg.src_dur, first)))
+        cands.append((t, share(tr, t, t + sg.src_dur, nobig=True), quality(tr, t, t + sg.src_dur, first)))
         k += 1
     if before >= MIN_SEEN:
         # чехол виден — ищем момент лучше рядом (±1 с), только с заметным выигрышем (иначе не трогаем монтаж)

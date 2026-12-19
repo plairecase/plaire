@@ -84,3 +84,28 @@ def test_sweep_keeps_logo_below_frame_and_covers_height():
     assert y0 + hybrid.LOGO_DY * S - 40 > 960 + 60                       # тиснение за нижним краем, с покачиванием
     assert y0 - hybrid.CASE_HALF_H * S + 40 < -960                        # верх кадра закрыт
     assert s["x0"] - hybrid.CASE_HALF_W * S >= 540                        # начало и конец — за краем кадра
+
+
+def test_refine_never_moves_into_giant_closeup(monkeypatch):
+    """19.12 предпросмотр: в отрезке чехла не видно, сдвиг увёл план туда, где чехол на весь кадр и тиснение
+    PLAIRE крупно («слишком сильный зум», 16.12). Такие кадры для сдвига не засчитываются."""
+    import types
+    from planner import visible
+    # 0–2.5 с — чехла нет; 2.5–6 с — чехол виден, но шире 80 % кадра
+    tr = [(round(0.125 + i * 0.25, 3), 0.125 + i * 0.25 >= 2.5, 5.0, 5.0, 1.0, 0.125 + i * 0.25 >= 2.5)
+          for i in range(24)]
+    monkeypatch.setattr(visible, "track", lambda *a, **k: tr)
+    sg = types.SimpleNamespace(locked=False, reverse=False, shot_start=0.0, shot_end=6.0, shot_id="f#1",
+                               src_start=0.5, src_dur=1.5, hdr=False, bbox=None, color="black", name="a")
+    r = visible.refine(sg, None)
+    assert r["moved"] == 0.0 and sg.src_start == 0.5 and r["after"] < visible.MIN_SEEN
+
+
+def test_big_flags_case_wider_than_frame_share():
+    import numpy as np
+    from planner import visible
+    wide = np.full((960, 540, 3), 200, np.uint8)
+    wide[200:800, 10:530] = 10
+    small = np.full((960, 540, 3), 200, np.uint8)
+    small[400:600, 150:390] = 10
+    assert visible.big([wide, small], "black") == [True, False]
