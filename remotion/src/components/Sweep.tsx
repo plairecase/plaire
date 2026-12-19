@@ -9,27 +9,29 @@ const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 const TAPS: [number, number][] = [[-0.5, 0.18], [-0.33, 0.26], [-0.17, 0.4], [0, 1], [0.17, 0.4], [0.33, 0.26],
   [0.5, 0.18]];
 
-/** 3D-пролёт (владелец 19.12): реалистичный чехол Blender без фона крупно проносится через кадр по горизонтали и на
- *  склейке закрывает его целиком. Центр чехла — ниже центра кадра (y0): тиснение PLAIRE всё время за нижним краем
- *  (владелец 19.12: «не нравятся кадры, где ты приближаешь надпись Plaire»). Позу настоящего чехла повторять не
- *  нужно — пролёт встаёт и между планами разного цвета. */
+/** 3D-пролёт (владелец 19.12): реалистичный чехол Blender без фона пролетает через кадр от края до края на склейке —
+ *  целиком, размером как в обычном плане (владелец 19.12 днём: «3д пролёт странный, сделай чтобы чехол был полного
+ *  размера при переходе»; до этого чехол в 4–5 раз закрывал кадр, и была видна только кожа). Чехол чуть наклонён по
+ *  ходу и на склейке «подлетает» к камере; фон под ним рвётся в ту же сторону (whip_blur у планов). Тень из альфы
+ *  клипа обрезана (crop). Позу настоящего чехла повторять не нужно — пролёт встаёт и между планами разного цвета. */
 const SweepOne: React.FC<{s: SweepSpec}> = ({s}) => {
   const frame = useCurrentFrame();
   const d = Math.max(2, s.dur);
   const dir = s.dir ?? 1;
   const cx = s.cx ?? 0.5;
   const cy = s.cy ?? 0.5;
-  const S = s.scale ?? 4.4;
-  const x0 = s.x0 ?? (W / 2 + 0.34 * W * S);
-  const y0 = s.y0 ?? 300;
+  const S = s.scale ?? 1;
+  const x0 = s.x0 ?? (W / 2 + 0.34 * W * S + 40);
+  const y0 = s.y0 ?? 0;
+  const [c0, c1] = s.crop ?? [0, 1];
   const at = (f: number) => {
     const t = interpolate(f, [0, d - 1], [0, 1], clamp);
     const k = 1 - Math.abs(2 * t - 1);                    // 0 по краям, 1 на склейке
-    return {x: interpolate(t, [0, 1], [x0, -x0]) * dir, y: y0 + interpolate(t, [0, 1], [36, -36]),
-      sc: S * (0.97 + 0.03 * k), rot: interpolate(t, [0, 1], [-4, 4]) * dir};
+    return {x: interpolate(t, [0, 1], [x0, -x0]) * dir, y: y0 + 40 * (1 - k) - 20,
+      sc: S * (0.9 + 0.12 * k), rot: interpolate(t, [0, 1], [-7, 7]) * dir};
   };
   return (
-    <AbsoluteFill style={{pointerEvents: 'none', filter: 'blur(2px)'}}>
+    <AbsoluteFill style={{pointerEvents: 'none', filter: 'blur(1px)'}}>
       {TAPS.map(([dt, op], i) => {
         const q = at(frame + dt);
         return (
@@ -38,7 +40,8 @@ const SweepOne: React.FC<{s: SweepSpec}> = ({s}) => {
             transform: `translate(${(q.x + (0.5 - cx) * W).toFixed(1)}px, ${(q.y + (0.5 - cy) * H).toFixed(1)}px) `
               + `rotate(${q.rot.toFixed(2)}deg) scale(${q.sc.toFixed(4)})`}}>
             <OffthreadVideo src={staticFile(s.src)} startFrom={s.startFrom ?? 0} muted transparent
-              style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+              style={{width: '100%', height: '100%', objectFit: 'cover',
+                clipPath: `inset(${(c0 * 100).toFixed(2)}% 0 ${((1 - c1) * 100).toFixed(2)}% 0)`}} />
           </AbsoluteFill>
         );
       })}

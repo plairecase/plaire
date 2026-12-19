@@ -69,21 +69,28 @@ def test_sweep_on_cut_between_real_shots_prefers_colour_change():
     clips = p.props["clips"]
     assert not clips[k].get("lib3d") and not clips[k - 1].get("lib3d")    # между реальными планами
     assert k != len(clips) - 1                                            # не на финал
-    assert sw[0]["at"] == clips[k]["from"] and clips[k]["transitionIn"]["type"] == "cut"
+    assert sw[0]["at"] == clips[k]["from"] and clips[k]["transitionIn"]["type"] == "whip_blur"
     assert p.shots[k - 1]["color"] != p.shots[k]["color"] and sw[0]["color"] == p.shots[k]["color"]
     assert sw[0]["src"] == f"lib3d/cut_float_{sw[0]['color']}.webm"
 
 
-def test_sweep_keeps_logo_below_frame_and_covers_height():
+def test_sweep_is_full_size_case_with_whip_behind():
+    """Владелец 19.12 днём: «3д пролёт странный, сделай чтобы чехол был полного размера при переходе» — чехол целиком
+    (масштаб как в обычном плане), от края до края, тень обрезана; фон рвётся в ту же сторону."""
     from tests.test_hybrid import _lib
     p = _plan(["Bold one.", "Daily carry", "Goes anywhere", "Gift ready", "Get yours."])
     p.shots = [{"role": "a", "color": c} for c in ("black", "cognac", "cognac", "black", "black")]
     hybrid.apply(p, {**_scene_lib(), **_lib("black")}, BRAND)
     s = p.props["sweeps"][0]
-    S, y0 = s["scale"], s["y0"]
-    assert y0 + hybrid.LOGO_DY * S - 40 > 960 + 500                      # тиснение далеко за нижним краем (p19i: «IRE»)
-    assert y0 - hybrid.CASE_HALF_H * S + 40 < -960                        # верх кадра закрыт
+    S, k = s["scale"], s["clip"]
+    assert 0.9 <= S <= 1.3                                                # чехол целиком, не наезд
+    assert hybrid.CASE_HALF_H * S * 2 < 1920 * 0.5                        # по высоте — меньше половины кадра
     assert s["x0"] - hybrid.CASE_HALF_W * S >= 540                        # начало и конец — за краем кадра
+    c0, c1 = s["crop"]
+    assert c0 < s["cy"] - hybrid.CASE_HALF_H / 1920 and c1 < s["cy"] + hybrid.CASE_HALF_H / 1920 + 0.05
+    clips = p.props["clips"]
+    assert clips[k]["transitionIn"]["type"] == "whip_blur" == clips[k - 1]["transitionOut"]["type"]
+    assert clips[k]["transitionIn"]["dir"] == s["dir"] == clips[k - 1]["transitionOut"]["dir"]
 
 
 def test_refine_never_moves_into_giant_closeup(monkeypatch):
