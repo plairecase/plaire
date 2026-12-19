@@ -219,3 +219,20 @@ def test_day_alternates_follow_the_chosen_script_and_its_spare():
     assert others and all(alt for pid, alt in chain if pid in others)
     assert {pid for pid, _ in chain} == {s["plan_id"] for s in day}
     assert "fallback" not in (pick.get("fallback") or {})   # сценарии дня из scripts_for не изменены
+
+
+def test_post_season_daily_falls_back_to_other_colour():
+    """После праздников (29.12+) 1 ролик в день, цвет по дате. Коньячный studio3d на текущих кадрах не собирается
+    («один план нужен двум битам», тень агентов 19.12) — следом ролик другого цвета, а не пустой день."""
+    import datetime as dt
+    from planner import daily_format, xmas
+    d = dt.date(2026, 12, 30)
+    day = daily_format.scripts_for(d, None, [])
+    assert len(day) == 2 and len({s["color"] for s in day}) == 2
+    head = xmas.with_day_alternates(day[d.toordinal() % 2], day)
+    chain = []
+    while head:
+        chain.append((head["id"], head["color"], bool(head.get("day_alt"))))
+        head = head.get("fallback")
+    assert chain[0][2] is False and chain[-1][2] is True
+    assert {c for _, c, _ in chain} == {"cognac", "black"}

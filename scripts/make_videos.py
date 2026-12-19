@@ -1883,7 +1883,10 @@ def main(argv=None) -> int:
             scripts = [x for x in daily_format.scripts_for(now.date(), shots, used_all.get("days", []))
                        if not fmt_colours or x["color"] in fmt_colours]   # мир по очереди: студия / второй мир (09.12)
             if not fmt_colours and int(daily_cfg.get("per_day", 2)) == 1 and len(scripts) > 1:
-                scripts = [scripts[now.date().toordinal() % len(scripts)]]   # 1 ролик в день, цвета по очереди
+                # 1 ролик в день, цвета по очереди; цвет дня не собрался (19.12: коньячный studio3d — «один план
+                # нужен двум битам») — ролик другого цвета, а не пустой день
+                day_all_ = scripts
+                scripts = [xmas.with_day_alternates(scripts[now.date().toordinal() % len(scripts)], day_all_)]
         print("  формат дня: " + "; ".join(f"{x['color']} — {x['world']}: {x['beats'][0]['on_screen']} "
                                            f"({x['visual_pack']['transition_3d']})" for x in scripts),
               flush=True)
