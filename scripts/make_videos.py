@@ -2409,9 +2409,14 @@ def main(argv=None) -> int:
               "- планы: " + " → ".join(f"{x['role']} ({x['world']}, {x['color']}{', руки ' + x['hands'] if x['hands'] != 'none' else ''})"
                                        for x in getattr(p, 'shots', [])),
               "- тексты: " + " → ".join(f"«{sc['text']}»" for sc in p.props['screens']),
-              "- 3D: " + (lambda th: (f"переход {th.get('transition') or 'нет'}, 3D-планы "
+              # гибрид (сцены Stage, пролёт, Blender-вставки) — своя строка: прежняя «переход нет, доля 3D 0 %»
+              # противоречила замечаниям гибрида («3D 25 % ролика», 19.12)
+              "- 3D: " + ((lambda hy: f"гибрид — сцены {', '.join(hy.get('stages') or []) or 'нет'}, пролёт "
+                                      f"{'на склейке ' + str(hy['sweep']) + '→' + str(hy['sweep'] + 1) if hy.get('sweep') is not None else 'нет'}, "
+                                      f"доля 3D {int(hy.get('share3d', 0) * 100)} %")(p.hybrid) if getattr(p, "hybrid", None) else
+                          (lambda th: (f"переход {th.get('transition') or 'нет'}, 3D-планы "
                                       f"{', '.join(th.get('segment') or []) or 'нет'}, финал {th.get('endcard') or 'нет'}, модель {th.get('model')}, "
-                                      f"доля 3D {int(th.get('share', 0) * 100)} %") if th else "нет")(getattr(p, "three", None))
+                                      f"доля 3D {int(th.get('share', 0) * 100)} %") if th else "нет")(getattr(p, "three", None)))
               + (lambda lb: f"; Blender: {', '.join(c['lib3d'] for c in lb)} "
                             f"({sum(c['durationInFrames'] for c in lb) / p.props['fps']:.1f} с)" if lb else "")(
                   [c for c in p.props.get("clips", []) if c.get("lib3d")]),
