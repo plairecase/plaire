@@ -72,3 +72,15 @@ def test_sweep_on_cut_between_real_shots_prefers_colour_change():
     assert sw[0]["at"] == clips[k]["from"] and clips[k]["transitionIn"]["type"] == "cut"
     assert p.shots[k - 1]["color"] != p.shots[k]["color"] and sw[0]["color"] == p.shots[k]["color"]
     assert sw[0]["src"] == f"lib3d/cut_float_{sw[0]['color']}.webm"
+
+
+def test_sweep_keeps_logo_below_frame_and_covers_height():
+    from tests.test_hybrid import _lib
+    p = _plan(["Bold one.", "Daily carry", "Goes anywhere", "Gift ready", "Get yours."])
+    p.shots = [{"role": "a", "color": c} for c in ("black", "cognac", "cognac", "black", "black")]
+    hybrid.apply(p, {**_scene_lib(), **_lib("black")}, BRAND)
+    s = p.props["sweeps"][0]
+    S, y0 = s["scale"], s["y0"]
+    assert y0 + hybrid.LOGO_DY * S - 40 > 960 + 60                       # тиснение за нижним краем, с покачиванием
+    assert y0 - hybrid.CASE_HALF_H * S + 40 < -960                        # верх кадра закрыт
+    assert s["x0"] - hybrid.CASE_HALF_W * S >= 540                        # начало и конец — за краем кадра

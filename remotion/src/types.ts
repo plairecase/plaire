@@ -167,6 +167,8 @@ export type SweepSpec = {
   scale?: number;           // масштаб на склейке (чехол закрывает кадр)
   cx?: number;              // центр чехла в кадре клипа, доли
   cy?: number;
+  x0?: number;              // px: центр чехла в начале пролёта (за краем кадра), в конце — −x0
+  y0?: number;              // px: центр чехла ниже центра кадра — тиснение PLAIRE за нижним краем
 };
 
 export type VideoProps = {

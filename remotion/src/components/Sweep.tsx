@@ -4,33 +4,36 @@ import {H, W} from '../brand';
 import type {SweepSpec} from '../types';
 
 const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
-// смаз движения: несколько копий чехла в пределах «выдержки» кадра (CSS не умеет направленный blur)
-const TAPS = [-0.42, -0.21, 0, 0.21, 0.42];
+// смаз движения: копии чехла в пределах «выдержки» кадра (CSS не умеет направленный blur); края смаза — прозрачнее,
+// чтобы не было чётких «двойников» (предпросмотр 19.12: тиснение читалось дважды)
+const TAPS: [number, number][] = [[-0.5, 0.18], [-0.33, 0.26], [-0.17, 0.4], [0, 1], [0.17, 0.4], [0.33, 0.26],
+  [0.5, 0.18]];
 
-/** 3D-пролёт (владелец 19.12): реалистичный чехол Blender без фона крупно проносится по диагонали — ближе к камере
- *  в середине (крупнее), на склейке закрывает кадр целиком. Позу настоящего чехла повторять не нужно — поэтому
- *  пролёт встаёт и между планами разного цвета (Three.js-переход садился в позу B с допуском 5° и не вставал). */
+/** 3D-пролёт (владелец 19.12): реалистичный чехол Blender без фона крупно проносится через кадр по горизонтали и на
+ *  склейке закрывает его целиком. Центр чехла — ниже центра кадра (y0): тиснение PLAIRE всё время за нижним краем
+ *  (владелец 19.12: «не нравятся кадры, где ты приближаешь надпись Plaire»). Позу настоящего чехла повторять не
+ *  нужно — пролёт встаёт и между планами разного цвета. */
 const SweepOne: React.FC<{s: SweepSpec}> = ({s}) => {
   const frame = useCurrentFrame();
   const d = Math.max(2, s.dur);
   const dir = s.dir ?? 1;
   const cx = s.cx ?? 0.5;
   const cy = s.cy ?? 0.5;
+  const S = s.scale ?? 4.4;
+  const x0 = s.x0 ?? (W / 2 + 0.34 * W * S);
+  const y0 = s.y0 ?? 300;
   const at = (f: number) => {
     const t = interpolate(f, [0, d - 1], [0, 1], clamp);
     const k = 1 - Math.abs(2 * t - 1);                    // 0 по краям, 1 на склейке
-    const x = interpolate(t, [0, 1], [1.05 * W, -1.05 * W]) * dir;
-    const y = interpolate(t, [0, 1], [0.62 * H, -0.62 * H]);
-    const sc = (s.scale ?? 3.3) * (0.62 + 0.38 * k);
-    const rot = interpolate(t, [0, 1], [-24, 18]) * dir;
-    return {x, y, sc, rot};
+    return {x: interpolate(t, [0, 1], [x0, -x0]) * dir, y: y0 + interpolate(t, [0, 1], [36, -36]),
+      sc: S * (0.97 + 0.03 * k), rot: interpolate(t, [0, 1], [-4, 4]) * dir};
   };
   return (
-    <AbsoluteFill style={{pointerEvents: 'none', filter: 'blur(2.5px)'}}>
-      {TAPS.map((dt, i) => {
+    <AbsoluteFill style={{pointerEvents: 'none', filter: 'blur(2px)'}}>
+      {TAPS.map(([dt, op], i) => {
         const q = at(frame + dt);
         return (
-          <AbsoluteFill key={i} style={{opacity: i === 2 ? 1 : 0.42,
+          <AbsoluteFill key={i} style={{opacity: op,
             transformOrigin: `${(cx * 100).toFixed(2)}% ${(cy * 100).toFixed(2)}%`,
             transform: `translate(${(q.x + (0.5 - cx) * W).toFixed(1)}px, ${(q.y + (0.5 - cy) * H).toFixed(1)}px) `
               + `rotate(${q.rot.toFixed(2)}deg) scale(${q.sc.toFixed(4)})`}}>
