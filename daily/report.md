@@ -1,8 +1,8 @@
-# Шаг 4. Тестовые ролики (2026-12-18)
+# Шаг 4. Тестовые ролики (2026-12-19)
 
-seed: `79237` (повторить тот же монтаж: run с этим seed)
+seed: `82562` (повторить тот же монтаж: run с этим seed)
 
-**Праздники 2026-12-18** — фаза gift, промо FIRST20 вкл, отсечка 2026-12-20.
+**Праздники 2026-12-19** — фаза gift, промо FIRST20 вкл, отсечка 2026-12-20.
 
 ## Индекс
 - годных планов: 25
@@ -22,31 +22,31 @@ seed: `79237` (повторить тот же монтаж: run с этим seed
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_script_organic
-- organic, 13.5 с, 6 планов, цвет cognac, сетка 89 BPM
-- монтаж по сценарию: мир studio_paper 65 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
-- планы: a_introducing_open (studio_paper, cognac) → open_inside (studio_paper, cognac) → close_click (gloves, black, руки gloves) → a_hero_show_3d (gloves, cognac, руки gloves) → a_fact_single (studio_paper, black) → cta (studio_paper, black)
-- тексты: «Why not just a wallet?» → «01 — Holds 2, flat» → «02 — Hidden magnetic closure» → «03 — Looks like a mini wallet» → «Order by Dec 20 for Christmas» → «Free shipping across the EU · plaire.eu»
-- 3D: переход нет, 3D-планы нет, финал нет, модель cognac, доля 3D 0 %
-- проверки: первая склейка 2.03 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.7 с, цена на экране: нет
-- сценарий `2026-12-18_x18b_mix_cognac` (problem_solution): a_introducing_open → open_inside → close_click → a_hero_show_3d → a_fact_single → cta; раскладка L3, анимация words, звук music; замечания монтажа: 3D-бит a_hero_show_3d: гибрид — реальный план (3D в сценах гибрида); гибрид: хук — реальный кадр, финал — сцена на поле #BAAC9B (чехол cognac), студийная декорация (подиум, арка, свет из окна), логотип — файл владельца; 3D 35% ролика; гибрид: бит 3 — сцена с выносками (Holds 2)
-- исходники: IMG_1384.MOV, IMG_1393.mov, IMG_1438.MOV, IMG_1440.MOV, IMG_1948.MOV
-- чехол в кадре: план 3 IMG_1393.mov: момент лучше (красивее/резче, +0.70) — сдвиг +0.75 с; план 4 IMG_1948.MOV: чехол виден 36% → сдвиг +2.25 с, теперь 100%; план 5 IMG_1384.MOV: момент лучше (красивее/резче, +0.56) — сдвиг -0.70 с
-- звук: музыка «ssstik.io_1795780819059», 89 BPM, с 5.2 с; слов нет (Whisper); -14.0 LUFS, пик -3.5 dBTP; SFX: whoosh «harsh whoosh 2.wav» 1.8 с, hit «end hit.wav» 2.0 с, tick «phone tap 4.wav» 2.7 с, whoosh «harsh whoosh 1.wav» 3.8 с, pop «pop.wav» 4.7 с, magnet «gear click.wav» 5.2 с, hit «end hit.wav» 5.2 с, whoosh «air.wav» 5.9 с, whoosh «soft whoosh 2.wav» 6.6 с, shutter «shutter 4.wav» 8.8 с, tick «phone tap 1.wav» 9.4 с, whoosh «swoosh 1.wav» 10.5 с, rise «riser into hit.wav» 11.3 с, whoosh «soft whoosh 1.wav» 12.0 с
-- качество (этап A): x264 crf 17, vmaf 97.85, 6048 кбит/с, 10.18 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 1 из 6 (кроп 0.0%); шумоподавление 0; шум планов 1.11, 8.35, 14.11, 3.01, 6.22, 5.54
-- качество (этап C): текст за чехлом: нет (был 2026-12-16 — не чаще 1 ролика из 3)
-- HyperFrames: склейки по плану найдены 5/5; надпись 4 «03 — Looks like a mini wallet» выходит из безопасной зоны (x 0–882)
+- organic, 13.0 с, 6 планов, цвет black, сетка 129 BPM
+- монтаж по сценарию: мир studio_paper 50 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
+- планы: a_introducing_open (studio_paper, black) → a_detail_light_line (gloves, cognac, руки gloves) → a_fact_single (studio_paper, cognac) → a_fact_single (street_hands, black, руки bare) → cta (gloves, black, руки gloves) → cta (studio_paper, black)
+- тексты: «To: him / From: you» → «An eco-leather condom case» → «Arrives in a Plaire box» → «Order by Dec 20 for Christmas» → «€19 for the first 20» → «plaire.eu»
+- 3D: переход нет, 3D-планы нет, финал нет, модель black, доля 3D 0 %; Blender: sc_pebble_stack_black (1.9 с)
+- проверки: первая склейка 2.33 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.32 с, цена на экране: нет
+- сценарий `2026-12-19_x19a_mix_black` (gift_behind): a_introducing_open → a_detail_light_line → a_fact_single → a_fact_single → cta → cta; раскладка L1, анимация reveal, звук music; замечания монтажа: 3D-бит a_detail_light_line: гибрид — реальный план (3D в сценах гибрида); гибрид: хук — реальный кадр, финал — сцена на поле #C27F61 (чехол black), студийная декорация (подиум, арка, свет из окна), логотип — файл владельца; 3D 32% ролика; гибрид: бит 3 — сцена Plaire «sc_pebble_stack_black» (пасмурный свет из окна: чехол мягко опускается на стопку гла); гибрид: 3D-пролёт чехла (cognac, целиком) на склейке 1→2, фон — рывок за ним; движение на склейке 5: угол 160.1° ≥ 45° (кадры едут в разные стороны)
+- исходники: 6796620381629818176.MP4, IMG_1384.MOV, IMG_1393.mov, IMG_1948.MOV, lib3d/sc_pebble_stack_black.mp4
+- чехол в кадре: план 2 IMG_1948.MOV: чехол виден 0% → сдвиг +2.25 с, теперь 100%; план 4 6796620381629818176.MP4: чехол виден 70% → сдвиг +1.00 с, теперь 100%; план 5 IMG_1393.mov: момент лучше (красивее/резче, +1.08) — сдвиг +1.00 с
+- звук: музыка «ssstik.io_1796313035331», 129 BPM, с 9.3 с; слов нет (Whisper); -14.0 LUFS, пик -5.8 dBTP; SFX: whoosh «sweep.wav» 2.1 с, whoosh «swoosh 2.wav» 2.2 с, hit «end hit.wav» 2.3 с, tick «click.wav» 3.2 с, whoosh «harsh whoosh 2.wav» 4.4 с, pop «pop.wav» 5.0 с, whoosh «swoosh 1.wav» 6.3 с, whoosh «air.wav» 7.3 с, shutter «shutter 2.wav» 8.8 с, tick «phone tap 1.wav» 9.2 с, whoosh «swhoosh.wav» 10.4 с, rise «riser into hit.wav» 11.1 с, whoosh «soft whoosh 1.wav» 11.5 с
+- качество (этап A): x264 crf 17, vmaf 98.16, 7869 кбит/с, 12.79 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 2 из 6 (кроп 0.0%, 0.0%); шумоподавление 0; шум планов 5.62, 2.88, 3.84, 0.4, 14.09, 5.55
+- качество (этап C): текст за чехлом: нет (раскладка L1: мелкий шрифт за чехлом читается как обрезанный (QC 16.12))
+- HyperFrames: склейки по плану найдены 5/5; надпись 2 «An eco-leather condom case» выходит из безопасной зоны (x 0–886); надпись 4 «Order by Dec 20 for Christmas» выходит из безопасной зоны (x 0–1072)
 - попыток: 1 (взята 1-я); луп SSIM: —
-- визуально (Claude): ❌ text_readable, text_not_cut, text_matches_shot, first_frame_explains_product, first_2s_has_motion, empty_background_ratio, looks_like_ad; Первый кадр: закрытый кошелёк с текстом «Why not just a wallet?» — не понятно, что это чехол для презервативов, презерватив не виден; Хук «Why not just a wallet?» — вопрос, а не конкретная выгода или проблема; Кадр 2: текст в анимации появления искажён/зачёркнут, плохо читается
-- проверка: ❌ визуально: text_readable, text_not_cut, text_matches_shot, first_frame_explains_product, first_2s_has_motion, empty_background_ratio, looks_like_ad
+- визуально (Claude): ❌ text_readable, text_matches_shot, first_frame_explains_product, first_2s_has_motion, empty_background_ratio, looks_like_ad; В первом кадре закрытый чёрный кейс без презерватива, текст «To: him From: you» не объясняет, что это кейс для презервативов; Хук «To: him From: you» называет настроение/подарок, а не выгоду или проблему; Текст «An eco-leather condom case» стоит только на третьем кадре, слишком поздно
+- проверка: ❌ визуально: text_readable, text_matches_shot, first_frame_explains_product, first_2s_has_motion, empty_background_ratio, looks_like_ad
 - обложка: выключена (config covers.enabled)
 
 ## Время
 
-- качество (этап A): 2.6 мин
-- нарезка: 2.3 мин
-- рендер: 2.6 мин
-- обложки: 0.4 мин
-- загрузка на Диск: 2.2 мин
-- всего: 40.0 мин
-- Claude (визуальная проверка): 2 запросов ≈ $0.031
-- Claude за сегодня $0.031, за месяц $0.70 из $10.00
+- качество (этап A): 1.6 мин
+- нарезка: 1.9 мин
+- рендер: 1.5 мин
+- обложки: 0.6 мин
+- загрузка на Диск: 1.0 мин
+- всего: 21.0 мин
+- Claude (визуальная проверка): 2 запросов ≈ $0.029
+- Claude за сегодня $0.275, за месяц $1.25 из $10.00
