@@ -150,10 +150,13 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                     still = v(prev).get("end_state") == "closed" and v(s).get("start_state") == "closed" \
                         and v(s).get("end_state") == "closed"
                     sc += -3 if still else 0.5
+            # владелец 19.12: «ролик очень сильно похож на прошлый» — предпросмотры 19.12 и 20.12 собрались из тех же
+            # 5 дублей в том же порядке. Дубль из роликов последних 2 дней — сильно назад (было −2 / −1: перевешивали
+            # бонусы за улицу и смену мира); свежий дубль выигрывает, если он есть
             if s["shot"]["id"] in ctx.recent_shots:
-                sc -= 2                                         # был в роликах последних 2 дней
+                sc -= 4                                         # был в роликах последних 2 дней
             elif s["file"]["name"] in (getattr(ctx, "recent_files", None) or ()):
-                sc -= 1                                         # другой план того же дубля — тоже узнаётся
+                sc -= 3                                         # другой план того же дубля — тоже узнаётся
             if first and worn_first(ctx, s):
                 sc -= 6                                         # первый план — не как в последние дни (и не тот же дубль)
             # «3 уникальных видео» (владелец 17.12): дубль, уже взятый роликом этого запуска, — в конец очереди
@@ -172,7 +175,8 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                     sc -= 3                                     # хук — цвет ролика (3D, подписи, обложка)
                 # владелец 19.12: «используй больше уличных кадров, а то пока очень много студийных» — первый уличный
                 # план ролика вперёд, второй — чуть вперёд
-                if str(v(s).get("world") or "").startswith("street"):
+                if str(v(s).get("world") or "").startswith("street") \
+                        and s["file"]["name"] not in (getattr(ctx, "recent_files", None) or ()):
                     sc += 1.5 if not any(world_of.get(u, "").startswith("street") for u in used) else 0.5
             w9 = width916(s)
             # уроки прошлых проверок + правило монтажёра «первый план — с действием» (agents/lessons)

@@ -1589,6 +1589,11 @@ def main(argv=None) -> int:
               auto_profile3d=cfg.get("edit", {}).get("style") != "calm",
               trans3d_only=cfg.get("edit", {}).get("three_d") == "transitions",
               max3d_share=c3.get("max_share_of_duration", 0.3))
+    # владелец 19.12: «ролик очень сильно похож на прошлый» — хук не из того же мира, что хук вчерашнего ролика
+    # (оба предпросмотра открывались чехлом на белой бумаге); штраф тот же, что между роликами одного запуска
+    world_of_shot = {s_["shot"]["id"]: (s_["shot"].get("vision") or {}).get("world") for s_ in shots}
+    last_day = hist[-1] if hist and hist[-1].get("date", "") < f"{now:%Y-%m-%d}" else {}
+    ctx.run_hook_worlds |= {world_of_shot[x] for x in last_day.get("first_shots", []) if world_of_shot.get(x)}
     # «обучение монтажёра» (владелец 16.12): что проверка Claude находила в последних роликах — журнал
     # _autoedit_state/editor_lessons.json; доля ошибки за 14 последних роликов сдвигает выбор кадров (agents/caster)
     # без новых вызовов Claude

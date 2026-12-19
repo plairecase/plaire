@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import math
+import zlib
 
 from planner.script_video import lib3d_segment
 from render3d.sets import FIELDS
@@ -167,7 +168,7 @@ def _whoosh(plan, t: float, fps: int) -> None:
                      "prefer": ("whoosh", "swoosh")})           # именно «вжух» (владелец 17.12), не «box slide»
 
 
-def _sweep(plan, lib: dict, clips: list, beats: list, three_d: set, C: str, fps: int) -> dict | None:
+def _sweep(plan, lib: dict, clips: list, beats: list, three_d: set, C: str, fps: int, sid: str = "") -> dict | None:
     """3D-пролёт на склейке k−1 → k: оба плана — реальные (не сцена, не тёмная вставка, не финал), чехол — цвета
     плана B (cut_float, нет — цвета ролика). Пролёт целиком внутри двух планов."""
     shots = [x for x in (getattr(plan, "shots", None) or []) if x.get("role") != "loop"]
@@ -181,7 +182,12 @@ def _sweep(plan, lib: dict, clips: list, beats: list, three_d: set, C: str, fps:
         if clips[k]["from"] - clips[a]["from"] < half or clips[k]["durationInFrames"] < half:
             continue
         cands.append((col(a) == col(k), k))
-    for _, k in sorted(cands):
+    # склейка со сменой цвета — в первую очередь; среди равных — по кругу от id сценария (владелец 19.12: «ролик
+    # очень сильно похож на прошлый» — пролёт каждый день стоял на склейке 1→2)
+    rot = zlib.crc32(sid.encode())                    # сумма кодов букв у id соседних дней — одной чётности
+    best = [k for same, k in cands if same == min((c[0] for c in cands), default=False)]
+    best = best[rot % len(best):] + best[:rot % len(best)] if best else []
+    for k in best + [k for _, k in sorted(cands) if k not in best]:
         got = _clip(lib, "cut_float", col(k)) or _clip(lib, "cut_float", C)
         if not got:
             continue
@@ -291,7 +297,9 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
     def repeat(i: int) -> bool:
         return bool(fid[i]) and shown.count(fid[i]) > 1
 
-    order = sorted(mid, key=lambda i: (not repeat(i), abs(i - (beats[0] + beats[-1]) / 2)))
+    # при равном расстоянии до середины — сторона по id сценария (каждый день сцена не на одном и том же бите)
+    side = zlib.crc32(sid.encode()) >> 3 & 1
+    order = sorted(mid, key=lambda i: (not repeat(i), abs(i - (beats[0] + beats[-1]) / 2), (i + side) % 2))
     feat_i = next((i for i in order if _has(text_of(i), OPEN)), None)
     slim_i = next((i for i in order if _has(text_of(i), SLIM) and i != feat_i), None)
     # не больше одной сцены с выносками и одной тёмной вставки; между 3D-битами — реальный кадр
@@ -410,7 +418,7 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
         used.add(ci)
     # --- 3D-переход (владелец 19.12: «нет 3D переходов, хотя они были бы уместны»): пролёт чехла Blender на склейке
     # двух реальных планов — лучше там, где меняется цвет чехла (пролёт «меняет» чехол), и раньше в ролике
-    sweep = _sweep(plan, lib, clips, beats, three_d, C, fps)
+    sweep = _sweep(plan, lib, clips, beats, three_d, C, fps, sid)
     if sweep:
         p["sweeps"] = [sweep]
         k = sweep["clip"]

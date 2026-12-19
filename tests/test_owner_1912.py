@@ -133,3 +133,39 @@ def test_mixed_xmas_beats_take_any_world_so_street_gets_in():
         plain = [b for b in sc["beats"][1:] if b["role"] in ("a_fact_single", "cta")
                  and not (b["shot_need"] or {}).get("color")]
         assert plain and all(b["shot_need"]["need"] == "any" for b in plain)
+
+
+def test_yesterdays_takes_go_back_when_fresh_ones_exist():
+    """Владелец 19.12: «ролик очень сильно похож на прошлый» — предпросмотры 19.12 и 20.12 из тех же 5 дублей.
+    Дубль вчерашнего ролика (даже сильнее по рейтингу и уличный) уступает свежему."""
+    import random
+    from agents import caster
+    from tests.test_run_unique import HOOK, _ctx, _mk
+
+    def b(n, k):
+        return {"n": n, "beats": [k, k + 1], "role": "a_fact_single", "shot_need": {"need": "any"}}
+    shots = [_mk("h#1", "H.MOV", hero=9), _mk("old#1", "OLD.MOV", hero=9),
+             _mk("st#1", "ST.MP4", world="street_hands", hero=9), _mk("new#1", "NEW.MOV", hero=6),
+             _mk("new2#1", "NEW2.MOV", world="gloves", hero=6)]
+    script = {"beats": [HOOK, b(2, 3), b(3, 5)], "reuse_shots": True, "mix": True}
+    for seed in range(8):
+        ctx = _ctx(rng=random.Random(seed), recent_shots={"old#1", "st#1"}, recent_files={"OLD.MOV", "ST.MP4"})
+        r = caster.cast(script, shots, ctx, 0.5, ["black"])
+        files = [c["shot"]["file"]["name"] for c in r["chosen"]][1:]
+        assert r["ok"] and set(files) == {"NEW.MOV", "NEW2.MOV"}, files
+
+
+def test_sweep_cut_and_scene_side_change_with_script():
+    """Пролёт не стоит каждый день на одной склейке: среди равных склеек — по кругу от id сценария."""
+    from tests.test_hybrid import _lib
+    seen = set()
+    for sid in ("2026-12-19_x19a_mix_black", "2026-12-20_x20a_mix_cognac", "2026-12-21_x21a_mix_black",
+                "2026-12-22_x22a_mix_cognac"):
+        p = _plan(["Bold one.", "Daily carry", "Goes anywhere", "Gift ready", "Get yours.", "Hold it."])
+        p.script = {"id": sid}
+        p.shots = [{"role": "a", "color": "black"} for _ in range(6)]
+        hybrid.apply(p, {**_scene_lib(), **_lib("black")}, BRAND)
+        sw = p.props.get("sweeps") or []
+        seen.add((sw[0]["clip"] if sw else None,
+                  next((i for i, c in enumerate(p.props["clips"]) if str(c.get("lib3d") or "").startswith("sc_")), None)))
+    assert len(seen) >= 2, seen
