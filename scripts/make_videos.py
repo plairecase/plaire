@@ -1875,7 +1875,10 @@ def main(argv=None) -> int:
                         by_id.setdefault(x["plan_id"], x)
                 scripts = [by_id[x] for x in xmas_ids if x in by_id]
             if not ids_x and int(daily_cfg.get("per_day", 2)) == 1:   # владелец 15.12: 1 ролик в день
+                day_all_ = scripts
                 scripts = xmas.pick_one(scripts, pub_day, xmas_cal)
+                # не собрался ни сам, ни запасной — другой ролик того же дня из плана, не пустой день (19.12)
+                scripts = [xmas.with_day_alternates(x, day_all_) for x in scripts]
         else:
             scripts = [x for x in daily_format.scripts_for(now.date(), shots, used_all.get("days", []))
                        if not fmt_colours or x["color"] in fmt_colours]   # мир по очереди: студия / второй мир (09.12)
@@ -1981,7 +1984,9 @@ def main(argv=None) -> int:
                         e = e2
                 print(f"  сценарий {sc_['id']} не собран: {e}", flush=True)
                 if sc_.get("fallback"):                   # во втором мире кадров не хватило — тот же ролик в студии
-                    print(f"  сценарий {sc_['id']}: собираю запасной вариант {sc_['fallback']['id']}", flush=True)
+                    alt_ = " (другой ролик этого дня из плана — свой не собрался)" if sc_["fallback"].get("day_alt") \
+                        and not sc_.get("day_alt") else ""
+                    print(f"  сценарий {sc_['id']}: собираю запасной вариант {sc_['fallback']['id']}{alt_}", flush=True)
                     scripts[vi] = sc_["fallback"]
                     return make_script_plan(vi)
                 skipped.append(f"{sc_['id']}: {e}")
@@ -1996,7 +2001,8 @@ def main(argv=None) -> int:
             # владелец 16.12 «добавь 3D»: во втором мире (перчатки — чехол крупно на весь кадр) 3D не сел ни в
             # одном подборе — тот же ролик в студии, где чехол среднего размера и переход садится
             fb_ = sc_.get("fallback")
-            if ((sc_.get("visual_pack") or {}).get("transition_3d") and fb_ and fb_.get("world") != sc_.get("world")
+            if ((sc_.get("visual_pack") or {}).get("transition_3d") and fb_ and not fb_.get("day_alt")
+                    and fb_.get("world") != sc_.get("world")
                     and any("не встал: нет склейки" in n for n in built.notes)):
                 print(f"  сценарий {sc_['id']}: в мире {sc_.get('world')} 3D-переход не встаёт — "
                       f"собираю {fb_['id']}", flush=True)

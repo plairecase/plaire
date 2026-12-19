@@ -197,3 +197,25 @@ def test_cut_angle_warning_skips_cuts_into_3d_stage():
     _, warns = motion.qc(props, 30, 0.5, [], [{"cut": 1, "angle": 170.0}, {"cut": 2, "angle": 160.0}])
     assert any("склейке 1" in w for w in warns)
     assert not any("склейке 2" in w for w in warns)
+
+
+def test_day_alternates_follow_the_chosen_script_and_its_spare():
+    """Сквозная проверка 19.12: x23a и его запасной не собрались — следом другой ролик дня (x23b и его запасной),
+    а не пустой день. Сами сценарии плана не меняются."""
+    import datetime as dt
+    import json as _json
+    from planner import xmas
+    cal = _json.loads(_json.dumps(xmas.DEFAULT_CALENDAR))
+    cal["xmas_cutoff"] = "2026-12-20"
+    d = dt.date(2026, 12, 23)
+    day = xmas.scripts_for(d, None, [], cal, one_colour=True)
+    pick = xmas.pick_one(day, d, cal)[0]
+    chain, x = [], xmas.with_day_alternates(pick, day)
+    while x:
+        chain.append((x["plan_id"], bool(x.get("day_alt"))))
+        x = x.get("fallback")
+    assert chain[0] == (pick["plan_id"], False)
+    others = {s["plan_id"] for s in day} - {pick["plan_id"]}
+    assert others and all(alt for pid, alt in chain if pid in others)
+    assert {pid for pid, _ in chain} == {s["plan_id"] for s in day}
+    assert "fallback" not in (pick.get("fallback") or {})   # сценарии дня из scripts_for не изменены

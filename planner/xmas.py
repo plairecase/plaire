@@ -494,6 +494,26 @@ def pick_one(scripts: list[dict], day: dt.date, calendar: dict | None = None) ->
     return [min(scripts, key=lambda s: str(s.get("slot") or ""))]
 
 
+def with_day_alternates(chosen: dict, day_scripts: list[dict]) -> dict:
+    """Последняя страховка дня (сквозная проверка 19.12: x23a и его запасной не собрались — дня без ролика быть не
+    должно): за выбранным сценарием и его запасным — другие ролики того же дня из плана (x23b…), каждый со своим
+    запасным. Метка day_alt — у «чужого» сценария дня: на него переходим, только если свой совсем не собрался."""
+    head = dict(chosen)
+    tail = head
+    while tail.get("fallback"):
+        tail["fallback"] = dict(tail["fallback"])
+        tail = tail["fallback"]
+    for o in day_scripts:
+        if o.get("plan_id") == chosen.get("plan_id"):
+            continue
+        tail["fallback"] = {**o, "day_alt": True}
+        tail = tail["fallback"]
+        while tail.get("fallback"):
+            tail["fallback"] = {**tail["fallback"], "day_alt": True}
+            tail = tail["fallback"]
+    return head
+
+
 def check_script(sc: dict, day: dt.date, calendar: dict | None = None) -> list[str]:
     """Сухая проверка одного сценария: тексты = план после замен, факты 3.1, «condom case», promote_ok, звук."""
     promo, cutoff = promo_on(calendar), cutoff_of(calendar)
