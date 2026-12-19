@@ -157,3 +157,15 @@ def test_scene_text_moves_to_clean_top_zone():
         i = next(k for k, c in enumerate(p.props["clips"]) if str(c.get("lib3d", "")).startswith("sc_"))
         assert p.props["screens"][i]["top"] == want
         assert scenes.TEXT_ZONE[0] * 1920 <= want <= scenes.TEXT_ZONE[1] * 1920
+
+
+def test_scene_covers_a_repeated_take_not_the_only_one():
+    # предпросмотр x19a 19.12: под сцену уходил единственный план коньяка (C), а дубль хука (A) повторялся
+    from planner.templates import Segment
+    texts = ["To: him", "An eco-leather case", "Arrives in a box", "Order by Dec 20", "€19 for the first 20", "plaire.eu"]
+    p = _plan(texts)
+    p.segments = [Segment(f, f"{f}.MOV", f"{f}#{k}", 1.0, 1.5, False, [0, 0, 1, 1])
+                  for k, f in enumerate(["A", "B", "C", "A", "B", "A"])]
+    hybrid.apply(p, _scene_lib(), BRAND)
+    i = next(k for k, c in enumerate(p.props["clips"]) if str(c.get("lib3d", "")).startswith("sc_"))
+    assert i == 3                                                         # повтор дубля хука, а не план C

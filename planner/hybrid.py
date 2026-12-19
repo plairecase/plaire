@@ -227,7 +227,16 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
     # --- середина: 3D-битов меньше половины ролика (финал + не больше ceil(n/2) − 2 в середине)
     room = max(0, math.ceil(n / 2) - 2)
     mid = [i for i in beats[1:-1]]
-    order = sorted(mid, key=lambda i: abs(i - (beats[0] + beats[-1]) / 2))   # от середины ролика к краям
+    # 3D-вставка — сначала на бит, чей дубль уже виден в другом бите (кадров мало: предпросмотр x19a 19.12 — под
+    # сцену уходил единственный план коньяка в студии, а дубль хука повторялся); потом от середины ролика к краям.
+    # План финала не считается — его закрывает сцена финала
+    fid = [getattr(plan.segments[i], "file_id", None) if i < len(plan.segments) else None for i in range(len(clips))]
+    shown = [fid[i] for i in beats[:-1]]
+
+    def repeat(i: int) -> bool:
+        return bool(fid[i]) and shown.count(fid[i]) > 1
+
+    order = sorted(mid, key=lambda i: (not repeat(i), abs(i - (beats[0] + beats[-1]) / 2)))
     feat_i = next((i for i in order if _has(text_of(i), OPEN)), None)
     slim_i = next((i for i in order if _has(text_of(i), SLIM) and i != feat_i), None)
     # не больше одной сцены с выносками и одной тёмной вставки; между 3D-битами — реальный кадр
