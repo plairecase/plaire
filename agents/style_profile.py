@@ -303,6 +303,15 @@ def match_cuts(truth: list[float], found: list[float], before: float = 0.1, afte
     return tp, len(found) - len(used), len(truth) - tp
 
 
+def _exists(drive, folder: str, name: str) -> bool:
+    """Файл ещё лежит в Done? Одна быстрая проверка без повторов: ролик, убранный из Done, иначе стоил бы ~3 мин
+    повторов rclone на каждом скачивании."""
+    try:
+        return any(f.get("Name") == name for f in drive.list_files(folder, missing_ok=True))
+    except Exception:                                    # noqa: BLE001
+        return False
+
+
 def calibrate(cfg: dict, drive, days: int = 10, log: list[str] | None = None) -> dict:
     """Порог склейки: наши ролики последних дней, где склейки известны из плана (manifests → beats_timeline)."""
     from analyze import style_metrics as sm
@@ -321,6 +330,9 @@ def calibrate(cfg: dict, drive, days: int = 10, log: list[str] | None = None) ->
                 if len(tl) < 2 or not rel:
                     continue
                 folder, name = rel.rsplit("/", 1)
+                if not _exists(drive, f"{done}/{folder}", name):
+                    log.append(f"калибровка: {folder} — ролика уже нет в Done")
+                    continue
                 dest = Path(td) / "v.mp4"
                 try:
                     drive.download(f"{done}/{folder}", name, dest)
@@ -433,6 +445,8 @@ def latest_done_example(cfg: dict, drive) -> dict | None:
             if not rel:
                 continue
             folder, name = rel.rsplit("/", 1)
+            if not _exists(drive, f"{done}/{folder}", name):
+                continue
             with tempfile.TemporaryDirectory(prefix="plaire_ex_") as td:
                 dest = Path(td) / "v.mp4"
                 try:

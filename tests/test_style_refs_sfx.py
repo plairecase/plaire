@@ -197,6 +197,29 @@ class FakeDrive:
         return self.text.get(path, default)
 
 
+def test_calibrate_skips_videos_gone_from_done_and_scores_the_plan_cuts(monkeypatch):
+    """Ролик, убранный из Done, не качается (иначе ~3 мин повторов rclone на каждом); склейки плана находятся."""
+    d = FakeDrive()
+    st = "_autoedit_state"
+    d.files[f"{st}/manifests"] = [{"Name": "2026-12-19.json"}, {"Name": "2026-12-20.json"}, {"Name": "notes.json"}]
+    tl = [{"role": "hook", "from_s": 0.0, "dur_s": 2.0}, {"role": "b", "from_s": 2.0, "dur_s": 2.0},
+          {"role": "c", "from_s": 4.0, "dur_s": 2.0}]
+    for day in ("2026-12-19", "2026-12-20"):
+        d.json[f"{st}/manifests/{day}.json"] = {"items": [{"beats_timeline": tl,
+                                                          "files": {"music": f"{day}/1/video_music.mp4"}}]}
+    d.files["Done/2026-12-19/1"] = [{"Name": "video_music.mp4"}]          # 2026-12-20/1 уже убран из Done
+    times = [i / 30 for i in range(180)]
+    scores = [1.0] * 180
+    scores[60], scores[120] = 30.0, 9.0                                     # склейки на 2 и 4 с
+    monkeypatch.setattr(sm, "measure", lambda p, keep_scores=False, scd=None: {
+        "_scores": {"times": times, "scores": scores}, **{k: 1.0 for k in spf.METRICS}})
+    log: list = []
+    res = spf.calibrate({"drive": {"state": st, "done": "Done"}, "style": {}}, d, days=10, log=log)
+    assert d.downloads == 1 and res["samples"] == 1 and res["cuts_truth"] == 2
+    assert res["best"]["f1"] == 1.0 and res["per_video"][0]["tp"] == 2
+    assert any("2026-12-20/1" in x for x in log)
+
+
 def test_refresh_measures_each_reference_once_and_caches_by_name_size(monkeypatch):
     cfg = {"drive": {"reference": "Reference", "state": "_autoedit_state"}, "style": {}}
     calls = []
