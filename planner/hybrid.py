@@ -171,9 +171,13 @@ def _end_early(s: dict, k: int) -> None:
 
 
 def _whoosh(plan, t: float, fps: int) -> None:
-    """Тихий «вжух» на свайпе сцены; другие звуки рядом убираем — один звук на событие (владелец 16.12)."""
-    plan.sfx[:] = [x for x in plan.sfx if x.get("force") or abs(x["t"] - t) > 0.3]
-    plan.sfx.append({"t": round(max(0.0, t), 2), "kind": "whoosh", "gain_db": -14, "force": True,
+    """Тихий «вжух» на свайпе сцены; другие звуки рядом убираем — один звук на событие (владелец 16.12).
+    Обязательный «вжух» склейки-наезда рядом тоже уходит (критик 20.12, предпросмотр 22.12: пролёт на склейке
+    с наездом — два «вжуха» через 0.1 с), его громкость переходит к «вжуху» пролёта; удар и магнит остаются."""
+    near = [x for x in plan.sfx if abs(x["t"] - t) <= 0.3]
+    gain = max([-14] + [x.get("gain_db", -14) for x in near if x.get("force") and x["kind"] == "whoosh"])
+    plan.sfx[:] = [x for x in plan.sfx if abs(x["t"] - t) > 0.3 or (x.get("force") and x["kind"] != "whoosh")]
+    plan.sfx.append({"t": round(max(0.0, t), 2), "kind": "whoosh", "gain_db": gain, "force": True,
                      "prefer": ("whoosh", "swoosh")})           # именно «вжух» (владелец 17.12), не «box slide»
 
 

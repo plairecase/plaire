@@ -108,3 +108,27 @@ def test_short_caption_keeps_the_owners_arrow_before_the_site():
     # без стрелки в тексте владельца — как раньше, стрелку не добавляем
     cap2 = short_caption("stocking stuffer, grown-up edition 😏 condom case, holds 2. link in bio #plaire #condomcase")
     assert "→" not in cap2 and cap2.startswith("stocking stuffer") and " plaire.eu #plaire" in cap2
+
+
+def test_sweep_has_one_whoosh_even_on_a_zoom_cut():
+    """Критик 20.12 (предпросмотр 22.12): 3D-пролёт лёг на склейку с наездом — «вжух» наезда (2.3 с) и «вжух»
+    пролёта (2.4 с) звучали оба. Один звук на событие (владелец 16.12): остаётся один «вжух» с громкостью
+    наезда, удар склейки и магнит остаются, мелкий звук рядом уходит."""
+    from types import SimpleNamespace
+    from planner import hybrid
+    plan = SimpleNamespace(sfx=[
+        {"t": 2.3, "kind": "whoosh", "gain_db": -8, "force": True, "zcut": True},
+        {"t": 2.5, "kind": "hit", "gain_db": -15, "force": True},
+        {"t": 2.45, "kind": "pop", "gain_db": -10},
+        {"t": 2.6, "kind": "magnet", "gain_db": -7, "force": True},
+        {"t": 5.0, "kind": "whoosh", "gain_db": -11, "force": True}])
+    hybrid._whoosh(plan, 2.4, 30)
+    near = [x for x in plan.sfx if abs(x["t"] - 2.4) <= 0.3]
+    wh = [x for x in near if x["kind"] == "whoosh"]
+    assert len(wh) == 1 and wh[0]["t"] == 2.4 and wh[0]["gain_db"] == -8
+    assert {x["kind"] for x in near} == {"whoosh", "hit", "magnet"}
+    assert any(x["t"] == 5.0 for x in plan.sfx)            # дальняя склейка не тронута
+    # без наезда рядом — тихий «вжух» свайпа, как раньше
+    plan2 = SimpleNamespace(sfx=[{"t": 4.0, "kind": "whoosh", "gain_db": -11, "force": True}])
+    hybrid._whoosh(plan2, 2.4, 30)
+    assert [x["gain_db"] for x in plan2.sfx if x["t"] == 2.4] == [-14]
