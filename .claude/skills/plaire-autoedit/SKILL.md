@@ -704,8 +704,10 @@ plaire-autoedit/
 - `agents/style_profile.py`: источник — `Reference/style/` (нет подпапки — весь Reference) + ссылки links.txt со словом
   `style`; кэш замеров `_autoedit_state/agents/style_metrics.json` (ключ `имя#размер` или ссылка, версия метрик),
   профиль `agents/style_profile.json` (медиана, q25–q75, n, дата; < 3 роликов — статус «рано»). Обновление — вместе с
-  разведчиком (раз в 14 дней) и вручную `agents_evening.yml` mode=`style` (свой concurrency `plaire-style`, лёгкая
-  установка, отчёт `autoedit-reports/agents/style.md`).
+  разведчиком (раз в 14 дней; по расписанию — только при включённых агентах, иначе mode=`scout` вручную) и вручную
+  `agents_evening.yml` mode=`style` (свой concurrency `plaire-style`, лёгкая установка, отчёт
+  `autoedit-reports/agents/style.md`). Калибровка 20.12: 4 ролика, 20 склеек, F1 1.0 при 12/6/4; окно засчёта
+  склейки −0,2…+0,3 с (`CUT_BEFORE/AFTER`), в manifest — `beats_timeline[].cut_s` (видимая склейка).
 - Каждый ролик дня меряется после рендера (`make_videos.style_of`, `manifest → style_metrics`); в отчёте — 2–4 строки
   только про числа вне разброса профиля (`style_profile.report_lines`), дрейф 14 дней — `_autoedit_state/style_drift.json`
   (без превью и `_agents_TEST`).
