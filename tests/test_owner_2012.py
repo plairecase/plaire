@@ -94,3 +94,17 @@ def test_tracker_case_box_covers_every_frame_of_the_segment():
     tr = [(0.1, True, 0, 0, 0, False, (0.30, 0.70)), (0.4, True, 0, 0, 0, False, (0.22, 0.72)),
           (0.9, False, 0, 0, 0, False, None), (3.5, True, 0, 0, 0, False, (0.05, 0.9))]
     assert visible.case_box(tr, 0.15, 3.0) == (0.22, 0.72)                # кадр вне отрезка не считается
+
+
+def test_short_caption_keeps_the_owners_arrow_before_the_site():
+    """20.12 (критик): подпись x26a длиннее 150 знаков — промо-хвост отрезается, а стрелка владельца
+    «… → plaire.eu» терялась: «free shipping across the EU plaire.eu»."""
+    from qc.text_check import short_caption
+    cap = short_caption("got some christmas money? an eco-leather condom case, free shipping across the EU → plaire.eu"
+                        " · €19 for the first 20, no code needed #plaire #condomcase #mensaccessories")
+    assert cap == ("got some christmas money? an eco-leather condom case, free shipping across the EU → plaire.eu"
+                   " #plaire #condomcase #mensaccessories")
+    assert len(cap) <= 150
+    # без стрелки в тексте владельца — как раньше, стрелку не добавляем
+    cap2 = short_caption("stocking stuffer, grown-up edition 😏 condom case, holds 2. link in bio #plaire #condomcase")
+    assert "→" not in cap2 and cap2.startswith("stocking stuffer") and " plaire.eu #plaire" in cap2

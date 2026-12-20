@@ -220,7 +220,10 @@ def short_caption(caption: str, limit: int = 150) -> str:
     body = re.sub(r"(?i)\bplaire\.eu\b", "", body)
     body = re.sub(r"\s*→\s*(?=·|$)", " ", body)                   # «… → plaire.eu» без сайта: стрелку убираем
     body = re.sub(r"\s+", " ", body).strip(" ·—-→")
-    tail = " plaire.eu " + " ".join(tags)
+    # стрелка владельца «… → plaire.eu» остаётся перед сайтом (20.12: x26a без промо-хвоста читался
+    # «free shipping across the EU plaire.eu»)
+    arrow = re.search(r"→\s*" + re.escape(site), text, re.I)
+    tail = (" → " if arrow else " ") + site + " " + " ".join(tags)
     room = limit - len(tail)
     if len(body) > room:
         # части: предложения и куски через « · »; первая — всегда, дальше — те, что влезают (по порядку),
