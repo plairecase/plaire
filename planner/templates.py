@@ -33,6 +33,7 @@ class Segment:
     shot_end: float | None = None
     locked: bool = False              # отрезок нельзя сдвигать (луп-разбег, посадка 3D на начало/конец дубля)
     color: str = ""                   # цвет чехла в плане (проверка «чехол в кадре»)
+    world: str = ""                   # мир плана (studio_paper, gloves, …): ровный фон — сдвиг кадра с полем
 
 
 @dataclass
@@ -131,7 +132,7 @@ def seg(s: dict, start: float, dur: float) -> Segment:
                    src_start=round(start, 3), src_dur=round(dur, 3), hdr=s["file"]["probe"]["hdr"],
                    bbox=v["case_bbox"], stabilize=stab, zoom=framing(s), shake=m.get("shake"),
                    exposure=m.get("exposure"), shot_start=s["shot"].get("start"), shot_end=s["shot"].get("end"),
-                   color=v.get("color") or "")
+                   color=v.get("color") or "", world=v.get("world") or "")
 
 
 def beat_grid(ctx: Ctx) -> list[float]:

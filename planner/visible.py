@@ -44,14 +44,14 @@ def seen(fr, color: str) -> bool:
     return blob(fr, color) is not None
 
 
-def big(frames: list, color: str) -> list[bool]:
+def big(frames: list, color: str, masks: list | None = None) -> list[bool]:
     """Чехол на кадре шире BIG_W кадра (пятно цвета чехла)."""
     import numpy as np
     if color not in ("black", "cognac"):
         return [False] * len(frames)
     out = []
-    for f in frames:
-        m = blob(f, color)
+    for i, f in enumerate(frames):
+        m = masks[i] if masks is not None else blob(f, color)
         if m is None:
             out.append(False)
             continue
@@ -60,12 +60,12 @@ def big(frames: list, color: str) -> list[bool]:
     return out
 
 
-def confirm(frames: list, color: str) -> list[bool]:
+def confirm(frames: list, color: str, masks: list | None = None) -> list[bool]:
     """Чехол виден на кадрах: пятно цвета + (если есть) CLIP подтверждает, что пятно — чехол, а не коробка/тень."""
     if color not in ("black", "cognac"):
         return [True] * len(frames)
     from qc import case_clip
-    masks = [blob(f, color) for f in frames]
+    masks = masks if masks is not None else [blob(f, color) for f in frames]
     ok = [m is not None for m in masks]
     idx = [i for i, m in enumerate(masks) if m is not None]
     crops = [case_clip.crop_around(frames[i], masks[i]) for i in idx]
@@ -115,10 +115,34 @@ def track(src, a: float, b: float, hdr: bool, bbox, color: str, fps: int = 4) ->
         return []
     arr = np.frombuffer(r.stdout[:n * w * h * 3], np.uint8).reshape(n, h, w, 3)
     frames = [arr[i] for i in range(n)]
-    oks = confirm(frames, color)
-    bigs = big(frames, color)
+    masks = [blob(f, color) for f in frames] if color in ("black", "cognac") else None
+    oks = confirm(frames, color, masks)
+    bigs = big(frames, color, masks)
     aes, sharp, mot = frame_scores(frames)
-    return [(round(a + (i + 0.5) / fps, 3), oks[i], aes[i], sharp[i], mot[i], bigs[i]) for i in range(n)]
+    # где чехол по вертикали на кадре (доли кадра 9:16 до кадрирования framing) — для надписи (case_box)
+    ext = [extent(masks[i]) if masks is not None and oks[i] else None for i in range(n)]
+    return [(round(a + (i + 0.5) / fps, 3), oks[i], aes[i], sharp[i], mot[i], bigs[i], ext[i]) for i in range(n)]
+
+
+def extent(mask) -> tuple[float, float] | None:
+    """Верх и низ пятна чехла на кадре (доли высоты)."""
+    import numpy as np
+    if mask is None:
+        return None
+    rows = np.nonzero(np.asarray(mask).any(axis=1))[0]
+    if not len(rows):
+        return None
+    h = np.asarray(mask).shape[0]
+    return round(float(rows[0]) / h, 4), round(float(rows[-1] + 1) / h, 4)
+
+
+def case_box(tr: list[tuple], a: float, b: float) -> tuple[float, float] | None:
+    """Верх и низ чехла по всем кадрам отрезка [a, b], где он виден: чехол поворачивается и поднимается — надпись
+    должна стоять вне всего его пути, а не только первого кадра (ролик 20.12 x20a)."""
+    ex = [x[6] for x in tr if a - 0.13 <= x[0] <= b + 0.13 and len(x) > 6 and x[6]]
+    if not ex:
+        return None
+    return min(e[0] for e in ex), max(e[1] for e in ex)
 
 
 def share(tr: list[tuple], a: float, b: float, nobig: bool = False) -> float:
@@ -168,6 +192,12 @@ def refine(sg, src, first: bool = False) -> dict | None:
     tr = track(src, max(sg.shot_start, lo - 0.1), sg.shot_end, sg.hdr, sg.bbox, sg.color)
     if not tr:
         return None
+    res = _refine(sg, tr, lo, hi, first)
+    res["box"] = case_box(tr, sg.src_start, sg.src_start + sg.src_dur)    # после сдвига — по кадрам ролика
+    return res
+
+
+def _refine(sg, tr: list[tuple], lo: float, hi: float, first: bool) -> dict:
     t0 = sg.src_start
     before = share(tr, t0, t0 + sg.src_dur)
     q0 = quality(tr, t0, t0 + sg.src_dur, first)

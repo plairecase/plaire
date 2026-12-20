@@ -184,6 +184,9 @@ def _push_room(c: dict, at: int, box: tuple[float, float], screens: list[dict], 
     return J
 
 
+PLAIN_WORLDS = ("studio_paper", "gloves")   # ровный фон: кадр можно сдвинуть вниз, сверху — поле его цвета
+
+
 def _place_text(sc: dict, shot: dict, clips: list[dict], clip_idx: int, world: str):
     """Текст не ложится на чехол (как в планировщике fix-03): сверху; не помещается — под чехлом;
     иначе кадр сдвигается вниз."""
@@ -201,6 +204,7 @@ def _place_text(sc: dict, shot: dict, clips: list[dict], clip_idx: int, world: s
     y_below = int(bot * 1920 + 40)
     if y_below + block <= 1248:
         sc["top"] = y_below
+        clips[clip_idx]["noPunch"] = True               # наезд посреди плана растит чехол вниз — на надпись под ним
         return
     c = clips[clip_idx]
     shift_px, scale = 0.0, 1.0
@@ -210,7 +214,11 @@ def _place_text(sc: dict, shot: dict, clips: list[dict], clip_idx: int, world: s
             break
         shift_px += 30
     fill = False
-    if 0.5 + (top - 0.5) * scale + shift_px / 1920 < need_top and world in ("studio_paper", "gloves"):
+    # поле над сдвинутым кадром — только на ровном фоне (бумага, перчатки). Мир — у самого плана: у смешанного
+    # ролика (праздники, MIX) мир сценария None, и сдвиг с полем не делался (ролик 20.12 x20a: «case, holds 2»
+    # на краю открытого чехла)
+    world = world or ((shot.get("shot") or {}).get("vision") or {}).get("world")
+    if 0.5 + (top - 0.5) * scale + shift_px / 1920 < need_top and world in PLAIN_WORLDS:
         sh = min((need_top - top) * 1920, (0.97 - bot) * 1920)
         if sh > 40:
             scale, shift_px, fill = 1.0, sh, True
@@ -219,6 +227,75 @@ def _place_text(sc: dict, shot: dict, clips: list[dict], clip_idx: int, world: s
     c["roomFor"] = "text"
     if fill:
         c["fill"] = True
+
+
+TEXT_GAP = 30               # зазор надпись ↔ чехол, px (как в _place_text и _push_room)
+TEXT_LOW = 1248             # низ безопасной зоны для надписи (интерфейс платформ ниже)
+
+
+def clear_text(plan, k: int, sg, box) -> str | None:
+    """Надпись не на чехле — по кадрам того отрезка, что попал в ролик (visible.case_box: 4 к/с, после сдвига
+    «чехол в кадре»). _place_text ставит надпись по замеру всего дубля (5 кадров), а чехол в отрезке поворачивается
+    и поднимается (ролик 20.12 x20a: угол открытого чехла касался «case, holds 2»). Чехол залезает на надпись →
+    надпись под чехол, если там есть место; иначе на ровном фоне — кадр ниже, сверху поле его цвета; иначе —
+    замечание в отчёт. → текст замечания или None."""
+    if not box:
+        return None
+    p = plan.props
+    clips = p.get("clips") or []
+    if k >= len(clips):
+        return None
+    c = clips[k]
+    if c.get("lib3d") or c.get("matteWanted") or c.get("role") in ("loop", "card"):
+        return None
+    f0, f1 = c["from"], c["from"] + c["durationInFrames"]
+    scs = [x for x in p.get("screens") or [] if f0 <= x["from"] < f1 and x.get("text") and not x.get("stage")
+           and not x.get("behind") and x.get("layout") != "L5"]
+    if not scs:
+        return None
+    z, _, y0 = sg.zoom or (1.0, 0.0, 0.0)
+    z = max(1.0, z)
+    if z <= 1.0:
+        y0 = 0.0
+    # худший масштаб за план: наезд pushIn + запас на кроп стабилизации
+    scale = max(c.get("pushIn") or [1.0, 1.0]) * (1.04 if sg.stabilize else 1.0)
+
+    def on_screen(y: float, off: float) -> float:
+        return 960 + (((y - y0) * z) * 1920 - 960) * scale + off
+
+    out = []
+    for sc in scs:
+        off = float(c.get("offsetY") or 0)
+        top_s, bot_s = on_screen(box[0], off), on_screen(box[1], off)
+        t0 = int(sc.get("top") or 300)
+        block = _block(sc)
+        if t0 >= bot_s + TEXT_GAP or t0 + block + TEXT_GAP <= top_s:
+            continue                                    # надпись над или под чехлом — с зазором
+        if t0 > (top_s + bot_s) / 2:
+            # надпись под чехлом, низ чехла на неё залез — ниже, если влезает
+            if bot_s + TEXT_GAP + block <= TEXT_LOW:
+                sc["top"] = int(round(bot_s + TEXT_GAP))
+                c["noPunch"] = True
+                out.append(f"надпись «{sc['text'][:24]}» ниже — чехол в плане опускается")
+            else:
+                out.append(f"надпись «{sc['text'][:24]}» касается чехла (места под ним нет)")
+            continue
+        # надпись над чехлом, чехол поднимается в неё
+        if bot_s + 40 + block <= TEXT_LOW:
+            sc["top"] = int(round(bot_s + 40))
+            c["noPunch"] = True                         # наезд посреди плана растит чехол вниз — на надпись
+            out.append(f"надпись «{sc['text'][:24]}» под чехол — чехол в плане поднимается до неё")
+            continue
+        need = t0 + block + TEXT_GAP - top_s            # на сколько опустить кадр
+        room = 0.97 * 1920 - bot_s                      # низ чехла остаётся в кадре
+        if (sg.world or "") in PLAIN_WORLDS and need <= room:
+            c["offsetY"] = int(round(off + need))
+            c["fill"], c["roomFor"] = True, "text"
+            out.append(f"кадр ниже на {int(round(need))} px (поле сверху) — чехол в плане поднимается до надписи "
+                       f"«{sc['text'][:24]}»")
+        else:
+            out.append(f"надпись «{sc['text'][:24]}» касается чехла: чехол в плане поднимается, места нет")
+    return "; ".join(out) or None
 
 
 TEXT_X = (90, 990)            # ширина надписи раскладок L1–L3 (brand.safe_zone_9x16.side) — для доли под чехлом

@@ -20,3 +20,77 @@ def test_holiday_3d_beat_never_takes_a_line_that_needs_the_open_case():
                     if "holds 2" in b["on_screen"].lower():
                         assert b["role"] == "open_inside" and b["shot_need"]["need"] == "open_inside", s["id"]
     assert seen                                               # 3D-бит в праздничных роликах остался
+
+
+def _seg(world="studio_paper", zoom=(1.0, 0.0, 0.0), stab=False):
+    from planner.templates import Segment
+    return Segment("f", "IMG_1440.MOV", "s1", 0.15, 2.9, False, [0.3, 0.2, 0.4, 0.6], stabilize=stab, zoom=zoom,
+                   world=world, color="cognac")
+
+
+def _p(top=300, text="Condom case, holds 2", push=(1.0, 1.04)):
+    from planner.templates import Plan
+    clips = [{"src": "", "from": 0, "durationInFrames": 87, "pushIn": list(push), "role": "open_inside"}]
+    screens = [{"from": 0, "durationInFrames": 87, "text": text, "layout": "L1", "top": top}]
+    return Plan("script", "premium", {"fps": 30, "clips": clips, "screens": screens, "durationInFrames": 87}, [])
+
+
+def _clear(p, k, sg, box):
+    from planner.script_video import _block, clear_text
+    why = clear_text(p, k, sg, box)
+    c, sc = p.props["clips"][k], p.props["screens"][0]
+    s = max(c["pushIn"]) * (1.04 if sg.stabilize else 1.0)
+    top_s = 960 + (box[0] * 1920 - 960) * s + (c.get("offsetY") or 0)
+    bot_s = 960 + (box[1] * 1920 - 960) * s + (c.get("offsetY") or 0)
+    clear = sc["top"] + _block(sc) + 30 <= top_s + 0.5 or sc["top"] >= bot_s + 29.5
+    return why, clear
+
+
+def test_text_moves_off_a_case_that_rises_into_it():
+    # ролик 20.12 x20a: открытый чехол поворачивался, верх по кадрам отрезка — 0.22 (на первом кадре 0.26)
+    p = _p()
+    why, clear = _clear(p, 0, _seg(), (0.22, 0.78))
+    c = p.props["clips"][0]
+    assert why and clear and c["fill"] and c["offsetY"] > 0
+    # улица (пёстрый фон): поле не подставить — замечание в отчёт, кадр не трогаем
+    p2 = _p()
+    why2, clear2 = _clear(p2, 0, _seg("street_hands"), (0.22, 0.78))
+    assert why2 and "касается" in why2 and not clear2 and not p2.props["clips"][0].get("offsetY")
+
+
+def test_text_goes_under_a_small_case_and_untouched_when_clear():
+    p = _p()
+    why, clear = _clear(p, 0, _seg("street_hands"), (0.24, 0.5))       # под чехлом место есть
+    assert why and clear and p.props["screens"][0]["top"] > 960 and p.props["clips"][0]["noPunch"]
+    p2 = _p()
+    why2, clear2 = _clear(p2, 0, _seg(), (0.36, 0.8))                   # чехол ниже надписи с зазором
+    assert why2 is None and clear2 and p2.props["screens"][0]["top"] == 300 and "offsetY" not in p2.props["clips"][0]
+    from planner.script_video import clear_text
+    assert clear_text(_p(), 0, _seg(), None) is None                   # нет замера — не трогаем
+
+
+def test_place_text_uses_the_shots_own_world_in_mixed_videos():
+    # смешанный праздничный ролик: мир сценария None — сдвиг кадра с полем решает мир самого плана
+    from planner import script_video
+    from planner.templates import Plan  # noqa: F401
+    shot = {"shot": {"id": "s1", "vision": {"world": "studio_paper", "case_bbox": [0.3, 0.23, 0.4, 0.55]},
+                     "metrics": {}}, "file": {"id": "f", "name": "a.mov", "probe": {"hdr": False}}}
+    sc = {"text": "Condom case, holds 2", "layout": "L1"}
+    clips = [{"from": 0, "durationInFrames": 87, "pushIn": [1.0, 1.04]}]
+    script_video._place_text(sc, shot, clips, 0, None)
+    assert clips[0].get("fill") is True
+    clips2 = [{"from": 0, "durationInFrames": 87, "pushIn": [1.0, 1.04]}]
+    shot2 = {**shot, "shot": {**shot["shot"], "vision": {**shot["shot"]["vision"], "world": "street_hands"}}}
+    script_video._place_text(dict(sc), shot2, clips2, 0, None)
+    assert not clips2[0].get("fill")
+
+
+def test_tracker_case_box_covers_every_frame_of_the_segment():
+    import numpy as np
+    from planner import visible
+    m = np.zeros((960, 540), bool)
+    m[300:700, 100:400] = True
+    assert visible.extent(m) == (round(300 / 960, 4), round(700 / 960, 4))
+    tr = [(0.1, True, 0, 0, 0, False, (0.30, 0.70)), (0.4, True, 0, 0, 0, False, (0.22, 0.72)),
+          (0.9, False, 0, 0, 0, False, None), (3.5, True, 0, 0, 0, False, (0.05, 0.9))]
+    assert visible.case_box(tr, 0.15, 3.0) == (0.22, 0.72)                # кадр вне отрезка не считается

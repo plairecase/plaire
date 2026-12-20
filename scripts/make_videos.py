@@ -749,7 +749,7 @@ def main(argv=None) -> int:
             # конец плана под 3D (кросс-фейд) — допустим, лишь бы наезд был до начала 3D
             limit = min([a - c["from"] for a, b in busy if c["from"] < a < c["from"] + dur] + [dur])
             ok = c.get("role") not in ("loop", "card", None) and dur >= int(1.15 * fps) and not c.get("big") \
-                and not c.get("fill") and not c.get("lib3d") \
+                and not c.get("fill") and not c.get("lib3d") and not c.get("noPunch") \
                 and not any(a <= c["from"] < b for a, b in busy)
             if not ok:
                 out.append(c)
@@ -1938,6 +1938,17 @@ def main(argv=None) -> int:
             if vr and vr["after"] < visible_mod.MIN_SEEN and sg.shot_id:
                 bad_.add(sg.shot_id)
                 p.visible_bad = getattr(p, "visible_bad", []) + [f"{sg.name} {sg.src_start:.1f} с"]
+            # надпись не на чехле — по кадрам отрезка, который попал в ролик (ролик 20.12: угол поворачивающегося
+            # чехла касался «case, holds 2»)
+            try:
+                from planner.script_video import clear_text
+                why_ = clear_text(p, k_, sg, (vr or {}).get("box"))
+            except Exception as e:                       # noqa: BLE001 — проверка не должна ронять монтаж
+                why_ = None
+                print(f"  надпись и чехол {sg.name}: проверка не вышла ({str(e)[:100]})", flush=True)
+            if why_:
+                p.visible_notes.append(f"план {k_ + 1} {sg.name}: {why_}")
+                print(f"  надпись и чехол: план {k_ + 1} {sg.name}: {why_}", flush=True)
         return bad_
 
     def make_script_plan(vi: int):
