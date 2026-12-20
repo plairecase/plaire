@@ -39,6 +39,7 @@ LIGHT_INK = "#F5F4F0"
 # владелец 19.12: «3д съемки где открывается чехол уже в 12 видео подряд, нужно придумать более уникальное» — 3D с
 # открытием чехла (выноски на открытом cut_open, сцена у стола) — не чаще раза в неделю (allow_open, make_videos)
 OPEN_SCENES = ("sc_table_open",)
+REVEAL = ("open_inside", "slow_open", "close_click")   # биты раскрытия чехла (реальный кадр — суть бита)
 OPEN_MID = ("feature_open",)
 # владелец 19.12: «не нравятся кадры, где ты приближаешь 3д модель надпись Plaire» — наезд на тиснение
 # (dark_macro_logo) не берём; тёмная вставка — полоса света по силуэту (dark_reveal) или ребро (dark_macro_edge)
@@ -269,30 +270,38 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
     for l in p.get("threeD") or []:
         if l.get("clipB") is not None:
             used |= {int(l["clipB"]), int(l["clipB"]) - 1}
-    three_d = {beats[-1]}
     # --- хук — реальный кадр (владелец 17.12): сцену хука не строим, текст и «текст за чехлом» — как в плане
-    # --- финал: чехол влетает и садится, логотип, текст последнего бита перед чехлом
+    # --- финал: чехол влетает и садится, логотип, текст последнего бита перед чехлом. Последний бит — раскрытие
+    # чехла (формат дня после праздников: open_inside / slow_open / close_click, потом луп) — его не закрываем:
+    # предпросмотр 30.12 — сцена финала легла на открытый чехол, «Holds 2.» стояла на закрытом
     kl = beats[-1]
-    cid_e, e_e = end_c
-    st = base("end", kl, WHIP, 0)
-    Le = int(e_e.get("frames", 60))
-    land = DROP_LAND - DROP_AT                            # кадр сцены, на котором чехол садится
-    site = (brand.get("product") or {}).get("site")
-    if site and site.lower().replace("https://", "").strip("/") in (st.get("text") or "").lower():
-        site = None                                       # сайт уже в тексте бита — второй строкой не повторяем
-    # текст и логотип — после посадки: чехол не пролетает сквозь буквы
-    st.update(src=f"lib3d/{e_e['file']}", startFrom=WHIP + DROP_AT, clipFrames=Le, points=e_e.get("points"),
-              animateIn=True, textFront=True, textAt=land + 6, caseScale=0.82, caseY=300, logo=logo,
-              logoAt=land + 3, logoTop=300, textBottom=760, site=site,
-              impactAt=land)                              # посадка: короткий удар камеры (как у рекламных 3D-финалов)
-    _decor(st, e_e, var)
-    stages.append(st)
-    # посадка чехла — один магнитный щелчок (SFX не перегружаем: владелец 16.12)
-    land_t = round((st["from"] + land) / fps, 2)
-    plan.sfx[:] = [x for x in plan.sfx if not (st["from"] / fps - 0.05 <= x["t"] <= end_of(kl) / fps)]
-    plan.sfx.append({"t": land_t, "kind": "magnet", "gain_db": -7, "force": True})
-    # свайп реальный план → финал: «вжух» чуть раньше середины свайпа (остальные склейки — sfx_plan.transitions)
-    _whoosh(plan, st["from"] / fps - 0.06, fps)
+    sb_ = list((getattr(plan, "script", None) or {}).get("beats") or [])
+    role_kl = str((sb_[kl] if kl < len(sb_) and isinstance(sb_[kl], dict) else {}).get("role") or "")
+    end_on = role_kl not in REVEAL
+    three_d = {kl} if end_on else set()
+    if not end_on:
+        notes.append(f"гибрид: последний бит — раскрытие чехла ({role_kl}), финал-сцену на него не ставим")
+    else:
+        cid_e, e_e = end_c
+        st = base("end", kl, WHIP, 0)
+        Le = int(e_e.get("frames", 60))
+        land = DROP_LAND - DROP_AT                            # кадр сцены, на котором чехол садится
+        site = (brand.get("product") or {}).get("site")
+        if site and site.lower().replace("https://", "").strip("/") in (st.get("text") or "").lower():
+            site = None                                       # сайт уже в тексте бита — второй строкой не повторяем
+        # текст и логотип — после посадки: чехол не пролетает сквозь буквы
+        st.update(src=f"lib3d/{e_e['file']}", startFrom=WHIP + DROP_AT, clipFrames=Le, points=e_e.get("points"),
+                  animateIn=True, textFront=True, textAt=land + 6, caseScale=0.82, caseY=300, logo=logo,
+                  logoAt=land + 3, logoTop=300, textBottom=760, site=site,
+                  impactAt=land)                              # посадка: короткий удар камеры (как у рекламных 3D-финалов)
+        _decor(st, e_e, var)
+        stages.append(st)
+        # посадка чехла — один магнитный щелчок (SFX не перегружаем: владелец 16.12)
+        land_t = round((st["from"] + land) / fps, 2)
+        plan.sfx[:] = [x for x in plan.sfx if not (st["from"] / fps - 0.05 <= x["t"] <= end_of(kl) / fps)]
+        plan.sfx.append({"t": land_t, "kind": "magnet", "gain_db": -7, "force": True})
+        # свайп реальный план → финал: «вжух» чуть раньше середины свайпа (остальные склейки — sfx_plan.transitions)
+        _whoosh(plan, st["from"] / fps - 0.06, fps)
     # --- середина: 3D-битов меньше половины ролика (финал + не больше ceil(n/2) − 2 в середине)
     room = max(0, math.ceil(n / 2) - 2)
     mid = [i for i in beats[1:-1]]
@@ -443,7 +452,11 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
                    "scenes": [c.get("lib3d") for c in clips if str(c.get("lib3d") or "").startswith("sc_")],
                    "field": field, "share3d": round(share, 2), "decor": sum(1 for s in p["stages"] if s.get("bg")),
                    "logo": "файл владельца" if logo else "векторный PLAIRE"}
-    notes.insert(0, f"гибрид: хук — реальный кадр, финал — сцена на поле {field} (чехол {C})"
-                    f"{', студийная декорация (подиум, арка, свет из окна)' if plan.hybrid['decor'] else ''}, "
-                    f"логотип — {plan.hybrid['logo']}; 3D {share:.0%} ролика")
+    if end_on:
+        fin = (f"финал — сцена на поле {field} (чехол {C})"
+               f"{', студийная декорация (подиум, арка, свет из окна)' if plan.hybrid['decor'] else ''}, "
+               f"логотип — {plan.hybrid['logo']}")
+    else:
+        fin = "финал — реальный кадр раскрытия чехла"
+    notes.insert(0, f"гибрид: хук — реальный кадр, {fin}; 3D {share:.0%} ролика")
     return notes

@@ -297,3 +297,22 @@ def test_studio_daily_script_falls_back_to_same_colour_other_world(monkeypatch):
         fb = sc.get("fallback")
         assert fb and fb["color"] == sc["color"] and fb["world"] == "gloves" and fb["id"] != sc["id"]
         assert not fb.get("fallback")
+
+
+def test_hybrid_finale_never_covers_the_reveal_beat():
+    # предпросмотр 30.12 (формат дня после праздников): сцена финала легла на открытый чехол, «Holds 2.» стояла
+    # на закрытом. Последний бит — раскрытие (open_inside, потом луп) — остаётся реальным кадром
+    from tests.test_hybrid import _lib
+    p = _plan(["Your condoms deserve better.", "Midnight Black eco-leather.", "Holds 2."], color="black", loop=True)
+    p.script = {"id": "2026-12-30_studio3d_black",
+                "beats": [{"role": "a_introducing_open"}, {"role": "a_fact_single"}, {"role": "open_inside"},
+                          {"role": "a_hard_stop_loop"}]}
+    notes = hybrid.apply(p, _lib("black"), BRAND)
+    assert not any(st["kind"] == "end" for st in p.props.get("stages", []))
+    assert any("раскрытие чехла" in n for n in notes)
+    # праздничный сценарий с CTA в конце — финал на месте
+    p2 = _plan(["Bold one.", "Daily carry", "Hidden magnet", "Get yours."])
+    p2.script = {"id": "x22a", "beats": [{"role": "a_introducing_open"}, {"role": "a_detail_light_line"},
+                                         {"role": "open_inside"}, {"role": "cta"}]}
+    hybrid.apply(p2, _lib(), BRAND)
+    assert any(st["kind"] == "end" for st in p2.props["stages"])
