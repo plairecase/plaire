@@ -1,10 +1,10 @@
 # Шаг 4. Тестовые ролики (_xmas_TEST)
 
-seed: `28697` (повторить тот же монтаж: run с этим seed)
+seed: `30725` (повторить тот же монтаж: run с этим seed)
 
 Предпросмотр: в used.json и журнал праздника не записан — ежедневный запуск выберет кадры, сцену и приём середины так же, как здесь.
 
-**Праздники 2026-12-23** — фаза final_days, промо FIRST20 вкл, отсечка 2026-12-20.
+**Праздники 2026-12-20** — фаза gift, промо FIRST20 вкл, отсечка 2026-12-20.
 
 ## Индекс
 - годных планов: 25
@@ -24,19 +24,19 @@ seed: `28697` (повторить тот же монтаж: run с этим seed
 Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.
 
 ## 01_script_organic
-- organic, 9.3 с, 4 планов, цвет black, сетка 129 BPM
-- монтаж по сценарию: мир street_hands 50 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
-- планы: a_introducing_open (studio_paper, black) → a_detail_light_line (gloves, cognac, руки gloves) → slow_open (street_hands, black, руки bare) → cta (street_hands, cognac)
-- тексты: «Gift ideas for him: / socks, socks, socks» → «Or this» → «A condom case» → «Free EU shipping · plaire.eu»
-- 3D: гибрид — сцены end, пролёт на склейке 2→3, доля 3D 25 %
+- organic, 13.0 с, 6 планов, цвет cognac, сетка 129 BPM
+- монтаж по сценарию: мир studio_paper 36 % ✅ · руки ✅ · цвет ✅ · время чтения ✅
+- планы: a_introducing_open (gloves, cognac, руки gloves) → a_detail_light_line (studio_paper, black) → a_fact_single (studio_paper, cognac) → a_fact_single (street_hands, black, руки bare) → a_fact_single (street_hands, cognac) → cta (gloves, black, руки gloves)
+- тексты: «A one-person brand» → «Condom case, holds 2» → «Shipping across the EU» → «Arrives in a Plaire box» → «Order today for Christmas» → «Thanks for being here · plaire.eu»
+- 3D: гибрид — сцены feature, end, пролёт на склейке 1→2, доля 3D 36 %
 - проверки: первая склейка 2.33 с, склейки на долях ✅, целые такты ✅, самый длинный план 2.32 с, цена на экране: нет
-- сценарий `2026-12-23_x23a_mix_black` (problem_solution): a_introducing_open → a_detail_light_line → slow_open → cta; раскладка L1, анимация reveal, звук music; замечания монтажа: 3D-бит a_detail_light_line: гибрид — реальный план (3D в сценах гибрида); гибрид: хук — реальный кадр, финал — сцена на поле #C27F61 (чехол black), студийная декорация (подиум, арка, свет из окна), логотип — файл владельца; 3D 25% ролика; гибрид: 3D-пролёт чехла (black, целиком) на склейке 2→3, фон — рывок за ним
-- исходники: 4811470066641041424 2.MP4, 6796620381629818176.MP4, IMG_1386.MOV, IMG_1948.MOV
-- чехол в кадре: план 2 IMG_1948.MOV: чехол виден 0% → сдвиг +2.25 с, теперь 100%; план 3 6796620381629818176.MP4: чехол виден 70% → сдвиг +1.00 с, теперь 100%
-- звук: музыка «ssstik.io_1796312983625», 129 BPM, с 26.1 с; слов нет (Whisper); -14.0 LUFS, пик -1.0 dBTP; SFX: whoosh «soft whoosh 2.wav» 0.2 с, whoosh «sweep.wav» 2.1 с, hit «hit 808.wav» 2.3 с, pop «pop.wav» 3.2 с, whoosh «swoosh 2.wav» 4.5 с, tick «tap.wav» 5.5 с, whoosh «swhoosh.wav» 6.7 с, rise «riser into hit.wav» 7.4 с, whoosh «soft whoosh 1.wav» 7.8 с
-- качество (этап A): x264 crf 17, vmaf 98.34, 6784 кбит/с, 7.86 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 1 из 4 (кроп 0.0%); шумоподавление 0; шум планов 4.17, 2.88, 0.4, 3.22
+- сценарий `2026-12-20_x20a_mix_cognac` (gift_behind): a_introducing_open → a_detail_light_line → a_fact_single → a_fact_single → a_fact_single → cta; раскладка L1, анимация reveal, звук music; замечания монтажа: 3D-бит a_detail_light_line: гибрид — реальный план (3D в сценах гибрида); гибрид: хук — реальный кадр, финал — сцена на поле #E7E2DA (чехол cognac), студийная декорация (подиум, арка, свет из окна), логотип — файл владельца; 3D 36% ролика; гибрид: бит 3 — сцена с выносками (Eco-leather); гибрид: 3D-пролёт чехла (black, целиком) на склейке 1→2, фон — рывок за ним
+- исходники: 4811470066641041424 2.MP4, 6796620381629818176.MP4, IMG_1384.MOV, IMG_1393.mov, IMG_1438.MOV, IMG_1948.MOV
+- чехол в кадре: план 1 IMG_1948.MOV: чехол виден 0% → сдвиг +2.25 с, теперь 100%; план 4 6796620381629818176.MP4: чехол виден 62% → сдвиг +1.00 с, теперь 100%; план 6 IMG_1393.mov: момент лучше (красивее/резче, +0.56) — сдвиг +0.50 с
+- звук: музыка «ssstik.io_1796312983625», 129 BPM, с 26.1 с; слов нет (Whisper); -14.0 LUFS, пик -1.0 dBTP; SFX: whoosh «soft whoosh 1.wav» 2.1 с, whoosh «swoosh 1.wav» 2.2 с, hit «hit 808.wav» 2.3 с, tick «tap.wav» 3.2 с, whoosh «swhoosh.wav» 4.4 с, pop «pop.wav» 5.0 с, whoosh «air.wav» 6.8 с, whoosh «soft whoosh 2.wav» 7.3 с, shutter «shutter clicks 1.wav» 8.8 с, tick «phone tap 3.wav» 9.2 с, whoosh «swoosh 2.wav» 10.4 с, rise «riser into hit.wav» 11.1 с, whoosh «box slide 1.wav» 11.5 с
+- качество (этап A): x264 crf 17, vmaf 98.35, 6928 кбит/с, 11.26 МБ, цвет bt709/bt709/bt709/tv; стабилизировано 2 из 6 (кроп 2.0%, 0.0%); шумоподавление 0; шум планов 2.88, 5.62, 1.11, 0.41, 3.19, 12.53
 - качество (этап C): текст за чехлом: нет (раскладка L1: мелкий шрифт за чехлом читается как обрезанный (QC 16.12))
-- HyperFrames: склейки по плану найдены 3/3
+- HyperFrames: склейки по плану найдены 5/5
 - попыток: 1 (взята 1-я); луп SSIM: —
 - визуально (Claude): —
 - проверка: ❌ визуальная проверка не выполнена (тестовый запуск без Claude) — посмотрите ролик сами
@@ -44,9 +44,9 @@ seed: `28697` (повторить тот же монтаж: run с этим seed
 
 ## Время
 
-- качество (этап A): 1.1 мин
-- нарезка: 0.8 мин
-- рендер: 3.5 мин
-- обложки: 0.9 мин
-- загрузка на Диск: 2.0 мин
-- всего: 24.0 мин
+- качество (этап A): 2.1 мин
+- нарезка: 1.7 мин
+- рендер: 3.0 мин
+- обложки: 0.1 мин
+- загрузка на Диск: 1.9 мин
+- всего: 26.0 мин
