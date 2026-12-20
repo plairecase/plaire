@@ -169,10 +169,11 @@ def pick_world(colour: str, opts: list, rot: int, last: dict):
     return min(order, key=lambda o: last.get((colour, o[0]), -1))
 
 
-def scripts_for(day: dt.date, shots=None, history=None) -> list[dict]:
+def scripts_for(day: dt.date, shots=None, history=None, world_of: dict | None = None) -> list[dict]:
     """Два сценария дня в закреплённом формате (коньяк, чёрный). shots — годные планы индекса: по ним
     выбирается мир (студия / второй мир цвета); history — дни used.json: мир, который давно не показывали,
-    идёт первым (чтобы ручной запуск и ежедневный не повторяли друг друга); без shots — студия."""
+    идёт первым (чтобы ручной запуск и ежедневный не повторяли друг друга); без shots — студия.
+    world_of — цвет → (мир, третий бит): мир задан (запасной вариант того же цвета), без своих запасных."""
     # второй запуск за день (ручной) — другие хук, факт и 3D-переход, чем у утреннего
     n = day.toordinal() + sum(1 for d in history or [] if d.get("date") == day.isoformat())
     last = last_world_use(shots, history) if shots is not None else {}
@@ -180,7 +181,7 @@ def scripts_for(day: dt.date, shots=None, history=None) -> list[dict]:
     for i, colour in enumerate(("cognac", "black")):
         name, emoji, eyebrow = COLOURS[colour]
         opts = worlds_for(colour, shots) if shots is not None else [("studio_paper", "open_inside")]
-        world, need3 = pick_world(colour, opts, n + i, last)
+        world, need3 = (world_of or {}).get(colour) or pick_world(colour, opts, n + i, last)
         hook = HOOKS[(2 * n + i) % len(HOOKS)]
         fact = FACTS[(n + 2 * i) % len(FACTS)].format(colour=name)
         payoff = PAYOFFS[(n + i) % len(PAYOFFS)]
@@ -237,7 +238,16 @@ def scripts_for(day: dt.date, shots=None, history=None) -> list[dict]:
             "captions_options": caption_options(fmt, 2 * n + i),
             "cover": cover_block(colour, 2 * n + i),
         }
-        if world != "studio_paper":                      # кадров во втором мире не хватило — тот же день в студии
+        if world_of:
+            pass                                         # запасной сам: дальше — цепочка того, кто его позвал
+        elif world != "studio_paper":                    # кадров во втором мире не хватило — тот же день в студии
             sc["fallback"] = next(x for x in scripts_for(day, None) if x["color"] == colour)
+        else:
+            # студия не встала (коньяк 30.12, предпросмотр: «один и тот же план нужен двум битам») — тот же цвет
+            # в другом мире раньше ролика другого цвета: иначе после праздников каждый день выходил бы чёрный
+            alt = [o for o in opts if o[0] != "studio_paper"]
+            if alt:
+                sc["fallback"] = next(x for x in scripts_for(day, shots, history, world_of={colour: alt[0]})
+                                      if x["color"] == colour)
         out.append(sc)
     return out

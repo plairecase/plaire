@@ -280,3 +280,20 @@ def test_format_colours_only_from_daily_prefix():
     assert mv.format_colours("xmas:2026-12-30") == []
     assert mv.format_colours("xmas:2026-12-21:x21a") == []
     assert mv.format_colours(None) == [] and mv.format_colours("daily") == []
+
+
+def test_studio_daily_script_falls_back_to_same_colour_other_world(monkeypatch):
+    # предпросмотр 30.12: коньячная студия не встаёт («один план нужен двум битам») — сначала коньяк в другом мире,
+    # потом (with_day_alternates) другой цвет; запасной в другом мире не тянет за собой студию второй раз
+    import datetime as dt
+    from planner import daily_format
+    monkeypatch.setattr(daily_format, "worlds_for",
+                        lambda colour, shots: [("studio_paper", "open_inside"), ("gloves", "open_inside")])
+    monkeypatch.setattr(daily_format, "last_world_use", lambda shots, history: {})
+    d = dt.date(2026, 12, 30)
+    studio = [sc for sc in daily_format.scripts_for(d, [], []) if sc["world"] == "studio_paper"]
+    assert studio
+    for sc in studio:
+        fb = sc.get("fallback")
+        assert fb and fb["color"] == sc["color"] and fb["world"] == "gloves" and fb["id"] != sc["id"]
+        assert not fb.get("fallback")
