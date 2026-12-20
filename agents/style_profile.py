@@ -342,7 +342,7 @@ def calibrate(cfg: dict, drive, days: int = 10, log: list[str] | None = None) ->
                     continue
                 finally:
                     dest.unlink(missing_ok=True)
-                samples.append({"video": folder, "truth": [round(float(c["from_s"]), 3) for c in tl[1:]],
+                samples.append({"video": folder, "truth": [round(float(c.get("cut_s", c["from_s"])), 3) for c in tl[1:]],
                                 "times": m["_scores"]["times"], "scores": m["_scores"]["scores"],
                                 "metrics": {k: m.get(k) for k in METRICS}})
     if not samples:
@@ -384,7 +384,8 @@ def calibrate(cfg: dict, drive, days: int = 10, log: list[str] | None = None) ->
     for s in samples:
         found = sm.cuts_from_scores(s["times"], s["scores"], best["threshold"], floor=best["floor"], ratio=best["ratio"])
         a, b, c = match_cuts(s["truth"], found)
-        per_video.append({"video": s["video"], "truth": len(s["truth"]), "found": len(found), "tp": a, "fp": b, "fn": c})
+        per_video.append({"video": s["video"], "truth": len(s["truth"]), "found": len(found), "tp": a, "fp": b, "fn": c,
+                          "truth_s": [round(x, 2) for x in s["truth"]], "found_s": [round(x, 2) for x in found]})
     return {"date": dt.datetime.now(dt.timezone.utc).date().isoformat(), "samples": len(samples),
             "cuts_truth": sum(len(s["truth"]) for s in samples), "best": best, "top": grid[:8], "current": cur,
             "current_score": cur_row, "per_video": per_video,
@@ -410,6 +411,9 @@ def calibrate_report(res: dict) -> str:
           for g in res["top"]]
     L += ["", "| ролик | склеек по плану | найдено | верно | лишних | пропущено |", "|---|---|---|---|---|---|"]
     L += [f"| {p['video']} | {p['truth']} | {p['found']} | {p['tp']} | {p['fp']} | {p['fn']} |" for p in res["per_video"]]
+    L += ["", "Время склеек, с (план — начало плана в манифесте; у наезда/свайпа видимая склейка позже на 0,2 с):", ""]
+    L += [f"- {p['video']}: план {', '.join(_n(x, 2) for x in p.get('truth_s', []))} → найдено "
+          f"{', '.join(_n(x, 2) for x in p.get('found_s', [])) or '—'}" for p in res["per_video"]]
     return "\n".join(L) + "\n"
 
 

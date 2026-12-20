@@ -1791,7 +1791,13 @@ def main(argv=None) -> int:
                 "pinned_comment": ((sc_.get("captions") or {}).get("pinned_comment") or "").strip() or None,
                 "motion_style": getattr(p, "motion_style", None), "text_motion": getattr(p, "text_motion", None),
                 "beats_timeline": [{"role": c.get("role"), "from_s": round(c["from"] / p.props["fps"], 2),
-                                    "dur_s": round(c["durationInFrames"] / p.props["fps"], 2)} for c in p.props["clips"]]}
+                                    "dur_s": round(c["durationInFrames"] / p.props["fps"], 2),
+                                    # видимая склейка (у наезда/свайпа с перекрытием — в конце перекрытия): калибровка
+                                    # порога склеек стиля (agents/style_profile.calibrate)
+                                    "cut_s": round((c["from"] + (((c.get("transitionIn") or {}).get("frames") or 0)
+                                                    if (c.get("transitionIn") or {}).get("type") in ("zoom", "whip")
+                                                    else 0)) / p.props["fps"], 2)}
+                                   for c in p.props["clips"]]}
 
     hooks_by_id = {t["id"]: t for t in texts}
     results = []
