@@ -285,9 +285,15 @@ def profile_table(prof: dict) -> list[str]:
 
 
 # ------------------------------------------------------------------ калибровка порога склеек на наших роликах
-def match_cuts(truth: list[float], found: list[float], before: float = 0.1, after: float = 0.3) -> tuple[int, int, int]:
-    """(верно, лишние, пропущенные): склейка плана засчитана, если найдена в окне [t − 0.1, t + 0.3] с
-    (у наезда и свайпа видимая склейка позже начала перехода на 6–7 кадров)."""
+# окно, в котором найденная склейка засчитывается склейке плана: у наезда и свайпа видимая склейка позже начала
+# плана на 6–7 кадров; у переходов с уходом (рывок, вспышка) кадр меняется за ~5 кадров до неё (калибровка 20.12:
+# все 20 склеек плана найдены в ±0,2 с, 6 из них — за 0,16–0,17 с до начала плана)
+CUT_BEFORE, CUT_AFTER = 0.2, 0.3
+
+
+def match_cuts(truth: list[float], found: list[float], before: float = CUT_BEFORE,
+               after: float = CUT_AFTER) -> tuple[int, int, int]:
+    """(верно, лишние, пропущенные): склейка плана засчитана, если найдена в окне [t − before, t + after] с."""
     used = set()
     tp = 0
     for t in truth:
@@ -363,8 +369,15 @@ def calibrate(cfg: dict, drive, days: int = 10, log: list[str] | None = None) ->
                 f1 = 2 * p * r / max(p + r, 1e-9)
                 grid.append({"threshold": thr, "floor": floor, "ratio": ratio, "precision": round(p, 3),
                              "recall": round(r, 3), "f1": round(f1, 3), "tp": tp, "fp": fp, "fn": fn})
-    grid.sort(key=lambda g: (-g["f1"], -g["precision"], -g["threshold"]))
     cur = {"threshold": sm.SCD_THRESHOLD, "floor": sm.SCD_FLOOR, "ratio": sm.SCD_RATIO, **(style_cfg(cfg).get("scd") or {})}
+
+    def change(g: dict) -> float:
+        """Насколько настройка отличается от текущей (лог-масштаб): при равном F1 — наименьшая перемена."""
+        import math
+
+        return sum(abs(math.log(float(g[k]) / float(cur[k]))) for k in ("threshold", "floor", "ratio"))
+
+    grid.sort(key=lambda g: (-g["f1"], -g["precision"], change(g)))
     cur_row = next((g for g in grid if g["threshold"] == cur["threshold"] and g["floor"] == cur["floor"]
                     and g["ratio"] == cur["ratio"]), None)
     # оценки на склейках плана и вне их: насколько они разделимы
@@ -373,8 +386,10 @@ def calibrate(cfg: dict, drive, days: int = 10, log: list[str] | None = None) ->
     at_cut, off_cut = [], []
     for s_ in samples:
         for tt in s_["truth"]:
-            at_cut.append(max([v for t, v in zip(s_["times"], s_["scores"]) if tt - 0.1 <= t <= tt + 0.3] or [0.0]))
-        off_cut += [v for t, v in zip(s_["times"], s_["scores"]) if not any(tt - 0.1 <= t <= tt + 0.3 for tt in s_["truth"])]
+            at_cut.append(max([v for t, v in zip(s_["times"], s_["scores"]) if tt - CUT_BEFORE <= t <= tt + CUT_AFTER]
+                              or [0.0]))
+        off_cut += [v for t, v in zip(s_["times"], s_["scores"])
+                    if not any(tt - CUT_BEFORE <= t <= tt + CUT_AFTER for tt in s_["truth"])]
 
     def pct(a, q):
         return round(float(np.percentile(a, q)), 2) if a else None

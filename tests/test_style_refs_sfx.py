@@ -218,6 +218,9 @@ def test_calibrate_skips_videos_gone_from_done_and_scores_the_plan_cuts(monkeypa
     assert d.downloads == 1 and res["samples"] == 1 and res["cuts_truth"] == 2
     assert res["best"]["f1"] == 1.0 and res["per_video"][0]["tp"] == 2
     assert any("2026-12-20/1" in x for x in log)
+    # рывок/вспышка меняют кадр за ~5 кадров до начала плана, наезд — через 6–7 кадров после: обе засчитываются
+    assert spf.match_cuts([2.0], [1.83]) == (1, 0, 0) and spf.match_cuts([2.0], [2.23]) == (1, 0, 0)
+    assert spf.match_cuts([2.0], [1.7]) == (0, 1, 1)
 
 
 def test_refresh_measures_each_reference_once_and_caches_by_name_size(monkeypatch):
