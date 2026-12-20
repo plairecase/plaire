@@ -270,3 +270,13 @@ def test_render_crash_retries_slot_without_threejs_model():
                 h = ast.unparse(node.handlers[0]) if node.handlers else ""
                 guarded.append("ctx.models = {}" in h and "continue" in h)
     assert guarded and all(guarded)
+
+
+def test_format_colours_only_from_daily_prefix():
+    # предпросмотр 30.12 («xmas:2026-12-30») отфильтровал сценарии по «цвету» 2026-12-30 и ушёл в шаблоны p_*
+    from scripts import make_videos as mv
+    assert mv.format_colours("daily:black") == ["black"]
+    assert mv.format_colours("daily:black,cognac") == ["black", "cognac"]
+    assert mv.format_colours("xmas:2026-12-30") == []
+    assert mv.format_colours("xmas:2026-12-21:x21a") == []
+    assert mv.format_colours(None) == [] and mv.format_colours("daily") == []

@@ -72,6 +72,13 @@ def is_preview(flag: bool, days: list, today) -> bool:
     return bool(flag or (days and min(days) > today))
 
 
+def format_colours(scripts_arg) -> list[str]:
+    """Цвета ручного запуска формата дня: «daily:black» → ["black"]. У «xmas:<дата>[:id]» после «:» дата, а не цвет
+    (предпросмотр 30.12 отфильтровал все сценарии по «цвету» 2026-12-30 и ушёл в старые шаблоны p_*)."""
+    head, _, rest = str(scripts_arg or "").partition(":")
+    return [c for c in rest.split(",") if c] if head == "daily" else []
+
+
 def run_folder(today, xmas_day, id_days: list, preview: bool) -> str:
     """Папка Done запуска: день по Таллину; праздничный сценарий другой даты и любой предпросмотр — _xmas_TEST.
     19.12 (сквозная проверка): «preview:daily:…» шёл в Done/<сегодня>, и ежедневный запуск этого дня счёл бы, что
@@ -1810,7 +1817,7 @@ def main(argv=None) -> int:
     scripts = []
     # ручной запуск в формате дня (новые ролики, нумерация дальше); «daily:black» — только этот цвет
     fmt_manual = str(args.scripts or "").partition(":")[0] in ("daily", "xmas")
-    fmt_colours = [c for c in str(args.scripts or "").partition(":")[2].split(",") if c] if fmt_manual else []
+    fmt_colours = format_colours(args.scripts)
     agents_note = None
     if agents_arg or (daily and agents_cfg.get("enabled") and not args.scripts and args.only == "all"):
         # сценарий агентов на эту дату (вечерний запуск, agents/evening.py); праздничная логика главнее в свои даты
@@ -1881,13 +1888,14 @@ def main(argv=None) -> int:
                 # не собрался ни сам, ни запасной — другой ролик того же дня из плана, не пустой день (19.12)
                 scripts = [xmas.with_day_alternates(x, day_all_) for x in scripts]
         else:
-            scripts = [x for x in daily_format.scripts_for(now.date(), shots, used_all.get("days", []))
+            # день — дата публикации: у ежедневного сегодня, у предпросмотра «xmas:<дата после праздников>» — та дата
+            scripts = [x for x in daily_format.scripts_for(pub_day, shots, used_all.get("days", []))
                        if not fmt_colours or x["color"] in fmt_colours]   # мир по очереди: студия / второй мир (09.12)
             if not fmt_colours and int(daily_cfg.get("per_day", 2)) == 1 and len(scripts) > 1:
                 # 1 ролик в день, цвета по очереди; цвет дня не собрался (19.12: коньячный studio3d — «один план
                 # нужен двум битам») — ролик другого цвета, а не пустой день
                 day_all_ = scripts
-                scripts = [xmas.with_day_alternates(scripts[now.date().toordinal() % len(scripts)], day_all_)]
+                scripts = [xmas.with_day_alternates(scripts[pub_day.toordinal() % len(scripts)], day_all_)]
         print("  формат дня: " + "; ".join(f"{x['color']} — {x['world']}: {x['beats'][0]['on_screen']} "
                                            f"({x['visual_pack']['transition_3d']})" for x in scripts),
               flush=True)
