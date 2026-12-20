@@ -5,7 +5,10 @@
    Приёмы, которых монтажёр не умеет, — отдельным списком «доработок» в отчёт владельцу.
 2. Reference: новые файлы в папке Reference на Диске — по 2 кадра (384 px), один вызов Haiku на файл; разбор
    кэшируется навсегда (`_autoedit_state/agents/reference_notes.json`), повторно не платим.
-Сценарист получает рецепты как подсказки, не как приказ. Чужие тексты и ролики не копируем — только приёмы.
+3. Ссылки из `Reference/links.txt` (бриф 20.12, часть B, agents/ref_links): ролик качается yt-dlp во временную
+   папку, тот же разбор Haiku (~$0.004), ключ кэша — нормализованная ссылка; файл удаляется сразу после разбора.
+Сценарист получает рецепты как подсказки, не как приказ. Чужие тексты и ролики не копируем — только приёмы:
+чужие ролики — только для анализа, в наш монтаж из них не попадает ни кадр, ни звук, ни текст.
 """
 from __future__ import annotations
 
@@ -13,6 +16,7 @@ import base64
 import datetime as dt
 import json
 import subprocess
+import tempfile
 from pathlib import Path
 
 from agents import llm
@@ -151,11 +155,51 @@ def run(client, spend: llm.Spend, cfg: dict, drive, today: dt.date, work: Path, 
             break
         except Exception as e:                           # noqa: BLE001 — один файл не должен ронять разведку
             out["errors"].append(f"Reference {f['Name']}: {type(e).__name__}")
+    links_res = links_run(client, spend, cfg, drive, today, notes, ac)
+    out["links"] = links_res["summary"]
     out["reference_new"] = done
     out["reference_total"] = len(notes)
     drive.write_json(f"{st}/agents/reference_notes.json", notes)
     drive.write_json(f"{st}/agents/trends.json", out)
-    return {**out, "reference_notes": notes}
+    return {**out, "reference_notes": notes, "links_state": {"links": links_res["links"], "state": links_res["state"]}}
+
+
+def links_run(client, spend: llm.Spend, cfg: dict, drive, today: dt.date, notes: dict, ac: dict) -> dict:
+    """Ссылки links.txt без разбора → yt-dlp во временную папку → 2 кадра → Haiku (как файл Reference).
+    Не скачалось — строка в отчёт, ссылка failed: повтор через 7 дней, не больше 3 попыток (agents/ref_links)."""
+    from agents import ref_links
+
+    links, state, err = ref_links.load(drive, cfg)
+    rc = cfg.get("reference_links") or {}
+    summary = {"total": len(links), "new": 0, "lines": [err] if err else []}
+    if not links or not rc.get("enabled", True):
+        return {"links": links, "state": state, "summary": summary}
+    for ln in links:
+        key = ln["url"]
+        if key in notes or summary["new"] >= int(rc.get("max_per_run", 10)):
+            continue
+        if not ref_links.may_try(state.get(key), today):
+            continue
+        with tempfile.TemporaryDirectory(prefix="plaire_link_") as td:
+            try:
+                v = ref_links.fetch(key, Path(td) / "dl", cfg)
+            except ref_links.FetchFailed as e:
+                summary["lines"].append(ref_links.fail_line(ln, ref_links.mark(state, ln, today, False, str(e))))
+                continue
+            ref_links.mark(state, ln, today, True)
+            try:
+                fr = frames_of(v, int(ac.get("scout_reference_frames", 2)), int(ac.get("scout_reference_px", 384)),
+                               Path(td))
+                notes[key] = {"name": f"ссылка ({ref_links.site(key)})", "url": key, "date": today.isoformat(),
+                              **reference_call(client, spend, cfg, fr)}
+                summary["new"] += 1
+            except (llm.AgentOff, llm.AgentFailed) as e:
+                summary["lines"].append(f"Разбор ссылок остановлен: {e}")
+                break
+            except Exception as e:                       # noqa: BLE001 — одна ссылка не роняет разведку
+                summary["lines"].append(f"Ссылка из строки {ln.get('line')}: разбор не вышел ({type(e).__name__})")
+    ref_links.save(drive, cfg, state)
+    return {"links": links, "state": state, "summary": summary}
 
 
 def hints(trends: dict, notes: dict | None = None, limit: int = 10) -> list[str]:

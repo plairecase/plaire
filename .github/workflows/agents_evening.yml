@@ -2,6 +2,9 @@
 # (Sonnet, пакет) → ≤ 1 доработка → _autoedit_state/agents/chosen/<завтра>.json; раз в 14 дней — разведчик.
 # По расписанию ничего не тратит, пока владелец не включил агентов (config.json agents.enabled или agents.shadow).
 # Вручную: mode = measure — этап 1 (по одному реальному вызову сценариста, критика и разведчика, отчёт с ценой).
+# mode = style — профиль стиля референсов (Reference/style + ссылки « style» из links.txt; без Claude, бесплатно);
+# mode = calibrate — подбор порога склеек на наших роликах (без Claude). Оба — в своей очереди plaire-style: не
+# ждут утренний ролик и не вытесняют вечерний запуск агентов.
 # Сбой агентов не роняет утренний ролик: нет сценария — утром работает шаблон daily_format.
 name: ИИ-агенты (вечер)
 
@@ -11,9 +14,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "evening — сценарий на завтра; measure — замер этапа 1; scout — только разведчик"
+        description: "evening — сценарий на завтра; measure — замер этапа 1; scout — только разведчик; style — профиль стиля референсов (бесплатно); calibrate — порог склеек (бесплатно)"
         type: choice
-        options: [measure, evening, scout]
+        options: [measure, evening, scout, style, calibrate]
         default: measure
       day:
         description: "Дата сценария ГГГГ-ММ-ДД (пусто — завтра)"
@@ -21,7 +24,8 @@ on:
         default: ""
 
 concurrency:
-  group: plaire-autoedit
+  # style и calibrate только читают Диск и пишут свои файлы в _autoedit_state/agents — своя очередь
+  group: ${{ (inputs.mode == 'style' || inputs.mode == 'calibrate') && 'plaire-style' || 'plaire-autoedit' }}
   cancel-in-progress: false
 
 permissions:
@@ -53,6 +57,8 @@ jobs:
           else
             echo "run=1" >> "$GITHUB_OUTPUT"
           fi
+          # style / calibrate — только числа: без эмбеддингов, spaCy и архива
+          case "$IN_MODE" in style|calibrate) echo "light=1" >> "$GITHUB_OUTPUT" ;; *) echo "light=0" >> "$GITHUB_OUTPUT" ;; esac
 
       - name: Установить ffmpeg и rclone
         if: steps.gate.outputs.run == '1'
@@ -60,7 +66,7 @@ jobs:
         run: bash scripts/install_tools.sh
 
       - name: Кеш модели эмбеддингов
-        if: steps.gate.outputs.run == '1'
+        if: steps.gate.outputs.run == '1' && steps.gate.outputs.light != '1'
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
@@ -68,8 +74,11 @@ jobs:
 
       - name: Python-пакеты (+ эмбеддинги для похожести)
         if: steps.gate.outputs.run == '1'
+        env:
+          LIGHT: ${{ steps.gate.outputs.light }}
         run: |
           pip install -q -r requirements.txt
+          [ "$LIGHT" = "1" ] && exit 0
           pip install -q --extra-index-url https://download.pytorch.org/whl/cpu torch -r agents/requirements.txt \
             || echo "эмбеддинги не встали — похожесть только по TF-IDF"
           python -m spacy download en_core_web_sm || echo "spaCy-модель не скачалась — конструкции по словарю"
@@ -86,7 +95,7 @@ jobs:
 
       # архив должен быть свежим, иначе проверка похожести слепая (задание §4)
       - name: Архив роликов
-        if: steps.gate.outputs.run == '1' && inputs.mode != 'scout'
+        if: steps.gate.outputs.run == '1' && inputs.mode != 'scout' && steps.gate.outputs.light != '1'
         continue-on-error: true
         timeout-minutes: 30
         run: python -m agents.archivist update --no-frames | tail -8
@@ -101,7 +110,7 @@ jobs:
           IN_DAY: ${{ inputs.day }}
         run: |
           args=(--mode "$IN_MODE")
-          [ -n "$IN_DAY" ] && args+=(--day "$IN_DAY")
+          [ -n "$IN_DAY" ] && [ "$IN_MODE" != "style" ] && [ "$IN_MODE" != "calibrate" ] && args+=(--day "$IN_DAY")
           python -m agents.evening "${args[@]}"
 
       - name: Тень — ролик по сценарию агентов для сравнения
@@ -119,7 +128,7 @@ jobs:
       - name: Отчёт в ветку autoedit-reports
         if: always() && steps.gate.outputs.run == '1'
         run: |
-          [ -f work/agents_report.md ] || exit 0
+          [ -f work/agents_report.md ] || [ -f work/style_report.md ] || exit 0
           git config user.name "plaire-autoedit"
           git config user.email "plaire-autoedit@users.noreply.github.com"
           if git fetch -q origin autoedit-reports 2>/dev/null; then
@@ -128,7 +137,13 @@ jobs:
             git worktree add -q --orphan -b autoedit-reports rep
           fi
           mkdir -p rep/agents
-          cp work/agents_report.md rep/agents/report.md
-          cp work/agents_report.md "rep/agents/report_$(date -u +%F_%H%M).md"
+          if [ -f work/agents_report.md ]; then
+            cp work/agents_report.md rep/agents/report.md
+            cp work/agents_report.md "rep/agents/report_$(date -u +%F_%H%M).md"
+          fi
+          if [ -f work/style_report.md ]; then
+            cp work/style_report.md rep/agents/style.md
+            cp work/style_report.md "rep/agents/style_$(date -u +%F_%H%M).md"
+          fi
           cd rep && git add -A
           git commit -q -m "ИИ-агенты $(date -u +%F\ %H:%M) (run ${{ github.run_id }})" && git push -q origin autoedit-reports || echo "нечего коммитить"

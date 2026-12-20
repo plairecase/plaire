@@ -1615,6 +1615,16 @@ def main(argv=None) -> int:
     lessons_all = {} if args.local else drive.read_json(f"{dcfg['state']}/editor_lessons.json", {})
     from agents.lessons import rates as lesson_rates
     ctx.lessons = lesson_rates(lessons_all.get("items", []))
+    # бриф 20.12, часть A4: профиль стиля референсов влияет на монтаж только при style.enabled_bonus (иначе None —
+    # ролик как раньше); жёсткие правила владельца (чехол в кадре, один стиль текста, без фильтров) главнее
+    ctx.style_bias = None
+    if (cfg.get("style") or {}).get("enabled_bonus") and not args.local:
+        try:
+            from planner.style_bias import bias_from
+            ctx.style_bias = bias_from(cfg, drive.read_json(f"{dcfg['state']}/agents/style_profile.json", None))
+            print(f"  стиль референсов в монтаже: {ctx.style_bias or 'профиля нет — без поправок'}", flush=True)
+        except Exception as e:                           # noqa: BLE001 — без профиля монтаж как раньше
+            print(f"  профиль стиля недоступен: {type(e).__name__}", flush=True)
     # 3D-библиотека Blender (этап E, владелец 16.12): фотореалистичные планы вместо Three.js на 3D-битах
     if c3.get("blender", {}).get("use_library", True):
         try:
@@ -1757,6 +1767,7 @@ def main(argv=None) -> int:
             **(script_fields(p) if getattr(p, "script", None) else {}),
             **holiday_fields(r),
             **({"quality": r["quality"]} if r.get("quality") else {}),
+            **({"style_metrics": r["style"]} if r.get("style") else {}),
         }
 
     def script_fields(p) -> dict:
@@ -2259,6 +2270,20 @@ def main(argv=None) -> int:
     timing["обложки"] = time.time() - t
 
     # --- на Диск (Done/<дата>/<номер>)
+    def style_of(path: Path) -> dict | None:
+        """Числа стиля готового ролика (analyze/style_metrics, ~2 с на ролик) — сбой замера не трогает ролик."""
+        if not (cfg.get("style") or {}).get("report", True) or not path.exists():
+            return None
+        t_ = time.time()
+        try:
+            from agents import style_profile as spf_
+            return spf_.measure(path, cfg)
+        except Exception as e:                           # noqa: BLE001
+            print(f"  стиль: замер не вышел ({type(e).__name__}: {str(e)[:100]})", flush=True)
+            return None
+        finally:
+            timing["стиль (замер)"] = timing.get("стиль (замер)", 0) + time.time() - t_
+
     first_no = 1
     if not args.local and not motion_test:
         nums = [int(n) for n in drive.list_dirs(f"{dcfg['done']}/{folder}") if n.isdigit()]
@@ -2321,6 +2346,8 @@ def main(argv=None) -> int:
                 (up / "pinned_comment.txt").write_text(caps["pinned_comment"] + "\n", encoding="utf-8")
             if r["errors"]:                               # причины — только в отчёте и манифесте (файла qc.txt нет)
                 print(f"  {folder}/{remote}: {'; '.join(r['errors'])}", flush=True)
+            # бриф 20.12, часть A: стиль готового ролика в цифрах — для отчёта и дрейфа (на сам ролик не влияет)
+            r["style"] = style_of(src_dir / "video.mp4")
             drive.upload_dir(up, f"{dcfg['done']}/{folder}/{remote}")      # одной командой — быстрее
             for txt_ in sorted(up.glob("*.txt")):         # подписи на Диске — байт-в-байт как локально (эмодзи, €)
                 try:
@@ -2375,6 +2402,21 @@ def main(argv=None) -> int:
                              if str(c_.get("lib3d") or "").startswith("sc_")]})
             used_all["days"] = used_all["days"][-400:]           # история на год: тексты не повторяются
             drive.write_json(f"{dcfg['state']}/used.json", used_all)
+        if any(r.get("style") for r in results):
+            # стиль против профиля референсов: 2–4 строки в отчёт; дрейф за 14 дней — только настоящие ролики дня
+            try:
+                from agents import style_profile as spf_
+                prof_ = drive.read_json(f"{dcfg['state']}/{spf_.PROFILE}", None)
+                for r in results:
+                    r["style_lines"] = spf_.report_lines(r.get("style"), prof_)
+                if folder not in ("_agents_TEST",) and not preview:
+                    dr_ = drive.read_json(f"{dcfg['state']}/{spf_.DRIFT}", {}) or {}
+                    for i_, r in enumerate(results):
+                        if r.get("style"):
+                            dr_ = spf_.update_drift(dr_, f"{now:%Y-%m-%d}", f"{folder}/{first_no + i_}", r["style"], prof_)
+                    drive.write_json(f"{dcfg['state']}/{spf_.DRIFT}", dr_)
+            except Exception as e:                       # noqa: BLE001 — отчёт о стиле не нужен для ролика
+                print(f"  стиль: сравнение не вышло ({type(e).__name__}: {str(e)[:100]})", flush=True)
         timing["загрузка на Диск"] = time.time() - t
     timing["всего"] = time.time() - t0
 
@@ -2476,6 +2518,8 @@ def main(argv=None) -> int:
                 if r.get("quality") is not None else []),
               (f"- HyperFrames: " + ("; ".join(n_.replace("HyperFrames: ", "") for n_ in p.hf.get("notes", []))
                                      or p.hf.get("skipped", "—")) if getattr(p, "hf", None) else "- HyperFrames: —"),
+              # бриф 20.12, часть A: только метрики вне диапазона профиля референсов (2–4 строки)
+              *(["- стиль против референсов:"] + [f"  - {x_}" for x_ in r["style_lines"]] if r.get("style_lines") else []),
               f"- попыток: {r.get('attempts_total', r.get('attempts', 1))} (взята {r.get('attempts', 1)}-я); луп SSIM: {p.checks.get('loop_ssim', '—')}",
               "- визуально (Claude): " + ("—" if not r.get("visual") else
                                           ("✅" if r["visual"]["pass"] else "❌ " + ", ".join(r["visual"]["failed"]))

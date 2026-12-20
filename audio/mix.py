@@ -53,8 +53,14 @@ FALLBACK = {"magnet": "click", "rise": "whoosh", "pop": "click", "tick": "click"
 AUDIO_EXT = {".wav", ".mp3", ".m4a", ".aiff", ".aif", ".flac", ".ogg"}
 
 
+ES_PREFIX = re.compile(r"^es_([a-z]+)_")              # звуки earshot (бриф 20.12, часть C): es_<вид>_<id>_<n>.wav
+
+
 def classify(name: str) -> str | None:
     low = name.lower()
+    m = ES_PREFIX.match(low)
+    if m and m.group(1) in KINDS:                       # вид задан в имени явно: id earshot («shine/air») его не путает
+        return m.group(1)
     for kind, words in KINDS.items():
         if any(w in low for w in words):
             return kind
