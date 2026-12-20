@@ -143,10 +143,17 @@ const Callouts: React.FC<{spec: StageSpec; frame: number; fps: number; clipFrame
         const pt = row[c.feature] as Pt | undefined;
         if (!pt) return null;
         const t0 = c.at;
-        // видна ли деталь сейчас: выноска гаснет, если деталь ушла за чехол
-        const seenNow = pt[2] ? 1 : 0;
+        // видна ли деталь сейчас: выноска гаснет за 6 кадров, если деталь ушла за чехол (не пропадает разом)
+        let seenNow = 0;
+        for (let b = 0; b <= 6; b++) {
+          const r = rowAt(clipFrame - b)?.[c.feature] as Pt | undefined;
+          if (r && r[2]) {
+            seenNow = 1 - b / 6;
+            break;
+          }
+        }
         const pIn = lerp(frame, t0, t0 + Math.round(0.5 * fps));
-        const vis = pIn * (seenNow ? 1 : 0.0);
+        const vis = pIn * seenNow;
         if (vis < 0.01) return null;
         // точка детали — за чехлом и камерой сцены (кадр сейчас)
         const [x, y] = placeAt(pt, frame);

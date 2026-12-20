@@ -30,6 +30,7 @@ SLIM = ("slim", "thin", "flat", "pocket", "тонк")
 OPEN = ("magnet", "open", "inside", "holds", "closure", "откр", "магнит")
 # деталь 3D-чехла ← ключевое слово факта brand.json (подпись выноски — сам факт, дословно)
 FEATURE_FACT = (("magnet", "magnet"), ("window", "holds"), ("edge", "slim"), ("face", "leather"))
+CALLOUT_READ_S = 1.2              # выноска на экране не короче: подпись встаёт 0.6 с + прочесть одно-два слова
 DROP_LAND = 27                    # cut_drop: кадр клипа, на котором чехол садится
 DROP_AT = 10                      # кадр клипа на первом кадре финала: чехол уже в кадре (свайп не открывает пустое поле)
 # сцена Plaire по смыслу надписи — только при равной давности (очередь давно не бывших важнее)
@@ -105,9 +106,10 @@ def _decor(st: dict, e: dict, k: int) -> None:
 
 
 def _callouts(e: dict, features: list[str], facts: list[str], text: str, start: int, pre: int, dur: int,
-              fps: int) -> list[dict]:
+              fps: int, post: int = 0) -> list[dict]:
     """Выноска появляется, когда деталь впервые видна в кадре сцены (точки из рендера), и не раньше 0.25 с.
-    Факт, который уже есть в надписи бита, второй раз не подписываем."""
+    Факт, который уже есть в надписи бита, второй раз не подписываем. Деталь должна быть видна с появления выноски
+    не меньше CALLOUT_READ_S до ухода сцены — иначе подпись не успеть прочесть (её не ставим)."""
     pts = e.get("points") or {}
     out = []
     for feat in features:
@@ -124,8 +126,14 @@ def _callouts(e: dict, features: list[str], facts: list[str], text: str, start: 
         if first is None:
             continue
         x = (pts.get(str(start - pre + first + 1)) or {})[feat][0]
-        out.append({"feature": feat, "label": label, "side": "left" if x < 0.5 else "right",
-                    "at": max(first + 3, pre + round(0.25 * fps)) + 6 * len(out)})
+        at = max(first + 3, pre + round(0.25 * fps)) + 6 * len(out)
+        # предпросмотр x20a 20.12: «Ultra-slim» показалась на 0.6 с и пропала — ребро ушло из вида
+        hold = round(CALLOUT_READ_S * fps)
+        if at + hold > dur - post or not all(
+                ((pts.get(str(start - pre + k + 1)) or {}).get(feat) or [0, 0, False])[2]
+                for k in range(at, at + hold)):
+            continue
+        out.append({"feature": feat, "label": label, "side": "left" if x < 0.5 else "right", "at": at})
     sides = [c["side"] for c in out]
     if len(out) == 2 and sides[0] == sides[1]:            # две подписи на одной стороне налезут друг на друга
         out[1]["side"] = "right" if sides[0] == "left" else "left"
@@ -366,7 +374,7 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
             st.update(src=f"lib3d/{e_f['file']}", startFrom=start, clipFrames=Lf, points=e_f.get("points"),
                       animateIn=True, textFront=True, textBottom=560, caseY=140)
             st["callouts"] = _callouts(e_f, feats, facts, st.get("text", ""), start, WHIP,
-                                       st["durationInFrames"], fps)
+                                       st["durationInFrames"], fps, post=WHIP)
             _decor(st, e_f, var)
             stages.append(st)
             three_d.add(ci)

@@ -65,5 +65,8 @@ def test_hf_safe_zone_ignores_background_ink_at_frame_edge():
     assert not hf_check.overflow(0, 886)
     assert not hf_check.overflow(0, 1072)
     assert not hf_check.overflow(126, 900)
-    assert hf_check.overflow(70, 900)        # текст правда залез за левое поле
-    assert hf_check.overflow(130, 1010)      # и за правое
+    # 20.12: «x 32–886» — лист у левого края; надписи стоят от левого поля или по центру, вылет только влево — фон
+    assert not hf_check.overflow(32, 886)
+    assert not hf_check.overflow(70, 900)
+    assert hf_check.overflow(130, 1010)      # длинная строка правда залезла за правое поле
+    assert hf_check.overflow(70, 1010)       # центрированная — в обе стороны

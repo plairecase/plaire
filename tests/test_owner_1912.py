@@ -236,3 +236,21 @@ def test_post_season_daily_falls_back_to_other_colour():
         head = head.get("fallback")
     assert chain[0][2] is False and chain[-1][2] is True
     assert {c for _, c, _ in chain} == {"cognac", "black"}
+
+
+def test_callout_needs_feature_visible_long_enough_to_read():
+    # предпросмотр x20a 20.12: «Ultra-slim» показалась на 0.6 с и пропала (ребро ушло из вида) — такую не ставим
+    fps, pre, dur, start = 30, 6, 81, 10
+    pts = {}
+    for k in range(1, 120):
+        pts[str(k)] = {"face": [0.4, 0.4, True], "edge": [0.7, 0.5, start - pre + 20 <= k <= start - pre + 45]}
+    e = {"points": pts}
+    facts = ["Eco-leather", "Ultra-slim"]
+    out = hybrid._callouts(e, ["face", "edge"], facts, "Shipping across the EU", start, pre, dur, fps, post=pre)
+    assert [c["label"] for c in out] == ["Eco-leather"]
+    # ребро видно до конца сцены — подпись есть
+    for k in range(1, 120):
+        pts[str(k)]["edge"][2] = k >= start - pre + 20
+    out = hybrid._callouts(e, ["face", "edge"], facts, "Shipping across the EU", start, pre, dur, fps, post=pre)
+    assert [c["label"] for c in out] == ["Eco-leather", "Ultra-slim"]
+    assert all(c["at"] + round(hybrid.CALLOUT_READ_S * fps) <= dur - pre for c in out)
