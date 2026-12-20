@@ -158,8 +158,9 @@ const Model: React.FC<{obj: THREE.Object3D; scene: Scene3D; total: number; frame
   }, [obj, tune]);
   // риг: створка по номеру кадра (action.time, без delta — кадры воспроизводимы)
   const rig = useMemo(() => {
-    const clip = (obj.userData.clips as THREE.AnimationClip[] | undefined)?.find((k) => k.name === 'Open');
-    if (!clip) return null;
+    const clip = (obj.userData.clips as THREE.AnimationClip[] | undefined)?.find((k) => k?.name === 'Open');
+    // только настоящий клип three.js (копия через clone() — JSON без методов): иначе поза покоя (закрыт, 0°)
+    if (!clip || !(clip instanceof THREE.AnimationClip)) return null;
     const mixer = new THREE.AnimationMixer(clone);
     const action = mixer.clipAction(clip);
     action.play();
@@ -359,6 +360,9 @@ export const transitionPose = (kind: TKind, A: Pose2D, B: Pose2D, t: number) => 
 
 const ghostClone = (obj: THREE.Object3D, opacity: number) => {
   const c = obj.clone(true);
+  // clone() копирует userData через JSON: клип Open рига становится простым объектом, и AnimationMixer падает
+  // («tracks[i].createInterpolant is not a function», предпросмотр 30.12, пролёт со шлейфом) — клипы по ссылке
+  c.userData.clips = obj.userData.clips;
   c.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (mesh.isMesh && mesh.material) {

@@ -16,6 +16,7 @@ import faulthandler
 import json
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -2094,7 +2095,10 @@ def main(argv=None) -> int:
                 scene_age[c_["lib3d"].rsplit("_", 1)[0]] = len(used_all.get("days", [])) + 1
 
     redo: dict = {}                                       # слот → правки режиссёра (пересборка уже была)
+    models_all = ctx.models
     for vi, (style, purpose) in enumerate(want):
+        ctx.models = models_all                           # 3D-модель могла быть снята падением рендера прошлого слота
+        render_fail = 0
         ctx.force3d = force_slots[vi] if vi < len(force_slots) else (force_slots[-1] if force_slots else [])
         best = None
         ctx.qc_fail = set()                               # обратная связь проверки — внутри одного слота
@@ -2117,7 +2121,19 @@ def main(argv=None) -> int:
                 break
             wname = f"{len(results) + 1:02d}_{p.template}_{p.purpose}__a{attempt + 1}"
             tried.append(wname)
-            r = produce(p, wname)
+            if render_fail:
+                p.notes.append("рендер с 3D-моделью (Three.js) упал — ролик собран без неё")
+            try:
+                r = produce(p, wname)
+            except Exception as ex:                      # noqa: BLE001
+                # предпросмотр 30.12: рендер упал на 3D-пролёте (Three.js «createInterpolant») — запуск кончался
+                # ошибкой, день остался бы без ролика. Повтор слота — без 3D-модели Three.js (пролёт, 3D-переходы,
+                # 3D-биты); снова упал — следующая попытка как обычно
+                last_ = re.sub(r"\x1b\[[0-9;]*m", "", str(ex)).strip().splitlines() or [type(ex).__name__]
+                print(f"  рендер {wname} упал: {last_[-1][:300]} → повтор без 3D-модели (Three.js)", flush=True)
+                render_fail += 1
+                ctx.models = {}
+                continue
             r["attempts"] = attempt + 1
             r["base"] = f"{len(results) + 1:02d}_{p.template}_{p.purpose}"
             vf = set((r.get("visual") or {}).get("failed", []))

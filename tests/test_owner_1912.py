@@ -254,3 +254,19 @@ def test_callout_needs_feature_visible_long_enough_to_read():
     out = hybrid._callouts(e, ["face", "edge"], facts, "Shipping across the EU", start, pre, dur, fps, post=pre)
     assert [c["label"] for c in out] == ["Eco-leather", "Ultra-slim"]
     assert all(c["at"] + round(hybrid.CALLOUT_READ_S * fps) <= dur - pre for c in out)
+
+
+def test_render_crash_retries_slot_without_threejs_model():
+    # предпросмотр 30.12: рендер упал на 3D-пролёте Three.js — весь запуск кончался ошибкой (день без ролика).
+    # Вызов produce в цикле попыток — под try, и обработчик снимает 3D-модель (ctx.models = {}) и идёт дальше
+    import ast
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "scripts" / "make_videos.py").read_text()
+    guarded = []
+    for node in ast.walk(ast.parse(src)):
+        if isinstance(node, ast.Try):
+            calls = {getattr(n.func, "id", None) for b in node.body for n in ast.walk(b) if isinstance(n, ast.Call)}
+            if "produce" in calls:
+                h = ast.unparse(node.handlers[0]) if node.handlers else ""
+                guarded.append("ctx.models = {}" in h and "continue" in h)
+    assert guarded and all(guarded)
