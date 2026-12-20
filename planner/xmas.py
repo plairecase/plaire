@@ -393,7 +393,12 @@ def build_script(day: dt.date, video: dict, phase: str, colour: str, world: str,
         _relax(beats, shots, colour, world, unit)
     # владелец 16.12: «добавь 3D-анимации» — кроме 3D-перехода, один средний бит идёт 3D-планом (линия света по
     # чехлу или hero reveal с отъездом от макро); текст бита тот же, под 3D — реальный план (нет модели — виден он)
+    # бит, чья надпись требует открытого чехла или действия («Condom case, holds 2», «Room for two», «Hidden magnetic
+    # closure», «A condom case»), 3D-битом не делаем: 3D-бит ждёт закрытый чехол, и надпись легла бы не на свой кадр
+    # (ролик 20.12 x20a: «Condom case, holds 2» на закрытом чехле — визуальная проверка ❌ text_matches_shot)
     mids = [b for b in beats[1:] if b["role"] != "cta" and not (b.get("shot_need") or {}).get("color")
+            and b["role"] not in ("open_inside", "close_click", "slow_open")
+            and _need_prefs(b["on_screen"])[0] == "hero_closed"
             and not any(w in b["on_screen"] for w in ("€", "FIRST20", "code", "Order", "ship"))]
     if mids:
         b3 = max(mids, key=lambda b: b["beats"][1] - b["beats"][0])
