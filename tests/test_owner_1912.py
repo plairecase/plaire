@@ -316,3 +316,23 @@ def test_hybrid_finale_never_covers_the_reveal_beat():
                                          {"role": "open_inside"}, {"role": "cta"}]}
     hybrid.apply(p2, _lib(), BRAND)
     assert any(st["kind"] == "end" for st in p2.props["stages"])
+
+
+def test_closed_case_inserts_stay_off_reveal_beats():
+    # предпросмотры 24.12 и 28.12: тёмная вставка (закрытый чехол) легла на бит open_inside — «Room for two» на
+    # закрытом чехле, открытого чехла в ролике нет. Бит раскрытия — в середине ролика, куда вставка идёт первой
+    from tests.test_hybrid import _lib
+    texts = ["Hook", "A condom case", "Room for two", "Free EU shipping", "Gift-ready", "plaire.eu"]
+    for at in (2, 3):
+        roles = ["a_introducing_open", "a_detail_light_line", "a_fact_single", "a_fact_single", "a_fact_single", "cta"]
+        roles[at] = "open_inside"
+        for sid in ("x28a", "x24a", "x22b", "x26a"):
+            for avoid in ({"scene", "feature_float"}, {"scene", "dark"}):
+                p = _plan(texts)
+                p.script = {"id": sid, "beats": [{"role": r} for r in roles]}
+                hybrid.apply(p, _lib(), BRAND, allow_open=False, avoid_mid=avoid)
+                cl = p.props["clips"]
+                on = [i for i, c in enumerate(cl) if str(c.get("lib3d") or "").startswith("dark_")]
+                on += [i for i, c in enumerate(cl) for st in p.props.get("stages", [])
+                       if st["kind"] == "feature" and abs(st["from"] - c["from"]) < 10]
+                assert on and at not in on, (at, sid, avoid, on)

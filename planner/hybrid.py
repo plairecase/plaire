@@ -276,7 +276,11 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
     # предпросмотр 30.12 — сцена финала легла на открытый чехол, «Holds 2.» стояла на закрытом
     kl = beats[-1]
     sb_ = list((getattr(plan, "script", None) or {}).get("beats") or [])
-    role_kl = str((sb_[kl] if kl < len(sb_) and isinstance(sb_[kl], dict) else {}).get("role") or "")
+
+    def role_of(ci: int) -> str:
+        return str((sb_[ci] if ci < len(sb_) and isinstance(sb_[ci], dict) else {}).get("role") or "")
+
+    role_kl = role_of(kl)
     end_on = role_kl not in REVEAL
     three_d = {kl} if end_on else set()
     if not end_on:
@@ -325,22 +329,28 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
     def free(i: int) -> bool:
         return i not in used and all(abs(i - x) > 1 for x, _ in picks)
 
+    # бит раскрытия (открытый чехол, «Holds 2», «Room for two») — реальный кадр: тёмная вставка, сцена Plaire и парящий
+    # чехол показывают закрытый чехол (предпросмотры 24.12 и 28.12: «Room for two» на закрытом чехле в тёмной
+    # вставке). Можно только 3D с открытым чехлом и выносками (feature_open)
+    def closed_ok(i: int) -> bool:
+        return free(i) and role_of(i) not in REVEAL
+
     def opt_open():
         return (feat_i, "feature_open") if allow_open and feat_i is not None and free(feat_i) \
             and _clip(lib, "cut_open", C) else None
 
     def opt_dark():
-        if slim_i is not None and free(slim_i) and _clip(lib, "dark_macro_edge", C):
+        if slim_i is not None and closed_ok(slim_i) and _clip(lib, "dark_macro_edge", C):
             return slim_i, "dark_macro_edge"
-        rest = [i for i in order if free(i)]
+        rest = [i for i in order if closed_ok(i)]
         return (rest[0], "dark_reveal") if rest and _clip(lib, "dark_reveal", C) else None
 
     def opt_float():
-        rest = [i for i in order if free(i)]
+        rest = [i for i in order if closed_ok(i)]
         return (rest[0], "feature_float") if rest and _clip(lib, "cut_float", C) else None
 
     def opt_scene():
-        for i in [i for i in order if free(i)]:
+        for i in [i for i in order if closed_ok(i)]:
             got = scene_pick(lib, C, clips[i]["durationInFrames"] / fps, text_of(i), sid, recent_scenes,
                              skip=() if allow_open else OPEN_SCENES)
             if got:
