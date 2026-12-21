@@ -5,6 +5,10 @@
 публичный): лист только на Диске, в папке состояния. Исходник только читается.
 
     python scripts/peek_source.py "IMG_7027.MOV" [--fps 4] [--from 0] [--to 0]
+    python scripts/peek_source.py "Done/2026-12-21" --fps 2      # готовые ролики дня (все .mp4 папки)
+
+Готовые ролики (имя — папка в Done): владелец 21.12 «пересмотри всю систему монтажа как критик» — ролик больше
+10 МБ через коннектор Диска не открыть, а критику нужны кадры того, что вышло. Ролик только читается.
 """
 from __future__ import annotations
 
@@ -39,6 +43,8 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     cfg = json.loads((ROOT / "config.json").read_text())
     dcfg = cfg["drive"]
+    if a.name.split("/")[0] == dcfg["done"]:
+        return done_sheets(a, cfg)
     index = drive.read_json(f"{dcfg['state']}/clips_index.json", {})
     f = next((x for x in (index.get("files") or {}).values() if x.get("name") == a.name and not x.get("deleted")), None)
     if not f:
@@ -63,6 +69,48 @@ def main(argv=None) -> int:
     drive.upload(out, f"{dcfg['state']}/peek/{out.name}")
     print(f"лист {out.name}: {n} кадров ({a.fps:g} к/с, {a.t0:.1f}–{t1:.1f} с), {out.stat().st_size // 1024} КБ → "
           f"{dcfg['state']}/peek/")
+    return 0
+
+
+def _duration(path: Path) -> float:
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+                       capture_output=True, text=True)
+    try:
+        return float(r.stdout.strip())
+    except ValueError:
+        return 0.0
+
+
+def done_sheets(a, cfg: dict) -> int:
+    """Все .mp4 папки Done/<день> (с подпапками) → по листу на ролик: _autoedit_state/peek/<путь через __>.jpg."""
+    dcfg = cfg["drive"]
+    folder = a.name.rstrip("/")
+    if ".." in folder.split("/"):
+        print("путь с «..» не беру")
+        return 1
+    vids = [x for x in drive.list_files_recursive(folder) if x["Path"].lower().endswith(".mp4")]
+    if not vids:
+        print(f"в {folder} нет роликов")
+        return 1
+    work = ROOT / "work" / "peek"
+    font = FONT if Path(FONT).exists() else None
+    for x in vids:
+        flat = (folder + "/" + x["Path"]).replace("/", "__")
+        src = drive.download(folder, x["Path"], work / "done" / flat, x.get("Size"), x.get("ID"))
+        t1 = a.t1 or _duration(src)
+        n = max(1, int((t1 - a.t0) * a.fps + 0.999))
+        cols = 8
+        rows = max(1, (n + cols - 1) // cols)
+        out = work / f"{flat}.jpg"
+        vf = sheet_filter(a.fps, False, cfg["render"]["hdr_tonemap"], cols, rows, font)
+        cmd = ["ffmpeg", "-v", "error", "-y", "-copyts", "-ss", f"{a.t0:.2f}"] + (["-to", f"{t1:.2f}"] if a.t1 else []) \
+            + ["-i", str(src), "-vf", vf, "-frames:v", "1", "-q:v", "3", str(out)]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode != 0 or not out.exists():
+            print(f"{x['Path']}: ffmpeg: " + (r.stderr or "")[-400:])
+            continue
+        drive.upload(out, f"{dcfg['state']}/peek/{out.name}")
+        print(f"лист {out.name}: {n} кадров ({a.fps:g} к/с, {a.t0:.1f}–{t1:.1f} с) → {dcfg['state']}/peek/")
     return 0
 
 
