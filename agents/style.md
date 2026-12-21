@@ -1,6 +1,6 @@
 # Стиль референсов в цифрах
 
-- Стиль: источник Reference — роликов 7, ссылок « style» 0; замерено новых 7, не вышло 0; профиль: ok (7 шт.) за 60 с
+- Стиль: источник Reference — роликов 7, ссылок « style» 0; замерено новых 7, не вышло 0; профиль: ok (7 шт.) за 175 с
 
 | метрика | медиана | 25–75 % |
 |---|---|---|
@@ -14,7 +14,7 @@
 | text_frames_ratio | 0,33 | 0,14–0,36 |
 | text_changes_per_10s | 1,4 | 0,88–2,29 |
 | loudness_lufs | −11,4 | −15,5–−11,25 |
-| onsets_per_s | 1,28 | 0,72–2,01 |
+| onsets_per_s | 2,85 | 2,47–3,58 |
 | brightness | 0,62 | 0,08–0,74 |
 | saturation | 0,41 | 0,1–0,48 |
 
@@ -23,6 +23,6 @@
 - Движение в первые 2 с: у тебя 25 % кадра в секунду, в референсах 3 %
 - Текст на экране: у тебя 78 % времени, в референсах 33 %
 - Смены надписей: у тебя 4,2 на 10 с, в референсах 1,4 на 10 с
-- Движение в среднем: у тебя 10 % кадра в секунду, в референсах 6 %
+- Ритм звука: у тебя 4,4 удара в секунду, в референсах 2,9
 
-Наши числа: duration_s 14,4, avg_shot_s 2,4, cuts_per_10s 3,47, first_cut_s 2,87, motion_first_2s 25,39, motion_avg 9,89, zooms_per_10s 0, text_frames_ratio 0,78, text_changes_per_10s 4,17, loudness_lufs −14,1, onsets_per_s 1,94, brightness 0,61, saturation 0,28, cuts 5, zooms 0, text_changes 6
+Наши числа: duration_s 14,4, avg_shot_s 2,4, cuts_per_10s 3,47, first_cut_s 2,87, motion_first_2s 25,39, motion_avg 9,89, zooms_per_10s 0, text_frames_ratio 0,78, text_changes_per_10s 4,17, loudness_lufs −14,1, onsets_per_s 4,38, brightness 0,61, saturation 0,28, cuts 5, zooms 0, text_changes 6
