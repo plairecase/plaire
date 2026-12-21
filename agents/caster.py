@@ -44,11 +44,17 @@ def candidates(beat: dict, shots: list[dict], color: str, world: str | None, dur
     w = sn.get("world") or world
     out = []
     mix = bool(sn.get("mix_colors")) and not sn.get("color")
+    # владелец 21.12 «научи»: планы, где в кадре оба чехла (IMG_2008 — лучший «герой» библиотеки), не брал ни один
+    # бит — ролик подбирал строго свой цвет. Берём их там, где цвета и так мешаются, и в призыв (cta) — «два цвета»
+    # в конце; не в хук (цвет ролика) и не в бит, чья надпись называет один цвет (shot_need.color)
+    both_ok = (mix or beat.get("role") == "cta") and not sn.get("color")
     color = sn.get("color") or color                    # бит с другим цветом (праздники: «Cognac» → «Black»)
     for s in shots:
         c = v(s).get("color")
         # владелец 16.12: «можешь мешать видео с чехлами разного цвета, уличные и студийные» — оба цвета
         if mix and c in ("black", "cognac"):
+            pass
+        elif c == "both" and both_ok:
             pass
         elif c != color and not (sn.get("case_optional") and c in (None, "none")):
             continue

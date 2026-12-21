@@ -22,7 +22,11 @@ BIG_W = 0.8                 # чехол шире 80 % кадра 9:16 — «с�
 
 
 def blob(fr, color: str):
-    """Пятно цвета чехла на кадре: маска или None (нет пятна / мелкое / рыхлое / уезжает за край кадра)."""
+    """Пятно цвета чехла на кадре: маска или None (нет пятна / мелкое / рыхлое / уезжает за край кадра).
+    color «both» (оба чехла в кадре, владелец 21.12) — виден хотя бы один: берём крупное из двух пятен."""
+    if color == "both":
+        found = [m for m in (blob(fr, "cognac"), blob(fr, "black")) if m is not None]
+        return max(found, key=lambda m: float(m.mean())) if found else None
     import numpy as np
     from analyze.pose3d import case_mask
     hull, solidity = case_mask(fr, color)

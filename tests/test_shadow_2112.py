@@ -114,3 +114,31 @@ def test_director_never_changes_holiday_texts():
     assert new_sc["hook"]["text"] == ["Order today for Christmas"]
     assert new_sc["beats"][1].get("text_zone") == "top"                  # место надписи — можно
     assert sum("праздничный текст не меняем" in n for n in notes) == 2
+
+
+def test_shots_with_both_cases_go_to_mixed_and_cta_beats_only():
+    """Владелец 21.12 «научи»: планы, где в кадре оба чехла (IMG_2008, IMG_1951, IMG_2012), не брал ни один бит."""
+    from agents import caster
+    both = _shot("E#1", "closed", "closed", world="street_hands", colour="both")
+    black = _shot("A#1", "closed", "closed", world="street_hands", colour="black")
+    shots = [both, black]
+    ids = lambda beat: {s["shot"]["id"] for s in caster.candidates(beat, shots, "black", None, 1.0)}
+    mixed = {"n": 2, "role": "a_fact_single", "beats": [5, 8], "shot_need": {"need": "any", "mix_colors": True}}
+    cta = {"n": 4, "role": "cta", "beats": [13, 16], "shot_need": {"need": "any"}}
+    hook = {"n": 1, "role": "a_introducing_open", "beats": [1, 4], "shot_need": {"need": "any"}}
+    plain = {"n": 2, "role": "a_fact_single", "beats": [5, 8], "shot_need": {"need": "any"}}
+    named = {"n": 3, "role": "cta", "beats": [9, 12], "shot_need": {"need": "any", "color": "black"}}
+    assert ids(mixed) == {"E#1", "A#1"} and ids(cta) == {"E#1", "A#1"}
+    assert ids(hook) == {"A#1"} and ids(plain) == {"A#1"}        # хук и обычный бит — только цвет ролика
+    assert ids(named) == {"A#1"}                                  # надпись про один цвет — не «оба»
+
+
+def test_case_in_frame_check_sees_either_case_when_both_are_in_frame():
+    import numpy as np
+    fr = np.full((1920, 1080, 3), 235, np.uint8)                  # светлый стол
+    fr[700:1100, 150:500] = (20, 20, 20)                           # чёрный чехол (BGR)
+    fr[700:1100, 600:950] = (40, 95, 160)                          # коньячный чехол (BGR)
+    assert visible.blob(fr, "black") is not None and visible.blob(fr, "cognac") is not None
+    m = visible.blob(fr, "both")
+    assert m is not None and float(m.mean()) > 0.01
+    assert visible.blob(np.full((1920, 1080, 3), 235, np.uint8), "both") is None

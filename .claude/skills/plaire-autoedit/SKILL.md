@@ -705,6 +705,10 @@ plaire-autoedit/
   (`fixes.apply` пропускает `shorten_text` у `locked_text`, `run_director` снимает `hook_states_benefit`); в эти
   вечера сценарий агентов — тень для сравнения (`evening.holiday_shadow`: праздничный слот + окно `shadow_until`).
   Вечер 28.12 пишет сценарий на 29.12 — первый ролик дня по сценарию агентов (запасные — `agents_fallback`).
+- **Кадры с двумя чехлами** (vision `color: both`, владелец 21.12 «научи»; IMG_2008 — лучший по hero, IMG_1951,
+  IMG_2012 первая половина — раньше не брались ни разу): `caster.candidates` берёт их в смешанные биты
+  (`mix_colors`) и в призыв (`cta`), не в хук и не в бит, где цвет назван (`shot_need.color`). Проверка «чехол в
+  кадре» для них — `visible.blob(fr, "both")`: больший из масок коньяка и чёрного (виден хотя бы один).
 
 ### Стиль референсов, ссылки, звуки earshot (бриф 20.12 «стиль референсов в цифрах, ссылки в Reference, звуки earshot»)
 - **A. Стиль в цифрах (без Claude).** `analyze/style_metrics.measure(path)` — один проход ffmpeg (первые 120 с):
