@@ -171,6 +171,32 @@
           "both_colors_in_frame": false
         }
       }
+    ],
+    "IMG_7027.MOV": [
+      {
+        "start": 1.5,
+        "end": 4.7,
+        "anchor": "end",
+        "frame": "full",
+        "no_hook": true,
+        "note": "клуб: рука лезет в карман белых брюк, достаёт коньячный чехол и поднимает в кадр (раскадровка 21.12); бит кончается чехлом в руке (anchor end) — и короткий бит показывает чехол; с 6.8 с — лица людей, не брать",
+        "vision": {
+          "color": "cognac",
+          "world": "lifestyle_other",
+          "setting": "pocket_bag",
+          "background": "other",
+          "action": "carry",
+          "hands": "bare",
+          "start_state": "closed",
+          "end_state": "closed",
+          "case_visible_ratio": 0.55,
+          "case_bbox": [0.25, 0.45, 0.3, 0.15],
+          "hero_score": 6,
+          "shows_inside": false,
+          "shows_profile": false,
+          "both_colors_in_frame": false
+        }
+      }
     ]
   },
   "_note_daily_count": "владелец 02.12: «в день по 2 ролика» — 2 обычных ролика каждый день, рекламный (promote) по понедельникам выключен",

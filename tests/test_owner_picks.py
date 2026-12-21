@@ -40,6 +40,11 @@ def test_config_has_owners_reverse_pick_with_landing_on_case():
     p = CFG["owner_picks"]["-2347671001860605263.MP4"][0]
     assert p["reverse"] is True and p["anchor"] == "end" and p["no_hook"] is True and p["frame"] == "full"
     assert p["vision"]["color"] == "cognac" and p["start"] == 0.0 and p["end"] > 3.0
+    # «7027, тут хороший момент доставания из кармана»: по раскадровке рука в кармане с 1.5 с, чехол в руке к 4.6 с;
+    # с 6.8 с — лица людей в клубе, их кусок не захватывает
+    q = CFG["owner_picks"]["IMG_7027.MOV"][0]
+    assert 1.0 <= q["start"] < 2.0 and 4.4 <= q["end"] < 6.8 and not q.get("reverse") and q["anchor"] == "end"
+    assert q["vision"]["setting"] == "pocket_bag" and q["vision"]["color"] == "cognac" and q["no_hook"] is True
 
 
 def test_reverse_pick_becomes_virtual_take_in_forward_time():
