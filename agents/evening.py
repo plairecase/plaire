@@ -98,14 +98,19 @@ def load_state(drive, cfg: dict) -> dict:
     # кадров «хватало», утром монтаж их отбрасывал, и сценарий агентов не вставал (0 из 3)
     no_case = vis.remembered_bad(drive.read_json(f"{st}/{vis.MEMORY}", {}), dt.datetime.now(dt.timezone.utc).date())
     n_all = len(shots)
-    shots = [s for s in shots if s["shot"]["id"] not in no_case]
-    # Блок 1: карта кадров «внутри видно / движение» (её считает утренний монтаж) — для проверки хука-доказательства
+    # Блок 1: карта кадров «внутри видно / движение» (её считает утренний монтаж) — для проверки хука-доказательства.
+    # По её меткам чехол в плане виден (≥ 90 % кадров) — план годен, даже если цветовой детектор раньше его не
+    # нашёл (тест 21.12: IMG_1955 — чёрный чехол на фоне чёрных часов, «чехол виден 0 %»)
     if (cfg.get("qc") or {}).get("gates"):              # как утром: ворота выключены — и вечер их не требует
         try:
             from qc import inside
             inside.merge(shots, (drive.read_json(f"{st}/{inside.MAP}", {}) or {}).get("shots") or {})
+            no_case = {i for i in no_case
+                       if not any(s["shot"]["id"] == i and (inside.seen_share(s["shot"].get("inside")) or 0)
+                                  >= vis.MIN_SEEN for s in shots)}
         except Exception:                                # noqa: BLE001 — без карты вечер проверяет как раньше
             pass
+    shots = [s for s in shots if s["shot"]["id"] not in no_case]
     try:
         raw = drive._run("cat", f"{drive.REMOTE}{st}/archive/index.jsonl", missing_ok=True) or ""
     except Exception:                                    # noqa: BLE001

@@ -2,8 +2,9 @@
 
 Считает карту qc/inside по каждому плану индекса (и кадрам владельца) и кладёт:
 - `_autoedit_state/inside_map.json` — карта по id плана (с id файлов Диска — только в папке состояния);
-- `_autoedit_state/peek/inside_probe_<k>.jpg` — листы: строка = план, кадры 2 к/с с меткой (1 — внутри видно)
-  и потоком, чтобы глазами сверить разметку с тем, что в кадре. Кадры исходников в репозиторий не попадают.
+- `_autoedit_state/peek/inside_probe_<k>.jpg` — листы: строка = план, кадры 2 к/с с меткой кадра (i — внутри
+  видно, o — открывается, c — закрыт, e — открыт, внутри не видно, n — нет чехла) и потоком, чтобы глазами
+  сверить разметку с тем, что в кадре. Кадры исходников в репозиторий не попадают.
 
 Метки ставит Claude (qc/inside.Labeler, Haiku, ≈ $0.0005 за план); расход — в общий журнал agents_budget.json.
 В лог — только имена файлов, время, числа и цена. Исходники только читаются.
@@ -28,7 +29,7 @@ TW, TH_ = 108, 192                             # миниатюра 9:16
 ROWS = 7                                       # планов на листе
 
 
-def label_row(frames: list, ps: list, fl: list, head: str):
+def label_row(frames: list, ps: list, fl: list, head: str, st: str = ""):
     """Строка листа: подпись плана слева, затем кадры 2 к/с с «IN (внутри видно) / поток»."""
     import cv2
     import numpy as np
@@ -42,7 +43,7 @@ def label_row(frames: list, ps: list, fl: list, head: str):
         th = cv2.resize(frames[i], (TW, TH_), interpolation=cv2.INTER_AREA)
         ok = ps[i] >= inside.TH
         cv2.rectangle(th, (0, 0), (TW - 1, TH_ - 1), (40, 170, 40) if ok else (60, 60, 200), 3)
-        txt = f"{'IN' if ok else '--'} {fl[i]:.0f}"
+        txt = f"{st[i] if i < len(st) else ('IN' if ok else '--')} {fl[i]:.0f}"
         cv2.rectangle(th, (0, TH_ - 20), (TW, TH_), (0, 0, 0), -1)
         cv2.putText(th, txt, (4, TH_ - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1, cv2.LINE_AA)
         x = 150 + j * (TW + 4)
@@ -128,7 +129,7 @@ def main(argv=None) -> int:
         print(head, flush=True)
         frames = frames916(src, float(sh["start"]), float(sh["end"]), hdr, v.get("case_bbox"), inside.FPS)
         if frames:
-            rows.append(label_row(frames[:len(ps)], ps, e["flow"], head))
+            rows.append(label_row(frames[:len(ps)], ps, e["flow"], head, e.get("st") or ""))
     drive.write_json(f"{dcfg['state']}/{inside.MAP}", {"v": inside.VERSION, "shots": mp})
     u = lab.usage.as_dict()
     if u["calls"]:

@@ -2047,7 +2047,8 @@ def main(argv=None) -> int:
         p._vis_done = True
         for k_, sg in enumerate(p.segments):
             try:
-                vr = visible_mod.refine(sg, get_src(sg.name), first=(k_ == 0))
+                vr = visible_mod.refine(sg, get_src(sg.name), first=(k_ == 0),
+                                        entry=(shots_by_id.get(sg.shot_id) or {}).get("inside"))
             except Exception as e:                       # noqa: BLE001 — проверка не должна ронять монтаж
                 print(f"  чехол в кадре {sg.name}: проверка не вышла ({str(e)[:100]})", flush=True)
                 continue

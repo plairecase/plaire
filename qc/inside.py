@@ -16,11 +16,12 @@
 """
 from __future__ import annotations
 
-VERSION = 2
+VERSION = 3          # 3: + st — состояние кадра (буква), для проверки «чехол в кадре» (planner/visible)
 FPS = 4
 MAP = "inside_map.json"
 TW, TH9 = 216, 384  # миниатюра кадра для разметки (9:16)
 STATES = ("no_case", "closed", "opening", "inside_visible", "open_not_visible")
+CODE = {"no_case": "n", "closed": "c", "opening": "o", "inside_visible": "i", "open_not_visible": "e"}
 SYSTEM = """You label video frames of a small slim leather condom case (Plaire), black or cognac. The case opens like
 a tiny wallet; inside there are condom packets (foil wrappers of any colour: yellow, gold, blue, brown, silver),
 often seen through round windows.
@@ -64,8 +65,9 @@ class Labeler:
     def spent(self) -> float:
         return self.usage.cost_usd
 
-    def __call__(self, frames: list) -> list[float] | None:
-        """Кадры BGR → 1.0 (внутри видно) / 0.0 по каждому; None — потолок цены или ответ не по схеме."""
+    def __call__(self, frames: list) -> str | None:
+        """Кадры BGR → строка состояний по кадру (CODE: n нет чехла, c закрыт, o открывается, i внутри видно,
+        e открыт, внутри не видно); None — потолок цены или ответ не по схеме."""
         import base64
         import json
 
@@ -98,7 +100,7 @@ class Labeler:
             by = {int(r["k"]): r["state"] for r in rows if isinstance(r, dict) and "k" in r}
             if len(by) < len(frames) * 0.9:
                 continue
-            return [1.0 if by.get(k) == "inside_visible" else 0.0 for k in range(len(frames))]
+            return "".join(CODE.get(by.get(k), "c") for k in range(len(frames)))
         with self.usage._lock:
             self.usage.errors += 1
         return None
@@ -126,17 +128,18 @@ def flow(frames: list, fps: int = FPS) -> list[float]:
 
 def scan(src, shot: dict, hdr: bool, labeler) -> dict | None:
     """Карта плана: кадры [start, end] по 4 к/с, метки labeler (Claude) и поток.
-    → {"v", "fps", "a", "full", "crop", "flow"} или None (кадров нет, потолок цены, ответ не по схеме)."""
+    → {"v", "fps", "a", "st", "full", "crop", "flow"} или None (кадров нет, потолок цены, ответ не по схеме)."""
     from planner.visible import frames916
     v = shot.get("vision") or {}
     a, b = float(shot["start"]), float(shot["end"])
     frames = frames916(src, a, b, hdr, v.get("case_bbox"), FPS)
     if not frames:
         return None
-    full = labeler(frames)
-    if full is None or len(full) != len(frames):
+    st = labeler(frames)
+    if st is None or len(st) != len(frames):
         return None
-    return {"v": VERSION, "fps": FPS, "a": round(a, 3), "full": full, "crop": [None] * len(full),
+    full = [1.0 if c == "i" else 0.0 for c in st]
+    return {"v": VERSION, "fps": FPS, "a": round(a, 3), "st": st, "full": full, "crop": [None] * len(full),
             "flow": flow(frames)}
 
 
@@ -265,3 +268,22 @@ def ensure(shots: list[dict], get_src, mp: dict, labeler, log=print, budget_s: f
             mp[sh["id"]] = e
             n += 1
     return n
+
+
+def case_seen(entry: dict | None, t: float) -> bool | None:
+    """Чехол в кадре в момент t исходника по меткам Claude (любое состояние, кроме «нет чехла»); None — карты нет
+    или ближайший кадр карты дальше 0.13 с. Цветовой детектор (planner/visible) путает чёрный чехол с часами и
+    тёмным фоном (тест 21.12: IMG_1955 «чехол виден 0 %» — на кадрах чехол в руке)."""
+    if not entry or entry.get("v") != VERSION or not entry.get("st"):
+        return None
+    k = int((t - entry["a"]) * entry["fps"])
+    if not 0 <= k < len(entry["st"]) or abs(times(entry)[k] - t) > 0.13 + 1e-6:
+        return None
+    return entry["st"][k] != "n"
+
+
+def seen_share(entry: dict | None) -> float | None:
+    """Доля кадров плана с чехлом по меткам Claude; None — карты нет."""
+    if not entry or entry.get("v") != VERSION or not entry.get("st"):
+        return None
+    return sum(1 for c in entry["st"] if c != "n") / max(1, len(entry["st"]))

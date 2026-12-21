@@ -9,7 +9,8 @@
 - box     («box», «packaging», «wrapped», «unbox») — упаковка в реальном кадре; 3D — никогда;
 - size    («mini», «small», «tiny», «compact», «size») — реальный кадр с масштабом: рука, предметы рядом
   (shows_size), карман/сумка, торец; 3D на пустом поле — нет;
-- magnet  («magnet», «click», «snap», «closure») — в кадре чехол открывают или закрывают (или 3D feature_open).
+- magnet  («magnet», «closure», «clasp») — чехол открыт (магниты видны) или его открывают / закрывают;
+- click   («click», «snap») — в кадре чехол открывают или закрывают; 3D — только feature_open.
 «Slim» / «Ultra-slim» — описание товара (слоган), а не сцена: тонкий чехол видно в любом плане, не проверяем.
 Проверка по уже собранному плану (в т. ч. сценам гибрида); подбор кадров и гибрид используют те же правила.
 """
@@ -22,12 +23,13 @@ CLAIMS = {
     "inside": re.compile(r"(?i)\b(holds?\s*(2|two)|two\s+condoms|both\s+condoms|room\s+for|inside" + _NOT_SCENE + r")\b"),
     "box": re.compile(r"(?i)\b(box|boxed|packag\w*|wrapped|unbox\w*)\b"),
     "size": re.compile(r"(?i)\b(mini|small|tiny|compact|size|sized)\b"),
+    "magnet": re.compile(r"(?i)\b(magnet\w*|closure|clasp)\b"),
     # «click the link» — призыв, а не щелчок магнита
-    "magnet": re.compile(r"(?i)\b(magnet\w*|snaps?|closure|clasp|click(?:s|ed|ing)?\b"
-                         r"(?!\s+(?:the\s+)?(?:link|here|to|below|bio|in)\b))"),
+    "click": re.compile(r"(?i)\b(snaps?|click(?:s|ed|ing)?\b(?!\s+(?:the\s+)?(?:link|here|to|below|bio|in)\b))"),
 }
-THREE_OK = {"inside": ("feature_open",), "box": (), "size": (), "magnet": ("feature_open",)}
-RU = {"inside": "что внутри", "box": "коробку", "size": "размер (не с чем сравнить)", "magnet": "магнит / щелчок"}
+THREE_OK = {"inside": ("feature_open",), "box": (), "size": (), "magnet": ("feature_open",), "click": ("feature_open",)}
+RU = {"inside": "что внутри", "box": "коробку", "size": "размер (не с чем сравнить)", "magnet": "магнит",
+      "click": "щелчок (открытие / закрытие)"}
 
 
 def claims(text: str) -> list[str]:
@@ -50,8 +52,11 @@ def shot_ok(claim: str, shot: dict, a: float | None = None, b: float | None = No
     if claim == "size":
         return bool(v.get("shows_size") or v.get("shows_profile")) or v.get("hands") in ("bare", "gloves") \
             or v.get("setting") in ("pocket_bag", "wallet_before")
-    if claim == "magnet":
+    if claim == "click":
         return v.get("action") in ("open", "close") or v.get("start_state") != v.get("end_state")
+    if claim == "magnet":
+        # магниты — две точки на открытом чехле (тест 21.12: «Hidden magnet.» на открытом IMG_1386 — правда)
+        return shot_ok("click", shot) or "open" in (v.get("start_state"), v.get("end_state"))
     return True
 
 

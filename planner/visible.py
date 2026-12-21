@@ -198,16 +198,20 @@ def quality(tr: list[tuple], a: float, b: float, first: bool = False) -> float:
     return q
 
 
-def refine(sg, src, first: bool = False) -> dict | None:
+def refine(sg, src, first: bool = False, entry: dict | None = None) -> dict | None:
     """Проверить отрезок и при нужде сдвинуть его внутри дубля: сначала чехол в кадре (≥ MIN_SEEN), потом —
     лучший момент («глаз оператора»: красивее, резче, у хука — с движением), не дальше ±1 с от выбранного
-    (действие бита — открытие, поворот — остаётся). → {"before", "after", "moved", "better"} или None."""
+    (действие бита — открытие, поворот — остаётся). entry — карта кадров плана (qc/inside): где она есть, «чехол
+    в кадре» — по меткам Claude, а не по пятну цвета. → {"before", "after", "moved", "better"} или None."""
     if sg.locked or sg.reverse or sg.shot_start is None or sg.shot_end is None or sg.shot_id.endswith("#loop"):
         return None
     lo, hi = sg.shot_start + EDGE, sg.shot_end - EDGE - sg.src_dur
     tr = track(src, max(sg.shot_start, lo - 0.1), sg.shot_end, sg.hdr, sg.bbox, sg.color)
     if not tr:
         return None
+    if entry:
+        from qc import inside
+        tr = [(x[0], x[1] if (cs := inside.case_seen(entry, x[0])) is None else cs) + tuple(x[2:]) for x in tr]
     res = _refine(sg, tr, lo, hi, first)
     res["box"] = case_box(tr, sg.src_start, sg.src_start + sg.src_dur)    # после сдвига — по кадрам ролика
     return res

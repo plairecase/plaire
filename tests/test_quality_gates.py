@@ -168,7 +168,8 @@ def test_claim_words_and_ctas():
     assert claims.claims("Fits inside any pocket") == []      # про карман, а не про содержимое
     assert claims.claims("Arrives in a Plaire box") == ["box"]
     assert claims.claims("Looks like a mini wallet") == ["size"] and claims.claims("Pocket-sized.") == ["size"]
-    assert claims.claims("One click. Shut.") == ["magnet"] and claims.claims("Hidden magnetic closure") == ["magnet"]
+    assert claims.claims("One click. Shut.") == ["click"] and claims.claims("Hidden magnetic closure") == ["magnet"]
+    assert claims.claims("Holds 2. Hidden magnet.") == ["inside", "magnet"]
     assert claims.claims("Click the link") == []              # призыв, не щелчок
     assert claims.claims("Ultra-slim condom case.") == []     # слоган товара, не сцена
 
@@ -177,9 +178,12 @@ def test_shot_ok_uses_the_frame_map_for_inside():
     sh = shot("op", 0.0, 5.0, p=[0.1] * 4 + [0.9] * 16, action="open", end_state="open")["shot"]
     assert claims.shot_ok("inside", sh, 2.0, 3.0)             # внутри видно весь отрезок
     assert not claims.shot_ok("inside", sh, 0.0, 1.0)         # ещё закрыт
-    assert claims.shot_ok("magnet", sh)                       # открывают в кадре
+    assert claims.shot_ok("magnet", sh) and claims.shot_ok("click", sh)   # открывают в кадре
     closed = shot("st1", 0.0, 4.0)["shot"]
     assert not claims.shot_ok("magnet", closed) and not claims.shot_ok("box", closed)
+    # открыт и стоит: магниты видны, а щелчка нет (тест 21.12: «Hidden magnet.» на IMG_1386)
+    still_open = shot("o", 0.0, 4.0, action="static", start_state="open", end_state="open")["shot"]
+    assert claims.shot_ok("magnet", still_open) and not claims.shot_ok("click", still_open)
     assert claims.shot_ok("size", closed)                      # рука в кадре — масштаб есть
     assert not claims.shot_ok("size", shot("x", 0.0, 4.0, hands="none")["shot"])
     assert claims.shot_ok("box", shot("pk", 0.0, 4.0, world="packaging")["shot"])
@@ -266,7 +270,7 @@ def test_labeler_maps_states_to_inside_marks_and_counts_cost():
     st = ["closed", "opening", "inside_visible", "inside_visible", "no_case"]
     cl = _Client([_Resp(_j.dumps({"frames": [{"k": k, "state": s} for k, s in enumerate(st)]}))])
     lab = inside.Labeler(cl, "claude-haiku-5-5", 0.1, 0.5, cap_usd=0.05)
-    assert lab(_frames(5)) == [0.0, 0.0, 1.0, 1.0, 0.0]
+    assert lab(_frames(5)) == "coiin"
     kw = cl.calls[0]
     imgs = [c for c in kw["messages"][0]["content"] if c["type"] == "image"]
     assert len(imgs) == 5 and kw["output_config"]["format"]["type"] == "json_schema"
@@ -278,8 +282,27 @@ def test_labeler_retries_bad_answer_and_stops_at_the_price_cap():
     good = _j.dumps({"frames": [{"k": k, "state": "closed"} for k in range(3)]})
     cl = _Client([_Resp("not json"), _Resp(good)])
     lab = inside.Labeler(cl, "m", 0.1, 0.5, cap_usd=1.0)
-    assert lab(_frames(3)) == [0.0, 0.0, 0.0] and len(cl.calls) == 2
+    assert lab(_frames(3)) == "ccc" and len(cl.calls) == 2
     short = _Client([_Resp(_j.dumps({"frames": [{"k": 0, "state": "closed"}]}))] * 2)
     assert inside.Labeler(short, "m", 0.1, 0.5)(_frames(3)) is None          # меток меньше кадров — нет карты
     broke = inside.Labeler(_Client([]), "m", 0.1, 0.5, cap_usd=0.0)
     assert broke(_frames(3)) is None                                           # потолок цены — без запроса
+
+
+
+def test_case_seen_from_frame_states_overrides_the_colour_detector(monkeypatch):
+    from planner import visible
+    from planner.templates import Segment
+    e = {**_entry([0.0] * 8, a=10.0), "st": "ccooiinn"}       # кадры 10.125 … 11.875
+    assert inside.case_seen(e, 10.125) is True and inside.case_seen(e, 11.875) is False
+    assert inside.case_seen(e, 13.0) is None and inside.case_seen({**e, "st": ""}, 10.125) is None
+    assert inside.seen_share(e) == 0.75
+    # цветовой детектор не нашёл чёрный чехол (фон — чёрные часы), а метки видят его во всех кадрах отрезка
+    tr = [(round(10.0 + (i + 0.5) / 4, 3), False, 0.0, 1.0, 0.0, False, None) for i in range(8)]
+    monkeypatch.setattr(visible, "track", lambda *a, **k: list(tr))
+    sg = Segment("f", "IMG_1955.mov", "f#10.00-12.00", 10.2, 1.0, False, [0, 0, 1, 1], shot_start=10.0,
+                 shot_end=12.0, color="black")
+    assert visible.refine(sg, "x")["after"] < visible.MIN_SEEN                 # без карты — «чехла не видно»
+    sg.src_start = 10.2
+    r = visible.refine(sg, "x", entry={**e, "st": "cccccccc"})
+    assert r["before"] >= visible.MIN_SEEN and r["after"] >= visible.MIN_SEEN
