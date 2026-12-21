@@ -1694,12 +1694,22 @@ def main(argv=None) -> int:
     # Карты нет (локальный запуск, CLIP не встал) — ворота выключены, в отчёте об этом строка
     ctx.gates = None
     gates_note = "выключены (config qc.gates)"
+    inside_lab = None
     if (cfg.get("qc") or {}).get("gates", False) and not args.local:
         try:
             from qc import inside as inside_mod
             imap_ = (drive.read_json(f"{dcfg['state']}/{inside_mod.MAP}", {}) or {}).get("shots") or {}
             t_ = time.time()
-            n_new = inside_mod.ensure(shots, get_src, imap_, budget_s=float((cfg.get("qc") or {}).get("inside_budget_s", 300)))
+            n_new = 0
+            # новые дубли размечает Claude (Haiku, ≈ $0.0005 за план) — только в пределах лимита дня и месяца
+            if not args.no_vision:
+                try:
+                    inside_lab = inside_mod.Labeler.make(
+                        cfg, cap_usd=min(spend_cap, float((cfg.get("qc") or {}).get("inside_usd_per_run", 0.05))))
+                    n_new = inside_mod.ensure(shots, get_src, imap_, inside_lab,
+                                              budget_s=float((cfg.get("qc") or {}).get("inside_budget_s", 300)))
+                except Exception as e:                   # noqa: BLE001 — без новых меток: карта как есть
+                    print(f"  карта «внутри видно»: новые планы не размечены ({type(e).__name__})", flush=True)
             if n_new:
                 drive.write_json(f"{dcfg['state']}/{inside_mod.MAP}", {"v": inside_mod.VERSION, "shots": imap_})
             n_map = inside_mod.merge(shots, imap_)
@@ -1708,7 +1718,7 @@ def main(argv=None) -> int:
                 ctx.gates = {"relaxed": False}
                 gates_note = f"включены: карта кадров у {n_map} планов (досчитано {n_new})"
             else:
-                gates_note = "выключены: карты кадров нет (CLIP не встал?)"
+                gates_note = "выключены: карты кадров нет (разметка Claude недоступна?)"
         except Exception as e:                           # noqa: BLE001 — без карты монтаж как раньше, причина в отчёт
             gates_note = f"выключены: карта не построена ({type(e).__name__}: {str(e)[:100]})"
     print(f"  ворота качества: {gates_note}", flush=True)
@@ -2747,6 +2757,17 @@ def main(argv=None) -> int:
                 print(f"  журнал расходов режиссёра не записан: {str(e)[:120]}", flush=True)
     if agents_note:
         L.append(f"- ИИ-агенты: {agents_note}")
+    if inside_lab is not None and inside_lab.usage.calls:
+        u = inside_lab.usage.as_dict()
+        L.append(f"- Claude (карта «внутри видно», новые планы): {u['calls']} запросов ≈ ${u['cost_usd']:.4f}")
+        if not args.local:
+            try:
+                from covers.budget import Budget
+                bd_ = drive.read_json(f"{dcfg['state']}/agents_budget.json", {})
+                Budget(bd_, (cfg.get("budget") or {}).get("monthly_usd", 10.0)).add(u["cost_usd"], u["calls"], "inside")
+                drive.write_json(f"{dcfg['state']}/agents_budget.json", bd_)
+            except Exception as e:                       # noqa: BLE001
+                print(f"  журнал расходов (карта) не записан: {str(e)[:120]}", flush=True)
     if vision_usage and vision_usage.calls:
         u = vision_usage.as_dict()
         L.append(f"- Claude (визуальная проверка): {u['calls']} запросов ≈ ${u['cost_usd']:.3f}")

@@ -2,10 +2,11 @@
 
 Считает карту qc/inside по каждому плану индекса (и кадрам владельца) и кладёт:
 - `_autoedit_state/inside_map.json` — карта по id плана (с id файлов Диска — только в папке состояния);
-- `_autoedit_state/peek/inside_probe_<k>.jpg` — листы: строка = план, кадры 2 к/с с подписью p и потока, чтобы
-  глазами сверить порог TH с тем, что в кадре. Кадры исходников в репозиторий не попадают (он публичный).
+- `_autoedit_state/peek/inside_probe_<k>.jpg` — листы: строка = план, кадры 2 к/с с меткой (1 — внутри видно)
+  и потоком, чтобы глазами сверить разметку с тем, что в кадре. Кадры исходников в репозиторий не попадают.
 
-В лог — только имена файлов, время и числа. Исходники только читаются.
+Метки ставит Claude (qc/inside.Labeler, Haiku, ≈ $0.0005 за план); расход — в общий журнал agents_budget.json.
+В лог — только имена файлов, время, числа и цена. Исходники только читаются.
 
     python scripts/inside_probe.py [--only IMG_1955.mov,IMG_7027.MOV] [--force]
 """
@@ -28,7 +29,7 @@ ROWS = 7                                       # планов на листе
 
 
 def label_row(frames: list, ps: list, fl: list, head: str):
-    """Строка листа: подпись плана слева, затем кадры 2 к/с с «p / поток»."""
+    """Строка листа: подпись плана слева, затем кадры 2 к/с с «IN (внутри видно) / поток»."""
     import cv2
     import numpy as np
     step = max(1, inside.FPS // 2)
@@ -41,7 +42,7 @@ def label_row(frames: list, ps: list, fl: list, head: str):
         th = cv2.resize(frames[i], (TW, TH_), interpolation=cv2.INTER_AREA)
         ok = ps[i] >= inside.TH
         cv2.rectangle(th, (0, 0), (TW - 1, TH_ - 1), (40, 170, 40) if ok else (60, 60, 200), 3)
-        txt = f"{ps[i]:.2f} {fl[i]:.0f}"
+        txt = f"{'IN' if ok else '--'} {fl[i]:.0f}"
         cv2.rectangle(th, (0, TH_ - 20), (TW, TH_), (0, 0, 0), -1)
         cv2.putText(th, txt, (4, TH_ - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1, cv2.LINE_AA)
         x = 150 + j * (TW + 4)
@@ -80,6 +81,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--max-usd", type=float, default=0.1)
     a = ap.parse_args(argv)
     from planner.visible import frames916
     from scripts.make_videos import load_shots
@@ -90,6 +92,12 @@ def main(argv=None) -> int:
     only = {x.strip() for x in a.only.split(",") if x.strip()}
     mp = drive.read_json(f"{dcfg['state']}/{inside.MAP}", {}) or {}
     mp = {k: x for k, x in (mp.get("shots") or {}).items()}
+    from covers.budget import Budget, gate
+    bud, why = gate(cfg, drive.read_json(f"{dcfg['state']}/agents_budget.json", {}), est=a.max_usd)
+    if why:
+        print(f"разметка не запущена: {why}", flush=True)
+        return 1
+    lab = inside.Labeler.make(cfg, cap_usd=a.max_usd)
     work = ROOT / "work" / "inside_probe"
     work.mkdir(parents=True, exist_ok=True)
     rows = []
@@ -105,22 +113,31 @@ def main(argv=None) -> int:
         hdr = bool((f.get("probe") or {}).get("hdr"))
         e = mp.get(sh["id"])
         if a.force or not e or e.get("v") != inside.VERSION:
-            e = inside.scan(src, sh, hdr)
+            e = inside.scan(src, sh, hdr, lab)
             if e is None:
-                print(f"{f['name']} {sh['start']:.1f}–{sh['end']:.1f}: кадры не прочитались / CLIP нет", flush=True)
+                print(f"{f['name']} {sh['start']:.1f}–{sh['end']:.1f}: нет меток (кадры не прочитались, потолок "
+                      f"цены ${lab.cap:.2f} или ответ не по схеме)", flush=True)
                 continue
             mp[sh["id"]] = e
         pr = inside.proof(e)
         ps = inside.p_of(e)
         head = (f"{f['name']} {sh['start']:.1f}-{sh['end']:.1f} {v.get('color')} {v.get('world')} {v.get('action')} "
                 f"{v.get('start_state')}>{v.get('end_state')} vis_inside={bool(v.get('shows_inside'))} "
-                f"maxp={max(ps):.2f} proof={'%.1f-%.1f%s' % (pr['on'], pr['off'], ' open' if pr['open'] else '') if pr else '-'} "
+                f"in={sum(1 for x in ps if x >= inside.TH)}/{len(ps)} proof={'%.1f-%.1f%s' % (pr['on'], pr['off'], ' open' if pr['open'] else '') if pr else '-'} "
                 f"flow={inside.mean_flow(e, sh['start'], sh['end'])}")
         print(head, flush=True)
         frames = frames916(src, float(sh["start"]), float(sh["end"]), hdr, v.get("case_bbox"), inside.FPS)
         if frames:
             rows.append(label_row(frames[:len(ps)], ps, e["flow"], head))
     drive.write_json(f"{dcfg['state']}/{inside.MAP}", {"v": inside.VERSION, "shots": mp})
+    u = lab.usage.as_dict()
+    if u["calls"]:
+        bd = drive.read_json(f"{dcfg['state']}/agents_budget.json", {})
+        b = Budget(bd, (cfg.get("budget") or {}).get("monthly_usd", 10.0))
+        b.add(u["cost_usd"], u["calls"], "inside")
+        drive.write_json(f"{dcfg['state']}/agents_budget.json", bd)
+    print(f"Claude: {u['calls']} запросов, вход {u['input_tokens']}, выход {u['output_tokens']} токенов ≈ "
+          f"${u['cost_usd']:.4f}, ошибок {u['errors']}", flush=True)
     names = save_sheets(rows, work, dcfg) if rows else []
     print(f"карта: {len(mp)} планов; листы: {', '.join(names) or 'нет'}", flush=True)
     return 0

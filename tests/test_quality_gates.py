@@ -233,3 +233,53 @@ def test_evening_feasibility_rejects_an_unshowable_claim():
     why = checks.feasible(sc, shots(), unit=0.6)
     assert why and "надпись ↔ кадр" in why and "коробку" in why
     assert checks.feasible(script3d(), shots(), unit=0.6) is None
+
+
+# ---------------------------------------------------------------- метки кадров Claude (qc/inside.Labeler)
+class _Resp:
+    def __init__(self, text, stop="end_turn"):
+        import types
+        self.content = [types.SimpleNamespace(type="text", text=text)]
+        self.stop_reason = stop
+        self.usage = types.SimpleNamespace(input_tokens=1000, output_tokens=100, cache_read_input_tokens=0,
+                                           cache_creation_input_tokens=0)
+
+
+class _Client:
+    def __init__(self, answers):
+        import types
+        self.answers, self.calls = list(answers), []
+        self.beta = types.SimpleNamespace(messages=types.SimpleNamespace(create=self._create))
+
+    def _create(self, **kw):
+        self.calls.append(kw)
+        return self.answers.pop(0)
+
+
+def _frames(n):
+    import numpy as np
+    return [np.full((640, 360, 3), 128, np.uint8) for _ in range(n)]
+
+
+def test_labeler_maps_states_to_inside_marks_and_counts_cost():
+    import json as _j
+    st = ["closed", "opening", "inside_visible", "inside_visible", "no_case"]
+    cl = _Client([_Resp(_j.dumps({"frames": [{"k": k, "state": s} for k, s in enumerate(st)]}))])
+    lab = inside.Labeler(cl, "claude-haiku-5-5", 0.1, 0.5, cap_usd=0.05)
+    assert lab(_frames(5)) == [0.0, 0.0, 1.0, 1.0, 0.0]
+    kw = cl.calls[0]
+    imgs = [c for c in kw["messages"][0]["content"] if c["type"] == "image"]
+    assert len(imgs) == 5 and kw["output_config"]["format"]["type"] == "json_schema"
+    assert abs(lab.spent - (1000 * 0.1 + 100 * 0.5) / 1e6) < 1e-12
+
+
+def test_labeler_retries_bad_answer_and_stops_at_the_price_cap():
+    import json as _j
+    good = _j.dumps({"frames": [{"k": k, "state": "closed"} for k in range(3)]})
+    cl = _Client([_Resp("not json"), _Resp(good)])
+    lab = inside.Labeler(cl, "m", 0.1, 0.5, cap_usd=1.0)
+    assert lab(_frames(3)) == [0.0, 0.0, 0.0] and len(cl.calls) == 2
+    short = _Client([_Resp(_j.dumps({"frames": [{"k": 0, "state": "closed"}]}))] * 2)
+    assert inside.Labeler(short, "m", 0.1, 0.5)(_frames(3)) is None          # меток меньше кадров — нет карты
+    broke = inside.Labeler(_Client([]), "m", 0.1, 0.5, cap_usd=0.0)
+    assert broke(_frames(3)) is None                                           # потолок цены — без запроса

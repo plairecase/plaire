@@ -4,47 +4,104 @@
 в первом кадре, потом чехол закрывается. Разметка индекса знает про план только «внутри видно» (shows_inside)
 целиком, а не когда именно. Здесь — по кадрам дубля (4 к/с, кадрирование 9:16 как в нарезке):
 
-- `p` — CLIP (тот же ViT-B/32, qc/case_clip): вероятность группы описаний «открытый чехол, внутри фольга
-  презервативов» против «закрытый чехол, ребро, пустой». Два вида кадра: весь кадр (вписан в квадрат — CLIP
-  иначе режет верх и низ) и вырезка вокруг пятна цвета чехла; берём больший;
+- `full` — по каждому кадру 1/0: чехол открыт и внутри видно презерватив (упаковку любого цвета). Размечает
+  Claude (модель разметки, config.agents.vision_model — Haiku) — один запрос на план, все его кадры
+  миниатюрами 216×384. CLIP (версия 1 карты) на листах проверки 21.12 не годился: рука в сумке — 0.9,
+  открытый чехол с жёлтыми презервативами в студии — 0.2–0.4, классы не разделить порогом;
 - `flow` — оптический поток Farneback на 160 px, % ширины кадра в секунду (та же мера, что у референсов
   в analyze/style_metrics: motion_first_2s) — «измеренное движение» для хука.
 
 Карта по планам — `_autoedit_state/inside_map.json` (id планов содержат id файлов Диска — только там, не в лог
-и не в репозиторий). Считается один раз на план (версия VERSION), утром — только недостающие.
+и не в репозиторий). Считается один раз на план (версия VERSION), утром — только недостающие (≈ $0.0003 за план).
 """
 from __future__ import annotations
 
-VERSION = 1
+VERSION = 2
 FPS = 4
 MAP = "inside_map.json"
-YES = ["a photo of an open leather case with condom packets inside",
-       "an open leather wallet with two square foil packets inside",
-       "a close-up of foil condom wrappers in an open leather holder",
-       "a hand opening a small leather case to show condoms inside"]
-NO = ["a photo of a closed leather card wallet",
-      "a closed slim leather case held in a hand",
-      "a closed leather card holder lying on a table",
-      "the thin edge of a closed leather case",
-      "an empty open leather case"]
-TH = 0.5            # кадр «внутри видно»: p ≥ TH (калибровка — лист проверки inside_probe)
+TW, TH9 = 216, 384  # миниатюра кадра для разметки (9:16)
+STATES = ("no_case", "closed", "opening", "inside_visible", "open_not_visible")
+SYSTEM = """You label video frames of a small slim leather condom case (Plaire), black or cognac. The case opens like
+a tiny wallet; inside there are condom packets (foil wrappers of any colour: yellow, gold, blue, brown, silver),
+often seen through round windows.
+For every frame give one state:
+- inside_visible: the case is open and at least one condom packet inside it (or being put into it) is clearly
+  visible in this frame;
+- open_not_visible: the case is open but no condom packet can be seen (empty, angle, blur, hand covers it);
+- opening: the flap is lifting / partly open, packets not yet visible;
+- closed: the case is closed (lying, held, rotated, edge view);
+- no_case: no case in the frame (only a bag, pocket, hand, scene).
+Be strict: a hand inside a bag, a closed case, or a round window on a closed case is NOT inside_visible.
+Return exactly one entry per frame, in order."""
+SCHEMA = {"type": "object", "additionalProperties": False, "required": ["frames"],
+          "properties": {"frames": {"type": "array", "items": {
+              "type": "object", "additionalProperties": False, "required": ["k", "state"],
+              "properties": {"k": {"type": "integer"}, "state": {"type": "string", "enum": list(STATES)}}}}}}
+TH = 0.5            # кадр «внутри видно»: full ≥ TH (метки Claude — 1/0)
 MIN_RUN = 1.0       # бит доказательства: внутри видно ≥ 1 с подряд
 OPEN_LEAD = 0.25    # до первого кадра «внутри видно» в плане — хотя бы 0.25 с закрытого / открывающегося чехла
 
 
-def square(fr):
-    """Кадр 9:16 → квадрат с полями цвета края (CLIP видит весь кадр, а не середину)."""
-    import numpy as np
-    h, w = fr.shape[:2]
-    if h == w:
-        return fr
-    s = max(h, w)
-    fill = np.median(np.concatenate([fr[:, 0], fr[:, -1]]), axis=0).astype(np.uint8)
-    out = np.empty((s, s, 3), np.uint8)
-    out[:] = fill
-    y, x = (s - h) // 2, (s - w) // 2
-    out[y:y + h, x:x + w] = fr
-    return out
+class Labeler:
+    """Разметка кадров Claude с учётом цены и потолком на запуск (cap_usd)."""
+
+    def __init__(self, client, model: str, price_in: float, price_out: float, cap_usd: float = 0.1,
+                 effort: str = "low"):
+        from analyze.vision import Usage
+        self.client, self.cap, self.effort = client, float(cap_usd), effort
+        self.usage = Usage(model, price_in, price_out)
+
+    @classmethod
+    def make(cls, cfg: dict, cap_usd: float = 0.1):
+        """Клиент Claude из ANTHROPIC_API_KEY (ключ не печатаем); модель разметки — config.agents.vision_model."""
+        from analyze import vision
+        model = (cfg.get("agents") or {}).get("vision_model") or cfg["claude"]["model"]
+        pr = ((cfg.get("pricing") or {}).get("usd_per_mtok") or {}).get(model) or {}
+        return cls(vision.make_client(), model, pr.get("input", cfg["claude"]["price_in_per_m"]),
+                   pr.get("output", cfg["claude"]["price_out_per_m"]), cap_usd, cfg["claude"].get("effort", "low"))
+
+    @property
+    def spent(self) -> float:
+        return self.usage.cost_usd
+
+    def __call__(self, frames: list) -> list[float] | None:
+        """Кадры BGR → 1.0 (внутри видно) / 0.0 по каждому; None — потолок цены или ответ не по схеме."""
+        import base64
+        import json
+
+        import cv2
+        if self.spent >= self.cap:
+            return None
+        content = []
+        for k, f in enumerate(frames):
+            th = cv2.resize(f, (TW, TH9), interpolation=cv2.INTER_AREA)
+            ok, buf = cv2.imencode(".jpg", th, [cv2.IMWRITE_JPEG_QUALITY, 80])
+            if not ok:
+                return None
+            content.append({"type": "text", "text": f"Frame {k}"})
+            content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                         "data": base64.standard_b64encode(buf.tobytes()).decode()}})
+        content.append({"type": "text", "text": f"Label all {len(frames)} frames (k = 0 … {len(frames) - 1})."})
+        for _ in range(2):                                   # ответ + 1 повтор
+            resp = self.client.beta.messages.create(
+                model=self.usage.model, max_tokens=4000, system=SYSTEM,
+                messages=[{"role": "user", "content": content}],
+                output_config={"effort": self.effort, "format": {"type": "json_schema", "schema": SCHEMA}},
+                betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+            self.usage.add(resp)
+            if resp.stop_reason == "refusal":
+                continue
+            try:
+                rows = json.loads("".join(b.text for b in resp.content if b.type == "text"))["frames"]
+            except (ValueError, KeyError, TypeError):
+                continue
+            by = {int(r["k"]): r["state"] for r in rows if isinstance(r, dict) and "k" in r}
+            if len(by) < len(frames) * 0.9:
+                continue
+            return [1.0 if by.get(k) == "inside_visible" else 0.0 for k in range(len(frames))]
+        with self.usage._lock:
+            self.usage.errors += 1
+        return None
 
 
 def flow(frames: list, fps: int = FPS) -> list[float]:
@@ -67,39 +124,20 @@ def flow(frames: list, fps: int = FPS) -> list[float]:
     return [round(x, 2) for x in out]
 
 
-def scores(frames: list, color: str) -> tuple[list[float] | None, list[float | None] | None]:
-    """→ (p по всему кадру, p по вырезке вокруг пятна чехла — None, где пятна нет); None — CLIP недоступен."""
-    from planner.visible import blob
-    from qc import case_clip
-    full = case_clip.group_p([square(f) for f in frames], YES, NO)
-    if full is None:
-        return None, None
-    crops, idx = [], []
-    for i, f in enumerate(frames):
-        m = blob(f, color) if color in ("black", "cognac", "both") else None
-        c = case_clip.crop_around(f, m) if m is not None else None
-        if c is not None and c.size:
-            crops.append(c)
-            idx.append(i)
-    pc = case_clip.group_p(crops, YES, NO) or []
-    crop: list[float | None] = [None] * len(frames)
-    for i, p in zip(idx, pc):
-        crop[i] = p
-    return [round(p, 3) for p in full], [None if p is None else round(p, 3) for p in crop]
-
-
-def scan(src, shot: dict, hdr: bool) -> dict | None:
-    """Карта плана: кадры [start, end] по 4 к/с. → {"v", "fps", "a", "full", "crop", "flow"} или None."""
+def scan(src, shot: dict, hdr: bool, labeler) -> dict | None:
+    """Карта плана: кадры [start, end] по 4 к/с, метки labeler (Claude) и поток.
+    → {"v", "fps", "a", "full", "crop", "flow"} или None (кадров нет, потолок цены, ответ не по схеме)."""
     from planner.visible import frames916
     v = shot.get("vision") or {}
     a, b = float(shot["start"]), float(shot["end"])
     frames = frames916(src, a, b, hdr, v.get("case_bbox"), FPS)
     if not frames:
         return None
-    full, crop = scores(frames, str(v.get("color") or ""))
-    if full is None:
+    full = labeler(frames)
+    if full is None or len(full) != len(frames):
         return None
-    return {"v": VERSION, "fps": FPS, "a": round(a, 3), "full": full, "crop": crop, "flow": flow(frames)}
+    return {"v": VERSION, "fps": FPS, "a": round(a, 3), "full": full, "crop": [None] * len(full),
+            "flow": flow(frames)}
 
 
 def p_of(entry: dict) -> list[float]:
@@ -198,9 +236,10 @@ def visible_s(entry: dict | None, a: float, b: float, th: float = TH) -> float:
     return round(sum(step for t, p in zip(times(entry), p_of(entry)) if p >= th and a - 1e-6 <= t <= b + 1e-6), 3)
 
 
-def ensure(shots: list[dict], get_src, mp: dict, log=print, budget_s: float = 300.0) -> int:
-    """Досчитать карту для планов без неё (новые дубли): кадры + CLIP + поток. Виртуальные дубли (задом наперёд,
-    3D-библиотека) — без карты. Время ограничено budget_s: остальное — в следующий запуск. → сколько досчитано."""
+def ensure(shots: list[dict], get_src, mp: dict, labeler, log=print, budget_s: float = 300.0) -> int:
+    """Досчитать карту для планов без неё (новые дубли): кадры + метки Claude + поток. Виртуальные дубли (задом
+    наперёд, 3D-библиотека) — без карты. Время ограничено budget_s, цена — потолком labeler: остальное —
+    в следующий запуск. → сколько досчитано."""
     import time
     t0, n = time.time(), 0
     for s in shots:
@@ -210,11 +249,12 @@ def ensure(shots: list[dict], get_src, mp: dict, log=print, budget_s: float = 30
         if f.get("reverse_of") or str(f.get("name", "")).startswith("lib3d/") \
                 or (sh.get("vision") or {}).get("color") not in ("black", "cognac", "both"):
             continue
-        if time.time() - t0 > budget_s:
-            log(f"  карта «внутри видно»: время вышло, досчитаю в следующий запуск (досчитано {n})")
+        if time.time() - t0 > budget_s or labeler.spent >= labeler.cap:
+            log(f"  карта «внутри видно»: {'время вышло' if time.time() - t0 > budget_s else 'потолок цены'}, "
+                f"досчитаю в следующий запуск (досчитано {n})")
             break
         try:
-            e = scan(get_src(f["name"]), sh, bool((f.get("probe") or {}).get("hdr")))
+            e = scan(get_src(f["name"]), sh, bool((f.get("probe") or {}).get("hdr")), labeler)
         except Exception as ex:                            # noqa: BLE001 — один дубль не роняет монтаж
             log(f"  карта «внутри видно» {f['name']}: {str(ex)[:100]}")
             continue
