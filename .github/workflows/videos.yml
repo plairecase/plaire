@@ -106,6 +106,24 @@ jobs:
           pip install -q openai-whisper==20250625
           npm i -g hyperframes@0.10.10
 
+      # Блок 2 (21.12): доли и сильные доли трека — Beat This! (CPJKU, код и веса MIT; пакет beat-this 1.1.0).
+      # Веса final0 скачиваются здесь один раз и лежат в кэше Actions, в репозиторий не попадают.
+      # Не встало — доли по librosa, как раньше
+      - name: Кеш модели Beat This!
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/torch/hub/checkpoints/beat_this-final0.ckpt
+          key: beat-this-final0-v1
+
+      - name: Beat This! (доли трека)
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          TV=$(python -c "import torch; print(torch.__version__.split('+')[0])")
+          pip install -q "torchaudio==$TV" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q beat-this==1.1.0
+          python -c "from beat_this.inference import Audio2Beats as A; A(checkpoint_path='final0', device='cpu', dbn=False); print('Beat This!: модель загружена')"
+
       - name: Кеш модели Whisper
         uses: actions/cache@v4
         with:

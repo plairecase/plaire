@@ -136,3 +136,90 @@ def test_text_timeline_without_gap_rule_for_sparse_text():
              "screens": [{"from": 0, "durationInFrames": 60, "text": "Hook."}], "endFrame": None}
     assert any("без текста" in e for e in text_timeline(props))
     assert not any("без текста" in e for e in text_timeline(props, gaps=False))
+
+
+def test_strong_cuts_move_boundaries_to_half_bars_without_shortening_the_hook():
+    # доля трека 0.6 с, сетка 0.3 с (две ячейки на долю) → сильная доля каждые 4 ячейки
+    sc = {"beats": [
+        {"n": 1, "beats": [1, 7], "role": "a_introducing_open", "on_screen": "Hook line."},   # конец хука не двигаем
+        {"n": 2, "beats": [8, 13], "role": "a_fact_single", "on_screen": None},
+        {"n": 3, "beats": [14, 21], "role": "a_fact_single", "on_screen": None},
+        {"n": 4, "beats": [22, 32], "role": "a_fact_single", "on_screen": "Last line.", "card_s": 1.2}]}
+    out, moved = block2.strong_cuts(sc, 0.3, 0.6)
+    ends = [b["beats"][1] for b in out["beats"]]
+    assert ends[0] == 7 and ends[-1] == 32                     # хук и длина ролика те же
+    assert all(e % 4 == 0 for e in ends[1:-1]) and moved == 2
+    starts = [b["beats"][0] for b in out["beats"]]
+    assert starts == [1] + [e + 1 for e in ends[:-1]]           # без дыр и наложений
+    # бит с карточкой не укорачивается: граница перед ним только назад
+    assert out["beats"][3]["beats"][1] - out["beats"][3]["beats"][0] + 1 >= 11
+    # шаг сетки = половина такта (быстрый трек) — уже на сильных долях
+    assert block2.strong_cuts(sc, 1.2, 0.6) == (sc, 0)
+
+
+def test_strong_cuts_keep_reading_time():
+    sc = {"beats": [
+        {"n": 1, "beats": [1, 4], "role": "a_introducing_open", "on_screen": "Hook."},
+        {"n": 2, "beats": [5, 9], "role": "a_fact_single", "on_screen": "A rather long line here."},
+        {"n": 3, "beats": [10, 11], "role": "a_fact_single", "on_screen": None},
+        {"n": 4, "beats": [12, 16], "role": "a_fact_single", "on_screen": None}]}
+    out, moved = block2.strong_cuts(sc, 0.5, 0.5)               # сильная доля — каждые 2 ячейки
+    b2_ = out["beats"][1]
+    assert (b2_["beats"][1] - b2_["beats"][0] + 1) * 0.5 >= 0.3 + 0.25 * 5 - 1e-6
+
+
+def test_strong_share_counts_cuts_on_beats_one_and_three():
+    beats = [round(i * 0.5, 3) for i in range(16)]
+    downs = [0.0, 2.0, 4.0, 6.0]
+    on, n = block2.strong_share([1.0, 2.0, 2.5, 5.0], beats, downs)
+    assert (on, n) == (3, 4)                                    # 1.0 и 5.0 — третьи доли, 2.0 — первая
+
+
+def test_beat_this_answer_is_checked():
+    from audio import beat_grid
+    b = [i * 0.5 for i in range(20)]
+    d = [i * 2.0 for i in range(5)]
+    assert beat_grid.clean(b, d) == ([round(x, 3) for x in b], [round(x, 3) for x in d])
+    assert beat_grid.clean(d, b)[1] == [round(x, 3) for x in d]  # перепутанный порядок
+    assert beat_grid.clean(b[:5], d) is None
+    assert beat_grid.clean(b, [0.25, 1.25, 2.25]) is None        # сильные доли не на долях
+
+
+def _tone(path, seconds=40, bpm=120):
+    import numpy as np
+    import wave
+    sr = 22050
+    t = np.arange(int(seconds * sr)) / sr
+    y = 0.05 * np.sin(2 * np.pi * 220 * t)
+    ib = 60.0 / bpm
+    for k in range(int(seconds / ib)):
+        i = int(k * ib * sr)
+        y[i:i + 800] += (0.9 if k % 4 == 1 else 0.5) * np.exp(-np.arange(min(800, len(y) - i)) / 120)
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes((np.clip(y, -1, 1) * 32000).astype("<i2").tobytes())
+
+
+def test_analyze_uses_the_neural_grid_from_cache_and_starts_on_a_downbeat(tmp_path, monkeypatch):
+    from audio import beat_grid, music
+    wav = tmp_path / "t.wav"
+    _tone(wav)
+    beats = [round(0.25 + i * 0.5, 3) for i in range(78)]
+    downs = beats[1::4]                                          # первая доля такта — вторая по счёту
+    calls = []
+
+    def fake(y, sr):
+        calls.append(sr)
+        return beats, downs
+    monkeypatch.setattr(beat_grid, "track", fake)
+    cache = {}
+    tr = music.analyze(wav, 10.0, random.Random(2), cache=cache, neural=True)
+    assert tr.grid == "beat_this" and cache["engine"] == "beat_this" and len(calls) == 1
+    assert any(abs(tr.start_s - d) < 1e-6 for d in downs)        # начало — на первой доле такта
+    assert tr.downbeats[0] == 0.0 and tr.beats[0] == 0.0
+    tr2 = music.analyze(wav, 10.0, random.Random(2), cache=cache, neural=True)
+    assert len(calls) == 1 and tr2.start_s == tr.start_s          # второй раз — из кэша
+    tr3 = music.analyze(wav, 10.0, random.Random(2))
+    assert tr3.grid == "librosa"                                 # без Блока 2 — как раньше

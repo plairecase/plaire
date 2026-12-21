@@ -15,6 +15,7 @@ from agents import caster
 from agents.beats import BEATS, LOOP_ALIASES, TYPES, LAYOUTS, PACES, SFX, TEXT_ANIMS, reading_s, screen_lines, unknown
 from planner.templates import Plan, Segment, bbox, brand, frames, seg
 from planner.worlds import COMPAT, TRANS3D, _transition, v
+from planner import block2 as block2_mod
 from qc import claims as claims_mod
 
 DUR_S = (6.0, 15.0)
@@ -468,7 +469,6 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     def few(sc_: dict) -> dict:
         if not b2 or sc_.get("_xmas") or sc_.get("locked_text"):
             return sc_
-        from planner import block2 as block2_mod
         sc2, dr_ = block2_mod.few_texts(sc_, unit, b2["texts_max"], b2["text_min_s"])
         b2_dropped[:] = dr_
         return sc2
@@ -477,7 +477,19 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     if not script.get("color") and ctx.avoid_color in colors:
         colors.remove(ctx.avoid_color)
         colors.append(ctx.avoid_color)
-    cast = caster.cast(script, ctx.shots, ctx, unit, colors)
+    # Блок 2: склейки на сильные доли (ролик начинается на первой доле такта по Beat This!); кадров под
+    # сдвинутые биты нет — как было
+    snapped = 0
+    if b2 and mode == "music" and track is not None and getattr(track, "grid", "") == "beat_this" \
+            and not script.get("_xmas") and not script.get("locked_text"):
+        script_s, snapped = block2_mod.strong_cuts(script, unit, 60.0 / bpm)
+        if snapped:
+            cast_s = caster.cast(script_s, ctx.shots, ctx, unit, colors)
+            if cast_s["ok"]:
+                script = script_s
+            else:
+                snapped = 0
+    cast = cast_s if snapped else caster.cast(script, ctx.shots, ctx, unit, colors)
     if not cast["ok"] and script_nc is not None:
         # последний бит с долями лупа длинный — доли лупа по одной последним битам, карточка — сколько влезет
         sc_b, cs_b = card_units(script_nc, unit, spread=True)
@@ -669,6 +681,9 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     three, trans_used, notes = [], None, ([sb_note] if sb_note else [])
     if b2_dropped:
         notes.append("Блок 2: без надписи (лишние или короче 1.5 с) — " + "; ".join(f"«{x}»" for x in b2_dropped))
+    if b2 and mode == "music" and track is not None and getattr(track, "grid", "") == "beat_this":
+        on_, all_ = block2_mod.strong_share([c["from"] / fps for c in clips[1:]], track.beats, track.downbeats)
+        notes.append(f"Блок 2: склеек на сильных долях {on_} из {all_} (Beat This!; сдвинуто {snapped})")
     kind3 = vp.get("transition_3d")
     model = ctx.models.get(C)
     if kind3 and kind3 not in TRANS3D:

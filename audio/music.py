@@ -24,7 +24,8 @@ class Track:
     bpm: float
     start_s: float                     # с какой секунды трека начинается ролик
     beats: list[float] = field(default_factory=list)      # доли от начала ролика, с
-    downbeats: list[float] = field(default_factory=list)  # сильные доли (каждая 4-я)
+    downbeats: list[float] = field(default_factory=list)  # сильные доли (каждая 4-я; Beat This! — первые доли тактов)
+    grid: str = "librosa"              # кто нашёл доли: librosa или beat_this (Блок 2)
     vocal_free: bool | None = None     # кусок выбран между вокальными партиями (Whisper); None — не проверяли
     looped: bool = False               # трек короче ролика — играл бы по кругу (стык слышен как «музыка тормозит»)
     steady: bool | None = None         # в куске ролика ровный темп, без «тормоза» и провала громкости
@@ -37,11 +38,15 @@ def candidates(listing: list[dict], recent: set[str] | None = None) -> list[str]
 
 
 def analyze(path: Path, length_s: float, rng: random.Random,
-            avoid: list[tuple[float, float]] | None = None, max_s: float | None = None) -> Track:
+            avoid: list[tuple[float, float]] | None = None, max_s: float | None = None,
+            cache: dict | None = None, neural: bool = False) -> Track:
     """BPM, доли и отрезок трека с наибольшей энергией (обычно припев/дроп).
 
     avoid — где поют (lyrics.vocal_spans по первым max_s с): начало берём так, чтобы кусок ролика не задевал вокал
-    (запас 0.3 с); нет такого куска — как раньше, самый яркий."""
+    (запас 0.3 с); нет такого куска — как раньше, самый яркий.
+    neural (Блок 2) — доли и сильные доли от Beat This! (audio/beat_grid): кусок ролика начинается на настоящей
+    первой доле такта. cache — запись трека в _autoedit_state/music_cache.json: готовые доли берутся оттуда,
+    новые туда пишутся (второй раз трек не разбирается)."""
     import librosa
     import numpy as np
 
@@ -53,9 +58,26 @@ def analyze(path: Path, length_s: float, rng: random.Random,
         path = wav
     y, sr = librosa.load(str(path), sr=22050, mono=True)
     dur = len(y) / sr
-    tempo, beat_frames = librosa.beat.beat_track(y=y, sr=sr)
-    beats = librosa.frames_to_time(beat_frames, sr=sr)
-    bpm = float(np.atleast_1d(tempo)[0])
+    nb = None                                             # (доли, сильные доли) нейросети
+    if neural:
+        c_ = cache if cache is not None else {}
+        if c_.get("engine") == "beat_this" and c_.get("beats"):
+            nb = (list(c_["beats"]), list(c_.get("downbeats") or []))
+        else:
+            from audio import beat_grid
+            nb = beat_grid.track(y, sr)
+            if nb and cache is not None:
+                cache.update(engine="beat_this", beats=nb[0], downbeats=nb[1])
+    if nb:
+        beats = np.asarray(nb[0], dtype=float)
+        downs = np.asarray(nb[1], dtype=float)
+        bpm = 60.0 / float(np.median(np.diff(beats)))
+    else:
+        tempo, beat_frames = librosa.beat.beat_track(y=y, sr=sr)
+        beats = librosa.frames_to_time(beat_frames, sr=sr)
+        bpm = float(np.atleast_1d(tempo)[0])
+        downs = None
+    grid = "beat_this" if nb else "librosa"
     rms = librosa.feature.rms(y=y)[0]
     t_rms = librosa.frames_to_time(np.arange(len(rms)), sr=sr)
     need = length_s + 1.0
@@ -74,9 +96,12 @@ def analyze(path: Path, length_s: float, rng: random.Random,
         down = [round(b, 3) for i, b in enumerate(rel) if i % 4 == 0]
         return Track(file=path.name, title=Path(path.name).stem, bpm=round(bpm, 1), start_s=0.0,
                      beats=[round(float(b - first), 3) for b in rel], downbeats=[round(float(b - first), 3) for b in down],
-                     looped=True)
-    # кандидаты начала: сильные доли, после которых хватает трека
-    starts = [b for i, b in enumerate(beats) if i % 4 == 0 and b + need < dur and b > 3.0] or [0.0]
+                     looped=True, grid=grid)
+    # кандидаты начала: сильные доли, после которых хватает трека (Beat This! — настоящие первые доли тактов)
+    if downs is not None and len(downs) > 2:
+        starts = [float(d) for d in downs if d + need < dur and d > 3.0] or [0.0]
+    else:
+        starts = [b for i, b in enumerate(beats) if i % 4 == 0 and b + need < dur and b > 3.0] or [0.0]
     # владелец 19.12: «в момент музыка тормозит» — в куске ролика темп ровный (нет «тормоза» и пропавших долей) и
     # громкость не проваливается; нет такого куска — как раньше
     def steady(s):
@@ -109,11 +134,18 @@ def analyze(path: Path, length_s: float, rng: random.Random,
     scored = sorted(starts, key=energy, reverse=True)
     start = scored[min(len(scored) - 1, rng.randrange(0, min(3, len(scored))))]  # одна из 3 самых ярких
     start = float(start)
+    if downs is not None and start > 0:
+        # начало — ровно на первой доле такта (не округлять до 0.01 с: сетка ролика считается от него)
+        rel = [round(float(b) - start, 3) for b in beats if start - 0.02 <= b < start + need]
+        rel = [max(0.0, b) for b in rel]
+        down = [round(max(0.0, float(d) - start), 3) for d in downs if start - 0.02 <= d < start + need]
+        return Track(file=path.name, title=Path(path.name).stem, bpm=round(bpm, 1), start_s=round(start, 3),
+                     beats=rel, downbeats=down, vocal_free=vocal_free, steady=bool(calm), grid=grid)
     rel = [round(float(b) - start, 3) for b in beats if start <= b < start + need]
     first_idx = int(np.argmin(np.abs(beats - start))) if len(beats) else 0
     down = [round(float(b) - start, 3) for i, b in enumerate(beats) if start <= b < start + need and (i - first_idx) % 4 == 0]
     return Track(file=path.name, title=Path(path.name).stem, bpm=round(bpm, 1), start_s=round(start, 2),
-                 beats=rel, downbeats=down, vocal_free=vocal_free, steady=bool(calm))
+                 beats=rel, downbeats=down, vocal_free=vocal_free, steady=bool(calm), grid=grid)
 
 
 def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], sfx_dir: Path,

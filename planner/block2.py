@@ -12,7 +12,9 @@
 """
 from __future__ import annotations
 
-from agents.beats import LOOP_ALIASES, reading_s
+import math
+
+from agents.beats import BEATS, LOOP_ALIASES, reading_s
 from qc import claims as claims_mod
 
 TEXTS_MAX = 3
@@ -140,4 +142,56 @@ def events_only(cues: list[dict], cap: int = SFX_MAX) -> list[dict]:
 
 TEXT_NOTE = ("On-screen text is deliberately sparse (brand style): the hook plus at most two short lines, each held "
              "at least 1.5 s; shots without text are intentional — do not fail or ask for more text because of them.")
+
+
+def min_units(b: dict, unit: float) -> int:
+    """Сколько долей нужно биту: минимум роли и время чтения надписи (как в script_video)."""
+    txt = _text(b)
+    need = max(BEATS.get(b.get("role"), {}).get("min_s", 0.5), reading_s(txt) if txt else 0.0)
+    return max(1, math.ceil(need / unit - 1e-9))
+
+
+def strong_cuts(script: dict, unit: float, ib: float) -> tuple[dict, int]:
+    """Склейки на сильные доли (1-я и 3-я доля такта): граница бита сдвигается на ближайшую сильную долю, если оба
+    соседних бита не становятся короче своего минимума. Ролик начинается на первой доле такта (Beat This!), поэтому
+    сильная доля — каждые 2 доли трека от 0. Хук (конец бита 1 — окно доказательства) и бит с карточкой конца не
+    укорачиваются; длина ролика не меняется. → (сценарий, сколько склеек передвинуто)."""
+    step = max(1, round(2 * ib / unit))
+    if step <= 1:
+        return script, 0                                   # каждая доля сетки уже на сильной доле
+    beats = [dict(b) for b in script.get("beats") or []]
+    body = [b for b in beats if not _is_loop(b)]
+    units = lambda b: b["beats"][1] - b["beats"][0] + 1          # noqa: E731
+    moved = 0
+    for k in range(1, len(body) - 1):                     # граница 0 (конец хука) не двигается
+        a, b = body[k], body[k + 1]
+        end = a["beats"][1]
+        if end % step == 0:
+            continue
+        lo = end - end % step
+        for cand in sorted((lo, lo + step), key=lambda c: (abs(c - end), c)):
+            d = cand - end
+            if abs(d) > step // 2:
+                continue
+            if d > 0 and b.get("card_s"):
+                continue                                   # бит с карточкой не короче: надпись + карточка
+            if units(a) + d >= min_units(a, unit) and units(b) - d >= min_units(b, unit):
+                a["beats"] = [a["beats"][0], cand]
+                b["beats"] = [cand + 1, b["beats"][1]]
+                moved += 1
+                break
+    if not moved:
+        return script, 0
+    return {**script, "beats": beats}, moved
+
+
+def strong_share(cut_s: list[float], beats: list[float], downbeats: list[float], tol: float = 0.06) -> tuple[int, int]:
+    """Сколько склеек на сильных долях (первая и третья доля такта по сетке трека) → (на сильных, всего)."""
+    strong = list(downbeats)
+    for d in downbeats:
+        i = min(range(len(beats)), key=lambda j: abs(beats[j] - d)) if beats else None
+        if i is not None and i + 2 < len(beats):
+            strong.append(beats[i + 2])
+    on = sum(1 for t in cut_s if strong and min(abs(t - x) for x in strong) <= tol)
+    return on, len(cut_s)
 

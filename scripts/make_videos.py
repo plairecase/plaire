@@ -670,6 +670,26 @@ def main(argv=None) -> int:
 
     vocal_later: list = []                               # треки со словами — после инструментальных
     short_later: list = []                               # короткие (играли бы по кругу) — в самом конце
+    # Блок 2: кэш разбора треков (_autoedit_state/music_cache.json) — где поют (Whisper) и доли / сильные доли
+    # (Beat This!); трек разбирается один раз, ключ — имя файла и размер (новый файл с тем же именем — заново)
+    b2_music = block2_mod.settings(cfg, preview)
+    msizes = {f["Name"]: f.get("Size") for f in mlisting}
+    MCACHE = "music_cache.json"
+    mcache: dict = {}
+    if not args.local:
+        try:
+            mcache = (drive.read_json(f"{dcfg['state']}/{MCACHE}", {}) or {}).get("tracks") or {}
+        except Exception as e:                           # noqa: BLE001 — без кэша просто разбираем заново
+            print(f"  кэш музыки не прочитался: {str(e)[:80]}", flush=True)
+    mcache_dirty = [False]
+
+    def mcache_save():
+        if mcache_dirty[0] and not args.local:
+            try:
+                drive.write_json(f"{dcfg['state']}/{MCACHE}", {"v": 1, "tracks": mcache})
+                mcache_dirty[0] = False
+            except Exception as e:                       # noqa: BLE001
+                print(f"  кэш музыки не записался: {str(e)[:80]}", flush=True)
 
     def least_words():
         """Трек со словами — только если без слов не нашлось: тот, где в куске ролика меньше всего слов."""
@@ -689,12 +709,28 @@ def main(argv=None) -> int:
             try:
                 path = music_dir / name if args.local else drive.download(dcfg["music"], name, music_dir / name,
                                                                          file_id=mids.get(name))
-                try:                                     # где поют — чтобы взять кусок без слов (16.12)
-                    spans = lyrics_mod.vocal_spans(path)
-                except Exception as e:                   # noqa: BLE001
-                    spans = None
-                    print(f"  трек {name}: разметка вокала не вышла ({str(e)[:60]})", flush=True)
-                tr_ = music_mod.analyze(path, 15.0, rng, avoid=spans, max_s=120.0)
+                key_ = f"{name}|{msizes.get(name) or path.stat().st_size}"
+                ent_ = mcache.setdefault(key_, {})
+                before_ = json.dumps(ent_, sort_keys=True)
+                cached_grid_ = ent_.get("engine") == "beat_this"
+                if "spans" in ent_:
+                    spans = [tuple(x) for x in ent_["spans"]] if ent_["spans"] is not None else None
+                else:
+                    try:                                 # где поют — чтобы взять кусок без слов (16.12)
+                        spans = lyrics_mod.vocal_spans(path)
+                        if spans is not None:            # None — Whisper не встал: в кэш не пишем, в другой раз заново
+                            ent_["spans"] = [list(x) for x in spans]
+                    except Exception as e:               # noqa: BLE001
+                        spans = None
+                        print(f"  трек {name}: разметка вокала не вышла ({str(e)[:60]})", flush=True)
+                tr_ = music_mod.analyze(path, 15.0, rng, avoid=spans, max_s=120.0, cache=ent_,
+                                        neural=bool(b2_music))
+                if json.dumps(ent_, sort_keys=True) != before_:
+                    mcache_dirty[0] = True
+                    mcache_save()
+                if b2_music:
+                    print(f"  трек {name}: доли — {'Beat This!' if tr_.grid == 'beat_this' else 'librosa'}"
+                          f"{' (из кэша)' if cached_grid_ else ''}", flush=True)
                 # владелец 19.12: «в момент музыка тормозит» — короткий звук TikTok (≈10 с) играл по кругу: на стыке
                 # музыка обрывается и начинается снова. Такой трек — только если других нет
                 if getattr(tr_, "looped", False) and tracks_pool:
