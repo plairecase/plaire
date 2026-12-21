@@ -329,6 +329,12 @@ def test_proof_hook_from_another_world_is_a_planned_change():
     assert p.checks["world_consistency"] and proof_jump(p)
     p.script = {**p.script, "proof": None}
     assert not proof_jump(p)
+    # тот же мир по разметке, но другой дубль (другая комната) — тоже задуманная смена места
+    p.script = {**p.script, "proof": "hook"}
+    p.shots = [{**x, "world": "studio_paper"} for x in p.shots]
+    assert p.shots[0]["file"] != p.shots[1]["file"] and proof_jump(p)
+    p.shots = [{**x, "file": "same.mov"} for x in p.shots]
+    assert not proof_jump(p)
 
 
 def test_proof_hook_drops_the_loop_that_would_repeat_the_start():

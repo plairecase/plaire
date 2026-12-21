@@ -362,10 +362,12 @@ PROOF_NOTE = ("The first shot is the mandatory proof shot (the case opens and th
 
 
 def proof_jump(p) -> bool:
-    """Хук-доказательство из другого мира, чем остальные планы ролика (Блок 1)."""
+    """Хук-доказательство из другого места, чем остальные планы ролика (Блок 1): другой мир или другой дубль
+    (тест 21.12: IMG_2007 и IMG_1955 — один мир по разметке, но комната другая — режиссёр ❌ one_location)."""
     sh = [x for x in (getattr(p, "shots", None) or []) if x.get("role") != "loop"]
     return (getattr(p, "script", None) or {}).get("proof") == "hook" and len(sh) > 1 \
-        and sh[0].get("world") != (getattr(p, "checks", None) or {}).get("world")
+        and (sh[0].get("world") != (getattr(p, "checks", None) or {}).get("world")
+             or sh[0].get("file") != sh[1].get("file"))
 
 
 def no_publish_text(r: dict) -> str:
