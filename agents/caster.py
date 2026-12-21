@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 
 from agents.beats import BEATS, NEEDS
+from qc import claims as claims_mod
 
 COMPAT = {"open": {"open", "closing"}, "closed": {"closed", "opening"},
           "opening": {"open", "opening"}, "closing": {"closed", "closing"}}
@@ -194,6 +195,9 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             # духи) ставим под надпись про размер; ролик x21a поставил его под «Condom case, eco-leather»
             if v(s).get("shows_size"):
                 sc += 3 if size_text(text) else -3 if size_beat else 0
+            # Блок 1 (разбор 21.12): надпись утверждает то, чего план не показывает (коробка, что внутри, магнит,
+            # размер) — сильно назад; итог проверяет qc/claims.check по готовому плану
+            sc -= 4 * sum(1 for c_ in claims_mod.claims(text) if not claims_mod.shot_ok(c_, s["shot"]))
             if prev is not None:
                 a_, b_ = v(prev).get("end_state"), v(s).get("start_state")
                 if a_ and b_:

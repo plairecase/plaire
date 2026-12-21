@@ -2196,6 +2196,14 @@ def main(argv=None) -> int:
             pf_ = built.proof
             print(f"  ворота: внутри видно {pf_['inside_s']} с в первые 3 с (с {pf_['first_s']} с), движение хука "
                   f"{pf_['hook_flow']} % кадра/с — {'ок' if pf_['ok'] else pf_['why']}", flush=True)
+            # надпись ↔ кадр по готовому плану (с 3D-сценами гибрида) — до рендера; не сходится — не ролик дня
+            from qc import claims as claims_mod
+            built.claims_bad = claims_mod.check(built, shots_by_id, ctx.fps)
+            if built.claims_bad:
+                cw_ = "надпись ↔ кадр: " + "; ".join(built.claims_bad[:3])
+                built.gate_why = f"{built.gate_why}; {cw_}" if getattr(built, "gate_why", None) else cw_
+            print("  ворота: надпись ↔ кадр — " + ("; ".join(built.claims_bad) if built.claims_bad else "ок"),
+                  flush=True)
         if sc_["id"] in no3d:
             built.notes.append("3D-переход не попал в кадр B — заменён склейкой")
         print(f"  сценарий {sc_['id']}: " + "; ".join(f"бит {c['n']} {c['role']} → {c['file']} {c['in']:.2f}–{c['out']:.2f}"
@@ -2696,6 +2704,8 @@ def main(argv=None) -> int:
               *([f"- ворота (Блок 1): внутри чехла видно {p.proof['inside_s']} с в первые 3 с (с {p.proof['first_s']} с), "
                  f"движение хука {p.proof['hook_flow']} % кадра/с — " + ("✅" if p.proof["ok"] else "❌ " + str(p.proof["why"]))]
                 if getattr(p, "proof", None) else []),
+              *([("- надпись ↔ кадр (Блок 1): " + ("✅" if not p.claims_bad else "❌ " + "; ".join(p.claims_bad[:3])))]
+                if getattr(p, "claims_bad", None) is not None else []),
               "- проверка: " + ("✅" if not r["errors"] else "❌ " + "; ".join(r["errors"])),
               *([f"- **НЕ ПУБЛИКОВАТЬ** (qc.txt в папке): {'; '.join(r['no_publish'])}"] if r.get("no_publish") else []),
               ("- обложка: " + (f"{r['cover']['recipe']}, кадр {r['cover']['frame']}, ΔE {r['cover']['delta_e']}, "

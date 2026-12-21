@@ -20,6 +20,7 @@ import math
 import zlib
 
 from planner.script_video import lib3d_segment
+from qc import claims as claims_mod
 from render3d.sets import FIELDS
 
 # поле бренда (brand.json palette) под цвет чехла: (поле, центр поля, текст). Коньячный чехол — на светлом
@@ -285,10 +286,15 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
         return str((sb_[ci] if ci < len(sb_) and isinstance(sb_[ci], dict) else {}).get("role") or "")
 
     role_kl = role_of(kl)
-    end_on = role_kl not in REVEAL
+    # Блок 1 (разбор 21.12): надпись про коробку / размер / что внутри / магнит — 3D-финал (закрытый чехол на
+    # пустом поле) её не показывает; бит остаётся реальным кадром
+    end_txt = text_of(kl)
+    end_on = role_kl not in REVEAL and claims_mod.fits_3d(end_txt, "end")
     three_d = {kl} if end_on else set()
-    if not end_on:
+    if role_kl in REVEAL:
         notes.append(f"гибрид: последний бит — раскрытие чехла ({role_kl}), финал-сцену на него не ставим")
+    elif not end_on:
+        notes.append(f"гибрид: надпись последнего бита «{end_txt}» — про то, чего 3D-финал не показывает; реальный кадр")
     else:
         cid_e, e_e = end_c
         st = base("end", kl, WHIP, 0)
@@ -336,25 +342,27 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
     # бит раскрытия (открытый чехол, «Holds 2», «Room for two») — реальный кадр: тёмная вставка, сцена Plaire и парящий
     # чехол показывают закрытый чехол (предпросмотры 24.12 и 28.12: «Room for two» на закрытом чехле в тёмной
     # вставке). Можно только 3D с открытым чехлом и выносками (feature_open)
-    def closed_ok(i: int) -> bool:
-        return free(i) and role_of(i) not in REVEAL
+    # Блок 1 (разбор 21.12: «Arrives in a Plaire box» на 3D без коробки, «Looks like a mini wallet» на 3D без
+    # масштаба): надпись бита должна быть показана и 3D-вставкой — иначе бит остаётся реальным кадром
+    def closed_ok(i: int, kind: str) -> bool:
+        return free(i) and role_of(i) not in REVEAL and claims_mod.fits_3d(text_of(i), kind)
 
     def opt_open():
         return (feat_i, "feature_open") if allow_open and feat_i is not None and free(feat_i) \
-            and _clip(lib, "cut_open", C) else None
+            and claims_mod.fits_3d(text_of(feat_i), "feature_open") and _clip(lib, "cut_open", C) else None
 
     def opt_dark():
-        if slim_i is not None and closed_ok(slim_i) and _clip(lib, "dark_macro_edge", C):
+        if slim_i is not None and closed_ok(slim_i, "dark_macro_edge") and _clip(lib, "dark_macro_edge", C):
             return slim_i, "dark_macro_edge"
-        rest = [i for i in order if closed_ok(i)]
+        rest = [i for i in order if closed_ok(i, "dark_reveal")]
         return (rest[0], "dark_reveal") if rest and _clip(lib, "dark_reveal", C) else None
 
     def opt_float():
-        rest = [i for i in order if closed_ok(i)]
+        rest = [i for i in order if closed_ok(i, "feature_float")]
         return (rest[0], "feature_float") if rest and _clip(lib, "cut_float", C) else None
 
     def opt_scene():
-        for i in [i for i in order if closed_ok(i)]:
+        for i in [i for i in order if closed_ok(i, "sc_")]:
             got = scene_pick(lib, C, clips[i]["durationInFrames"] / fps, text_of(i), sid, recent_scenes,
                              skip=() if allow_open else OPEN_SCENES)
             if got:
@@ -388,6 +396,7 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
             cid_f, e_f = _clip(lib, shot_f, C)
             Lf = int(e_f.get("frames", 90))
             st = base("feature", ci, WHIP, WHIP)
+            st["what"] = what                                  # вид вставки — для проверки «надпись ↔ кадр» (qc/claims)
             # клип начинается так, чтобы деталь показалась через ~0.35 с после склейки: бит короткий (1–2 с),
             # выноске нужно время на чтение
             vis = [int(k) for k, row in (e_f.get("points") or {}).items()

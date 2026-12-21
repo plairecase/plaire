@@ -96,7 +96,21 @@ def feasible(script: dict, shots: list[dict], unit: float = UNIT) -> str | None:
         r = caster.cast(script, shots, ctx, unit, [script["color"]])
     except Exception as e:                               # noqa: BLE001
         return f"подбор кадров: {e}"
-    return None if r.get("ok") else ("нет кадров: " + (r.get("why") or "?"))
+    if not r.get("ok"):
+        return "нет кадров: " + (r.get("why") or "?")
+    if getattr(ctx, "gates", None):
+        # Блок 1: надпись утверждает то, чего подобранный план не показывает (коробка, что внутри, магнит, размер) —
+        # подбор кадров уже предпочёл бы годный план; раз взят этот, годного в базе нет
+        from qc import claims
+        bad = []
+        for c in r["chosen"]:
+            txt = (c["beat"].get("on_screen") or "").replace(" / ", " ")
+            sh = c["shot"]["shot"]
+            bad += [f"бит {c['beat']['n']} «{txt}» — {claims.RU[k]}" for k in claims.claims(txt)
+                    if not claims.shot_ok(k, sh, c["src_start"], c["src_start"] + c["dur"])]
+        if bad:
+            return "надпись ↔ кадр: нет плана, который показывает " + "; ".join(bad)
+    return None
 
 
 def _hook_errs(script: dict) -> list[str]:

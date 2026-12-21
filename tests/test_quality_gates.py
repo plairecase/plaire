@@ -157,3 +157,79 @@ def test_measure_ignores_frames_under_3d():
     p.props["stages"] = [{"from": 0, "durationInFrames": 60}]   # 3D поверх первых 2 с
     m = proof.measure(p, by, 30)
     assert not m["ok"] and m["inside_s"] < 1.0
+
+
+# ---------------------------------------------------------------- надпись ↔ кадр (qc/claims)
+from qc import claims                                      # noqa: E402
+
+
+def test_claim_words_and_ctas():
+    assert claims.claims("Holds 2.") == ["inside"] and claims.claims("Look inside.") == ["inside"]
+    assert claims.claims("Fits inside any pocket") == []      # про карман, а не про содержимое
+    assert claims.claims("Arrives in a Plaire box") == ["box"]
+    assert claims.claims("Looks like a mini wallet") == ["size"] and claims.claims("Pocket-sized.") == ["size"]
+    assert claims.claims("One click. Shut.") == ["magnet"] and claims.claims("Hidden magnetic closure") == ["magnet"]
+    assert claims.claims("Click the link") == []              # призыв, не щелчок
+    assert claims.claims("Ultra-slim condom case.") == []     # слоган товара, не сцена
+
+
+def test_shot_ok_uses_the_frame_map_for_inside():
+    sh = shot("op", 0.0, 5.0, p=[0.1] * 4 + [0.9] * 16, action="open", end_state="open")["shot"]
+    assert claims.shot_ok("inside", sh, 2.0, 3.0)             # внутри видно весь отрезок
+    assert not claims.shot_ok("inside", sh, 0.0, 1.0)         # ещё закрыт
+    assert claims.shot_ok("magnet", sh)                       # открывают в кадре
+    closed = shot("st1", 0.0, 4.0)["shot"]
+    assert not claims.shot_ok("magnet", closed) and not claims.shot_ok("box", closed)
+    assert claims.shot_ok("size", closed)                      # рука в кадре — масштаб есть
+    assert not claims.shot_ok("size", shot("x", 0.0, 4.0, hands="none")["shot"])
+    assert claims.shot_ok("box", shot("pk", 0.0, 4.0, world="packaging")["shot"])
+
+
+def test_3d_kinds_for_claims():
+    assert claims.fits_3d("Holds 2.", "feature_open") and claims.fits_3d("One click.", "feature_open")
+    assert not claims.fits_3d("Holds 2.", "dark_reveal") and not claims.fits_3d("Looks like a mini wallet", "sc_desk")
+    assert not claims.fits_3d("Arrives in a Plaire box", "feature_open")
+    assert claims.fits_3d("Ultra-slim eco-leather.", "dark_reveal")
+    assert claims._kind3d("lib3d:dark_macro_edge_black") == "dark_macro_edge"
+
+
+def test_hybrid_keeps_claim_beats_on_real_footage():
+    from tests.test_hybrid import BRAND, _lib, _plan
+    from planner import hybrid
+    texts = ["Bold one.", "Looks like a mini wallet", "Daily carry", "Arrives in a Plaire box", "Pocket-sized."]
+    p = _plan(texts, color="cognac")
+    notes = hybrid.apply(p, _lib(), BRAND)
+    clips = p.props["clips"]
+    stages = p.props.get("stages") or []
+    covered = {i for i, c in enumerate(clips) if c.get("lib3d")} | \
+        {i for i, c in enumerate(clips) for s_ in stages if s_["from"] <= c["from"] + c["durationInFrames"] // 2
+         < s_["from"] + s_["durationInFrames"]}
+    assert not covered & {1, 3, 4}, (covered, notes)          # размер, коробка, размер — реальные кадры
+    assert any("3D-финал" in n for n in notes)
+
+
+def test_check_flags_a_claim_on_a_3d_insert():
+    sh = shots()
+    sc = script3d()
+    sc["beats"][1]["on_screen"] = "Arrives in a Plaire box"
+    p = script_video.build(gctx(sh), sc, TRACK)
+    by = {s["shot"]["id"]: s["shot"] for s in sh}
+    bad = claims.check(p, by, 30)
+    assert any("коробку" in b for b in bad)                   # реальные планы базы коробки не показывают
+    ok = script_video.build(gctx(sh), script3d(), TRACK)
+    assert claims.check(ok, by, 30) == []                     # «Holds 2.» на плане, где внутри видно
+    # 3D-вставка с закрытым чехлом под «Holds 2.» — несоответствие
+    k = next(i for i, sc_ in enumerate(ok.props["screens"]) if sc_.get("text") == "Holds 2.")
+    c = ok.props["clips"][k]
+    ok.props["stages"] = [{"kind": "feature", "what": "feature_float", "from": c["from"],
+                           "durationInFrames": c["durationInFrames"]}]
+    assert any("что внутри" in b for b in claims.check(ok, by, 30))
+
+
+def test_evening_feasibility_rejects_an_unshowable_claim():
+    from agents import checks
+    sc = script3d()
+    sc["beats"][1]["on_screen"] = "Arrives in a Plaire box"
+    why = checks.feasible(sc, shots(), unit=0.6)
+    assert why and "надпись ↔ кадр" in why and "коробку" in why
+    assert checks.feasible(script3d(), shots(), unit=0.6) is None
