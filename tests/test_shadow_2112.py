@@ -87,7 +87,30 @@ def test_agents_scenario_falls_back_to_same_colour_then_other_colour_video():
     assert only_black["fallback"]["id"] == "2026-12-20_studio3d_black"
 
 
-def test_shadow_extended_to_the_end_of_holiday_plan_and_stage_3_still_off():
+def test_stage_3_on_with_holiday_shadow_until_28_12():
+    from agents import evening
     a = CFG["agents"]
-    assert a["shadow"] is True and a["shadow_until"] == "2026-12-28"
-    assert a["enabled"] is False                                    # этап 3 — только по слову владельца
+    assert a["enabled"] is True and a["shadow"] is True and a["shadow_until"] == "2026-12-28"   # владелец 21.12
+    eve = dt.date(2026, 12, 21)
+    # праздничный слот: ролик дня — праздничный план, сценарий агентов — тень (ролик для сравнения)
+    assert evening.holiday_shadow(a, eve, "final_days") and not evening.shadow_on(a, eve)
+    assert evening.active(a, eve)
+    # 29.12 не праздник — сценарий агентов идёт в ролик дня, тени нет; после 28.12 праздничной тени нет
+    assert not evening.holiday_shadow(a, dt.date(2026, 12, 28), None)
+    assert not evening.holiday_shadow(a, dt.date(2026, 12, 29), "new_year")
+    assert not evening.holiday_shadow({**a, "enabled": False}, eve, "final_days")
+
+
+def test_director_never_changes_holiday_texts():
+    from agents import fixes
+    sc = {"id": "x21a", "locked_text": True, "hook": {"text": ["Order today for Christmas"]},
+          "hook_backup": "Slim case.", "beats": [
+              {"n": 1, "role": "a_introducing_open", "beats": [1, 4], "on_screen": "Order today for Christmas"},
+              {"n": 2, "role": "a_fact_single", "beats": [5, 8], "on_screen": "Arrives in a Plaire box"},
+              {"n": 3, "role": "loop", "beats": [9, 10]}]}
+    new_sc, _, notes = fixes.apply(sc, [{"op": "shorten_text", "beat": 1}, {"op": "shorten_text", "beat": 2},
+                                        {"op": "move_text", "beat": 2, "zone": "top"}], None)
+    assert [b.get("on_screen") for b in new_sc["beats"][:2]] == ["Order today for Christmas", "Arrives in a Plaire box"]
+    assert new_sc["hook"]["text"] == ["Order today for Christmas"]
+    assert new_sc["beats"][1].get("text_zone") == "top"                  # место надписи — можно
+    assert sum("праздничный текст не меняем" in n for n in notes) == 2

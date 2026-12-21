@@ -6,7 +6,7 @@
 - move_text(beat=n, zone=Z)    — надпись бита n в зону top / bottom безопасной области;
 - shorten_text(beat=n)         — короче: для хука — запасной хук, иначе первая фраза; не вышло — без изменений;
 - change_transition(to=X)      — склейки zoom_blur / zoom_spin или 3D-переход (t_*), «none» — без 3D-перехода.
-Код не придумывает тексты: укорачивает только из того, что уже есть в сценарии.
+Код не придумывает тексты: укорачивает только из того, что уже есть в сценарии; праздничные (locked_text) не трогает.
 """
 from __future__ import annotations
 
@@ -85,6 +85,9 @@ def apply(script: dict, fixes: list[dict], cast: list[dict] | None = None) -> tu
         elif op == "move_text" and b and fx.get("zone") in ("top", "bottom"):
             b["text_zone"] = fx["zone"]
             notes.append(f"бит {n}: надпись — {fx['zone']}")
+        elif op == "shorten_text" and b and b.get("on_screen") and sc.get("locked_text"):
+            # праздничный план (раздел 5 брифа 15.12): тексты не перефразируем и не укорачиваем — этап 3 21.12
+            notes.append(f"бит {n}: праздничный текст не меняем — оставлено")
         elif op == "shorten_text" and b and b.get("on_screen"):
             new = _shorter(b["on_screen"], sc.get("hook_backup"), n == beats[0]["n"])
             if new and new != b["on_screen"]:

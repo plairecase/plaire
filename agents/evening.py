@@ -315,10 +315,21 @@ def style_mode(mode: str, cfg: dict, days: int = 10) -> int:
     return 0
 
 
-def shadow_on(ac: dict, today: dt.date) -> bool:
-    """Тень (этап 2): включена владельцем и не закончилась (agents.shadow_until — последний вечер, UTC)."""
+def shadow_window(ac: dict, today: dt.date) -> bool:
+    """Окно тени: agents.shadow и не позже agents.shadow_until (последний вечер, UTC)."""
     until = ac.get("shadow_until")
-    return bool(ac.get("shadow")) and not ac.get("enabled") and (not until or today.isoformat() <= str(until))
+    return bool(ac.get("shadow")) and (not until or today.isoformat() <= str(until))
+
+
+def shadow_on(ac: dict, today: dt.date) -> bool:
+    """Тень (этап 2): включена владельцем и не закончилась, агенты ролик дня не делают."""
+    return shadow_window(ac, today) and not ac.get("enabled")
+
+
+def holiday_shadow(ac: dict, today: dt.date, holiday) -> bool:
+    """Этап 3 включён (владелец 21.12), но завтра праздничный слот — ролик дня делает праздничный план; в окне тени
+    сценарий агентов всё равно пишем и собираем ролик для сравнения (тень до 28.12, владелец 21.12 «Да»)."""
+    return bool(holiday) and bool(ac.get("enabled")) and shadow_window(ac, today)
 
 
 def active(ac: dict, today: dt.date) -> bool:
@@ -365,13 +376,15 @@ def main(argv=None) -> int:
         log.append(f"Без чехла по утренней проверке «чехол в кадре» — вечером не беру: {state['no_case']} планов")
     client = llm.make_client()
     out: dict = {"date": day.isoformat()}
+    holiday = None
     scout_res = None
     rc = 0
     try:
         if a.mode in ("evening", "measure"):
             from planner import xmas
             holiday = xmas.phase_for(day, state["calendar"] or xmas.DEFAULT_CALENDAR)
-            if a.mode == "evening" and holiday and ac.get("enabled"):
+            if a.mode == "evening" and holiday and ac.get("enabled") \
+                    and not holiday_shadow(ac, dt.datetime.now(dt.timezone.utc).date(), holiday):
                 log.append(f"{day} — праздничный слот (planner/xmas.py главный) — сценарий агентов не пишем")
             else:
                 if holiday:
@@ -408,7 +421,8 @@ def main(argv=None) -> int:
     finally:
         if spend.rows:
             drive.write_json(f"{st}/agents_budget.json", spend.data)
-        if out.get("winner") and a.mode == "evening" and shadow_on(ac, dt.datetime.now(dt.timezone.utc).date()):
+        now_d = dt.datetime.now(dt.timezone.utc).date()
+        if out.get("winner") and a.mode == "evening" and (shadow_on(ac, now_d) or holiday_shadow(ac, now_d, holiday)):
             # тень (§5 этап 2): workflow соберёт по этому сценарию ролик для сравнения в Done/_agents_TEST
             (WORK / "agents_shadow_day.txt").write_text(day.isoformat(), encoding="utf-8")
         md = report(out, spend, log, scout_res, a.mode)

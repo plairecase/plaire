@@ -1525,8 +1525,21 @@ def main(argv=None) -> int:
         try:
             sheets = vision_check.beat_sheets(final, p.props["clips"], WORK / f"dir_{name}")
             director_calls[sid] = director_calls.get(sid, 0) + 1
+            locked_ = bool(p.script.get("locked_text"))
+            codes_ = "; ".join(errs) or "все проверки кода прошли"
+            if locked_:
+                codes_ += ("; on-screen texts are the owner's fixed holiday copy: do not judge the hook wording, "
+                           "never request shorten_text")
             r_ = vision_check.direct(sheets, vision_check.text_timeline(p.props), vision_check.script_lines(p.script),
-                                     "; ".join(errs) or "все проверки кода прошли", director_client, director_spend, cfg)
+                                     codes_, director_client, director_spend, cfg)
+            if locked_:
+                # праздничный план (раздел 5): формулировку хука не судим и не укорачиваем — как relax у простой
+                # проверки; единственная претензия к тексту, который менять нельзя, — не повод для пересборки
+                hook_only_ = "hook_states_benefit" in r_["failed"] and len(r_["failed"]) == 1
+                r_["failed"] = [k_ for k_ in r_["failed"] if k_ != "hook_states_benefit"]
+                r_["fixes"] = [f_ for f_ in r_["fixes"] if f_.get("op") != "shorten_text"]
+                if hook_only_ and not r_["pass"]:
+                    r_["pass"] = True
         except (llm_a.AgentOff, llm_a.AgentFailed) as e:
             print(f"  режиссёр: {e}", flush=True)
             return {"_off": str(e)}

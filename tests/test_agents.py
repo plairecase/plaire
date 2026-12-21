@@ -505,7 +505,7 @@ def test_shadow_window_ends_by_itself():
     assert not evening.shadow_on({**ac, "enabled": True}, dt.date(2026, 12, 18))
     assert not evening.active({"enabled": False, "shadow": False}, dt.date(2026, 12, 18))
     cfg_ac = CFG["agents"]
-    assert cfg_ac["enabled"] is False                                              # ролик дня — как раньше
+    assert cfg_ac["enabled"] is True                                               # этап 3 — владелец 21.12
 
 
 def test_short_captions_tail_does_not_count_as_similar():
