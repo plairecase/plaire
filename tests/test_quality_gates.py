@@ -418,3 +418,18 @@ def test_hybrid_finale_with_its_own_logo_drops_the_card():
     p.props["endFrame"] = {"from": 200, "durationInFrames": 25, "card": True, "site": "plaire.eu", "color": "white"}
     hybrid.apply(p, _lib(), BRAND, "brand_logo/plaire.png")
     assert p.props["stages"][-1]["kind"] == "end" and p.props["endFrame"] is None
+
+
+def test_claim_that_no_part_of_the_take_shows_rejects_the_script_before_render():
+    # _agents_TEST/8: «Hidden magnet closes it.» на куске, где чехол уже закрыт — не рендерим, а пересобираем
+    sh = shots()
+    cl = shot("cl", 0.0, 8.0, action="close", start_state="open", end_state="closed")
+    cl["shot"]["inside"] = {**_entry([0.0] * 32, a=0.0), "st": "e" * 31 + "c"}   # щелчок в последнем кадре
+    sh.append(cl)
+    sc = script3d()
+    sc["beats"][1].update(on_screen="Snaps shut.", shot_need={"need": "close_click"})
+    with pytest.raises(script_video.ScriptError, match="надпись ↔ кадр"):
+        script_video.build(gctx(sh), sc, TRACK)
+    c = gctx(sh)
+    c.gates = {"relaxed": True}                                  # ничего не вышло — собираем, но «не публиковать»
+    assert script_video.build(c, sc, TRACK).segments

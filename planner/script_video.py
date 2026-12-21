@@ -15,6 +15,7 @@ from agents import caster
 from agents.beats import BEATS, LOOP_ALIASES, TYPES, LAYOUTS, PACES, SFX, TEXT_ANIMS, reading_s, screen_lines, unknown
 from planner.templates import Plan, Segment, bbox, brand, frames, seg
 from planner.worlds import COMPAT, TRANS3D, _transition, v
+from qc import claims as claims_mod
 
 DUR_S = (6.0, 15.0)
 
@@ -450,6 +451,17 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     cast = caster.cast(script, ctx.shots, ctx, unit, colors)
     if not cast["ok"]:
         raise ScriptError("нет кадров: " + cast["why"])
+    if gates and not gates.get("relaxed"):
+        # Блок 1 (тест 21.12, _agents_TEST/8): надпись про щелчок / магнит / «внутри» на куске дубля, где этого не
+        # видно по кадрам, — до рендера, как и бит доказательства: другой трек (другие длины битов) или запасной
+        # сценарий; «не публиковать» — только когда не вышло ничего
+        bad_ = [f"«{ch['beat'].get('on_screen')}» — {ch['shot']['file']['name']}" for ch in cast["chosen"]
+                if ch["shot"]["shot"].get("inside") and any(
+                    c_ in ("click", "magnet", "inside") and not claims_mod.shot_ok(
+                        c_, ch["shot"]["shot"], ch["src_start"], ch["src_start"] + ch["dur"])
+                    for c_ in claims_mod.claims(ch["beat"].get("on_screen") or ""))]
+        if bad_:
+            raise ScriptError("надпись ↔ кадр: " + "; ".join(bad_) + " — в этом куске дубля не видно")
     C, W = cast["color"], cast["world"]
     layout0 = vp.get("layout", "L1")
     anim = vp.get("text_anim", "reveal")
