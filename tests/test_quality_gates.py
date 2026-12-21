@@ -306,3 +306,26 @@ def test_case_seen_from_frame_states_overrides_the_colour_detector(monkeypatch):
     sg.src_start = 10.2
     r = visible.refine(sg, "x", entry={**e, "st": "cccccccc"})
     assert r["before"] >= visible.MIN_SEEN and r["after"] >= visible.MIN_SEEN
+
+
+def test_magnet_and_click_follow_the_frames_of_the_cut():
+    # IMG_1955 вторая половина: открыт → закрывают → закрыт; «Hidden magnet closes it.» на закрытом куске — нет
+    e = {**_entry([0.0] * 16, a=4.0), "st": "eeoocccccccccccc"}
+    sh = shot("x", 4.0, 4.0, action="close", start_state="open", end_state="closed")["shot"]
+    sh["inside"] = e
+    assert claims.shot_ok("click", sh, 4.0, 5.5) and claims.shot_ok("magnet", sh, 4.0, 5.5)
+    assert not claims.shot_ok("click", sh, 5.2, 7.7) and not claims.shot_ok("magnet", sh, 5.2, 7.7)
+    still = {**_entry([0.0] * 8, a=0.0), "st": "eeeeeeee"}
+    sh2 = shot("y", 0.0, 2.0, action="static", start_state="open", end_state="open")["shot"]
+    sh2["inside"] = still
+    assert claims.shot_ok("magnet", sh2, 0.0, 2.0) and not claims.shot_ok("click", sh2, 0.0, 2.0)
+
+
+def test_proof_hook_from_another_world_is_a_planned_change():
+    from scripts.make_videos import proof_jump
+    sh = shots()
+    p = script_video.build(gctx(sh), script3d(), TRACK)
+    assert p.shots[0]["world"] == "street_hands" and p.checks["world"] == "studio_paper"
+    assert p.checks["world_consistency"] and proof_jump(p)
+    p.script = {**p.script, "proof": None}
+    assert not proof_jump(p)

@@ -355,6 +355,19 @@ def contact(video: Path, out: Path, n: int = 9, screens: list | None = None) -> 
     return out
 
 
+PROOF_NOTE = ("The first shot is the mandatory proof shot (the case opens and the condoms inside are visible in the "
+              "first 3 s). It may come from another location than the rest: that single change of place after the "
+              "first shot is intentional (the owner allows mixing street and studio footage) — do not fail "
+              "one_location or shots_feel_continuous for it.")
+
+
+def proof_jump(p) -> bool:
+    """Хук-доказательство из другого мира, чем остальные планы ролика (Блок 1)."""
+    sh = [x for x in (getattr(p, "shots", None) or []) if x.get("role") != "loop"]
+    return (getattr(p, "script", None) or {}).get("proof") == "hook" and len(sh) > 1 \
+        and sh[0].get("world") != (getattr(p, "checks", None) or {}).get("world")
+
+
 def no_publish_text(r: dict) -> str:
     """qc.txt ролика «не публиковать» (Блок 1, 21.12): по-русски, без id файлов Диска — только причины."""
     lines = ["НЕ ПУБЛИКОВАТЬ — ролик не прошёл проверку качества.", ""]
@@ -1487,8 +1500,10 @@ def main(argv=None) -> int:
                                               "(text 'Made to carry.'), then back to the first frame (loop)"}.get(p.template, "")
                 sc0 = getattr(p, "script", None) or {}
                 mixed_ = bool(sc0.get("mix"))
-                relax_ = ({"one_location", "shots_feel_continuous"} if mixed_ else set()) | \
+                relax_ = ({"one_location", "shots_feel_continuous"} if mixed_ or proof_jump(p) else set()) | \
                     ({"hook_states_benefit"} if sc0.get("locked_text") else set())
+                if proof_jump(p):
+                    intent += " " + PROOF_NOTE
                 if any(c_.get("size") for c_ in getattr(p, "cast", None) or []):
                     intent += " " + vision_check.SIZE_NOTE            # план масштаба владельца (IMG_1951)
                 vq = vision_check.check(sheet, p.purpose, vision_client, vision_usage, intent, relax_, mixed_)
@@ -1579,6 +1594,8 @@ def main(argv=None) -> int:
             if locked_:
                 codes_ += ("; on-screen texts are the owner's fixed holiday copy: do not judge the hook wording, "
                            "never request shorten_text")
+            if proof_jump(p):
+                codes_ += "; " + PROOF_NOTE
             r_ = vision_check.direct(sheets, vision_check.text_timeline(p.props), vision_check.script_lines(p.script, cast_),
                                      codes_, director_client, director_spend, cfg)
             if locked_:
@@ -1588,6 +1605,13 @@ def main(argv=None) -> int:
                 r_["failed"] = [k_ for k_ in r_["failed"] if k_ != "hook_states_benefit"]
                 r_["fixes"] = [f_ for f_ in r_["fixes"] if f_.get("op") != "shorten_text"]
                 if hook_only_ and not r_["pass"]:
+                    r_["pass"] = True
+            if proof_jump(p):
+                # смена места после хука-доказательства задумана (владелец 19.12 разрешил мешать места) — как relax у
+                # простой проверки: одна эта претензия — не повод для пересборки и пометки «не публиковать»
+                jump_only_ = bool(r_["failed"]) and set(r_["failed"]) <= {"one_location", "shots_feel_continuous"}
+                r_["failed"] = [k_ for k_ in r_["failed"] if k_ not in ("one_location", "shots_feel_continuous")]
+                if jump_only_ and not r_["pass"]:
                     r_["pass"] = True
         except (llm_a.AgentOff, llm_a.AgentFailed) as e:
             print(f"  режиссёр: {e}", flush=True)

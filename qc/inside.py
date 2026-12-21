@@ -287,3 +287,10 @@ def seen_share(entry: dict | None) -> float | None:
     if not entry or entry.get("v") != VERSION or not entry.get("st"):
         return None
     return sum(1 for c in entry["st"] if c != "n") / max(1, len(entry["st"]))
+
+
+def states(entry: dict | None, a: float, b: float) -> str | None:
+    """Состояния кадров карты в отрезке [a, b] исходника (буквы CODE); None — карты нет."""
+    if not entry or entry.get("v") != VERSION or not entry.get("st"):
+        return None
+    return "".join(c for t, c in zip(times(entry), entry["st"]) if a - 1e-6 <= t <= b + 1e-6)

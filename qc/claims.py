@@ -52,10 +52,20 @@ def shot_ok(claim: str, shot: dict, a: float | None = None, b: float | None = No
     if claim == "size":
         return bool(v.get("shows_size") or v.get("shows_profile")) or v.get("hands") in ("bare", "gloves") \
             or v.get("setting") in ("pocket_bag", "wallet_before")
-    if claim == "click":
-        return v.get("action") in ("open", "close") or v.get("start_state") != v.get("end_state")
-    if claim == "magnet":
-        # магниты — две точки на открытом чехле (тест 21.12: «Hidden magnet.» на открытом IMG_1386 — правда)
+    if claim in ("click", "magnet"):
+        # по кадрам отрезка, если есть карта (тест 21.12: «Hidden magnet closes it.» встала на конец IMG_1955, где
+        # чехол уже закрыт, — разметка всего плана говорила «закрывают»)
+        st = None
+        if shot.get("inside") and a is not None and b is not None:
+            from qc import inside
+            st = inside.states(shot["inside"], a, b)
+        if st:
+            is_open = [c in "oie" for c in st if c != "n"]
+            moves = any(x != y for x, y in zip(is_open, is_open[1:]))
+            # магниты — две точки на открытом чехле (тест 21.12: «Hidden magnet.» на открытом IMG_1386 — правда)
+            return moves or (claim == "magnet" and sum(is_open) >= 0.5 * max(1, len(is_open)))
+        if claim == "click":
+            return v.get("action") in ("open", "close") or v.get("start_state") != v.get("end_state")
         return shot_ok("click", shot) or "open" in (v.get("start_state"), v.get("end_state"))
     return True
 

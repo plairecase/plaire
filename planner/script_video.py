@@ -723,11 +723,16 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
 def checks(plan: Plan, unit: float) -> dict:
     fps = plan.props["fps"]
     shots = [x for x in plan.shots if x["role"] != "loop"]
-    total = sum(x["dur"] for x in plan.shots) or 1
+    # Блок 1: хук-доказательство (чехол открывается, внутри видно) берётся из любого мира — смена места после
+    # него задумана (владелец 19.12: можно мешать уличные и студийные); единство мира — по остальным битам
+    if (getattr(plan, "script", None) or {}).get("proof") == "hook" and len(shots) > 2:
+        shots = shots[1:]
+    total = sum(x["dur"] for x in plan.shots if x in shots or x["role"] == "loop") or 1
     worlds = [x["world"] for x in shots]
     main = max(set(worlds), key=worlds.count)
     # a_match_cut_pair по замыслу переносит чехол в другой мир — это не нарушение единства мира
-    share = sum(x["dur"] for x in plan.shots if x["world"] == main or x["role"] == "a_match_cut_pair") / total
+    share = sum(x["dur"] for x in plan.shots if (x in shots or x["role"] == "loop")
+                and (x["world"] == main or x["role"] == "a_match_cut_pair")) / total
     hands = [x["hands"] for x in shots if x["hands"] in ("bare", "gloves")]
     colors = [x["color"] for x in shots if x["color"] in ("black", "cognac")]
     # у свайпа/наезда с перекрытием склейка — в конце перекрытия (план B начат раньше на frames)
