@@ -91,14 +91,20 @@ def load_state(drive, cfg: dict) -> dict:
     from analyze import drive as _d  # noqa: F401 — тот же модуль, что передан
     from scripts.make_videos import load_shots
     st = cfg["drive"]["state"]
+    from planner import visible as vis
     index = drive.read_json(f"{st}/clips_index.json", {})
     shots = load_shots(index, cfg) if index else []
+    # планы, где утренняя проверка «чехол в кадре» чехла не нашла, — вечером не берём: тень 20–21.12 — вечером
+    # кадров «хватало», утром монтаж их отбрасывал, и сценарий агентов не вставал (0 из 3)
+    no_case = vis.remembered_bad(drive.read_json(f"{st}/{vis.MEMORY}", {}), dt.datetime.now(dt.timezone.utc).date())
+    n_all = len(shots)
+    shots = [s for s in shots if s["shot"]["id"] not in no_case]
     try:
         raw = drive._run("cat", f"{drive.REMOTE}{st}/archive/index.jsonl", missing_ok=True) or ""
     except Exception:                                    # noqa: BLE001
         raw = ""
     archive = sorted((json.loads(x) for x in raw.splitlines() if x.strip()), key=lambda r: (r.get("date", ""), r.get("id", "")))
-    return {"shots": shots, "archive": archive,
+    return {"shots": shots, "archive": archive, "no_case": n_all - len(shots),
             "used": drive.read_json(f"{st}/used.json", {"days": []}),
             "lessons": drive.read_json(f"{st}/editor_lessons.json", {}),
             "trends": drive.read_json(f"{st}/agents/trends.json", {}),
@@ -351,8 +357,12 @@ def main(argv=None) -> int:
             return 0
     state = load_state(drive, cfg)
     print(f"Годных планов: {len(state['shots'])}; в архиве {len(state['archive'])} роликов", flush=True)
+    if state.get("no_case"):
+        print(f"Без чехла по утренней проверке — не беру: {state['no_case']} планов", flush=True)
     spend = llm.Spend(cfg, state["budget"])
     log: list[str] = []
+    if state.get("no_case"):
+        log.append(f"Без чехла по утренней проверке «чехол в кадре» — вечером не беру: {state['no_case']} планов")
     client = llm.make_client()
     out: dict = {"date": day.isoformat()}
     scout_res = None

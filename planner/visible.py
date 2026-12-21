@@ -8,11 +8,15 @@
 """
 from __future__ import annotations
 
+import datetime as dt
+
 EDGE = 0.15
 MIN_SEEN = 0.9            # 16.12 «не хочу видеть глупых ошибок»: чехол виден ≥ 90 % плана
 AREA_MIN = 0.006            # пятно чехла ≥ 0.6 % кадра
 EDGE_AREA_MIN = 0.04       # у края кадра — только крупное пятно (≥ 4 % кадра)
 SOLID_MIN = 0.6             # и плотное (тёмный фон / тени — рыхлые)
+MEMORY = "visible_bad.json"  # _autoedit_state: планы, где утренняя проверка не нашла чехла, — вечер их не берёт
+MEMORY_DAYS = 30            # старше — забываем: исходники и детектор меняются
 BIG_W = 0.8                 # чехол шире 80 % кадра 9:16 — «слишком сильный зум» (16.12); 19.12 предпросмотр: сдвиг
                             # «туда, где чехол виден» увёл план в момент, где чехол на весь кадр и тиснение крупно
 
@@ -226,3 +230,24 @@ def _refine(sg, tr: list[tuple], lo: float, hi: float, first: bool) -> dict:
         sg.src_start = round(best[0], 3)
         res["after"] = round(max(0.0, best[1]), 2)
     return res
+
+
+
+def remember(mem: dict | None, bad: set, ok: set, day: dt.date) -> dict:
+    """Память проверки «чехол в кадре» для вечера агентов (тень 20–21.12: вечером кадров «хватало», утром монтаж
+    отбрасывал эти планы — «чехла не видно» — и сценарий агентов не вставал). bad — в дубле чехла не нашли,
+    ok — нашли (план снова годен; если в этом запуске план был и там и там — как утром, не годен).
+    → {"shots": {id плана: {"day", "times"}}}; id — с id файла Диска, поэтому только в _autoedit_state, не в лог."""
+    shots = {k: dict(v) for k, v in ((mem or {}).get("shots") or {}).items()}
+    for sid in set(ok) - set(bad):
+        shots.pop(sid, None)
+    for sid in bad:
+        shots[sid] = {"day": day.isoformat(), "times": int((shots.get(sid) or {}).get("times", 0)) + 1}
+    cut = (day - dt.timedelta(days=MEMORY_DAYS)).isoformat()
+    return {"shots": {k: v for k, v in sorted(shots.items()) if str(v.get("day", "")) >= cut}}
+
+
+def remembered_bad(mem: dict | None, day: dt.date) -> set:
+    """Планы без чехла по утренним проверкам последних MEMORY_DAYS дней."""
+    cut = (day - dt.timedelta(days=MEMORY_DAYS)).isoformat()
+    return {k for k, v in ((mem or {}).get("shots") or {}).items() if str(v.get("day", "")) >= cut}

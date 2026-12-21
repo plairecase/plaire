@@ -79,6 +79,17 @@ def format_colours(scripts_arg) -> list[str]:
     return [c for c in rest.split(",") if c] if head == "daily" else []
 
 
+def agents_fallback(sc: dict, day_scripts: list[dict]) -> dict:
+    """Запасные ролики под сценарий агентов: не встал на кадрах/треках — закреплённый формат того же цвета, потом
+    ролик дня другого цвета (как у обычного дня, xmas.with_day_alternates). Тень 20.12: не собрались ни сценарий
+    агентов, ни коньячный studio3d — запуск кончился без ролика; с этапом 3 это был бы день без ролика."""
+    from planner import xmas
+    same = [x for x in day_scripts if x.get("color") == sc.get("color")] or list(day_scripts)
+    if not same:
+        return sc
+    return {**sc, "fallback": xmas.with_day_alternates(same[0], day_scripts)}
+
+
 def run_folder(today, xmas_day, id_days: list, preview: bool) -> str:
     """Папка Done запуска: день по Таллину; праздничный сценарий другой даты и любой предпросмотр — _xmas_TEST.
     19.12 (сквозная проверка): «preview:daily:…» шёл в Done/<сегодня>, и ежедневный запуск этого дня счёл бы, что
@@ -1845,11 +1856,9 @@ def main(argv=None) -> int:
         if not agents_arg and xmas_a.phase_for(now.date(), cal_a):
             agents_note = "праздничный слот — ролик по праздничному плану, сценарий агентов не берём"
         elif chosen_ and chosen_.get("script"):
-            sc_a = dict(chosen_["script"])
             from planner import daily_format as df_a
-            fb_ = [x for x in df_a.scripts_for(now.date(), shots, used_all.get("days", [])) if x["color"] == sc_a["color"]]
-            if fb_:
-                sc_a["fallback"] = fb_[0]                  # сценарий не встал на кадрах/треках — закреплённый формат
+            sc_a = agents_fallback(dict(chosen_["script"]),
+                                   df_a.scripts_for(now.date(), shots, used_all.get("days", [])))
             scripts = [sc_a]
             agents_note = (f"сценарий агентов {sc_a['id']} (формат {sc_a.get('format')}, критик "
                            f"{(chosen_.get('critic') or {}).get('total', '?')} из 21)")
@@ -1929,6 +1938,7 @@ def main(argv=None) -> int:
 
     from planner import visible as visible_mod
     nbad = [0]
+    vis_seen: dict = {"bad": set(), "ok": set()}       # память для вечера агентов (_autoedit_state/visible_bad.json)
 
     def check_visible(p) -> set:
         """Чехол в каждом плане — до рендера: отрезок сдвигается туда, где чехол виден (цвет + CLIP); не нашли
@@ -1952,6 +1962,8 @@ def main(argv=None) -> int:
                           "лучше в дубле нет"))
                 p.visible_notes.append(msg)
                 print("  чехол в кадре: " + msg, flush=True)
+            if vr and sg.shot_id:
+                vis_seen["bad" if vr["after"] < visible_mod.MIN_SEEN else "ok"].add(sg.shot_id)
             if vr and vr["after"] < visible_mod.MIN_SEEN and sg.shot_id:
                 bad_.add(sg.shot_id)
                 p.visible_bad = getattr(p, "visible_bad", []) + [f"{sg.name} {sg.src_start:.1f} с"]
@@ -2232,6 +2244,16 @@ def main(argv=None) -> int:
             ctx.day_hooks.add(best["plan"].hook_id)
             ctx.avoid_texts |= set(getattr(best["plan"], "text_ids", []))
             ctx.avoid_color = best["plan"].color
+    if not args.local and (vis_seen["bad"] or vis_seen["ok"]):
+        # до выхода «ни одного ролика»: именно такой запуск (тень 20.12) должен научить вечер не брать эти планы
+        try:
+            mem_path = f"{dcfg['state']}/{visible_mod.MEMORY}"
+            mem_ = visible_mod.remember(drive.read_json(mem_path, {}), vis_seen["bad"], vis_seen["ok"], now.date())
+            drive.write_json(mem_path, mem_)
+            print(f"  память «чехла не видно»: в этом запуске {len(vis_seen['bad'])} планов, всего "
+                  f"{len(mem_['shots'])} — вечерний запуск агентов их не берёт", flush=True)
+        except Exception as e:                           # noqa: BLE001 — память не должна ронять монтаж
+            print(f"  память «чехла не видно» не записана: {str(e)[:120]}", flush=True)
     if not results:
         raise SystemExit("Не удалось собрать ни одного ролика: мало годных исходников для шаблонов «одного мира»")
 
