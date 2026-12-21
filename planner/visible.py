@@ -107,9 +107,8 @@ def frame_scores(frames: list) -> tuple[list[float], list[float], list[float]]:
     return aes, sharp, motion
 
 
-def track(src, a: float, b: float, hdr: bool, bbox, color: str, fps: int = 4) -> list[tuple]:
-    """(время, виден ли чехол, эстетика, резкость, движение) по кадрам дубля [a, b] — 4 к/с, кроп 9:16 как в
-    нарезке, 540×960."""
+def frames916(src, a: float, b: float, hdr: bool, bbox, fps: int = 4) -> list:
+    """Кадры дубля [a, b] (BGR, 540×960) с кадрированием 9:16 как в нарезке; кадр i — момент a + (i + 0.5) / fps."""
     import subprocess
     import numpy as np
     from covers.select_frame import _crop916, _cx, _tm
@@ -122,7 +121,16 @@ def track(src, a: float, b: float, hdr: bool, bbox, color: str, fps: int = 4) ->
     if r.returncode != 0 or not n:
         return []
     arr = np.frombuffer(r.stdout[:n * w * h * 3], np.uint8).reshape(n, h, w, 3)
-    frames = [arr[i] for i in range(n)]
+    return [arr[i] for i in range(n)]
+
+
+def track(src, a: float, b: float, hdr: bool, bbox, color: str, fps: int = 4) -> list[tuple]:
+    """(время, виден ли чехол, эстетика, резкость, движение) по кадрам дубля [a, b] — 4 к/с, кроп 9:16 как в
+    нарезке, 540×960."""
+    frames = frames916(src, a, b, hdr, bbox, fps)
+    n = len(frames)
+    if not n:
+        return []
     masks = [blob(f, color) for f in frames] if color in ("black", "cognac") else None
     oks = confirm(frames, color, masks)
     bigs = big(frames, color, masks)

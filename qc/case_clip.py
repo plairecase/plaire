@@ -46,6 +46,52 @@ def available() -> bool:
     return _load() is not None
 
 
+def text_emb(prompts: list[str]):
+    """Нормированные вектора описаний (кэш по набору) — для других вопросов к тому же CLIP (qc/inside.py)."""
+    m = _load()
+    if m is None:
+        return None
+    key = ("text",) + tuple(prompts)
+    if key not in _M:
+        import open_clip
+        import torch
+        tok = open_clip.get_tokenizer("ViT-B-32")
+        with torch.no_grad():
+            t = m[0].encode_text(tok(list(prompts)))
+            _M[key] = t / t.norm(dim=-1, keepdim=True)
+    return _M[key]
+
+
+def image_emb(images: list):
+    """Кадры BGR (numpy) → нормированные вектора CLIP (тензор N×512); None — CLIP недоступен."""
+    m = _load()
+    if m is None:
+        return None
+    import torch
+    from PIL import Image
+    model, pre, _, _ = m
+    out = []
+    for i in range(0, len(images), 32):
+        x = torch.stack([pre(Image.fromarray(c[..., ::-1].copy())) for c in images[i:i + 32]])
+        with torch.no_grad():
+            f = model.encode_image(x)
+            out.append(f / f.norm(dim=-1, keepdim=True))
+    return torch.cat(out) if out else torch.zeros((0, 512))
+
+
+def group_p(images: list, yes: list[str], no: list[str]) -> list[float] | None:
+    """Вероятность группы описаний «да» среди «да + нет» для каждого кадра (софтмакс CLIP)."""
+    m = _load()
+    if m is None:
+        return None
+    if not images:
+        return []
+    t = text_emb(list(yes) + list(no))
+    f = image_emb(images)
+    pr = (m[3] * f @ t.T).softmax(dim=-1)
+    return [float(r[:len(yes)].sum()) for r in pr]
+
+
 def p_case(crops: list) -> list[float] | None:
     """Вырезки BGR (numpy) → вероятность «это чехол» для каждой; None — CLIP недоступен."""
     m = _load()
