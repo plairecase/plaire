@@ -917,6 +917,9 @@ def _transition(kind, ctx, chosen, clips, clip_roles, after3d, seg3d_layers, scr
         if getattr(ctx, "hybrid_on", False) and k == last:
             skip("финал — сцена гибрида")
             continue
+        if k == 1 and getattr(ctx, "proof_hook", False):
+            skip("хук-доказательство")                     # Блок 1: полёт закрыл бы момент «внутри видно»
+            continue
         a_shot, b_shot = real[k - 1], real[k]
         # 16.12 ролик 4: 3D-кувырок между двумя кусками одного дубля — тот же чехол на том же фоне «превращается» в
         # себя же, а на входе модель просвечивает поверх настоящего чехла. 3D-переход — только между разными дублями

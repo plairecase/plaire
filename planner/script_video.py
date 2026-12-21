@@ -398,6 +398,18 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     if sb and sb.get("avg_shot_s"):
         from planner import style_bias
         script, sb_note = style_bias.retime(script, unit, sb["avg_shot_s"], sb.get("shot_clamp", 0.3), validate)
+    # Блок 1 (21.12): бит доказательства — хук открывает чехол, внутри видно ≥ 1 с в первые 3 с (planner/proof)
+    gates = getattr(ctx, "gates", None)
+    if gates and not script.get("_xmas"):
+        from planner import proof as proof_mod
+
+        def min_u(b):
+            txt = (b.get("on_screen") or "") if b.get("role") != "loop" else ""
+            need_s = max(BEATS.get(b["role"], {}).get("min_s", 0.5), reading_s(txt) if txt else 0.0)
+            return max(1, math.ceil(need_s / unit - 1e-9))
+        script, why_p = proof_mod.reshape(script, unit, ctx.shots, min_u)
+        if why_p and not gates.get("relaxed"):
+            raise ScriptError("бит доказательства: " + why_p)
     errs = validate(script, unit)
     if errs:
         raise ScriptError("; ".join(errs))
@@ -447,8 +459,9 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         ov = tr["frames"] / fps if tr and tr["type"] in ("zoom", "whip") else 0.0
         segments.append(seg(s, max(s["shot"]["start"] + caster.EDGE, ch["src_start"] - ov), d + ov))
         if (b.get("shot_need") or {}).get("align") or (b.get("shot_need") or {}).get("case_optional") \
-                or (i == 0 and ch.get("preroll")):
-            segments[-1].locked = True                      # посадка 3D / луп-разбег / план без чехла по сценарию
+                or (i == 0 and ch.get("preroll")) or ch.get("proof"):
+            # посадка 3D / луп-разбег / план без чехла по сценарию / хук-доказательство (отрезок — по карте кадров)
+            segments[-1].locked = True
         push = {"punch_in": [1.0, 1.10], "static": [1.0, 1.0], "push_in": [1.0, 1.04],
                 "pull_out": [1.06, 1.0]}.get(b.get("motion") or "push_in", [1.0, 1.04])
         clip = {"src": "", "from": frames(t - ov, fps), "durationInFrames": frames(t + d, fps) - frames(t - ov, fps),
@@ -572,6 +585,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         # 3D-бит (hero reveal / линия света) уже занимает свой план — переход не ставим на его склейки
         is3d = [bool(BEATS.get(r_, {}).get("three")) and bool(script.get("allow_3d_beats")) for r_ in roles]
         after3d = [is3d[k_] or (k_ > 0 and is3d[k_ - 1]) for k_ in range(len(roles))]
+        # хук-доказательство: 3D-переход не садится на его склейку (полёт закрыл бы «внутри видно»)
+        ctx.proof_hook = bool(cast["chosen"] and cast["chosen"][0].get("proof"))
         tl = _transition(kind3, ctx, chosen3, clips, roles, after3d, [], screens, unit, fps, model, C)
         why_ab = dict(getattr(ctx, "trans3d_why", None) or {})
         if not tl and getattr(ctx, "trans3d_last", False) and TRANS3D[kind3]["poses"] == "AB":

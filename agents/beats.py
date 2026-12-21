@@ -22,8 +22,16 @@ def _open_to_closed(s):
                                           and v.get("end_state") in ("closed", "closing"))
 
 
+def _open_proof(s):
+    """Блок 1 (21.12): по кадрам дубля (qc/inside) видно, как чехол открывается, и потом внутри ≥ 1 с."""
+    from qc import inside
+    pr = inside.proof(s["shot"].get("inside"))
+    return bool(pr and pr["open"])
+
+
 NEEDS = {
     "any": lambda s: True,
+    "open_proof": _open_proof,
     "open_shows_2": lambda s: bool(_v(s).get("shows_inside") and _v(s).get("two_visible")),
     "open_inside": lambda s: bool(_v(s).get("shows_inside")),
     "insert": lambda s: _v(s).get("action") == "insert",

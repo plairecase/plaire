@@ -355,6 +355,16 @@ def contact(video: Path, out: Path, n: int = 9, screens: list | None = None) -> 
     return out
 
 
+def no_publish_text(r: dict) -> str:
+    """qc.txt ролика «не публиковать» (Блок 1, 21.12): по-русски, без id файлов Диска — только причины."""
+    lines = ["НЕ ПУБЛИКОВАТЬ — ролик не прошёл проверку качества.", ""]
+    lines += [f"- {w}" for w in r.get("no_publish") or []]
+    iss = r.get("no_publish_issues") or []
+    if iss:
+        lines += ["", "Замечания режиссёра:"] + [f"- {x}" for x in iss]
+    return "\n".join(lines) + "\n"
+
+
 def out_of_time(elapsed_s: float, budget_s: float, hard_s: float, director_redo: bool) -> bool:
     """Время на попытки вышло? Пересборка по правкам режиссёра — единственная, что чинит ролик по его замечаниям;
     её не отменяет обычный бюджет (он считается с начала запуска и съедается зависанием Диска и подбором музыки:
@@ -1679,6 +1689,29 @@ def main(argv=None) -> int:
     lessons_all = {} if args.local else drive.read_json(f"{dcfg['state']}/editor_lessons.json", {})
     from agents.lessons import rates as lesson_rates
     ctx.lessons = lesson_rates(lessons_all.get("items", []))
+    # Блок 1 «ворота качества» (разбор 21.12, владелец: «делай по порядку»): карта кадров «внутри видно» и движения
+    # (qc/inside, _autoedit_state/inside_map.json) → хук-доказательство и хук с движением — жёсткие фильтры.
+    # Карты нет (локальный запуск, CLIP не встал) — ворота выключены, в отчёте об этом строка
+    ctx.gates = None
+    gates_note = "выключены (config qc.gates)"
+    if (cfg.get("qc") or {}).get("gates", False) and not args.local:
+        try:
+            from qc import inside as inside_mod
+            imap_ = (drive.read_json(f"{dcfg['state']}/{inside_mod.MAP}", {}) or {}).get("shots") or {}
+            t_ = time.time()
+            n_new = inside_mod.ensure(shots, get_src, imap_, budget_s=float((cfg.get("qc") or {}).get("inside_budget_s", 300)))
+            if n_new:
+                drive.write_json(f"{dcfg['state']}/{inside_mod.MAP}", {"v": inside_mod.VERSION, "shots": imap_})
+            n_map = inside_mod.merge(shots, imap_)
+            timing["карта «внутри видно»"] = time.time() - t_
+            if n_map:
+                ctx.gates = {"relaxed": False}
+                gates_note = f"включены: карта кадров у {n_map} планов (досчитано {n_new})"
+            else:
+                gates_note = "выключены: карты кадров нет (CLIP не встал?)"
+        except Exception as e:                           # noqa: BLE001 — без карты монтаж как раньше, причина в отчёт
+            gates_note = f"выключены: карта не построена ({type(e).__name__}: {str(e)[:100]})"
+    print(f"  ворота качества: {gates_note}", flush=True)
     # бриф 20.12, часть A4: профиль стиля референсов влияет на монтаж только при style.enabled_bonus (иначе None —
     # ролик как раньше); жёсткие правила владельца (чехол в кадре, один стиль текста, без фильтров) главнее
     ctx.style_bias = None
@@ -1826,6 +1859,8 @@ def main(argv=None) -> int:
             "captions": {k: v for k, v in (r.get("captions") or {}).items() if k in ("tiktok", "instagram")},
             "platforms": ["tiktok", "instagram"], "status": "ready",
             "qc": {"passed": not r["errors"], "errors": r["errors"], "vision_notes": (r.get("visual") or {}).get("issues", [])},
+            "publish": not r.get("no_publish"),
+            **({"do_not_publish": list(r["no_publish"])} if r.get("no_publish") else {}),
             "source_clips": [f"{sg.file_id}#{sg.src_start:.2f}-{sg.src_start + sg.src_dur:.2f}" for sg in p.segments],
             "metrics": {"tiktok": None, "instagram": None},
             **(script_fields(p) if getattr(p, "script", None) else {}),
@@ -2035,6 +2070,10 @@ def main(argv=None) -> int:
                 print(f"  надпись и чехол: план {k_ + 1} {sg.name}: {why_}", flush=True)
         return bad_
 
+    shots_by_id = {s_["shot"]["id"]: s_["shot"] for s_ in shots}
+    gate_skips: list[str] = []                            # сценарии, не прошедшие ворота качества (Блок 1)
+    head_scripts = list(scripts)                          # сценарии слотов до перехода на запасные
+
     def make_script_plan(vi: int):
         sc_ = scripts[vi]
         if sc_["id"] in no3d:                             # 3D-переход не попал в кадр B → склейка (замечание в отчёт)
@@ -2090,6 +2129,8 @@ def main(argv=None) -> int:
                     except script_video.ScriptError as e2:
                         e = e2
                 print(f"  сценарий {sc_['id']} не собран: {e}", flush=True)
+                if ctx.gates and ("бит доказательства" in str(e) or "бита 1 " in str(e)):
+                    gate_skips.append(f"{sc_['id']}: {e}")
                 if sc_.get("fallback"):                   # во втором мире кадров не хватило — тот же ролик в студии
                     alt_ = " (другой ролик этого дня из плана — свой не собрался)" if sc_["fallback"].get("day_alt") \
                         and not sc_.get("day_alt") else ""
@@ -2144,6 +2185,17 @@ def main(argv=None) -> int:
             for st_ in built.props.get("stages") or []:
                 if st_.get("logo") and hybrid_logo:
                     st_["logoAspect"] = hybrid_logo["aspect"]
+        if ctx.gates:
+            # Блок 1: ворота — по готовому плану (3D-слои и сцены гибрида поверх кадра не считаются)
+            from planner import proof as proof_mod
+            built.proof = proof_mod.measure(built, shots_by_id, ctx.fps)
+            if ctx.gates.get("relaxed"):
+                built.gate_why = "ворота качества не пройдены ни одним сценарием дня: " + (ctx.gates.get("why") or "?")
+            elif not built.proof["ok"]:
+                built.gate_why = "ворота качества: " + built.proof["why"]
+            pf_ = built.proof
+            print(f"  ворота: внутри видно {pf_['inside_s']} с в первые 3 с (с {pf_['first_s']} с), движение хука "
+                  f"{pf_['hook_flow']} % кадра/с — {'ок' if pf_['ok'] else pf_['why']}", flush=True)
         if sc_["id"] in no3d:
             built.notes.append("3D-переход не попал в кадр B — заменён склейкой")
         print(f"  сценарий {sc_['id']}: " + "; ".join(f"бит {c['n']} {c['role']} → {c['file']} {c['in']:.2f}–{c['out']:.2f}"
@@ -2197,6 +2249,14 @@ def main(argv=None) -> int:
             if str(c_.get("lib3d") or "").startswith("sc_"):
                 scene_age[c_["lib3d"].rsplit("_", 1)[0]] = len(used_all.get("days", [])) + 1
 
+    def no_publish(r: dict, why: str) -> None:
+        """Ролик в Done, но не ролик дня: причина + замечания режиссёра → qc.txt в папке и manifest.publish = false."""
+        iss_ = [str(x) for x in ((r.get("visual") or {}).get("issues") or [])[:4]]
+        r.setdefault("no_publish", [])
+        if why not in r["no_publish"]:
+            r["no_publish"].append(why)
+        r["no_publish_issues"] = iss_
+
     redo: dict = {}                                       # слот → правки режиссёра (пересборка уже была)
     models_all = ctx.models
     for vi, (style, purpose) in enumerate(want):
@@ -2216,6 +2276,15 @@ def main(argv=None) -> int:
                 print(f"  время на попытки вышло ({budget_s // 60} мин), но пересборку по правкам режиссёра делаю "
                       f"(предел {hard_s // 60} мин)", flush=True)
             p = make_script_plan(vi) if scripts else make_plan(vi, style, purpose)
+            if not p and scripts and ctx.gates and not ctx.gates.get("relaxed") and gate_skips:
+                # Блок 1: ни один сценарий цепочки не прошёл ворота (нет хука-доказательства / хука с движением) —
+                # лучше ролик с пометкой «не публиковать», чем день без ролика
+                ctx.gates = {"relaxed": True, "why": "; ".join(gate_skips[-2:])[:300]}
+                scripts[vi] = head_scripts[vi]
+                print(f"  ворота качества: ни один сценарий не прошёл — собираю {scripts[vi]['id']} без них "
+                      f"(ролик будет «не публиковать»)", flush=True)
+                p = make_script_plan(vi)
+                ctx.gates = {"relaxed": False}
             if not p:
                 if redo.get(vi) and best is not None:
                     # пересборка с правками режиссёра не собралась (замер 17.12: без забракованных планов не хватило
@@ -2225,6 +2294,7 @@ def main(argv=None) -> int:
                     vb_ = best.get("visual") or {}
                     if use_director and "score" in vb_ and not vb_.get("pass"):
                         best["errors"].append("_CHECK: " + ("; ".join(vb_.get("issues", [])[:3]) or "посмотреть ролик"))
+                        no_publish(best, "режиссёр ❌, пересборка по его правкам не собралась")
                 break
             wname = f"{len(results) + 1:02d}_{p.template}_{p.purpose}__a{attempt + 1}"
             tried.append(wname)
@@ -2243,6 +2313,8 @@ def main(argv=None) -> int:
                 continue
             r["attempts"] = attempt + 1
             r["base"] = f"{len(results) + 1:02d}_{p.template}_{p.purpose}"
+            if getattr(p, "gate_why", None):
+                no_publish(r, p.gate_why)
             vf = set((r.get("visual") or {}).get("failed", []))
             if r["errors"] and vf & {"hook_states_benefit", "text_readable", "text_not_cut"}:
                 ctx.avoid_hooks.add(p.hook_id)                # хук не прошёл — в следующей попытке другой
@@ -2260,9 +2332,11 @@ def main(argv=None) -> int:
                     best = r
                     continue
                 vq_ = r.get("visual") or {}
-                if use_director and vq_.get("fixes") and not vq_.get("pass") and not redo.get(vi):
-                    from agents import fixes as fixes_a
-                    new_sc, bad_, notes_ = fixes_a.apply(scripts[vi], vq_["fixes"], getattr(p, "cast", None))
+                from agents import fixes as fixes_a
+                # Блок 1 (21.12): ❌ без правок режиссёра — правка из причины (провал хука → другой план хука)
+                fx_ = vq_.get("fixes") or fixes_a.from_failed(vq_.get("failed"))
+                if use_director and fx_ and "score" in vq_ and not vq_.get("pass") and not redo.get(vi):
+                    new_sc, bad_, notes_ = fixes_a.apply(scripts[vi], fx_, getattr(p, "cast", None))
                     redo[vi] = notes_
                     scripts[vi] = new_sc
                     ctx.bad_shots |= bad_
@@ -2280,6 +2354,8 @@ def main(argv=None) -> int:
                 if use_director and vb_ and "score" in vb_ and not vb_.get("pass"):
                     # задание 17.12 §2.3: после второго «не прошёл» ролик всё равно в Done — с пометкой и списком
                     best["errors"].append("_CHECK: " + ("; ".join(vb_.get("issues", [])[:3]) or "посмотреть ролик"))
+                    # Блок 1 (21.12): ❌ не уходит как ролик дня — в папке qc.txt «НЕ ПУБЛИКОВАТЬ» (вкладка: «Проверь»)
+                    no_publish(best, "режиссёр ❌ после пересборки" if redo.get(vi) else "режиссёр ❌, правок нет")
                 break
             if not r["errors"] or all(e.startswith("визуальная проверка не выполнена") for e in r["errors"]):
                 best = r                                  # без проверки Claude попытки ничего не изменят
@@ -2434,6 +2510,11 @@ def main(argv=None) -> int:
                 (up / "pinned_comment.txt").write_text(caps["pinned_comment"] + "\n", encoding="utf-8")
             if r["errors"]:                               # причины — только в отчёте и манифесте (файла qc.txt нет)
                 print(f"  {folder}/{remote}: {'; '.join(r['errors'])}", flush=True)
+            if r.get("no_publish"):
+                # Блок 1 (владелец 21.12 одобрил порядок): ролик с ❌ после пересборки — не ролик дня. qc.txt — только
+                # у таких роликов: вкладка публикаций показывает на карточке «Проверь»
+                (up / "qc.txt").write_text(no_publish_text(r), encoding="utf-8")
+                print(f"  {folder}/{remote}: НЕ ПУБЛИКОВАТЬ — {'; '.join(r['no_publish'])}", flush=True)
             # бриф 20.12, часть A: стиль готового ролика в цифрах — для отчёта и дрейфа (на сам ролик не влияет)
             r["style"] = style_of(src_dir / "video.mp4")
             drive.upload_dir(up, f"{dcfg['done']}/{folder}/{remote}")      # одной командой — быстрее
@@ -2612,7 +2693,11 @@ def main(argv=None) -> int:
               "- визуально (Claude): " + ("—" if not r.get("visual") else
                                           ("✅" if r["visual"]["pass"] else "❌ " + ", ".join(r["visual"]["failed"]))
                                           + ("; " + "; ".join(r["visual"].get("issues", [])[:3]) if r["visual"].get("issues") else "")),
+              *([f"- ворота (Блок 1): внутри чехла видно {p.proof['inside_s']} с в первые 3 с (с {p.proof['first_s']} с), "
+                 f"движение хука {p.proof['hook_flow']} % кадра/с — " + ("✅" if p.proof["ok"] else "❌ " + str(p.proof["why"]))]
+                if getattr(p, "proof", None) else []),
               "- проверка: " + ("✅" if not r["errors"] else "❌ " + "; ".join(r["errors"])),
+              *([f"- **НЕ ПУБЛИКОВАТЬ** (qc.txt в папке): {'; '.join(r['no_publish'])}"] if r.get("no_publish") else []),
               ("- обложка: " + (f"{r['cover']['recipe']}, кадр {r['cover']['frame']}, ΔE {r['cover']['delta_e']}, "
                                 f"попыток {r['cover']['attempts']}; " + "; ".join(r["cover"].get("notes", [])[:2])
                                 if (r.get("cover") or {}).get("status") == "ok"
@@ -2620,6 +2705,7 @@ def main(argv=None) -> int:
                                 else "cover: failed — " + (r.get("cover") or {}).get("reason", "")[:200])), ""]
     if skipped:
         L.append(f"- Пропущены шаблоны (мало исходников): {', '.join(skipped)}")
+    L.append(f"- Ворота качества (Блок 1): {gates_note}")
     L += ["## Время", ""] + [f"- {k}: {v / 60:.1f} мин" for k, v in timing.items()]
     if lessons_new and not args.local:
         try:

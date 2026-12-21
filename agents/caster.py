@@ -49,7 +49,9 @@ def candidates(beat: dict, shots: list[dict], color: str, world: str | None, dur
     test = NEEDS.get(need)
     if test is None:
         raise ValueError(f"бит {beat['n']}: неизвестный need «{need}»")
-    w = sn.get("world") or world
+    # хук-доказательство (Блок 1): мир любой — открытие из другого мира лучше хука без доказательства
+    w = None if sn.get("any_world") else (sn.get("world") or world)
+    proof = need == "open_proof"
     out = []
     mix = bool(sn.get("mix_colors")) and not sn.get("color")
     # владелец 21.12 «научи»: планы, где в кадре оба чехла (IMG_2008 — лучший «герой» библиотеки), не брал ни один
@@ -65,7 +67,7 @@ def candidates(beat: dict, shots: list[dict], color: str, world: str | None, dur
         # владелец 16.12: «можешь мешать видео с чехлами разного цвета, уличные и студийные» — оба цвета
         if mix and c in ("black", "cognac"):
             pass
-        elif c == "both" and (both_ok or (size_ok and v(s).get("shows_size"))):
+        elif c == "both" and not proof and (both_ok or (size_ok and v(s).get("shows_size"))):
             pass
         elif c != color and not (sn.get("case_optional") and c in (None, "none")):
             continue
@@ -81,8 +83,30 @@ def candidates(beat: dict, shots: list[dict], color: str, world: str | None, dur
             continue
         if not test(s):
             continue
+        if proof:
+            from qc import inside
+            if inside.proof_src(s["shot"], dur, EDGE) is None:
+                continue                                 # открытие и 1 с «внутри» не помещаются в бит
         out.append(s)
     return out
+
+
+def hook_src(s: dict, d: float, need: str) -> float:
+    """Где в дубле начнётся хук (для замера движения): доказательство — по карте, иначе — середина дубля."""
+    from qc import inside
+    if need == "open_proof":
+        src = inside.proof_src(s["shot"], d, EDGE)
+        if src is not None:
+            return src
+    st, en = s["shot"]["start"] + EDGE, s["shot"]["end"] - EDGE - d
+    return (st + en) / 2 if en > st else st
+
+
+def hook_moves(s: dict, d: float, need: str) -> bool:
+    """Блок 1: хук — только план с измеренным движением (поток первых 1.5 с ≥ FLOW_MIN). Нет карты — не доказано."""
+    from qc import inside
+    f = inside.hook_flow(s["shot"], hook_src(s, d, need), d)
+    return f is not None and f >= inside.FLOW_MIN
 
 
 def width916(s: dict) -> float | None:
@@ -138,7 +162,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             # хук: все годные планы уже открывали ролики (чёрный «закрыт → закрыт» — один дубль IMG_1384, им
             # начинались все чёрные ролики 17.12) → к ним добавляем запасные виды и любой план, где чехол главный;
             # выбор — по рейтингу (затёртый первый план −6), так что свежий сильный план выигрывает
-            if i == 0 and cand and all(worn_first(ctx, s) for s in cand):
+            if i == 0 and cand and all(worn_first(ctx, s) for s in cand) and need_of(b) != "open_proof":
                 sn0 = b.get("shot_need") or {}
                 have = {s["shot"]["id"] for s in cand}
                 for alt in list(sn0.get("alt") or []) + ["any"]:
@@ -149,6 +173,9 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                             cand.append(s)
             if i == 0:                                          # кадр владельца без чехла в первом кадре — не хук
                 cand = [s for s in cand if not s["shot"].get("no_hook")]
+                if getattr(ctx, "gates", None) and not ctx.gates.get("relaxed"):
+                    # Блок 1: хук с измеренным движением — жёсткий фильтр, а не бонус к оценке
+                    cand = [s for s in cand if hook_moves(s, d, need_of(b))]
             pools.append((b, d, cand))
         empty = [b for b, _, p in pools if not p]
         if empty:
@@ -273,6 +300,18 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             st, en = s["shot"]["start"], s["shot"]["end"]
             lo, hi = st + EDGE, en - EDGE - d
             pre = 0.0
+            ps = None
+            if need_of(b) == "open_proof":
+                from qc import inside
+                ps = inside.proof_src(s["shot"], d, EDGE)
+            if ps is not None:
+                # хук-доказательство: отрезок — по карте (открытие в кадре, «внутри» до 2.0 с); луп — разбег перед ним
+                if i == 0 and loop and ps - loop_s >= lo - 1e-6:
+                    pre = loop_s
+                chosen.append({"beat": b, "shot": s, "src_start": ps, "dur": round(d, 3), "preroll": pre,
+                               "need": need_of(b), "proof": True, "fresh_overlap": round(overlap(ctx, s, ps, ps + d), 2)})
+                taken[s["shot"]["id"]] = ps
+                continue
             if i == 0 and loop and hi - loop_s >= lo:
                 pre = loop_s                                    # луп = живой разбег того же дубля перед кадром 0
                 lo += pre

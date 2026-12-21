@@ -142,3 +142,83 @@ def mean_flow(entry: dict | None, a: float, b: float) -> float | None:
         return None
     xs = [f for t, f in zip(times(entry), entry["flow"]) if a - 1e-6 <= t <= b + 1e-6]
     return round(sum(xs) / len(xs), 2) if xs else None
+
+
+# ------------------------------------------------------------------ ворота: хук с доказательством и движением
+LEAD = 0.8          # до первого кадра «внутри видно» показываем открытие (не больше 0.8 с)
+FIRST_BY = 2.0      # внутри видно не позже 2.0 с от начала ролика → ≥ 1 с внутри первых 3 с
+WINDOW = 3.0        # окно бита доказательства, с от начала ролика
+MIN_HOOK_S = 2.0    # хук-доказательство: открытие (≥ 0.75 с) + внутри видно 1.25 с
+SHOW_S = 1.25       # сколько «внутри видно» ставим в хук (запас к MIN_RUN: кадры карты — через 0.25 с)
+FLOW_MIN = 4.0      # хук «с движением»: средний поток первых 1.5 с хука, % ширины кадра в секунду (калибровка)
+HOOK_FLOW_S = 1.5
+
+
+def merge(shots: list[dict], mp: dict | None) -> int:
+    """Карту — к планам в памяти: s["shot"]["inside"] (только своей версии). → сколько планов с картой."""
+    n = 0
+    for s in shots:
+        e = (mp or {}).get(s["shot"]["id"])
+        if e and e.get("v") == VERSION:
+            s["shot"]["inside"] = e
+            n += 1
+        else:
+            s["shot"].pop("inside", None)
+    return n
+
+
+def proof_src(shot: dict, d: float, edge: float = 0.15) -> float | None:
+    """Начало отрезка длины d в дубле, при котором ролик открывается на закрытом/открывающемся чехле, внутри видно
+    не позже FIRST_BY с и не меньше MIN_RUN с в первые WINDOW с. Нет такого — None."""
+    pr = proof(shot.get("inside"))
+    if not pr or not pr["open"]:
+        return None
+    lo, hi = float(shot["start"]) + edge, float(shot["end"]) - edge - d
+    if hi < lo - 1e-6:
+        return None
+    lead = max(OPEN_LEAD, min(LEAD, d - SHOW_S))
+    src = min(max(lo, pr["on"] - lead), hi)
+    if pr["on"] - src < OPEN_LEAD - 1e-6 or pr["on"] - src > FIRST_BY + 1e-6:
+        return None
+    if min(src + d, pr["off"], src + WINDOW) - pr["on"] < MIN_RUN - 1e-6:
+        return None
+    return round(src, 3)
+
+
+def hook_flow(shot: dict, src: float, d: float) -> float | None:
+    """Измеренное движение хука: средний поток первых HOOK_FLOW_S с отрезка; None — карты нет."""
+    return mean_flow(shot.get("inside"), src, src + min(d, HOOK_FLOW_S))
+
+
+def visible_s(entry: dict | None, a: float, b: float, th: float = TH) -> float:
+    """Сколько секунд отрезка [a, b] исходника внутри видно (по кадрам карты)."""
+    if not entry or entry.get("v") != VERSION:
+        return 0.0
+    step = 1.0 / entry["fps"]
+    return round(sum(step for t, p in zip(times(entry), p_of(entry)) if p >= th and a - 1e-6 <= t <= b + 1e-6), 3)
+
+
+def ensure(shots: list[dict], get_src, mp: dict, log=print, budget_s: float = 300.0) -> int:
+    """Досчитать карту для планов без неё (новые дубли): кадры + CLIP + поток. Виртуальные дубли (задом наперёд,
+    3D-библиотека) — без карты. Время ограничено budget_s: остальное — в следующий запуск. → сколько досчитано."""
+    import time
+    t0, n = time.time(), 0
+    for s in shots:
+        f, sh = s["file"], s["shot"]
+        if sh["id"] in mp and (mp[sh["id"]] or {}).get("v") == VERSION:
+            continue
+        if f.get("reverse_of") or str(f.get("name", "")).startswith("lib3d/") \
+                or (sh.get("vision") or {}).get("color") not in ("black", "cognac", "both"):
+            continue
+        if time.time() - t0 > budget_s:
+            log(f"  карта «внутри видно»: время вышло, досчитаю в следующий запуск (досчитано {n})")
+            break
+        try:
+            e = scan(get_src(f["name"]), sh, bool((f.get("probe") or {}).get("hdr")))
+        except Exception as ex:                            # noqa: BLE001 — один дубль не роняет монтаж
+            log(f"  карта «внутри видно» {f['name']}: {str(ex)[:100]}")
+            continue
+        if e is not None:
+            mp[sh["id"]] = e
+            n += 1
+    return n

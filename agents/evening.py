@@ -99,6 +99,12 @@ def load_state(drive, cfg: dict) -> dict:
     no_case = vis.remembered_bad(drive.read_json(f"{st}/{vis.MEMORY}", {}), dt.datetime.now(dt.timezone.utc).date())
     n_all = len(shots)
     shots = [s for s in shots if s["shot"]["id"] not in no_case]
+    # Блок 1: карта кадров «внутри видно / движение» (её считает утренний монтаж) — для проверки хука-доказательства
+    try:
+        from qc import inside
+        inside.merge(shots, (drive.read_json(f"{st}/{inside.MAP}", {}) or {}).get("shots") or {})
+    except Exception:                                    # noqa: BLE001 — без карты вечер проверяет как раньше
+        pass
     try:
         raw = drive._run("cat", f"{drive.REMOTE}{st}/archive/index.jsonl", missing_ok=True) or ""
     except Exception:                                    # noqa: BLE001

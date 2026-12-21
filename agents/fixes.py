@@ -112,3 +112,13 @@ def apply(script: dict, fixes: list[dict], cast: list[dict] | None = None) -> tu
             notes.append(f"{op} бит {n}: нет такого бита — пропущено")
     sc["director_fixes"] = notes
     return sc, bad, notes
+
+
+# Блок 1 (21.12): «не прошёл — пересборка с запретом причины». Режиссёр не всегда даёт правку; провал хука
+# (нет движения, первый кадр не объясняет товар, хук не показывает пользу) — запрещаем план хука
+HOOK_FAILS = ("first_2s_has_motion", "first_frame_explains_product", "hook_states_benefit")
+
+
+def from_failed(failed: list[str] | None) -> list[dict]:
+    """Правки из ключей провала, когда режиссёр правок не дал. → [{"op", "beat"}] или []."""
+    return [{"op": "swap_shot", "beat": 1}] if set(failed or ()) & set(HOOK_FAILS) else []

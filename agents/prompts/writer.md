@@ -20,6 +20,9 @@ Forbidden hashtags: {forbidden_tags}
   follows the same limits. A screen over the limit drops the whole candidate.
 - The hook is on screen in full from frame 0 (the first frame in the feed and the loop point). It must stop the scroll
   without sound and name a benefit or a problem, not a mood.
+- The hook plays on a real shot where a hand opens the case and the two condoms inside become visible within the first
+  2 seconds (code picks this shot for beat 1, whatever `need` you write there, and makes beat 1 at least 2 s long).
+  Write a hook that fits that moment; do not describe a closed case, a box or a 3D render in the hook.
 - The word "condom" (e.g. "condom case", "condoms") must appear in the first two screens, so a viewer knows what the
   product is within 3 seconds.
 - Each later screen says what is visible in its shot (e.g. "Holds 2." only on an open case with two inside;

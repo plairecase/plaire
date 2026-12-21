@@ -85,6 +85,13 @@ def feasible(script: dict, shots: list[dict], unit: float = UNIT) -> str | None:
     from agents import caster
     from planner.templates import Ctx
     ctx = Ctx(shots=shots, texts=[], rng=random.Random(0), fps=30, dissolve=0)
+    if any(s["shot"].get("inside") for s in shots):
+        # Блок 1: утром хук — план, где чехол открывается и внутри видно (planner/proof) — проверяем так же
+        from planner import proof
+        ctx.gates = {"relaxed": False}
+        script, why = proof.reshape(script, unit, shots, lambda b: 1)
+        if why:
+            return "бит доказательства: " + why
     try:
         r = caster.cast(script, shots, ctx, unit, [script["color"]])
     except Exception as e:                               # noqa: BLE001

@@ -21,7 +21,8 @@ NEED_RU = {"hero_closed": "закрытый чехол крупно (без дв
            "detail_macro": "макро фактуры/строчки", "profile": "ребро, видно, какой тонкий", "in_hand": "чехол в руке",
            "carry": "несут с собой", "street": "улица с руками", "packaging": "упаковка", "unwrap": "распаковка подарка",
            "wallet_before": "«до»: презерватив в кошельке, мятая упаковка", "pocket": "в кармане / сумке", "any": "любой план",
-           "insert": "кладут презерватив внутрь", "open_shows_2": "открытый, видно оба"}
+           "insert": "кладут презерватив внутрь", "open_shows_2": "открытый, видно оба",
+           "open_proof": "чехол открывается, внутри видно презервативы (по кадрам)"}
 
 
 def catalogue(cfg: dict) -> dict:
@@ -105,6 +106,13 @@ def feasible(shots: list[dict], fmt_id: str, fmt: dict, colour: str, world: str,
     from planner.templates import Ctx
     sc = probe_script(fmt_id, fmt, colour, world)
     ctx = Ctx(shots=shots, texts=[], rng=random.Random(0), fps=30, dissolve=0)
+    if any(s["shot"].get("inside") for s in shots):
+        # Блок 1: утром хук — открытие с «внутри видно» (planner/proof); нет такого плана в цвете — цвет не годен
+        from planner import proof
+        ctx.gates = {"relaxed": False}
+        sc, why = proof.reshape(sc, unit, shots, lambda b: 1)
+        if why:
+            return False, "бит доказательства: " + why
     try:
         r = caster.cast(sc, shots, ctx, unit, [colour])
     except Exception as e:                               # noqa: BLE001 — подбор не должен ронять вечерний запуск
