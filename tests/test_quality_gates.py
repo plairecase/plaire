@@ -459,3 +459,20 @@ def test_claim_of_the_last_beat_is_seen_while_its_text_is_on_screen_not_under_th
     sh2, sc2, c2 = _card_click_script(6.6)
     with pytest.raises(script_video.ScriptError, match="надпись ↔ кадр"):
         script_video.build(c2, sc2, TRACK)
+
+
+def test_card_units_spread_gives_loop_bars_to_the_last_beats():
+    sc = script3d()                                          # биты 1–3, 4–8, 9–14, луп 15–16
+    out, cs = script_video.card_units(sc, 0.6, spread=True)
+    assert [b["beats"] for b in out["beats"]] == [[1, 3], [4, 9], [10, 16]]
+    assert cs == 1.2
+
+
+def test_end_card_falls_back_to_spread_bars_when_no_take_is_long_enough():
+    # единственный план «внутри» — 4.0 с: последний бит с обеими долями лупа (8 долей × 0.6 = 4.8 с) не влезает
+    sh = shots()
+    sh[2] = shot("in", 0.0, 4.0, p=[0.9] * 16, flow=5.0, start_state="open", end_state="open", shows_inside=True)
+    c = gctx(sh)
+    c.end_card = CARD
+    p = script_video.build(c, script3d(), TRACK)
+    assert p.props["endFrame"]["card"] and abs(p.props["durationInFrames"] / 30 - 9.6) < 0.05

@@ -387,18 +387,28 @@ CARD_S = (1.0, 1.6)          # карточка конца, с: меньше —
 CARD_SHARE = 0.2             # и не больше 20 % ролика (проверка «финал > 20 %» в make_videos)
 
 
-def card_units(script: dict, unit: float) -> tuple[dict, float]:
+def card_units(script: dict, unit: float, spread: bool = False) -> tuple[dict, float]:
     """Луп (последний бит «loop») → доли последнему биту; карточка конца — хвост этого бита: сколько лупа было,
     но в пределах CARD_S и CARD_SHARE и так, чтобы надпись бита успевала читаться. → (сценарий, длина карточки, с;
-    0 — места нет, ролик без карточки)."""
+    0 — места нет, ролик без карточки).
+    spread — доли лупа по одной последним битам с конца (хук не трогаем): длинного дубля для последнего бита нет
+    (тест 21.12: запасной studio3d_black — «нет кадра для бита 3 (open_inside)»)."""
     beats = [dict(b) for b in script["beats"]]
     units = lambda b: b["beats"][1] - b["beats"][0] + 1          # noqa: E731
     total = sum(units(b) for b in beats) * unit
     loop_s = 0.0
     if len(beats) > 2 and (beats[-1]["role"] == "loop" or beats[-1]["role"] in LOOP_ALIASES):
         lu = units(beats.pop())
-        beats[-1]["beats"] = [beats[-1]["beats"][0], beats[-1]["beats"][1] + lu]
         loop_s = lu * unit
+        body = beats[1:] if spread else beats[-1:]
+        for i in range(lu):
+            b = body[-1 - (i % len(body))]
+            b["beats"] = [b["beats"][0], b["beats"][1] + 1]
+        k = 1
+        for b in beats:
+            u = units(b)
+            b["beats"] = [k, k + u - 1]
+            k += u
     last = beats[-1]
     txt = last.get("on_screen") or ""
     keep = max(BEATS.get(last["role"], {}).get("min_s", 0.5), reading_s(txt) if txt else 0.0)
@@ -446,14 +456,21 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         raise ScriptError("; ".join(errs))
     # конец ролика (владелец 21.12 «Добавь конец»): луп убираем, его доли — последнему биту, а последние
     # 1.0–1.6 с этого бита — карточка поверх живого кадра (логотип + сайт, без наезда)
-    card, card_s = getattr(ctx, "end_card", None), 0.0
+    card, card_s, script_nc = getattr(ctx, "end_card", None), 0.0, None
     if card and not script.get("_xmas") and not script.get("locked_text"):
+        script_nc = script
         script, card_s = card_units(script, unit)
     colors = [script["color"]] if script.get("color") else ["black", "cognac"]
     if not script.get("color") and ctx.avoid_color in colors:
         colors.remove(ctx.avoid_color)
         colors.append(ctx.avoid_color)
     cast = caster.cast(script, ctx.shots, ctx, unit, colors)
+    if not cast["ok"] and script_nc is not None:
+        # последний бит с долями лупа длинный — доли лупа по одной последним битам, карточка — сколько влезет
+        sc_b, cs_b = card_units(script_nc, unit, spread=True)
+        cast_b = caster.cast(sc_b, ctx.shots, ctx, unit, colors)
+        if cast_b["ok"]:
+            script, card_s, cast = sc_b, cs_b, cast_b
     if not cast["ok"]:
         raise ScriptError("нет кадров: " + cast["why"])
     if gates and not gates.get("relaxed"):
