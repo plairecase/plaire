@@ -143,7 +143,9 @@ def make_brief(cfg: dict, state: dict, day: dt.date) -> tuple[dict, dict]:
              "recent": recent_patterns(state["archive"], last),
              "lessons": lessons_mod.rates((state["lessons"] or {}).get("items") or []),
              "trends": scout.hints(state["trends"], state["ref_notes"]),
-             "owner": owner_view(state["archive"], last)}
+             "owner": owner_view(state["archive"], last),
+             # Блок 2 (21.12): в ролике дня хук + до 2 надписей — сценарист пишет столько, монтажёр больше не покажет
+             "sparse_text": bool((cfg.get("block2") or {}).get("enabled"))}
     return brief, opts
 
 

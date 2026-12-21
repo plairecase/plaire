@@ -101,11 +101,13 @@ def _next_beat(f: float, beat: float) -> int:
 
 
 def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_beats: list[dict] | None = None,
-           avoid: set | None = None) -> list[str]:
+           avoid: set | None = None, uniform: bool = False) -> list[str]:
     """Пресеты и времена для экранов ролика по сценарию; → список пресетов ролика (visual_pack.text_motion).
 
     Хук (экран 0): вход только `settle`, виден целиком на кадре 0, акцент через 0.2–0.3 с.
     Каждая надпись: вход + акцент + выход/переход; посадки на долях; тяжёлых пресетов ≤ 2; ≥ 4 разных пресета.
+    uniform (Блок 2, одна система шрифта): у всех надписей один вход, один акцент и один уход (planner/block2),
+    без эха и разреза строки; заказ пресетов сценаристом не действует.
     """
     beat = unit * fps
     tm = TOKENS["timing"]
@@ -115,6 +117,9 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
     ent_pool = [e for e in ENTER_APPLE if style == "apple" or e in NATIVE_OK]
     rng.shuffle(acc_pool)
     rng.shuffle(ent_pool)
+    if uniform:
+        from planner import block2
+        acc_pool, ent_pool, avoid = [block2.ACCENT], [block2.ENTER], None
     if avoid:
         # ролик дня уже взял эти пресеты — сначала другие (§3.1: у двух роликов ≥ 3 разных пресетов)
         acc_pool.sort(key=lambda p: p in avoid)
@@ -135,10 +140,10 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
         if i == 0:
             enter = "settle"
         elif loop:
-            lp = ["blur_rise", "word_cascade"] if style == "apple" else ["word_cascade"]
+            lp = ent_pool if uniform else (["blur_rise", "word_cascade"] if style == "apple" else ["word_cascade"])
             enter = next((x for x in lp if not avoid or x not in avoid), lp[0])
         else:
-            if meta.get("motion") in PRESETS and PRESETS[meta["motion"]]["kind"] == "enter":
+            if not uniform and meta.get("motion") in PRESETS and PRESETS[meta["motion"]]["kind"] == "enter":
                 enter = meta["motion"]                      # сценарист заказал пресет
             else:
                 # по кругу пула, но так, чтобы после посадки на долю осталось место для акцента и выхода
@@ -147,7 +152,7 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
                 room = n - 15 - round(0.2 * fps) - dur_frames("underline_draw", fps)
                 fits = [e for e in order if _next_beat(dur_frames(e, fps), beat) <= room]
                 enter = fits[0] if fits else min(order, key=lambda e: dur_frames(e, fps))
-            if style == "native" and enter not in NATIVE_OK:
+            if style == "native" and enter not in NATIVE_OK and not uniform:
                 enter = "word_cascade"
         ef = dur_frames(enter, fps)
         espring = None
@@ -203,6 +208,8 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
             ws = _STRIP.sub("", words_of(sc["text"])[widx]).lower()
             if loop:
                 accent = "scale_punch"                      # луп кончается как кадр 0: масштаб 1.0, без следов акцента
+            elif uniform:
+                accent = acc_pool[0]                        # одна система: один акцент у всех надписей
             elif meta.get("accent_motion") in PRESETS and PRESETS[meta["accent_motion"]]["kind"] == "accent":
                 accent = meta["accent_motion"]
             elif ws in NARROW and style == "apple":
@@ -222,7 +229,9 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
             # разрез строки — только на крупном шрифте (L1 92 px, L2): на L3 (70 px) половины строк на уходе
             # читались как перечёркнутый / двоящийся текст (ролик 18.12, проверка Claude text_readable)
             big = (sc.get("layout") or "L1") in ("L1", "L2")
-            if style == "apple" and big and heavy < 2 and not nxt_loop and n >= 1.6 * fps and rng.random() < 0.35:
+            if uniform:
+                exit_ = "blur_out_up"
+            elif style == "apple" and big and heavy < 2 and not nxt_loop and n >= 1.6 * fps and rng.random() < 0.35:
                 exit_ = "split_reveal"
                 heavy += 1
             elif style == "apple" and i == len(screens) - 2 and rng.random() < 0.3:
@@ -257,7 +266,8 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
         if a_start is None:
             accent = None
         sc["motion"] = {
-            "style": style,
+            # одна система (Блок 2): мягкий градиент под белым текстом в любом стиле (MotionText рисует его у apple)
+            "style": "apple" if uniform else style,
             "enter": {"preset": enter, "start": e_start, "land": land, "frames": ef, **({"spring": espring} if espring else {})},
             "accent": {"preset": accent, "word": widx, "start": a_start, "land": a_land} if accent else None,
             "exit": {"preset": exit_, "start": x_start, "end": n} if exit_ else None,
@@ -271,7 +281,7 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
         # 16.12 (вечер): на шрифте 92 px контуры читаются как двоение текста, а не приём — выключено
         # (ECHO = True включает; нужен крупный шрифт как в референсе)
         sc["motion"]["echo"] = {"at": int(max(0, e_at - 1)), "frames": round(0.5 * fps)} \
-            if ECHO and style == "apple" and not loop and i and e_at + round(0.5 * fps) <= (x_start if exit_ else n) \
+            if ECHO and not uniform and style == "apple" and not loop and i and e_at + round(0.5 * fps) <= (x_start if exit_ else n) \
             else None
         # толчок в такт: после посадки (у хука — после акцента) до выхода; луп последнюю долю стоит (= кадр 0)
         p_start = land if i else (a_land if a_land is not None else round(beat))

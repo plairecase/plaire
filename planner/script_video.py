@@ -460,6 +460,19 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     if card and not script.get("_xmas") and not script.get("locked_text"):
         script_nc = script
         script, card_s = card_units(script, unit)
+    # Блок 2 (21.12): хук + до 2 надписей, каждая ≥ 1.5 с; тексты слово в слово, лишние биты — без надписи.
+    # До подбора кадров: снятая надпись-утверждение больше не требует своего куска дубля
+    b2 = getattr(ctx, "block2", None)
+    b2_dropped: list[str] = []
+
+    def few(sc_: dict) -> dict:
+        if not b2 or sc_.get("_xmas") or sc_.get("locked_text"):
+            return sc_
+        from planner import block2 as block2_mod
+        sc2, dr_ = block2_mod.few_texts(sc_, unit, b2["texts_max"], b2["text_min_s"])
+        b2_dropped[:] = dr_
+        return sc2
+    script = few(script)
     colors = [script["color"]] if script.get("color") else ["black", "cognac"]
     if not script.get("color") and ctx.avoid_color in colors:
         colors.remove(ctx.avoid_color)
@@ -468,6 +481,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     if not cast["ok"] and script_nc is not None:
         # последний бит с долями лупа длинный — доли лупа по одной последним битам, карточка — сколько влезет
         sc_b, cs_b = card_units(script_nc, unit, spread=True)
+        sc_b = few(sc_b)
         cast_b = caster.cast(sc_b, ctx.shots, ctx, unit, colors)
         if cast_b["ok"]:
             script, card_s, cast = sc_b, cs_b, cast_b
@@ -581,10 +595,12 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             lay = b.get("layout") or layout0
             if i == 0 and lay == "L5":
                 lay = "L1"                                  # «субтитры» не на хуке
+            if b2:
+                lay = "L1"                                  # Блок 2: одна раскладка, без плашек и «субтитров»
             screens.append({"from": frames(t, fps), "durationInFrames": frames(t + d, fps) - frames(t, fps),
                             "text": txt, "eyebrow": None, "animateIn": i > 0, "role": b["role"],
                             "shot": s["shot"]["id"], "layout": lay,
-                            "anim": "none" if i == 0 else (b.get("text_anim") or anim),
+                            "anim": "none" if i == 0 else ("reveal" if b2 else (b.get("text_anim") or anim)),
                             "beatFrames": round(unit * fps)})
             c_before = {**clips[-1], "pushIn": list(clips[-1]["pushIn"])}
             _place_text(screens[-1], s, clips, len(clips) - 1, W)
@@ -651,6 +667,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
 
     # 3D-переход из визуального пакета (или без него); не встал — обычная склейка, причина в отчёт
     three, trans_used, notes = [], None, ([sb_note] if sb_note else [])
+    if b2_dropped:
+        notes.append("Блок 2: без надписи (лишние или короче 1.5 с) — " + "; ".join(f"«{x}»" for x in b2_dropped))
     kind3 = vp.get("transition_3d")
     model = ctx.models.get(C)
     if kind3 and kind3 not in TRANS3D:
@@ -761,7 +779,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     if motion_on and screens:
         from planner import motion as motion_mod
         text_motion = motion_mod.assign(screens, mstyle, unit, fps, ctx.rng, script.get("beats"),
-                                        avoid=getattr(ctx, "avoid_motion", None))
+                                        avoid=getattr(ctx, "avoid_motion", None), uniform=bool(b2))
 
     plan = Plan("script", "premium", {
         "template": "script", "style": "premium", "fps": fps, "durationInFrames": frames(total, fps),
@@ -776,6 +794,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     plan.text_ids = []
     plan.world = W
     plan.notes = notes
+    plan.block2 = bool(b2)                                 # Блок 2: мало текста, одна система шрифта, SFX на событиях
     plan.motion_style = mstyle if motion_on else None
     plan.duck = [hard_stop] if hard_stop else None
     plan.text_motion = text_motion

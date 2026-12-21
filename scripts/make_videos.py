@@ -30,6 +30,7 @@ from analyze import drive                      # noqa: E402
 from analyze.index import thresholds, usable   # noqa: E402
 from audio import mix                          # noqa: E402
 from audio import lyrics as lyrics_mod, music as music_mod, sfx_plan           # noqa: E402
+from planner import block2 as block2_mod        # noqa: E402
 from planner import media                      # noqa: E402
 from planner import picks as picks_mod      # noqa: E402
 from analyze import pose3d                     # noqa: E402
@@ -240,8 +241,9 @@ def text_tone(g) -> dict:
     return out
 
 
-def text_timeline(props: dict) -> list[str]:
-    """fix-01 §9: нет интервалов > 1.5 с без текста; нет «хвостов» (текст пропал раньше конца плана)."""
+def text_timeline(props: dict, gaps: bool = True) -> list[str]:
+    """fix-01 §9: нет интервалов > 1.5 с без текста; нет «хвостов» (текст пропал раньше конца плана).
+    gaps=False — Блок 2 (2–3 надписи на ролик): планы без текста задуманы, проверяются только «хвосты»."""
     fps = props["fps"]
     if props["template"] == "p_macro":
         return []
@@ -258,7 +260,7 @@ def text_timeline(props: dict) -> list[str]:
     for f in range(props["durationInFrames"]):
         run = 0 if f in covered else run + 1
         worst = max(worst, run)
-    if worst > 1.5 * fps:
+    if gaps and worst > 1.5 * fps:
         errs.append(f"{worst / fps:.1f} с без текста (больше 1.5 с)")
     bounds = {c["from"] for c in props["clips"]} | {c["from"] + c["durationInFrames"] for c in props["clips"]}
     for l in props.get("threeD") or []:
@@ -913,8 +915,12 @@ def main(argv=None) -> int:
             k_ = p.props["clips"].index(clip)
             if sc.get("layout", "L1") == "L1" and sc.get("scrim") and k_ < len(p.segments) \
                     and p.segments[k_].shot_id in size_ids:
-                sc.update(box=True, color="white", scrim=False)
-                sc.pop("scrimAlpha", None)
+                if getattr(p, "block2", False):
+                    # Блок 2: без тёмных плашек («дёшево») — самый плотный мягкий градиент под белым текстом
+                    sc.update(color="white", scrim=True, scrimAlpha=0.62)
+                else:
+                    sc.update(box=True, color="white", scrim=False)
+                    sc.pop("scrimAlpha", None)
 
     def push_scale(clip: dict, f: int) -> float:
         s0, s1 = clip.get("pushIn") or [1.0, 1.0]
@@ -1227,6 +1233,11 @@ def main(argv=None) -> int:
         p.sfx = sfx_plan.enrich(p.props, p.sfx, p.props.get("fps", 30), hard_stop=duck_[0] if duck_ else None)
         # владелец 17.12: звук на каждой склейке — чаще «вжух», иногда затвор / флеш
         p.sfx = sfx_plan.transitions(p.props, p.sfx, p.props.get("fps", 30), hard_stop=duck_[0] if duck_ else None)
+        if getattr(p, "block2", False):
+            # Блок 2: звук только на событиях (склейка, щелчок/магнит, 3D-переход, карточка), не больше sfx_max
+            n0_ = len(p.sfx)
+            p.sfx = block2_mod.events_only(p.sfx, ctx.block2["sfx_max"])
+            print(f"  SFX (Блок 2): {len(p.sfx)} звуков на событиях из {n0_} предложенных", flush=True)
         # владелец 16.12: «SFX перегружен и повторяются» — файлы прошлых 3 дней в конце очереди; 17.12: звуки склеек
         # обязательны, лимит 1 на 3 с — только для мелких звуков надписей
         recent_sfx = {f_ for d_ in used_all.get("days", [])[-3:] for f_ in d_.get("sfx", [])}
@@ -1385,7 +1396,7 @@ def main(argv=None) -> int:
             except Exception as e:                       # noqa: BLE001
                 print(f"  график кривых: {e}", flush=True)
         errs += audio_ok(final)
-        errs += text_timeline(p.props)
+        errs += text_timeline(p.props, gaps=not getattr(p, "block2", False))
         sc0 = p.props["screens"][0] if p.props["screens"] else None
         if not sc0 or sc0["from"] != 0 or sc0.get("animateIn"):
             errs.append("хук не виден целиком на кадре 0")
@@ -1521,6 +1532,8 @@ def main(argv=None) -> int:
                     intent += " " + PROOF_NOTE
                 if has_card(p):
                     intent += " " + CARD_NOTE
+                if getattr(p, "block2", False):
+                    intent += " " + block2_mod.TEXT_NOTE
                 if any(c_.get("size") for c_ in getattr(p, "cast", None) or []):
                     intent += " " + vision_check.SIZE_NOTE            # план масштаба владельца (IMG_1951)
                 vq = vision_check.check(sheet, p.purpose, vision_client, vision_usage, intent, relax_, mixed_)
@@ -1615,6 +1628,8 @@ def main(argv=None) -> int:
                 codes_ += "; " + PROOF_NOTE
             if has_card(p):
                 codes_ += "; " + CARD_NOTE
+            if getattr(p, "block2", False):
+                codes_ += "; " + block2_mod.TEXT_NOTE
             r_ = vision_check.direct(sheets, vision_check.text_timeline(p.props), vision_check.script_lines(p.script, cast_),
                                      codes_, director_client, director_spend, cfg)
             if locked_:
@@ -1810,6 +1825,12 @@ def main(argv=None) -> int:
                         "aspect": (card_logo or {}).get("aspect")}
         print(f"  карточка конца: включена; логотип — {'файл владельца' if card_logo else 'векторный PLAIRE'}",
               flush=True)
+    # Блок 2 (критик 21.12): 2–3 надписи, одна система шрифта, звук только на событиях — block2.enabled для роликов
+    # дня, block2.preview — только в тестовых прогонах (preview:…), пока не проверено
+    ctx.block2 = block2_mod.settings(cfg, preview)
+    if ctx.block2:
+        print(f"  Блок 2: включён — надписей до {ctx.block2['texts_max']} (≥ {ctx.block2['text_min_s']} с), "
+              f"SFX до {ctx.block2['sfx_max']} событий, одна система шрифта", flush=True)
     if ctx.lessons:
         print("  уроки (доля ошибок в последних роликах): " + ", ".join(f"{k} {v:.0%}" for k, v in ctx.lessons.items()),
               flush=True)

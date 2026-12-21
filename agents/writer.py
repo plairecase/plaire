@@ -87,6 +87,10 @@ def dynamic_prompt(brief: dict, n: int = 3) -> str:
     L += [f"- {f}, {c}, {w}" for f, c, w in al] or ["- (none)"]
     if brief.get("need_studio3d"):
         L.append("studio3d was not used this week: one candidate must be studio3d.")
+    if brief.get("sparse_text"):
+        L.append("\nSparse text (house style now): on-screen text on at most 3 beats — the hook and 1–2 more lines, each on"
+                 " a beat of at least 1.5 s (3 units); every other beat has on_screen null. The editor shows only those"
+                 " 3 and uses one type style for all of them (layout and text_anim are fixed by the editor).")
     if brief.get("blocked"):
         L.append("Blocked by rotation: " + "; ".join(f"{k} ({v})" for k, v in brief["blocked"].items()))
     if brief.get("avoid_world"):
