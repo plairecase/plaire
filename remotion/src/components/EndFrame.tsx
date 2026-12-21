@@ -1,5 +1,5 @@
 import React from 'react';
-import {useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {FONT, TEXT_LEFT, type, W} from '../brand';
 import type {EndFrameSpec} from '../types';
 import {appear} from './anim';
@@ -7,10 +7,54 @@ import {colorOf, eyebrowStyle, shadowOf} from './Hook';
 import {PriceTag} from './PriceTag';
 import {Wordmark} from './Wordmark';
 
+/** Карточка конца ролика по сценарию (владелец 21.12 «Добавь конец»): логотип и сайт поверх живого последнего
+ * плана. Только появление прозрачностью — без наезда, сдвига и размытия логотипа (владелец 19.12: «без наезда на
+ * логотип»). Сверху мягкое затемнение под белым логотипом; чехол в кадре ниже остаётся виден. */
+const EndCard: React.FC<{spec: EndFrameSpec}> = ({spec}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const scrim = appear(frame, 0, 400, fps);
+  const mark = appear(frame, Math.round(0.08 * fps), 500, fps);
+  const site = appear(frame, Math.round(0.3 * fps), 450, fps);
+  const c = colorOf(spec.color);
+  const top = 300;
+  const logoW = spec.logo ? 520 : 440;
+  const logoH = spec.logo ? Math.round(logoW * (spec.logoAspect ?? 0.2513)) : Math.round((logoW * 100) / 488.55);
+  return (
+    <>
+      {spec.scrim ? (
+        <AbsoluteFill style={{opacity: scrim, background:
+          'linear-gradient(180deg, rgba(0,0,0,0.46) 0%, rgba(0,0,0,0.30) 34%, rgba(0,0,0,0) 62%)'}} />
+      ) : null}
+      <div style={{position: 'absolute', top, left: (W - logoW) / 2, width: logoW, height: logoH, opacity: mark,
+        filter: spec.color === 'white' ? 'drop-shadow(0 2px 10px rgba(0,0,0,0.45))' : undefined}}>
+        {spec.logo ? (
+          <div style={{width: logoW, height: logoH, backgroundColor: c,
+            maskImage: `url(${staticFile(spec.logo)})`, WebkitMaskImage: `url(${staticFile(spec.logo)})`,
+            maskSize: 'contain', WebkitMaskSize: 'contain', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat',
+            maskPosition: 'center', WebkitMaskPosition: 'center'}} />
+        ) : (
+          <Wordmark width={logoW} color={c} />
+        )}
+      </div>
+      {spec.site ? (
+        <div style={{position: 'absolute', top: top + logoH + 34, left: 0, width: W, textAlign: 'center',
+          opacity: site, fontFamily: FONT, fontWeight: type.fine[0], fontSize: 40, lineHeight: '48px',
+          letterSpacing: '0.04em', color: c, textShadow: shadowOf(spec.color)}}>
+          {spec.site}
+        </div>
+      ) : null}
+    </>
+  );
+};
+
 /** Финал поверх живого кадра: вордмарк сверху, ценник, строка доставки. Без чёрной карточки. */
 export const EndFrame: React.FC<{spec: EndFrameSpec}> = ({spec}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
+  if (spec.card) {
+    return <EndCard spec={spec} />;
+  }
   const mark = appear(frame, 0, 900, fps);
   const tag = appear(frame, Math.round(0.3 * fps), 700, fps);
   const c = colorOf(spec.color);
@@ -21,10 +65,10 @@ export const EndFrame: React.FC<{spec: EndFrameSpec}> = ({spec}) => {
         <Wordmark width={wmW} color={c} />
       </div>
       <div style={{position: 'absolute', top: 300 + 90 + 28, left: 0, width: W, textAlign: 'center', opacity: mark}}>
-        <span style={eyebrowStyle(spec.color)}>{spec.eyebrow}</span>
+        <span style={eyebrowStyle(spec.color)}>{spec.eyebrow ?? ''}</span>
       </div>
       <div style={{position: 'absolute', left: TEXT_LEFT, top: spec.tagTop ?? 1090, opacity: tag}}>
-        <PriceTag price={spec.price} site={spec.site} color={spec.color} />
+        <PriceTag price={spec.price ?? ''} site={spec.site} color={spec.color} />
         <div
           style={{
             marginTop: 20,
@@ -36,7 +80,7 @@ export const EndFrame: React.FC<{spec: EndFrameSpec}> = ({spec}) => {
             textShadow: shadowOf(spec.color),
           }}
         >
-          {spec.shipping}
+          {spec.shipping ?? ''}
         </div>
       </div>
     </>

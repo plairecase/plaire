@@ -382,6 +382,30 @@ def frame_of(c: dict) -> dict:
     return {k: c[k] for k in ("offsetY", "fill", "roomFor") if k in c}
 
 
+CARD_S = (1.0, 1.6)          # карточка конца, с: меньше — логотип не успевает прочитаться; больше — затянуто
+CARD_SHARE = 0.2             # и не больше 20 % ролика (проверка «финал > 20 %» в make_videos)
+
+
+def card_units(script: dict, unit: float) -> tuple[dict, float]:
+    """Луп (последний бит «loop») → доли последнему биту; карточка конца — хвост этого бита: сколько лупа было,
+    но в пределах CARD_S и CARD_SHARE и так, чтобы надпись бита успевала читаться. → (сценарий, длина карточки, с;
+    0 — места нет, ролик без карточки)."""
+    beats = [dict(b) for b in script["beats"]]
+    units = lambda b: b["beats"][1] - b["beats"][0] + 1          # noqa: E731
+    total = sum(units(b) for b in beats) * unit
+    loop_s = 0.0
+    if len(beats) > 2 and (beats[-1]["role"] == "loop" or beats[-1]["role"] in LOOP_ALIASES):
+        lu = units(beats.pop())
+        beats[-1]["beats"] = [beats[-1]["beats"][0], beats[-1]["beats"][1] + lu]
+        loop_s = lu * unit
+    last = beats[-1]
+    txt = last.get("on_screen") or ""
+    keep = max(BEATS.get(last["role"], {}).get("min_s", 0.5), reading_s(txt) if txt else 0.0)
+    room = units(last) * unit - keep
+    card_s = min(max(loop_s, CARD_S[0]), CARD_S[1], CARD_SHARE * total, room)
+    return {**script, "beats": beats}, (round(card_s, 3) if card_s >= CARD_S[0] - 1e-6 else 0.0)
+
+
 def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     fps = ctx.fps
     # луп Apple (a_hard_stop_loop) = обычный луп с резкой остановкой
@@ -407,12 +431,18 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             txt = (b.get("on_screen") or "") if b.get("role") != "loop" else ""
             need_s = max(BEATS.get(b["role"], {}).get("min_s", 0.5), reading_s(txt) if txt else 0.0)
             return max(1, math.ceil(need_s / unit - 1e-9))
-        script, why_p = proof_mod.reshape(script, unit, ctx.shots, min_u)
+        script, why_p = proof_mod.reshape(script, unit, ctx.shots, min_u,
+                                          keep_loop=bool(getattr(ctx, "end_card", None)))
         if why_p and not gates.get("relaxed"):
             raise ScriptError("бит доказательства: " + why_p)
     errs = validate(script, unit)
     if errs:
         raise ScriptError("; ".join(errs))
+    # конец ролика (владелец 21.12 «Добавь конец»): луп убираем, его доли — последнему биту, а последние
+    # 1.0–1.6 с этого бита — карточка поверх живого кадра (логотип + сайт, без наезда)
+    card, card_s = getattr(ctx, "end_card", None), 0.0
+    if card and not script.get("_xmas") and not script.get("locked_text"):
+        script, card_s = card_units(script, unit)
     colors = [script["color"]] if script.get("color") else ["black", "cognac"]
     if not script.get("color") and ctx.avoid_color in colors:
         colors.remove(ctx.avoid_color)
@@ -572,6 +602,17 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         chosen3.append((first, "loop", round(ld / unit)))
         t += ld
     total = round(t, 3)
+    end_frame = None
+    if card_s:
+        f0 = frames(total - card_s, fps)
+        sc_ = screens[-1] if screens else None
+        if sc_ and sc_["from"] < f0 < sc_["from"] + sc_["durationInFrames"]:
+            sc_["durationInFrames"] = f0 - sc_["from"]          # надпись последнего бита уходит до карточки
+        end_frame = {"from": f0, "durationInFrames": frames(total, fps) - f0, "color": "white", "card": True,
+                     "scrim": True, "eyebrow": "", "price": "", "shipping": "", "site": card.get("site") or "",
+                     "logo": card.get("logo"), "logoAspect": card.get("aspect")}
+        # появление логотипа — один мягкий «поп» (склейки нет: под карточкой тот же план)
+        sfx.append({"t": round(f0 / fps, 2), "kind": "pop", "gain_db": -12, "force": True, "card": True})
 
     # 3D-переход из визуального пакета (или без него); не встал — обычная склейка, причина в отчёт
     three, trans_used, notes = [], None, ([sb_note] if sb_note else [])
@@ -689,7 +730,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
 
     plan = Plan("script", "premium", {
         "template": "script", "style": "premium", "fps": fps, "durationInFrames": frames(total, fps),
-        "clips": clips, "screens": screens, "textColor": "white", "endFrame": None, "threeD": three,
+        "clips": clips, "screens": screens, "textColor": "white", "endFrame": end_frame, "threeD": three,
         "textAnim": "reveal", "textMode": "script"}, segments, sfx,
         f"{script['id']}:hook", total, C, first["shot"]["id"])
     plan.purpose = script.get("purpose", "organic")

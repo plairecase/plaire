@@ -297,6 +297,10 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
         notes.append(f"гибрид: надпись последнего бита «{end_txt}» — про то, чего 3D-финал не показывает; реальный кадр")
     else:
         cid_e, e_e = end_c
+        if (p.get("endFrame") or {}).get("card"):
+            # у финал-сцены свой логотип и сайт — карточка конца (script_video) второй раз их не показывает
+            p["endFrame"] = None
+            notes.append("гибрид: финал-сцена с логотипом — карточка конца не нужна")
         st = base("end", kl, WHIP, 0)
         Le = int(e_e.get("frames", 60))
         land = DROP_LAND - DROP_AT                            # кадр сцены, на котором чехол садится

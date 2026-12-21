@@ -372,3 +372,49 @@ def test_caster_places_a_click_text_where_the_click_is_seen_and_locks_it():
     sg = next(s_ for s_ in p.segments if s_.name == "cl.mov")
     assert sg.locked
     assert claims.shot_ok("click", cl["shot"], sg.src_start, sg.src_start + sg.src_dur)
+
+
+CARD = {"site": "plaire.eu", "logo": None, "aspect": None}
+
+
+def test_end_card_takes_the_loop_bars_over_the_last_shot():
+    # владелец 21.12 «Добавь конец»: вместо повтора начала — логотип и сайт поверх живого последнего плана
+    sh = shots()
+    c = gctx(sh)
+    c.end_card = CARD
+    p = script_video.build(c, script3d(), TRACK)
+    assert not any(x["role"] == "loop" for x in p.shots)
+    total = p.props["durationInFrames"]
+    assert abs(total / 30 - 16 * 0.6) < 0.05                                 # длина и такты те же
+    ef = p.props["endFrame"]
+    assert ef["card"] and ef["site"] == "plaire.eu" and not ef["price"]
+    assert ef["from"] + ef["durationInFrames"] == total
+    assert 1.0 - 1e-6 <= ef["durationInFrames"] / 30 <= min(1.6, 0.2 * total / 30) + 0.04
+    last = p.props["screens"][-1]
+    assert last["from"] + last["durationInFrames"] <= ef["from"]             # надпись бита ушла до карточки
+    assert any(x["kind"] == "pop" and abs(x["t"] - ef["from"] / 30) < 0.02 for x in p.sfx)
+    # последний реальный план идёт под карточкой до конца ролика (без склейки на карточку)
+    assert p.props["clips"][-1]["from"] + p.props["clips"][-1]["durationInFrames"] == total
+    assert p.props["clips"][-1]["from"] < ef["from"]
+
+
+def test_card_units_keeps_reading_time_and_share():
+    sc = script3d()
+    out, cs = script_video.card_units(sc, 0.6)
+    assert [b["role"] for b in out["beats"]][-1] == "open_inside" and out["beats"][-1]["beats"] == [9, 16]
+    assert cs == 1.2                                                        # 2 доли лупа × 0.6
+    # бит короткий: надпись не успеет прочитаться — карточки нет, луп всё равно убран
+    sc2 = script3d()
+    sc2["beats"] = sc2["beats"][:2] + [{**sc2["beats"][2], "beats": [9, 9]},
+                                       {**sc2["beats"][3], "beats": [10, 10]}]
+    out2, cs2 = script_video.card_units(sc2, 0.6)
+    assert cs2 == 0.0 and out2["beats"][-1]["role"] == "open_inside"
+
+
+def test_hybrid_finale_with_its_own_logo_drops_the_card():
+    from planner import hybrid
+    from tests.test_hybrid import _lib, _plan, BRAND
+    p = _plan(["Bold one.", "A condom case", "Ultra-slim, eco-leather", "Daily carry", "Get yours."])
+    p.props["endFrame"] = {"from": 200, "durationInFrames": 25, "card": True, "site": "plaire.eu", "color": "white"}
+    hybrid.apply(p, _lib(), BRAND, "brand_logo/plaire.png")
+    assert p.props["stages"][-1]["kind"] == "end" and p.props["endFrame"] is None

@@ -361,6 +361,16 @@ PROOF_NOTE = ("The first shot is the mandatory proof shot (the case opens and th
               "one_location or shots_feel_continuous for it.")
 
 
+CARD_NOTE = ("The last ~1-1.6 s is the brand end card on purpose: the PLAIRE logo and plaire.eu fade in over the "
+             "last real shot under a soft dark gradient at the top; the case stays visible below. The loop back to "
+             "the first shot was removed on purpose (the owner disliked the start repeating at the end).")
+
+
+def has_card(p) -> bool:
+    """Карточка конца (script_video.card_units) в плане."""
+    return bool(((getattr(p, "props", None) or {}).get("endFrame") or {}).get("card"))
+
+
 def proof_jump(p) -> bool:
     """Хук-доказательство из другого места, чем остальные планы ролика (Блок 1): другой мир или другой дубль
     (тест 21.12: IMG_2007 и IMG_1955 — один мир по разметке, но комната другая — режиссёр ❌ one_location)."""
@@ -1487,7 +1497,8 @@ def main(argv=None) -> int:
                            "t_toss": "the case is tossed up, turns once and lands on the real case",
                            "t_push_through": "the camera pushes into the leather texture to change location",
                            "t_drop_in": "the case drops in and lands on the real case"}.get(tr, "") if tr else "")
-                          + (" and a slow 3D turn on paper in the price card" if p.props.get("endFrame") else "") + ". "
+                          + (" and a slow 3D turn on paper in the price card"
+                             if (p.props.get("endFrame") or {}).get("price") else "") + ". "
                           if getattr(p, "uses3d", False) else "") + \
                     ("Short 3D shots inside the video are intentional: " + ", ".join(
                         {"s_two_colours": "both colours side by side (3D, text 'Two colours.')",
@@ -1508,6 +1519,8 @@ def main(argv=None) -> int:
                     ({"hook_states_benefit"} if sc0.get("locked_text") else set())
                 if proof_jump(p):
                     intent += " " + PROOF_NOTE
+                if has_card(p):
+                    intent += " " + CARD_NOTE
                 if any(c_.get("size") for c_ in getattr(p, "cast", None) or []):
                     intent += " " + vision_check.SIZE_NOTE            # план масштаба владельца (IMG_1951)
                 vq = vision_check.check(sheet, p.purpose, vision_client, vision_usage, intent, relax_, mixed_)
@@ -1600,6 +1613,8 @@ def main(argv=None) -> int:
                            "never request shorten_text")
             if proof_jump(p):
                 codes_ += "; " + PROOF_NOTE
+            if has_card(p):
+                codes_ += "; " + CARD_NOTE
             r_ = vision_check.direct(sheets, vision_check.text_timeline(p.props), vision_check.script_lines(p.script, cast_),
                                      codes_, director_client, director_spend, cfg)
             if locked_:
@@ -1781,6 +1796,20 @@ def main(argv=None) -> int:
     elif hyb_cfg.get("enabled"):
         print("  гибрид: в 3D-библиотеке ещё нет клипов без фона — ролики как раньше", flush=True)
     ctx.hybrid_on = hybrid_on                             # script_video: без 3D-битов — 3D даёт гибрид
+    # конец ролика (владелец 21.12 «Добавь конец»): карточка — логотип владельца (нет файла — векторный PLAIRE)
+    # и сайт поверх последнего плана, на месте лупа (script_video.card_units)
+    card_cfg = cfg.get("end_card") or {}
+    ctx.end_card = None
+    if card_cfg.get("enabled"):
+        card_logo = hybrid_logo
+        if card_logo is None and not args.local and hyb_cfg.get("logo_url"):
+            from render import logo as logo_mod
+            card_logo = logo_mod.fetch(hyb_cfg["logo_url"], REMOTION / "public" / "brand_logo" / "plaire.png")
+        ctx.end_card = {"site": (json.loads((ROOT / "brand.json").read_text()).get("product") or {}).get("site") or "",
+                        "logo": "brand_logo/plaire.png" if card_logo else None,
+                        "aspect": (card_logo or {}).get("aspect")}
+        print(f"  карточка конца: включена; логотип — {'файл владельца' if card_logo else 'векторный PLAIRE'}",
+              flush=True)
     if ctx.lessons:
         print("  уроки (доля ошибок в последних роликах): " + ", ".join(f"{k} {v:.0%}" for k, v in ctx.lessons.items()),
               flush=True)

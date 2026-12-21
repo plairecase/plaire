@@ -71,11 +71,17 @@ export type EndFrameSpec = {
   from: number;
   durationInFrames: number;
   color: TextColor;
-  eyebrow: string;
-  price: string;
+  eyebrow?: string;
+  price?: string;
   site: string;
-  shipping: string;
+  shipping?: string;
   tagTop?: number;          // y ценника: ниже чехла, выше 1248
+  // карточка конца ролика по сценарию (владелец 21.12 «Добавь конец»): логотип + сайт поверх живого кадра,
+  // только появление (без наезда и сдвига), мягкое затемнение сверху под белым логотипом
+  card?: boolean;
+  scrim?: boolean;
+  logo?: string | null;     // файл логотипа владельца (public/brand_logo); нет — векторный PLAIRE
+  logoAspect?: number;      // высота / ширина файла логотипа
 };
 
 export type Layer3D = {

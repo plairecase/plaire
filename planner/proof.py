@@ -37,7 +37,8 @@ def _units(b: dict) -> int:
     return b["beats"][1] - b["beats"][0] + 1
 
 
-def reshape(script: dict, unit: float, shots: list[dict], min_units_of) -> tuple[dict, str | None]:
+def reshape(script: dict, unit: float, shots: list[dict], min_units_of,
+            keep_loop: bool = False) -> tuple[dict, str | None]:
     """Бит 1 → хук-доказательство: вид кадра open_proof (любой мир цвета сценария), длина ≥ MIN_HOOK_S за счёт
     самого длинного другого бита (сумма долей та же). → (сценарий, None) или (сценарий как был, причина)."""
     color = script.get("color")
@@ -51,7 +52,8 @@ def reshape(script: dict, unit: float, shots: list[dict], min_units_of) -> tuple
     # разбег того же дубля перед кадром 0 — не сходится с концом (тест 21.12: SSIM 0.68) и режиссёр видит
     # «бит 4 повторяет бит 1: тот же план и тот же текст». Луп убираем, его доли — по одной последним битам
     # (с конца, хук не трогаем): длина ролика и такты те же.
-    if len(beats) > 2 and beats[-1]["role"] in FREE_ROLES:
+    # keep_loop: доли лупа заберёт карточка конца (script_video.card_units) — здесь его не трогаем
+    if not keep_loop and len(beats) > 2 and beats[-1]["role"] in FREE_ROLES:
         left = _units(beats.pop())
         body = beats[1:]
         i = 0
