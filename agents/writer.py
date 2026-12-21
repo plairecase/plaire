@@ -122,6 +122,10 @@ def dynamic_prompt(brief: dict, n: int = 3) -> str:
     if brief.get("trends"):
         L.append("\n## Scout notes (hints, not orders)")
         L += [f"- {t}" for t in brief["trends"]]
+    if brief.get("results"):
+        L.append("\n## How published videos did (the owner's TikTok / Instagram export; patterns only, real numbers)")
+        L += brief["results"]
+        L.append("Lean towards what held viewers (watch time, shares, saves), never copy a past hook.")
     if brief.get("owner"):
         L.append("\n## Owner decisions in the publishing tab")
         L += [f"- {k}: {v}" for k, v in brief["owner"].items()]

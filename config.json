@@ -6,7 +6,8 @@
     "sfx": "SFX",
     "music": "Music",
     "done": "Done",
-    "state": "_autoedit_state"
+    "state": "_autoedit_state",
+    "stats": "Статистика"
   },
   "style_mix": {
     "premium": 2,

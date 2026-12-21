@@ -122,7 +122,28 @@ def load_state(drive, cfg: dict) -> dict:
             "trends": drive.read_json(f"{st}/agents/trends.json", {}),
             "ref_notes": drive.read_json(f"{st}/agents/reference_notes.json", {}),
             "budget": drive.read_json(f"{st}/agents_budget.json", {}),
-            "calendar": drive.read_json(f"{st}/calendar.json", None)}
+            "calendar": drive.read_json(f"{st}/calendar.json", None),
+            "stats": read_stats(drive, cfg, archive)}
+
+
+def read_stats(drive, cfg: dict, archive: list[dict]) -> dict:
+    """Блок 3: выгрузки статистики TikTok / Instagram из папки Диска «Статистика» (кладёт владелец) → stats.json.
+    Только чтение папки владельца; нет файлов — пусто, сценарист работает как раньше."""
+    from agents import stats
+    st = cfg["drive"]["state"]
+    try:
+        res = stats.collect(drive, cfg, archive, WORK)
+    except Exception as e:                               # noqa: BLE001 — статистика не роняет вечер
+        print(f"  статистика: не прочиталась ({str(e)[:80]})", flush=True)
+        return {}
+    if res.get("files"):
+        print(f"  статистика: файлов {len(res['files'])}, постов {res['posts']}, наших роликов найдено "
+              f"{len(res['matched'])}", flush=True)
+        try:
+            drive.write_json(f"{st}/{stats.OUT}", res)
+        except Exception:                                # noqa: BLE001
+            pass
+    return res
 
 
 def make_brief(cfg: dict, state: dict, day: dt.date) -> tuple[dict, dict]:
@@ -144,6 +165,8 @@ def make_brief(cfg: dict, state: dict, day: dt.date) -> tuple[dict, dict]:
              "lessons": lessons_mod.rates((state["lessons"] or {}).get("items") or []),
              "trends": scout.hints(state["trends"], state["ref_notes"]),
              "owner": owner_view(state["archive"], last),
+             # Блок 3: цифры из выгрузок владельца (TikTok / Instagram) — лучшие и слабые ролики паттернами
+             "results": (state.get("stats") or {}).get("brief") or [],
              # Блок 2 (21.12): в ролике дня хук + до 2 надписей — сценарист пишет столько, монтажёр больше не покажет
              "sparse_text": bool((cfg.get("block2") or {}).get("enabled"))}
     return brief, opts
