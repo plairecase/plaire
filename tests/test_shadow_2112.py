@@ -1,0 +1,93 @@
+"""Тень ИИ-агентов 19–21.12 (сравнение 21.12): ни один сценарий агентов не встал утром (0 из 3).
+1) вечером кадров «хватало», утром монтаж отбрасывал планы проверкой «чехол в кадре» → память visible_bad.json,
+   вечер эти планы не берёт; 2) не собрались ни сценарий агентов, ни запасной того же цвета → ролик другого цвета,
+   а не день без ролика. Без Диска и без Claude."""
+import datetime as dt
+import json
+from pathlib import Path
+
+from agents import formats as fm
+from planner import visible
+
+ROOT = Path(__file__).resolve().parent.parent
+CFG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+DAY = dt.date(2026, 12, 21)
+
+
+def _shot(sid, st, en, inside=False, world="studio_paper", colour="black"):
+    return {"shot": {"id": sid, "dur": 5.0, "start": 0, "end": 5,
+                     "vision": {"color": colour, "start_state": st, "end_state": en, "world": world, "hero_score": 8,
+                                "shows_inside": inside, "case_bbox": [0.3, 0.3, 0.4, 0.3], "case_visible_ratio": 1.0}},
+            "file": {"id": sid.split("#")[0], "name": sid.split("#")[0] + ".MOV"}}
+
+
+SHOTS = [_shot("A#1", "closed", "closed"), _shot("B#1", "closed", "closed"), _shot("D#1", "closed", "closed"),
+         _shot("C#1", "open", "open", True)]
+
+
+def test_memory_remembers_shots_without_case_forgets_when_seen_again_and_after_30_days():
+    m = visible.remember({}, {"C#1", "D#1"}, {"A#1"}, DAY)
+    assert visible.remembered_bad(m, DAY) == {"C#1", "D#1"}
+    # в этом запуске план и не нашёлся, и нашёлся (другой отрезок) — как утром: не годен
+    m = visible.remember(m, {"C#1"}, {"C#1", "D#1"}, DAY + dt.timedelta(days=1))
+    assert visible.remembered_bad(m, DAY + dt.timedelta(days=1)) == {"C#1"}
+    assert m["shots"]["C#1"] == {"day": "2026-12-22", "times": 2}
+    # старше 30 дней — забыт (и при чтении, и при следующей записи)
+    late = DAY + dt.timedelta(days=1 + visible.MEMORY_DAYS + 1)
+    assert visible.remembered_bad(m, late) == set()
+    assert visible.remember(m, set(), set(), late) == {"shots": {}}
+
+
+class _Drive:
+    REMOTE = "gdrive:"
+
+    def __init__(self, mem):
+        self.mem = mem
+
+    def read_json(self, path, default):
+        if path.endswith("/" + visible.MEMORY):
+            return self.mem
+        return {"x": 1} if path.endswith("/clips_index.json") else default
+
+    def _run(self, *a, **k):
+        return ""
+
+
+def test_evening_does_not_take_shots_the_morning_found_without_case(monkeypatch):
+    import scripts.make_videos as mv
+    from agents import evening
+    monkeypatch.setattr(mv, "load_shots", lambda index, cfg: list(SHOTS))
+    today = dt.datetime.now(dt.timezone.utc).date()
+    st = evening.load_state(_Drive({"shots": {"C#1": {"day": today.isoformat(), "times": 1}}}), CFG)
+    assert [s["shot"]["id"] for s in st["shots"]] == ["A#1", "B#1", "D#1"] and st["no_case"] == 1
+    fmt = fm.catalogue(CFG)["studio3d"]
+    # единственный открытый план утром отбрасывается → вечером формат не «годен», а в списке «снять»
+    assert fm.feasible(SHOTS, "studio3d", fmt, "black", "studio_paper")[0]
+    assert not fm.feasible(st["shots"], "studio3d", fmt, "black", "studio_paper")[0]
+    assert "открытый чехол" in " ".join(fm.missing_needs(st["shots"], fmt, "black", "studio_paper"))
+    st0 = evening.load_state(_Drive({}), CFG)
+    assert len(st0["shots"]) == 4 and st0["no_case"] == 0
+
+
+def test_agents_scenario_falls_back_to_same_colour_then_other_colour_video():
+    from scripts.make_videos import agents_fallback
+    sc = {"id": "2026-12-20_ai1_problem_solution_cognac", "color": "cognac"}
+    day = [{"id": "2026-12-20_studio3d_black", "color": "black"},
+           {"id": "2026-12-20_studio3d_cognac", "color": "cognac"}]
+    out = agents_fallback(sc, day)
+    chain, x = [], out
+    while x.get("fallback"):
+        x = x["fallback"]
+        chain.append((x["id"], bool(x.get("day_alt"))))
+    # тень 20.12: не собрались сценарий агентов и коньячный studio3d — теперь дальше чёрный, не пустой день
+    assert chain == [("2026-12-20_studio3d_cognac", False), ("2026-12-20_studio3d_black", True)]
+    assert "fallback" not in sc                                    # сценарий из chosen/<дата>.json не меняем
+    assert agents_fallback(sc, []) == sc
+    only_black = agents_fallback(sc, day[:1])
+    assert only_black["fallback"]["id"] == "2026-12-20_studio3d_black"
+
+
+def test_shadow_extended_to_the_end_of_holiday_plan_and_stage_3_still_off():
+    a = CFG["agents"]
+    assert a["shadow"] is True and a["shadow_until"] == "2026-12-28"
+    assert a["enabled"] is False                                    # этап 3 — только по слову владельца
