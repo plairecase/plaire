@@ -81,20 +81,23 @@ def crop_zoom_filter(bbox: list, zoom) -> str:
 
 def cut(src: Path, start: float, dur: float, out: Path, fps: int, crf: int, hdr: bool,
         bbox: list, tonemap: str = "mobius", stabilize: bool = False, reverse: bool = False,
-        zoom=None, quality: dict | None = None, info: dict | None = None, exposure: float | None = None) -> Path:
+        zoom=None, quality: dict | None = None, info: dict | None = None, exposure: float | None = None,
+        speed: float = 1.0) -> Path:
     """Отрезок → клип 1080×1920. stabilize: двухпроходная стабилизация vidstab (дрожащая ручная съёмка).
     quality (config.json → quality, движки этапа A): стабилизация с проверкой кропа и кэшем, шумоподавление
-    тёмных шумных планов с проверкой цвета; что применено — в info. Без quality — как до 15.12."""
+    тёмных шумных планов с проверкой цвета; что применено — в info. Без quality — как до 15.12.
+    speed < 1 (слоумо, render/slowmo): dur — длина клипа, из исходника берётся dur × speed с, настоящими кадрами
+    (исходник 60 fps → 30 fps вдвое медленнее)."""
     if quality is not None:
         return _cut_q(src, start, dur, out, fps, crf, hdr, bbox, tonemap, stabilize, reverse, zoom, quality,
-                      info if info is not None else {}, exposure)
+                      info if info is not None else {}, exposure, speed)
     out.parent.mkdir(parents=True, exist_ok=True)
     tms = [TONEMAP[tonemap] + ","] if hdr else [""]
     if hdr:
         tms.append("")                                   # запасной путь без zscale
     err = ""
     for tm in tms:
-        base = f"{tm}{band_crop(src, start + dur / 2)}{crop_zoom_filter(bbox, zoom)},fps={fps}"
+        base = f"{_slow(speed)}{tm}{band_crop(src, start + dur * speed / 2)}{crop_zoom_filter(bbox, zoom)},fps={fps}"
         stab = ""
         if stabilize:
             trf = out.with_suffix(".trf")
@@ -124,8 +127,14 @@ def cut(src: Path, start: float, dur: float, out: Path, fps: int, crf: int, hdr:
     raise RuntimeError(f"нарезка {src.name} {start:.2f}+{dur:.2f}: {err}")
 
 
+def _slow(speed: float) -> str:
+    """Растяжение времени настоящими кадрами (до fps): кусок исходника × 1/speed."""
+    return f"setpts=(PTS-STARTPTS)/{speed:.4f}," if speed < 0.999 else ""
+
+
 def _cut_q(src: Path, start: float, dur: float, out: Path, fps: int, crf: int, hdr: bool, bbox: list,
-           tonemap: str, stabilize: bool, reverse: bool, zoom, q: dict, info: dict, exposure) -> Path:
+           tonemap: str, stabilize: bool, reverse: bool, zoom, q: dict, info: dict, exposure,
+           speed: float = 1.0) -> Path:
     from render import clean
     out.parent.mkdir(parents=True, exist_ok=True)
     tms = [TONEMAP[tonemap] + ","] if hdr else [""]
@@ -133,7 +142,7 @@ def _cut_q(src: Path, start: float, dur: float, out: Path, fps: int, crf: int, h
         tms.append("")                                   # запасной путь без zscale
     err = ""
     for tm in tms:
-        base = f"{tm}{band_crop(src, start + dur / 2)}{crop_zoom_filter(bbox, zoom)},fps={fps}"
+        base = f"{_slow(speed)}{tm}{band_crop(src, start + dur * speed / 2)}{crop_zoom_filter(bbox, zoom)},fps={fps}"
         stab, dn = "", ""
         info.clear()
         info.update(stabilized=False, denoised=False)
@@ -168,7 +177,7 @@ def _cut_q(src: Path, start: float, dur: float, out: Path, fps: int, crf: int, h
             if de is not None and de > float(q.get("denoise_max_de", 2.0)):
                 q2 = {**q, "denoise": False}             # цвет ушёл — без шумоподавления
                 _cut_q(src, start, dur, out, fps, crf, hdr, bbox, tonemap, stabilize, reverse, zoom, q2, info,
-                       exposure)
+                       exposure, speed)
                 info["why_denoise"] = f"ΔE {de} > {q.get('denoise_max_de', 2.0)} — без шумоподавления"
                 return out
             info["denoised"] = True

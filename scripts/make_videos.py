@@ -958,6 +958,41 @@ def main(argv=None) -> int:
                     sc.update(box=True, color="white", scrim=False)
                     sc.pop("scrimAlpha", None)
 
+    def slow_cut(p, sg, rel: str, stab_: bool, q_, info_: dict) -> bool:
+        """Слоумо (Блок 4): середина куска × slow, растянутая на план — настоящими кадрами (≥ 60 fps) или RIFE.
+        Не вышло — False, план режется с обычной скоростью."""
+        from render import slowmo
+        src_ = local_src[sg.name]
+        fps_r = cfg["render"]["fps"]
+        how = slowmo.method(slowmo.src_fps(src_), fps_r, sg.slow)
+        a_, part_ = slowmo.window(sg.src_start, sg.src_dur, sg.slow)
+        out_ = REMOTION / "public" / rel
+        t0_ = time.time()
+        try:
+            if how == "frames":
+                media.cut(src_, a_, sg.src_dur, out_, fps_r, cfg["render"]["crf"], sg.hdr, sg.bbox,
+                          cfg["render"]["hdr_tonemap"], stabilize=stab_, zoom=sg.zoom, quality=q_, info=info_,
+                          exposure=sg.exposure, speed=sg.slow)
+            elif how == "rife":
+                tmp_ = out_.with_name(out_.stem + "_rt.mp4")
+                media.cut(src_, a_, part_, tmp_, fps_r, cfg["render"]["crf"], sg.hdr, sg.bbox,
+                          cfg["render"]["hdr_tonemap"], stabilize=stab_, zoom=sg.zoom, quality=q_, info=info_,
+                          exposure=sg.exposure)
+                slowmo.double(tmp_, out_, fps_r, cfg["render"]["crf"])
+                tmp_.unlink(missing_ok=True)
+            else:
+                p.notes.append(f"слоумо {sg.name}: исходник < 60 fps и RIFE не встал — обычная скорость")
+                return False
+        except Exception as e:                           # noqa: BLE001 — слоумо не должно ронять ролик
+            p.notes.append(f"слоумо {sg.name}: не вышло ({str(e)[:80]}) — обычная скорость")
+            print(f"    слоумо: не вышло ({str(e)[:80]})", flush=True)
+            return False
+        msg_ = (f"слоумо ×{1 / sg.slow:.0f} {sg.name}: {'настоящие кадры' if how == 'frames' else 'RIFE'}, "
+                f"{time.time() - t0_:.0f} с")
+        p.notes.append(msg_)
+        print("    " + msg_, flush=True)
+        return True
+
     def push_scale(clip: dict, f: int) -> float:
         s0, s1 = clip.get("pushIn") or [1.0, 1.0]
         return s0 + (s1 - s0) * max(0, min(1, f / max(1, clip["durationInFrames"])))
@@ -1187,6 +1222,8 @@ def main(argv=None) -> int:
                 # луп = обратный ход первого клипа: последний кадр ролика точно равен первому
                 media.reverse_head(REMOTION / "public" / p.segments[0].out, sg.src_dur,
                                    REMOTION / "public" / rel, cfg["render"]["crf"])
+            elif getattr(sg, "slow", 1.0) < 0.999 and not sg.reverse and slow_cut(p, sg, rel, stab_, q_, info_):
+                pass                                     # слоумо бита с действием (Блок 4) — нарезан
             else:
                 ta_ = time.time()
                 media.cut(local_src[sg.name], sg.src_start, sg.src_dur, REMOTION / "public" / rel,
@@ -1864,6 +1901,14 @@ def main(argv=None) -> int:
     # Блок 2 (критик 21.12): 2–3 надписи, одна система шрифта, звук только на событиях — block2.enabled для роликов
     # дня, block2.preview — только в тестовых прогонах (preview:…), пока не проверено
     ctx.block2 = block2_mod.settings(cfg, preview)
+    # Блок 4: слоумо одного бита с действием — slowmo.enabled (ролик дня) / slowmo.preview (только тест)
+    sm_cfg = cfg.get("slowmo") or {}
+    ctx.slowmo = {"speed": float(sm_cfg.get("speed") or 0.5)} \
+        if (sm_cfg.get("enabled") or (preview and sm_cfg.get("preview"))) else None
+    if ctx.slowmo:
+        from render import slowmo as slowmo_mod
+        print(f"  слоумо: включено (×{1 / ctx.slowmo['speed']:.0f}; RIFE {'готов' if slowmo_mod.rife_ready() else 'нет'}"
+              " — без него только исходники 60 fps)", flush=True)
     if ctx.block2:
         print(f"  Блок 2: включён — надписей до {ctx.block2['texts_max']} (≥ {ctx.block2['text_min_s']} с), "
               f"SFX до {ctx.block2['sfx_max']} событий, одна система шрифта", flush=True)

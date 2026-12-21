@@ -124,6 +124,32 @@ jobs:
           pip install -q beat-this==1.1.0
           python -c "from beat_this.inference import Audio2Beats as A; A(checkpoint_path='final0', device='cpu', dbn=False); print('Beat This!: модель загружена')"
 
+      # Блок 4 (21.12): слоумо одного бита — RIFE 4.25 (Practical-RIFE, hzwer; код и веса MIT). Код — git clone по
+      # закреплённому коммиту, веса — по ссылке «4.25» из README авторов (их Google Drive); всё лежит в кэше Actions,
+      # в репозитории нет. Не встало — слоумо только из исходников 60 fps, остальное как раньше
+      - name: Кеш RIFE
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/plaire/rife
+          key: rife-practical-bbfd2ea-4.25-v1
+
+      - name: RIFE (слоумо)
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          D=~/.cache/plaire/rife
+          if [ ! -f "$D/train_log/flownet.pkl" ]; then
+            rm -rf "$D" && git clone -q https://github.com/hzwer/Practical-RIFE "$D"
+            git -C "$D" checkout -q bbfd2ea90910789a860ea3e2b32a240cd577b75e
+            REF=$(grep -m1 '^4.25 - ' "$D/README.md" | grep -o 'file/d/[A-Za-z0-9_-]*' | head -1 | cut -d/ -f3)
+            pip install -q gdown==5.2.0
+            gdown -q "$REF" -O /tmp/rife425.zip
+            mkdir -p /tmp/rife425 && unzip -q -o /tmp/rife425.zip -d /tmp/rife425
+            P=$(dirname "$(find /tmp/rife425 -name flownet.pkl | head -1)")
+            mkdir -p "$D/train_log" && cp "$P"/*.py "$P"/flownet.pkl "$D/train_log/"
+          fi
+          python -c "from render import slowmo as s; print('RIFE:', s.selftest())"
+
       - name: Кеш модели Whisper
         uses: actions/cache@v4
         with:

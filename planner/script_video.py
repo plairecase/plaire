@@ -741,6 +741,13 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             notes.append(f"3D-переход {kind3} не встал: нет склейки, где чехол закрыт в конце A и начале B"
                          f" ({fmt(why_ab)})" + (f"; запасной t_drop_in тоже ({fmt(why_d)})"
                                                  if getattr(ctx, "trans3d_last", False) else ""))
+    # Блок 4: слоумо ×2 одного бита с действием (render/slowmo: 60 fps — настоящие кадры, иначе RIFE)
+    sm = getattr(ctx, "slowmo", None)
+    if sm and not script.get("_xmas"):
+        k_sl, what_sl = slow_pick(cast, clips, three, sm["speed"])
+        if k_sl is not None:
+            segments[k_sl].slow = sm["speed"]
+            notes.append(f"Блок 4: слоумо ×{1 / sm['speed']:.0f} — {what_sl}")
     if vp.get("energy", True):
         energize(clips, three, unit, fps, screens, [bbox(x) for x, _, _ in chosen3])
     mstyle = vp.get("motion_style") or ("apple" if script.get("type") == "premium_product" else "native")
@@ -829,6 +836,45 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     plan.missing = []
     plan.checks = checks(plan, unit)
     return plan
+
+
+SLOW_MIN_S = 1.2           # бит короче — середина куска (0.6 с) слишком коротка для действия
+
+
+def slow_pick(cast: dict, clips: list[dict], three: list[dict], speed: float) -> tuple[int | None, str]:
+    """Блок 4: какой бит идёт слоумо — один, с действием: надпись про щелчок / магнит (кадры это показывают),
+    закрытие, открытие. Не хук (окно доказательства), не посадка 3D, не бит с карточкой, не под 3D-слоем.
+    Середина куска (кусок × speed) должна показывать утверждение надписи по карте кадров. → (индекс, описание)."""
+    best = None
+    for k, ch in enumerate(cast["chosen"]):
+        b, s_ = ch["beat"], ch["shot"]
+        if k == 0 or k >= len(clips) or ch.get("proof") or ch.get("preroll") or b.get("card_s") \
+                or (b.get("shot_need") or {}).get("align") or ch["dur"] < SLOW_MIN_S - 1e-6:
+            continue
+        c = clips[k]
+        c0, c1 = c["from"], c["from"] + c["durationInFrames"]
+        if c.get("lib3d") or any(l["from"] < c1 and l["from"] + l["durationInFrames"] > c0 for l in three):
+            continue
+        txt = b.get("on_screen") or ""
+        cl = claims_mod.claims(txt)
+        vs = s_["shot"].get("vision") or {}
+        if any(x in ("click", "magnet") for x in cl):
+            rank = 0
+        elif b["role"] == "close_click" or vs.get("action") == "close":
+            rank = 1
+        elif vs.get("action") == "open":
+            rank = 2
+        else:
+            continue
+        part = ch["dur"] * speed
+        a = ch["src_start"] + (ch["dur"] - part) / 2
+        if s_["shot"].get("inside") and any(x in ("click", "magnet", "inside") and not claims_mod.shot_ok(
+                x, s_["shot"], a, a + part) for x in cl):
+            continue                                        # в середине куска щелчка не видно — без слоумо
+        key = (rank, -ch["dur"], k)
+        if best is None or key < best[0]:
+            best = (key, k, f"бит {k + 1} «{txt or b['role']}»")
+    return (best[1], best[2]) if best else (None, "")
 
 
 def checks(plan: Plan, unit: float) -> dict:
