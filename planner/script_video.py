@@ -741,13 +741,6 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             notes.append(f"3D-переход {kind3} не встал: нет склейки, где чехол закрыт в конце A и начале B"
                          f" ({fmt(why_ab)})" + (f"; запасной t_drop_in тоже ({fmt(why_d)})"
                                                  if getattr(ctx, "trans3d_last", False) else ""))
-    # Блок 4: слоумо ×2 одного бита с действием (render/slowmo: 60 fps — настоящие кадры, иначе RIFE)
-    sm = getattr(ctx, "slowmo", None)
-    if sm and not script.get("_xmas"):
-        k_sl, what_sl = slow_pick(cast, clips, three, sm["speed"])
-        if k_sl is not None:
-            segments[k_sl].slow = sm["speed"]
-            notes.append(f"Блок 4: слоумо ×{1 / sm['speed']:.0f} — {what_sl}")
     if vp.get("energy", True):
         energize(clips, three, unit, fps, screens, [bbox(x) for x, _, _ in chosen3])
     mstyle = vp.get("motion_style") or ("apple" if script.get("type") == "premium_product" else "native")
@@ -787,6 +780,14 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                 for sc in screens:
                     if sc["from"] == c["from"]:
                         sc["enterAfter"] = round(0.43 * c["durationInFrames"])
+
+    # Блок 4: слоумо ×2 одного бита с действием — после 3D: не под 3D-слоем и не Blender-план (render/slowmo: 60 fps — настоящие кадры, иначе RIFE)
+    sm = getattr(ctx, "slowmo", None)
+    if sm and not script.get("_xmas"):
+        k_sl, what_sl = slow_pick(cast, clips, three, sm["speed"])
+        if k_sl is not None:
+            segments[k_sl].slow = sm["speed"]
+            notes.append(f"Блок 4: слоумо ×{1 / sm['speed']:.0f} — {what_sl}")
 
     for sc in screens:                                     # цвет текста по зоне текста плана; уточнит make_videos
         sh = next(x for x, _, _ in chosen3 if x["shot"]["id"] == sc["shot"])
