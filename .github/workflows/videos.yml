@@ -120,8 +120,12 @@ jobs:
         timeout-minutes: 10
         run: |
           TV=$(python -c "import torch; print(torch.__version__.split('+')[0])")
-          pip install -q "torchaudio==$TV" --index-url https://download.pytorch.org/whl/cpu
-          pip install -q beat-this==1.1.0
+          # torchaudio той же версии, что torch; её нет (тест 21.12: torch 2.16, torchaudio для CPU до 2.11) —
+          # последняя без зависимостей (Beat This! берёт из неё только мел-спектрограмму на torch), иначе pip откатит torch
+          pip install -q "torchaudio==$TV" --index-url https://download.pytorch.org/whl/cpu \
+            || pip install -q --no-deps torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q --no-deps beat-this==1.1.0
+          pip install -q einops==0.8.2 rotary-embedding-torch==0.9.2 soxr==1.2.0
           python -c "from beat_this.inference import Audio2Beats as A; A(checkpoint_path='final0', device='cpu', dbn=False); print('Beat This!: модель загружена')"
 
       # Блок 4 (21.12): слоумо одного бита — RIFE 4.25 (Practical-RIFE, hzwer; код и веса MIT). Код — git clone по
