@@ -404,7 +404,12 @@ def card_units(script: dict, unit: float) -> tuple[dict, float]:
     keep = max(BEATS.get(last["role"], {}).get("min_s", 0.5), reading_s(txt) if txt else 0.0)
     room = units(last) * unit - keep
     card_s = min(max(loop_s, CARD_S[0]), CARD_S[1], CARD_SHARE * total, room)
-    return {**script, "beats": beats}, (round(card_s, 3) if card_s >= CARD_S[0] - 1e-6 else 0.0)
+    card_s = round(card_s, 3) if card_s >= CARD_S[0] - 1e-6 else 0.0
+    if card_s:
+        # надпись бита видна только до карточки: утверждение надписи (щелчок, магнит) — в этом куске
+        # (тест 21.12, _agents_TEST/9: щелчок магнита попал под логотип, когда надписи уже не было)
+        last["card_s"] = card_s
+    return {**script, "beats": beats}, card_s
 
 
 def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
@@ -458,7 +463,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         bad_ = [f"«{ch['beat'].get('on_screen')}» — {ch['shot']['file']['name']}" for ch in cast["chosen"]
                 if ch["shot"]["shot"].get("inside") and any(
                     c_ in ("click", "magnet", "inside") and not claims_mod.shot_ok(
-                        c_, ch["shot"]["shot"], ch["src_start"], ch["src_start"] + ch["dur"])
+                        c_, ch["shot"]["shot"], ch["src_start"],
+                        ch["src_start"] + ch["dur"] - (ch["beat"].get("card_s") or 0.0))
                     for c_ in claims_mod.claims(ch["beat"].get("on_screen") or ""))]
         if bad_:
             raise ScriptError("надпись ↔ кадр: " + "; ".join(bad_) + " — в этом куске дубля не видно")

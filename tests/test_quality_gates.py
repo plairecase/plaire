@@ -433,3 +433,29 @@ def test_claim_that_no_part_of_the_take_shows_rejects_the_script_before_render()
     c = gctx(sh)
     c.gates = {"relaxed": True}                                  # ничего не вышло — собираем, но «не публиковать»
     assert script_video.build(c, sc, TRACK).segments
+
+
+def _card_click_script(click_at):
+    sh = shots()
+    n = 32
+    k = int(click_at * 4)
+    cl = shot("cl", 0.0, 8.0, action="close", start_state="open", end_state="closed")
+    cl["shot"]["inside"] = {**_entry([0.0] * n, a=0.0), "st": "e" * k + "c" * (n - k)}
+    sh.append(cl)
+    sc = script3d()
+    sc["beats"][2].update(role="close_click", on_screen="Snaps shut.", shot_need={"need": "close_click"})
+    c = gctx(sh)
+    c.end_card = CARD
+    return sh, sc, c
+
+
+def test_claim_of_the_last_beat_is_seen_while_its_text_is_on_screen_not_under_the_card():
+    sh, sc, c = _card_click_script(5.0)
+    p = script_video.build(c, sc, TRACK)
+    assert p.props["endFrame"]["card"]
+    # финальная проверка по готовому плану (по времени надписи) согласна с подбором
+    assert claims.check(p, {s["shot"]["id"]: s["shot"] for s in sh}, 30) == []
+    # щелчок есть в дубле только в конце — он попал бы под логотип: сценарий не собираем
+    sh2, sc2, c2 = _card_click_script(6.6)
+    with pytest.raises(script_video.ScriptError, match="надпись ↔ кадр"):
+        script_video.build(c2, sc2, TRACK)

@@ -334,15 +334,16 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             # Блок 1 (тест 21.12): надпись про щелчок/магнит/«внутри» — кусок дубля, где это видно по кадрам
             # (карта qc/inside), ближайший к выбранному; кадр владельца (align) не двигаем
             cl_ = [c_ for c_ in claims_mod.claims(b.get("on_screen") or "") if c_ in ("click", "magnet", "inside")]
+            dt = d - (b.get("card_s") or 0.0)                   # надпись видна до карточки конца (script_video)
             if cl_ and not align and hi > lo and s["shot"].get("inside") \
-                    and not all(claims_mod.shot_ok(c_, s["shot"], src, src + d) for c_ in cl_):
+                    and not all(claims_mod.shot_ok(c_, s["shot"], src, src + dt) for c_ in cl_):
                 xs = [lo + k * 0.25 for k in range(int((hi - lo) / 0.25) + 1)] + [hi]
-                good = [x for x in xs if all(claims_mod.shot_ok(c_, s["shot"], x, x + d) for c_ in cl_)]
+                good = [x for x in xs if all(claims_mod.shot_ok(c_, s["shot"], x, x + dt) for c_ in cl_)]
                 if good:
                     src = min(good, key=lambda x: abs(x - src))
             # кусок, где утверждение видно по кадрам, дальше не двигаем («глаз оператора» мог увести с щелчка)
             win_ = bool(cl_ and s["shot"].get("inside")
-                        and all(claims_mod.shot_ok(c_, s["shot"], src, src + d) for c_ in cl_))
+                        and all(claims_mod.shot_ok(c_, s["shot"], src, src + dt) for c_ in cl_))
             taken[s["shot"]["id"]] = src
             chosen.append({"beat": b, "shot": s, "src_start": round(src, 3), "dur": round(d, 3), "preroll": pre,
                            "need": need_of(b), "fresh_overlap": round(overlap(ctx, s, src, src + d), 2),
