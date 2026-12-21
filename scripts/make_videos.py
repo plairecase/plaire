@@ -565,6 +565,9 @@ def main(argv=None) -> int:
             print("  calendar.json на Диске не было — положил шаблон (промо вкл, отсечки нет)", flush=True)
         else:
             xmas_cal = cal_
+    # владелец 21.12 «Можешь уже убрать праздничные ролики»: праздничный план не делает ролик дня после этой даты
+    xmas_cal = xmas_mod.clipped(xmas_cal, (cfg.get("holiday") or {}).get("xmas_2026_last_day"))
+    if not args.local:
         if drive.read_json(f"{dcfg['state']}/holiday/xmas_2026.json", None) != xmas_mod.load_plan():   # копия плана
             drive.write_json(f"{dcfg['state']}/holiday/xmas_2026.json", xmas_mod.load_plan())
     print(f"Годных планов: {len(shots)}; seed {seed}", flush=True)
@@ -1902,7 +1905,8 @@ def main(argv=None) -> int:
         # сценарий агентов на эту дату (вечерний запуск, agents/evening.py); праздничная логика главнее в свои даты
         a_day = str(args.scripts).partition(":")[2] if agents_arg and ":" in str(args.scripts) else now.date().isoformat()
         from planner import xmas as xmas_a
-        cal_a = (None if args.local else drive.read_json(f"{dcfg['state']}/calendar.json", None)) or xmas_a.DEFAULT_CALENDAR
+        cal_a = xmas_a.clipped((None if args.local else drive.read_json(f"{dcfg['state']}/calendar.json", None))
+                               or xmas_a.DEFAULT_CALENDAR, (cfg.get("holiday") or {}).get("xmas_2026_last_day"))
         chosen_ = None if args.local else drive.read_json(f"{dcfg['state']}/agents/chosen/{a_day}.json", None)
         if not agents_arg and xmas_a.phase_for(now.date(), cal_a):
             agents_note = "праздничный слот — ролик по праздничному плану, сценарий агентов не берём"

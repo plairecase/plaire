@@ -74,6 +74,18 @@ def season_of(calendar: dict | None) -> dict | None:
     return None
 
 
+def clipped(calendar: dict | None, last_day: str | None) -> dict:
+    """Владелец 21.12: «Можешь уже убрать праздничные ролики» — сезон кончается раньше (config.holiday
+    .xmas_2026_last_day): копия календаря с укороченным сезоном. calendar.json на Диске не меняем — промо и отсечка
+    в нём переключает только владелец."""
+    cal = json.loads(json.dumps(calendar or DEFAULT_CALENDAR))
+    if last_day:
+        for s in cal.get("seasons", []):
+            if s.get("id") == SEASON and str(s.get("to", "")) > str(last_day):
+                s["to"] = str(last_day)
+    return cal
+
+
 def phase_for(day: dt.date, calendar: dict | None = None) -> str | None:
     """Фаза сезона на дату публикации (по Таллину) или None — праздничные тексты не используются."""
     s = season_of(calendar)

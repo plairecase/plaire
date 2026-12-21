@@ -382,7 +382,8 @@ def main(argv=None) -> int:
     try:
         if a.mode in ("evening", "measure"):
             from planner import xmas
-            holiday = xmas.phase_for(day, state["calendar"] or xmas.DEFAULT_CALENDAR)
+            holiday = xmas.phase_for(day, xmas.clipped(state["calendar"] or xmas.DEFAULT_CALENDAR,
+                                                       (cfg.get("holiday") or {}).get("xmas_2026_last_day")))
             if a.mode == "evening" and holiday and ac.get("enabled") \
                     and not holiday_shadow(ac, dt.datetime.now(dt.timezone.utc).date(), holiday):
                 log.append(f"{day} — праздничный слот (planner/xmas.py главный) — сценарий агентов не пишем")
