@@ -182,6 +182,10 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             # уроки прошлых проверок + правило монтажёра «первый план — с действием» (agents/lessons)
             from agents.lessons import shot_bonus
             sc += shot_bonus(getattr(ctx, "lessons", None) or {}, v(s), first, w9)
+            if first and getattr(ctx, "style_bias", None):
+                # бриф 20.12, часть A4 (только при style.enabled_bonus): первый план с движением — как в референсах
+                from planner.style_bias import first_motion_bonus
+                sc += first_motion_bonus(ctx.style_bias, v(s))
             if w9 is not None and need != "detail_macro":
                 if w9 > 0.75:
                     sc -= 2.5                                   # 16.12 «слишком сильный зум»: чехол на весь кадр

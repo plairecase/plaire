@@ -1,7 +1,8 @@
 """Работа с Google Диском через rclone (remote `gdrive:`, корень = папка Plaire).
 
 Пишем только в папку состояния (_autoedit_state) и Done. Исходники, 3D, SFX и
-Music только читаем.
+Music только читаем; единственное исключение — новые звуки earshot в SFX/_earshot_preview (`upload_sfx_preview`,
+ручной workflow «Библиотека звуков (earshot)», без перезаписи и удаления).
 """
 from __future__ import annotations
 
@@ -11,6 +12,8 @@ from pathlib import Path
 
 REMOTE = "gdrive:"
 WRITABLE = ("_autoedit_state", "Done")
+# бриф 20.12, часть C: новые звуки earshot — только сюда (не в саму папку SFX), без удаления и перезаписи
+SFX_PREVIEW = "SFX/_earshot_preview"
 
 
 class DriveError(RuntimeError):
@@ -130,6 +133,13 @@ def write_json(path: str, data) -> None:
 def upload(local: Path, path: str) -> None:
     _check_writable(path)
     _run("copyto", str(local), f"{REMOTE}{path}")
+
+
+def upload_sfx_preview(local_dir: Path) -> None:
+    """Звуки earshot (es_*.wav) — в SFX/_earshot_preview: rclone copy с --ignore-existing (файл с таким именем на
+    Диске не перезаписывается, ничего не удаляется). Утренний прогон подпапку не видит (list_files без -R);
+    понравившиеся владелец сам переносит в SFX."""
+    _run("copy", str(local_dir), f"{REMOTE}{SFX_PREVIEW}", "--ignore-existing", "--include", "es_*.wav")
 
 
 def upload_dir(local: Path, path: str) -> None:

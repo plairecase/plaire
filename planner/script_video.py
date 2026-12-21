@@ -391,6 +391,12 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     mode = audio.get("mode") or vp.get("audio_mode") or "music"
     pace = vp.get("pace") or vp.get("pacing") or "medium"
     unit, bpm = grid_unit(track.beats if (track and mode == "music") else None, pace)
+    # бриф 20.12, часть A4: длина планов к профилю референсов — только при style.enabled_bonus (иначе bias = None)
+    sb_note = None
+    sb = getattr(ctx, "style_bias", None)
+    if sb and sb.get("avg_shot_s"):
+        from planner import style_bias
+        script, sb_note = style_bias.retime(script, unit, sb["avg_shot_s"], sb.get("shot_clamp", 0.3), validate)
     errs = validate(script, unit)
     if errs:
         raise ScriptError("; ".join(errs))
@@ -553,7 +559,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     total = round(t, 3)
 
     # 3D-переход из визуального пакета (или без него); не встал — обычная склейка, причина в отчёт
-    three, trans_used, notes = [], None, []
+    three, trans_used, notes = [], None, ([sb_note] if sb_note else [])
     kind3 = vp.get("transition_3d")
     model = ctx.models.get(C)
     if kind3 and kind3 not in TRANS3D:

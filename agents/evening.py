@@ -3,7 +3,9 @@
 
     python -m agents.evening --mode evening    # по расписанию: работает, только если agents.enabled или agents.shadow
     python -m agents.evening --mode measure    # этап 1: по одному реальному вызову сценариста, критика и разведчика
-    python -m agents.evening --mode scout      # только разведчик
+    python -m agents.evening --mode scout      # только разведчик (+ профиль стиля референсов)
+    python -m agents.evening --mode style      # только профиль стиля референсов (без Claude, бесплатно)
+    python -m agents.evening --mode calibrate  # подбор порога склеек на наших роликах (без Claude)
 
 Любой сбой агента не роняет утренний ролик: нет файла chosen — утром работает шаблон daily_format.
 Отчёт — work/agents_report.md (без ID файлов Диска и без ключей: репозиторий публичный).
@@ -275,9 +277,42 @@ def report(out: dict, spend: llm.Spend, log: list[str], scout_res: dict | None, 
             L += ["", "Доработки монтажёра (решает владелец):"] + [f"- {x}" for x in scout_res["editor_todo"]]
         L.append(f"\nReference: новых разобрано {scout_res.get('reference_new', 0)}, всего в кэше "
                  f"{scout_res.get('reference_total', 0)}")
+        lk = scout_res.get("links") or {}
+        if lk.get("total"):
+            L.append(f"Ссылки links.txt: всего {lk['total']}, новых разобрано {lk.get('new', 0)}")
+        L += [f"- {x}" for x in lk.get("lines") or []]
         if scout_res.get("errors"):
             L += ["", "Ошибки разведчика: " + "; ".join(scout_res["errors"])]
     return "\n".join(L) + "\n"
+
+
+def style_mode(mode: str, cfg: dict, days: int = 10) -> int:
+    """mode: style — профиль стиля референсов; mode: calibrate — порог склеек на наших роликах. Без Claude.
+    Отчёт — work/style_report.md (в ветку autoedit-reports как agents/style.md): только числа, без имён файлов и
+    ссылок владельца."""
+    import os
+
+    from agents import style_profile
+    from analyze import drive
+    WORK.mkdir(exist_ok=True)
+    today = dt.datetime.now(dt.timezone.utc).date()
+    try:
+        if mode == "calibrate":
+            log: list[str] = []
+            res = style_profile.calibrate(cfg, drive, days, log)
+            if res.get("samples"):
+                drive.write_json(f"{cfg['drive']['state']}/{style_profile.CALIB}", res)
+            md = style_profile.calibrate_report(res) + "".join(f"\n- {x}" for x in log)
+        else:
+            md = style_profile.run_style_mode(cfg, drive, today)
+    except Exception as e:                               # noqa: BLE001 — отчёт о сбое вместо падения
+        md = f"# Стиль референсов\n\nСбой: {type(e).__name__}: {str(e)[:300]}\n"
+    (WORK / "style_report.md").write_text(md, encoding="utf-8")
+    print(md, flush=True)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+            fh.write(md)
+    return 0
 
 
 def shadow_on(ac: dict, today: dt.date) -> bool:
@@ -292,13 +327,16 @@ def active(ac: dict, today: dt.date) -> bool:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", choices=["evening", "measure", "scout"], default="evening")
+    ap.add_argument("--mode", choices=["evening", "measure", "scout", "style", "calibrate"], default="evening")
+    ap.add_argument("--days", type=int, default=10, help="calibrate: сколько последних дней роликов взять")
     ap.add_argument("--day", help="дата сценария (по умолчанию завтра по UTC)")
     ap.add_argument("--no-batch", action="store_true", help="без пакетного режима (дороже вдвое)")
     ap.add_argument("--force", action="store_true", help="писать сценарий, даже если на этот день он уже есть")
     a = ap.parse_args(argv)
     cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
     ac = cfg.get("agents") or {}
+    if a.mode in ("style", "calibrate"):
+        return style_mode(a.mode, cfg, a.days)
     if a.mode == "evening" and not active(ac, dt.datetime.now(dt.timezone.utc).date()):
         print("ИИ-агенты выключены (config.agents.enabled = false, тени нет или она закончилась) — вечерний запуск "
               "ничего не делает")
@@ -356,6 +394,14 @@ def main(argv=None) -> int:
                 scout_res = scout.run(client, spend, cfg, drive, dt.datetime.now(dt.timezone.utc).date(), WORK)
             except Exception as e:                       # noqa: BLE001 — разведчик не нужен для ролика дня
                 log.append(f"Разведчик не сработал: {type(e).__name__}: {str(e)[:120]}")
+            # профиль стиля референсов (бриф 20.12, часть A) — вместе с разведчиком, без Claude
+            try:
+                from agents import style_profile
+                lk = (scout_res or {}).get("links_state")
+                style_profile.refresh(cfg, drive, dt.datetime.now(dt.timezone.utc).date(), log,
+                                      links=(lk or {}).get("links"), link_state=(lk or {}).get("state"))
+            except Exception as e:                       # noqa: BLE001 — профиль не нужен для ролика дня
+                log.append(f"Профиль стиля не обновился: {type(e).__name__}: {str(e)[:120]}")
     except Exception as e:                               # noqa: BLE001 — сбой агента не роняет утренний ролик
         log.append(f"Сбой агентов: {type(e).__name__}: {str(e)[:200]}")
         rc = 0

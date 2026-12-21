@@ -1,0 +1,73 @@
+# Бриф 20.12, часть C: новые звуки для библиотеки SFX из earshot (github.com/Leonxlnx/earshot, MIT; звуки — свободно,
+# в том числе коммерчески, без указания автора). Только вручную: Actions → «Библиотека звуков (earshot)» → Run workflow.
+# earshot — из git по закреплённому коммиту (config.json sfx_earshot.commit), базовая установка: без extra listen, без
+# torch, не из PyPI. Файлы — только в SFX/_earshot_preview (без перезаписи и удаления); утренний прогон их не видит.
+# Послушай и перенеси понравившиеся в SFX сам. В утренний прогон earshot не входит.
+name: Библиотека звуков (earshot)
+
+on:
+  workflow_dispatch:
+    inputs:
+      kinds:
+        description: "Виды через запятую (shutter, whoosh, pop, click, magnet, rise, hit, flicker); пусто — все, кроме тех, которых уже много"
+        required: false
+        default: ""
+      n:
+        description: "Вариантов на вид (6–10)"
+        required: false
+        default: "8"
+
+concurrency:
+  group: plaire-sfx
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sfx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: earshot (закреплённый коммит, базовая установка)
+        run: |
+          c=$(python -c "import json;print(json.load(open('config.json'))['sfx_earshot']['commit'])")
+          echo "earshot @ $c"
+          pip install -q "earshot @ git+https://github.com/Leonxlnx/earshot@$c"
+          earshot --help > /dev/null
+
+      - name: Установить rclone
+        run: |
+          sudo timeout 150 apt-get update -qq || true
+          sudo timeout 240 apt-get install -y -qq rclone || bash scripts/install_tools.sh
+          rclone version | head -1
+
+      - name: Подключить Google Диск
+        env:
+          GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
+          GDRIVE_OAUTH_TOKEN: ${{ secrets.GDRIVE_OAUTH_TOKEN }}
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: bash scripts/setup_rclone.sh
+
+      - name: Звуки → SFX/_earshot_preview
+        env:
+          IN_KINDS: ${{ inputs.kinds }}
+          IN_N: ${{ inputs.n }}
+        run: |
+          python scripts/make_sfx_earshot.py --out work/earshot --upload --kinds "$IN_KINDS" --n "${IN_N:-8}" \
+            | tee work_earshot.log
+          {
+            echo "## Звуки earshot — в SFX/_earshot_preview"
+            echo
+            echo "Послушай на Диске и перенеси понравившиеся в папку SFX (утренний прогон видит только её)."
+            echo
+            sed -n '/^На Диске/,$p' work_earshot.log | tail -n +2
+          } >> "$GITHUB_STEP_SUMMARY"
