@@ -45,6 +45,26 @@ def test_config_has_owners_reverse_pick_with_landing_on_case():
     q = CFG["owner_picks"]["IMG_7027.MOV"][0]
     assert 1.0 <= q["start"] < 2.0 and 4.4 <= q["end"] < 6.8 and not q.get("reverse") and q["anchor"] == "end"
     assert q["vision"]["setting"] == "pocket_bag" and q["vision"]["color"] == "cognac" and q["no_hook"] is True
+    # «Взять открытие»: сразу после кармана чехол открыт в руке — кадр «внутри», тоже до лиц (6.8 с)
+    o = CFG["owner_picks"]["IMG_7027.MOV"][1]
+    assert 4.0 <= o["start"] < 5.0 and o["end"] <= 6.8 and o["vision"]["shows_inside"] is True
+    assert o["vision"]["start_state"] in caster.COMPAT[q["vision"]["end_state"]]      # карман → открытие подряд
+
+
+def test_club_take_fills_open_inside_and_pocket_beats():
+    from scripts.make_videos import load_shots
+    from agents.beats import NEEDS
+    idx = _index()
+    f = idx["files"]["F2"]
+    f["name"] = "IMG_7027.MOV"
+    got = [s for s in load_shots(idx, {**CFG, "exclude_sources": {}, "exclude_ranges": {}})
+           if s["file"]["name"] == "IMG_7027.MOV"]
+    assert len(got) == 2 and all(s["shot"]["owner_pick"] for s in got)
+    pull, opening = sorted(got, key=lambda s: s["shot"]["start"])
+    assert NEEDS["pocket"](pull) and not NEEDS["open_inside"](pull)
+    assert NEEDS["open_inside"](opening) and NEEDS["open_action"](opening)
+    for s in got:                                       # чехол главный в кадре и бит помещается в кусок
+        assert caster.case_big(s) and s["shot"]["dur"] - 2 * caster.EDGE >= 1.5
 
 
 def test_reverse_pick_becomes_virtual_take_in_forward_time():

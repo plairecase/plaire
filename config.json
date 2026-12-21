@@ -196,6 +196,30 @@
           "shows_profile": false,
           "both_colors_in_frame": false
         }
+      },
+      {
+        "start": 4.5,
+        "end": 6.6,
+        "anchor": "start",
+        "frame": "full",
+        "no_hook": true,
+        "note": "владелец 21.12 «Взять открытие»: тот же дубль сразу после кармана — чехол открывается в руке, видно, что внутри (красный свет клуба, цвет не трогаем); бит начинается с открытия; до 6.8 с — потом лица людей",
+        "vision": {
+          "color": "cognac",
+          "world": "lifestyle_other",
+          "setting": "other",
+          "background": "other",
+          "action": "open",
+          "hands": "bare",
+          "start_state": "opening",
+          "end_state": "open",
+          "case_visible_ratio": 0.9,
+          "case_bbox": [0.18, 0.5, 0.54, 0.15],
+          "hero_score": 6,
+          "shows_inside": true,
+          "shows_profile": false,
+          "both_colors_in_frame": false
+        }
       }
     ]
   },
