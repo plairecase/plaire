@@ -459,8 +459,9 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         ov = tr["frames"] / fps if tr and tr["type"] in ("zoom", "whip") else 0.0
         segments.append(seg(s, max(s["shot"]["start"] + caster.EDGE, ch["src_start"] - ov), d + ov))
         if (b.get("shot_need") or {}).get("align") or (b.get("shot_need") or {}).get("case_optional") \
-                or (i == 0 and ch.get("preroll")) or ch.get("proof"):
-            # посадка 3D / луп-разбег / план без чехла по сценарию / хук-доказательство (отрезок — по карте кадров)
+                or (i == 0 and ch.get("preroll")) or ch.get("proof") or ch.get("claim_win"):
+            # посадка 3D / луп-разбег / план без чехла по сценарию / хук-доказательство (отрезок — по карте кадров) /
+            # надпись про щелчок, магнит, «внутри» — кусок, где это видно по кадрам (Блок 1)
             segments[-1].locked = True
         push = {"punch_in": [1.0, 1.10], "static": [1.0, 1.0], "push_in": [1.0, 1.04],
                 "pull_out": [1.06, 1.0]}.get(b.get("motion") or "push_in", [1.0, 1.04])

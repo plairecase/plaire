@@ -28,6 +28,7 @@ CLAIMS = {
     "click": re.compile(r"(?i)\b(snaps?|click(?:s|ed|ing)?\b(?!\s+(?:the\s+)?(?:link|here|to|below|bio|in)\b))"),
 }
 THREE_OK = {"inside": ("feature_open",), "box": (), "size": (), "magnet": ("feature_open",), "click": ("feature_open",)}
+SEEN_FRAMES = 2          # щелчок/магнит: до и после смены ≥ 2 кадров карты (4 к/с → 0.5 с)
 RU = {"inside": "что внутри", "box": "коробку", "size": "размер (не с чем сравнить)", "magnet": "магнит",
       "click": "щелчок (открытие / закрытие)"}
 
@@ -61,7 +62,10 @@ def shot_ok(claim: str, shot: dict, a: float | None = None, b: float | None = No
             st = inside.states(shot["inside"], a, b)
         if st:
             is_open = [c in "oie" for c in st if c != "n"]
-            moves = any(x != y for x, y in zip(is_open, is_open[1:]))
+            # смена видна зрителю: до и после неё в отрезке ≥ SEEN_FRAMES кадров карты (тест 21.12, режиссёр:
+            # «Hidden magnet closes it.» — чехол закрылся в первые кадры отрезка, дальше 2 с просто закрыт)
+            moves = any(x != y and j + 1 >= SEEN_FRAMES and len(is_open) - j - 1 >= SEEN_FRAMES
+                        for j, (x, y) in enumerate(zip(is_open, is_open[1:])))
             # магниты — две точки на открытом чехле (тест 21.12: «Hidden magnet.» на открытом IMG_1386 — правда)
             return moves or (claim == "magnet" and sum(is_open) >= 0.5 * max(1, len(is_open)))
         if claim == "click":

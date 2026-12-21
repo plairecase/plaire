@@ -329,3 +329,40 @@ def test_proof_hook_from_another_world_is_a_planned_change():
     assert p.checks["world_consistency"] and proof_jump(p)
     p.script = {**p.script, "proof": None}
     assert not proof_jump(p)
+
+
+def test_proof_hook_drops_the_loop_that_would_repeat_the_start():
+    # владелец 21.12 «повтор начала»: хук открывает чехол — луп его не повторяет, доли лупа — последним битам
+    sc, why = proof.reshape(script3d(), 0.6, shots(), lambda b: 1)
+    assert why is None and [b["role"] for b in sc["beats"]] == ["a_introducing_open", "a_fact_single", "open_inside"]
+    assert sc["beats"][-1]["beats"][1] == 16 and sum(b["beats"][1] - b["beats"][0] + 1 for b in sc["beats"]) == 16
+    sh = shots()
+    p = script_video.build(gctx(sh), script3d(), TRACK)
+    assert not any(x["role"] == "loop" for x in p.shots)
+    assert not any(s_.get("role") == "loop" for s_ in p.props["screens"])
+    assert abs(p.props["durationInFrames"] / 30 - 16 * 0.6) < 0.05
+    # без хука-доказательства луп остаётся (сценарий как был)
+    sc0, why0 = proof.reshape(script3d(), 0.6, shots(with_open=False), lambda b: 1)
+    assert why0 and sc0["beats"][-1]["role"] == "a_hard_stop_loop"
+
+
+def test_click_must_be_seen_before_and_after():
+    # закрылся в первом кадре отрезка, дальше закрыт — зритель щелчка не видит
+    e = {**_entry([0.0] * 16, a=0.0), "st": "eoccccccccc"}
+    sh = shot("z", 0.0, 4.0, action="close", start_state="open", end_state="closed")["shot"]
+    sh["inside"] = e
+    assert not claims.shot_ok("click", sh, 0.25, 2.5) and not claims.shot_ok("magnet", sh, 0.25, 2.5)
+    assert claims.shot_ok("click", sh, 0.0, 2.5)                # открыт 0.0–0.25, 0.25 — ещё открывается
+
+
+def test_caster_places_a_click_text_where_the_click_is_seen_and_locks_it():
+    sh = shots()
+    cl = shot("cl", 0.0, 8.0, action="close", start_state="open", end_state="closed")
+    cl["shot"]["inside"] = {**_entry([0.0] * 32, a=0.0), "st": "e" * 24 + "c" * 8}   # щелчок на 6.0 с
+    sh.append(cl)
+    sc = script3d()
+    sc["beats"][1].update(on_screen="Snaps shut.", shot_need={"need": "close_click"})
+    p = script_video.build(gctx(sh), sc, TRACK)
+    sg = next(s_ for s_ in p.segments if s_.name == "cl.mov")
+    assert sg.locked
+    assert claims.shot_ok("click", cl["shot"], sg.src_start, sg.src_start + sg.src_dur)

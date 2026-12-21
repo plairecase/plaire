@@ -47,6 +47,19 @@ def reshape(script: dict, unit: float, shots: list[dict], min_units_of) -> tuple
         return script, (f"нет плана, где {('коньячный' if color == 'cognac' else 'чёрный')} чехол открывается "
                         "и внутри видно презервативы (по кадрам) — снять")
     beats = [dict(b) for b in script["beats"]]
+    # владелец 21.12 «Открытый чехол и повтор начала»: хук-доказательство движется (чехол открывается), луп —
+    # разбег того же дубля перед кадром 0 — не сходится с концом (тест 21.12: SSIM 0.68) и режиссёр видит
+    # «бит 4 повторяет бит 1: тот же план и тот же текст». Луп убираем, его доли — по одной последним битам
+    # (с конца, хук не трогаем): длина ролика и такты те же.
+    if len(beats) > 2 and beats[-1]["role"] in FREE_ROLES:
+        left = _units(beats.pop())
+        body = beats[1:]
+        i = 0
+        while left > 0:
+            b = body[-1 - (i % len(body))]
+            b["beats"] = [b["beats"][0], b["beats"][1] + 1]
+            left, i = left - 1, i + 1
+        _renumber(beats)
     b0 = beats[0]
     sn = dict(b0.get("shot_need") or {})
     sn.update(need="open_proof", alt=[], any_world=True)
@@ -61,12 +74,16 @@ def reshape(script: dict, unit: float, shots: list[dict], min_units_of) -> tuple
         d = max(donors, key=lambda b: _units(b) - min_units_of(b))
         d["beats"] = [d["beats"][0], d["beats"][1] - 1]
         b0["beats"] = [b0["beats"][0], b0["beats"][1] + 1]
-        k = 1
-        for b in beats:
-            u = _units(b)
-            b["beats"] = [k, k + u - 1]
-            k += u
+        _renumber(beats)
     return {**script, "beats": beats, "proof": "hook"}, None
+
+
+def _renumber(beats: list[dict]) -> None:
+    k = 1
+    for b in beats:
+        u = _units(b)
+        b["beats"] = [k, k + u - 1]
+        k += u
 
 
 def _covered(props: dict, fps: int) -> list[tuple[float, float]]:

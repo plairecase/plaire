@@ -1417,7 +1417,9 @@ def main(argv=None) -> int:
             # владелец 16.12: «не было 3D-анимации» — переход, убранный из-за позы чехла, тоже повод для новой попытки
             errs.append(f"3D-переход не попал в план B (поза не определилась — {tr_})")
         # праздничный план заканчивается CTA (docs/xmas-2026.md 3.2), лупа нет — разрыв не проверяем
-        if p.purpose == "organic" and not (getattr(p, "script", None) or {}).get("locked_text"):
+        # хук-доказательство (Блок 1) — без лупа (planner/proof.reshape): шов не проверяем, его нет
+        no_loop_ = getattr(p, "script", None) and not any(x.get("role") == "loop" for x in p.shots)
+        if p.purpose == "organic" and not (getattr(p, "script", None) or {}).get("locked_text") and not no_loop_:
             ss = loop_ssim(final)
             p.checks["loop_ssim"] = ss
             if ss < 0.85:

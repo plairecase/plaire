@@ -331,9 +331,22 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                 src = fresh_start(ctx, s, lo, hi, d, prefer=mid) if hi > lo else lo
             if s["shot"]["id"] in taken and hi > lo:          # второй раз тот же план — другой кусок дубля
                 src = lo if taken[s["shot"]["id"]] > mid else hi
+            # Блок 1 (тест 21.12): надпись про щелчок/магнит/«внутри» — кусок дубля, где это видно по кадрам
+            # (карта qc/inside), ближайший к выбранному; кадр владельца (align) не двигаем
+            cl_ = [c_ for c_ in claims_mod.claims(b.get("on_screen") or "") if c_ in ("click", "magnet", "inside")]
+            if cl_ and not align and hi > lo and s["shot"].get("inside") \
+                    and not all(claims_mod.shot_ok(c_, s["shot"], src, src + d) for c_ in cl_):
+                xs = [lo + k * 0.25 for k in range(int((hi - lo) / 0.25) + 1)] + [hi]
+                good = [x for x in xs if all(claims_mod.shot_ok(c_, s["shot"], x, x + d) for c_ in cl_)]
+                if good:
+                    src = min(good, key=lambda x: abs(x - src))
+            # кусок, где утверждение видно по кадрам, дальше не двигаем («глаз оператора» мог увести с щелчка)
+            win_ = bool(cl_ and s["shot"].get("inside")
+                        and all(claims_mod.shot_ok(c_, s["shot"], src, src + d) for c_ in cl_))
             taken[s["shot"]["id"]] = src
             chosen.append({"beat": b, "shot": s, "src_start": round(src, 3), "dur": round(d, 3), "preroll": pre,
-                           "need": need_of(b), "fresh_overlap": round(overlap(ctx, s, src, src + d), 2)})
+                           "need": need_of(b), "fresh_overlap": round(overlap(ctx, s, src, src + d), 2),
+                           "claim_win": win_})
         return {"ok": True, "why": None, "color": C, "world": world or v(chosen[0]["shot"]).get("world"),
                 "chosen": chosen, "loop": loop}
     return {"ok": False, "why": "; ".join(why_all) or "нет годных планов", "chosen": []}
