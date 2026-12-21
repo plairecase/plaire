@@ -1,0 +1,58 @@
+# Раскадровка одного исходника с отметками времени → Google Диск, _autoedit_state/peek/<имя>.jpg.
+# Чтобы найти момент, который владелец назвал словами («7027, тут хороший момент доставания из кармана»), и
+# вписать его в config.owner_picks. Исходник только читается; кадры — только на Диске (репозиторий публичный).
+name: Раскадровка исходника
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: "Имя файла в Videos, например IMG_7027.MOV"
+        required: true
+      fps:
+        description: "Кадров в секунду на листе"
+        required: false
+        default: "4"
+      from:
+        description: "С какой секунды (0 — с начала)"
+        required: false
+        default: "0"
+      to:
+        description: "По какую секунду (0 — до конца)"
+        required: false
+        default: "0"
+
+concurrency:
+  group: plaire-peek            # своя очередь: утренний монтаж (plaire-autoedit) не ждёт
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  peek:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: ffmpeg и rclone
+        run: |
+          sudo timeout 240 apt-get update -qq && sudo timeout 300 apt-get install -y -qq ffmpeg rclone fonts-dejavu-core
+      - name: Подключить Google Диск
+        env:
+          GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
+          GDRIVE_OAUTH_TOKEN: ${{ secrets.GDRIVE_OAUTH_TOKEN }}
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: bash scripts/setup_rclone.sh
+      - name: Раскадровка → Диск
+        env:
+          IN_NAME: ${{ inputs.name }}
+          IN_FPS: ${{ inputs.fps }}
+          IN_FROM: ${{ inputs.from }}
+          IN_TO: ${{ inputs.to }}
+        run: python3 scripts/peek_source.py --fps "$IN_FPS" --from "$IN_FROM" --to "$IN_TO" -- "$IN_NAME"

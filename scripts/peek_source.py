@@ -1,0 +1,70 @@
+"""Раскадровка одного исходника с отметками времени → _autoedit_state/peek/<имя>.jpg (только Диск).
+
+Зачем: владелец показывает момент в дубле словами («7027, тут хороший момент доставания из кармана»), а дубль
+больше 10 МБ — посмотреть кадры можно только здесь. Кадры исходников в репозиторий не попадают (репозиторий
+публичный): лист только на Диске, в папке состояния. Исходник только читается.
+
+    python scripts/peek_source.py "IMG_7027.MOV" [--fps 4] [--from 0] [--to 0]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from analyze import drive                      # noqa: E402
+from planner import media                      # noqa: E402
+
+FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
+
+def sheet_filter(fps: float, hdr: bool, tonemap: str, cols: int, rows: int, font: str | None) -> str:
+    tm = media.TONEMAP[tonemap] + "," if hdr else ""
+    stamp = (f",drawtext=fontfile={font}:text='%{{pts\\:hms}}':x=6:y=6:fontsize=22:fontcolor=white:"
+             "box=1:boxcolor=black@0.6:boxborderw=4") if font else ""
+    return f"{tm}fps={fps},scale=270:-2{stamp},tile={cols}x{rows}:padding=4:color=white"
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("name")
+    ap.add_argument("--fps", type=float, default=4.0)
+    ap.add_argument("--from", dest="t0", type=float, default=0.0)
+    ap.add_argument("--to", dest="t1", type=float, default=0.0)
+    a = ap.parse_args(argv)
+    cfg = json.loads((ROOT / "config.json").read_text())
+    dcfg = cfg["drive"]
+    index = drive.read_json(f"{dcfg['state']}/clips_index.json", {})
+    f = next((x for x in (index.get("files") or {}).values() if x.get("name") == a.name and not x.get("deleted")), None)
+    if not f:
+        print(f"нет такого исходника в индексе: {a.name}")
+        return 1
+    work = ROOT / "work" / "peek"
+    src = drive.download(dcfg["sources"], f.get("path") or f["name"], work / "src" / f["name"], f.get("size"), f.get("id"))
+    hdr = bool((f.get("probe") or {}).get("hdr"))
+    font = FONT if Path(FONT).exists() else None
+    t1 = a.t1 or float((f.get("probe") or {}).get("duration") or 0)
+    n = max(1, int((t1 - a.t0) * a.fps + 0.999))
+    cols = 8
+    rows = max(1, (n + cols - 1) // cols)
+    out = work / f"{f['name']}.jpg"
+    vf = sheet_filter(a.fps, hdr, cfg["render"]["hdr_tonemap"], cols, rows, font)
+    cmd = ["ffmpeg", "-v", "error", "-y", "-copyts", "-ss", f"{a.t0:.2f}"] + (["-to", f"{t1:.2f}"] if a.t1 else []) + \
+          ["-i", str(src), "-vf", vf, "-frames:v", "1", "-q:v", "3", str(out)]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0 or not out.exists():
+        print("ffmpeg: " + (r.stderr or "")[-600:])
+        return 1
+    drive.upload(out, f"{dcfg['state']}/peek/{out.name}")
+    print(f"лист {out.name}: {n} кадров ({a.fps:g} к/с, {a.t0:.1f}–{t1:.1f} с), {out.stat().st_size // 1024} КБ → "
+          f"{dcfg['state']}/peek/")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

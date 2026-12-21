@@ -31,6 +31,7 @@ from analyze.index import thresholds, usable   # noqa: E402
 from audio import mix                          # noqa: E402
 from audio import lyrics as lyrics_mod, music as music_mod, sfx_plan           # noqa: E402
 from planner import media                      # noqa: E402
+from planner import picks as picks_mod      # noqa: E402
 from analyze import pose3d                     # noqa: E402
 
 FADE_T = 3                       # кадров кросс-фейда 3D ↔ реальный (worlds.FADE3D)
@@ -115,6 +116,11 @@ def load_shots(index: dict, cfg: dict) -> list[dict]:
     excl = set(cfg.get("exclude_sources", {}))
     out = []
     seen_sig = set()
+    own = picks_mod.shots(index, cfg)
+    picked: dict = {}                                     # кусок, выбранный владельцем, — не вторым планом индекса
+    for x in own:
+        if not x["file"].get("reverse_of"):
+            picked.setdefault(x["file"]["name"], []).append((x["shot"]["start"], x["shot"]["end"]))
     for f in index["files"].values():
         if f.get("deleted") or f["name"] in excl:
             continue
@@ -132,9 +138,11 @@ def load_shots(index: dict, cfg: dict) -> list[dict]:
                     s = dict(s, end=min(s["end"], a_), dur=round(min(s["end"], a_) - s["start"], 3))
             if s is None or s["dur"] < 1.0:
                 continue
-            if usable(s, th, cfg):
+            if usable(s, th, cfg) and not any(s["start"] < b_ and a_ < s["end"] for a_, b_ in picked.get(f["name"], ())):
                 out.append({"shot": s, "file": f})
-    return out
+    # владелец 21.12: кадры, которые он выбрал сам (config.owner_picks) — мимо фильтра качества, ровно его кусок
+    return out + own
+
 
 
 def render(props: dict, comp: str, out: Path, cfg: dict) -> Path:
@@ -564,6 +572,11 @@ def main(argv=None) -> int:
             fn = name.split("/", 1)[1]
             local_src[name] = (args.local / fn) if args.local else \
                 drive.download(f"{dcfg['state']}/3d_library", fn, src_dir / "lib3d" / fn)
+        if name not in local_src and picks_mod.is_virtual(name):
+            # кадр владельца задом наперёд: кусок исходника, перевёрнутый заранее (planner/picks.py)
+            of = picks_mod.VIRTUAL[name]["of"]
+            print(f"  исходник {name}: {of} задом наперёд", flush=True)
+            local_src[name] = picks_mod.prepare(name, get_src(of), src_dir / "rev" / name)
         if name not in local_src:
             print(f"  исходник {name}", flush=True)
             local_src[name] = (args.local / name) if args.local else \
@@ -1613,6 +1626,7 @@ def main(argv=None) -> int:
             except ValueError:
                 continue
     ctx_avoid_first = {f for d in recent for f in d.get("first_shots", [])}
+    ctx_avoid_first |= {s_["shot"]["id"] for s_ in shots if s_["shot"].get("no_hook")}    # кадр владельца — не хук
     # те же штрафы по файлу (у дубля бывает несколько планов: IMG_1384 0–3 с и 3–6 с — для зрителя это один кадр)
     file_of = {s_["shot"]["id"]: s_["file"]["name"] for s_ in shots}
     ctx_first_files = {file_of[x] for x in ctx_avoid_first if x in file_of}

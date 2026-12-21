@@ -128,10 +128,13 @@ SHAKY = 0.0015      # доля ширины кадра: выше — замет�
 def seg(s: dict, start: float, dur: float) -> Segment:
     v, m = s["shot"]["vision"], s["shot"]["metrics"]
     stab = v["setting"] in LIFESTYLE or (m.get("shake") or 0) > SHAKY
+    # кадр владельца (planner/picks.py): момент выбран им самим — проверка «чехол в кадре» его не сдвигает и не
+    # отбрасывает (из кармана / задом наперёд чехол виден не весь план — так и задумано)
     return Segment(file_id=s["file"]["id"], name=s["file"]["name"], shot_id=s["shot"]["id"],
                    src_start=round(start, 3), src_dur=round(dur, 3), hdr=s["file"]["probe"]["hdr"],
                    bbox=v["case_bbox"], stabilize=stab, zoom=framing(s), shake=m.get("shake"),
                    exposure=m.get("exposure"), shot_start=s["shot"].get("start"), shot_end=s["shot"].get("end"),
+                   locked=bool(s["shot"].get("owner_pick")),
                    color=v.get("color") or "", world=v.get("world") or "")
 
 
@@ -180,6 +183,8 @@ MIN_PRODUCT_W = 0.34        # монтажная правка 06.12: чехол 
 
 def framing(s: dict) -> tuple[float, float, float]:
     """(увеличение, x0, y0) окна внутри кадра 9:16 после заполнения; (1, 0, 0) — без кадрирования."""
+    if s["shot"].get("frame") == "full":                 # кадр владельца «как снят» (пролёт на чехол — без зума)
+        return (1.0, 0.0, 0.0)
     o = FRAMING_OVERRIDE.get(s["shot"]["id"])
     if o is not None:
         return o
@@ -217,6 +222,8 @@ def _window(z: float, xc: float, top: float, bot: float) -> tuple[float, float, 
 def framing_variants(s: dict) -> list[tuple[float, float, float]]:
     """Разные кадрирования одного плана: обычное + общий/средний/крупный, если чехол целиком остаётся
     в кадре (ширина ≤ 85 %, высота ≤ 60 %) и хватает разрешения исходника."""
+    if s["shot"].get("frame") == "full":
+        return [(1.0, 0.0, 0.0)]
     base = base_framing(s)
     g = _geom(s)
     if g is None:

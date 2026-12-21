@@ -63,7 +63,8 @@ def build_segs(order: list, cuts: list[int], total: int, street_src: str | None,
 
 def pick_street(shots: list[dict], color: str, prefer: list[str] | None = None) -> dict | None:
     """Лучший уличный план того же цвета (иначе любого): чехол хорошо виден, высокий hero_score."""
-    st = [s for s in shots if s["shot"]["vision"].get("world") == "street_hands"]
+    st = [s for s in shots if s["shot"]["vision"].get("world") == "street_hands"
+          and not s["file"].get("reverse_of")]       # задом наперёд (кадр владельца) — только через make_videos
     if not st:
         return None
     for name in prefer or []:                  # кадры, выбранные по раскадровкам (config.json studio.street_prefer)

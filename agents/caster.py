@@ -136,6 +136,8 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                         if s["shot"]["id"] not in have and not worn_first(ctx, s):
                             have.add(s["shot"]["id"])
                             cand.append(s)
+            if i == 0:                                          # кадр владельца без чехла в первом кадре — не хук
+                cand = [s for s in cand if not s["shot"].get("no_hook")]
             pools.append((b, d, cand))
         empty = [b for b, _, p in pools if not p]
         if empty:
@@ -255,7 +257,9 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                 pre = loop_s                                    # луп = живой разбег того же дубля перед кадром 0
                 lo += pre
             mid = (lo + hi) / 2
-            align = (b.get("shot_need") or {}).get("align")
+            # кадр владельца (planner/picks.py): «anchor» — где его момент. end: задом наперёд камера садится на чехол
+            # в конце куска — бит кончается посадкой; start: момент в начале (рука лезет в карман)
+            align = (b.get("shot_need") or {}).get("align") or s["shot"].get("anchor")
             if align == "start":                                # чехол ещё закрыт в начале дубля (3D садится сюда)
                 src = lo
             elif align == "end":                                # чехол уже закрыт в конце дубля (3D взлетает отсюда)
