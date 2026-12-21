@@ -116,6 +116,8 @@
     "time_budget_min": 70,
     "daily_max_attempts": 3,
     "daily_budget_min": 40,
+    "hard_budget_min": 75,
+    "_note_hard_budget_min": "пересборка по правкам режиссёра идёт и после daily_budget_min, если с начала запуска прошло не больше стольких минут (job — 110 мин; 21.12 x21a ушёл с ❌: правки были, бюджет съели Диск и музыка)",
     "daily_vision": true,
     "_note_daily_vision": "false — ежедневный запуск без проверки Claude (не тратит кредит); true — с проверкой (≈ до $0.25 за запуск)"
   },

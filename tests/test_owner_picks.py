@@ -237,3 +237,13 @@ def test_director_is_told_the_scale_shot_is_intended():
     assert "size reference" not in lines[0] and "size reference shot, intended" in lines[1]
     assert vision_check.script_lines(script) == vision_check.script_lines(script, None)
     assert "size reference" in vision_check.SIZE_NOTE and "keys" in vision_check.SIZE_NOTE
+
+
+def test_director_rebuild_survives_a_spent_attempt_budget():
+    # 21.12 x21a: правки режиссёра были, но «время на попытки вышло (40 мин)» — бюджет съели Диск (10 мин) и музыка
+    from scripts.make_videos import out_of_time
+    m = 60
+    assert not out_of_time(30 * m, 40 * m, 75 * m, False)
+    assert out_of_time(42 * m, 40 * m, 75 * m, False)                 # обычная попытка — как раньше
+    assert not out_of_time(42 * m, 40 * m, 75 * m, True)              # пересборка по правкам режиссёра — да
+    assert out_of_time(80 * m, 40 * m, 75 * m, True)                  # но не позже жёсткого предела (job 110 мин)

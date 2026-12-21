@@ -355,6 +355,16 @@ def contact(video: Path, out: Path, n: int = 9, screens: list | None = None) -> 
     return out
 
 
+def out_of_time(elapsed_s: float, budget_s: float, hard_s: float, director_redo: bool) -> bool:
+    """Время на попытки вышло? Пересборка по правкам режиссёра — единственная, что чинит ролик по его замечаниям;
+    её не отменяет обычный бюджет (он считается с начала запуска и съедается зависанием Диска и подбором музыки:
+    21.12 x21a — режиссёр дал правки, «время на попытки вышло (40 мин)», ролик ушёл в Done с ❌), только жёсткий
+    предел, после которого job (110 мин) не успел бы выгрузить ролик."""
+    if elapsed_s <= budget_s:
+        return False
+    return not (director_redo and elapsed_s <= hard_s)
+
+
 def mark_expired(xmas, today: dt.date, cutoff, promo: bool) -> list[str]:
     """Праздники 2.2/2.3: манифесты дней сезона до сегодня; что уже вышло — по `_publish/done` (только чтение)."""
     cfg = json.loads((ROOT / "config.json").read_text())
@@ -1854,6 +1864,7 @@ def main(argv=None) -> int:
     results = []
     max_att = cfg.get("qc", {}).get("max_attempts", 6)
     budget_s = cfg.get("qc", {}).get("time_budget_min", 70) * 60
+    hard_s = cfg.get("qc", {}).get("hard_budget_min", 75) * 60
 
     def finalize(best: dict, base: str, tried: list[str]):
         """Лучшая попытка → итоговое имя; превью других попыток убираем (чтобы не перепутать)."""
@@ -2192,10 +2203,14 @@ def main(argv=None) -> int:
         ctx.qc_fail = set()                               # обратная связь проверки — внутри одного слота
         tried: list[str] = []
         attempt = 0
+        director_redo = False                             # следующая попытка — пересборка по правкам режиссёра
         for attempt in range(max_att):
-            if attempt and time.time() - t0 > budget_s:
+            if attempt and out_of_time(time.time() - t0, budget_s, hard_s, director_redo):
                 print(f"  время на попытки вышло ({budget_s // 60} мин) — берём лучшую", flush=True)
                 break
+            if attempt and director_redo and time.time() - t0 > budget_s:
+                print(f"  время на попытки вышло ({budget_s // 60} мин), но пересборку по правкам режиссёра делаю "
+                      f"(предел {hard_s // 60} мин)", flush=True)
             p = make_script_plan(vi) if scripts else make_plan(vi, style, purpose)
             if not p:
                 if redo.get(vi) and best is not None:
@@ -2249,6 +2264,7 @@ def main(argv=None) -> int:
                     ctx.bad_shots |= bad_
                     print(f"  режиссёр: правки → одна пересборка: {'; '.join(notes_)}", flush=True)
                     best = r
+                    director_redo = True
                     continue
                 if redo.get(vi) and best is not None:          # после пересборки — лучшая по оценке режиссёра
                     s_old = (best.get("visual") or {}).get("score", -1)
