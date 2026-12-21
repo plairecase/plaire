@@ -60,6 +60,7 @@ export type TextScreen = {
   callout?: {x: number; y: number; until?: number};   // выноска к слоту, px; until — кадр, до которого видна
   scrim?: boolean;          // мягкое затемнение сверху под белым текстом на пёстром фоне
   scrimAlpha?: number;      // сила затемнения (по яркости фона под надписью; нет — 0.38)
+  box?: boolean;            // тёмная подложка под надписью L1 (план масштаба владельца: сверху пёстро — растение, предметы)
   layout?: 'L1' | 'L2' | 'L3' | 'L4' | 'L5';   // ролики по сценарию: раскладка текста (ScriptText)
   anim?: 'none' | 'slide_up' | 'words' | 'reveal' | 'type_on';
   motion?: MotionSpec;      // Apple-style motion (docs/apple-motion.md), при config.motion.apple_enabled или тесте

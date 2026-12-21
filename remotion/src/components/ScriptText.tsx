@@ -120,11 +120,17 @@ const ScreenView: React.FC<{s: TextScreen}> = ({s}) => {
     left: TEXT_LEFT, maxWidth: TEXT_RIGHT - TEXT_LEFT, fontWeight: 600, fontSize: 76, lineHeight: '96px',
     letterSpacing: '-0.025em', color: palette.on_photo, background: 'rgba(29,29,27,0.85)', padding: '24px 34px',
     borderRadius: 18,
+  } : s.box ? {
+    // владелец 21.12, IMG_1951 «показывает размеры чехла»: над чехлами растение и предметы масштаба, ниже — интерфейс
+    // платформы; надпись того же размера, на тёмной подложке по ширине текста (как нативный текст TikTok)
+    left: TEXT_LEFT - 28, width: 'fit-content', maxWidth: TEXT_RIGHT - TEXT_LEFT + 56, fontWeight: 600, fontSize: 92,
+    lineHeight: '100px', letterSpacing: '-0.03em', color: palette.on_photo, background: 'rgba(29,29,27,0.82)',
+    padding: '18px 28px 22px', borderRadius: 20,
   } : {
     left: TEXT_LEFT, width: TEXT_RIGHT - TEXT_LEFT, fontWeight: 600, fontSize: 92, lineHeight: '100px',
     letterSpacing: '-0.03em', color: colorOf(color), textShadow: shadowOf(color),
   };
-  const scrim = s.scrim && !isPlate && !native;
+  const scrim = s.scrim && !isPlate && !native && !s.box;
   return (
     <>
       {scrim ? (

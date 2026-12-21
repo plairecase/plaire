@@ -835,6 +835,7 @@ def main(argv=None) -> int:
         ink только на светлом спокойном фоне, иначе белый с тенью (fix-01 §3, fix-03)."""
         import cv2
         apple3d = {l["from"] for l in p.props.get("threeD") or [] if l.get("type") in ("hero_reveal", "light_line")}
+        size_ids = {c_["shot"] for c_ in getattr(p, "cast", None) or [] if c_.get("size")}
         for sc in p.props["screens"]:
             if sc.get("three") or sc["from"] in apple3d:
                 continue                                 # под текстом 3D на светлом фоне — цвет задал план
@@ -859,6 +860,13 @@ def main(argv=None) -> int:
             g = cv2.cvtColor(fr[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY).astype(float)
             sc.pop("scrimAlpha", None)
             sc.update(text_tone(g))
+            # план масштаба владельца (IMG_1951): над чехлами растение и предметы — места без пестроты в безопасной
+            # зоне нет; ролик x21a: «растение перекрывает текст, читаемость падает» → тёмная подложка под надписью
+            k_ = p.props["clips"].index(clip)
+            if sc.get("layout", "L1") == "L1" and sc.get("scrim") and k_ < len(p.segments) \
+                    and p.segments[k_].shot_id in size_ids:
+                sc.update(box=True, color="white", scrim=False)
+                sc.pop("scrimAlpha", None)
 
     def push_scale(clip: dict, f: int) -> float:
         s0, s1 = clip.get("pushIn") or [1.0, 1.0]
@@ -1458,6 +1466,8 @@ def main(argv=None) -> int:
                 mixed_ = bool(sc0.get("mix"))
                 relax_ = ({"one_location", "shots_feel_continuous"} if mixed_ else set()) | \
                     ({"hook_states_benefit"} if sc0.get("locked_text") else set())
+                if any(c_.get("size") for c_ in getattr(p, "cast", None) or []):
+                    intent += " " + vision_check.SIZE_NOTE            # план масштаба владельца (IMG_1951)
                 vq = vision_check.check(sheet, p.purpose, vision_client, vision_usage, intent, relax_, mixed_)
                 if vq.get("advisory"):
                     print(f"  визуально (замечания, не ошибки): {', '.join(vq['advisory'])}", flush=True)
@@ -1540,10 +1550,13 @@ def main(argv=None) -> int:
             director_calls[sid] = director_calls.get(sid, 0) + 1
             locked_ = bool(p.script.get("locked_text"))
             codes_ = "; ".join(errs) or "все проверки кода прошли"
+            cast_ = getattr(p, "cast", None) or []
+            if any(c_.get("size") for c_ in cast_):
+                codes_ += "; " + vision_check.SIZE_NOTE
             if locked_:
                 codes_ += ("; on-screen texts are the owner's fixed holiday copy: do not judge the hook wording, "
                            "never request shorten_text")
-            r_ = vision_check.direct(sheets, vision_check.text_timeline(p.props), vision_check.script_lines(p.script),
+            r_ = vision_check.direct(sheets, vision_check.text_timeline(p.props), vision_check.script_lines(p.script, cast_),
                                      codes_, director_client, director_spend, cfg)
             if locked_:
                 # праздничный план (раздел 5): формулировку хука не судим и не укорачиваем — как relax у простой

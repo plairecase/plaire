@@ -183,3 +183,57 @@ def test_prepare_reverses_the_piece(tmp_path):
     # было: темно → светло (0…3 с); стало: светло → темно
     assert _luma(out, 0.05) > _luma(out, 2.9) + 60
     assert abs(_luma(out, 0.05) - _luma(src, 2.95)) < 25
+
+
+# ---------------------------------------------------------------- владелец 21.12: «1951 должен остаться. Это
+# показывает размеры чехла» — ролик x21a: режиссёр забраковал план («кейс мелкий среди ключей, часов и слитка»,
+# «растение перекрывает текст»), а мелкий чехол среди предметов и есть масштаб
+def test_config_keeps_scale_shot_whole_and_marked():
+    p = CFG["owner_picks"]["IMG_1951.MOV"][0]
+    assert p["frame"] == "full" and p["vision"]["shows_size"] is True and p["end"] - p["start"] >= 3.0
+    assert "IMG_1951.MOV" not in CFG.get("exclude_sources", {})
+
+
+def _scale():
+    return {"shot": {"id": "Z#0.00-3.30", "start": 0.0, "end": 3.3, "dur": 3.3, "owner_pick": True, "frame": "full",
+                     "vision": {"color": "both", "world": "studio_paper", "hero_score": 5, "action": "static",
+                                "start_state": "closed", "end_state": "closed", "case_bbox": [0.42, 0.56, 0.42, 0.23],
+                                "case_visible_ratio": 0.8, "hands": "none", "shows_size": True}},
+            "file": {"id": "Z", "name": "IMG_1951.MOV", "probe": {"width": 1080, "height": 1920}}}
+
+
+def test_scale_shot_goes_under_the_size_text():
+    shots = [_scale()] + [_studio(i) for i in range(1, 5)]
+    script = {"id": "t", "color": "cognac", "mix": True, "beats": [
+        {"n": 1, "role": "a_introducing_open", "beats": [0, 3], "shot_need": {"need": "any"},
+         "on_screen": "Late gift for him?"},
+        {"n": 2, "role": "a_fact_single", "beats": [4, 7], "shot_need": {"need": "any", "mix_colors": True},
+         "on_screen": "Condom case, eco-leather"},
+        {"n": 3, "role": "a_fact_single", "beats": [8, 11], "shot_need": {"need": "any", "mix_colors": True},
+         "on_screen": "Looks like a mini wallet"}]}
+    for seed in range(6):                       # случайная добавка рейтинга ≤ 0.8 — бонус +3 её перекрывает
+        ctx = _Ctx()
+        ctx.rng = random.Random(seed)
+        res = caster.cast(script, shots, ctx, 0.5, ["cognac"])
+        assert res["ok"], res["why"]
+        where = [ch["beat"]["n"] for ch in res["chosen"] if ch["shot"]["shot"]["id"] == "Z#0.00-3.30"]
+        assert where == [3], (seed, where)
+
+
+def test_scale_shot_allowed_in_one_colour_video_only_under_size_text():
+    b = {"n": 2, "role": "a_fact_single", "beats": [4, 7], "shot_need": {"need": "any"}}
+    shots = [_scale(), _studio(1)]
+    ids = lambda beat: {s["shot"]["id"] for s in caster.candidates(beat, shots, "cognac", None, 2.0)}  # noqa: E731
+    assert "Z#0.00-3.30" in ids({**b, "on_screen": "Ultra-slim"})
+    assert "Z#0.00-3.30" not in ids({**b, "on_screen": "Hidden magnetic closure"})
+    # бит, чья надпись называет один цвет, — нет: в кадре оба чехла
+    assert "Z#0.00-3.30" not in ids({**b, "on_screen": "Ultra-slim", "shot_need": {"need": "any", "color": "cognac"}})
+
+
+def test_director_is_told_the_scale_shot_is_intended():
+    from qc import vision_check
+    script = {"beats": [{"n": 1, "role": "hook", "on_screen": "A"}, {"n": 2, "role": "fact", "on_screen": "B"}]}
+    lines = vision_check.script_lines(script, [{"n": 2, "size": True}, {"n": 1}]).splitlines()
+    assert "size reference" not in lines[0] and "size reference shot, intended" in lines[1]
+    assert vision_check.script_lines(script) == vision_check.script_lines(script, None)
+    assert "size reference" in vision_check.SIZE_NOTE and "keys" in vision_check.SIZE_NOTE

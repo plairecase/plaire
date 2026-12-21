@@ -698,7 +698,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                   for s, r, nb in chosen3]
     plan.cast = [{"n": ch["beat"]["n"], "role": ch["beat"]["role"], "need": ch["need"], "shot": ch["shot"]["shot"]["id"],
                   "file": ch["shot"]["file"]["name"], "in": ch["src_start"], "out": round(ch["src_start"] + ch["dur"], 3),
-                  "fresh_overlap": ch["fresh_overlap"]} for ch in cast["chosen"]]
+                  "fresh_overlap": ch["fresh_overlap"], "size": bool(v(ch["shot"]).get("shows_size"))}
+                 for ch in cast["chosen"]]
     plan.missing = []
     plan.checks = checks(plan, unit)
     return plan

@@ -234,9 +234,18 @@ def direct(sheets: list[Path], timeline: str, script_lines: str, code_checks: st
     return r
 
 
-def script_lines(script: dict) -> str:
+# владелец 21.12: «1951 должен остаться. Это показывает размеры чехла». Ролик x21a: режиссёр счёл этот план
+# ошибкой («кейс мелкий и затерян среди ключей, часов и слитка») — предметы рядом и есть масштаб
+SIZE_NOTE = ("A shot with the case next to everyday objects (keys, a watch, perfume) is an intentional size "
+             "reference chosen by the owner: the case looking small among them is the point, not clutter; judge only "
+             "whether its text is readable.")
+
+
+def script_lines(script: dict, cast: list[dict] | None = None) -> str:
+    size = {c.get("n") for c in cast or [] if c.get("size")}
     return "\n".join(f"- beat {b['n']} {b['role']} [{(b.get('shot_need') or {}).get('need', 'loop')}]: "
-                     f"«{b.get('on_screen', '')}»" for b in script.get("beats") or [])
+                     f"«{b.get('on_screen', '')}»" + (" [size reference shot, intended]" if b["n"] in size else "")
+                     for b in script.get("beats") or [])
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()

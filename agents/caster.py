@@ -10,11 +10,19 @@
 """
 from __future__ import annotations
 
+import re
+
 from agents.beats import BEATS, NEEDS
 
 COMPAT = {"open": {"open", "closing"}, "closed": {"closed", "opening"},
           "opening": {"open", "opening"}, "closing": {"closed", "closing"}}
 EDGE = 0.15                       # край дубля, который не берём (мигание, рука входит в кадр)
+# надпись про размер чехла («Looks like a mini wallet», «Ultra-slim», «Small box»)
+SIZE_TEXT = re.compile(r"(?i)\b(mini|slim|small|tiny|size|sized|compact)\b")
+
+
+def size_text(text: str) -> bool:
+    return bool(SIZE_TEXT.search(text or ""))
 
 
 def v(s: dict) -> dict:
@@ -48,13 +56,16 @@ def candidates(beat: dict, shots: list[dict], color: str, world: str | None, dur
     # бит — ролик подбирал строго свой цвет. Берём их там, где цвета и так мешаются, и в призыв (cta) — «два цвета»
     # в конце; не в хук (цвет ролика) и не в бит, чья надпись называет один цвет (shot_need.color)
     both_ok = (mix or beat.get("role") == "cta") and not sn.get("color")
+    # план масштаба (владелец 21.12, IMG_1951: оба чехла среди ключей и часов) — и в ролик одного цвета, если
+    # надпись бита про размер и цвет не называет
+    size_ok = size_text(beat.get("on_screen") or "") and not sn.get("color")
     color = sn.get("color") or color                    # бит с другим цветом (праздники: «Cognac» → «Black»)
     for s in shots:
         c = v(s).get("color")
         # владелец 16.12: «можешь мешать видео с чехлами разного цвета, уличные и студийные» — оба цвета
         if mix and c in ("black", "cognac"):
             pass
-        elif c == "both" and both_ok:
+        elif c == "both" and (both_ok or (size_ok and v(s).get("shows_size"))):
             pass
         elif c != color and not (sn.get("case_optional") and c in (None, "none")):
             continue
@@ -145,9 +156,17 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             continue
 
         world_of = {x["shot"]["id"]: str(v(x).get("world") or "") for _, _, p_ in pools for x in p_}
+        # есть бит с надписью про размер, куда план масштаба годен, — до него этот план не тратим (перебор жадный:
+        # бит 2 брал план раньше, чем доходил до «Looks like a mini wallet»)
+        size_beat = any(size_text(b_.get("on_screen") or "") and any(v(x).get("shows_size") for x in p_)
+                        for b_, _, p_ in pools)
 
-        def score(s, prev, used, first, need=None):
+        def score(s, prev, used, first, need=None, text=""):
             sc = v(s).get("hero_score", 0) / 3 + ctx.rng.random() * 0.8
+            # владелец 21.12: «1951 должен остаться. Это показывает размеры чехла» — план масштаба (рядом ключи, часы,
+            # духи) ставим под надпись про размер; ролик x21a поставил его под «Condom case, eco-leather»
+            if v(s).get("shows_size"):
+                sc += 3 if size_text(text) else -3 if size_beat else 0
             if prev is not None:
                 a_, b_ = v(prev).get("end_state"), v(s).get("start_state")
                 if a_ and b_:
@@ -221,7 +240,8 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             def seen(s):
                 return sum(1 for _, x, _ in acc[:-1] if x["file"]["id"] == s["file"]["id"])
             opts = sorted((s for s in pool if ok_(s)),
-                          key=lambda s: score(s, prev, used, i == 0, need_of(b)) - 4 * used.count(s["shot"]["id"])
+                          key=lambda s: score(s, prev, used, i == 0, need_of(b), b.get("on_screen") or "")
+                          - 4 * used.count(s["shot"]["id"])
                           - 2.5 * seen(s),
                           reverse=True)[:4]
             for s in opts:
