@@ -178,7 +178,8 @@ def metrics_version(cfg: dict) -> str:
     from analyze import style_metrics as sm
 
     sc = {"threshold": sm.SCD_THRESHOLD, "floor": sm.SCD_FLOOR, "ratio": sm.SCD_RATIO, **(style_cfg(cfg).get("scd") or {})}
-    return f"m1/{float(sc['threshold']):g}/{float(sc['floor']):g}/{float(sc['ratio']):g}/{sm.MAX_S:g}"
+    # m2 (20.12): удары в секунду — спектральный поток вместо общей громкости
+    return f"m2/{float(sc['threshold']):g}/{float(sc['floor']):g}/{float(sc['ratio']):g}/{sm.MAX_S:g}"
 
 
 def style_cfg(cfg: dict) -> dict:

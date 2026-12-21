@@ -106,6 +106,19 @@ def test_onsets_count_clicks():
     assert sm.onsets_from_samples(np.zeros(sr * 2, np.float32), sr) is None
 
 
+def test_onsets_hear_new_notes_in_dense_music_not_only_loudness_jumps():
+    """Плотная музыка: ровный бас и ноты легато 4 в секунду без перепадов громкости — удары всё равно слышны
+    (спектральный поток). Прежний счёт по общей громкости тут давал почти ноль."""
+    sr = 11025
+    n = sr * 4
+    freqs = np.repeat([440.0, 554.0, 659.0, 880.0] * 4, -(-n // 16))[:n]
+    phase = np.cumsum(2 * np.pi * freqs / sr)                     # фаза без скачков: смена ноты без щелчка
+    t = np.arange(n) / sr
+    x = (0.3 * np.sin(2 * np.pi * 110 * t) + 0.3 * np.sin(phase)).astype(np.float32)
+    v = sm.onsets_from_samples(x, sr)
+    assert 3.2 <= v <= 4.2
+
+
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="нет ffmpeg")
 def test_measure_on_a_synthetic_video(tmp_path):
     """3 плана по 2 с (склейки на 2 и 4 с), текст на втором; без звука — громкости нет."""
