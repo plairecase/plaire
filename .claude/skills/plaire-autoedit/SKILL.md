@@ -325,8 +325,14 @@ Done/2026-11-27/
 Если нужного кадра нет, бери 3D-рендер или пропусти слайд (минимум 5 слайдов). Каждый слайд проходит валидатор текста.
 
 ### Подписи
-- **С 18.12 описания всегда короткие** (TikTok, Instagram, YouTube): одна строка до 150 символов — короткая фраза с «condom case» (факты только из brand.json) + `plaire.eu` + ровно 3 хэштега, первый `#plaire`; без `#fyp`/`#viral` (brand.json). Пример: `Cards go in the wallet, condoms get their own condom case. Holds 2. plaire.eu #plaire #condomcase #giftforhim`.
-- `qc.text_check.short_caption()` приводит любую подпись к этой форме (уже короткие не трогает); её вызывают сборка (`make_videos`), праздничный план и публикация (`scripts/publish.py`, страховка). `check_caption` требует эту форму.
+- **С 21.12 описания максимально короткие** (владелец «сделаем максимально коротким описание» → «Хук + сайт + 3 тега»;
+  TikTok, Instagram, YouTube): первая фраза текста (`text_check.caption_hook`: до конца предложения, эмодзи или «→»;
+  < 3 слов — со следующей; > 60 знаков — до запятой/двоеточия) + `plaire.eu` + ровно 3 хэштега `#plaire #condomcase
+  #<один>`; без `#fyp`/`#viral` (brand.json). «condom case» несёт `#condomcase` (проверки `check_caption`,
+  `xmas.check_script`, `agents.checks.fresh_captions` его принимают). Пример: `late gift for him? plaire.eu #plaire
+  #condomcase #giftforhim`. Промо и сроки в описание больше не попадают (они на экране и в закрепе до 23.12).
+- `qc.text_check.short_caption()` приводит любую подпись к этой форме (идемпотентна); её вызывают сборка
+  (`make_videos`), праздничный план, формат дня и публикация (`scripts/publish.py`, страховка). `check_caption` требует эту форму.
 - Если версия `music`: отдельной последней строкой `[sound: <title>, <bpm> BPM, from <start_s>s]` — для владельца, перед публикацией удаляется.
 
 ### manifest.json

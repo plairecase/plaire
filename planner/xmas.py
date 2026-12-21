@@ -540,7 +540,9 @@ def check_script(sc: dict, day: dt.date, calendar: dict | None = None) -> list[s
         errs.append("подпись TikTok ≠ план")
     for t in on + [sc["captions"]["tiktok"], sc["captions"]["instagram"], sc["captions"]["pinned_comment"]]:
         errs += [f"«{t[:40]}»: {e}" for e in fact_errors(t, promo, cutoff)]
-    if not any("condom case" in x.lower() for x in on) and "condom case" not in cap.lower():
+    # описание максимально короткое (владелец 21.12): «condom case» может нести хэштег #condomcase
+    if not any("condom case" in x.lower() for x in on) and "condom case" not in cap.lower() \
+            and "#condomcase" not in cap.lower():
         errs.append("«condom case» нет ни на экране, ни в подписи TikTok")
     if v["organic_only"] and sc["promote_ok"]:
         errs.append("organic_only с promote_ok")

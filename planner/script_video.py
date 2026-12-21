@@ -128,7 +128,8 @@ def validate(script: dict, unit: float) -> list[str]:
     first = " ".join((b.get("on_screen") or "") for b in beats[:2]).lower()
     # праздничный план (docs/xmas-2026.md 3.2): «condom case» на экране ИЛИ в первой строке подписи TikTok
     cap1 = ((script.get("captions") or {}).get("tiktok") or "").split("\n")[0].lower()
-    if script.get("locked_text") and "condom case" in cap1:
+    # описание максимально короткое (владелец 21.12): слово несёт хэштег #condomcase
+    if script.get("locked_text") and ("condom case" in cap1 or "#condomcase" in cap1):
         pass
     elif script.get("type", "premium_product") in TYPES and kw not in first:
         errs.append(f"в первых двух надписях нет слова «{kw}» — зритель не поймёт, что это за продукт и зачем")

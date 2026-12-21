@@ -101,8 +101,8 @@ def caption_options(fmt: dict, seed: int) -> dict:
     tt = [f"{l} {{emoji}} {b}. plaire.eu {t}" for b, l, t in itertools.product(TT_BODY, lead_tt, TT_TAGS)]
     ig = [f"{l} {b} {tl} {t}" for b, tl, l, t in itertools.product(IG_BODY, IG_TAIL, lead_ig, IG_TAGS)]
     rot = lambda xs, k: xs[k % len(xs):] + xs[:k % len(xs)]                      # noqa: E731
-    # короткая форма; вариант, у которого при сокращении пропал «condom case», не берём
-    uniq = lambda xs: [x for x in dict.fromkeys(xs) if "condom case" in x.lower()]  # noqa: E731
+    # короткая форма (владелец 21.12: хук + plaire.eu + 3 тега; «condom case» несёт #condomcase)
+    uniq = lambda xs: [x for x in dict.fromkeys(xs) if "condom case" in x.lower() or "#condomcase" in x.lower()]  # noqa: E731
     return {"tiktok": uniq(short_caption(x.format(**fmt)) for x in rot(tt, seed * 7)),
             "instagram": uniq(short_caption(x.format(**fmt)) for x in rot(ig, seed * 11)),
             "pinned_comment": rot(PINNED, seed * 5)}

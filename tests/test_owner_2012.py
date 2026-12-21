@@ -96,18 +96,21 @@ def test_tracker_case_box_covers_every_frame_of_the_segment():
     assert visible.case_box(tr, 0.15, 3.0) == (0.22, 0.72)                # кадр вне отрезка не считается
 
 
-def test_short_caption_keeps_the_owners_arrow_before_the_site():
-    """20.12 (критик): подпись x26a длиннее 150 знаков — промо-хвост отрезается, а стрелка владельца
-    «… → plaire.eu» терялась: «free shipping across the EU plaire.eu»."""
+def test_short_caption_is_hook_site_and_three_tags():
+    """20.12 (критик): подпись x26a длиннее 150 знаков теряла стрелку владельца. С 21.12 владелец выбрал «максимально
+    коротким»: только первая фраза (хук) + plaire.eu + #plaire #condomcase + 1 тег — промо-хвост и стрелка уходят."""
     from qc.text_check import short_caption
     cap = short_caption("got some christmas money? an eco-leather condom case, free shipping across the EU → plaire.eu"
                         " · €19 for the first 20, no code needed #plaire #condomcase #mensaccessories")
-    assert cap == ("got some christmas money? an eco-leather condom case, free shipping across the EU → plaire.eu"
-                   " #plaire #condomcase #mensaccessories")
-    assert len(cap) <= 150
-    # без стрелки в тексте владельца — как раньше, стрелку не добавляем
+    assert cap == "got some christmas money? plaire.eu #plaire #condomcase #mensaccessories"
     cap2 = short_caption("stocking stuffer, grown-up edition 😏 condom case, holds 2. link in bio #plaire #condomcase")
-    assert "→" not in cap2 and cap2.startswith("stocking stuffer") and " plaire.eu #plaire" in cap2
+    assert cap2 == "stocking stuffer, grown-up edition 😏 plaire.eu #plaire #condomcase #giftforhim"
+    # меньше 3 слов — вместе со следующей фразой; длинная фраза — до запятой / двоеточия
+    assert short_caption("to: him. from: you. an eco-leather condom case 🎁 plaire.eu").startswith("to: him. from: you. plaire.eu")
+    assert short_caption("a one-person brand making one thing: a condom case that holds 2. ships free") \
+        .startswith("a one-person brand making one thing plaire.eu")
+    for c in (cap, cap2):
+        assert short_caption(c) == c
 
 
 def test_sweep_has_one_whoosh_even_on_a_zoom_cut():

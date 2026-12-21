@@ -203,38 +203,54 @@ def has_keyword(text: str) -> bool:
     return brand()["product"]["keyword"].lower() in text.lower()
 
 
+# владелец 21.12 «сделаем максимально коротким описание» → «Хук + сайт + 3 тега»: первая фраза текста (шутка-хук) +
+# plaire.eu + #plaire #condomcase + один тег. Слово «condom case» несёт хэштег #condomcase — он всегда второй.
+HOOK_MAX = 60
+_EMOJI = "\U0001F1E6-\U0001F1FF\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F\u200D"
+_BREAK = re.compile(r"(?:[.!?…]+[\"»”')]*|[" + _EMOJI + r"]+)(?=\s|$)|\s+(?=→)")
+
+
+def caption_hook(text: str) -> str:
+    """Первая фраза: до конца предложения (. ? ! …), эмодзи (вместе с ним) или стрелки «→»; меньше 3 слов — вместе со
+    следующей («to: him. from: you.»); длиннее HOOK_MAX — до последней запятой / двоеточия, иначе по слову с «…»."""
+    text = re.sub(r"\s+", " ", text or "").strip(" ·—-→")
+    parts, pos = [], 0
+    for m in _BREAK.finditer(text):
+        cut = m.start() if m.group(0).strip() == "" else m.end()
+        if text[pos:cut].strip(" ·→"):
+            parts.append(text[pos:cut].strip(" ·→"))
+        pos = cut
+    if text[pos:].strip(" ·→"):
+        parts.append(text[pos:].strip(" ·→"))
+    if not parts:
+        return ""
+    hook = parts[0]
+    for nxt in parts[1:]:
+        if len([w for w in hook.split() if re.search(r"\w", w)]) >= 3:     # эмодзи — не слово («holds 2 🖤»)
+            break
+        hook = f"{hook} {nxt}"
+    if len(hook) > HOOK_MAX:
+        cut = max(hook.rfind(", ", 0, HOOK_MAX), hook.rfind(": ", 0, HOOK_MAX))
+        hook = hook[:cut] if cut >= 12 else hook[:HOOK_MAX - 1].rsplit(" ", 1)[0].rstrip(",:;") + "…"
+    return hook.strip()
+
+
 def short_caption(caption: str, limit: int = 150) -> str:
-    """Описания всегда короткие: одна строка + plaire.eu + ровно 3 хэштега."""
+    """Описание максимально короткое (владелец 21.12): хук + plaire.eu + ровно 3 хэштега (#plaire #condomcase + 1).
+    Идемпотентна: короткую подпись в этой форме не меняет."""
     text = " ".join(l.strip() for l in (caption or "").splitlines()
                     if l.strip() and not l.strip().startswith("[sound:"))
-    tags = list(dict.fromkeys(t.lower() for t in re.findall(r"#\w+", text)))
+    found = list(dict.fromkeys(t.lower() for t in re.findall(r"#\w+", text)))
     site = brand()["product"]["site"]
     banned = set(brand().get("forbidden_hashtags") or [])       # #fyp и др. из brand.json — никогда (владелец 18.12)
-    if (len(text) <= limit and len(tags) == 3 and "#plaire" in tags and site in text.lower()
-            and not set(tags) & banned and len((caption or "").strip().splitlines()) <= 1):
-        return (caption or "").strip()                              # уже короткая и полная — не трогаем
-    tags = (["#plaire"] + [t for t in tags if t != "#plaire" and t not in banned] + ["#condomcase", "#giftforhim"])
-    tags = list(dict.fromkeys(tags))[:3]
+    third = [t for t in found if t not in ("#plaire", "#condomcase") and t not in banned] + ["#giftforhim"]
+    tags = ["#plaire", "#condomcase", third[0]]
     body = re.sub(r"#\w+", "", text)
     body = re.sub(r"(?i)link in bio\s*[—-]?\s*", "", body)
     body = re.sub(r"(?i)\bplaire\.eu\b", "", body)
-    body = re.sub(r"\s*→\s*(?=·|$)", " ", body)                   # «… → plaire.eu» без сайта: стрелку убираем
-    body = re.sub(r"\s+", " ", body).strip(" ·—-→")
-    # стрелка владельца «… → plaire.eu» остаётся перед сайтом (20.12: x26a без промо-хвоста читался
-    # «free shipping across the EU plaire.eu»)
-    arrow = re.search(r"→\s*" + re.escape(site), text, re.I)
-    tail = (" → " if arrow else " ") + site + " " + " ".join(tags)
-    room = limit - len(tail)
-    if len(body) > room:
-        # части: предложения и куски через « · »; первая — всегда, дальше — те, что влезают (по порядку),
-        # чтобы не терять товар из-за длинного промо-хвоста
-        parts = [x.strip(" ·") for x in re.split(r"(?<=[.!?👀])\s+|\s+·\s+", body) if x.strip(" ·")]
-        acc = parts[0] if len(parts[0]) <= room else ""
-        for c in parts[1:]:
-            if acc and len(acc) + 1 + len(c) <= room:
-                acc = acc + " " + c
-        body = acc or body[:room - 1].rsplit(" ", 1)[0] + "…"
-    return (body + tail).strip()
+    hook = caption_hook(body)
+    out = f"{hook} {site} {' '.join(tags)}".strip()
+    return out if len(out) <= limit else caption_hook(hook[:limit - len(site) - 40]) + f" {site} {' '.join(tags)}"
 
 
 def check_caption(text: str, platform: str, screen_texts: list[str] | None = None) -> list[str]:
@@ -255,7 +271,8 @@ def check_caption(text: str, platform: str, screen_texts: list[str] | None = Non
     if b["product"]["site"] not in body.lower():
         errs.append(f"нужен {b['product']['site']}")
     first = next((l for l in body.splitlines() if l.strip()), "")
-    if not has_keyword(first) and not any(has_keyword(s) for s in (screen_texts or [])):
+    # «condom case» — в тексте, на экране или хэштегом #condomcase (короткое описание, владелец 21.12)
+    if not has_keyword(first) and "#condomcase" not in tags and not any(has_keyword(s) for s in (screen_texts or [])):
         errs.append(f"«{b['product']['keyword']}» нет ни на экране, ни в подписи")
     if platform not in ("tiktok", "instagram"):
         errs.append(f"неизвестная платформа {platform}")

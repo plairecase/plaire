@@ -82,9 +82,11 @@ class Caption(unittest.TestCase):
     def test_bad(self):
         self.assertNotEqual(check_caption(self.TT + " #fyp", "tiktok"), [])
         self.assertNotEqual(check_caption("Nice.\n#a #b", "tiktok"), [])
-        no_kw = "Nice case. plaire.eu #condomcase #plaire #x"
+        no_kw = "Nice case. plaire.eu #edc #plaire #x"
         self.assertNotEqual(check_caption(no_kw, "tiktok"), [])
         self.assertEqual(check_caption(no_kw, "tiktok", screen_texts=["Finally, a real condom case."]), [])
+        # короткое описание (владелец 21.12): «condom case» несёт хэштег #condomcase
+        self.assertEqual(check_caption("Nice case. plaire.eu #plaire #condomcase #x", "tiktok"), [])
         self.assertNotEqual(check_caption(self.TT + "\nsecond line", "tiktok"), [])
 
     def test_short_caption_trim(self):
@@ -92,10 +94,12 @@ class Caption(unittest.TestCase):
         long = "Slim condom case. Holds 2.\nFree EU shipping\nLink in bio — plaire.eu\n#condomcase #plaire #a #b #fyp"
         out = short_caption(long)
         self.assertEqual(check_caption(out, "tiktok"), [])
-        ok = "10/10 male purchase 👀 Discreet case, holds 2. plaire.eu #plaire #giftforhim #condomcase"
+        # владелец 21.12 «максимально коротким»: хук + plaire.eu + #plaire #condomcase + 1 тег
+        self.assertEqual(out, "Slim condom case. plaire.eu #plaire #condomcase #a")
+        ok = "Discreet case, holds 2. plaire.eu #plaire #condomcase #giftforhim"
         self.assertEqual(short_caption(ok), ok)
         # #fyp запрещён (brand.json, владелец 18.12): убирается даже из уже короткой подписи
-        fyp = "10/10 male purchase 👀 Discreet case, holds 2. plaire.eu #plaire #giftforhim #fyp"
+        fyp = "Discreet case, holds 2. plaire.eu #plaire #giftforhim #fyp"
         self.assertEqual(short_caption(fyp), ok)
         for t in ("#fyp", "#foryou", "#viral"):
             self.assertNotIn(t, short_caption(f"Slim condom case. plaire.eu #plaire {t} #edc"))

@@ -120,7 +120,7 @@ def fresh_captions(script: dict, caps_old: list[tuple[str, str]], sc: dict, corp
         body = body[:1].upper() + body[1:]
         tags = CAPTION_TAGS[(n + i // len(CAPTION_BODIES)) % len(CAPTION_TAGS)]
         tt = text_check.short_caption(f"{hook} {body} plaire.eu {tags}")
-        if "condom case" not in tt.lower():
+        if "condom case" not in tt.lower() and "#condomcase" not in tt.lower():   # короткое описание (21.12)
             continue
         if similar(sim.caption_core(tt), caps_old, sc.get("caption_tfidf", 0.2), sc.get("caption_emb"), corpus):
             continue

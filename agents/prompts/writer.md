@@ -62,11 +62,12 @@ pocket / tin), bold_claim, objection ("Not a wallet."). The three candidates use
 Use the recent-video patterns below only to avoid repeating them; never copy a recent hook or caption.
 
 ## Captions
-- ALWAYS SHORT (tiktok, instagram and YouTube alike): exactly ONE line, max ~150 characters:
-  one short sentence with "condom case" (facts only from the brand facts above, e.g. holds 2 / free EU shipping)
-  + " plaire.eu " + exactly 3 hashtags, the first being #plaire. No emoji, no numbers that are not brand facts,
-  no banned hashtags (#fyp, #viral …).
-  Example of the FORM only (write your own words, never reuse it): "Cards go in the wallet, condoms get their own condom case. Holds 2. plaire.eu #plaire #condomcase #giftforhim"
+- AS SHORT AS POSSIBLE (owner's rule; tiktok, instagram and YouTube alike): exactly ONE line = one short hook
+  phrase (max ~60 characters, the joke or question of the video) + " plaire.eu " + exactly 3 hashtags:
+  #plaire #condomcase + one more. The hashtag #condomcase carries the product word, so the phrase need not repeat it.
+  No emoji, no numbers that are not brand facts, no banned hashtags (#fyp, #viral …). The code keeps only the
+  first phrase of anything longer.
+  Example of the FORM only (write your own words, never reuse it): "Cards go in the wallet. plaire.eu #plaire #condomcase #giftforhim"
   No extra lines, no "Link in bio" line, no hashtag lists. Do not start with "Plaire".
 - pinned_comment: one short question to the viewer ending with " 👇".
 

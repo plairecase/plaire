@@ -187,6 +187,28 @@ def test_xmas_check_script_accepts_short_captions_for_every_day():
                 assert xmas.check_script(sc, d, cal) == [], (d, sc["plan_id"])
 
 
+def test_every_holiday_script_validates_with_hook_only_captions():
+    """Владелец 21.12 «максимально коротким»: в описании остаётся только хук, «condom case» несёт #condomcase.
+    Праздничный сценарий без слова «condom» в первых двух надписях проходил по описанию — без этого правила 10 из
+    28 роликов (x17a, x18b, x22a …) не собрались бы («в первых двух надписях нет слова»)."""
+    import datetime as dt
+    import json as _json
+    from agents.beats import PACES
+    from planner import script_video, xmas
+    for cut, promo in [(None, True), ("2026-12-20", True), ("2026-12-22", False)]:
+        cal = _json.loads(_json.dumps(xmas.DEFAULT_CALENDAR))
+        cal["xmas_cutoff"] = cut
+        cal["promo"]["first20"]["active"] = promo
+        for k in range(15, 29):
+            d = dt.date(2026, 12, k)
+            for sc in xmas.scripts_for(d, None, [], cal):
+                unit = 60.0 / PACES[sc["visual_pack"]["pace"]]
+                assert script_video.validate(sc, unit) == [], (d, sc["plan_id"])
+                cap = sc["captions"]["tiktok"]
+                assert cap.count("#") == 3 and " plaire.eu #plaire #condomcase #" in cap, cap
+                assert len(cap.split(" plaire.eu ")[0]) <= 60, cap                    # только хук
+
+
 def test_cut_angle_warning_skips_cuts_into_3d_stage():
     """Склейка в 3D-сцену (финал / сцена гибрида): под Stage реальный план не виден — угол движения исходника
     не предупреждение (19.12: «движение на склейке 5: угол 160°» на входе в финал)."""
