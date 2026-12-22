@@ -326,7 +326,8 @@ def settings(sc, res: float, spp: int, blur: bool = True):
     c.use_denoising, c.denoiser = True, "OPENIMAGEDENOISE"
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces = 5, 3, 3, 0
     c.sample_clamp_indirect, c.caustics_reflective, c.caustics_refractive = 4.0, False, False
-    sc.render.use_persistent_data = True
+    # с True Cycles на отдельных кадрах освещал тронувшийся чехол по старой позе — чёрный чехол мелькал белым
+    sc.render.use_persistent_data = False
     sc.render.use_motion_blur, sc.render.motion_blur_shutter = blur, 0.5
     sc.render.resolution_x, sc.render.resolution_y = W, H
     sc.render.resolution_percentage = int(round(res * 100))
