@@ -347,6 +347,7 @@ def render(film: dict, hdri: Path, frames: list[int], out: Path, res: float = 1.
     todo = [f for f in frames if not (out / f"f{f:04d}.png").exists()]
     if not todo:
         return
+    brand_logo()
     sc = build(film, hdri, todo, detail)
     settings(sc, res, spp)
     for f in todo:
@@ -355,6 +356,25 @@ def render(film: dict, hdri: Path, frames: list[int], out: Path, res: float = 1.
         sc.render.filepath = str(out / f"f{f:04d}.png")
         bpy.ops.render.render(write_still=True)
         print(f"кадр {f}: {time.time() - t:.0f} с", flush=True)
+
+
+def brand_logo(to: Path | None = None) -> Path:
+    """Логотип владельца: в репозитории его нет — качаем по адресу из config.json. Без него чехлы вышли бы без
+    тиснения, поэтому не скачался — ошибка, а не рендер впустую."""
+    import json
+    from render3d.case_look import LOGO
+    if not LOGO.exists():
+        from render import logo
+        cfg = json.loads((LOGO.parents[3] / "config.json").read_text(encoding="utf-8"))
+        for i in range(4):
+            if logo.fetch(cfg["hybrid"]["logo_url"], LOGO):
+                break
+            time.sleep(5 * (i + 1))
+        else:
+            raise RuntimeError("логотип не скачался — чехлы вышли бы без тиснения")
+    if to:
+        to.write_bytes(LOGO.read_bytes())
+    return LOGO
 
 
 def get_hdri(path: Path) -> Path:
@@ -392,6 +412,7 @@ def main() -> int:
         out = Path(a.out or a.plan)
         out.parent.mkdir(parents=True, exist_ok=True)
         domino.save(fm, out)
+        brand_logo(out.with_name("plaire.png"))
         print(f"кадров {len(fm['pos'])}, щелчок {fm['click']} с, ударов {len(fm['events'])}, шаг {fm['step']:.2f} см")
         return 0
     film = domino.load(Path(a.plan))

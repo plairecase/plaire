@@ -63,7 +63,7 @@ jobs:
           cache: pip
       - name: Физика
         run: |
-          pip install -q "mujoco==$MUJOCO_VERSION" numpy==2.5.5
+          pip install -q "mujoco==$MUJOCO_VERSION" numpy==2.5.5 opencv-python-headless==5.1.0.95
           python -m render3d.domino_film plan --out work/film/plan.npz
       - name: Куски
         id: m
@@ -73,7 +73,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: film-plan
-          path: work/film/plan.npz
+          path: |
+            work/film/plan.npz
+            work/film/plaire.png
+          if-no-files-found: error
           retention-days: 14
 
   render:
@@ -96,6 +99,8 @@ jobs:
         with:
           name: film-plan
           path: work/film
+      - name: Логотип для тиснения
+        run: install -D work/film/plaire.png remotion/public/brand_logo/plaire.png
       - name: Рендер куска
         env:
           PART: ${{ matrix.part }}/${{ matrix.of }}
@@ -154,6 +159,7 @@ jobs:
           CLICK_AT: ${{ inputs.click_at }}
         run: |
           mkdir -p work/film/frames work/film/snd
+          install -D parts/film-plan/plaire.png remotion/public/brand_logo/plaire.png
           mv parts/film-plan/plan.npz work/film/ && find parts -name 'f*.png' -exec mv -t work/film/frames {} +
           rclone copyto "gdrive:Music/$MUSIC" work/film/snd/music.mp3
           rclone copyto "gdrive:Videos/$CLICK_SRC" work/film/snd/click.mp4 || echo "видео со щелчком не скачалось — будет синтез"

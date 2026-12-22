@@ -125,8 +125,11 @@ def test_air_follows_the_camera():
     assert r(1.4, 1.6) > 20 * max(r(0.0, 0.9), r(2.1, 3.0), 1e-9)
 
 
-def test_counter_shows_the_real_number_of_cases():
+def test_counter_shows_the_real_number_of_cases(tmp_path, monkeypatch):
+    from PIL import Image
     from render3d import film_cut
+    Image.new("RGBA", (400, 100), (255, 255, 255, 255)).save(tmp_path / "logo.png")
+    monkeypatch.setattr(film_cut, "LOGO", tmp_path / "logo.png")              # логотип в репозитории не лежит
     tt = film_cut.Titles(_film())
     assert tt.total == 40 and tt.count(0.0) == 0
     assert tt.count(tt.ev[0]) == 1 and tt.count(tt.ev[20]) == 21
