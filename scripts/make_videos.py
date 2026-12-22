@@ -239,10 +239,10 @@ def ssim_frames(a, b) -> float:
     return round(((2 * ma * mb + c1) * (2 * cov + c2)) / ((ma ** 2 + mb ** 2 + c1) * (va + vb + c2)), 3)
 
 
-def text_tone(g) -> dict:
+def text_tone(g, ink_ok: bool = True) -> dict:
     """Цвет надписи и сила затемнения по фону под ней (g — яркость 0…255 полосы текста в кадре).
 
-    ink — только на светлом спокойном фоне (или светлом почти без тёмных пятен); иначе белый с тенью, сила тени —
+    ink — только на светлом спокойном фоне (или светлом почти без тёмных пятен); иначе (или ink_ok=False) белый с тенью, сила тени —
     чтобы яркие места фона (90-й перцентиль) после затемнения были не светлее ~0.42: 16.12 Claude-проверка — белый
     текст на белом столе «бледный, плохо читается» при прежних фиксированных 0.38.
     """
@@ -256,7 +256,7 @@ def text_tone(g) -> dict:
                         "mid": round(mid, 2)}}
     # 16.12 x16b: тёмный текст на листьях растения «плохо читается на пёстром фоне» — прежнее «dark < 0.05» пропускало
     # средние тона; ink на неспокойном фоне — только если под текстом почти всё светлое
-    if lum > 0.6 and (calm or (dark < 0.05 and mid < 0.08)):
+    if ink_ok and lum > 0.6 and (calm or (dark < 0.05 and mid < 0.08)):
         out.update(color="ink", scrim=False)
         return out
     need = (1 - 0.42 / p90) / 0.9 if p90 > 0.42 else 0.0          # 0.9 — прозрачность слоя тени в компонентах
@@ -265,6 +265,36 @@ def text_tone(g) -> dict:
     if scrim:
         out["scrimAlpha"] = round(min(max(need, 0.38), 0.62), 2)
     return out
+
+
+def rows_tone(rows: list) -> dict:
+    """Тон надписи из нескольких строк — по худшей строке. Прогон 22.12: у «Now you see / condoms.» мерили только
+    первую строку (тёмные деревья), а вторая легла на светлый песок без затемнения — слово терялось."""
+    tones = [text_tone(g) for g in rows]
+    if len(tones) == 1 or all(t["color"] == "ink" for t in tones):
+        return tones[0]
+    return max((text_tone(g, ink_ok=False) for g in rows), key=lambda t: t.get("scrimAlpha", 0.0))
+
+
+ACCENT_MIN, ACCENT_LOST = 2.0, 0.18     # контраст цветного слова с фоном; какой доле фона под словом можно быть ниже
+
+
+def accent_lost(px, top: float, alpha: float) -> float:
+    """Доля фона, на которой слово цвета акцента (palette.tan — на белой надписи) сливается с картинкой.
+    px — пиксели BGR под словом (сверху вниз); top — их верх относительно верха надписи, px; alpha — сила затемнения
+    (градиент — как в MotionText: scrimBackground на 560 px, начиная на 160 px выше надписи)."""
+    import numpy as np
+    def lum(v):
+        v = np.where(v > 0.04045, ((v + 0.055) / 1.055) ** 2.4, v / 12.92)
+        return v @ np.array([0.0722, 0.7152, 0.2126])
+    px = np.asarray(px, dtype=float) / 255.0
+    y = (np.arange(px.shape[0]) + top + 160) / 560
+    k = 1 - 0.9 * alpha * np.interp(y, [0, 0.35, 0.65, 1], [0, 1, 0.8, 0])
+    bg = lum(px * k[:, None, None])
+    tan = json.loads((ROOT / "brand.json").read_text())["palette"]["tan"]
+    tan = float(lum(np.array([int(tan[i:i + 2], 16) / 255 for i in (5, 3, 1)])))
+    c = (np.maximum(bg, tan) + 0.05) / (np.minimum(bg, tan) + 0.05)
+    return float((c < ACCENT_MIN).mean())
 
 
 def card_tone(props: dict, read) -> str | None:
@@ -1028,6 +1058,8 @@ def main(argv=None) -> int:
         """Цвет текста — по кадру, который реально будет под текстом (после кадрирования и стабилизации):
         ink только на светлом спокойном фоне, иначе белый с тенью (fix-01 §3, fix-03)."""
         import cv2
+        from agents.beats import screen_rows
+        from planner.motion import dur_frames
         apple3d = {l["from"] for l in p.props.get("threeD") or [] if l.get("type") in ("hero_reveal", "light_line")}
         size_ids = {c_["shot"] for c_ in getattr(p, "cast", None) or [] if c_.get("size")}
         for sc in p.props["screens"]:
@@ -1046,14 +1078,20 @@ def main(argv=None) -> int:
             block = 200 if sc.get("eyebrow") else 140
             sc_ = push_scale(clip, mid - clip["from"])
             off = clip.get("offsetY", 0)
-            y0 = int(max(0, 960 + (top - 960 - off) / sc_))
-            y1 = int(min(1920, 960 + (top + block - 960 - off) / sc_))
-            x0, x1 = int(540 + (120 - 540) / sc_), int(540 + (960 - 540) / sc_)
-            if y1 - y0 < 10:
+
+            def under(ya, yb, xa=120, xb=960):
+                """Кусок кадра под местом на экране (px экрана) — с учётом наезда и сдвига плана."""
+                a, b = (960 + (y - 960 - off) / sc_ for y in (ya, yb))
+                return fr[int(max(0, a)):int(min(1920, b)), int(540 + (xa - 540) / sc_):int(540 + (xb - 540) / sc_)]
+
+            step = {"L1": 104, "L3": 84}.get(sc.get("layout") or "L1")        # высота строки — как в MotionText
+            words = screen_rows(sc["text"], sc.get("layout") or "L1") if step and not sc.get("eyebrow") else []
+            bands = [under(top + k * step, top + k * step + block) for k in range(len(words))] or [under(top, top + block)]
+            bands = [b for b in bands if b.shape[0] >= 10]
+            if not bands:
                 continue
-            g = cv2.cvtColor(fr[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY).astype(float)
             sc.pop("scrimAlpha", None)
-            sc.update(text_tone(g))
+            sc.update(rows_tone([cv2.cvtColor(b, cv2.COLOR_BGR2GRAY).astype(float) for b in bands]))
             # план масштаба владельца (IMG_1951): над чехлами растение и предметы — места без пестроты в безопасной
             # зоне нет; ролик x21a: «растение перекрывает текст, читаемость падает» → тёмная подложка под надписью
             k_ = p.props["clips"].index(clip)
@@ -1065,6 +1103,20 @@ def main(argv=None) -> int:
                 else:
                     sc.update(box=True, color="white", scrim=False)
                     sc.pop("scrimAlpha", None)
+            acc = (sc.get("motion") or {}).get("accent") or {}
+            flat = [(w, k) for k, row in enumerate(words) for w in row]
+            if acc.get("preset") == "color_sweep" and sc["color"] == "white" and acc.get("word", 99) < len(flat):
+                (_, x_, w_), k = flat[acc["word"]]
+                if sc.get("layout") == "L3":               # строки по центру
+                    x_ += (840 - words[k][-1][1] - words[k][-1][2]) / 2
+                lost = accent_lost(under(top + k * step + 12, top + k * step + 96, 120 + x_, 120 + x_ + w_), k * step + 12,
+                                   (sc.get("scrimAlpha") or 0.38) if sc.get("scrim") else 0.0)
+                if lost > ACCENT_LOST:
+                    # цвет акцента сливается с фоном — слово остаётся белым, под ним чертится линия (та же система)
+                    acc.update(preset="underline_draw",
+                               land=acc["start"] + dur_frames("underline_draw", p.props.get("fps", 30)))
+                    print(f"  акцент «{flat[acc['word']][0][0]}»: на {lost:.0%} фона цвет теряется — слово белое, с линией",
+                          flush=True)
 
     def slow_cut(p, sg, rel: str, stab_: bool, q_, info_: dict) -> bool:
         """Слоумо (Блок 4): середина куска × slow, растянутая на план — настоящими кадрами (≥ 60 fps) или RIFE.

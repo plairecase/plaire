@@ -4,7 +4,8 @@ import random
 import numpy as np
 import pytest
 
-from scripts.make_videos import card_tone, text_tone
+from agents.beats import screen_lines, screen_rows
+from scripts.make_videos import ACCENT_LOST, accent_lost, card_tone, rows_tone, text_tone
 
 
 def test_white_text_on_white_table_gets_strong_scrim():
@@ -83,3 +84,37 @@ def test_end_card_logo_is_dark_on_a_light_wall_and_white_elsewhere():
     # фон темнеет к концу (рука, тень) — белый
     assert card_tone(_card(), lambda c, f: _frame(wall=215 if f < 80 else 90)) == "white"
     assert card_tone({**_card(), "endFrame": {"card": False}}, lambda c, f: _frame()) is None
+
+
+def test_rows_break_like_the_browser_does():
+    rows = screen_rows("Now you see condoms.")
+    assert [[w for w, *_ in r] for r in rows] == [["Now", "you", "see"], ["condoms."]]
+    assert [[w for w, *_ in r] for r in screen_rows("One / two three")] == [["One"], ["two", "three"]]
+    for t in ("Both of them.", "A condom case that stays flat", "Your condoms deserve better."):
+        rows = screen_rows(t)
+        assert len(rows) == screen_lines(t) and [w for r in rows for w, *_ in r] == t.split()
+        assert all(r[-1][1] + r[-1][2] <= 860 for r in rows) and rows[0][0][1] == 0
+
+
+def test_second_line_on_bright_sand_gets_the_shade_too():
+    rng = np.random.default_rng(3)
+    trees = rng.normal(50, 18, (140, 840)).clip(0, 255)
+    sand = np.where(rng.random((140, 840)) < 0.4, 60.0, 205.0)              # светлый песок с тёмными фигурками людей
+    assert not text_tone(trees)["scrim"]                                    # по одной первой строке тень не нужна
+    t = rows_tone([trees, sand])
+    assert t["color"] == "white" and t["scrim"] and t["scrimAlpha"] >= 0.5
+    assert rows_tone([trees]) == text_tone(trees)                           # одна строка — как раньше
+    paper = np.full((140, 840), 225.0)
+    assert rows_tone([paper, paper])["color"] == "ink"
+    mixed = rows_tone([paper, trees])                                       # светлая и тёмная строки — белый с тенью
+    assert mixed["color"] == "white" and mixed["scrimAlpha"] >= 0.5
+
+
+def test_accent_word_is_recoloured_only_where_the_colour_reads():
+    def px(v):
+        return np.full((84, 300, 3), v, np.uint8)
+    assert accent_lost(px(35), 12, 0.0) == 0.0                              # тёмный фон: коньячный тон виден
+    assert accent_lost(px(130), 12, 0.0) == 1.0                             # средний серый: сливается
+    assert accent_lost(px(130), 12, 0.62) < ACCENT_LOST                     # под затемнением снова читается
+    half = np.concatenate([px(35), np.full((84, 300, 3), 175, np.uint8)], axis=1)
+    assert accent_lost(half, 116, 0.42) > ACCENT_LOST                       # половина слова на светлом песке
