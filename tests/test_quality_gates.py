@@ -5,7 +5,7 @@
 - ❌ без правок режиссёра, но с провалом хука — пересборка с другим планом хука;
 - карта «внутри видно» (qc/inside): отрезки, окно доказательства, поток.
 """
-from agents import fixes
+from agents import caster, fixes
 from qc import inside
 from scripts.make_videos import no_publish_text
 
@@ -502,6 +502,29 @@ def test_closing_is_taken_from_another_world_when_the_own_one_has_none():
     c = p.props["clips"][k]
     at = 4.0 - sg.src_start                                      # момент закрытия внутри бита — ближе к середине
     assert 0.3 * c["durationInFrames"] / 30 < at < 0.7 * c["durationInFrames"] / 30
+
+
+def test_beat_without_a_take_in_its_place_comes_from_another_place():
+    # 22.12: сценарии в коньяке выбывали целиком — «нет кадра для бита 3 (open_inside)», хотя такой план есть в студии
+    from scripts.make_videos import guest_shot
+    sh = [shot("home1", 0.0, 6.0, world="home", flow=2.0), shot("home2", 0.0, 6.0, world="home", flow=2.0)] + shots()
+    sh = [x for x in sh if x["file"]["id"] not in ("st1", "st2")]
+    sc = {**script3d(), "world": "home"}
+    sc["beats"][2]["on_screen"] = "Slim as a card."               # про «внутри» не говорит — claim_pool не при чём
+    p = script_video.build(gctx(sh), sc, TRACK)
+    by = {x["file"]: x for x in p.shots}
+    assert by["in.mov"]["guest"] and not by["home1.mov" if "home1.mov" in by else "home2.mov"]["guest"]
+    assert not p.shots[0]["guest"] and guest_shot(p)               # хук-доказательство — своя отметка (proof_jump)
+    assert p.checks["world_consistency"] and p.checks["color_consistency"] and p.checks["world"] == "home"
+    # места сценария в базе нет вообще — ролик смешанный, а не бракованный
+    p2 = script_video.build(gctx([x for x in sh if x["shot"]["vision"]["world"] != "home"]
+                                 + [shot("g1", 0.0, 6.0, world="gloves", hands="gloves", flow=2.0)]), sc, TRACK)
+    assert all(x["guest"] for x in p2.shots[1:] if x["role"] != "loop") and p2.checks["world_consistency"]
+    # тексты владельца и праздничные планы — как раньше: другое место не подставляем
+    sh3 = [shot(f"home{i}", 0.0, 6.0, world="home") for i in range(3)] + [x for x in sh if x["file"]["id"] == "in"]
+    assert caster.cast(sc, sh3, gctx(sh3), 0.6, ["black"])["ok"]
+    c = caster.cast({**sc, "locked_text": True}, sh3, gctx(sh3), 0.6, ["black"])
+    assert not c["ok"] and "open_inside" in c["why"]
 
 
 def test_shuts_needs_a_closing_not_an_opening():

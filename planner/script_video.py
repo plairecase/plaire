@@ -853,7 +853,9 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     plan.three = {"transition": trans_used, "segment": [l["type"] for l in three if l["type"] in ("hero_reveal", "light_line")] or None, "model": C,
                   "share": round(sum(l["durationInFrames"] for l in three) / fps / max(total, 0.1), 2),
                   "transitions": len(three), "endcard": None}
+    guests = {ch["shot"]["shot"]["id"] for ch in cast["chosen"] if ch.get("guest")}
     plan.shots = [{"shot": s["shot"]["id"], "file": s["file"]["name"], "role": r, "world": v(s).get("world"),
+                   "guest": s["shot"]["id"] in guests,
                    "hands": v(s).get("hands"), "color": v(s)["color"], "inside": bool(v(s).get("shows_inside")),
                    "both": bool(v(s).get("both_colors_in_frame")), "dur": round(nb * unit, 3), "three": None}
                   for s, r, nb in chosen3]
@@ -912,13 +914,16 @@ def checks(plan: Plan, unit: float) -> dict:
     # него задумана (владелец 19.12: можно мешать уличные и студийные); единство мира — по остальным битам
     if (getattr(plan, "script", None) or {}).get("proof") == "hook" and len(shots) > 2:
         shots = shots[1:]
-    total = sum(x["dur"] for x in plan.shots if x in shots or x["role"] == "loop") or 1
-    worlds = [x["world"] for x in shots]
+    # план из другого места, потому что в мире сценария нужного действия нет (agents/caster: guest), — задуман: место и
+    # руки сверяем по остальным битам; остальных нет — ролик по сути смешанный (владелец 16.12: «можешь мешать»)
+    own = [x for x in shots if not x.get("guest")]
+    total = sum(x["dur"] for x in plan.shots if x in (own or shots) or x["role"] == "loop") or 1
+    worlds = [x["world"] for x in own or shots]
     main = max(set(worlds), key=worlds.count)
     # a_match_cut_pair по замыслу переносит чехол в другой мир — это не нарушение единства мира
-    share = sum(x["dur"] for x in plan.shots if (x in shots or x["role"] == "loop")
+    share = sum(x["dur"] for x in plan.shots if (x in (own or shots) or x["role"] == "loop")
                 and (x["world"] == main or x["role"] == "a_match_cut_pair")) / total
-    hands = [x["hands"] for x in shots if x["hands"] in ("bare", "gloves")]
+    hands = [x["hands"] for x in own if x["hands"] in ("bare", "gloves")]
     colors = [x["color"] for x in shots if x["color"] in ("black", "cognac")]
     # у свайпа/наезда с перекрытием склейка — в конце перекрытия (план B начат раньше на frames)
     cuts = [c["from"] + ((c.get("transitionIn") or {}).get("frames", 0)
@@ -927,11 +932,11 @@ def checks(plan: Plan, unit: float) -> dict:
     on_grid = all(abs(f / fps / unit - round(f / fps / unit)) * unit * fps <= 1.01 for f in cuts)
     reading = all(sc["durationInFrames"] / fps + 1e-6 >= reading_s(sc["text"]) or sc.get("role") == "loop"
                   for sc in plan.props["screens"])
-    mixed = bool((getattr(plan, "script", None) or {}).get("mix"))   # 16.12: смесь миров и цветов — намеренно
+    mixed = bool((getattr(plan, "script", None) or {}).get("mix")) or not own    # 16.12: смесь миров — намеренно
     return {"world": main, "world_share": round(share, 2), "mixed": mixed,
             "world_consistency": mixed or (share >= 0.75 - 1e-3 and sum(1 for a, b in zip(worlds, worlds[1:]) if a != b) <= 1),
             "hands_consistency": mixed or sum(1 for a, b in zip(hands, hands[1:]) if a != b) <= 1,
-            "color_consistency": mixed or len(set(colors)) <= 1,
+            "color_consistency": bool((getattr(plan, "script", None) or {}).get("mix")) or len(set(colors)) <= 1,
             "reading_time_ok": reading, "cuts_on_beats": on_grid, "whole_bars": True,
             "first_cut_s": round(cuts[0] / fps, 2) if cuts else None,
             "max_shot_s": round(max(x["dur"] for x in shots), 2),

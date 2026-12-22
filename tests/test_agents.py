@@ -148,6 +148,20 @@ def test_writer_schema_is_strict_and_lists_formats():
     assert beat["additionalProperties"] is False and "need" in beat["required"]
 
 
+def test_text_that_needs_three_lines_gets_a_smaller_layout():
+    # 22.12: «A condom case that stays flat» — 3 строки в L2, и сценарий выбыл целиком; в ролике всё равно L1 (Блок 2)
+    from agents.beats import fit_layout, screen_lines
+    t = "A condom case that stays flat"
+    assert screen_lines(t, "L2") == 3 and screen_lines(t, "L1") == 2
+    assert fit_layout([t], "L2") == "L1" and fit_layout(["Holds 2."], "L2") == "L2"
+    c = json.loads(json.dumps(GOOD))
+    c["visual_pack"]["layout"], c["beats"][1]["on_screen"] = "L2", t
+    for block2 in (True, False):
+        sc = writer.to_script(c, {**CFG, "block2": {"enabled": block2}}, DAY, 0)
+        assert sc["visual_pack"]["layout"] == sc["beats"][0]["layout"] == "L1"
+        assert not [e for e in sv.validate(sc, 0.6) if "строки" in e]
+
+
 def test_to_script_matches_agents_scripts_format_and_validates():
     sc = writer.to_script(GOOD, CFG, DAY, 0)
     sample = json.loads((ROOT / "agents/scripts/pro_0612.json").read_text())["scripts"][0]

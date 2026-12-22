@@ -190,9 +190,12 @@ def to_script(c: dict, cfg: dict, day: dt.date, idx: int) -> dict:
             alts = [x for x in sk if x != nd]
             d["shot_need"] = {"need": nd if nd and nd != "none" else (sk[0] if sk else "any"), "alt": alts}
             d["on_screen"] = (b.get("on_screen") or "").strip()
-        if i == 0:
-            d["layout"] = vp.get("layout", "L1")
         beats.append(d)
+    from agents.beats import fit_layout
+    lay = fit_layout([b.get("on_screen") or "" for b in beats], vp.get("layout", "L1"),
+                     bool((cfg.get("block2") or {}).get("enabled")))
+    if beats:
+        beats[0]["layout"] = lay
     world = c.get("world")
     tr = vp.get("transition_3d")
     sc = {
@@ -204,7 +207,7 @@ def to_script(c: dict, cfg: dict, day: dt.date, idx: int) -> dict:
         "hook": {"text": [c["hook"].strip()], "mechanic": c.get("hook_mechanic")},
         "hook_options": c.get("hook_options") or [], "hook_backup": c.get("hook_backup"),
         "beats": beats, "audio": {"mode": "music"},
-        "visual_pack": {"layout": vp.get("layout", "L1"), "text_anim": vp.get("text_anim", "reveal"),
+        "visual_pack": {"layout": lay, "text_anim": vp.get("text_anim", "reveal"),
                         "pace": vp.get("pace", "medium"), "transition_3d": None if tr in (None, "none") else tr,
                         "audio_mode": "music", "motion_style": "apple", "cut_style": vp.get("cut_style", "zoom_blur")},
         "facts_used": [f for f in ("Eco-leather", "Holds 2", "Ultra-slim", "Hidden magnetic closure")],

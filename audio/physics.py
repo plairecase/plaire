@@ -176,7 +176,7 @@ def chain(events: list[dict], click: float, total: float, beat: float, half_w: f
         _add(buf, snap(rng), click - 0.0005, 0.95)
     if speed is not None:
         w = air(speed, total)
-        buf[:len(w)] += 0.085 * w
+        buf[:len(w)] += 0.14 * w                                    # «вжух» отъезда: на 8–9 дБ тише музыки после дропа
     return buf[:int(round(total * SR))]
 
 

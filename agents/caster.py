@@ -170,7 +170,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
     world = script.get("world")
     why_all = []
     for C in colors:
-        pools, wide = [], []
+        pools, wide, far = [], [], []
         for i, b in enumerate(beats):
             d = (b["beats"][1] - b["beats"][0] + 1) * unit
             sn_b = b.get("shot_need") or {}
@@ -188,6 +188,14 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                 if cand:
                     b = b2
                     break
+            # владелец 16.12: «можешь мешать … уличные и студийные» — в мире ролика нужного действия нет → тот же цвет из
+            # другого мира (22.12: сценарии в коньяке выбывали — «нет кадра для бита 3 (open_inside)»). Хук не трогаем
+            roam = bool(i and getattr(ctx, "gates", None) and world and not script.get("_xmas")
+                        and not script.get("locked_text"))
+            b_far = {**b, "shot_need": {**(b.get("shot_need") or {}), "any_world": True}} if roam else b
+            other = candidates(b_far, shots, C, world, d) if roam else []
+            if not cand and other:
+                cand = other
             # хук: все годные планы уже открывали ролики (чёрный «закрыт → закрыт» — один дубль IMG_1384, им
             # начинались все чёрные ролики 17.12) → к ним добавляем запасные виды и любой план, где чехол главный;
             # выбор — по рейтингу (затёртый первый план −6), так что свежий сильный план выигрывает
@@ -206,13 +214,15 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                     # Блок 1: хук с измеренным движением — жёсткий фильтр, а не бонус к оценке
                     cand = [s for s in cand if hook_moves(s, d, need_of(b))]
             wide.append((b, d, cand))
+            have_ = {s["shot"]["id"] for s in cand}
+            far.append((b, d, cand + [s for s in other if s["shot"]["id"] not in have_]))
             pools.append((b, d, claim_pool(b, cand, shots, C, world, d) if i and getattr(ctx, "gates", None) else cand))
         empty = [b for b, _, p in pools if not p]
         if empty:
             why_all.append(f"{C}: нет кадра для " + ", ".join(f"бита {b['n']} ({b['role']}: {need_of(b)})" for b in empty))
             continue
 
-        world_of = {x["shot"]["id"]: str(v(x).get("world") or "") for _, _, p_ in pools + wide for x in p_}
+        world_of = {x["shot"]["id"]: str(v(x).get("world") or "") for _, _, p_ in pools + wide + far for x in p_}
         # есть бит с надписью про размер, куда план масштаба годен, — до него этот план не тратим (перебор жадный:
         # бит 2 брал план раньше, чем доходил до «Looks like a mini wallet»)
         size_beat = any(size_text(b_.get("on_screen") or "") and any(v(x).get("shows_size") for x in p_)
@@ -320,7 +330,8 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             for s in top), flush=True)
         # план с доказательством надписи занят другим битом — перебор по всем планам (надпись снимет монтаж)
         claimed = any(len(p[2]) != len(w[2]) or p[2] != w[2] for p, w in zip(pools, wide)) and all(p for _, _, p in wide)
-        for ps_ in ([pools[1:], wide[1:]] if claimed else [pools[1:]]):
+        roomy = any(len(f_[2]) > len(w_[2]) for f_, w_ in zip(far, wide))     # один план нужен двум битам → другие миры
+        for ps_ in [pools[1:]] + ([wide[1:]] if claimed else []) + ([far[1:]] if roomy else []):
             for hp in ([fresh0, pool0] if fresh0 and len(fresh0) < len(pool0) else [pool0]):
                 pools = [(b0, d0, hp)] + list(ps_)
                 best = None
@@ -334,6 +345,10 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             continue
         chosen = []
         taken: dict = {}
+
+        def guest(i, s):
+            """План из другого места, чем сценарий: в его мире нужного действия нет (задумано, не ошибка монтажа)."""
+            return bool(i and world and v(s).get("world") != world)
         for i, (b, s, d) in enumerate(best):
             st, en = s["shot"]["start"], s["shot"]["end"]
             lo, hi = st + EDGE, en - EDGE - d
@@ -347,7 +362,8 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                 if i == 0 and loop and ps - loop_s >= lo - 1e-6:
                     pre = loop_s
                 chosen.append({"beat": b, "shot": s, "src_start": ps, "dur": round(d, 3), "preroll": pre,
-                               "need": need_of(b), "proof": True, "fresh_overlap": round(overlap(ctx, s, ps, ps + d), 2)})
+                               "need": need_of(b), "proof": True, "guest": guest(i, s),
+                               "fresh_overlap": round(overlap(ctx, s, ps, ps + d), 2)})
                 taken[s["shot"]["id"]] = ps
                 continue
             if i == 0 and loop and hi - loop_s >= lo:
@@ -380,7 +396,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             taken[s["shot"]["id"]] = src
             chosen.append({"beat": b, "shot": s, "src_start": round(src, 3), "dur": round(d, 3), "preroll": pre,
                            "need": need_of(b), "fresh_overlap": round(overlap(ctx, s, src, src + d), 2),
-                           "claim_win": win_})
+                           "claim_win": win_, "guest": guest(i, s)})
         return {"ok": True, "why": None, "color": C, "world": world or v(chosen[0]["shot"]).get("world"),
                 "chosen": chosen, "loop": loop}
     return {"ok": False, "why": "; ".join(why_all) or "нет годных планов", "chosen": []}

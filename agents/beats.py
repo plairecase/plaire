@@ -170,6 +170,18 @@ def _text_w(s: str, px: int, track: float) -> float:
         return len(s) * px * (0.52 + track)
 
 
+def fit_layout(texts: list[str], want: str = "L1", one_font: bool = False) -> str:
+    """Раскладка, в которой все надписи — не больше 2 строк. one_font — Блок 2 включён: в ролике всё равно L1
+    (planner/block2.type_system). 22.12: сценарий агентов выбыл целиком — «A condom case that stays flat» это 3
+    строки в L2, а в L1 — две."""
+    if one_font:
+        return "L1"
+    for lay in (want, "L1", "L3"):
+        if all(screen_lines(t or "", "L1" if (i == 0 and lay == "L5") else lay) <= 2 for i, t in enumerate(texts)):
+            return lay
+    return want
+
+
 def screen_lines(text: str, layout: str = "L1") -> int:
     """Сколько строк займёт надпись (жадный перенос по словам)."""
     if layout == "L5":

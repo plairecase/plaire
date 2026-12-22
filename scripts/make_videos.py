@@ -382,6 +382,16 @@ def proof_jump(p) -> bool:
              or sh[0].get("file") != sh[1].get("file"))
 
 
+PLACE_NOTE = ("One shot comes from another place on purpose: the owner mixes street and studio footage of the same "
+              "case, and only that take shows the action the beat needs. Do not fail one_location or "
+              "shots_feel_continuous for it.")
+
+
+def guest_shot(p) -> bool:
+    """В ролике есть план из другого места — в мире сценария нужного действия нет (agents/caster: guest)."""
+    return any(x.get("guest") for x in (getattr(p, "shots", None) or []))
+
+
 def no_publish_text(r: dict) -> str:
     """qc.txt ролика «не публиковать» (Блок 1, 21.12): по-русски, без id файлов Диска — только причины."""
     lines = ["НЕ ПУБЛИКОВАТЬ — ролик не прошёл проверку качества.", ""]
@@ -1615,10 +1625,13 @@ def main(argv=None) -> int:
                                               "(text 'Made to carry.'), then back to the first frame (loop)"}.get(p.template, "")
                 sc0 = getattr(p, "script", None) or {}
                 mixed_ = bool(sc0.get("mix"))
-                relax_ = ({"one_location", "shots_feel_continuous"} if mixed_ or proof_jump(p) else set()) | \
+                relax_ = ({"one_location", "shots_feel_continuous"} if mixed_ or proof_jump(p) or guest_shot(p)
+                          else set()) | \
                     ({"hook_states_benefit"} if sc0.get("locked_text") else set())
                 if proof_jump(p):
                     intent += " " + PROOF_NOTE
+                if guest_shot(p):
+                    intent += " " + PLACE_NOTE
                 if has_card(p):
                     intent += " " + CARD_NOTE
                 if getattr(p, "block2", False):
@@ -1715,6 +1728,8 @@ def main(argv=None) -> int:
                            "never request shorten_text")
             if proof_jump(p):
                 codes_ += "; " + PROOF_NOTE
+            if guest_shot(p):
+                codes_ += "; " + PLACE_NOTE
             if has_card(p):
                 codes_ += "; " + CARD_NOTE
             if getattr(p, "block2", False):
@@ -1729,7 +1744,7 @@ def main(argv=None) -> int:
                 r_["fixes"] = [f_ for f_ in r_["fixes"] if f_.get("op") != "shorten_text"]
                 if hook_only_ and not r_["pass"]:
                     r_["pass"] = True
-            if proof_jump(p):
+            if proof_jump(p) or guest_shot(p):
                 # смена места после хука-доказательства задумана (владелец 19.12 разрешил мешать места) — как relax у
                 # простой проверки: одна эта претензия — не повод для пересборки и пометки «не публиковать»
                 jump_only_ = bool(r_["failed"]) and set(r_["failed"]) <= {"one_location", "shots_feel_continuous"}
