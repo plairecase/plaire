@@ -1,0 +1,65 @@
+# Ролик 3D motion из готовых сцен библиотеки (владелец 22.12: «Сделай более естественный 3д motion. Посмотри на мои
+# reference»). Только сборка: клипы sc_mo_* с Диска, трек и «вжухи» владельца, удары из симуляции → Done/_film_TEST/.
+# Рендера, Claude и платных сервисов нет; никуда не публикуется. Только ручной запуск.
+name: Ролик — 3D motion
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: film
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # превью — в ветку autoedit-reports
+
+jobs:
+  cut:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Кеш ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ffmpeg-btbn
+          key: quality-a-v1-${{ github.run_id }}
+          restore-keys: quality-a-v1-
+      - name: Установить ffmpeg и rclone
+        timeout-minutes: 20
+        run: bash scripts/install_tools.sh
+      - name: Пакеты
+        run: pip install -q opencv-python-headless==5.1.0.95 numpy==2.5.5 pillow==13.0.0
+      - name: Подключить Google Диск
+        env:
+          GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
+          GDRIVE_OAUTH_TOKEN: ${{ secrets.GDRIVE_OAUTH_TOKEN }}
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: bash scripts/setup_rclone.sh
+      - name: Монтаж → Done/_film_TEST
+        run: |
+          mkdir -p work/film/clips work/film/sfx
+          python -c "from render3d import case_look; case_look.brand_logo()"
+          for f in $(python -c "from render3d import motion_film as m; print(*[m.clip_name(t) for t in m.FILM])"); do
+            rclone copyto "gdrive:_autoedit_state/3d_library/$f" "work/film/clips/$f"
+          done
+          rclone copyto "gdrive:Music/$(python -c "from render3d import motion_film as m; print(m.TRACK)")" work/film/music.mp3
+          rclone lsf gdrive:SFX --files-only > work/film/sfx.txt
+          python -m render3d.motion_film --clips work/film/clips --music work/film/music.mp3 \
+            --sfx work/film/sfx --sfx-list work/film/sfx.txt --sfx-from gdrive:SFX \
+            --out work/film/3d_motion.mp4 --sheet work/film/motion_sheet.jpg --small work/film/3d_motion_small.mp4
+          rclone copyto work/film/3d_motion.mp4 "gdrive:Done/_film_TEST/3d_motion.mp4"
+          # лёгкая копия — для проверки и показа в чате; в Done только мастер
+          rclone copyto work/film/3d_motion_small.mp4 "gdrive:_autoedit_state/film/3d_motion_small.mp4"
+          echo "готово: Done/_film_TEST/3d_motion.mp4"
+      - name: Превью в ветку autoedit-reports
+        if: always()
+        env:
+          REP_DIR: film_motion
+        run: bash scripts/push_lib_report.sh work/film/motion_sheet.jpg
