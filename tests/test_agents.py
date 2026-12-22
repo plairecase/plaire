@@ -513,18 +513,20 @@ def test_feasibility_on_the_slowest_track_the_montage_accepts():
 
 
 def test_agents_test_videos_are_not_counted_as_shown():
-    from scripts.make_videos import drop_test_days
-    days = [{"date": "2026-12-17", "hooks": ["x17b:hook"], "shots": ["A#1"]},
-            {"date": "2026-12-18", "hooks": ["2026-12-18_ai2_problem_solution_black:hook"], "shots": ["IMG_1384#0"]},
-            {"date": "2026-12-18", "hooks": ["2026-12-18_studio3d_black:hook"], "shots": ["IMG_1384#1"]}]
-    tests = [{"date": "2026-12-18", "items": [{"hook_id": "2026-12-18_ai2_problem_solution_black:hook"}]},
-             {"date": "2026-12-18", "items": [{"hook_id": "2026-12-18_studio3d_black:hook"}]}]
-    assert [d["hooks"] for d in drop_test_days(days, tests)] == [["x17b:hook"]]
-    assert drop_test_days(days, []) == days
     from agents import archivist
     man = {"date": "2026-12-18", "mode": "manual", "items": [
         {"id": "1", "type": "problem_solution", "files": {"music": "_agents_TEST/2/video_music.mp4"}, "captions": {}}]}
     assert archivist.from_manifest(man, "_autoedit_state/manifests/_agents_TEST_0045_manual.json", {}, {}, {})[0]["origin"] == "test"
+
+
+def test_a_rehearsed_script_that_became_the_video_of_the_day_is_remembered():
+    # 22.12: день из used.json пропадал, если по его сценарию раньше был тестовый прогон, — цвет чехла не менялся
+    from agents import formats as fm
+    import scripts.make_videos as mv
+    days = [{"date": "2026-12-21", "hooks": ["2026-12-21_x21a_mix_black:hook"]},
+            {"date": "2026-12-22", "hooks": ["2026-12-22_ai2_problem_solution_cognac:hook"]}]
+    assert fm.last_color(days, [], dt.date(2026, 12, 23)) == "cognac"
+    assert not hasattr(mv, "drop_test_days")              # память показанного — как записана: тесты туда не пишут
 
 
 def test_shadow_window_ends_by_itself():
