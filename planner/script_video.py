@@ -550,7 +550,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     pace = vp.get("pace") or vp.get("pacing") or "medium"
     unit, bpm = grid_unit(track.beats if (track and mode == "music") else None, pace)
     if not script.get("_xmas") and not script.get("locked_text"):
-        script = block2_mod.fewer_bars(script, unit)          # медленный трек — ролик на такт короче, а не другой трек
+        script = block2_mod.fit_bars(script, unit)            # медленный или быстрый трек — на такт короче или длиннее
     # бриф 20.12, часть A4: длина планов к профилю референсов — только при style.enabled_bonus (иначе bias = None)
     sb_note = None
     sb = getattr(ctx, "style_bias", None)

@@ -1,5 +1,6 @@
 """Владелец 22.12: «Используй более разнообразную музыку» — очередь по непохожести, другой кусок, слова, медленные треки."""
 import random
+import shutil
 import subprocess
 
 import numpy as np
@@ -49,20 +50,19 @@ def test_film_music_counts_as_heard_once_per_film(tmp_path):
     assert [x["track"] for x in h] == ["d.mp3", "b.mp3", "c.mp3"] and v.starts(h, "c.mp3") == [5.0] and v.starts(h, "d.mp3") == [8.5]
 
 
-def test_unfit_tracks_go_last():
-    dirty = [(0, 3, "oh shit"), (5, 8, "a bitch")]
-    ent = {"ok.mp3": _e(), "short.mp3": _e(dur=7.7), "dirty.mp3": _e(words=dirty), "ru.mp3": _e(words=[(0, 9, "раз два три")], lang="ru"),
-           "song.mp3": _e(words=[(0, 60, "one two three four")])}
-    assert set(v.order(sorted(ent), [], ent)[0][:2]) == {"ok.mp3", "song.mp3"}
-    assert v.order(sorted(ent), [], ent, words=False)[0][0] == "ok.mp3" and not v.usable(ent["song.mp3"], False)
-    assert v.clear_s(_e(words=[(10, 20, "la la"), (45, 60, "la")])) == 25 and v.clear_s({"dur": 10}) is None
+def test_only_short_tracks_are_unfit_and_swearing_is_fine():
+    slur = [(0, 6, "one nigga two"), (12, 14, "three nigga four")]
+    ent = {"ok.mp3": _e(), "short.mp3": _e(dur=7.7), "swears.mp3": _e(words=[(0, 60, "oh shit you bitch")]), "slur.mp3": _e(dur=20.0, words=slur),
+           "ru.mp3": _e(words=[(0, 9, "раз два три")], lang="ru"), "long.mp3": _e(dur=40.0, words=slur)}
+    q = v.order(sorted(ent), [], ent)[0]
+    assert set(q[:4]) == {"ok.mp3", "swears.mp3", "ru.mp3", "long.mp3"} and set(q[4:]) == {"short.mp3", "slur.mp3"}
+    assert not v.usable(ent["swears.mp3"], False) and v.usable(ent["ru.mp3"], False) and v.usable({}) and not v.usable({"dur": 5.0})
 
 
-def test_one_doubtful_line_is_bypassed_and_two_ban_the_song():
-    one = _e(words=[(15, 18, "one bitch two"), (30, 33, "three four five")])["lyrics"]
-    assert lyrics.rude(one) == (["bitch"], [(13.0, 20.0)])
-    assert lyrics.rude(_e(words=[(0, 3, "oh shit"), (9, 12, "uno puta dos")])["lyrics"]) == (["puta", "shit"], None)
-    assert lyrics.rude(_e()["lyrics"]) == ([], []) and lyrics.rude(None) == ([], [])
+def test_slur_lines_are_bypassed_and_swearing_is_only_reported():
+    info = _e(words=[(15, 18, "one shit two"), (30, 33, "three nigga four")])["lyrics"]
+    assert lyrics.slurs(info) == [(29.0, 34.0)] and lyrics.slurs(None) == []
+    assert lyrics.piece(info, 10.0, 10.0)["swears"] and not lyrics.piece(info, 0.0, 10.0)["swears"]
 
 
 def test_sung_words_are_kept_even_when_whisper_hears_no_speech():
@@ -88,6 +88,7 @@ def _beat(path, bpm=120, dur=40.0, loud=None, sr=22050):
     return path
 
 
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="нужен ffmpeg")
 def test_music_is_read_whatever_the_file_is_called(tmp_path):
     pytest.importorskip("librosa")
     from audio import music
@@ -113,7 +114,7 @@ def test_description_hears_tempo_bass_and_brightness(tmp_path):
     assert v.distance(dark, bright) > 1.0 and v.distance(dark, dark) == 0
 
 
-def test_returning_track_plays_another_piece_and_skips_rude_lines(tmp_path):
+def test_returning_track_plays_another_piece_and_skips_slur_lines(tmp_path):
     pytest.importorskip("librosa")
     from audio import music
     p = _beat(tmp_path / "t.wav", dur=60.0, loud=lambda t: 0.9 if 20 <= t < 34 else 0.5)
@@ -124,6 +125,11 @@ def test_returning_track_plays_another_piece_and_skips_rude_lines(tmp_path):
     assert c.start_s + 12.5 <= 15.0 or c.start_s >= 40.0
     with pytest.raises(ValueError):
         music.analyze(p, 11.5, random.Random(0), never=[(0.0, 60.0)])
+    gap = [(0.0, 20.0), (30.6, 60.0)]                             # между такими строками меньше запаса, но ролик уместится
+    d = music.analyze(p, 11.5, random.Random(0), never=gap, once=True)
+    assert d.start_s >= 20.0 and 8.4 <= d.room_s <= 10.6 and d.start_s + d.room_s <= 30.61
+    with pytest.raises(ValueError):
+        music.analyze(p, 11.5, random.Random(0), never=gap)
 
 
 def test_short_sound_plays_once_and_never_loops(tmp_path):
@@ -143,8 +149,14 @@ BANK = {"id": "x", "max_s": 10.5, "beats": [
 def test_slow_track_gets_a_shorter_cut_instead_of_a_rejection():
     unit, bpm = sv.grid_unit([round(60 / 81 * k, 3) for k in range(20)], "medium")
     assert bpm == pytest.approx(81, abs=0.5) and 16 * unit > 10.5
-    out = block2.fewer_bars(BANK, unit)
+    out = block2.fit_bars(BANK, unit)
     us = [b["beats"][1] - b["beats"][0] + 1 for b in out["beats"]]
     assert sum(us) == 12 and out["beats"][0]["beats"][0] == 1 and [b["on_screen"] for b in out["beats"]] == [b["on_screen"] for b in BANK["beats"]]
     assert all(u * unit >= block2.need_s(b) - 1e-6 for u, b in zip(us[:3], out["beats"])) and us[0] * unit >= 2.0
-    assert block2.fewer_bars(BANK, 0.5) is BANK and block2.fewer_bars({**BANK, "max_s": None}, unit)["beats"] == BANK["beats"]
+    assert block2.fit_bars(BANK, 0.5) is BANK and block2.fit_bars({**BANK, "max_s": None}, unit)["beats"] == BANK["beats"]
+
+
+def test_fast_beat_gets_one_more_bar_so_shots_do_not_flash_by():
+    out = block2.fit_bars(BANK, 0.388)                            # 77 BPM: доля пополам — 16 долей всего 6.2 с
+    assert [b["beats"] for b in out["beats"]] == [[1, 6], [7, 11], [12, 18], [19, 20]]
+    assert block2.fit_bars({**BANK, "max_s": 7.0}, 0.388)["beats"] == BANK["beats"]     # такт не влезает — как был

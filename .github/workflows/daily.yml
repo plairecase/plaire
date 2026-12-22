@@ -63,7 +63,7 @@ jobs:
           pip install -q -r requirements.txt
           cd remotion && npm ci --no-audit --no-fund && npx remotion browser ensure
 
-      # Whisper — слова в музыке (мат → трек не берём; модель качается сама, когда в папке Music новый трек); HyperFrames — проверка готового ролика (склейки, текст).
+      # Whisper — слова в музыке (модель качается сама, когда в папке Music новый трек); HyperFrames — проверка готового ролика (склейки, текст).
       # Не встало — ролики делаются как раньше, без этих проверок.
       - name: Whisper и HyperFrames
         continue-on-error: true

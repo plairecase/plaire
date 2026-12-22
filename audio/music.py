@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import random
-import subprocess
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -47,6 +47,9 @@ def load(path: Path, sr: int = 22050):
     librosa судила о файле по имени: два трека владельца — AAC с расширением .mp3 — у неё не открывались, и эти две
     минуты музыки не прозвучали ни разу (22.12). На остальных 17 треках чтение совпало до миллисекунды."""
     import numpy as np
+    if shutil.which("ffmpeg") is None:                    # тесты в CI: там ffmpeg не стоит, а файлы — обычные wav
+        import librosa
+        return librosa.load(str(path), sr=sr, mono=True)
     r = run_ff(["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
                capture_output=True, timeout=120)
     y = np.frombuffer(r.stdout or b"", np.float32)
@@ -63,7 +66,7 @@ def analyze(path: Path, length_s: float, rng: random.Random,
 
     heard — с каких секунд трек уже звучал в роликах: в другой раз берём другой кусок (владелец 22.12), нет его —
     самый яркий, как раньше. once — короткий звук (от SHORT_S) годится, если ролик уместится в него без повтора: длину
-    сверяет script_video.build по room_s. never — куски, которые не звучат ни при каком раскладе (мат): другого куска
+    сверяет script_video.build по room_s. never — куски, которые не звучат ни при каком раскладе (lyrics.slurs): другого куска
     нет — ValueError.
 
     avoid — где поют (lyrics.vocal_spans по первым max_s с): начало берём так, чтобы кусок ролика не задевал вокал
@@ -96,7 +99,7 @@ def analyze(path: Path, length_s: float, rng: random.Random,
         bpm = float(np.atleast_1d(tempo)[0])
         downs = None
     grid = "beat_this" if nb else "librosa"
-    foul = lambda a, b: any(p < b and q > a for p, q in never or ())     # noqa: E731
+    room = lambda s: min([p for p, q in never or () if q > s] + [dur]) - s     # noqa: E731 — сколько можно играть от s
     rms = librosa.feature.rms(y=y)[0]
     t_rms = librosa.frames_to_time(np.arange(len(rms)), sr=sr)
     need = length_s + 1.0
@@ -105,13 +108,13 @@ def analyze(path: Path, length_s: float, rng: random.Random,
         # короткий звук, выбирать кусок не из чего: один раз от первой сильной доли до конца. Ролик длиннее — трек не
         # подойдёт, это сверит script_video.build
         first = next((float(b) for b in (downs if downs is not None and len(downs) else beats)), 0.0)
-        if dur - first >= SHORT_S - 0.6 and not foul(first, dur):
+        if room(first) >= SHORT_S - 0.6:
             rel = [round(max(0.0, float(b) - first), 3) for b in beats if b >= first - 0.02]
             marks = downs if downs is not None and len(downs) else beats[int(np.searchsorted(beats, first - 0.02))::4]
             return Track(file=path.name, title=Path(path.name).stem, bpm=round(bpm, 1), start_s=round(first, 3), beats=rel,
                          downbeats=[round(max(0.0, float(d) - first), 3) for d in marks if d >= first - 0.02],
                          vocal_free=None if avoid is None else not any(b > first for _, b in avoid), grid=grid,
-                         room_s=round(dur - first, 2))
+                         room_s=round(room(first), 2))
     if dur < need + 0.5:
         # короткий звук (например, из TikTok): играем с начала по кругу, сетку продлеваем ровным шагом
         base = list(beats) or [0.0]
@@ -121,8 +124,8 @@ def analyze(path: Path, length_s: float, rng: random.Random,
             ext.append(base[-1] + k * ib)
             k += 1
         allb = sorted(set([float(b) for b in base] + ext[1:]))
-        if foul(0.0, dur):
-            raise ValueError("без мата куска нужной длины нет")
+        if room(0.0) < dur:
+            raise ValueError("куска нужной длины без оскорблений нет")
         rel = [round(b, 3) for b in allb if b < need]
         first = rel[0] if rel else 0.0
         down = [round(b, 3) for i, b in enumerate(rel) if i % 4 == 0]
@@ -134,9 +137,12 @@ def analyze(path: Path, length_s: float, rng: random.Random,
         starts = [float(d) for d in downs if d + need < dur and d > 3.0] or [0.0]
     else:
         starts = [b for i, b in enumerate(beats) if i % 4 == 0 and b + need < dur and b > 3.0] or [0.0]
-    starts = [s for s in starts if not foul(s, s + need)]
+    starts = [s for s in starts if room(s) >= need]
+    if not starts and once:                               # ролик короче запаса — самый длинный кусок между такими строками
+        marks = downs if downs is not None and len(downs) > 2 else beats[::4]
+        starts = sorted((float(d) for d in marks if room(float(d)) >= SHORT_S - 0.6), key=room)[-1:]
     if not starts:
-        raise ValueError("без мата куска нужной длины нет")
+        raise ValueError("куска нужной длины без оскорблений нет")
     # владелец 19.12: «в момент музыка тормозит» — в куске ролика темп ровный (нет «тормоза» и пропавших долей) и
     # громкость не проваливается; нет такого куска — как раньше
     def steady(s):
@@ -179,13 +185,13 @@ def analyze(path: Path, length_s: float, rng: random.Random,
         down = [round(max(0.0, float(d) - start), 3) for d in downs if start - 0.02 <= d < start + need]
         return Track(file=path.name, title=Path(path.name).stem, bpm=round(bpm, 1), start_s=round(start, 3),
                      beats=rel, downbeats=down, vocal_free=vocal_free, steady=bool(calm), grid=grid,
-                     room_s=round(dur - start, 2))
+                     room_s=round(room(start), 2))
     rel = [round(float(b) - start, 3) for b in beats if start <= b < start + need]
     first_idx = int(np.argmin(np.abs(beats - start))) if len(beats) else 0
     down = [round(float(b) - start, 3) for i, b in enumerate(beats) if start <= b < start + need and (i - first_idx) % 4 == 0]
     return Track(file=path.name, title=Path(path.name).stem, bpm=round(bpm, 1), start_s=round(start, 2),
                  beats=rel, downbeats=down, vocal_free=vocal_free, steady=bool(calm), grid=grid,
-                 room_s=round(dur - start, 2))
+                 room_s=round(room(start), 2))
 
 
 def _write_f32(x, path: Path) -> None:

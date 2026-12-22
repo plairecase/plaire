@@ -12,7 +12,7 @@ import json
 import math
 from pathlib import Path
 
-from audio.lyrics import CYRILLIC, rude
+from audio.lyrics import slurs
 
 WINDOW_S = 12.0            # описание — по самым громким секундам: их и берёт ролик
 LAST = 4                   # с несколькими последними треками сравниваем новый; чем давнее, тем меньше это важно
@@ -78,25 +78,22 @@ def starts(heard: list[dict], name: str) -> list[float]:
     return [float(h["start"]) for h in heard if h["track"] == name and h.get("start") is not None]
 
 
-def clear_s(entry: dict) -> float | None:
-    """Самый длинный кусок трека без слов, с (по записи кэша); не разобран — None."""
-    dur, info = entry.get("dur"), entry.get("lyrics")
-    if not dur or info is None:
-        return None
+def _gap(dur: float, busy: list) -> float:
+    """Самый длинный кусок трека, свободный от busy, с."""
     at, best = 0.0, 0.0
-    for a, b, *_ in sorted(info["words"]):
+    for a, b, *_ in sorted(busy):
         best, at = max(best, a - at), max(at, b)
     return max(best, dur - at)
 
 
 def usable(entry: dict, words: bool = True) -> bool:
-    """Годится ли трек по тому, что о нём известно: не короче ролика, без мата, не на кириллице; words=False — ещё и с куском
-    без слов. Ничего не известно — годится: проверка будет перед монтажом."""
-    info = entry.get("lyrics") or {}
-    if (entry.get("dur") or MIN_S) < MIN_S or rude(info)[1] is None or info.get("lang") in CYRILLIC:
-        return False
-    free = clear_s(entry)
-    return words or free is None or free >= MIN_S - 1e-6
+    """Годится ли трек по записи кэша: есть кусок не короче ролика (MIN_S) без оскорблений (lyrics.slurs), а при
+    words=False — и без слов вообще. О треке ничего не известно — годится: разберём перед монтажом."""
+    info, dur = entry.get("lyrics"), entry.get("dur")
+    if not dur:
+        return True
+    busy = [] if info is None else slurs(info) if words else info["words"]
+    return _gap(dur, busy) >= MIN_S - 1e-6
 
 
 def order(names: list[str], heard: list[dict], entries: dict[str, dict], words: bool = True) -> tuple[list[str], dict[str, str]]:

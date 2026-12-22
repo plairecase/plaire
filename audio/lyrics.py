@@ -1,8 +1,9 @@
 """Слова в музыке — Whisper (OpenAI, открытая модель, MIT, локально на процессоре).
 
 Треки в папке Music — песни из TikTok. Каждый трек слушается один раз, целиком: что и где поют, — ответ лежит в кэше
-(_autoedit_state/music_cache.json). Мат, оскорбления, откровенное — трек не берём никогда (бренд, правила площадок);
-что спето в куске ролика — пишем в отчёт. Нет Whisper — проверка пропускается, ролик делается как раньше.
+(_autoedit_state/music_cache.json). Кусок без слов в треке есть — берётся он (надписи ролика читаются спокойнее).
+Владелец 22.12: «Музыка может быть с матом» — мат не мешает, о нём только строка в отчёте. Обходим лишь строки с
+оскорблениями по расе и т. п. (SLURS): за них площадки снимают ролик. Нет Whisper — ролик делается без разбора.
 
 22.12: слушала маленькая модель (base), и часть песен целиком записывалась в «музыку без слов»: тексты она не
 разбирала, а то, что разобрала, отбрасывал слишком строгий фильтр. Теперь — turbo: новый трек слушается 1–2 минуты,
@@ -21,14 +22,14 @@ MAX_S = 120.0
 SPARSE = 0.3               # слов в секунду: реже — это не пение, а вздохи под бит или выдумка модели
 _model = None
 
-# мат, оскорбления, откровенное: такие слова под роликом бренда не нужны (английский, русский, романские, немецкий).
+# мат и откровенное — для строки в отчёте (английский, русский, романские, немецкий).
 # PREFIX — по началу слова (fucking, shitty…); EXACT — слово целиком или с -s (иначе «cumbersome», «cockpit»)
-PREFIX = ("fuck", "motherf", "shit", "bitch", "nigg", "faggot", "хуй", "хуе", "хуё", "пизд", "ебат", "ебан", "ебал", "бля", "сука",
+SLURS = ("nigg", "faggot", "kike", "retard")
+PREFIX = (*SLURS, "fuck", "motherf", "shit", "bitch", "хуй", "хуе", "хуё", "пизд", "ебат", "ебан", "ебал", "бля", "сука",
           "суки", "шлюх", "caralh", "buceta", "piroca", "foder", "fodid", "putaria", "mierda", "joder", "coño", "putain", "salope",
           "niquer", "enculé", "scheiß", "scheiss", "fotze", "schlampe", "cazzo", "puttan", "vaffan")
-EXACT = ("cunt", "pussy", "dick", "cock", "whore", "slut", "hoe", "cum", "porn", "retard", "cocaine", "ass", "puta", "porra", "merda",
+EXACT = ("cunt", "pussy", "dick", "cock", "whore", "slut", "hoe", "cum", "porn", "cocaine", "ass", "puta", "porra", "merda",
          "verga", "hure")
-CYRILLIC = ("ru", "uk", "be", "bg", "sr", "mk", "kk")      # песни на этих языках — в конце очереди: текст ролика английский
 
 # известные «галлюцинации» Whisper на музыке без слов
 NOISE = re.compile(r"(thank(s)? (you )?for watching|subtitles by|♪+|\[music\]|\bmusic\b|продолжение следует|субтитры)", re.I)
@@ -97,12 +98,10 @@ def listen(path: Path) -> dict | None:
     return {"v": V, "lang": r.get("language") if words else None, "words": words}
 
 
-def rude(info: dict | None) -> tuple[list[str], list[tuple[float, float]] | None]:
-    """Мат и откровенное в треке → (слова, куски, которые обходим). Одна такая строка на весь трек — часто ослышка: её
-    обходим с запасом. Две и больше — песня не для бренда: вместо кусков None, трек не берём."""
-    hits = [w for w in (info or {}).get("words") or [] if explicit_words(w[2])]
-    found = sorted({x for w in hits for x in explicit_words(w[2])})
-    return found, None if len(hits) > 1 else [(max(0.0, w[0] - 2.0), w[1] + 2.0) for w in hits]
+def slurs(info: dict | None) -> list[tuple[float, float]]:
+    """Куски трека, которые не звучат: строки с оскорблениями по расе и т. п., с запасом 1 с. Остальной трек играет."""
+    return [(max(0.0, w[0] - 1.0), w[1] + 1.0) for w in (info or {}).get("words") or []
+            if any(x.startswith(SLURS) for x in explicit_words(w[2]))]
 
 
 def ready(entry: dict | None) -> bool:
@@ -116,8 +115,8 @@ def spans(info: dict | None) -> list[tuple[float, float]] | None:
 
 
 def piece(info: dict | None, start_s: float, dur_s: float) -> dict:
-    """Что спето в куске ролика → {"text", "vocals", "lang"} или {"skipped": причина}."""
+    """Что спето в куске ролика → {"text", "vocals", "swears", "lang"} или {"skipped": причина}."""
     if info is None:
         return {"skipped": "whisper не установлен"}
     text = " ".join(w[2] for w in info["words"] if w[0] < start_s + dur_s and w[1] > start_s)
-    return {"text": text[:300], "vocals": bool(text), "lang": info["lang"]}
+    return {"text": text[:300], "vocals": bool(text), "swears": bool(explicit_words(text)), "lang": info["lang"]}

@@ -179,22 +179,34 @@ def need_s(b: dict) -> float:
     return max(BEATS.get(b.get("role"), {}).get("min_s", 0.5), reading_s(txt) if txt else 0.0, TEXT_MIN_S if txt else 0.0)
 
 
-def fewer_bars(script: dict, unit: float) -> dict:
-    """Сценарий на медленном треке (81–83 BPM, доля 0.74 с): 16 долей — 11.8 с при пределе max_s 10.5, поэтому такие
-    треки не звучали никогда (владелец 22.12: «Используй более разнообразную музыку»). Ролик короче на целый такт — доли
-    отдают биты с самым большим запасом, надписи успевают прочитаться. Не выходит — сценарий как был."""
+SHORT_S = 7.0              # ролик короче — на такт длиннее (быстрая доля: 16 долей на 77 BPM — 6.2 с, кадры мелькают)
+
+
+def fit_bars(script: dict, unit: float) -> dict:
+    """Длина сценария под темп трека — целыми тактами (владелец 22.12: «Используй более разнообразную музыку»).
+
+    Сценарий — 16 долей. На 81–83 BPM (доля 0.74 с) это 11.8 с при пределе max_s 10.5, и такие треки не звучали никогда:
+    ролик на такт короче, доли отдают биты с самым большим запасом, надписи успевают прочитаться. На быстрой доле
+    короче SHORT_S — на такт длиннее, доли поровну. Не выходит — сценарий как был."""
     lim, beats = script.get("max_s"), [dict(b) for b in script.get("beats") or []]
     us = [b["beats"][1] - b["beats"][0] + 1 for b in beats]
-    want = int((lim or 0) / unit + 1e-6) // 4 * 4
-    if not lim or sum(us) * unit <= lim + 1e-6 or want < 8:
+    if not lim or not beats:
         return script
-    lo = [1 if _is_loop(b) else max(1, math.ceil(need_s(b) / unit - 1e-9)) for b in beats]
-    lo[0] = max(lo[0], math.ceil(inside.MIN_HOOK_S / unit - 1e-9))
-    while sum(us) > want:
-        k = max(range(len(us)), key=lambda i: (us[i] - lo[i], us[i], -i))
-        if us[k] <= lo[k]:
-            return script
-        us[k] -= 1
+    if sum(us) * unit > lim + 1e-6:
+        want = int(lim / unit + 1e-6) // 4 * 4
+        lo = [1 if _is_loop(b) else max(1, math.ceil(need_s(b) / unit - 1e-9)) for b in beats]
+        lo[0] = max(lo[0], math.ceil(inside.MIN_HOOK_S / unit - 1e-9))
+        while sum(us) > max(want, 8):
+            k = max(range(len(us)), key=lambda i: (us[i] - lo[i], us[i], -i))
+            if us[k] <= lo[k]:
+                return script
+            us[k] -= 1
+    elif sum(us) * unit < SHORT_S and (sum(us) + 4) * unit <= lim:
+        was, body = list(us), [i for i, b in enumerate(beats) if not _is_loop(b)]
+        for _ in range(4):
+            us[min(body, key=lambda i: (us[i] / was[i], -i))] += 1
+    else:
+        return script
     at = 1
     for b, u in zip(beats, us):
         b["beats"], at = [at, at + u - 1], at + u

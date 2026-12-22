@@ -827,18 +827,10 @@ def main(argv=None) -> int:
                     except Exception as e:               # noqa: BLE001
                         print(f"  трек {name}: слова не разобраны ({str(e)[:60]})", flush=True)
                     lyrics_mod.free()
-                dirt_, never_ = lyrics_mod.rude(info)    # мат и откровенное не звучат никогда
-                if never_ is None:
-                    broken.add(name)
-                    mcache_dirty[0] = True
-                    print(f"  трек {name}: в песне мат ({len(dirt_)}) — не берём", flush=True)
-                    continue
-                if dirt_:
-                    print(f"  трек {name}: одна грубая строка — обхожу этот кусок", flush=True)
                 spans = lyrics_mod.spans(info)
                 tr_ = music_mod.analyze(path, length, rng, avoid=spans, max_s=120.0, cache=ent_,
                                         neural=bool(b2_music), heard=variety.starts(heard_, name), once=once,
-                                        never=never_)
+                                        never=lyrics_mod.slurs(info))
                 tr_.why = why_track.get(name)
                 if json.dumps(ent_, sort_keys=True) != before_:
                     mcache_dirty[0] = True
@@ -859,10 +851,9 @@ def main(argv=None) -> int:
                           f"{'да, с ' + format(tr_.start_s, '.1f') + ' с' if tr_.vocal_free else 'нет'}", flush=True)
                 tr_.lyrics = lyrics_mod.piece(info, tr_.start_s, min(length + 1.0, tr_.room_s or 99.0))
                 # 16.12: «под рекламу — инструментал» — из-за этого в ротации оставалась половина папки. Владелец 22.12
-                # «Используй более разнообразную музыку»: песни с чистым текстом играют наравне (config.music.words;
-                # false — как раньше, только если без слов ничего нет); кусок без слов в треке есть — берётся он.
-                # Песня на русском (ролики — для Европы, надписи английские) — тоже только если больше нечего
-                if tr_.lyrics.get("vocals") and (not words_ok or tr_.lyrics.get("lang") in lyrics_mod.CYRILLIC):
+                # «Используй более разнообразную музыку», «Музыка может быть с матом»: песни играют наравне
+                # (config.music.words; false — только если без слов ничего нет)
+                if tr_.lyrics.get("vocals") and not words_ok:
                     vocal_later.append((tr_, path))
                     vocal_seen += 1
                     if tracks_pool and vocal_seen < 8:
@@ -3016,7 +3007,7 @@ def main(argv=None) -> int:
         mu = a.get("music")
         ly = (mu or {}).get("lyrics") or {}
         # сами слова песни в отчёт не пишем: ветка отчётов публичная, а тексты чужие
-        voc = ("" if not mu else f"песня со словами ({ly.get('lang') or '?'}), мата нет; " if ly.get("vocals") else
+        voc = ("" if not mu else f"песня ({ly.get('lang') or '?'}){', есть мат' if ly.get('swears') else ''}; " if ly.get("vocals") else
                "слов нет (Whisper); " if "vocals" in ly else f"Whisper: {ly['skipped']}; " if ly.get("skipped") else "")
         snd = (f"музыка «{mu['title']}», {mu['bpm']:.0f} BPM, с {mu['start_s']:.1f} с"
                + (f" ({mu['why']})" if mu.get("why") else "") + "; " + voc if mu
