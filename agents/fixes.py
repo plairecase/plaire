@@ -54,6 +54,7 @@ def apply(script: dict, fixes: list[dict], cast: list[dict] | None = None) -> tu
     bad: set = set()
     notes: list[str] = []
     by_n = {b["n"]: b for b in beats}
+    swapped = {int(fx.get("beat") or 0) for fx in fixes or [] if fx.get("op") == "swap_shot"}
     for fx in fixes or []:
         op, n = fx.get("op"), int(fx.get("beat") or 0)
         b = by_n.get(n)
@@ -82,6 +83,10 @@ def apply(script: dict, fixes: list[dict], cast: list[dict] | None = None) -> tu
                 notes.append(f"бит {n}: +{got} доли")
             else:
                 notes.append(f"бит {n}: удлинить не за счёт чего (все биты на минимуме)")
+        elif op == "move_text" and b and n in swapped and any((c.get("n"), bool(c.get("shot"))) == (n, True)
+                                                              for c in cast or []):
+            # зону режиссёр выбирал по старому кадру (репетиция 22.12: «bottom» — и надпись легла на чехол нового)
+            notes.append(f"бит {n}: место надписи — по новому кадру")
         elif op == "move_text" and b and fx.get("zone") in ("top", "bottom"):
             b["text_zone"] = fx["zone"]
             notes.append(f"бит {n}: надпись — {fx['zone']}")

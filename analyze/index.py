@@ -123,14 +123,18 @@ def thresholds(index: dict) -> dict:
     return {"sharp_min": max(floor, soft)}
 
 
+def sharp_enough(s: dict, th: dict) -> bool:
+    """Резкий и без пересвета — по замеру плана."""
+    m = s["metrics"]
+    return m["sharpness"] >= th["sharp_min"] and (m["clip_high"] or 0) < 0.05
+
+
 def usable(s: dict, th: dict, cfg: dict) -> bool:
-    m, v = s["metrics"], s.get("vision")
+    v = s.get("vision")
     if not v:
         return False
     return (v["case_visible_ratio"] >= cfg["index"]["case_visible_min"]
-            and m["sharpness"] >= th["sharp_min"]
-            and v.get("focus_ok", True)
-            and (m["clip_high"] or 0) < 0.05)
+            and v.get("focus_ok", True) and sharp_enough(s, th))
 
 
 # ------------------------------------------------------------------ отчёт

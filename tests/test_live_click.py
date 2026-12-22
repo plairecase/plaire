@@ -40,6 +40,28 @@ def test_cue_moves_to_the_frame_where_the_case_really_closes(monkeypatch):
     assert cues[1]["t"] == pytest.approx(2.0 + 0.9, abs=0.004) and cues[0]["t"] == 0.4
 
 
+def test_click_follows_the_hand_checked_closing(monkeypatch):
+    """Дубль просмотрен глазами (qc/seen.json): щелчок — у известного закрытия; закрытия в куске нет — щелчка нет."""
+    from qc import seen
+    monkeypatch.setattr(seen, "takes", lambda: {
+        "a.mov": {"spans": [[0, 4.9, "i"], [4.9, 5.1, "o"], [5.1, 9, "c"]], "shut": [5.03]},
+        "open.mov": {"spans": [[0, 9, "e"]]}})
+    clip = {"from": 30, "durationInFrames": 90}
+    seg = NS(name="a.mov", src_start=3.5, src_dur=3.0)
+
+    def run(sound, sg=seg):
+        monkeypatch.setattr(physics, "load", lambda p: sound)
+        cues = [{"t": 1.0, "kind": "whoosh"}, {"t": 2.65, "kind": "magnet"}]
+        return live_click.sync(cues, [clip], [sg], 30, lambda n: n, log=lambda m: None), cues
+
+    n, cues = run(_shot([(5.06, 0.4), (4.0, 0.9)], 9.0))              # громче — удар по столу за секунду до закрытия
+    assert n == 1 and cues[1]["t"] == pytest.approx(1.0 + 5.06 - 3.5, abs=0.004)
+    n, cues = run(None)                                               # звука нет — по кадру
+    assert n == 1 and cues[1]["t"] == pytest.approx(1.0 + 5.03 - 3.5, abs=0.002)
+    n, cues = run(_shot([(5.0, 0.4)], 9.0), NS(name="open.mov", src_start=3.5, src_dur=3.0))
+    assert n == 0 and [c["kind"] for c in cues] == ["whoosh"]         # чехол раскрыт весь кусок
+
+
 def test_3d_and_reversed_shots_keep_their_own_timing(monkeypatch):
     monkeypatch.setattr(physics, "load", lambda p: _shot([(1.2, 0.4)], 3.0))
     clip = {"from": 0, "durationInFrames": 60}

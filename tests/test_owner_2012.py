@@ -58,6 +58,16 @@ def test_text_moves_off_a_case_that_rises_into_it():
     assert why2 and "касается" in why2 and not clear2 and not p2.props["clips"][0].get("offsetY")
 
 
+def test_bottom_text_on_the_case_goes_above_it_when_there_is_no_room_below():
+    # репетиция 22.12: режиссёр сдвинул надпись вниз, план сменился — «Shuts with a click» легла на тиснение
+    p = _p(top=1100)
+    why, clear = _clear(p, 0, _seg("gloves"), (0.38, 0.78))
+    assert why and clear and p.props["screens"][0]["top"] == 300
+    p2 = _p(top=1100)
+    why2, clear2 = _clear(p2, 0, _seg("street_hands"), (0.2, 0.78))     # и сверху тесно — только замечание
+    assert "касается" in why2 and not clear2 and p2.props["screens"][0]["top"] == 1100
+
+
 def test_text_goes_under_a_small_case_and_untouched_when_clear():
     p = _p()
     why, clear = _clear(p, 0, _seg("street_hands"), (0.24, 0.5))       # под чехлом место есть

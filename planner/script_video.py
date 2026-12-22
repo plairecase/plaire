@@ -275,16 +275,22 @@ def clear_text(plan, k: int, sg, box) -> str | None:
         top_s, bot_s = on_screen(box[0], off), on_screen(box[1], off)
         t0 = int(sc.get("top") or 300)
         block = _block(sc)
+        base = 330 if sc.get("layout") == "L3" else 300     # как в _place_text
         if t0 >= bot_s + TEXT_GAP or t0 + block + TEXT_GAP <= top_s:
             continue                                    # надпись над или под чехлом — с зазором
-        if t0 > (top_s + bot_s) / 2:
-            # надпись под чехлом, низ чехла на неё залез — ниже, если влезает
-            if bot_s + TEXT_GAP + block <= TEXT_LOW:
-                sc["top"] = int(round(bot_s + TEXT_GAP))
-                c["noPunch"] = True
-                out.append(f"надпись «{sc['text'][:24]}» ниже — чехол в плане опускается")
-            else:
-                out.append(f"надпись «{sc['text'][:24]}» касается чехла (места под ним нет)")
+        low = t0 > (top_s + bot_s) / 2                  # надпись стоит ниже середины чехла
+        if low and bot_s + TEXT_GAP + block <= TEXT_LOW:
+            sc["top"] = int(round(bot_s + TEXT_GAP))    # низ чехла на неё залез — ниже, если влезает
+            c["noPunch"] = True
+            out.append(f"надпись «{sc['text'][:24]}» ниже — чехол в плане опускается")
+            continue
+        if t0 > base and base + block + TEXT_GAP <= top_s:
+            # репетиция 22.12: режиссёр сдвинул «Shuts with a click» вниз, план сменился — легла на тиснение
+            sc["top"] = base
+            out.append(f"надпись «{sc['text'][:24]}» над чехлом — под ним места нет")
+            continue
+        if low:
+            out.append(f"надпись «{sc['text'][:24]}» касается чехла (места под ним нет)")
             continue
         # надпись над чехлом, чехол поднимается в неё
         if bot_s + 40 + block <= TEXT_LOW:
@@ -604,15 +610,21 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         vs = s["shot"]["vision"]
         closing = b["role"] == "close_click" or vs.get("action") == "close" or (
             vs.get("start_state") in ("open", "closing") and vs.get("end_state") == "closed")
-        if kind == "magnet" and not closing:
+        # чехол закрывают в этом куске — слышно магнит, в каком бы бите это ни было (репетиция 22.12: под «Shuts with
+        # a click» в бите feature щелчка не было вовсе); место — по карте кадров, не на глаз
+        src0 = ch["src_start"]
+        shut = next((x - src0 for x, how in claims_mod.moves(s["shot"], src0, src0 + d) or [] if how == "close"), None)
+        if kind == "magnet" and not closing and shut is None:
             kind = None
         zcut = i > 0 and mode == "music" and tr is not None and tr["type"] in ("zoom_blur", "zoom_spin", "whip_blur")
         if zcut and kind == "whoosh":
             kind = None                                     # «вжух» склейки-наезда ниже заменяет «вжух» бита
         if kind:
-            at = t + (d * 0.55 if kind == "magnet" else 0.0)
+            at = t + ((d * 0.55 if shut is None else shut) if kind == "magnet" else 0.0)
             sfx.append({"t": round(at, 2), "kind": kind, "gain_db": -5 if kind == "magnet" else -9,
                         "prefer": ("soft", "swish", "air", "slide") if kind == "whoosh" else None})
+        if shut is not None and kind != "magnet":
+            sfx.append({"t": round(t + shut, 2), "kind": "magnet", "gain_db": -5})
         if zcut or (i > 0 and mode == "music" and not kind):
             if zcut:
                 # наезд сквозь склейку: «вжух» разгоняется в склейку и мягкий низкий удар ровно на склейке

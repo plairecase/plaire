@@ -318,6 +318,14 @@ def test_fix_move_text_and_change_transition():
     assert sc2["visual_pack"] == SC["visual_pack"] and "пропущен" in notes[0]
 
 
+def test_fix_move_text_is_dropped_when_the_same_beat_gets_another_shot():
+    # репетиция 22.12: место «внизу» выбрано по старому кадру — на новом надпись легла на чехол
+    two = [{"op": "move_text", "beat": 2, "zone": "bottom"}, {"op": "swap_shot", "beat": 2}]
+    sc, bad, notes = fixes.apply(SC, two, CAST)
+    assert bad == {"B#1"} and "text_zone" not in sc["beats"][1] and any("по новому кадру" in n for n in notes)
+    assert fixes.apply(SC, two[:1], CAST)[0]["beats"][1]["text_zone"] == "bottom"
+
+
 def test_fix_shorten_text_uses_only_existing_words():
     sc0 = copy.deepcopy(SC)
     sc0["beats"][2]["on_screen"] = "Holds 2. Hidden magnet."

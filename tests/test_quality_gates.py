@@ -539,6 +539,21 @@ def test_shuts_needs_a_closing_not_an_opening():
     assert not claims.fits_3d("Snaps shut.", "feature_open")
 
 
+def test_magnet_sounds_in_any_beat_where_the_case_shuts():
+    # репетиция 22.12: «Shuts with a click» в бите feature — чехол закрывают, а щелчка в ролике не было
+    sh = shots() + [shot("cl", 0.0, 5.0, world="gloves", action="close", start_state="open", end_state="closed")]
+    sh[-1]["shot"]["inside"] = {**_entry([0.0] * 20, a=0.0, flow=[5.0] * 20), "st": "e" * 9 + "c" * 11}   # 2.25 с
+    sc = script3d()
+    sc["beats"][1].update(role="feature", shot_need={"need": "close_click"}, on_screen="Shuts with a click.")
+    p = script_video.build(gctx(sh), sc, TRACK)
+    k = next(i for i, x in enumerate(p.shots) if x["file"] == "cl.mov")
+    want = p.props["clips"][k]["from"] / 30 + 2.25 - p.segments[k].src_start
+    got = [c["t"] for c in p.sfx if c["kind"] == "magnet"]
+    assert len(got) == 1 and abs(got[0] - want) < 0.05
+    # открытый план — ни щелчка, ни магнита
+    assert not [c for c in script_video.build(gctx(shots()), script3d(), TRACK).sfx if c["kind"] == "magnet"]
+
+
 def test_card_units_spread_gives_loop_bars_to_the_last_beats():
     sc = script3d()                                          # биты 1–3, 4–8, 9–14, луп 15–16
     out, cs = script_video.card_units(sc, 0.6, spread=True)

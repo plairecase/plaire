@@ -19,7 +19,7 @@ EDGE = 0.15                       # край дубля, который подб
 VIRTUAL: dict[str, dict] = {}     # имя виртуального дубля → {"of": имя исходника, "lo", "hi", "hdr"}
 
 
-def _base_shot(f: dict, a: float, b: float) -> dict:
+def base_shot(f: dict, a: float, b: float) -> dict:
     """План индекса, больше всего перекрывающий кусок [a, b] (метрики и разметка зрения — от него)."""
     shots = f.get("shots") or []
     if not shots:
@@ -40,7 +40,7 @@ def shots(index: dict, cfg: dict) -> list[dict]:
             a, b = max(0.0, float(p["start"])), min(D, float(p["end"])) if D else float(p["end"])
             if b - a < 1.0:
                 continue
-            base = _base_shot(f, a, b)
+            base = base_shot(f, a, b)
             vis = {**(base.get("vision") or {}), "focus_ok": True, **(p.get("vision") or {})}
             met = dict(base.get("metrics") or {})
             extra = {"owner_pick": True, "anchor": p.get("anchor"), "frame": p.get("frame"),

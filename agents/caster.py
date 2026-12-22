@@ -2,7 +2,7 @@
 
 1. Фильтр по `need`, миру, цвету, рукам, длине ≥ длины бита.
 2. Рейтинг: hero_score, свежесть (давно не бывший отрезок выше), непрерывность действия
-   (end_state → start_state соседних битов), тот же дубль — плюс.
+   (end_state → start_state соседних битов); тот же дубль подряд — минус.
 3. Перебор с возвратом: если для бита не нашлось плана — пробуем другие варианты для прошлых битов.
    Нет ни одного варианта — сценарий `infeasible`, причина уходит в список съёмок.
 
@@ -17,6 +17,9 @@ from qc import claims as claims_mod
 
 COMPAT = {"open": {"open", "closing"}, "closed": {"closed", "opening"},
           "opening": {"open", "opening"}, "closing": {"closed", "closing"}}
+# действие, ради которого бит берёт план, должно попасть в его кусок (карта кадров), даже если надпись его не называет
+ACTION = {"close_click": ("shut",), "open_action": ("click",), "open_inside": ("inside",), "open_shows_2": ("inside",)}
+GUEST = 2.0                       # план из другого мира под надпись с доказательством — позади своих
 EDGE = 0.15                       # край дубля, который не берём (мигание, рука входит в кадр)
 # надпись про размер чехла («Looks like a mini wallet», «Ultra-slim», «Small box»)
 SIZE_TEXT = re.compile(r"(?i)\b(mini|slim|small|tiny|size|sized|compact)\b")
@@ -141,16 +144,36 @@ def claim_src(b: dict, s: dict, d: float, prefer: float | None = None) -> float 
 def claim_pool(b: dict, cand: list[dict], shots: list[dict], color: str, world: str | None, d: float) -> list[dict]:
     """Бит с надписью про щелчок / закрытие / магнит / «внутри»: только планы, где это видно по кадрам. В мире ролика
     таких нет — тот же цвет из другого мира (владелец 16.12: «можешь мешать видео с чехлами разного цвета, уличные и
-    студийные»). 22.12: «Shuts with a click» — в «доме» чёрный чехол закрывается за краем дубля, а на улице есть
-    настоящее закрытие; сценарий агентов из-за этого выбыл целиком. Нигде нет — пул как был (надпись снимет монтаж)."""
+    студийные»). 22.12: «Shuts with a click» — в «доме» чёрный чехол закрывается за краем дубля; сценарий агентов
+    из-за этого выбыл целиком. Нигде нет — пул как был (надпись снимет монтаж)."""
     if not claims_mod.by_frames(b.get("on_screen") or "") or (b.get("shot_need") or {}).get("align"):
         return cand
     good = [s for s in cand if claim_src(b, s, d) is not None]
-    if not good:
-        b2 = {**b, "shot_need": {**(b.get("shot_need") or {}), "any_world": True}}
-        good = [s for s in candidates(b2, shots, color, world, d)
-                if s["shot"].get("inside") and claim_src(b, s, d) is not None]
+    b2 = {**b, "shot_need": {**(b.get("shot_need") or {}), "any_world": True}}
+    have = {s["shot"]["id"] for s in good}
+    # гости — и когда свои планы есть (22.12): «Shuts with a click» брала тот же дубль, что и хук, хотя в перчатках
+    # закрытие снято отдельно; что лучше, решает оценка (гостю −GUEST)
+    good += [s for s in candidates(b2, shots, color, world, d)
+             if s["shot"]["id"] not in have and s["shot"].get("inside") and claim_src(b, s, d) is not None]
     return good or cand
+
+
+def clash(a: dict, b: dict) -> bool:
+    """Два разных плана одного дубля, которые перекрываются (планы по действиям, qc/seen): тот же момент дважды."""
+    x, y = a["shot"], b["shot"]
+    return a["file"]["id"] == b["file"]["id"] and x["id"] != y["id"] \
+        and min(x["end"], y["end"]) - max(x["start"], y["start"]) > 0.3
+
+
+def dodge(src: float, lo: float, hi: float, d: float, busy: list, fits) -> float:
+    """Начало куска, который не повторяет уже показанные куски этого дубля (busy — [(с, по)]): ближайшее к src место в
+    [lo, hi], где подходит надпись (fits). Нет такого — src."""
+    def free(x: float) -> bool:
+        return not any(x < q - 0.05 and p + 0.05 < x + d for p, q in busy)
+    if free(src):
+        return src
+    opts = [x for p, q in busy for x in (p - d, q) if lo - 1e-6 <= x <= hi + 1e-6 and free(x) and fits(x)]
+    return min(opts, key=lambda x: abs(x - src), default=src)
 
 
 def overlap(ctx, s: dict, a: float, b: float) -> float:
@@ -180,6 +203,15 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                 # Иначе чёрный бит 2 брал единственный чёрный студийный дубль хука (предпросмотр x19a 18.12)
                 b = {**b, "shot_need": {**{k: x for k, x in sn_b.items() if k != "color"}, "mix_colors": True}}
             cand = candidates(b, shots, C, world, d)
+            # владелец 16.12: «можешь мешать … уличные и студийные» — в мире ролика нужного действия нет → тот же цвет из
+            # другого мира (22.12: сценарии в коньяке выбывали — «нет кадра для бита 3 (open_inside)»). Хук не трогаем
+            roam = bool(i and getattr(ctx, "gates", None) and world and not script.get("_xmas")
+                        and not script.get("locked_text"))
+            if not cand and roam and claims_mod.by_frames(b.get("on_screen") or ""):
+                # действие, которое называет надпись, из другого мира лучше запасного вида: под «Shuts with a click»
+                # вставал закрытый чехол из студии, и надпись снимали (22.12)
+                cand = [s for s in candidates({**b, "shot_need": {**sn_b, "any_world": True}}, shots, C, world, d)
+                        if claim_src(b, s, d) is not None]
             # запасной вид кадра (shot_need.alt): хук с открытием чехла — нет годного плана (подбор кадров отбросил,
             # «чехла не видно») → обычный показ, а не ролик без хука (тест x16a 17.12)
             for alt in ([] if cand else list((b.get("shot_need") or {}).get("alt") or [])):
@@ -188,10 +220,6 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                 if cand:
                     b = b2
                     break
-            # владелец 16.12: «можешь мешать … уличные и студийные» — в мире ролика нужного действия нет → тот же цвет из
-            # другого мира (22.12: сценарии в коньяке выбывали — «нет кадра для бита 3 (open_inside)»). Хук не трогаем
-            roam = bool(i and getattr(ctx, "gates", None) and world and not script.get("_xmas")
-                        and not script.get("locked_text"))
             b_far = {**b, "shot_need": {**(b.get("shot_need") or {}), "any_world": True}} if roam else b
             other = candidates(b_far, shots, C, world, d) if roam else []
             if not cand and other:
@@ -242,11 +270,12 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                 if a_ and b_:
                     sc += 2 if b_ in COMPAT.get(a_, set()) else -3
                 if prev["file"]["id"] == s["file"]["id"]:
-                    # тот же дубль: действие продолжается (+); но закрытый чехол в обоих планах — та же картинка
-                    # второй раз подряд (предпросмотр x19a 18.12: хук и бит 2 — IMG_1384, 4.4 с одного кадра)
+                    # тот же дубль подряд — скачок на том же фоне (было +0.5 «действие продолжается»; планы по
+                    # действиям 22.12 дали выбор — другой дубль лучше); закрытый чехол в обоих планах — та же картинка
+                    # второй раз (предпросмотр x19a 18.12: хук и бит 2 — IMG_1384, 4.4 с одного кадра)
                     still = v(prev).get("end_state") == "closed" and v(s).get("start_state") == "closed" \
                         and v(s).get("end_state") == "closed"
-                    sc += -3 if still else 0.5
+                    sc += -3 if still else -1
             # владелец 19.12: «ролик очень сильно похож на прошлый» — предпросмотры 19.12 и 20.12 собрались из тех же
             # 5 дублей в том же порядке. Дубль из роликов последних 2 дней — сильно назад (было −2 / −1: перевешивали
             # бонусы за улицу и смену мира); свежий дубль выигрывает, если он есть
@@ -309,10 +338,12 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             # предпросмотр x19a 19.12 — бит 5 снова взял перчатки IMG_1948 из бита 2, тот же ракурс второй раз
             def seen(s):
                 return sum(1 for _, x, _ in acc[:-1] if x["file"]["id"] == s["file"]["id"])
+            own = {x["shot"]["id"] for x in wide[i][2]}
             opts = sorted((s for s in pool if ok_(s)),
                           key=lambda s: score(s, prev, used, i == 0, need_of(b), b.get("on_screen") or "")
                           - 4 * used.count(s["shot"]["id"])
-                          - 2.5 * seen(s),
+                          - 2.5 * seen(s) - GUEST * (s["shot"]["id"] not in own)
+                          - 6 * any(clash(x, s) for _, x, _ in acc),
                           reverse=True)[:4]
             for s in opts:
                 acc.append((b, s, d))
@@ -345,6 +376,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             continue
         chosen = []
         taken: dict = {}
+        busy: dict = {}                                         # дубль → уже показанные куски [(с, по)]
 
         def guest(i, s):
             """План из другого места, чем сценарий: в его мире нужного действия нет (задумано, не ошибка монтажа)."""
@@ -365,6 +397,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                                "need": need_of(b), "proof": True, "guest": guest(i, s),
                                "fresh_overlap": round(overlap(ctx, s, ps, ps + d), 2)})
                 taken[s["shot"]["id"]] = ps
+                busy.setdefault(s["file"]["id"], []).append((ps - pre, ps + d))
                 continue
             if i == 0 and loop and hi - loop_s >= lo:
                 pre = loop_s                                    # луп = живой разбег того же дубля перед кадром 0
@@ -385,15 +418,24 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             # (карта qc/inside), ближайший к выбранному; кадр владельца (align) не двигаем
             cl_ = claims_mod.by_frames(b.get("on_screen") or "")
             dt = d - (b.get("card_s") or 0.0)                   # надпись видна до карточки конца (script_video)
-            if cl_ and not align and hi > lo and s["shot"].get("inside") and (
-                    {"click", "shut"} & set(cl_)                # сам момент щелчка — на середину надписи
-                    or not all(claims_mod.shot_ok(c_, s["shot"], src, src + dt) for c_ in cl_)):
-                x_ = claims_mod.window(cl_, s["shot"], lo, hi, dt, src)
+            by_map = bool(s["shot"].get("inside"))
+
+            def fits(x, cl):
+                return by_map and all(claims_mod.shot_ok(c_, s["shot"], x, x + dt) for c_ in cl)
+            want = cl_ + [c_ for c_ in ACTION.get(need_of(b), ()) if c_ not in cl_]
+            if want and not align and hi > lo and by_map and (
+                    {"click", "shut"} & set(want)               # сам момент щелчка — на середину надписи
+                    or not fits(src, want)):
+                x_ = claims_mod.window(want, s["shot"], lo, hi, dt, src)
+                if x_ is None and cl_:
+                    x_ = claims_mod.window(cl_, s["shot"], lo, hi, dt, src)
                 src = src if x_ is None else x_
+            if not align and hi > lo:                           # тот же момент дубля второй раз не показываем
+                src = dodge(src, lo, hi, d, busy.get(s["file"]["id"], []), lambda x: not by_map or fits(x, cl_))
             # кусок, где утверждение видно по кадрам, дальше не двигаем («глаз оператора» мог увести с щелчка)
-            win_ = bool(cl_ and s["shot"].get("inside")
-                        and all(claims_mod.shot_ok(c_, s["shot"], src, src + dt) for c_ in cl_))
+            win_ = bool(want and fits(src, want)) or bool(cl_ and fits(src, cl_))
             taken[s["shot"]["id"]] = src
+            busy.setdefault(s["file"]["id"], []).append((src - pre, src + d))
             chosen.append({"beat": b, "shot": s, "src_start": round(src, 3), "dur": round(d, 3), "preroll": pre,
                            "need": need_of(b), "fresh_overlap": round(overlap(ctx, s, src, src + d), 2),
                            "claim_win": win_, "guest": guest(i, s)})

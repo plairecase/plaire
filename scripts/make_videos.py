@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from analyze import drive                      # noqa: E402
-from analyze.index import thresholds, usable   # noqa: E402
+from analyze.index import sharp_enough, thresholds, usable   # noqa: E402
 from audio import mix                          # noqa: E402
 from audio import live_click, lyrics as lyrics_mod, music as music_mod, scene_sound, sfx_plan           # noqa: E402
 from planner import block2 as block2_mod        # noqa: E402
@@ -39,6 +39,7 @@ FADE_T = 3                       # кадров кросс-фейда 3D ↔ р�
 from planner import templates                  # noqa: E402
 from planner.templates import BUILDERS, Ctx    # noqa: E402
 from planner import worlds                     # noqa: E402
+from qc import seen as seen_mod                # noqa: E402
 from qc import vision_check                    # noqa: E402
 
 WORK = ROOT / "work"
@@ -130,6 +131,12 @@ def load_shots(index: dict, cfg: dict) -> list[dict]:
             continue                                      # тот же файл под другим именем (… 2.MP4)
         seen_sig.add(sig)
         cut_ranges = (cfg.get("exclude_ranges") or {}).get(f["name"]) or []
+        # дубль просмотрен глазами (22.12, qc/seen.json) — планы по действиям вместо кусков равной длины
+        mine = seen_mod.cuts(f, lambda b_: sharp_enough(b_, th), cut_ranges)
+        if mine is not None:
+            out += [x for x in mine if not any(x["shot"]["start"] < b_ and a_ < x["shot"]["end"]
+                                               for a_, b_ in picked.get(f["name"], ()))]
+            continue
         for s in f["shots"]:
             for a_, b_ in cut_ranges:                     # запрещённый кусок дубля (чужой бренд и т. п.) — обрезаем план
                 if s["start"] < b_ and a_ < s["end"]:
@@ -141,6 +148,7 @@ def load_shots(index: dict, cfg: dict) -> list[dict]:
                 continue
             if usable(s, th, cfg) and not any(s["start"] < b_ and a_ < s["end"] for a_, b_ in picked.get(f["name"], ())):
                 out.append({"shot": s, "file": f})
+    seen_mod.relabel(out)
     # владелец 21.12: кадры, которые он выбрал сам (config.owner_picks) — мимо фильтра качества, ровно его кусок
     return out + own
 

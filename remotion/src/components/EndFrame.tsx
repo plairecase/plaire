@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Easing, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {FONT, TEXT_LEFT, type, W} from '../brand';
 import type {EndFrameSpec} from '../types';
 import {appear} from './anim';
@@ -13,7 +13,9 @@ import {Wordmark} from './Wordmark';
 const EndCard: React.FC<{spec: EndFrameSpec}> = ({spec}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
-  const scrim = appear(frame, 0, 400, fps);
+  // затемнение — ровно, без рывка в первых кадрах (репетиция 22.12: проверка приняла его за вспышку на склейке)
+  const scrim = interpolate(frame, [0, Math.round(0.6 * fps)], [0, 1],
+    {easing: Easing.inOut(Easing.ease), extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   const mark = appear(frame, Math.round(0.08 * fps), 500, fps);
   const site = appear(frame, Math.round(0.3 * fps), 450, fps);
   const c = colorOf(spec.color);

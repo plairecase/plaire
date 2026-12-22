@@ -18,6 +18,10 @@ on:
         description: "Перерисовать всё и заново подобрать цвет"
         type: boolean
         default: false
+      repair:
+        description: "Только убрать шум тени в готовых клипах без фона (без рендера)"
+        type: boolean
+        default: false
       shots:
         description: "Только эти планы (через запятую, пусто — все)"
         type: string
@@ -87,7 +91,9 @@ jobs:
           IN_STILLS: ${{ inputs.stills }}
           IN_FORCE: ${{ inputs.force }}
           IN_SHOTS: ${{ inputs.shots }}
+          IN_REPAIR: ${{ inputs.repair }}
         run: |
+          if [ "$IN_REPAIR" = "true" ]; then python -m render3d.library_plan repair; exit; fi
           args=()
           [ "$IN_STILLS" = "true" ] && args+=(--stills)
           [ "$IN_FORCE" = "true" ] && args+=(--force)

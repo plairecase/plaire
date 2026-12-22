@@ -212,18 +212,33 @@ def on_plate(png: Path, plate: Path):
     return (im[:, :, :3] * a + bg * (1 - a)).astype(np.uint8)
 
 
-def clean_alpha(frames_dir: Path, floor: int = 7) -> int:
-    """Клип на плите: ловушка тени декорации даёт слабую (≤ 3 %) «пелену» по всему кадру — у сжатой и сдвинутой сцены
-    финала граница клипа читалась прямоугольником. Альфу ниже floor/255 обнуляем; тень у чехла много плотнее."""
+VEIL = (7.0, 14.0)      # средняя альфа пятна (0–255): ниже — шум ловушки тени, выше — настоящая тень
+ALPHA_CLEAN = 2         # версия чистки: клипы библиотеки, выгруженные до неё, чистит repair_alpha
+
+
+def soft_shadow(a, veil: tuple = VEIL):
+    """Альфа кадра без шума ловушки тени. Ловушка даёт слабую «пелену» по всему кадру (у сцены финала граница клипа
+    читалась прямоугольником, 17.12) и редкие крапины до 24/255 там, где настоящей тени нет, — на белой арке это
+    читалось рябью (22.12). Крапина и пелена отличаются от тени средним по пятну: слабое гасим плавно, без края."""
+    import cv2
+    import numpy as np
+    f = a.astype(np.float32)
+    s = cv2.GaussianBlur(f, (0, 0), max(0.3, 8.0 * a.shape[1] / 1080))
+    w = np.clip((s - veil[0]) / (veil[1] - veil[0]), 0.0, 1.0)
+    return np.where(a >= 200, f, np.round(f * w * w * (3 - 2 * w))).astype(np.uint8)
+
+
+def clean_alpha(frames_dir: Path) -> int:
+    """Чистка альфы кадров f*.png клипа на плите (soft_shadow). → сколько кадров изменено."""
     import cv2
     n = 0
     for p in sorted(frames_dir.glob("f*.png")):
         im = cv2.imread(str(p), cv2.IMREAD_UNCHANGED)
         if im is None or im.ndim != 3 or im.shape[2] != 4:
             continue
-        m = im[:, :, 3] < floor
-        if m.any():
-            im[:, :, 3][m] = 0
+        a = soft_shadow(im[:, :, 3])
+        if (a != im[:, :, 3]).any():
+            im[:, :, 3] = a
             cv2.imwrite(str(p), im)
             n += 1
     return n
@@ -409,6 +424,65 @@ def encode(frames_dir: Path, out: Path) -> bool:
     return subprocess.run(cmd).returncode == 0
 
 
+def decode_alpha(vid: Path, frames_dir: Path) -> int:
+    """Клип без фона (VP9 с альфой) → кадры f0001.png… RGBA. → сколько кадров."""
+    ok = subprocess.run(["ffmpeg", "-y", "-v", "error", "-c:v", "libvpx-vp9", "-i", str(vid), "-vf",
+                         "scale=in_color_matrix=bt709:in_range=tv,format=rgba", "-start_number", "1",
+                         str(frames_dir / "f%04d.png")]).returncode == 0
+    return len(list(frames_dir.glob("f*.png"))) if ok else 0
+
+
+def repair_alpha(state: str, manifest: dict, budget_s: float = 900.0) -> list[str]:
+    """Клипы без фона, выгруженные до чистки ALPHA_CLEAN (рябь на арке, 22.12), чистим на месте, без нового рендера:
+    кадры из webm → soft_shadow → webm под тем же именем. Не успели — в следующий запуск. → строки отчёта."""
+    import shutil
+
+    from analyze import drive
+    t0, lines = time.time(), []
+    for part in ("twin", "clips"):
+        for cid, e in sorted((manifest.get(part) or {}).items()):
+            if not (e.get("alpha") and e.get("file") and e.get("plates")) or e.get("alpha_clean", 0) >= ALPHA_CLEAN:
+                continue
+            if time.time() - t0 > budget_s:
+                return lines + ["- чистка альфы: время вышло, остальные клипы — в следующий запуск"]
+            d = WORK / "repair" / f"{part}_{cid}"
+            shutil.rmtree(d, ignore_errors=True)
+            d.mkdir(parents=True)
+            try:
+                got = decode_alpha(drive.download(f"{state}/{LIB_DIR}", e["file"], d / f"src_{e['file']}"), d)
+                if got != e.get("frames"):
+                    lines.append(f"- ⚠️ {e['file']}: кадров {got} из {e.get('frames')} — оставил как есть")
+                    continue
+                n, vid = clean_alpha(d), d / e["file"]
+                if n and not encode(d, vid):
+                    lines.append(f"- ⚠️ {e['file']}: ffmpeg не собрал — оставил как есть")
+                    continue
+                if n:
+                    drive.upload(vid, f"{state}/{LIB_DIR}/{vid.name}")
+                    e["bytes"] = vid.stat().st_size
+                e["alpha_clean"] = ALPHA_CLEAN
+                lines.append(f"- 🧹 {e['file']}: шум тени убран в {n} кадрах из {got}")
+            except Exception as ex:                              # noqa: BLE001 — старый клип остаётся рабочим
+                lines.append(f"- ⚠️ {e['file']}: {str(ex)[:120]}")
+            finally:
+                shutil.rmtree(d, ignore_errors=True)
+    return lines
+
+
+def cmd_repair(_a) -> int:
+    """Только чистка альфы готовых клипов (кнопка repair в workflow), без рендера."""
+    from analyze import drive
+    state = _cfg()["drive"]["state"]
+    manifest = drive.read_json(f"{state}/{LIB_DIR}/manifest.json", {}) or {}
+    lines = repair_alpha(state, manifest, 2700.0)
+    if lines:
+        drive.write_json(f"{state}/{LIB_DIR}/manifest.json", manifest)
+    print("\n".join(["## Чистка альфы", *(lines or ["- чистить нечего"])]), flush=True)
+    _out("matrix", {"include": []})
+    _out("count", 0)
+    return 0
+
+
 MIN_TWIN_SCENES = 4            # столько сцен с новым чехлом хватает, чтобы не показывать прежние
 
 
@@ -466,7 +540,7 @@ def cmd_finish(a) -> int:
         plates = [pl for pl in plates if (d / pl["file"]).exists()]
         plate0 = d / plates[0]["file"] if plates else None        # для листа превью (до переименования на Диске)
         if plates:
-            print(f"  {cid}: пелена ловушки тени убрана в {clean_alpha(d)} кадрах", flush=True)
+            print(f"  {cid}: шум ловушки тени убран в {clean_alpha(d)} кадрах", flush=True)
         vid = out / f"{cid}{tail}.{'webm' if kind == 'alpha' else 'mp4'}"
         if not encode(d, vid):
             lines.append(f"- ❌ {cid}: ffmpeg не собрал")
@@ -493,6 +567,7 @@ def cmd_finish(a) -> int:
                 pl["file"] = name
             entry["plates"] = plates
             entry["overscan"] = sets.OVERSCAN
+            entry["alpha_clean"] = ALPHA_CLEAN
         manifest[clips_at][cid] = entry
         lines.append(f"- ✅ {cid}: {len(pngs)} кадров, {vid.stat().st_size // 1024} КБ"
                      f"{', точки деталей' if pts.exists() else ''}"
@@ -532,8 +607,9 @@ def main(argv=None) -> int:
     p.add_argument("--shots", default="", help="через запятую: только эти планы")
     f = sub.add_parser("finish")
     f.add_argument("--frames", default="frames")
+    sub.add_parser("repair")
     a = ap.parse_args(argv)
-    return {"plan": cmd_plan, "render": cmd_render, "finish": cmd_finish}[a.cmd](a)
+    return {"plan": cmd_plan, "render": cmd_render, "finish": cmd_finish, "repair": cmd_repair}[a.cmd](a)
 
 
 if __name__ == "__main__":

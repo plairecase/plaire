@@ -200,9 +200,12 @@ HOOK_FLOW_S = 1.5
 
 def merge(shots: list[dict], mp: dict | None) -> int:
     """Карту — к планам в памяти: s["shot"]["inside"] (только своей версии). → сколько планов с картой."""
+    from qc import seen
     n = 0
     for s in shots:
         e = (mp or {}).get(s["shot"]["id"])
+        # дубль просмотрен глазами (qc/seen.json) — буквы оттуда: модель разметки путала открытый чехол с закрытым
+        e = seen.entry((s.get("file") or {}).get("name") or "", s["shot"], e if e and e.get("v") == VERSION else None)
         if e and e.get("v") == VERSION:
             s["shot"]["inside"] = e
             n += 1
@@ -247,6 +250,8 @@ def ensure(shots: list[dict], get_src, mp: dict, labeler, log=print, budget_s: f
     наперёд, 3D-библиотека) — без карты. Время ограничено budget_s, цена — потолком labeler: остальное —
     в следующий запуск. → сколько досчитано."""
     import time
+
+    from qc import seen
     t0, n = time.time(), 0
     for s in shots:
         f, sh = s["file"], s["shot"]
@@ -255,12 +260,13 @@ def ensure(shots: list[dict], get_src, mp: dict, labeler, log=print, budget_s: f
         if f.get("reverse_of") or str(f.get("name", "")).startswith("lib3d/") \
                 or (sh.get("vision") or {}).get("color") not in ("black", "cognac", "both"):
             continue
-        if time.time() - t0 > budget_s or labeler.spent >= labeler.cap:
+        own = seen.labeler(f["name"], sh)                  # просмотрен глазами — модель не спрашиваем, считаем только поток
+        if time.time() - t0 > budget_s or (own is None and labeler.spent >= labeler.cap):
             log(f"  карта «внутри видно»: {'время вышло' if time.time() - t0 > budget_s else 'потолок цены'}, "
                 f"досчитаю в следующий запуск (досчитано {n})")
             break
         try:
-            e = scan(get_src(f["name"]), sh, bool((f.get("probe") or {}).get("hdr")), labeler)
+            e = scan(get_src(f["name"]), sh, bool((f.get("probe") or {}).get("hdr")), own or labeler)
         except Exception as ex:                            # noqa: BLE001 — один дубль не роняет монтаж
             log(f"  карта «внутри видно» {f['name']}: {str(ex)[:100]}")
             continue
