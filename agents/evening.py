@@ -155,11 +155,7 @@ def make_brief(cfg: dict, state: dict, day: dt.date) -> tuple[dict, dict]:
     for d in days:
         if d.get("date", "") >= (day - dt.timedelta(days=4)).isoformat():
             recent_files |= {by_id.get(str(x).split("#")[0]) for x in d.get("shots", [])} - {None}
-    opts = fm.options(cfg, state["shots"], days, day)
-    other = [x for x in opts["allowed"] if x[0] != state.get("next_format")]
-    if state.get("next_format") and other:                       # формат уже написанного завтрашнего — не предлагаем
-        opts = {**opts, "allowed": other,
-                "need_studio3d": opts["need_studio3d"] and state["next_format"] != "studio3d"}
+    opts = fm.options(cfg, state["shots"], days, day, state.get("near"))
     last = int((cfg.get("agents") or {}).get("archive_last", 30))
     brief = {"date": day.isoformat(), "weekday": day.strftime("%A"), "allowed": opts["allowed"],
              "hook_words": hook_words(state["archive"], last),
@@ -387,18 +383,30 @@ def target_day(now: dt.datetime) -> dt.date:
     return now.date() + dt.timedelta(days=0 if now.hour < MORNING_H else 1)
 
 
-def beside(state: dict, brief_day: dt.date, next_: dict | None) -> dict:
-    """Сценарий на следующий день уже написан (опоздавший вечер, запуск вручную) — этот не должен его повторить:
-    его хук и подпись попадают в архив для проверок похожести, его формат сценаристу не предлагается."""
-    sc = (next_ or {}).get("script")
-    if not sc:
-        return state
-    who = next((c for c in next_.get("candidates") or [] if c.get("id") == next_.get("winner")), {})
-    hook = ((sc.get("hook") or {}).get("text") or [""])[0]
-    rec = {"id": sc.get("id"), "date": (brief_day + dt.timedelta(days=1)).isoformat(), "hook": hook,
-           "caption_tt": ((sc.get("captions") or {}).get("tiktok") or ""), "format": who.get("format"),
-           "hook_mechanic": who.get("mechanic"), "structure": []}
-    return {**state, "archive": state["archive"] + [rec], "next_format": who.get("format")}
+def beside(state: dict, day: dt.date, chosen: dict) -> dict:
+    """Соседние дни, сценарий которых уже написан, а ролика ещё нет (опоздавший вечер, запуск вручную): этот их не
+    повторяет. chosen — {дата: chosen/<дата>.json}. Их хуки и подписи — в архив для проверок похожести, их форматы и
+    цвет сценаристу не предлагаются (formats.options, near)."""
+    recs, near = [], {"formats": set(), "colors": []}
+    done = {r.get("date") for r in state["archive"]} | {d.get("date") for d in state["used"].get("days", [])}
+    for k in (-1, 1):                                    # сначала вчерашний: его цвет важнее
+        dd = (day + dt.timedelta(days=k)).isoformat()
+        ch = chosen.get(dd) or {}
+        sc = ch.get("script")
+        if not sc or dd in done:
+            continue
+        who = next((c for c in ch.get("candidates") or [] if c.get("id") == ch.get("winner")), {})
+        recs.append({"id": sc.get("id"), "date": dd, "hook": ((sc.get("hook") or {}).get("text") or [""])[0],
+                     "caption_tt": ((sc.get("captions") or {}).get("tiktok") or ""), "format": who.get("format"),
+                     "hook_mechanic": who.get("mechanic"), "structure": []})
+        near["formats"] |= {who.get("format")} - {None}
+        near["colors"] += [sc["color"]] if sc.get("color") else []
+    return {**state, "archive": state["archive"] + recs, "near": near} if recs else state
+
+
+def keeps_old(prev: dict | None, out: dict) -> bool:
+    """Переписывали готовый сценарий (--force), а новый без победителя — старый не затираем."""
+    return bool((prev or {}).get("winner") and not out.get("winner"))
 
 
 def main(argv=None) -> int:
@@ -434,15 +442,16 @@ def main(argv=None) -> int:
             return 0
     state = load_state(drive, cfg)
     if a.mode == "evening":
-        next_ = drive.read_json(f"{st}/agents/chosen/{(day + dt.timedelta(days=1)).isoformat()}.json", None)
-        state = beside(state, day, next_)
+        around = [(day + dt.timedelta(days=k)).isoformat() for k in (-1, 1)]
+        state = beside(state, day, {d: drive.read_json(f"{st}/agents/chosen/{d}.json", None) for d in around})
     print(f"Годных планов: {len(state['shots'])}; в архиве {len(state['archive'])} роликов", flush=True)
     if state.get("no_case"):
         print(f"Без чехла по утренней проверке — не беру: {state['no_case']} планов", flush=True)
     spend = llm.Spend(cfg, state["budget"])
     log: list[str] = []
-    if state.get("next_format"):
-        log.append(f"Сценарий на следующий день уже есть (формат {state['next_format']}) — этот его не повторяет")
+    if state.get("near"):
+        log.append(f"У соседнего дня сценарий уже есть (формат {', '.join(sorted(state['near']['formats']))}; цвет "
+                   f"{', '.join(state['near']['colors'])}) — этот его не повторяет")
     if state.get("no_case"):
         log.append(f"Без чехла по утренней проверке «чехол в кадре» — вечером не беру: {state['no_case']} планов")
     client = llm.make_client()
@@ -469,6 +478,10 @@ def main(argv=None) -> int:
                     out = {"date": day.isoformat(), "winner": None, "why": str(e)}
                 prev = drive.read_json(f"{st}/agents/chosen/{day.isoformat()}.json", None)
                 out["attempts"] = (attempts_of(prev) if prev else 0) + 1
+                if keeps_old(prev, out):
+                    log.append(f"Новый сценарий не вышел ({out.get('why') or 'нет победителя'}) — остаётся прежний "
+                               f"{prev['winner']}")
+                    out = prev
                 drive.write_json(f"{st}/agents/chosen/{day.isoformat()}.json",
                                  {k: v for k, v in out.items() if k != "candidates"} |
                                  {"candidates": [{k: v for k, v in c.items() if k != "raw"} for c in out.get("candidates") or []]})

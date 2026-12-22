@@ -125,6 +125,34 @@ def worn_first(ctx, s: dict) -> bool:
     return s["shot"]["id"] in ctx.avoid_first or s["file"]["name"] in (getattr(ctx, "first_files", None) or ())
 
 
+def claim_src(b: dict, s: dict, d: float, prefer: float | None = None) -> float | None:
+    """Начало куска дубля, где видно то, что утверждает надпись бита (qc/claims); None — такого куска нет.
+    Надпись видна до карточки конца (card_s), поэтому смотрим d − card_s."""
+    cl = claims_mod.by_frames(b.get("on_screen") or "")
+    lo, hi = s["shot"]["start"] + EDGE, s["shot"]["end"] - EDGE - d
+    if hi < lo - 1e-6:
+        return None
+    if not s["shot"].get("inside"):
+        return lo if all(claims_mod.shot_ok(c, s["shot"]) for c in cl) else None
+    return claims_mod.window(cl, s["shot"], lo, max(lo, hi), d - (b.get("card_s") or 0.0),
+                             (lo + hi) / 2 if prefer is None else prefer)
+
+
+def claim_pool(b: dict, cand: list[dict], shots: list[dict], color: str, world: str | None, d: float) -> list[dict]:
+    """Бит с надписью про щелчок / закрытие / магнит / «внутри»: только планы, где это видно по кадрам. В мире ролика
+    таких нет — тот же цвет из другого мира (владелец 16.12: «можешь мешать видео с чехлами разного цвета, уличные и
+    студийные»). 22.12: «Shuts with a click» — в «доме» чёрный чехол закрывается за краем дубля, а на улице есть
+    настоящее закрытие; сценарий агентов из-за этого выбыл целиком. Нигде нет — пул как был (надпись снимет монтаж)."""
+    if not claims_mod.by_frames(b.get("on_screen") or "") or (b.get("shot_need") or {}).get("align"):
+        return cand
+    good = [s for s in cand if claim_src(b, s, d) is not None]
+    if not good:
+        b2 = {**b, "shot_need": {**(b.get("shot_need") or {}), "any_world": True}}
+        good = [s for s in candidates(b2, shots, color, world, d)
+                if s["shot"].get("inside") and claim_src(b, s, d) is not None]
+    return good or cand
+
+
 def overlap(ctx, s: dict, a: float, b: float) -> float:
     return sum(max(0.0, min(b, y) - max(a, x)) for x, y in ctx.avoid_segments.get(s["file"]["id"], []))
 
@@ -142,7 +170,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
     world = script.get("world")
     why_all = []
     for C in colors:
-        pools = []
+        pools, wide = [], []
         for i, b in enumerate(beats):
             d = (b["beats"][1] - b["beats"][0] + 1) * unit
             sn_b = b.get("shot_need") or {}
@@ -177,13 +205,14 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                 if getattr(ctx, "gates", None) and not ctx.gates.get("relaxed"):
                     # Блок 1: хук с измеренным движением — жёсткий фильтр, а не бонус к оценке
                     cand = [s for s in cand if hook_moves(s, d, need_of(b))]
-            pools.append((b, d, cand))
+            wide.append((b, d, cand))
+            pools.append((b, d, claim_pool(b, cand, shots, C, world, d) if i and getattr(ctx, "gates", None) else cand))
         empty = [b for b, _, p in pools if not p]
         if empty:
             why_all.append(f"{C}: нет кадра для " + ", ".join(f"бита {b['n']} ({b['role']}: {need_of(b)})" for b in empty))
             continue
 
-        world_of = {x["shot"]["id"]: str(v(x).get("world") or "") for _, _, p_ in pools for x in p_}
+        world_of = {x["shot"]["id"]: str(v(x).get("world") or "") for _, _, p_ in pools + wide for x in p_}
         # есть бит с надписью про размер, куда план масштаба годен, — до него этот план не тратим (перебор жадный:
         # бит 2 брал план раньше, чем доходил до «Looks like a mini wallet»)
         size_beat = any(size_text(b_.get("on_screen") or "") and any(v(x).get("shows_size") for x in p_)
@@ -289,10 +318,15 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
         print("  подбор кадров: хук — " + ", ".join(
             f"{s['file']['name']} {score(s, None, (), True, need_of(b0)):+.1f}{' (был первым)' if worn_first(ctx, s) else ''}"
             for s in top), flush=True)
-        for hp in ([fresh0, pool0] if fresh0 and len(fresh0) < len(pool0) else [pool0]):
-            pools[0] = (b0, d0, hp)
-            best = None
-            dfs(0, None, (), [])
+        # план с доказательством надписи занят другим битом — перебор по всем планам (надпись снимет монтаж)
+        claimed = any(len(p[2]) != len(w[2]) or p[2] != w[2] for p, w in zip(pools, wide)) and all(p for _, _, p in wide)
+        for ps_ in ([pools[1:], wide[1:]] if claimed else [pools[1:]]):
+            for hp in ([fresh0, pool0] if fresh0 and len(fresh0) < len(pool0) else [pool0]):
+                pools = [(b0, d0, hp)] + list(ps_)
+                best = None
+                dfs(0, None, (), [])
+                if best is not None:
+                    break
             if best is not None:
                 break
         if best is None:
@@ -333,14 +367,13 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                 src = lo if taken[s["shot"]["id"]] > mid else hi
             # Блок 1 (тест 21.12): надпись про щелчок/магнит/«внутри» — кусок дубля, где это видно по кадрам
             # (карта qc/inside), ближайший к выбранному; кадр владельца (align) не двигаем
-            cl_ = [c_ for c_ in claims_mod.claims(b.get("on_screen") or "") if c_ in ("click", "magnet", "inside")]
+            cl_ = claims_mod.by_frames(b.get("on_screen") or "")
             dt = d - (b.get("card_s") or 0.0)                   # надпись видна до карточки конца (script_video)
-            if cl_ and not align and hi > lo and s["shot"].get("inside") \
-                    and not all(claims_mod.shot_ok(c_, s["shot"], src, src + dt) for c_ in cl_):
-                xs = [lo + k * 0.25 for k in range(int((hi - lo) / 0.25) + 1)] + [hi]
-                good = [x for x in xs if all(claims_mod.shot_ok(c_, s["shot"], x, x + dt) for c_ in cl_)]
-                if good:
-                    src = min(good, key=lambda x: abs(x - src))
+            if cl_ and not align and hi > lo and s["shot"].get("inside") and (
+                    {"click", "shut"} & set(cl_)                # сам момент щелчка — на середину надписи
+                    or not all(claims_mod.shot_ok(c_, s["shot"], src, src + dt) for c_ in cl_)):
+                x_ = claims_mod.window(cl_, s["shot"], lo, hi, dt, src)
+                src = src if x_ is None else x_
             # кусок, где утверждение видно по кадрам, дальше не двигаем («глаз оператора» мог увести с щелчка)
             win_ = bool(cl_ and s["shot"].get("inside")
                         and all(claims_mod.shot_ok(c_, s["shot"], src, src + dt) for c_ in cl_))

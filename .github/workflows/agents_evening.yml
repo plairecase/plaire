@@ -22,6 +22,10 @@ on:
         description: "Дата сценария ГГГГ-ММ-ДД (пусто — завтра)"
         required: false
         default: ""
+      force:
+        description: "Переписать, даже если сценарий на этот день уже есть (≈ $0.03–0.06)"
+        type: boolean
+        default: false
 
 concurrency:
   # style и calibrate только читают Диск и пишут свои файлы в _autoedit_state/agents — своя очередь
@@ -108,9 +112,11 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           IN_MODE: ${{ inputs.mode || 'evening' }}
           IN_DAY: ${{ inputs.day }}
+          IN_FORCE: ${{ inputs.force }}
         run: |
           args=(--mode "$IN_MODE")
           [ -n "$IN_DAY" ] && [ "$IN_MODE" != "style" ] && [ "$IN_MODE" != "calibrate" ] && args+=(--day "$IN_DAY")
+          [ "$IN_FORCE" = "true" ] && args+=(--force)
           python -m agents.evening "${args[@]}"
 
       - name: Тень — ролик по сценарию агентов для сравнения

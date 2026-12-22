@@ -168,7 +168,7 @@ def test_claim_words_and_ctas():
     assert claims.claims("Fits inside any pocket") == []      # про карман, а не про содержимое
     assert claims.claims("Arrives in a Plaire box") == ["box"]
     assert claims.claims("Looks like a mini wallet") == ["size"] and claims.claims("Pocket-sized.") == ["size"]
-    assert claims.claims("One click. Shut.") == ["click"] and claims.claims("Hidden magnetic closure") == ["magnet"]
+    assert claims.claims("One click. Shut.") == ["click", "shut"] and claims.claims("Hidden magnetic closure") == ["magnet"]
     assert claims.claims("Holds 2. Hidden magnet.") == ["inside", "magnet"]
     assert claims.claims("Click the link") == []              # призыв, не щелчок
     assert claims.claims("Ultra-slim condom case.") == []     # слоган товара, не сцена
@@ -420,16 +420,20 @@ def test_hybrid_finale_with_its_own_logo_drops_the_card():
     assert p.props["stages"][-1]["kind"] == "end" and p.props["endFrame"] is None
 
 
-def test_claim_that_no_part_of_the_take_shows_rejects_the_script_before_render():
-    # _agents_TEST/8: «Hidden magnet closes it.» на куске, где чехол уже закрыт — не рендерим, а пересобираем
+def test_claim_that_no_take_shows_is_dropped_and_the_script_stays():
+    # _agents_TEST/8: «Hidden magnet closes it.» на куске, где чехол уже закрыт — такая надпись в ролик не идёт.
+    # 22.12: из-за одной такой надписи выбывал весь сценарий агентов — снимаем только её
     sh = shots()
     cl = shot("cl", 0.0, 8.0, action="close", start_state="open", end_state="closed")
     cl["shot"]["inside"] = {**_entry([0.0] * 32, a=0.0), "st": "e" * 31 + "c"}   # щелчок в последнем кадре
     sh.append(cl)
     sc = script3d()
     sc["beats"][1].update(on_screen="Snaps shut.", shot_need={"need": "close_click"})
-    with pytest.raises(script_video.ScriptError, match="надпись ↔ кадр"):
-        script_video.build(gctx(sh), sc, TRACK)
+    p = script_video.build(gctx(sh), sc, TRACK)
+    said = [x["text"] for x in p.props["screens"]]
+    assert "Snaps shut." not in said and len(said) == 2 and said[0] == sc["beats"][0]["on_screen"]
+    assert any("снята" in n and "Snaps shut." in n for n in p.notes)
+    assert claims.check(p, {s["shot"]["id"]: s["shot"] for s in sh}, 30) == []
     c = gctx(sh)
     c.gates = {"relaxed": True}                                  # ничего не вышло — собираем, но «не публиковать»
     assert script_video.build(c, sc, TRACK).segments
@@ -455,10 +459,40 @@ def test_claim_of_the_last_beat_is_seen_while_its_text_is_on_screen_not_under_th
     assert p.props["endFrame"]["card"]
     # финальная проверка по готовому плану (по времени надписи) согласна с подбором
     assert claims.check(p, {s["shot"]["id"]: s["shot"] for s in sh}, 30) == []
-    # щелчок есть в дубле только в конце — он попал бы под логотип: сценарий не собираем
+    # щелчок есть в дубле только в конце — он попал бы под логотип: надписи про него в ролике нет
     sh2, sc2, c2 = _card_click_script(6.6)
-    with pytest.raises(script_video.ScriptError, match="надпись ↔ кадр"):
-        script_video.build(c2, sc2, TRACK)
+    p2 = script_video.build(c2, sc2, TRACK)
+    assert p2.props["endFrame"]["card"] and "Snaps shut." not in [x["text"] for x in p2.props["screens"]]
+
+
+def test_closing_is_taken_from_another_world_when_the_own_one_has_none():
+    # 22.12, сценарий агентов: в «доме» чёрный чехол закрывается за краем дубля, а на улице закрытие есть
+    sh = shots()
+    home = shot("home", 0.0, 8.0, action="close", start_state="open", end_state="closed")
+    home["shot"]["inside"] = {**_entry([0.0] * 32, a=0.0), "st": "c" * 28 + "eeee"}      # тут его только открывают
+    street = shot("street", 0.0, 8.0, world="street_hands", action="close", start_state="open", end_state="closed")
+    street["shot"]["inside"] = {**_entry([0.0] * 32, a=0.0), "st": "e" * 16 + "c" * 16}  # закрытие на 4.0 с
+    sc = script3d()
+    sc["beats"][1].update(on_screen="Shuts with a click.", shot_need={"need": "close_click"})
+    p = script_video.build(gctx(sh + [home, street]), sc, TRACK)
+    sg = next(s_ for s_ in p.segments if s_.name == "street.mov")
+    assert sg.locked and "Shuts with a click." in [x["text"] for x in p.props["screens"]]
+    k = p.segments.index(sg)
+    c = p.props["clips"][k]
+    at = 4.0 - sg.src_start                                      # момент закрытия внутри бита — ближе к середине
+    assert 0.3 * c["durationInFrames"] / 30 < at < 0.7 * c["durationInFrames"] / 30
+
+
+def test_shuts_needs_a_closing_not_an_opening():
+    sh = shot("x", 0.0, 4.0, action="open", start_state="closed", end_state="open")["shot"]
+    sh["inside"] = {**_entry([0.0] * 16, a=0.0), "st": "c" * 8 + "e" * 8}
+    assert claims.shot_ok("click", sh, 0.0, 4.0) and not claims.shot_ok("shut", sh, 0.0, 4.0)
+    assert claims.moves(sh, 0.0, 4.0) == [(2.0, "open")]
+    assert claims.window(["click"], sh, 0.0, 2.0, 2.0, 0.0) == 1.0          # смена на 2.0 с — посередине 1.0–3.0
+    assert claims.window(["click", "shut"], sh, 0.0, 2.0, 2.0, 0.0) is None
+    sh.pop("inside")
+    assert not claims.shot_ok("shut", sh) and claims.claims("Keep it close.") == []
+    assert not claims.fits_3d("Snaps shut.", "feature_open")
 
 
 def test_card_units_spread_gives_loop_bars_to_the_last_beats():

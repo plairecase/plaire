@@ -565,21 +565,50 @@ def test_late_schedule_still_writes_for_the_coming_morning():
     assert evening.target_day(at(22, 6, 30)) == dt.date(2026, 12, 23)                # ролик дня уже идёт — на завтра
 
 
-def test_script_does_not_repeat_the_one_written_for_the_next_day():
+def test_script_does_not_repeat_its_neighbours():
     from agents import evening
     state = {"shots": SHOTS, "archive": [], "used": {"days": []}, "lessons": {}, "trends": {}, "ref_notes": {}}
     free, _ = evening.make_brief(CFG, state, DAY)
     fmt = free["allowed"][0][0]
     sc = writer.to_script(GOOD, CFG, DAY, 0)
     nxt = {"winner": sc["id"], "script": sc, "candidates": [{"id": sc["id"], "format": fmt, "mechanic": "question"}]}
-    st = evening.beside(state, DAY, nxt)
-    assert evening.beside(state, DAY, None) is state and state["archive"] == []
-    assert st["next_format"] == fmt and st["archive"][-1]["hook"] == sc["hook"]["text"][0]
+    after = (DAY + dt.timedelta(days=1)).isoformat()
+    before = (DAY - dt.timedelta(days=1)).isoformat()
+    assert evening.beside(state, DAY, {after: None, before: None}) is state and state["archive"] == []
+    st = evening.beside(state, DAY, {after: nxt})
+    assert st["near"] == {"formats": {fmt}, "colors": [sc["color"]]} and state["archive"] == []
+    assert st["archive"][-1]["hook"] == sc["hook"]["text"][0]
+    # вчерашний ролик уже вышел (есть в used.json) — его сценарий второй раз не считаем
+    gone = {**state, "used": {"days": [{"date": before}]}}
+    assert evening.beside(gone, DAY, {before: nxt}) is gone
     brief, _ = evening.make_brief(CFG, st, DAY)
     kinds = {x[0] for x in free["allowed"]}
     assert {x[0] for x in brief["allowed"]} == (kinds - {fmt} or kinds)              # единственный формат — остаётся
     errs, s2 = checks.check(GOOD, sc, CFG, SHOTS, None, st["archive"])
     assert errs or s2["hook"]["text"] != sc["hook"]["text"]                          # тот же хук второй раз не проходит
+
+
+def test_rewrite_without_a_winner_keeps_the_old_script():
+    from agents import evening
+    assert evening.keeps_old({"winner": "a", "script": {}}, {"winner": None, "why": "x"})
+    assert not evening.keeps_old({"winner": "a"}, {"winner": "b"}) and not evening.keeps_old(None, {"winner": None})
+    assert not evening.keeps_old({"winner": None}, {"winner": None})
+
+
+def test_case_colour_alternates_by_day(monkeypatch):
+    # 22.12: ролики 21, 22 и 23.12 подряд вышли бы чёрными
+    monkeypatch.setattr(fm, "feasible", lambda *a, **k: (True, ""))
+    black = next(s["shot"]["id"] for s in SHOTS if s["shot"]["vision"]["color"] == "black")
+    days = [{"date": (DAY - dt.timedelta(days=1)).isoformat(), "shots": [black + "#loop0"], "formats": ["street_pov"]}]
+    assert fm.last_color(days, SHOTS, DAY) == "black" and fm.last_color(days, SHOTS, DAY + dt.timedelta(days=3)) is None
+    o = fm.options(CFG, SHOTS, days, DAY)
+    assert o["avoid_color"] == "black" and {a[1] for a in o["allowed"]} == {"cognac"}
+    # сценарий соседнего дня, ролика которого ещё нет, важнее старого ролика
+    o2 = fm.options(CFG, SHOTS, days, DAY, {"colors": ["cognac"], "formats": {"studio3d"}})
+    assert {a[1] for a in o2["allowed"]} == {"black"} and not any(a[0] == "studio3d" for a in o2["allowed"])
+    # другого цвета нет — пишем тем, что есть
+    monkeypatch.setattr(fm, "feasible", lambda sh, f, fmt, colour, world, unit=0.5: (colour == "black", "нет"))
+    assert {a[1] for a in fm.options(CFG, SHOTS, days, DAY)["allowed"]} == {"black"}
 
 
 def test_too_long_hook_swaps_to_fitting_backup():

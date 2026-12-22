@@ -499,18 +499,38 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             script, card_s, cast = sc_b, cs_b, cast_b
     if not cast["ok"]:
         raise ScriptError("нет кадров: " + cast["why"])
+    claims_off: list[str] = []
     if gates and not gates.get("relaxed"):
         # Блок 1 (тест 21.12, _agents_TEST/8): надпись про щелчок / магнит / «внутри» на куске дубля, где этого не
         # видно по кадрам, — до рендера, как и бит доказательства: другой трек (другие длины битов) или запасной
         # сценарий; «не публиковать» — только когда не вышло ничего
-        bad_ = [f"«{ch['beat'].get('on_screen')}» — {ch['shot']['file']['name']}" for ch in cast["chosen"]
-                if ch["shot"]["shot"].get("inside") and any(
-                    c_ in ("click", "magnet", "inside") and not claims_mod.shot_ok(
-                        c_, ch["shot"]["shot"], ch["src_start"],
-                        ch["src_start"] + ch["dur"] - (ch["beat"].get("card_s") or 0.0))
-                    for c_ in claims_mod.claims(ch["beat"].get("on_screen") or ""))]
+        def unseen(cast_: dict) -> list[dict]:
+            return [ch for ch in cast_["chosen"] if ch["shot"]["shot"].get("inside") and any(
+                not claims_mod.shot_ok(c_, ch["shot"]["shot"], ch["src_start"],
+                                       ch["src_start"] + ch["dur"] - (ch["beat"].get("card_s") or 0.0))
+                for c_ in claims_mod.by_frames(ch["beat"].get("on_screen") or ""))]
+        bad_ = unseen(cast)
+        if bad_ and card_s and script_nc is not None:
+            # щелчок ушёл под карточку: доли лупа — нескольким последним битам, а не одному
+            sc_b, cs_b = card_units(script_nc, unit, spread=True)
+            sc_b = few(sc_b)
+            cast_b = caster.cast(sc_b, ctx.shots, ctx, unit, colors)
+            if cast_b["ok"] and not unseen(cast_b):
+                script, card_s, cast, bad_, snapped = sc_b, cs_b, cast_b, [], 0
+            else:
+                few(script)                              # список снятых надписей — снова от выбранного сценария
+        if bad_ and bad_[0] is cast["chosen"][0]:
+            raise ScriptError(f"надпись ↔ кадр: «{bad_[0]['beat'].get('on_screen')}» — "
+                              f"{bad_[0]['shot']['file']['name']} — в этом куске дубля не видно")
+        # 22.12: одна такая надпись выбрасывала весь сценарий агентов, и второй день подряд выходил шаблон.
+        # Хук с доказательством на месте — снимаем только надпись, которую показать нечем
+        for ch in bad_:
+            claims_off.append(f"«{ch['beat'].get('on_screen')}» — {ch['shot']['file']['name']}")
+            ch["beat"] = {k_: v_ for k_, v_ in ch["beat"].items() if k_ != "text_anim"} | {"on_screen": None}
         if bad_:
-            raise ScriptError("надпись ↔ кадр: " + "; ".join(bad_) + " — в этом куске дубля не видно")
+            off_ = {ch["beat"]["n"] for ch in bad_}
+            script = {**script, "beats": [({**b_, "on_screen": None} if b_["n"] in off_ else b_)
+                                          for b_ in script["beats"]]}
     C, W = cast["color"], cast["world"]
     layout0 = vp.get("layout", "L1")
     anim = vp.get("text_anim", "reveal")
@@ -679,6 +699,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
 
     # 3D-переход из визуального пакета (или без него); не встал — обычная склейка, причина в отчёт
     three, trans_used, notes = [], None, ([sb_note] if sb_note else [])
+    if claims_off:
+        notes.append("надпись ↔ кадр: снята, в базе нет куска, где это видно, — " + "; ".join(claims_off))
     if b2_dropped:
         notes.append("Блок 2: без надписи (лишние или короче 1.5 с) — " + "; ".join(f"«{x}»" for x in b2_dropped))
     if b2 and mode == "music" and track is not None and getattr(track, "grid", "") == "beat_this":
@@ -859,7 +881,7 @@ def slow_pick(cast: dict, clips: list[dict], three: list[dict], speed: float) ->
         txt = b.get("on_screen") or ""
         cl = claims_mod.claims(txt)
         vs = s_["shot"].get("vision") or {}
-        if any(x in ("click", "magnet") for x in cl):
+        if any(x in ("click", "shut", "magnet") for x in cl):
             rank = 0
         elif b["role"] == "close_click" or vs.get("action") == "close":
             rank = 1
@@ -869,7 +891,7 @@ def slow_pick(cast: dict, clips: list[dict], three: list[dict], speed: float) ->
             continue
         part = ch["dur"] * speed
         a = ch["src_start"] + (ch["dur"] - part) / 2
-        if s_["shot"].get("inside") and any(x in ("click", "magnet", "inside") and not claims_mod.shot_ok(
+        if s_["shot"].get("inside") and any(x in claims_mod.BY_FRAMES and not claims_mod.shot_ok(
                 x, s_["shot"], a, a + part) for x in cl):
             continue                                        # в середине куска щелчка не видно — без слоумо
         key = (rank, -ch["dur"], k)

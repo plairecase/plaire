@@ -81,17 +81,33 @@ def structure_errors(c: dict, cfg: dict, allowed: list) -> list[str]:
     return errs
 
 
-def feasible(script: dict, shots: list[dict], unit: float = UNIT) -> str | None:
+def feasible(script: dict, shots: list[dict], unit: float = UNIT, card: bool = False) -> str | None:
+    """Соберётся ли сценарий утром: те же правила, что в planner/script_video. card — с карточкой конца: доли лупа
+    достаются последним битам, а надпись последнего видна только до карточки (22.12: вечер этого не учитывал, и
+    сценарий агентов утром не вставал)."""
+    if not any(s["shot"].get("inside") for s in shots):
+        return _castable(script, shots, unit, False)
+    # Блок 1: утром хук — план, где чехол открывается и внутри видно (planner/proof) — проверяем так же
+    from planner import proof
+    from planner import script_video as sv
+    script, why = proof.reshape(script, unit, shots, lambda b: 1, keep_loop=card)
+    if why:
+        return "бит доказательства: " + why
+    ways = [sv.card_units(script, unit)[0], sv.card_units(script, unit, spread=True)[0]] if card else [script]
+    whys = []
+    for sc in ways:
+        whys.append(_castable(sc, shots, unit, True))
+        if whys[-1] is None:
+            return None
+    return whys[0]
+
+
+def _castable(script: dict, shots: list[dict], unit: float, gates: bool) -> str | None:
     from agents import caster
     from planner.templates import Ctx
     ctx = Ctx(shots=shots, texts=[], rng=random.Random(0), fps=30, dissolve=0)
-    if any(s["shot"].get("inside") for s in shots):
-        # Блок 1: утром хук — план, где чехол открывается и внутри видно (planner/proof) — проверяем так же
-        from planner import proof
+    if gates:
         ctx.gates = {"relaxed": False}
-        script, why = proof.reshape(script, unit, shots, lambda b: 1)
-        if why:
-            return "бит доказательства: " + why
     try:
         r = caster.cast(script, shots, ctx, unit, [script["color"]])
     except Exception as e:                               # noqa: BLE001
@@ -107,7 +123,8 @@ def feasible(script: dict, shots: list[dict], unit: float = UNIT) -> str | None:
             txt = (c["beat"].get("on_screen") or "").replace(" / ", " ")
             sh = c["shot"]["shot"]
             bad += [f"бит {c['beat']['n']} «{txt}» — {claims.RU[k]}" for k in claims.claims(txt)
-                    if not claims.shot_ok(k, sh, c["src_start"], c["src_start"] + c["dur"])]
+                    if not claims.shot_ok(k, sh, c["src_start"],
+                                          c["src_start"] + c["dur"] - (c["beat"].get("card_s") or 0.0))]
         if bad:
             return "надпись ↔ кадр: нет плана, который показывает " + "; ".join(bad)
     return None
@@ -204,7 +221,7 @@ def check(c: dict, script: dict, cfg: dict, shots: list[dict] | None, allowed: l
         # проверяем на самой длинной доле, которую примет монтаж (max_s / число долей), но не короче 0.5 с
         n_units = max(b["beats"][1] for b in script["beats"])
         worst = max(UNIT, (script.get("max_s") or 0) / n_units) if n_units else UNIT
-        why_f = feasible(script, shots, worst)
+        why_f = feasible(script, shots, worst, bool((cfg.get("end_card") or {}).get("enabled")))
         if why_f:
             errs.append(why_f)
     script = {**script, "agent": {**(script.get("agent") or {}), "code_notes": notes}}

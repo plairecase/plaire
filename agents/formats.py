@@ -61,6 +61,20 @@ def history(days: list[dict], today: dt.date, n: int = 7) -> list[tuple[str, lis
     return [(k, by[k]["formats"], by[k]["worlds"]) for k in keys]
 
 
+def last_color(days: list[dict], shots: list[dict], today: dt.date) -> str | None:
+    """Цвет последнего ролика до today (не старше 2 дней) — цвет его хука; None — не знаем."""
+    col = {s["shot"]["id"]: (s["shot"].get("vision") or {}).get("color") for s in shots}
+    for d in sorted((d for d in days or [] if d.get("date") and d["date"] < today.isoformat()),
+                    key=lambda d: d["date"], reverse=True):
+        if (today - dt.date.fromisoformat(d["date"])).days > 2:
+            return None
+        for i in d.get("shots") or []:
+            c = col.get(str(i).split("#loop")[0])
+            if c in ("cognac", "black"):
+                return c
+    return None
+
+
 def rotation(cfg: dict, hist: list, today: dt.date) -> dict:
     """→ {"blocked": {формат: причина}, "need_studio3d": bool, "avoid_world": мир | None}."""
     rc = (cfg.get("agents") or {}).get("rotation") or {}
@@ -148,8 +162,10 @@ def missing_needs(shots: list[dict], fmt: dict, colour: str, world: str) -> list
     return out
 
 
-def options(cfg: dict, shots: list[dict], days: list[dict], today: dt.date) -> dict:
-    """Что сценарист может выбрать завтра. → {"allowed": [(формат, цвет, мир)], "blocked": {...}, "shoot": [...],
+def options(cfg: dict, shots: list[dict], days: list[dict], today: dt.date, near: dict | None = None) -> dict:
+    """near — соседние дни, у которых сценарий уже написан, но ролика в used.json ещё нет:
+    {"formats": {…}, "colors": [цвет дня до, цвет дня после]} — их не повторяем, если есть из чего выбрать.
+    Что сценарист может выбрать завтра. → {"allowed": [(формат, цвет, мир)], "blocked": {...}, "shoot": [...],
     "need_studio3d": bool, "avoid_world": ...}"""
     hist = history(days, today)
     rot = rotation(cfg, hist, today)
@@ -171,6 +187,13 @@ def options(cfg: dict, shots: list[dict], days: list[dict], today: dt.date) -> d
         allowed_w = [a for a in allowed if a[2] != rot["avoid_world"]]
     else:
         allowed_w = allowed
-    return {"allowed": allowed_w, "blocked": rot["blocked"], "shoot": sorted(set(shoot)),
+    # цвет чехла — через день (22.12: ролики 21, 22 и 23.12 подряд вышли бы чёрными, а владелец просил непохожие);
+    # потом форматы соседних дней. Каждое правило — пока остаётся из чего выбрать
+    near = near or {}
+    avoid_color = [c for c in dict.fromkeys([*(near.get("colors") or []), last_color(days, shots, today)]) if c]
+    for c in avoid_color[:1]:
+        allowed_w = [a for a in allowed_w if a[1] != c] or allowed_w
+    allowed_w = [a for a in allowed_w if a[0] not in (near.get("formats") or ())] or allowed_w
+    return {"avoid_color": avoid_color[0] if avoid_color else None, "allowed": allowed_w, "blocked": rot["blocked"], "shoot": sorted(set(shoot)),
             "need_studio3d": rot["need_studio3d"] and any(a[0] == "studio3d" for a in allowed_w),
             "avoid_world": rot["avoid_world"], "history": hist}

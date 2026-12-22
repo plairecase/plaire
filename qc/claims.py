@@ -10,7 +10,9 @@
 - size    («mini», «small», «tiny», «compact», «size») — реальный кадр с масштабом: рука, предметы рядом
   (shows_size), карман/сумка, торец; 3D на пустом поле — нет;
 - magnet  («magnet», «closure», «clasp») — чехол открыт (магниты видны) или его открывают / закрывают;
-- click   («click», «snap») — в кадре чехол открывают или закрывают; 3D — только feature_open.
+- click   («click», «snap») — в кадре чехол открывают или закрывают; 3D — только feature_open;
+- shut    («shuts», «closes», «snaps shut») — в кадре его именно закрывают (22.12: под «Shuts with a click» годился
+  кусок, где чехол открывают); 3D — нет: в библиотеке чехлы только раскрываются.
 «Slim» / «Ultra-slim» — описание товара (слоган), а не сцена: тонкий чехол видно в любом плане, не проверяем.
 Проверка по уже собранному плану (в т. ч. сценам гибрида); подбор кадров и гибрид используют те же правила.
 """
@@ -26,15 +28,55 @@ CLAIMS = {
     "magnet": re.compile(r"(?i)\b(magnet\w*|closure|clasp)\b"),
     # «click the link» — призыв, а не щелчок магнита
     "click": re.compile(r"(?i)\b(snaps?|click(?:s|ed|ing)?\b(?!\s+(?:the\s+)?(?:link|here|to|below|bio|in)\b))"),
+    "shut": re.compile(r"(?i)\b(shuts?|shutting|closes|closing|close\s+it|(?:snap|click)s?\s+closed)\b"),
 }
-THREE_OK = {"inside": ("feature_open",), "box": (), "size": (), "magnet": ("feature_open",), "click": ("feature_open",)}
+THREE_OK = {"inside": ("feature_open",), "box": (), "size": (), "magnet": ("feature_open",), "click": ("feature_open",),
+            "shut": ()}
+BY_FRAMES = ("click", "shut", "magnet", "inside")      # видно только в своём куске дубля — отрезок ставим по карте кадров
 SEEN_FRAMES = 2          # щелчок/магнит: до и после смены ≥ 2 кадров карты (4 к/с → 0.5 с)
 RU = {"inside": "что внутри", "box": "коробку", "size": "размер (не с чем сравнить)", "magnet": "магнит",
-      "click": "щелчок (открытие / закрытие)"}
+      "click": "щелчок (открытие / закрытие)", "shut": "закрытие чехла"}
 
 
 def claims(text: str) -> list[str]:
     return [k for k, rx in CLAIMS.items() if rx.search(text or "")]
+
+
+def by_frames(text: str) -> list[str]:
+    """Утверждения надписи, которые проверяются по кадрам отрезка."""
+    return [c for c in claims(text) if c in BY_FRAMES]
+
+
+def moves(shot: dict, a: float | None, b: float | None) -> list[tuple[float, str]] | None:
+    """Смены «открыт ↔ закрыт» в отрезке [a, b] исходника, которые видит зритель: до и после смены ≥ SEEN_FRAMES
+    кадров карты (тест 21.12, режиссёр: «Hidden magnet closes it.» — чехол закрылся в первые кадры отрезка, дальше
+    2 с просто закрыт). → [(момент исходника, "open" | "close")]; None — карты кадров нет."""
+    if not shot.get("inside") or a is None or b is None:
+        return None
+    from qc import inside
+    e = shot["inside"]
+    st = inside.states(e, a, b)
+    if not st:
+        return None
+    ts = [t for t in inside.times(e) if a - 1e-6 <= t <= b + 1e-6]
+    seq = [(t, c in "oie") for t, c in zip(ts, st) if c != "n"]
+    return [((x[0] + y[0]) / 2, "close" if x[1] else "open") for j, (x, y) in enumerate(zip(seq, seq[1:]))
+            if x[1] != y[1] and j + 1 >= SEEN_FRAMES and len(seq) - j - 1 >= SEEN_FRAMES]
+
+
+def window(cl: list[str], shot: dict, lo: float, hi: float, dt: float, prefer: float) -> float | None:
+    """Начало отрезка исходника в [lo, hi], где все утверждения cl видны по кадрам, пока стоит надпись (dt секунд).
+    Щелчок и закрытие — чтобы сам момент пришёлся на середину надписи; остальное — ближе к prefer. None — нет такого."""
+    xs = [lo + k * 0.125 for k in range(int(max(0.0, hi - lo) / 0.125) + 1)] + [hi]
+    good = [x for x in xs if all(shot_ok(c, shot, x, x + dt) for c in cl)]
+    if not good:
+        return None
+    want = "close" if "shut" in cl else None
+
+    def off(x):
+        mv = [t for t, d in moves(shot, x, x + dt) or [] if want in (None, d)] if {"click", "shut"} & set(cl) else []
+        return min(abs(t - x - dt / 2) for t in mv) if mv else abs(x - prefer)
+    return min(good, key=lambda x: (round(off(x), 3), abs(x - prefer)))
 
 
 def shot_ok(claim: str, shot: dict, a: float | None = None, b: float | None = None) -> bool:
@@ -53,21 +95,22 @@ def shot_ok(claim: str, shot: dict, a: float | None = None, b: float | None = No
     if claim == "size":
         return bool(v.get("shows_size") or v.get("shows_profile")) or v.get("hands") in ("bare", "gloves") \
             or v.get("setting") in ("pocket_bag", "wallet_before")
-    if claim in ("click", "magnet"):
+    if claim in ("click", "shut", "magnet"):
         # по кадрам отрезка, если есть карта (тест 21.12: «Hidden magnet closes it.» встала на конец IMG_1955, где
         # чехол уже закрыт, — разметка всего плана говорила «закрывают»)
-        st = None
-        if shot.get("inside") and a is not None and b is not None:
-            from qc import inside
-            st = inside.states(shot["inside"], a, b)
-        if st:
-            is_open = [c in "oie" for c in st if c != "n"]
-            # смена видна зрителю: до и после неё в отрезке ≥ SEEN_FRAMES кадров карты (тест 21.12, режиссёр:
-            # «Hidden magnet closes it.» — чехол закрылся в первые кадры отрезка, дальше 2 с просто закрыт)
-            moves = any(x != y and j + 1 >= SEEN_FRAMES and len(is_open) - j - 1 >= SEEN_FRAMES
-                        for j, (x, y) in enumerate(zip(is_open, is_open[1:])))
+        mv = moves(shot, a, b)
+        if mv is not None:
+            if claim == "shut":
+                return any(d == "close" for _, d in mv)
+            if mv or claim == "click":
+                return bool(mv)
             # магниты — две точки на открытом чехле (тест 21.12: «Hidden magnet.» на открытом IMG_1386 — правда)
-            return moves or (claim == "magnet" and sum(is_open) >= 0.5 * max(1, len(is_open)))
+            from qc import inside
+            is_open = [c in "oie" for c in inside.states(shot["inside"], a, b) if c != "n"]
+            return sum(is_open) >= 0.5 * max(1, len(is_open))
+        if claim == "shut":
+            return v.get("action") == "close" or (v.get("start_state") in ("open", "closing")
+                                                  and v.get("end_state") == "closed")
         if claim == "click":
             return v.get("action") in ("open", "close") or v.get("start_state") != v.get("end_state")
         return shot_ok("click", shot) or "open" in (v.get("start_state"), v.get("end_state"))
