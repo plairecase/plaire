@@ -141,6 +141,25 @@ def test_never_writes_over_another_video(disk):
     assert [i["id"] for i in man["items"]] == ["2026-12-24_01", "2026-12-24_02"]
 
 
+def test_half_copied_film_is_not_released(disk, monkeypatch):
+    """Файл виден не сразу — ждём; так и не долетел — в манифест не попадает, номер папки остаётся тем же."""
+    waits, seen, real = [], [0], disk.list_files
+    monkeypatch.setattr(release.time, "sleep", waits.append)
+
+    def late(folder, missing_ok=False):
+        got = real(folder, missing_ok)
+        if folder == "Done/2026-12-24/1" and got and seen[0] < 2:
+            seen[0] += 1
+            return []
+        return got
+    monkeypatch.setattr(disk, "list_files", late)
+    assert release.put(disk, CFG, DAY) == "2026-12-24/1" and sum(waits) >= 3
+    monkeypatch.setattr(disk, "copy", lambda src, path: disk.f.update({path: b"p"}))
+    with pytest.raises(RuntimeError):
+        release.put(disk, CFG, dt.date(2026, 12, 25))
+    assert "_autoedit_state/manifests/2026-12-25.json" not in disk.f and [d["date"] for d in disk.days()][-1] == "2026-12-24"
+
+
 def test_checked_copy_goes_first(disk):
     """Владелец может убрать тестовую папку — проверенная копия лежит отдельно."""
     disk.f["_autoedit_state/film/release/two.mp4"] = b"checked"

@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       film:
-        description: "Какой ролик: two, pocket или black (render3d/hybrid_film.FILMS), all — все"
+        description: "Какой ролик: two, pocket или black (render3d/hybrid_film.FILMS), all — все; check — только проверка перед выпуском"
         required: true
         default: "all"
 
@@ -21,6 +21,7 @@ permissions:
 
 jobs:
   cut:
+    if: inputs.film != 'check'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:                                                       # каждый ролик — своя машина: не собрался один — остальные выходят

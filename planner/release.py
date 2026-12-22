@@ -18,6 +18,7 @@ import os
 import re
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from qc import captions as capqc, text_check
@@ -132,10 +133,20 @@ def master(drive, cfg: dict, name: str) -> tuple[str, int]:
     raise RuntimeError(f"фильма «{name}» нет ни в запасе, ни в {d['done']}/{MADE}")
 
 
+def _arrived(drive, folder: str, name: str, size: int) -> bool:
+    """Файл виден на Диске целиком: после копии список иногда обновляется не сразу."""
+    for wait in (0, 3, 10, 20):
+        time.sleep(wait)
+        if _size(drive, folder, name) == size:
+            return True
+    return False
+
+
 def _number(drive, day: str, size: int) -> int:
-    """Номер папки в дне: та, что не закончил прошлый запуск, или следующая свободная."""
+    """Номер папки в дне: та, что не закончил прошлый запуск (этот же фильм или пусто), или следующая свободная."""
     nums = sorted(int(n) for n in drive.list_dirs(day) if n.isdigit())
-    return next((n for n in nums if _size(drive, f"{day}/{n}", VIDEO) == size), nums[-1] + 1 if nums else 1)
+    mine = (n for n in nums if _size(drive, f"{day}/{n}", VIDEO) == size or not drive.list_files(f"{day}/{n}", missing_ok=True))
+    return next(mine, nums[-1] + 1 if nums else 1)
 
 
 def put(drive, cfg: dict, day: dt.date, log=print) -> str | None:
@@ -157,7 +168,7 @@ def put(drive, cfg: dict, day: dt.date, log=print) -> str | None:
     if _size(drive, out, VIDEO) not in (None, size):
         raise RuntimeError(f"в {out} уже лежит другой ролик")
     drive.copy(src, f"{out}/{VIDEO}")
-    if _size(drive, out, VIDEO) != size:
+    if not _arrived(drive, out, VIDEO, size):
         raise RuntimeError(f"{VIDEO} скопировался не целиком")
     caps = captions(m)
     with tempfile.TemporaryDirectory() as td:
