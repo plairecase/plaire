@@ -27,7 +27,7 @@ UNITS = (5, 4, 5, 2)                 # хук, внутри, развязка (�
 NOTE = ("The on-screen text is one finished joke in three lines on purpose: the setup while the case opens, the count "
         "of what is inside, the punchline on the magnet click. Judge legibility and whether each line fits its shot, "
         "do not require the hook to state a benefit and never request shorten_text.")
-VISUAL = {"layout": "L1", "text_anim": "reveal", "pace": "medium", "cut_style": "zoom_blur", "transition_3d": "none"}
+VISUAL = {"layout": "L1", "text_anim": "reveal", "pace": "medium", "transition_3d": "none"}
 
 
 def settings(cfg: dict) -> dict | None:
@@ -47,7 +47,7 @@ def raw(e: dict, cfg: dict, color: str, world: str) -> dict:
             "hook": e["hook"], "hook_backup": "", "angle": e["angle"],
             "beats": [{"role": r, "need": nds[0] if nds else "none", "units": u, "on_screen": t}
                       for (r, nds), u, t in zip(skel, UNITS, (e["hook"], e["inside"], e["end"], ""))],
-            "visual_pack": dict(VISUAL), "captions": {"tiktok": cap, "instagram": cap, "pinned_comment": e["pinned"]},
+            "visual_pack": {**VISUAL, "cut_style": ("zoom_blur", "zoom_spin")[sum(map(ord, e["id"])) % 2]}, "captions": {"tiktok": cap, "instagram": cap, "pinned_comment": e["pinned"]},
             "why": f"запас «{e['id']}»"}
 
 

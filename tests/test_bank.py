@@ -195,3 +195,27 @@ def test_director_cannot_shorten_a_finished_joke():
     sc = bank.offer(CFG, _state(), DAY, ALLOWED, 1)[0][1]
     new, _, notes = fixes.apply(sc, [{"op": "shorten_text", "beat": 1}])
     assert new["beats"][0]["on_screen"] == ITEMS[0]["hook"] and "шутка" in " ".join(notes)
+
+
+def _props(click_scr=(60, 90), text="Now you don't."):
+    return {"fps": 30, "clips": [{"from": 0, "durationInFrames": 60}, {"from": 60, "durationInFrames": 120}],
+            "screens": [{"from": 0, "durationInFrames": 60, "text": "Now you see / condoms.", "role": "a_introducing_open"},
+                        {"from": click_scr[0], "durationInFrames": click_scr[1], "text": text, "role": "close_click"}]}
+
+
+def test_punchline_comes_with_the_click():
+    from planner import block2
+    p = _props()
+    late = block2.punch(p, [{"kind": "magnet", "t": 3.6}], 0.5)
+    sc = p["screens"][1]
+    assert late == 1.25 and sc["from"] == 98                                # щелчок 3.6 с, фраза с 3.25 с
+    assert sc["from"] + sc["durationInFrames"] == 150                       # до карточки конца, как была
+    assert sc["durationInFrames"] / 30 >= block2.TEXT_MIN_S
+    # щелчок поздний — фраза раньше него, но стоит не меньше 1.5 с
+    p = _props()
+    block2.punch(p, [{"kind": "magnet", "t": 4.8}], 0.5)
+    assert p["screens"][1]["durationInFrames"] / 30 >= block2.TEXT_MIN_S
+    # щелчок сразу после склейки или его нет — не двигаем
+    for cues in ([{"kind": "magnet", "t": 2.3}], [{"kind": "whoosh", "t": 3.6}], []):
+        p = _props()
+        assert block2.punch(p, cues, 0.5) == 0.0 and p["screens"][1]["from"] == 60

@@ -24,6 +24,7 @@ SFX_MAX = 5
 ENTER = "blur_rise"
 ACCENT = "color_sweep"
 EXIT = "blur_out_up"
+PUNCH_LEAD, PUNCH_MIN = 0.25, 0.25    # развязка шутки: за сколько до щелчка она проявляется; меньший сдвиг не заметен
 EVENT_GAP = 0.9            # с между звуками разных событий (склейки не «строчат»)
 
 
@@ -34,6 +35,29 @@ def settings(cfg: dict, preview: bool) -> dict | None:
         return None
     return {"texts_max": int(b2.get("texts_max") or TEXTS_MAX), "text_min_s": float(b2.get("text_min_s") or TEXT_MIN_S),
             "sfx_max": int(b2.get("sfx_max") or SFX_MAX)}
+
+
+def punch(props: dict, sfx: list[dict], unit: float) -> float:
+    """Развязка шутки (agents/bank) — вместе со щелчком, а не сразу после склейки: пауза, пока чехол открыт, и фраза,
+    когда его закрывают. К щелчку она уже проявилась (PUNCH_LEAD), стоит не меньше TEXT_MIN_S и успевает прочитаться;
+    вход — на полудолю от склейки. → на сколько секунд позже (0 — не двигали)."""
+    fps = props["fps"]
+    sc = next((s for s in reversed(props.get("screens") or []) if s.get("role") == "close_click" and s.get("text")), None)
+    cl = next((c for c in props.get("clips") or [] if sc and c["from"] <= sc["from"] < c["from"] + c["durationInFrames"]), None)
+    if not cl or unit <= 0:
+        return 0.0
+    t0, t1 = cl["from"] / fps, (cl["from"] + cl["durationInFrames"]) / fps
+    click = next((x["t"] for x in sfx if x.get("kind") == "magnet" and not x.get("t3d") and t0 <= x["t"] < t1), None)
+    if click is None:
+        return 0.0
+    end = (sc["from"] + sc["durationInFrames"]) / fps
+    late = min(click - PUNCH_LEAD, end - max(TEXT_MIN_S, reading_s(sc["text"]))) - t0
+    late = math.floor(late / (unit / 2) + 1e-6) * unit / 2
+    if late < PUNCH_MIN:
+        return 0.0
+    n = round((t0 + late) * fps) - sc["from"]
+    sc["from"], sc["durationInFrames"] = sc["from"] + n, sc["durationInFrames"] - n
+    return round(late, 2)
 
 
 def _text(b: dict) -> str:

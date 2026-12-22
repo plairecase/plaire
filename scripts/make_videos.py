@@ -1397,6 +1397,10 @@ def main(argv=None) -> int:
         if cfg.get("real_click") and not args.local:
             live_click.sync(p.sfx, p.props["clips"], p.segments, p.props.get("fps", 30), get_src,
                             log=lambda m: print(m, flush=True))
+        if (getattr(p, "script", None) or {}).get("bank"):
+            late_ = block2_mod.punch(p.props, p.sfx, 60.0 / float(p.bpm)) if getattr(p, "bpm", None) else 0.0
+            if late_:
+                print(f"  развязка шутки: через {late_:.2f} с после склейки, вместе со щелчком", flush=True)
         # сцена с физикой (чехлы падают волной, чехол скользит по камню) звучит своими ударами из симуляции
         scene_sound.add(p.sfx, p.props["clips"], p.segments, p.props.get("fps", 30), sfx_dir, tag=name,
                         log=lambda m: print(m, flush=True))
