@@ -94,6 +94,10 @@ def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 0.6, 
     (пока есть другие), файлы последних роликов (recent) — в конце очереди.
     Владелец 17.12 (вечер): «мало SFX» — свой звук у каждой надписи, выноски и логотипа (обязательные, тихие,
     не ближе 0.3 с к другим), остальные мелкие — до 1 звука на секунду ролика и не теснее 0.6 с."""
+    # звук сцены с физикой (audio/scene_sound.py) длится весь её бит и уже привязан к своему файлу: не событие-точка,
+    # соседним звукам места не занимает и сам им не уступает
+    beds = [c for c in cues if c["kind"] == "scene" and c.get("file")]
+    cues = [c for c in cues if c["kind"] != "scene"]
     # действие (магнит на закрытии) звучит всегда — тихий звук надписи рядом уступает ему (17.12 вечер)
     forced = [c for c in cues if c.get("force") or c["kind"] == "magnet"]
     hits = [c for c in forced if c["kind"] == "hit"]
@@ -154,7 +158,7 @@ def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 0.6, 
             if c["kind"] == "magnet" and not lib.get("magnet") and low:
                 out.append({**c, "kind": "hit", "file": sorted(low)[0], "gain_db": c.get("gain_db", -5) - 12,
                             "layer": True})
-    return out
+    return sorted(out + beds, key=lambda c: c["t"]) if beds else out
 
 
 _PEAKS: dict[str, float] = {}
@@ -187,6 +191,8 @@ def chain(c: dict, sfx_dir: Path) -> tuple[int, str]:
         ms = int(max(0.0, c["t"] - (pk - a)) * 1000)
         end = pk + 0.8
         return ms, f"atrim={a:.3f}:{end:.3f},asetpts=PTS-STARTPTS,afade=t=out:st={max(0.0, end - a - 0.4):.3f}:d=0.4"
+    if c.get("len"):                                        # звук сцены: ровно на её бит, концы сведены в файле
+        return int(c["t"] * 1000), f"atrim=0:{c['len']:.3f}"
     return int(c["t"] * 1000), "atrim=0:1.6,afade=t=out:st=1.2:d=0.4"
 
 

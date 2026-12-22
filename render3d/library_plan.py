@@ -11,7 +11,8 @@ _autoedit_state). В лог и в отчёт — имена файлов, без
 
 Планы трёх модулей: студийные blender_library.SHOTS (mp4), пакет под reference blender_pack.SHOTS — чехол без фона
 (WebM VP9 с альфа-каналом + точки деталей для выносок в manifest) и тёмное кино (mp4), и 10 сцен Plaire
-blender_scenes.SHOTS (владелец 18.12) — полный кадр в декорации (mp4) с цветом надписи (`ink`) в manifest.
+blender_scenes.SHOTS (владелец 18.12) — полный кадр в декорации (mp4) с цветом надписи (`ink`) в manifest,
+sea_scenes.SHOTS (22.12) — то же, но с настоящей физикой (MuJoCo) на камне у моря.
 """
 from __future__ import annotations
 
@@ -82,7 +83,9 @@ def script_hash(shot: str | None = None) -> str:
     своей функции сцены и sets.py (материалы декорации), студийные — только от blender_library.py и лукдева: правка
     пакета или сцен не перерисовывает студийную библиотеку, правка одной сцены — другие сцены и пакет."""
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes
+    from render3d import blender_scenes as scenes, sea_scenes as sea
+    if shot in sea.SHOTS:                                  # сцены у моря — свой свет и своё движение (MuJoCo)
+        return hashlib.sha1(sea.source_key(shot).encode()).hexdigest()[:10]
     h = hashlib.sha1()
     files = ["render3d/blender_library.py", "render3d/lookdev.py"] + (
         ["render3d/blender_pack.py", "render3d/sets.py"] if shot in pack.SHOTS else
@@ -97,15 +100,15 @@ def script_hash(shot: str | None = None) -> str:
 def all_shots() -> dict:
     from render3d import blender_library as bl
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes
-    return {**bl.SHOTS, **pack.SHOTS, **scenes.SHOTS}
+    from render3d import blender_scenes as scenes, sea_scenes as sea
+    return {**bl.SHOTS, **pack.SHOTS, **scenes.SHOTS, **sea.SHOTS}
 
 
 def module_of(shot: str):
     from render3d import blender_library as bl
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes
-    return pack if shot in pack.SHOTS else scenes if shot in scenes.SHOTS else bl
+    from render3d import blender_scenes as scenes, sea_scenes as sea
+    return pack if shot in pack.SHOTS else scenes if shot in scenes.SHOTS else sea if shot in sea.SHOTS else bl
 
 
 def shot_kind(shot: str) -> str:
@@ -250,16 +253,17 @@ def stills(shots, models: dict, tunes: dict, out: Path, lc: dict | None = None) 
                 if shot in pack.SHOTS:
                     sc, info = pack.build(shot, model_arg(lc, col), col, pack.SHOTS[shot][1],
                                           tunes.get(col, {}).get("tune"))
-                elif shot in scenes.SHOTS:
-                    sc, info = scenes.build(shot, model_arg(lc, col), col, scenes.SHOTS[shot][1],
-                                            tunes.get(col, {}).get("tune"))
+                elif shot_kind(shot) == "scene":
+                    sc, info = module_of(shot).build(shot, model_arg(lc, col), col, all_shots()[shot][1],
+                                                     tunes.get(col, {}).get("tune"))
                 else:
                     sc, info = bl.build(shot, model_arg(lc, col), col, bl.SHOTS[shot][1],
                                         model_arg(lc, other) if shot == "two_colours" else None,
                                         tunes.get(col, {}).get("tune"), tunes.get(other, {}).get("tune"))
-                p = bl.render(sc, out / f"{shot}_{col}_{int(at * 100)}", 16, (540, 960), still=at)[0]
+                draw = getattr(module_of(shot), "render", bl.render)          # у сцен у моря — свет и цвет фильма
+                p = draw(sc, out / f"{shot}_{col}_{int(at * 100)}", 16, (540, 960), still=at)[0]
                 im = cv2.resize(on_plate(p, plate) if plate else flat(p), (270, 480))
-                ink = f" text {scenes.ink_of([p])}" if shot in scenes.SHOTS else ""
+                ink = f" text {scenes.ink_of([p])}" if shot_kind(shot) == "scene" else ""
                 cv2.putText(im, f"{clip_id(shot, col)} {int(at * 100)}%{ink}", (6, 18), cv2.FONT_HERSHEY_SIMPLEX,
                             0.45, (0, 0, 170), 1, cv2.LINE_AA)
                 ims.append(im)
@@ -323,9 +327,9 @@ def cmd_plan(a) -> int:
         cv2.imwrite(str(WORK / "colour.jpg"), np.vstack([np.hstack(p) for p in swatches]))
 
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes
+    from render3d import blender_scenes as scenes, sea_scenes as sea
     shots = (lc["shots"] or list(bl.SHOTS)) + (lc.get("pack_shots") or list(pack.SHOTS)) \
-        + (lc.get("scene_shots") or list(scenes.SHOTS))
+        + (lc.get("scene_shots") or [*scenes.SHOTS, *(sea.SHOTS if is_twin(lc) else ())])   # у моря — только двойник
     if a.shots:                                                  # ручной запуск: только названные планы
         want = {x.strip() for x in a.shots.split(",") if x.strip()}
         shots = [s for s in shots if s in want]
@@ -376,12 +380,9 @@ def cmd_render(a) -> int:
             "--out", str(WORK / "frames" / clip_id(a.shot, a.color)), "--samples", str(lc["samples"]),
             "--res", lc["res"], "--part", a.part,
             "--tune", json.dumps(tunes.get(a.color, {}).get("tune") or {})]
-    from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes
-    if a.shot in pack.SHOTS:
-        return pack.main(args)
-    if a.shot in scenes.SHOTS:
-        return scenes.main(args)
+    mod = module_of(a.shot)
+    if mod is not bl:
+        return mod.main(args)
     if a.shot == "two_colours":
         args += ["--model2", model_arg(lc, other), "--tune2", json.dumps(tunes.get(other, {}).get("tune") or {})]
     return bl.main(args)
@@ -467,8 +468,9 @@ def cmd_finish(a) -> int:
         if kind == "scene":                                    # сцена Plaire: цвет надписи бита и конец действия
             from render3d import blender_scenes as scenes
             entry["ink"] = scenes.ink_of(pngs[::max(1, len(pngs) // 6)])
-            if scenes.SCENES[x["shot"]].get("end_at"):
-                entry["end_at"] = scenes.SCENES[x["shot"]]["end_at"]
+            about = module_of(x["shot"]).SCENES[x["shot"]]
+            if about.get("end_at"):
+                entry["end_at"] = about["end_at"]
         pts = d / "points.json"
         if pts.exists():
             entry["points"] = json.loads(pts.read_text())      # {кадр: {деталь: [x, y, видно]}} — для выносок

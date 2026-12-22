@@ -93,6 +93,24 @@ def air(speed: np.ndarray, total: float, seed: int = 5) -> np.ndarray:
     return out / (np.sqrt((out[v > 0.8] ** 2).mean()) + 1e-9)       # среднеквадратичное 1 на пике скорости
 
 
+def scrape(speed: np.ndarray, total: float, seed: int = 9) -> np.ndarray:
+    """Кожа скользит по камню: шорох громче и ярче, пока чехол едет быстро, и стихает вместе с ним. speed — 0…1 на
+    кадр (30 к/с). Стерео, пик ≈ 1."""
+    n = int(round(total * SR))
+    t = np.arange(n) / SR
+    v = np.interp(t, np.arange(len(speed)) / 30, np.asarray(speed, float))
+    out = np.zeros((n, 2))
+    for c in range(2):
+        rng = np.random.default_rng(seed + c)
+        x = rng.standard_normal(n)
+        low, high = _band(x, 260, 1100), _band(x, 1100, 4200)
+        out[:, c] = low * v ** 1.1 + 0.75 * high * v ** 2.0
+    grain = np.interp(t, np.arange(0, total + 0.02, 0.011), np.random.default_rng(seed).uniform(
+        0.55, 1.0, len(np.arange(0, total + 0.02, 0.011))))           # зерно камня: шорох не ровный
+    out *= grain[:, None]
+    return out / (np.abs(out).max() + 1e-9)
+
+
 def _room(x: np.ndarray, rng: np.random.Generator, wet: float = 0.16, tau: float = 0.085) -> np.ndarray:
     """Чуть воздуха вокруг сухих ударов (стерео, открытое место — короткий хвост)."""
     n = int(0.42 * SR)

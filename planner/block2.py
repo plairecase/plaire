@@ -91,7 +91,7 @@ def _event(c: dict) -> str:
     """Чем вызван звук: 3D-переход, щелчок/магнит, карточка, логотип финала, склейка или украшение."""
     if c.get("t3d"):
         return "t3d"
-    if c["kind"] in ("magnet", "click"):
+    if c["kind"] in ("magnet", "click", "scene"):             # scene — удары из симуляции (audio/scene_sound.py)
         return "action"
     if c.get("card"):
         return "card"

@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT))
 from analyze import drive                      # noqa: E402
 from analyze.index import thresholds, usable   # noqa: E402
 from audio import mix                          # noqa: E402
-from audio import live_click, lyrics as lyrics_mod, music as music_mod, sfx_plan           # noqa: E402
+from audio import live_click, lyrics as lyrics_mod, music as music_mod, scene_sound, sfx_plan           # noqa: E402
 from planner import block2 as block2_mod        # noqa: E402
 from planner import media                      # noqa: E402
 from planner import picks as picks_mod      # noqa: E402
@@ -1316,6 +1316,9 @@ def main(argv=None) -> int:
         if cfg.get("real_click") and not args.local:
             live_click.sync(p.sfx, p.props["clips"], p.segments, p.props.get("fps", 30), get_src,
                             log=lambda m: print(m, flush=True))
+        # сцена с физикой (чехлы падают волной, чехол скользит по камню) звучит своими ударами из симуляции
+        scene_sound.add(p.sfx, p.props["clips"], p.segments, p.props.get("fps", 30), sfx_dir, tag=name,
+                        log=lambda m: print(m, flush=True))
         p.sfx = sfx_plan.enrich(p.props, p.sfx, p.props.get("fps", 30), hard_stop=duck_[0] if duck_ else None)
         # владелец 17.12: звук на каждой склейке — чаще «вжух», иногда затвор / флеш
         p.sfx = sfx_plan.transitions(p.props, p.sfx, p.props.get("fps", 30), hard_stop=duck_[0] if duck_ else None)

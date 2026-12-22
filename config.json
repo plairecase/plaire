@@ -114,7 +114,8 @@
       "case": "twin",
       "twin": false,
       "max_clips": 8,
-      "first": ["cut_float", "cut_drop", "sc_morning_sun", "sc_ring_float", "dark_macro_edge", "sc_stone_steps", "sc_gallery_turn", "sc_wall_lean", "cut_edge", "sc_arcade_orbit"]
+      "first": ["cut_float", "cut_drop", "sc_morning_sun", "sc_ring_float", "sc_sea_domino", "sc_sea_slide",
+                "dark_macro_edge", "sc_stone_steps", "sc_gallery_turn", "sc_wall_lean", "cut_edge", "sc_arcade_orbit"]
     }
   },
   "qc": {
