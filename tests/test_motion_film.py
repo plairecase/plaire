@@ -26,7 +26,7 @@ def _screens():
 
 def test_every_hit_lands_on_the_first_beat_and_clips_are_long_enough():
     cuts = mf.timing()
-    assert len({tk.shot for tk in mf.FILM}) == len(mf.FILM) == 7                   # один и тот же момент дважды не идёт
+    assert len({tk.shot for tk in mf.FILM}) == len(mf.FILM) == 8                   # один и тот же момент дважды не идёт
     for k, (tk, c) in enumerate(_screens()):
         assert c["t"] * 30 == pytest.approx(round(c["t"] * 30), abs=1e-6)          # склейка — на кадре
         hit = c["t"] + mo.SCENES[tk.shot]["accent"] - c["src"]
@@ -34,8 +34,18 @@ def test_every_hit_lands_on_the_first_beat_and_clips_are_long_enough():
         assert 0 <= c["src"] and c["src"] + c["dur"] <= mo.SHOTS[tk.shot][1] / 30 + 1e-6
         if k:
             assert c["t"] == pytest.approx(cuts[k - 1]["t"] + cuts[k - 1]["dur"], abs=1e-6)
-    assert 12 <= cuts[-1]["t"] + cuts[-1]["dur"] <= 14.5
-    assert [tk.color for tk in mf.FILM] == ["cognac", "black"] * 3 + ["cognac"]
+    assert 13 <= cuts[-1]["t"] + cuts[-1]["dur"] <= 16
+    assert [tk.color for tk in mf.FILM] == ["black", "cognac"] * 4
+
+
+def test_case_opens_when_the_beat_comes_in():
+    """Владелец 22.12: «Также используй в 3д видео открытие чехла»: до вступления бита чехол падает на стол, на первой
+    доле раскрыт до конца, и сразу встаёт «Holds two.»."""
+    tk, c = next((tk, c) for tk, c in _screens() if tk.shot == "sc_mo_open")
+    assert mf.DOWN[mf.FILM.index(tk)] == 29.982 and tk.lines == (("Holds two.", tk.lead),)
+    fall, full = (h[0] for h in (mo.hits(tk.shot)[0], mo.hits(tk.shot)[-1]))
+    assert c["src"] + 0.1 < fall < full == mo.SCENES[tk.shot]["accent"]             # падение видно, а не только открытый чехол
+    assert c["src"] + c["dur"] - full >= 1.0                                        # и секунда, чтобы разглядеть, что внутри
 
 
 def test_words_are_short_honest_and_stay_in_the_safe_zone():
@@ -108,9 +118,9 @@ def test_logo_only_fades_in():
 def test_sound_plan_has_hits_and_a_whoosh_on_every_cut(tmp_path):
     got = mf.cues(tmp_path)
     whoosh = [c for c in got if c["kind"] == "whoosh"]
-    assert [c["cut"] for c in whoosh] == [1, 2, 3, 4, 5, 6]
+    assert [c["cut"] for c in whoosh] == [1, 2, 3, 4, 5, 6, 7]
     scene = [c for c in got if c["kind"] == "scene"]
-    assert len(scene) == 5 and all(c["accent"] is not None and (tmp_path / c["file"]).exists() for c in scene)
+    assert len(scene) == 6 and all(c["accent"] is not None and (tmp_path / c["file"]).exists() for c in scene)
     downs = [d - mf.DOWN[0] + mf.BEAT for d in mf.DOWN]
     for c in scene:                                                                # главный удар — на первой доле
         assert min(abs(c["t"] + c["accent"] - d) for d in downs) < 0.03, c
