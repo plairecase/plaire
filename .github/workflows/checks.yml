@@ -3,7 +3,8 @@ name: Проверки
 
 on:
   push:
-    paths: ["qc/**", "tests/**", "planner/**", "agents/**", "render3d/**", "audio/**", "brand.json", "texts.json", ".github/workflows/checks.yml"]
+    paths: ["qc/**", "tests/**", "planner/**", "agents/**", "render/**", "render3d/**", "audio/**", "scripts/**", "config.json", "brand.json", "texts.json",
+            ".github/workflows/checks.yml"]
   workflow_dispatch:
 
 permissions:
