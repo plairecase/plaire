@@ -107,7 +107,7 @@ FILMS = {f.name: f for f in (
         Shot("sc_mo_domino_black", 4, at=1.42, over=1.0),
         Shot("IMG_1386.MOV", 7, 1.75, base=(1.05, 0.0, 40.0)),
         Shot("IMG_1393.mov", 11, 2.863, shut=4.22),                # щелчок — на долю 13
-        Shot("IMG_1384.MOV", 15, 0.30, "end", base=(1.42, 28.0, 150.0), over=1.5),
+        Shot("IMG_1384.MOV", 15, 0.30, "end", base=(1.36, -62.0, 150.0), over=1.5),
     ), 19.5, (("tr_open", "black", 7), ("tr_cards", "black", 11), ("tr_doors", "black", 15)), (
         Line("Dress code:", -0.5, 4), Line("black.", 0, 4, 1),
         Line("Guest list:", 4.5, 11, ink=True), Line("you + 2 condoms.", 7.8, 11, 1, True),
