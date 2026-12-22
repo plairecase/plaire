@@ -1,4 +1,5 @@
 """Гибридный ролик (render3d/hybrid_film.py): съёмка владельца + 3D. Владелец 22.12: «Я не хочу полностью 3д ролики»."""
+import itertools
 import json
 import shutil
 import subprocess
@@ -45,11 +46,12 @@ def test_no_workflow_builds_an_all_3d_film():
 
 
 def test_films_do_not_look_alike():
-    a, b = FILMS[:2]
-    assert a.track != b.track
-    assert not {s.src for s in a.shots if s.three_d} & {s.src for s in b.shots if s.three_d}
+    for a, b in itertools.combinations(FILMS, 2):
+        assert a.track != b.track and a.shots[0].src != b.shots[0].src
+        assert not {hf.scene(s) for s in a.shots if s.three_d} & {hf.scene(s) for s in b.shots if s.three_d}
+        assert not set(a.sweeps) & set(b.sweeps) and {(k, c) for k, c, _ in a.sweeps} != {(k, c) for k, c, _ in b.sweeps}
+        assert len({s.src for s in a.shots} & {s.src for s in b.shots}) <= 2, (a.name, b.name)
     assert len({k for m in FILMS for k, _, _ in m.sweeps}) == len(tr.SHOTS)         # все виды переходов в деле
-    assert a.shots[0].src != b.shots[0].src
 
 
 @film
@@ -61,8 +63,10 @@ def test_cuts_are_continuous_and_takes_long_enough(m):
         if c["shot"].three_d:
             last = mo.SHOTS[hf.scene(c["shot"])][1]
             assert c["src"] >= 0 and round(c["src"] * 30) + c["n"] <= last, c
-            hit = c["from"] + (mo.SCENES[hf.scene(c["shot"])]["accent"] - c["src"]) * 30
+            hit = c["from"] + (hf.accent(c["shot"]) - c["src"]) * 30
             assert hit == pytest.approx(hf.frame_of(m, m.hit), abs=0.6)             # удар сцены — на своей доле музыки
+            hits = mo.hits(hf.scene(c["shot"]))
+            assert hits is None or min(abs(h[0] - hf.accent(c["shot"])) for h in hits) <= 0.02      # и это правда удар
     assert at == hf.total(m) and 9 <= at / 30 <= 15
 
 

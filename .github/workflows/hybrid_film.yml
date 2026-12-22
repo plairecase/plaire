@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       film:
-        description: "Какой ролик: two или pocket (render3d/hybrid_film.FILMS), all — все"
+        description: "Какой ролик: two, pocket или black (render3d/hybrid_film.FILMS), all — все"
         required: true
         default: "all"
 

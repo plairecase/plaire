@@ -4,7 +4,7 @@
 3д моделью и SFX», «И чтобы было разнообразие 3д роликов с 3д переходами!».
 
 Каждый ролик — описание Film: планы по долям музыки, переходы, надписи. 3D занимает меньше трети; раскрытие или удар
-3D-сцены стоит ровно на бит, а с неё — на настоящий чехол в той же позе и на том же месте кадра. Цвет съёмки не меняем
+3D-сцены стоит ровно на бит, а с неё — на настоящий чехол (в «two» — в той же позе и на том же месте кадра). Цвет съёмки не меняем
 (только перевод HDR в обычный). Все склейки — на долях музыки, звук переходов — из их движения, щелчок — настоящий.
 Исходники берутся с Диска при сборке, в репозиторий не попадают ни они, ни кадры, ни ролик.
 
@@ -36,7 +36,7 @@ class Shot:
     """План: имя исходника или клип 3D-библиотеки, доля склейки (0 — вступление бита), секунда исходника на ней."""
     src: str
     beat: float
-    at: float = 0.0                                                # у 3D-сцены не нужна: её главный удар стоит на Film.hit
+    at: float = 0.0                                                # у 3D-сцены — её удар, что стоит на Film.hit (0 — главный)
     move: str = "drift"                                            # что делает кадр (camera)
     base: tuple = (1.0, 0.0, 0.0)                                  # масштаб и сдвиг кадра, px
     over: float = 1.25                                             # запас размера исходника под увеличение
@@ -79,9 +79,9 @@ FILMS = {f.name: f for f in (
         Shot("IMG_8801.MOV", -5, 6.95, base=(1.30, 48.0, -20.0)),
         Shot("sc_mo_open_cognac", -2, move="match_out", over=1.0),
         Shot("IMG_1440.MOV", 2, 1.91, "match_in"),
-        Shot("IMG_2012.MOV", 6, 6.92, shut=7.90),                  # щелчок — на долю 8
+        Shot("IMG_2012.MOV", 6, 7.02, shut=8.00),                  # щелчок — на долю 8
         Shot("IMG_1955.mov", 10, 5.25, base=(1.16, 60.0, 118.0), glide=(24.0, -118.0)),   # чехол — под упавшим 3D
-        Shot("IMG_1438.MOV", 14, 0.30, "end", over=1.5),
+        Shot("IMG_1438.MOV", 14, 0.30, "end", base=(1.42, 28.0, 150.0), over=1.5),
     ), 19, (("tr_cards", "cognac", -5), ("tr_slam", "black", 10), ("tr_doors", "cognac", 14)), (
         Line("How many condoms", -9, -2), Line("for one date?", -7, -2, 1),
         Line("Two.", 0.25, 6, ink=True), Line("Just in case.", 2.75, 6, 1, True),
@@ -93,13 +93,26 @@ FILMS = {f.name: f for f in (
         Shot("IMG_7021.MOV", -3, 1.86),
         Shot("IMG_1278.mov", 0, 1.80, base=(1.09, 0.0, 84.0)),
         Shot("sc_mo_air_cognac", 3, over=1.0),
-        Shot("IMG_2007.MOV", 6.5, 8.47, shut=9.40),                # щелчок — на долю 8, с басом
+        Shot("IMG_2007.MOV", 6.5, 8.50, shut=9.43),                # щелчок — на долю 8, с басом
         Shot("IMG_2012.MOV", 9, 8.30),
-        Shot("IMG_1438.MOV", 13, 0.60, "end", over=1.5, glide=(-57.0, -158.0)),
+        Shot("IMG_1438.MOV", 13, 0.60, "end", base=(1.42, 28.0, 150.0), over=1.5, glide=(-57.0, -158.0)),
     ), 17.5, (("tr_open", "cognac", 0), ("tr_hover", "black", 9), ("tr_slam", "cognac", 13)), (
         Line("One pocket.", -3, 0), Line("Two condoms.", 0.4, 3),
         Line("Zero drama.", 3.3, 6.5, ink=True), Line("Just a click.", 6.6, 9),
     ), 14.5, hit=4),
+    # весь в чёрном, с первого же удара музыки: сумка и чехол, очередь чехлов падает к арке — последний ровно в бочку, внутри
+    # двое; настоящий щелчок — и двери из чехлов закрываются вслед за ним
+    Film("black", "ssstik.io_1795780819059.mp3", 5.455, 0.6785, (
+        Shot("IMG_2007.MOV", -0.5, 1.30),
+        Shot("sc_mo_domino_black", 4, at=1.42, over=1.0),
+        Shot("IMG_1386.MOV", 7, 1.75, base=(1.05, 0.0, 40.0)),
+        Shot("IMG_1393.mov", 11, 2.863, shut=4.22),                # щелчок — на долю 13
+        Shot("IMG_1384.MOV", 15, 0.30, "end", base=(1.42, 28.0, 150.0), over=1.5),
+    ), 19.5, (("tr_open", "black", 7), ("tr_cards", "black", 11), ("tr_doors", "black", 15)), (
+        Line("Dress code:", -0.5, 4), Line("black.", 0, 4, 1),
+        Line("Guest list:", 4.5, 11, ink=True), Line("you + 2 condoms.", 7.8, 11, 1, True),
+        Line("Doors close", 11.9, 15, ink=True), Line("with a click.", 13, 15, 1, True),
+    ), 16, whip=(4,), hit=6),
 )}
 X, Y, SIZE, LEAD = 120, 270, 86, 95                                # крупно, но «How many condoms» — в безопасной зоне TikTok
 LOGO_W, LOGO_Y, SITE_SIZE, SITE_AFTER = 520, 300, 58, 0.25         # как карточка конца роликов дня (EndFrame.tsx)
@@ -125,12 +138,17 @@ def scene(s: Shot) -> str:
     return s.src.rsplit("_", 1)[0]
 
 
+def accent(s: Shot) -> float:
+    """Секунда клипа 3D-сцены, которая стоит на доле Film.hit."""
+    return s.at or mo.SCENES[scene(s)]["accent"]
+
+
 def timing(m: Film) -> list[dict]:
     """Планы по кадрам: from, n, src — первый кадр исходника. Главный удар 3D-сцены — ровно на его доле."""
     out = []
     for k, s in enumerate(m.shots):
         a, b = frame_of(m, s.beat), frame_of(m, m.shots[k + 1].beat) if k + 1 < len(m.shots) else total(m)
-        at = s.at if not s.three_d else mo.SCENES[scene(s)]["accent"] - (frame_of(m, m.hit) - a) / FPS
+        at = s.at if not s.three_d else accent(s) - (frame_of(m, m.hit) - a) / FPS
         out.append({"shot": s, "from": a, "n": b - a, "src": at})
     return out
 
@@ -168,7 +186,8 @@ def camera(s: Shot, t: float, d: float) -> tuple[float, float, float]:
         k, x, y = match_in()
         u = _smooth(t / d)
         return k + (1.06 - k) * u, x * (1 - u), y + (50.0 - y) * u
-    k, x, y = (1.42 - 0.05 * _smooth(t / d), 28.0, 150.0) if s.move == "end" else (s.base[0] * (1 + 0.035 * t / d), *s.base[1:])
+    k, x, y = s.base
+    k = k - 0.05 * _smooth(t / d) if s.move == "end" else k * (1 + 0.035 * t / d)      # конец чуть отъезжает, остальные — чуть ближе
     g = 1 - _smooth(t / GLIDE)
     return k, x + s.glide[0] * g, y + s.glide[1] * g
 
@@ -362,7 +381,7 @@ def cues(m: Film, sfx: Path) -> list[dict]:
             shot, dur, name = scene(s), c["n"] / FPS, f"scene_film_{k}.wav"
             physics.write(ss.track(shot, c["src"], dur), sfx / name)
             out.append({"t": c["from"] / FPS, "kind": ss.KIND, "gain_db": ss.GAIN.get(shot, -8.0), "force": True, "file": name, "len": dur,
-                        "accent": ss.main_hit(shot, c["src"], dur), "over": ss.OVER.get(shot, ss.OVER_ALL)})
+                        "accent": round(accent(s) - c["src"], 3) if s.at else ss.main_hit(shot, c["src"], dur), "over": ss.OVER.get(shot, ss.OVER_ALL)})
     for b in m.whip:
         out.append({"t": round(frame_of(m, b) / FPS - 0.10, 3), "kind": "whoosh", "gain_db": -10.0, "force": True, "prefer": CUT_WHOOSH})
     for x in sweeps(m):
