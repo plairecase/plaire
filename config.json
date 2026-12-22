@@ -110,9 +110,10 @@
       "samples": 24,
       "res": "1080x1920",
       "parts": 5,
-      "_note_twin": "22.12: точный двойник чехла (render3d/case_v3.py) вместо модели GLB. case — чем рендерить библиотеку (twin / glb); клипы двойника лежат на Диске рядом с прежними (имя …_v3), прежние не трогаем. twin — ролик дня берёт клип с новым чехлом, где он готов, иначе прежний; откат — false. max_clips — клипов за один запуск, первыми — планы из first",
+      "_note_twin": "22.12: точный двойник чехла (render3d/case_v3.py) вместо модели GLB. case — чем рендерить библиотеку (twin / glb); клипы двойника лежат на Диске рядом с прежними (имя …_v3), прежние не трогаем. twin — ролик дня берёт клип с новым чехлом, где он готов, иначе прежний; откат — false; twin_preview — то же только в тестовых прогонах. max_clips — клипов за один запуск, первыми — планы из first",
       "case": "twin",
       "twin": false,
+      "twin_preview": true,
       "max_clips": 8,
       "first": ["cut_float", "cut_drop", "sc_morning_sun", "sc_ring_float", "sc_sea_domino", "sc_sea_slide",
                 "dark_macro_edge", "sc_stone_steps", "sc_gallery_turn", "sc_wall_lean", "cut_edge", "sc_arcade_orbit"]

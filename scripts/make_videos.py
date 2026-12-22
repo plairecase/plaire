@@ -1884,7 +1884,11 @@ def main(argv=None) -> int:
         try:
             man3 = {} if args.local else drive.read_json(f"{dcfg['state']}/3d_library/manifest.json", {})
             from render3d.library_plan import daily_clips
-            ctx.lib3d = daily_clips(man3, bool(c3.get("blender", {}).get("twin")))
+            bc_ = c3.get("blender", {})
+            twin_ = bool(bc_.get("twin") or (preview and bc_.get("twin_preview")))      # в тестовых прогонах — раньше
+            ctx.lib3d = daily_clips(man3, twin_)
+            if twin_:
+                print(f"  новый 3D-чехол: {sum(k in (man3.get('twin') or {}) for k in ctx.lib3d)} клипов", flush=True)
         except Exception as e:                           # noqa: BLE001 — без библиотеки — Three.js, как раньше
             print(f"  3D-библиотека недоступна: {e}", flush=True)
         print(f"  3D-библиотека Blender: {len(ctx.lib3d)} клипов", flush=True)

@@ -409,9 +409,20 @@ def encode(frames_dir: Path, out: Path) -> bool:
     return subprocess.run(cmd).returncode == 0
 
 
+MIN_TWIN_SCENES = 4            # столько сцен с новым чехлом хватает, чтобы не показывать прежние
+
+
 def daily_clips(man: dict, twin: bool = False) -> dict:
-    """Клипы для ролика дня; twin (config 3d.blender.twin) — где готов новый чехол, берём его, где нет — прежний."""
-    clips = {**(man.get("clips") or {}), **((man.get("twin") or {}) if twin else {})}
+    """Клипы для ролика дня; twin (config 3d.blender.twin) — где готов новый чехол, берём его, где нет — прежний.
+    Когда сцен с новым чехлом уже хватает, прежние сцены того же цвета не берём: чехол в роликах один и тот же."""
+    new = {k: v for k, v in ((man.get("twin") or {}) if twin else {}).items() if v.get("file")}
+    clips = {**(man.get("clips") or {}), **new}
+    for col in COLORS:
+        mine = [k for k in clips if k.startswith("sc_") and k.endswith(f"_{col}")]
+        if sum(k in new for k in mine) >= MIN_TWIN_SCENES:
+            for k in mine:
+                if k not in new:
+                    clips.pop(k)
     return {k: v for k, v in clips.items() if v.get("file")}
 
 

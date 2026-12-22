@@ -24,6 +24,15 @@ def test_daily_video_takes_the_new_case_only_with_the_flag():
     assert on["turntable_black"]["file"] == "t.mp4" and "cut_drop_black" not in on      # не готов — прежний или никакого
 
 
+def test_old_scenes_leave_when_there_are_enough_new_ones():
+    old = {f"sc_{k}_{c}": {"file": f"{k}_{c}.mp4"} for k in "abcdef" for c in ("cognac", "black")}
+    new = {f"sc_{k}_black": {"file": f"{k}_black_v3.mp4"} for k in "abcd"} | {"sc_a_cognac": {"file": "a_v3.mp4"}}
+    got = lp.daily_clips({"clips": {**old, "cut_float_black": {"file": "f.webm"}}, "twin": new}, True)
+    assert sorted(k for k in got if k.endswith("_black")) == ["cut_float_black"] + [f"sc_{k}_black" for k in "abcd"]
+    assert sum(k.endswith("_cognac") for k in got) == 6                          # коньячных новых мало — все на месте
+    assert len(lp.daily_clips({"clips": old, "twin": new})) == 12               # флаг выключен — как раньше
+
+
 def test_render_goes_in_portions_starting_with_the_most_used():
     inc = [{"clip": f"{s}_{c}", "shot": s, "part": f"{k}/2"} for s in ("a", "b", "c") for c in ("x", "y") for k in (0, 1)]
     got = lp.pick_clips(inc, {"max_clips": 3, "first": ["c", "b"]})
