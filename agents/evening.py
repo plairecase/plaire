@@ -156,6 +156,10 @@ def make_brief(cfg: dict, state: dict, day: dt.date) -> tuple[dict, dict]:
         if d.get("date", "") >= (day - dt.timedelta(days=4)).isoformat():
             recent_files |= {by_id.get(str(x).split("#")[0]) for x in d.get("shots", [])} - {None}
     opts = fm.options(cfg, state["shots"], days, day)
+    other = [x for x in opts["allowed"] if x[0] != state.get("next_format")]
+    if state.get("next_format") and other:                       # формат уже написанного завтрашнего — не предлагаем
+        opts = {**opts, "allowed": other,
+                "need_studio3d": opts["need_studio3d"] and state["next_format"] != "studio3d"}
     last = int((cfg.get("agents") or {}).get("archive_last", 30))
     brief = {"date": day.isoformat(), "weekday": day.strftime("%A"), "allowed": opts["allowed"],
              "hook_words": hook_words(state["archive"], last),
@@ -373,6 +377,30 @@ def active(ac: dict, today: dt.date) -> bool:
     return bool(ac.get("enabled")) or shadow_on(ac, today)
 
 
+MORNING_H = 6             # с этого часа UTC идёт ролик дня (daily.yml, 06:17): раньше — ещё «вчерашний вечер»
+
+
+def target_day(now: dt.datetime) -> dt.date:
+    """На какой день сценарий. Вечером — на завтра. Расписание GitHub опаздывает на часы: 22.12 «вечер» начался в
+    01:27, сценарий ушёл на 23-е, а ролик 22-го остался без сценария. До утреннего ролика — это всё ещё сценарий
+    на сегодня."""
+    return now.date() + dt.timedelta(days=0 if now.hour < MORNING_H else 1)
+
+
+def beside(state: dict, brief_day: dt.date, next_: dict | None) -> dict:
+    """Сценарий на следующий день уже написан (опоздавший вечер, запуск вручную) — этот не должен его повторить:
+    его хук и подпись попадают в архив для проверок похожести, его формат сценаристу не предлагается."""
+    sc = (next_ or {}).get("script")
+    if not sc:
+        return state
+    who = next((c for c in next_.get("candidates") or [] if c.get("id") == next_.get("winner")), {})
+    hook = ((sc.get("hook") or {}).get("text") or [""])[0]
+    rec = {"id": sc.get("id"), "date": (brief_day + dt.timedelta(days=1)).isoformat(), "hook": hook,
+           "caption_tt": ((sc.get("captions") or {}).get("tiktok") or ""), "format": who.get("format"),
+           "hook_mechanic": who.get("mechanic"), "structure": []}
+    return {**state, "archive": state["archive"] + [rec], "next_format": who.get("format")}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["evening", "measure", "scout", "style", "calibrate"], default="evening")
@@ -391,7 +419,8 @@ def main(argv=None) -> int:
         return 0
     from analyze import drive
     WORK.mkdir(exist_ok=True)
-    day = dt.date.fromisoformat(a.day) if a.day else (dt.datetime.now(dt.timezone.utc).date() + dt.timedelta(days=1))
+    now_ = dt.datetime.now(dt.timezone.utc)
+    day = dt.date.fromisoformat(a.day) if a.day else target_day(now_)
     st = cfg["drive"]["state"]
     if a.mode == "evening" and not a.force:
         # сценарий на этот день уже написан (запуск вручную раньше расписания) — второй раз не платим
@@ -404,11 +433,16 @@ def main(argv=None) -> int:
                   "платим (--force, чтобы попробовать ещё); утром шаблон daily_format")
             return 0
     state = load_state(drive, cfg)
+    if a.mode == "evening":
+        next_ = drive.read_json(f"{st}/agents/chosen/{(day + dt.timedelta(days=1)).isoformat()}.json", None)
+        state = beside(state, day, next_)
     print(f"Годных планов: {len(state['shots'])}; в архиве {len(state['archive'])} роликов", flush=True)
     if state.get("no_case"):
         print(f"Без чехла по утренней проверке — не беру: {state['no_case']} планов", flush=True)
     spend = llm.Spend(cfg, state["budget"])
     log: list[str] = []
+    if state.get("next_format"):
+        log.append(f"Сценарий на следующий день уже есть (формат {state['next_format']}) — этот его не повторяет")
     if state.get("no_case"):
         log.append(f"Без чехла по утренней проверке «чехол в кадре» — вечером не беру: {state['no_case']} планов")
     client = llm.make_client()

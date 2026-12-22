@@ -557,6 +557,31 @@ def test_evening_attempts_cap_per_day():
     assert evening.attempts_of({"attempts": 2}) >= evening.MAX_ATTEMPTS
 
 
+def test_late_schedule_still_writes_for_the_coming_morning():
+    from agents import evening
+    at = lambda d, h, m: dt.datetime(2026, 12, d, h, m, tzinfo=dt.timezone.utc)      # noqa: E731
+    assert evening.target_day(at(21, 19, 17)) == evening.target_day(at(21, 23, 59)) == dt.date(2026, 12, 22)
+    assert evening.target_day(at(22, 1, 27)) == dt.date(2026, 12, 22)                # опоздал за полночь — всё ещё на 22-е
+    assert evening.target_day(at(22, 6, 30)) == dt.date(2026, 12, 23)                # ролик дня уже идёт — на завтра
+
+
+def test_script_does_not_repeat_the_one_written_for_the_next_day():
+    from agents import evening
+    state = {"shots": SHOTS, "archive": [], "used": {"days": []}, "lessons": {}, "trends": {}, "ref_notes": {}}
+    free, _ = evening.make_brief(CFG, state, DAY)
+    fmt = free["allowed"][0][0]
+    sc = writer.to_script(GOOD, CFG, DAY, 0)
+    nxt = {"winner": sc["id"], "script": sc, "candidates": [{"id": sc["id"], "format": fmt, "mechanic": "question"}]}
+    st = evening.beside(state, DAY, nxt)
+    assert evening.beside(state, DAY, None) is state and state["archive"] == []
+    assert st["next_format"] == fmt and st["archive"][-1]["hook"] == sc["hook"]["text"][0]
+    brief, _ = evening.make_brief(CFG, st, DAY)
+    kinds = {x[0] for x in free["allowed"]}
+    assert {x[0] for x in brief["allowed"]} == (kinds - {fmt} or kinds)              # единственный формат — остаётся
+    errs, s2 = checks.check(GOOD, sc, CFG, SHOTS, None, st["archive"])
+    assert errs or s2["hook"]["text"] != sc["hook"]["text"]                          # тот же хук второй раз не проходит
+
+
 def test_too_long_hook_swaps_to_fitting_backup():
     c = _cand()
     c["hook"] = "Where do your condoms go / on a long night out?"
