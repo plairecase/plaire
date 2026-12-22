@@ -145,9 +145,10 @@ TEXT_NOTE = ("On-screen text is deliberately sparse (brand style): the hook plus
 
 
 def min_units(b: dict, unit: float) -> int:
-    """Сколько долей нужно биту: минимум роли и время чтения надписи (как в script_video)."""
+    """Сколько долей нужно биту: минимум роли, а с надписью — время чтения и не меньше TEXT_MIN_S (22.12: сдвиг
+    склейки на сильную долю оставлял «Room for two.» 1.3 с на быстром треке)."""
     txt = _text(b)
-    need = max(BEATS.get(b.get("role"), {}).get("min_s", 0.5), reading_s(txt) if txt else 0.0)
+    need = max(BEATS.get(b.get("role"), {}).get("min_s", 0.5), reading_s(txt) if txt else 0.0, TEXT_MIN_S if txt else 0.0)
     return max(1, math.ceil(need / unit - 1e-9))
 
 
@@ -175,7 +176,7 @@ def strong_cuts(script: dict, unit: float, ib: float) -> tuple[dict, int]:
                 continue
             if d > 0 and b.get("card_s"):
                 continue                                   # бит с карточкой не короче: надпись + карточка
-            if units(a) + d >= min_units(a, unit) and units(b) - d >= min_units(b, unit):
+            if (d > 0 or units(a) + d >= min_units(a, unit)) and (d < 0 or units(b) - d >= min_units(b, unit)):
                 a["beats"] = [a["beats"][0], cand]
                 b["beats"] = [cand + 1, b["beats"][1]]
                 moved += 1

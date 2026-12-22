@@ -414,7 +414,12 @@ PLACE_NOTE = ("One shot comes from another place on purpose: the owner mixes str
 
 def guest_shot(p) -> bool:
     """В ролике есть план из другого места — в мире сценария нужного действия нет (agents/caster: guest)."""
-    return any(x.get("guest") for x in (getattr(p, "shots", None) or []))
+    return any(x.get("guest") and not str(x.get("shot")).startswith("lib3d:") for x in (getattr(p, "shots", None) or []))
+
+
+def cut_scene(p) -> bool:
+    """В ролике есть 3D-перебивка (planner/cutaway) — сцена Blender между двумя реальными планами."""
+    return any(c.get("cutaway") for c in (getattr(p, "props", None) or {}).get("clips") or [])
 
 
 def no_publish_text(r: dict) -> str:
@@ -1653,12 +1658,14 @@ def main(argv=None) -> int:
                 sc0 = getattr(p, "script", None) or {}
                 mixed_ = bool(sc0.get("mix"))
                 relax_ = ({"one_location", "shots_feel_continuous"} if mixed_ or proof_jump(p) or guest_shot(p)
-                          else set()) | \
+                          or cut_scene(p) else set()) | \
                     ({"hook_states_benefit"} if sc0.get("locked_text") else set())
                 if proof_jump(p):
                     intent += " " + PROOF_NOTE
                 if guest_shot(p):
                     intent += " " + PLACE_NOTE
+                if cut_scene(p):
+                    intent += " " + cutaway_mod.NOTE
                 if has_card(p):
                     intent += " " + CARD_NOTE
                 if getattr(p, "block2", False):
@@ -1757,6 +1764,8 @@ def main(argv=None) -> int:
                 codes_ += "; " + PROOF_NOTE
             if guest_shot(p):
                 codes_ += "; " + PLACE_NOTE
+            if cut_scene(p):
+                codes_ += "; " + cutaway_mod.NOTE
             if has_card(p):
                 codes_ += "; " + CARD_NOTE
             if getattr(p, "block2", False):
@@ -1771,7 +1780,7 @@ def main(argv=None) -> int:
                 r_["fixes"] = [f_ for f_ in r_["fixes"] if f_.get("op") != "shorten_text"]
                 if hook_only_ and not r_["pass"]:
                     r_["pass"] = True
-            if proof_jump(p) or guest_shot(p):
+            if proof_jump(p) or guest_shot(p) or cut_scene(p):
                 # смена места после хука-доказательства задумана (владелец 19.12 разрешил мешать места) — как relax у
                 # простой проверки: одна эта претензия — не повод для пересборки и пометки «не публиковать»
                 jump_only_ = bool(r_["failed"]) and set(r_["failed"]) <= {"one_location", "shots_feel_continuous"}
@@ -1946,6 +1955,9 @@ def main(argv=None) -> int:
     elif hyb_cfg.get("enabled"):
         print("  гибрид: в 3D-библиотеке ещё нет клипов без фона — ролики как раньше", flush=True)
     ctx.hybrid_on = hybrid_on                             # script_video: без 3D-битов — 3D даёт гибрид
+    # 3D-перебивка перед закрытием чехла (22.12): в коротких сценариях сцене библиотеки не оставалось места
+    from planner import cutaway as cutaway_mod
+    ctx.cutaway = cutaway_mod.settings(cfg, preview) if hybrid_on else None
     # конец ролика (владелец 21.12 «Добавь конец»): карточка — логотип владельца (нет файла — векторный PLAIRE)
     # и сайт поверх последнего плана, на месте лупа (script_video.card_units)
     card_cfg = cfg.get("end_card") or {}
@@ -2452,6 +2464,7 @@ def main(argv=None) -> int:
     # не первый (сцены Plaire через день, владелец 18.12); сцены Plaire — по очереди давно не бывших
     run_mid: set = set(next((d_.get("mid3d") for d_ in reversed(used_all.get("days", [])) if d_.get("mid3d")), []))
     scene_age = {s_: i_ for i_, d_ in enumerate(used_all.get("days", [])) for s_ in d_.get("scenes3d", [])}
+    ctx.recent_scenes = scene_age
 
     def open_ok() -> bool:
         """3D с открытием чехла — не чаще раза в неделю (владелец 19.12: «открывается чехол уже в 12 видео подряд»):

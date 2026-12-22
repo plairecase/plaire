@@ -290,7 +290,8 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
     # пустом поле) её не показывает; бит остаётся реальным кадром
     end_txt = text_of(kl)
     end_on = role_kl not in REVEAL and claims_mod.fits_3d(end_txt, "end")
-    three_d = {kl} if end_on else set()
+    cuts3d = {i for i, c in enumerate(clips) if c.get("cutaway")}      # 3D-перебивка (planner/cutaway) — уже в плане
+    three_d = ({kl} if end_on else set()) | cuts3d
     if role_kl in REVEAL:
         notes.append(f"гибрид: последний бит — раскрытие чехла ({role_kl}), финал-сцену на него не ставим")
     elif not end_on:
@@ -322,7 +323,7 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
         # свайп реальный план → финал: «вжух» чуть раньше середины свайпа (остальные склейки — sfx_plan.transitions)
         _whoosh(plan, st["from"] / fps - 0.06, fps)
     # --- середина: 3D-битов меньше половины ролика (финал + не больше ceil(n/2) − 2 в середине)
-    room = max(0, math.ceil(n / 2) - 2)
+    room = 0 if cuts3d else max(0, math.ceil(n / 2) - 2)
     mid = [i for i in beats[1:-1]]
     # 3D-вставка — сначала на бит, чей дубль уже виден в другом бите (кадров мало: предпросмотр x19a 19.12 — под
     # сцену уходил единственный план коньяка в студии, а дубль хука повторялся); потом от середины ролика к краям.
@@ -393,7 +394,8 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
         got = fn()
         if got:
             picks.append(got)
-    plan.hybrid_mid = [w if w.startswith("feature") else "scene" if w.startswith("sc_") else "dark" for _, w in picks]
+    plan.hybrid_mid = [w if w.startswith("feature") else "scene" if w.startswith("sc_") else "dark" for _, w in picks] \
+        + ["scene"] * bool(cuts3d)
     for ci, what in picks:
         dur_f = clips[ci]["durationInFrames"]
         if what.startswith("feature"):

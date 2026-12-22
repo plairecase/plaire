@@ -151,7 +151,7 @@ def energize(clips: list[dict], three: list[dict], unit: float, fps: int, screen
     время живой). Наезд не заводит чехол на надпись (меньше, если места нет). Не трогает луп (последний кадр =
     кадр 0) и медленный показ детали. Склейки — переходы zoom_blur / zoom_spin со звуком (build)."""
     for k, c in enumerate(clips):
-        if c.get("role") == "loop" or c.get("freeze") or c.get("detailPull"):
+        if c.get("role") == "loop" or c.get("freeze") or c.get("detailPull") or c.get("cutaway"):
             continue
         s0, s1 = c.get("pushIn") or [1.0, 1.0]
         E = PUSH_END
@@ -635,6 +635,11 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             off_ = {ch["beat"]["n"] for ch in bad_}
             script = {**script, "beats": [({**b_, "on_screen": None} if b_["n"] in off_ else b_)
                                           for b_ in script["beats"]]}
+    # 3D-перебивка (planner/cutaway): короткая сцена Blender без надписи перед последним битом
+    cut_note = None
+    if mode == "music" and track is not None:
+        from planner import cutaway
+        script, cast, cut_note = cutaway.insert(script, cast, unit, bpm, ctx)
     C, W = cast["color"], cast["world"]
     layout0 = vp.get("layout", "L1")
     anim = vp.get("text_anim", "reveal")
@@ -645,6 +650,17 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     t = 0.0
     for i, ch in enumerate(cast["chosen"]):
         b, s, d = ch["beat"], ch["shot"], ch["dur"]
+        if ch.get("lib3d"):                                 # сцена Blender: чистые склейки, у клипа своя камера
+            segments.append(lib3d_segment(*ch["lib3d"], d, C))
+            clips[-1].pop("transitionOut", None)
+            clips.append({"src": "", "from": frames(t, fps), "durationInFrames": frames(t + d, fps) - frames(t, fps),
+                          "pushIn": [1.0, 1.0], "role": b["role"], "n": b["n"], "lib3d": ch["lib3d"][0],
+                          "cutaway": True, "transitionIn": {"type": "cut", "frames": 0}})
+            chosen3.append((s, b["role"], round(d / unit)))
+            sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -13,
+                        "prefer": ("soft", "swish", "air", "slide")})
+            t += d
+            continue
         # владелец 04.12: «переходы профессиональнее, под TikTok» — в спокойном темпе вместо голой склейки
         # наезд сквозь склейку (zoom_blur); склейка по-прежнему на доле. Свайп (whip) с CameraMotionBlur
         # давал на склейке чёрную полосу со «ступеньками» (проверка 04.12) — не ставим.
@@ -657,6 +673,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         if calm and i > 0 and i % 2 == 0 and not b.get("transition_in"):
             zstyle = "whip_blur"
         tin = b.get("transition_in") or (zstyle if calm else "punch")
+        if i > 0 and clips[-1].get("cutaway"):
+            tin = "cut"
         tr = None
         if i == 0 and not cast.get("loop") and not ch.get("preroll"):
             # владелец 17.12: хук — реальный кадр без 3D, и он не должен стоять. Первые кадры — отъезд камеры
@@ -681,7 +699,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         push = {"punch_in": [1.0, 1.10], "static": [1.0, 1.0], "push_in": [1.0, 1.04],
                 "pull_out": [1.06, 1.0]}.get(b.get("motion") or "push_in", [1.0, 1.04])
         clip = {"src": "", "from": frames(t - ov, fps), "durationInFrames": frames(t + d, fps) - frames(t - ov, fps),
-                "pushIn": list(push), "role": b["role"]}
+                "pushIn": list(push), "role": b["role"], "n": b["n"]}
         if motion_on and BEATS[b["role"]].get("detail_pull"):
             # медленный показ на реальном кадре (§4.1): кроп на деталь 1.45× → весь чехол за план, кривая move
             clip["pushIn"], clip["detailPull"] = [1.45, 1.0], True
@@ -823,7 +841,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         sfx.append({"t": round(f0 / fps, 2), "kind": "pop", "gain_db": -12, "force": True, "card": True})
 
     # 3D-переход из визуального пакета (или без него); не встал — обычная склейка, причина в отчёт
-    three, trans_used, notes = [], None, ([sb_note] if sb_note else []) + zone_notes
+    three, trans_used, notes = [], None, ([sb_note] if sb_note else []) + zone_notes + ([cut_note] if cut_note else [])
     if claims_off:
         notes.append("надпись ↔ кадр: снята, в базе нет куска, где это видно, — " + "; ".join(claims_off))
     if b2_dropped:
