@@ -8,6 +8,7 @@
   звучал бы на раскрытом чехле). Такой щелчок (`shut`) не выбрасывают ни лимит звуков, ни соседний «вжух».
 • Насколько громко (over_music): по самой музыке в этот миг. Треки владельца отличаются по громкости на 13 дБ, а щелчок
   стоял на одном уровне: на тихом треке — на 7 дБ громче музыки, на громких — на 3–7 дБ тише неё (замер 22.12).
+• Так же — от музыки — и главный удар 3D-сцены (audio/scene_sound, `accent`): он стоит ровно на бите, и трек его глушил.
 """
 from __future__ import annotations
 
@@ -28,6 +29,7 @@ OVER_HIT, OVER_NOW = 3.0, 10.0                            # дБ над самы
 DIP_DB, DIP_HOLD, DIP_REL = 5.0, 0.045, 0.040             # музыка уступает щелчку на ~0,1 с — «волны» не слышно
 WAS, UNDER = -28.0, 13.0                                  # дБ: не тише прежнего уровня и громкости музыки − 13
 PEAK_MAX = 3.0                                            # дБFS до лимитера, пик щелчка в ролике −14 LUFS
+TAP_BAND, TAP_PEAK, TAP_UNDER = (400, 5000), 1.0, 14.0    # стук кожи: полоса, пик до лимитера, не тише музыки − 14 дБ
 HOP = 48                                                  # 1 мс
 FLOOR = 10.0                                              # щелчок громче обычного фона плана во столько раз
 SECOND = 1.6                                              # и громче любого другого резкого звука плана
@@ -192,10 +194,10 @@ def place(cues: list[dict], props: dict, segments: list, fps: int, path_of, shot
 
 
 class _Band:
-    """Громкость звука в полосе щелчка: окно WIN с секунды t, дБ."""
+    """Громкость звука в полосе band (щелчка): окно WIN с секунды t, дБ."""
 
-    def __init__(self, x: np.ndarray):
-        b = physics._band(x if x.ndim == 1 else x.mean(1), *BAND)
+    def __init__(self, x: np.ndarray, band: tuple = BAND):
+        b = physics._band(x if x.ndim == 1 else x.mean(1), *band)
         self.p, self.w = np.concatenate([[0.0], np.cumsum(b ** 2)]), int(WIN * physics.SR)
 
     def at(self, t: float) -> float:
@@ -218,32 +220,43 @@ def _dip(n: int, t: float) -> np.ndarray:
 
 def over_music(cues: list[dict], music: np.ndarray, sfx_dir: Path, target: float = -14.0,
                log=print) -> tuple[list[dict], np.ndarray]:
-    """Щелчок на закрытии слышно поверх любого трека: громкость — от музыки в этот миг, музыка на 0,1 с уступает.
+    """Щелчок на закрытии и главный удар 3D-сцены слышно поверх любого трека: громкость — от музыки в этот миг, музыка
+    на 0,1 с уступает. Удар сцены — вровень с ударом музыки (+ over), щелчок — громче.
     → (звуки с новой громкостью, музыка с уступками)."""
-    if not any(c.get("shut") and c.get("file") and not c.get("layer") for c in cues):
+    click = lambda c: bool(c.get("shut") and c.get("file") and not c.get("layer"))         # noqa: E731
+    if not any(click(c) or c.get("accent") is not None for c in cues):
         return cues, music
     loud = physics.lufs(music)
     if loud < -60:
         return cues, music
-    band, out, dips = _Band(music), [], np.ones(len(music))
+    band, low, out, dips = _Band(music), None, [], np.ones(len(music))
     up: dict[float, float] = {}
     for c in cues:
-        x = physics.load(Path(sfx_dir) / c["file"]) if c.get("shut") and not c.get("layer") else None
+        tap = c.get("accent") is not None                                                 # главный удар 3D-сцены
+        x = physics.load(Path(sfx_dir) / c["file"]) if tap or click(c) else None
         if x is None or not np.abs(x).max() > 0:
             out.append(c)
             continue
-        own = _Band(np.pad(x.mean(1), (0, 2 * int(WIN * physics.SR))))
-        lead = max(np.arange(0, min(len(x) / physics.SR, 0.5), 0.002), key=own.at)       # удар внутри файла
-        t = c["t"] + float(lead)
-        now = max(band.at(t + d) for d in np.arange(-0.02, 0.07, 0.01))                 # удар музыки в тот же миг
-        need = max(band.hit(t) + OVER_HIT, now - DIP_DB + OVER_NOW) - own.at(lead)
-        floor = max(WAS, loud - UNDER) - own.at(lead)
-        top = PEAK_MAX - 20 * np.log10(np.abs(x).max()) - (target - loud)
-        g = round(float(min(max(need, floor), top)), 1)
-        up[c["t"]] = g - float(c.get("gain_db", GAIN))
+        top = -20 * np.log10(np.abs(x).max()) - (target - loud)
+        if tap:
+            low = low or _Band(music, TAP_BAND)
+            t = c["t"] + float(c["accent"])
+            own = max(_Band(x, TAP_BAND).at(float(c["accent"]) + d) for d in np.arange(-0.01, 0.03, 0.005))
+            now = max(low.at(t + d) for d in np.arange(-0.02, 0.07, 0.01))
+            need = max(low.hit(t), now - DIP_DB, loud - TAP_UNDER) + float(c.get("over") or 0.0) - own
+            g, what = round(float(min(need, top + TAP_PEAK)), 1), "удар сцены"
+        else:
+            own = _Band(np.pad(x.mean(1), (0, 2 * int(WIN * physics.SR))))
+            lead = max(np.arange(0, min(len(x) / physics.SR, 0.5), 0.002), key=own.at)    # удар внутри файла
+            t = c["t"] + float(lead)
+            now = max(band.at(t + d) for d in np.arange(-0.02, 0.07, 0.01))               # удар музыки в тот же миг
+            need = max(band.hit(t) + OVER_HIT, now - DIP_DB + OVER_NOW) - own.at(lead)
+            floor = max(WAS, loud - UNDER) - own.at(lead)
+            g, what = round(float(min(max(need, floor), top + PEAK_MAX)), 1), "щелчок"
+            up[c["t"]] = g - float(c.get("gain_db", GAIN))
         dips = np.minimum(dips, _dip(len(music), t))
         out.append({**c, "gain_db": g})
-        log(f"  щелчок на {c['t']:.2f} с: музыка {loud:.1f} LUFS → {g:+.1f} дБ")
+        log(f"  {what} на {t:.2f} с: музыка {loud:.1f} LUFS → {g:+.1f} дБ")
     out = [{**c, "gain_db": round(c["gain_db"] + up.get(c["t"], 0.0), 1)} if c.get("layer") and c.get("shut") else c
            for c in out]                                  # подложенный низкий удар — вместе со своим щелчком
     return out, music * dips[:, None]

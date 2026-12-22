@@ -33,6 +33,17 @@ def test_old_scenes_leave_when_there_are_enough_new_ones():
     assert len(lp.daily_clips({"clips": old, "twin": new})) == 12               # флаг выключен — как раньше
 
 
+def test_motion_scenes_push_out_the_rest_of_their_colour():
+    """Владелец 22.12: «чтобы 3д видео не выглядели как ИИ видео, а скорее как 3d motion»."""
+    old = {f"sc_{k}_{c}": {"file": f"{k}_{c}.mp4"} for k in "abcdef" for c in ("cognac", "black")}
+    new = {f"sc_mo_{k}_black": {"file": f"mo_{k}_black_v3.mp4"} for k in ("land", "stack", "air", "rise")}
+    new |= {"sc_sea_domino_black": {"file": "sea_v3.mp4"}, "sc_mo_land_cognac": {"file": "mo_land_v3.mp4"},
+            "cut_drop_black": {"file": "drop_v3.webm"}}
+    got = lp.daily_clips({"clips": old, "twin": new}, True)
+    assert sorted(k for k in got if k.endswith("_black")) == ["cut_drop_black"] + sorted(k for k in new if k.startswith("sc_mo_") and k.endswith("_black"))
+    assert sum(k.endswith("_cognac") for k in got) == 7                          # коньячных motion мало — все на месте
+
+
 def test_render_goes_in_portions_starting_with_the_most_used():
     inc = [{"clip": f"{s}_{c}", "shot": s, "part": f"{k}/2"} for s in ("a", "b", "c") for c in ("x", "y") for k in (0, 1)]
     got = lp.pick_clips(inc, {"max_clips": 3, "first": ["c", "b"]})

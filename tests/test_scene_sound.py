@@ -6,7 +6,7 @@ import numpy as np
 
 from audio import mix, physics, scene_sound
 from planner import block2
-from render3d import sea_scenes as sea
+from render3d import motion_scenes as mo, sea_scenes as sea
 
 
 def _seg(start):
@@ -28,6 +28,22 @@ def test_slide_fades_with_the_motion():
     x = scene_sound.track("sc_sea_slide", 0.0, 2.4)
     r = lambda a, b: np.sqrt((x[int(a * physics.SR):int(b * physics.SR)] ** 2).mean())   # noqa: E731
     assert r(0.05, 0.3) > 3 * r(0.7, 0.9) and r(1.6, 2.3) < 0.02 * r(0.05, 0.3)          # остановился — тихо
+
+
+def test_motion_scenes_sound_like_their_own_motion():
+    for shot in mo.SHOTS:
+        x = scene_sound.track(shot, 0.0, 2.4)
+        h = mo.hits(shot)
+        assert (x is None) == (h is None) and (h is None or shot in scene_sound.GAIN)
+        if x is None:
+            continue
+        e = np.abs(physics._band(x.mean(1), 250, 5000))
+        at = float(h[np.abs(h[:, 0] - mo.SCENES[shot]["accent"]).argmin(), 0])                # главный удар
+        i = int(at * physics.SR)
+        assert e[i:i + 960].max() > 2.5 * e[max(i - 2400, 0):i - 200].mean(), shot
+    x = scene_sound.track("sc_mo_slide", 0.0, 2.4)
+    r = lambda a, b: np.sqrt((x[int(a * physics.SR):int(b * physics.SR)] ** 2).mean())        # noqa: E731
+    assert r(0.35, 0.6) > 5 * r(2.0, 2.3)                                                     # шорох стихает вместе с чехлом
 
 
 def test_only_physics_scenes_get_it(tmp_path):

@@ -200,6 +200,26 @@ def test_click_is_louder_than_the_music_in_the_finished_sound(tmp_path, level):
     assert float(m["input_i"]) == pytest.approx(got["lufs"], abs=0.05)
 
 
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="нет ffmpeg")
+@pytest.mark.parametrize("level", [0.05, 0.3, 0.99])
+def test_main_hit_of_a_3d_scene_stands_level_with_the_beat(tmp_path, level):
+    """Удар 3D-сцены стоит на бите музыки: на любом треке он почти вровень с её ударами, но не громче щелчка."""
+    from audio import scene_sound
+    x = scene_sound.track("sc_mo_stack", 0.2, 2.0)
+    physics.write(x, tmp_path / "scene.wav")
+    at = scene_sound.main_hit("sc_mo_stack", 0.2, 2.0)
+    assert at == pytest.approx(1.28 - 0.2, abs=0.03)
+    music = _music(level)
+    cue = {"t": 3.0, "kind": "scene", "gain_db": -4.0, "file": "scene.wav", "accent": at, "over": -1.0}
+    (got,), bed = live_click.over_music([cue], music, tmp_path, log=lambda m: None)
+    band = live_click._Band(music, live_click.TAP_BAND)
+    own = live_click._Band(physics.load(tmp_path / "scene.wav") * 10 ** (got["gain_db"] / 20), live_click.TAP_BAND)
+    hit = max(own.at(at + d) for d in np.arange(-0.01, 0.03, 0.005))
+    beat = max(band.hit(3.0 + at), max(band.at(3.0 + at + d) for d in np.arange(-0.02, 0.07, 0.01)) - live_click.DIP_DB)
+    assert -1.3 <= hit - beat <= -0.7
+    assert len(bed) == len(music) and not np.allclose(bed, music)                 # музыка на миг уступает
+
+
 def test_music_keeps_its_level_around_the_click(tmp_path):
     """Уступка музыки — сотые доли секунды: через 0,2 с до и после щелчка она та же (владелец 04.12: «волнами»)."""
     d = live_click._dip(physics.SR * 2, 1.0)

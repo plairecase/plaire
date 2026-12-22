@@ -1,7 +1,7 @@
-"""Звук сцен с физикой в роликах дня (render3d/sea_scenes.py): каждый удар — из той же симуляции, что и картинка.
+"""Звук сцен в роликах дня (render3d/sea_scenes.py, motion_scenes.py): каждый удар — из того же движения, что и картинка.
 
-Чехлы падают волной — стук кожи на каждом касании, с его силой и местом в кадре; чехол скользит по камню — шорох,
-который стихает вместе с ним. Файл собирается при запуске под кусок клипа, попавший в ролик; готовых звуков нет,
+Чехлы падают — стук кожи на каждом касании, с его силой и местом в кадре; чехол скользит по столу — шорох, который
+стихает вместе с ним. Файл собирается при запуске под кусок клипа, попавший в ролик; готовых звуков нет,
 поэтому они и не повторяются. Только numpy.
 """
 from __future__ import annotations
@@ -13,29 +13,45 @@ import numpy as np
 from audio import physics
 
 KIND = "scene"
-GAIN = {"sc_sea_domino": -5.0, "sc_sea_slide": -10.0}     # стук слышно поверх музыки, шорох — фоном (замер 22.12)
+GAIN = {"sc_sea_domino": -5.0, "sc_mo_domino": -5.0, "sc_mo_land": -4.0, "sc_mo_stack": -4.0,   # стук слышно поверх
+        "sc_mo_slide": -4.0, "sc_mo_air": -8.0,                                               # музыки (замер 22.12);
+        "sc_sea_slide": -10.0}                                                                # касание и шорох — фоном
+
+
+OVER = {"sc_mo_air": -6.0}                                    # дБ к удару музыки рядом; остальные — OVER_ALL: главный
+OVER_ALL = -1.0                                               # удар стоит на бите музыки, и трек его глушил (22.12)
+
+
+def _move(shot: str) -> tuple[np.ndarray, np.ndarray | None, float] | None:
+    """Движение сцены: удары (секунда, сила 0…1, панорама, тон), скорость скольжения 0…1 по кадрам (или None) и длина
+    клипа, с. Нечему звучать — None."""
+    from render3d import motion_scenes as mo, sea_scenes as sea
+    if shot in sea.SHOTS:
+        mv = sea.motion(shot)
+        v = None if len(mv["hits"]) else np.linalg.norm(np.diff(mv["front"][1:], axis=0), axis=1)
+        return mv["hits"], None if v is None else v / v.max(), sea.SHOTS[shot][1] / 30
+    hits = mo.hits(shot) if shot in mo.SHOTS else None
+    return None if hits is None else (hits, mo.glide(shot), mo.SHOTS[shot][1] / 30)
 
 
 def track(shot: str, start: float, dur: float, seed: int = 3) -> np.ndarray | None:
     """Звук куска клипа shot с секунды start длиной dur: стерео, пик ≈ 1. None — у этой сцены своего звука нет."""
-    from render3d import sea_scenes as sea
-    if shot not in sea.SHOTS:
+    got = _move(shot)
+    if got is None:
         return None
-    mv = sea.motion(shot)
+    hits, speed, total = got
     rng = np.random.default_rng(seed)
-    total = sea.SHOTS[shot][1] / 30
     buf = np.zeros((int(total * physics.SR) + physics.SR, 2))
-    hits = mv["hits"]
-    for k, (at, force, pan) in enumerate(hits):
+    for k, (at, force, pan, *tone) in enumerate(hits):
         u = k / max(len(hits) - 1, 1)
-        g = 0.55 + 0.45 * float(force) ** 0.5
-        physics._add(buf, physics.tap(rng, 0.92 + 0.22 * u, 0.9 + 0.3 * float(force)), float(at) - 0.001, g, float(pan))
+        g = float(force) if tone else 0.55 + 0.45 * float(force) ** 0.5
+        physics._add(buf, physics.tap(rng, float(tone[0]) if tone else 0.92 + 0.22 * u, 0.9 + 0.3 * float(force)),
+                     float(at) - 0.001, g, float(pan))
     if len(hits):
         buf = physics._room(buf, rng)
-    else:                                                    # бросок: шорох по скорости чехла
-        v = np.linalg.norm(np.diff(mv["front"][1:], axis=0), axis=1)
-        s = physics.scrape(v / v.max(), total)
-        buf[:len(s)] += s
+    if speed is not None:                                    # скользит: шорох по скорости; рядом с ударом — фоном
+        s = physics.scrape(speed, total)
+        buf[:len(s)] += (0.22 if len(hits) else 1.0) * s
     a = int(round(start * physics.SR))
     x = buf[a:a + int(round(dur * physics.SR))].copy()
     if len(x) < 0.1 * physics.SR or np.abs(x).max() < 1e-3:
@@ -46,13 +62,27 @@ def track(shot: str, start: float, dur: float, seed: int = 3) -> np.ndarray | No
     return 0.89 * x / np.abs(x).max()
 
 
+def main_hit(shot: str, start: float, dur: float) -> float | None:
+    """Секунда главного удара от начала куска: удар, который монтаж ставит на бит (accent сцены), иначе — самый сильный
+    из попавших в кусок. None — ударов в куске нет."""
+    from render3d import motion_scenes as mo
+    got = _move(shot)
+    hits = got[0] if got else ()
+    inside = [h for h in hits if start + 0.02 <= h[0] <= start + dur - 0.06]
+    if not inside:
+        return None
+    want = (mo.SCENES.get(shot) or {}).get("accent")
+    best = min(inside, key=lambda h: abs(h[0] - want)) if want else max(inside, key=lambda h: h[1])
+    return round(float(best[0]) - start, 3)
+
+
 def add(cues: list[dict], clips: list[dict], segments: list, fps: int, sfx_dir: Path, tag: str = "",
         log=print) -> list[str]:
     """Звук сцены — на её бит. → имена собранных файлов (для библиотеки звуков, вид «scene»)."""
     names = []
     for k, (sg, cl) in enumerate(zip(segments, clips)):
         shot = str(cl.get("lib3d") or "").rsplit("_", 1)[0]
-        if not shot.startswith("sc_sea_"):
+        if not shot.startswith(("sc_sea_", "sc_mo_")):
             continue
         dur = cl["durationInFrames"] / fps
         try:
@@ -67,6 +97,9 @@ def add(cues: list[dict], clips: list[dict], segments: list, fps: int, sfx_dir: 
         physics.write(x, Path(sfx_dir) / name)
         cues.append({"t": round(cl["from"] / fps, 3), "kind": KIND, "gain_db": GAIN.get(shot, -8.0), "force": True, "file": name,
                      "len": round(dur, 3)})
+        at = main_hit(shot, float(sg.src_start), dur)
+        if at is not None:                                    # громкость — от музыки в этот миг (audio/live_click)
+            cues[-1] |= {"accent": at, "over": OVER.get(shot, OVER_ALL)}
         log(f"  звук сцены {shot}: из симуляции, {dur:.2f} с")
         names.append(name)
     return names

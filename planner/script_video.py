@@ -53,8 +53,18 @@ def lib3d_pick(lib: dict, kind: str, color: str, dur_s: float, key: str, text: s
     return opts[sum(map(ord, key)) % len(opts)]
 
 
-def lib3d_segment(cid: str, e: dict, dur_s: float, color: str) -> Segment:
-    """Отрезок клипа библиотеки: с ~12 % длины (камера и свет уже в движении), длина — как у бита."""
+def on_beat(e: dict, st: float, dur_s: float, beat: float) -> float:
+    """Сдвинуть начало куска 3D-сцены так, чтобы её удар (accent, секунда клипа: чехол упал, шар сел) пришёлся на бит
+    музыки внутри куска — не на саму склейку. Нет удара или не помещается — начало прежнее."""
+    L = e.get("frames", 75) / e.get("fps", 30)
+    opts = [float(e["accent"]) - k * beat for k in range(1, round(dur_s / beat))] if e.get("accent") and beat else []
+    opts = [x for x in opts if -1e-6 <= x <= L - dur_s + 1e-6]
+    return round(max(0.0, min(opts, key=lambda x: abs(x - st))), 3) if opts else st
+
+
+def lib3d_segment(cid: str, e: dict, dur_s: float, color: str, beat: float = 0.0) -> Segment:
+    """Отрезок клипа библиотеки: с ~12 % длины (камера и свет уже в движении), длина — как у бита; beat — секунд между
+    ударами музыки: у сцены с ударом (accent) он попадает в бит."""
     L = e.get("frames", 75) / e.get("fps", 30)
     st = round(max(0.0, min(L - dur_s, 0.12 * L)), 3)
     if e.get("shot") == "open_reveal":                   # створка открывается на 25–80 % клипа — бит кончается
@@ -67,6 +77,7 @@ def lib3d_segment(cid: str, e: dict, dur_s: float, color: str) -> Segment:
         st = 0.0
     elif e.get("end_at"):                                # сцена Plaire: бит кончается, когда действие завершено
         st = round(max(0.0, min(L - dur_s, float(e["end_at"]) * L - dur_s)), 3)   # (чехол сел, створка открыта)
+        st = on_beat(e, st, dur_s, beat)
     return Segment(file_id="lib3d", name=f"lib3d/{e['file']}", shot_id=f"lib3d:{cid}", src_start=st,
                    src_dur=round(dur_s, 3), hdr=False, bbox=[0.0, 0.0, 1.0, 1.0], locked=True, color=color,
                    shake=0.0)
@@ -660,7 +671,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     for i, ch in enumerate(cast["chosen"]):
         b, s, d = ch["beat"], ch["shot"], ch["dur"]
         if ch.get("lib3d"):                                 # сцена Blender: чистые склейки, у клипа своя камера
-            segments.append(lib3d_segment(*ch["lib3d"], d, C))
+            segments.append(lib3d_segment(*ch["lib3d"], d, C, 60.0 / bpm))
             clips[-1].pop("transitionOut", None)
             clips.append({"src": "", "from": frames(t, fps), "durationInFrames": frames(t + d, fps) - frames(t, fps),
                           "pushIn": [1.0, 1.0], "role": b["role"], "n": b["n"], "lib3d": ch["lib3d"][0],

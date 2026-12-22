@@ -198,10 +198,11 @@ def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], s
                         # резкая остановка (Apple §4.3): −6 дБ (было −12 — владелец 04.12: «музыка волнами»)
                         ",volume='if(" + "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in duck) + ",0.5,1)':eval=frame"
                         if duck else ""), "-c:a", "pcm_f32le", str(music)], check=True)
-    # щелчок на закрытии чехла громче музыки на любом треке (владелец 22.12): его громкость — от музыки в этот миг
+    # щелчок на закрытии чехла громче музыки на любом треке (владелец 22.12), удар 3D-сцены — вровень с ней:
+    # громкость — от музыки в этот миг
     try:
         stem = physics.load(music)
-        if stem is not None and any(c.get("shut") for c in sfx_cues):
+        if stem is not None and any(c.get("shut") or c.get("accent") is not None for c in sfx_cues):
             sfx_cues[:], stem = live_click.over_music(sfx_cues, stem, sfx_dir)
             _write_f32(stem, music)
     except Exception as e:                                # noqa: BLE001 — щелчок останется на прежней громкости

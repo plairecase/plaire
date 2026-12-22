@@ -12,7 +12,8 @@ _autoedit_state). В лог и в отчёт — имена файлов, без
 Планы трёх модулей: студийные blender_library.SHOTS (mp4), пакет под reference blender_pack.SHOTS — чехол без фона
 (WebM VP9 с альфа-каналом + точки деталей для выносок в manifest) и тёмное кино (mp4), и 10 сцен Plaire
 blender_scenes.SHOTS (владелец 18.12) — полный кадр в декорации (mp4) с цветом надписи (`ink`) в manifest,
-sea_scenes.SHOTS (22.12) — то же, но с настоящей физикой (MuJoCo) на камне у моря.
+sea_scenes.SHOTS (22.12) — то же, но с настоящей физикой (MuJoCo) на камне у моря, motion_scenes.SHOTS (22.12) —
+сцены 3D motion: физика, штукатурка в цветах сайта, низкое солнце; когда их хватает, ролик дня берёт только их.
 """
 from __future__ import annotations
 
@@ -83,9 +84,10 @@ def script_hash(shot: str | None = None) -> str:
     своей функции сцены и sets.py (материалы декорации), студийные — только от blender_library.py и лукдева: правка
     пакета или сцен не перерисовывает студийную библиотеку, правка одной сцены — другие сцены и пакет."""
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, sea_scenes as sea
-    if shot in sea.SHOTS:                                  # сцены у моря — свой свет и своё движение (MuJoCo)
-        return hashlib.sha1(sea.source_key(shot).encode()).hexdigest()[:10]
+    from render3d import blender_scenes as scenes, motion_scenes as mo, sea_scenes as sea
+    for own in (sea, mo):                                  # свой свет и своё движение — ключ считает сам модуль
+        if shot in own.SHOTS:
+            return hashlib.sha1(own.source_key(shot).encode()).hexdigest()[:10]
     h = hashlib.sha1()
     files = ["render3d/blender_library.py", "render3d/lookdev.py"] + (
         ["render3d/blender_pack.py", "render3d/sets.py"] if shot in pack.SHOTS else
@@ -100,15 +102,15 @@ def script_hash(shot: str | None = None) -> str:
 def all_shots() -> dict:
     from render3d import blender_library as bl
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, sea_scenes as sea
-    return {**bl.SHOTS, **pack.SHOTS, **scenes.SHOTS, **sea.SHOTS}
+    from render3d import blender_scenes as scenes, motion_scenes as mo, sea_scenes as sea
+    return {**bl.SHOTS, **pack.SHOTS, **scenes.SHOTS, **sea.SHOTS, **mo.SHOTS}
 
 
 def module_of(shot: str):
     from render3d import blender_library as bl
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, sea_scenes as sea
-    return pack if shot in pack.SHOTS else scenes if shot in scenes.SHOTS else sea if shot in sea.SHOTS else bl
+    from render3d import blender_scenes as scenes, motion_scenes as mo, sea_scenes as sea
+    return next((m for m in (pack, scenes, sea, mo) if shot in m.SHOTS), bl)
 
 
 def shot_kind(shot: str) -> str:
@@ -342,9 +344,12 @@ def cmd_plan(a) -> int:
         cv2.imwrite(str(WORK / "colour.jpg"), np.vstack([np.hstack(p) for p in swatches]))
 
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, sea_scenes as sea
+    from render3d import blender_scenes as scenes, motion_scenes as mo, sea_scenes as sea
+    own = [*sea.SHOTS, *mo.SHOTS] if is_twin(lc) else []         # с физикой и motion — только с новым чехлом
     shots = (lc["shots"] or list(bl.SHOTS)) + (lc.get("pack_shots") or list(pack.SHOTS)) \
-        + (lc.get("scene_shots") or [*scenes.SHOTS, *(sea.SHOTS if is_twin(lc) else ())])   # у моря — только двойник
+        + (lc.get("scene_shots") or [*scenes.SHOTS, *own])
+    if a.shots:                                                  # названные вручную — даже если их нет в scene_shots
+        shots += [*scenes.SHOTS, *own]
     if a.shots:                                                  # ручной запуск: только названные планы
         want = {x.strip() for x in a.shots.split(",") if x.strip()}
         shots = [s for s in shots if s in want]
@@ -484,6 +489,7 @@ def cmd_repair(_a) -> int:
 
 
 MIN_TWIN_SCENES = 4            # столько сцен с новым чехлом хватает, чтобы не показывать прежние
+MIN_MOTION = 4                 # столько сцен 3D motion хватает, чтобы ролик дня брал только их (владелец 22.12)
 
 
 def daily_clips(man: dict, twin: bool = False) -> dict:
@@ -497,6 +503,10 @@ def daily_clips(man: dict, twin: bool = False) -> dict:
             for k in mine:
                 if k not in new:
                     clips.pop(k)
+        motion = [k for k in mine if k in new and k.startswith("sc_mo_")]
+        if len(motion) >= MIN_MOTION:                          # «не как ИИ видео, а скорее как 3d motion»
+            for k in set(mine) - set(motion):
+                clips.pop(k, None)
     return {k: v for k, v in clips.items() if v.get("file")}
 
 
@@ -554,8 +564,9 @@ def cmd_finish(a) -> int:
             from render3d import blender_scenes as scenes
             entry["ink"] = scenes.ink_of(pngs[::max(1, len(pngs) // 6)])
             about = module_of(x["shot"]).SCENES[x["shot"]]
-            if about.get("end_at"):
-                entry["end_at"] = about["end_at"]
+            for what in ("end_at", "accent"):                  # где кончить кусок; секунда удара — на бит музыки
+                if about.get(what):
+                    entry[what] = about[what]
         pts = d / "points.json"
         if pts.exists():
             entry["points"] = json.loads(pts.read_text())      # {кадр: {деталь: [x, y, видно]}} — для выносок

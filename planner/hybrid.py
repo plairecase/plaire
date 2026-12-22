@@ -427,7 +427,7 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
                 notes.append(f"гибрид: {cid_d} короче бита {ci + 1} — реальный кадр")
                 continue
             scene = what.startswith("sc_")
-            plan.segments[ci] = lib3d_segment(cid_d, e_d, plan.segments[ci].src_dur, C)
+            plan.segments[ci] = lib3d_segment(cid_d, e_d, plan.segments[ci].src_dur, C, 60.0 / plan.bpm if plan.bpm else 0.0)
             c = clips[ci]
             for key in ("offsetY", "zoom", "fill", "fillColor", "fillGradient", "roomFor", "detailPull", "slide"):
                 c.pop(key, None)

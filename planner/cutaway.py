@@ -20,9 +20,9 @@ MIN_S, MAX_S = 1.35, 2.5   # короче — сцену не успеть ра�
 GOOD_TOTAL_S, MAX_TOTAL_S = 10.2, 11.1
 REST_DAYS = 2              # сцену с новым чехлом берём раньше прежних, если её не было последние два ролика дня
 MAX_BEATS = 4              # с пяти битов сцену в середину ставит сам гибрид
-NOTE = ("Beat 9 is a short wordless 3D product scene (daylight or sunset set, sometimes several cases) placed on "
-        "purpose between two real shots: it is a cutaway, not a change of location. Do not fail one_location or "
-        "shots_feel_continuous for it.")
+NOTE = ("Beat 9 is a short wordless 3D motion shot (cases falling, stacking, spinning or gliding on a sunlit plaster "
+        "set, sometimes several cases of both colours) placed on purpose between two real shots: it is a cutaway, not a "
+        "change of location. Do not fail one_location, one colour or shots_feel_continuous for it.")
 
 
 def settings(cfg: dict, preview: bool) -> dict | None:
