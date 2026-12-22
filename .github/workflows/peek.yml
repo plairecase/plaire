@@ -32,15 +32,14 @@ permissions:
 jobs:
   peek:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
       - name: ffmpeg и rclone
-        run: |
-          sudo timeout 240 apt-get update -qq && sudo timeout 300 apt-get install -y -qq ffmpeg rclone fonts-dejavu-core
+        run: bash scripts/install_tools.sh
       - name: Подключить Google Диск
         env:
           GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}

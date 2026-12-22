@@ -23,7 +23,7 @@ jobs:
           cache: pip
       - name: ffmpeg и rclone
         run: |
-          sudo timeout 240 apt-get update -qq && sudo timeout 300 apt-get install -y -qq ffmpeg rclone
+          bash scripts/install_tools.sh
           pip install -q opencv-python-headless numpy
       - name: Подключить Google Диск
         env:

@@ -33,8 +33,7 @@ jobs:
           python-version: "3.13"
           cache: pip
       - name: ffmpeg и rclone
-        run: |
-          sudo timeout 240 apt-get update -qq && sudo timeout 300 apt-get install -y -qq ffmpeg rclone fonts-dejavu-core
+        run: bash scripts/install_tools.sh
       - name: Пакеты Python
         run: pip install -q -r requirements.txt
       - name: Кеш исходников (только чтение)

@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT))
 from analyze import drive                      # noqa: E402
 from planner import media                      # noqa: E402
 
-FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+FONT = str(ROOT / "remotion/public/fonts/TikTokSans-600-normal.ttf")      # свой шрифт — без установки пакетов
 
 
 def sheet_filter(fps: float, hdr: bool, tonemap: str, cols: int, rows: int, font: str | None) -> str:
