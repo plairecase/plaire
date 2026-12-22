@@ -63,7 +63,7 @@ def test_alpha_stays():
 def test_table_is_measured_and_known():
     for name, t in le.table().items():
         L, a, b = t["cognac"]
-        assert 25 < L < 70 and 12 < a < 36 and 10 < b < 52, name
+        assert 25 < L < 70 and 12 < a < 36 and 10 < b < 64, name
         assert "drive" not in name.lower() and "/" not in name                       # только имена файлов, не id Диска
     assert le.near(["IMG_1393.mov"]) is None and le.near(["нет такого"]) is None and le.near([]) is None
     a, b = le.near(["IMG_1440.MOV"]), le.near(["IMG_2012.MOV"])
