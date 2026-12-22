@@ -36,3 +36,34 @@ def test_done_folder_gives_one_sheet_per_video(monkeypatch, tmp_path):
 def test_done_path_cannot_climb_out(monkeypatch):
     monkeypatch.setattr(ps.drive, "list_files_recursive", lambda folder: 1 / 0)
     assert ps.main(["--", "Done/../Videos"]) == 1
+
+
+def test_moments_names_with_minus_and_cuts():
+    assert ps.moments("IMG_1955.mov@1.5+2.9, -674.MP4@6.5+0.3-3.3") == [
+        ("IMG_1955.mov", [1.5, 2.9], []), ("-674.MP4", [6.5], [(0.3, 3.3)])]
+
+
+def test_pieces_go_only_to_the_state_folder(monkeypatch, tmp_path):
+    up, cmds = [], []
+    monkeypatch.setattr(ps, "ROOT", tmp_path)
+    monkeypatch.setattr(ps.drive, "read_json", lambda *a: {"files": {"1": {"name": "A.MOV", "probe": {"hdr": False}}}})
+
+    def dl(folder, path, dest, size=None, fid=None):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(b"0")
+        return dest
+
+    def run(cmd, **kw):
+        cmds.append(cmd)
+        Path(cmd[-1]).write_bytes(b"x")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(ps.drive, "download", dl)
+    monkeypatch.setattr(ps.drive, "upload", lambda local, path: up.append(path))
+    monkeypatch.setattr(ps.subprocess, "run", run)
+    import json
+    cfg = json.loads((Path(__file__).resolve().parents[1] / "config.json").read_text())
+    assert ps.pieces("A.MOV@1.5+2-4,нет.MOV@1", cfg) == 0
+    st = cfg["drive"]["state"]
+    assert up == [f"{st}/peek/full_A.MOV_1.50.jpg", f"{st}/peek/cut_A.MOV_2.00.mp4"]
+    assert cmds[1][cmds[1].index("-t") + 1] == "2.000"

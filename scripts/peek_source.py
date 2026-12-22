@@ -8,6 +8,8 @@
     python scripts/peek_source.py "Done/2026-12-21" --fps 2      # готовые ролики дня (все .mp4 папки)
     python scripts/peek_source.py "*" --fps 4                    # все исходники базы → peek/eye_<имя>_<n>.jpg
     python scripts/peek_source.py "IMG_1948.MOV,IMG_8801.MOV"    # несколько исходников — так же
+    python scripts/peek_source.py "IMG_1955.mov@1.5+2.9,IMG_8801.MOV@2.6"   # отдельные кадры 1080 px → peek/full_<имя>_<с>.jpg
+    python scripts/peek_source.py "IMG_1955.mov@0.3-3.3"         # кусок дубля, лёгкая копия 540 px → peek/cut_<имя>_<с>.mp4
 
 «*» и список — для разметки глазами (qc/seen.json, 22.12): карту кадров размечала дешёвая модель, и в дубле
 6796620381629818176.MP4 она приняла раскрытый чехол за закрытый — под него встала бы «Shuts with a click».
@@ -74,6 +76,48 @@ def many(names: list[str] | None, a, cfg: dict) -> int:
     return 0 if done else 1
 
 
+def moments(text: str) -> list[tuple[str, list[float], list[tuple[float, float]]]]:
+    """«A.mov@1.5+2.9,B.MOV@0.3-3.3» → [(имя, [кадры, с], [(с, по)])]. Имя исходника может начинаться с «-»."""
+    out = []
+    for x in (x.strip() for x in text.split(",")):
+        name, _, when = x.rpartition("@")
+        stills, cuts = [], []
+        for w in when.split("+"):
+            a, dash, b = w.partition("-")
+            cuts.append((float(a), float(b))) if dash else stills.append(float(a))
+        out.append((name, stills, cuts))
+    return out
+
+
+def pieces(text: str, cfg: dict) -> int:
+    """Отдельные кадры во всю ширину и лёгкие куски дублей: рассмотреть материал (фольга, 22.12) и примерить монтаж."""
+    dcfg = cfg["drive"]
+    index = drive.read_json(f"{dcfg['state']}/clips_index.json", {})
+    work, done = ROOT / "work" / "peek", 0
+    for name, stills, cuts in moments(text):
+        f = next((x for x in (index.get("files") or {}).values() if x.get("name") == name and not x.get("deleted")), None)
+        if not f:
+            print(f"нет такого исходника в индексе: {name}")
+            continue
+        src = drive.download(dcfg["sources"], f.get("path") or name, work / "src" / name, f.get("size"), f.get("id"))
+        tm = media.TONEMAP[cfg["render"]["hdr_tonemap"]] + "," if (f.get("probe") or {}).get("hdr") else ""
+        jobs = [(work / f"full_{name}_{t:.2f}.jpg", ["-ss", f"{t:.3f}", "-i", str(src), "-vf", f"{tm}scale=1080:-2",
+                                                     "-frames:v", "1", "-q:v", "2"]) for t in stills]
+        jobs += [(work / f"cut_{name}_{a:.2f}.mp4", ["-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", str(src), "-vf",
+                                                     f"{tm}scale=540:-2,fps=30,format=yuv420p", "-c:v", "libx264", "-crf", "23",
+                                                     "-preset", "medium", "-c:a", "aac", "-b:a", "96k"]) for a, b in cuts]
+        for out, args in jobs:
+            r = subprocess.run(["ffmpeg", "-v", "error", "-y", *args, str(out)], capture_output=True, text=True)
+            if r.returncode != 0 or not out.exists():
+                print(f"{name}: ffmpeg: " + (r.stderr or "")[-300:])
+                continue
+            drive.upload(out, f"{dcfg['state']}/peek/{out.name}")
+            done += 1
+        print(f"{name}: кадров {len(stills)}, кусков {len(cuts)}")
+        src.unlink(missing_ok=True)
+    return 0 if done else 1
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("name")
@@ -85,6 +129,8 @@ def main(argv=None) -> int:
     dcfg = cfg["drive"]
     if a.name.split("/")[0] == dcfg["done"]:
         return done_sheets(a, cfg)
+    if "@" in a.name:
+        return pieces(a.name, cfg)
     if a.name == "*" or "," in a.name:
         return many(None if a.name == "*" else [x.strip() for x in a.name.split(",") if x.strip()], a, cfg)
     index = drive.read_json(f"{dcfg['state']}/clips_index.json", {})
