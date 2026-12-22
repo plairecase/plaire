@@ -48,9 +48,12 @@ CAM = [
     (4.45, (11.5, -24.5, 26.0), None, 40),
     (4.92, (9.0, -20.0, 21.5), (1.34, -3.53, 0.0), 40),   # щелчок: чехол-остриё чуть выше центра, под ним — место
     (5.55, (5.2, -20.5, 21.5), (0.64, -3.64, 0.0), 40),   # под надпись на камне
-    (7.30, (0.0, 8.0, 139.0), (0.0, 13.8, 0.0), 40),      # взлёт: сердце целиком; дальше — только плавное торможение
-    (9.90, (0.0, 8.2, 147.0), (0.0, 13.9, 0.0), 40),      # (вверх, без наезда на логотип)
+    (7.30, (0.0, -44.5, 56.0), (0.0, 52.0, 0.0), 26),     # отъезд краном: сердце целиком, над ним — закатное море
+    (9.90, (0.0, -47.5, 59.5), (0.0, 54.0, 0.0), 26),     # дальше — только плавное торможение (без наезда на логотип)
 ]
+SKY_END, SUN_DOWN = 102.0, 2.6             # в финале закат повёрнут к сердцу, солнце — у самой воды (градусы);
+#                                            поворот — пока неба нет в кадре
+FAR = 8.0                                  # дальний край плиты: ближе к сердцу — в кадре больше моря
 LEAD, AIM_Z = 0.03, 4.6                    # взгляд чуть впереди волны; выше стола — над чехлами остаётся место тексту
 
 
@@ -117,7 +120,7 @@ def camera_path(film: dict, n: int, fps: int = FPS, dense: bool = False):
     d = T - P
     d /= np.linalg.norm(d, axis=1, keepdims=True)
     foc = np.sum((F - P) * d, 1)
-    lens = np.interp(ts, x, [c_[3] for c_ in CAM])
+    lens = _gauss(np.interp(ts, x, [c_[3] for c_ in CAM])[:, None], 0.16, rate)[:, 0]
     if dense:
         return P, T, lens, k
     return P[::k][:n], T[::k][:n], lens[::k][:n], foc[::k][:n]
@@ -159,11 +162,11 @@ def stone():
     return g.m
 
 
-def table():
-    """Плита 150 × 170 см со скруглённым краем."""
+def table(far: float = 10.5):
+    """Плита 150 × 170 см со скруглённым краем; far — дальний край (в единицах сцены)."""
     import bpy
     me = bpy.data.meshes.new("table")
-    x0, x1, y0, y1, z0 = -7.5, 7.5, -6.5, 10.5, -0.6
+    x0, x1, y0, y1, z0 = -7.5, 7.5, -6.5, far, -0.6
     v = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, 0), (x1, y0, 0), (x1, y1, 0), (x0, y1, 0)]
     f = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
     me.from_pydata(v, [], f)
@@ -228,6 +231,92 @@ def world(hdri: Path, strength: float = 0.68):
     bg.inputs["Strength"].default_value = strength
 
 
+def water(frames: int = 300, level: float = -16.0):
+    """Спокойное море до горизонта вместо мягкой панорамы: зеркалит её закат. Рябь — шум трёх размеров (волны ~1.3 м,
+    40 и 12 см; единица сцены — 10 см), каждый бежит со скоростью настоящей волны такой длины (√(gλ/2π)) и чуть
+    меняет форму. Дорожка — только от солнца, которое видно в кадре: лампы сцены до воды не достают (sea_off)."""
+    import bpy
+    from render3d.case_look import _G
+    r = 6000.0
+    me = bpy.data.meshes.new("water")
+    me.from_pydata([(-r, -r, 0), (r, -r, 0), (r, r, 0), (-r, r, 0)], [], [(0, 1, 2, 3)])
+    ob = bpy.data.objects.new("water", me)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.location.z = level
+    g = _G("water")
+    g.b.inputs["Base Color"].default_value = (0.012, 0.026, 0.032, 1)
+    g.b.inputs["Roughness"].default_value = 0.07
+    g.b.inputs["IOR"].default_value = 1.33
+    co = g.node("ShaderNodeTexCoord").outputs["Object"]
+    h = None
+    # размер шума (1/единица), высота, скорость (единиц/с), откуда ветер (градусы)
+    for scale, amp, run, wind in ((0.075, 0.55, 14.2, 24.0), (0.26, 0.13, 7.9, -9.0), (0.85, 0.028, 4.3, 47.0)):
+        mp = g.node("ShaderNodeMapping")
+        mp.inputs["Rotation"].default_value = (0, 0, math.radians(wind))
+        mp.inputs["Scale"].default_value = (1.0, 1.9, 1.0)         # гребни длиннее поперёк хода волны
+        g.link(co, mp.inputs["Vector"])
+        loc = mp.inputs["Location"]
+        for f in (0, frames):
+            loc.default_value = (0.0, 1.9 * run * f / FPS, 0.0)
+            loc.keyframe_insert("default_value", frame=f)
+        n = g.node("ShaderNodeTexNoise")
+        n.noise_dimensions = "4D"
+        g.link(mp.outputs["Vector"], n.inputs["Vector"])
+        n.inputs["Scale"].default_value = scale
+        n.inputs["Detail"].default_value = 2.0
+        n.inputs["Roughness"].default_value = 0.5
+        w = n.inputs["W"]
+        for f, v in ((0, 0.0), (frames, 0.35 * frames / FPS)):
+            w.default_value = v
+            w.keyframe_insert("default_value", frame=f)
+        a = g.math("MULTIPLY", n.outputs["Fac"], amp)
+        h = a if h is None else g.math("ADD", h, a)
+    for c in _curves(g.m.node_tree):
+        for k in c.keyframe_points:
+            k.interpolation = "LINEAR"
+    bump = g.node("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 1.0
+    bump.inputs["Distance"].default_value = 1.0
+    g.link(h, bump.inputs["Height"])
+    g.link(bump.outputs["Normal"], g.b.inputs["Normal"])
+    me.materials.append(g.m)
+    return ob
+
+
+def _curves(idb) -> list:
+    """Кривые анимации блока данных (в Blender 5 они лежат в слоях действия)."""
+    ad = idb.animation_data
+    if not ad or not ad.action:
+        return []
+    act = ad.action
+    if hasattr(act, "fcurves"):
+        return list(act.fcurves)
+    return [c for la in act.layers for st in la.strips for bag in st.channelbags for c in bag.fcurves]
+
+
+def sea_off(sea, *lamps) -> None:
+    """Лампы сцены не светят на воду — иначе рядом с дорожкой видимого солнца была бы вторая, от лампы."""
+    import bpy
+    col = bpy.data.collections.new("no_lamps")
+    col.objects.link(sea)
+    col.collection_objects[0].light_linking.link_state = "EXCLUDE"
+    for ob in lamps:
+        ob.light_linking.receiver_collection = col
+
+
+def turn_sky(t0: float, t1: float, az: float = SKY_END, down: float = SUN_DOWN) -> None:
+    """Плавно повернуть панораму к азимуту az и опустить солнце на down градусов к воде между t0 и t1 с — камера в
+    это время смотрит вниз, на чехол."""
+    import bpy
+    nt = bpy.context.scene.world.node_tree
+    mp = next(n for n in nt.nodes if n.bl_idname == "ShaderNodeMapping")
+    rot = mp.inputs["Rotation"]
+    a = float(rot.default_value[2])
+    for t, v, x in ((t0, a, 0.0), (t1, a + math.radians(SKY_AZ - az), math.radians(down))):
+        rot.default_value = (x, 0, v)
+        rot.keyframe_insert("default_value", frame=t * FPS)
+
+
 def bounce(energy: float = 95.0):
     """Белое полотно со стороны камеры: мягкий отсвет солнца в тени и в раскрытый чехол (как на съёмке)."""
     import bpy
@@ -241,6 +330,35 @@ def bounce(energy: float = 95.0):
     ob.rotation_quaternion = (Vector((0, 0.6, 0.2)) - ob.location).to_track_quat("-Z", "Y")
     ob.visible_camera = False
     return ob
+
+
+def inside_light(ob, energy: float = 45.0):
+    """Отсвет в раскрытый чехол со стороны камеры — только на него: без него подклад и фольга в тени створки, и не
+    видно, что внутри. Фольга здесь светлее и мятая — как на свету у окна, а не тёмное зеркало кожи."""
+    import bpy
+    from mathutils import Vector
+    d = bpy.data.lights.new("inside", "AREA")
+    d.shape, d.size, d.size_y, d.energy, d.color = "RECTANGLE", 2.4, 1.6, energy, (1.0, 0.88, 0.72)
+    lamp = bpy.data.objects.new("inside", d)
+    bpy.context.scene.collection.objects.link(lamp)
+    lamp.visible_camera = False
+    lamp.location = (0.9, -3.6, 2.2)
+    lamp.rotation_mode = "QUATERNION"
+    lamp.rotation_quaternion = (Vector((0.05, -0.05, 0.25)) - lamp.location).to_track_quat("-Z", "Y")
+    col = bpy.data.collections.new("only_open")
+    col.objects.link(ob)
+    lamp.light_linking.receiver_collection = col
+    for s in ob.material_slots:
+        if s.material.name.startswith("foil"):
+            nt = s.material.node_tree
+            b = next(n for n in nt.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled")
+            b.inputs["Base Color"].default_value = (1.0, 0.63, 0.15, 1)
+            b.inputs["Metallic"].default_value, b.inputs["Roughness"].default_value = 0.78, 0.24
+            for n in nt.nodes:
+                if n.bl_idname == "ShaderNodeBump":
+                    n.inputs["Strength"].default_value = 1.0
+                    n.inputs["Distance"].default_value *= 7
+    return lamp
 
 
 def sun(energy: float = 6.0, angle: float = 1.6, color=(1.0, 0.75, 0.47)):
@@ -300,10 +418,11 @@ def build(film: dict, hdri: Path, frames: list[int], detail: float = 1.0, fstop:
                         @ Matrix.Rotation(fa, 4, "Z") @ Matrix.Rotation(math.radians(-90), 4, "X"))
     for i, f in enumerate(need):
         cl.set_angle(fin, a_[i], f if max(a_) - min(a_) > 0.05 else None)
-    table()
+    table(FAR)
     world(hdri)
-    sun()
-    bounce()
+    turn_sky(film["click"] + 0.1, film["click"] + 1.2)
+    sea_off(water(len(film["pos"])), sun(), bounce())
+    inside_light(fin)
     cd = bpy.data.cameras.new("cam")
     cam = bpy.data.objects.new("cam", cd)
     sc.collection.objects.link(cam)

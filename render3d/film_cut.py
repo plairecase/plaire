@@ -234,10 +234,10 @@ class Titles:
         t0 = self.click + 4 * self.beat
         op = fade(t, t0 - 0.5 / FPS, 99, 0.20)
         if op > 0:
-            paint(img, printed(self.cam, t, self.logo, (0.0, 24.9), 26.0, 0.0), op * 0.97)
+            paint(img, printed(self.cam, t, self.logo, (0.0, 25.6), 21.0, 0.0, 1.62), op * 0.97)
         op = fade(t, t0 + 0.5 * self.beat, 99, 0.25)
         if op > 0:
-            paint(img, printed(self.cam, t, self.site, (0.0, 18.4), 15.0, 0.0), op * 0.95)
+            paint(img, printed(self.cam, t, self.site, (0.0, 18.4), 12.5, 0.0, 1.62), op * 0.95)
 
 
 # ------------------------------------------------------------------ сборка

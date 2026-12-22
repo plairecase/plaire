@@ -237,7 +237,7 @@ def source_key(shot: str) -> str:
     own = parts(here / "sea_scenes.py", ("camera", "build", "render"))
     look = parts(here / "domino_film.py", ("CM", "SUN_AZ", "SUN_EL", "SKY_AZ", "HDRI", "HDRI_SUN_U", "stone", "table",
                                            "soft_sky", "world", "bounce", "sun", "settings", "look_quat", "TONE",
-                                           "closed_case"))
+                                           "closed_case", "water", "_curves", "sea_off"))
     move = hashlib.sha1((MOTION / f"{shot}.npz").read_bytes()).hexdigest()
     return own + look + move + repr(SHOTS[shot][1:]) + repr(CAMS[shot])
 
@@ -283,8 +283,7 @@ def build(shot: str, model: str, color: str, frames: int, tune: dict | None = No
         objs.append(ob)
     film.table()
     film.world(hdri)
-    film.sun()
-    film.bounce()
+    film.sea_off(film.water(len(mv["pos"])), film.sun(), film.bounce())
     cd = bpy.data.cameras.new("cam")
     cam = bpy.data.objects.new("cam", cd)
     sc.collection.objects.link(cam)

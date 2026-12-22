@@ -83,6 +83,24 @@ def test_camera_keeps_the_wave_in_frame():
     assert np.abs(np.diff(speed)).max() < 0.8                        # без рывков
 
 
+def test_ending_shows_the_whole_heart_under_the_sunset():
+    """Финал: сердце целиком в кадре, логотип и сайт — внутри него, над сердцем — горизонт и солнце."""
+    from render3d import film_cut
+    film = _film()
+    cam = film_cut.Camera(film)
+    p = film["poses"][:, :2]
+    ring = np.array([[x, y, 1.0] for x, y in p])
+    for t in (7.6, 9.8):
+        q = cam.project(t, ring) / [film_cut.W, film_cut.H]
+        assert 0.05 < q[:, 0].min() and q[:, 0].max() < 0.95 and 0.40 < q[:, 1].min() and q[:, 1].max() < 0.84
+        P, T, L = cam.at(t)
+        d = (T - P) / np.linalg.norm(T - P)
+        tilt = math.degrees(math.asin(-d[2]))
+        half = math.degrees(math.atan(18 / L))
+        assert half * 0.55 < tilt < half * 0.95                          # горизонт в верхней части кадра
+        assert abs(domino_film.SKY_END - math.degrees(math.atan2(d[1], d[0]))) < math.degrees(math.atan(10.125 / L)) * 0.8
+
+
 def test_taps_sound_exactly_on_hits():
     film = _film()
     beat = 0.6153
