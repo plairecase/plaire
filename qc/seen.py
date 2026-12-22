@@ -9,6 +9,7 @@
 - `spans` — [[с, по, буква], …] во времени исходника; буквы — qc/inside.CODE: n нет чехла, c закрыт,
   o открывают / закрывают, i открыт и внутри видно презерватив, e открыт, внутри не видно;
 - `shut` — секунды, когда створка легла на магнит (до кадра): туда ставится щелчок (audio/live_click);
+- `path` — [секунда, верх, низ чехла в сотых долях высоты кадра] каждые 0,5 с: куда можно ставить надпись и логотип;
 - `cuts` — планы по действиям (вместо кусков равной длины из индекса): start, end, vision — разметка поверх, frame,
   anchor, no_hook, note — как у кадров владельца (planner/picks.py).
 
@@ -60,6 +61,20 @@ def shuts(name: str) -> list[float] | None:
             out.append(float(a))
         was = {"c": "shut", "i": "open", "e": "open"}.get(c, was)
     return out
+
+
+def span(name: str, a: float, b: float) -> tuple[float, float] | None:
+    """Верх и низ чехла (доли высоты кадра 9:16) за весь кусок [a, b] исходника — по пути, снятому глазами; None —
+    дубль так не размечен или чехла в куске нет. Замер по цвету ошибается, когда чёрный чехол снят на чёрной сумке
+    (IMG_2007), а рамка плана — одна на весь план, хотя чехол за это время уходит на полкадра."""
+    path = (takes().get(name) or {}).get("path") or []
+    pts = [x for x in path if a <= x[0] <= b]
+    for t in (a, b):                                     # на краях куска — между соседними отметками
+        for p, q in zip(path, path[1:]):
+            if p[0] <= t <= q[0] and q[0] - p[0] <= 0.75:
+                k = (t - p[0]) / (q[0] - p[0])
+                pts.append([t, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k])
+    return (round(min(x[1] for x in pts) / 100, 3), round(max(x[2] for x in pts) / 100, 3)) if pts else None
 
 
 def _ts(shot: dict, n: int | None = None) -> list[float]:

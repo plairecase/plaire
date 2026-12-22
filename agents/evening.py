@@ -481,6 +481,9 @@ def main(argv=None) -> int:
                 if keeps_old(prev, out):
                     log.append(f"Новый сценарий не вышел ({out.get('why') or 'нет победителя'}) — остаётся прежний "
                                f"{prev['winner']}")
+                    log += [f"Новый кандидат ({c['format']}, {c['color']}, {c['world']}): «{c['hook']}» — "
+                            + ("прошёл проверки кода" if c["passed"] else "выбыл: " + "; ".join(c["errors"][:3]))
+                            for c in out.get("candidates") or []]
                     out = prev
                 drive.write_json(f"{st}/agents/chosen/{day.isoformat()}.json",
                                  {k: v for k, v in out.items() if k != "candidates"} |

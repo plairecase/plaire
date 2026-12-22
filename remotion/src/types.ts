@@ -17,6 +17,9 @@ export type ClipSpec = {
   transitionIn?: Transition;
   transitionOut?: Transition;
   offsetY?: number;         // сдвиг кадра вниз, px (финал promote: чехол не под текстом)
+  // карточка конца: чехол на весь кадр, фон ровный — с кадра at за frames кадров картинка плавно съезжает вниз на px и
+  // освобождает верх под логотип (planner/script_video.card_spot)
+  slide?: {at: number; frames: number; px: number};
   startFrom?: number;       // с какого кадра клипа начинать (вторая половина плана после jump-zoom)
   role?: string;            // роль плана (для разбивки и проверок)
   punch?: boolean;          // вторая половина плана после резкого наезда
@@ -82,6 +85,9 @@ export type EndFrameSpec = {
   scrim?: boolean;
   logo?: string | null;     // файл логотипа владельца (public/brand_logo); нет — векторный PLAIRE
   logoAspect?: number;      // высота / ширина файла логотипа
+  top?: number;             // верх карточки, px: там, где нет чехла (planner/script_video.card_spot); обычно 300
+  size?: number;            // 1 — обычная; 0.82 — поменьше, чтобы не лечь на чехол
+  deep?: boolean;           // чехол на весь кадр — затемнение гуще
 };
 
 export type Layer3D = {

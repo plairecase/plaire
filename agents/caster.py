@@ -20,6 +20,7 @@ COMPAT = {"open": {"open", "closing"}, "closed": {"closed", "opening"},
 # действие, ради которого бит берёт план, должно попасть в его кусок (карта кадров), даже если надпись его не называет
 ACTION = {"close_click": ("shut",), "open_action": ("click",), "open_inside": ("inside",), "open_shows_2": ("inside",)}
 GUEST = 2.0                       # план из другого мира под надпись с доказательством — позади своих
+CROWD = 2.5                       # чехол во весь кадр: надпись или логотип конца легли бы на него (22.12)
 EDGE = 0.15                       # край дубля, который не берём (мигание, рука входит в кадр)
 # надпись про размер чехла («Looks like a mini wallet», «Ultra-slim», «Small box»)
 SIZE_TEXT = re.compile(r"(?i)\b(mini|slim|small|tiny|size|sized|compact)\b")
@@ -176,6 +177,42 @@ def dodge(src: float, lo: float, hi: float, d: float, busy: list, fits) -> float
     return min(opts, key=lambda x: abs(x - src), default=src)
 
 
+def crowd(b: dict, s: dict, d: float, x: float) -> int:
+    """Сколько надписей ляжет на чехол в куске [x, x + d]: надпись бита и логотип карточки конца — по пути чехла,
+    снятому глазами (qc/seen.span). Дубль так не размечен — 0 (место решает монтаж)."""
+    from planner import script_video as sv
+    from qc import seen
+    name, cs, txt = s["file"]["name"], b.get("card_s") or 0.0, b.get("on_screen") or ""
+    n = 0
+    if txt and seen.span(name, x, x + d - cs):
+        n += not sv.text_room(txt, sv.win_box(s, x, x + d - cs), v(s).get("world"))
+    if cs and seen.span(name, x + d - cs, x + d):
+        # 1.04 — обычный наезд за план (script_video: push_in)
+        n += sv.card_spot(*(960 + (y * 1920 - 960) * 1.04 for y in sv.win_box(s, x + d - cs, x + d)),
+                          plain=v(s).get("world") in sv.PLAIN_WORLDS) is None
+    return n
+
+
+def roomy_src(b: dict, s: dict, d: float, src: float, lo: float, hi: float, fits=lambda x: True) -> float:
+    """Начало куска, где надпись и логотип конца не ложатся на чехол: ближайшее к src из подходящих (fits)."""
+    best = crowd(b, s, d, src)
+    xs = [lo + 0.25 * k for k in range(int(max(0.0, hi - lo) / 0.25) + 1)] + [hi] if best else []
+    opts = [(crowd(b, s, d, x), abs(x - src), x) for x in xs if lo - 1e-6 <= x <= hi + 1e-6 and fits(x)]
+    return min((o for o in opts if o[0] < best), default=(0, 0, src))[2]
+
+
+def tight(b: dict, s: dict, d: float, first: bool = False) -> int:
+    """Надписей на чехле в лучшем куске плана — для оценки плана."""
+    lo, hi = s["shot"]["start"] + EDGE, s["shot"]["end"] - EDGE - d
+    hi, cl = max(lo, hi), claims_mod.by_frames(b.get("on_screen") or "")
+    if first and need_of(b) == "open_proof":
+        return crowd(b, s, d, hook_src(s, d, "open_proof"))
+    src = (claim_src(b, s, d) if cl else None) or (lo + hi) / 2
+    dt = d - (b.get("card_s") or 0.0)
+    return crowd(b, s, d, roomy_src(b, s, d, src, lo, hi, lambda x: not s["shot"].get("inside") or all(
+        claims_mod.shot_ok(c, s["shot"], x, x + dt) for c in cl)))
+
+
 def overlap(ctx, s: dict, a: float, b: float) -> float:
     return sum(max(0.0, min(b, y) - max(a, x)) for x, y in ctx.avoid_segments.get(s["file"]["id"], []))
 
@@ -256,8 +293,10 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
         size_beat = any(size_text(b_.get("on_screen") or "") and any(v(x).get("shows_size") for x in p_)
                         for b_, _, p_ in pools)
 
+        luck: dict = {}                                         # случайная добавка плана — одна на весь перебор
+
         def score(s, prev, used, first, need=None, text=""):
-            sc = v(s).get("hero_score", 0) / 3 + ctx.rng.random() * 0.8
+            sc = v(s).get("hero_score", 0) / 3 + luck.setdefault(s["shot"]["id"], ctx.rng.random() * 0.8)
             # владелец 21.12: «1951 должен остаться. Это показывает размеры чехла» — план масштаба (рядом ключи, часы,
             # духи) ставим под надпись про размер; ролик x21a поставил его под «Condom case, eco-leather»
             if v(s).get("shows_size"):
@@ -275,7 +314,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                     # второй раз (предпросмотр x19a 18.12: хук и бит 2 — IMG_1384, 4.4 с одного кадра)
                     still = v(prev).get("end_state") == "closed" and v(s).get("start_state") == "closed" \
                         and v(s).get("end_state") == "closed"
-                    sc += -6 if still else -4.5
+                    sc += -8 if still else -7
             # владелец 19.12: «ролик очень сильно похож на прошлый» — предпросмотры 19.12 и 20.12 собрались из тех же
             # 5 дублей в том же порядке. Дубль из роликов последних 2 дней — сильно назад (было −2 / −1: перевешивали
             # бонусы за улицу и смену мира); свежий дубль выигрывает, если он есть
@@ -319,15 +358,23 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                     sc += 0.8                                   # чехол целиком, с воздухом вокруг
             return sc
 
-        best = None
+        best, best_sum = None, 0.0
         mixed = bool(script.get("mix"))
+        tight_: dict = {}
 
-        def dfs(i, prev, used, acc):
-            nonlocal best
-            if best is not None:
-                return
+        def crowded(i, b, s, d):
+            k_ = (i, s["shot"]["id"], need_of(b))
+            if k_ not in tight_:
+                tight_[k_] = tight(b, s, d, i == 0)
+            return tight_[k_]
+
+        def dfs(i, prev, used, acc, total=0.0):
+            """Хук — самый сильный из тех, с кем ролик собирается; остальные планы — лучший набор целиком, а не по одному:
+            бит 2 забирал дубль, без которого биту 3 оставался только повтор хука (симуляция 22.12)."""
+            nonlocal best, best_sum
             if i == len(pools):
-                best = list(acc)
+                if best is None or total > best_sum:
+                    best, best_sum = list(acc), total
                 return
             b, d, pool = pools[i]
             # праздничный план (reuse_shots): кадров мало — план можно взять второй раз, но не в соседнем бите
@@ -339,16 +386,18 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             def seen(s):
                 return sum(1 for _, x, _ in acc[:-1] if x["file"]["id"] == s["file"]["id"])
             own = {x["shot"]["id"] for x in wide[i][2]}
-            opts = sorted((s for s in pool if ok_(s)),
-                          key=lambda s: score(s, prev, used, i == 0, need_of(b), b.get("on_screen") or "")
-                          - 4 * used.count(s["shot"]["id"])
-                          - 4 * seen(s) - GUEST * (s["shot"]["id"] not in own)
-                          - 6 * any(clash(x, s) for _, x, _ in acc),
-                          reverse=True)[:4]
-            for s in opts:
+            opts = sorted(((score(s, prev, used, i == 0, need_of(b), b.get("on_screen") or "")
+                            - 4 * used.count(s["shot"]["id"])
+                            - 6 * seen(s) - GUEST * (s["shot"]["id"] not in own)
+                            - 6 * any(clash(x, s) for _, x, _ in acc)
+                            - CROWD * crowded(i, b, s, d), -k_, s) for k_, s in enumerate(pool) if ok_(s)),
+                          key=lambda x: x[:2], reverse=True)[:4 if i < 3 else 2]
+            for val, _, s in opts:
                 acc.append((b, s, d))
-                dfs(i + 1, s, used + (s["shot"]["id"],), acc)
+                dfs(i + 1, s, used + (s["shot"]["id"],), acc, total + val)
                 acc.pop()
+                if i == 0 and best is not None:
+                    return
 
         reuse = bool(script.get("reuse_shots"))
         # хук: сначала — только «незатёртые» планы (тест 17.12: штраф −6 не спас — третий ролик запуска снова
@@ -434,6 +483,11 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                 src = dodge(src, lo, hi, d, busy.get(s["file"]["id"], []), lambda x: not by_map or fits(x, cl_))
             # кусок, где утверждение видно по кадрам, дальше не двигаем («глаз оператора» мог увести с щелчка)
             win_ = bool(want and fits(src, want)) or bool(cl_ and fits(src, cl_))
+            if not align:                                       # надпись и логотип в конце — не на чехле (22.12)
+                x_ = roomy_src(b, s, d, src, lo, max(lo, hi), lambda x: (not by_map or fits(x, want if win_ else cl_))
+                               and dodge(x, lo, hi, d, busy.get(s["file"]["id"], []), lambda _: True) == x)
+                if x_ != src:
+                    src, win_ = x_, True                        # и «глаз оператора» его дальше не двигает
             taken[s["shot"]["id"]] = src
             busy.setdefault(s["file"]["id"], []).append((src - pre, src + d))
             chosen.append({"beat": b, "shot": s, "src_start": round(src, 3), "dur": round(d, 3), "preroll": pre,

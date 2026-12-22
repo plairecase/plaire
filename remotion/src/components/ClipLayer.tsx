@@ -19,7 +19,7 @@ import {easeIn} from './anim';
  *  Камера плана (camera.pan / camera.roll): плавный проезд вбок/вверх и лёгкий поворот за план по кривой move —
  *    кадр всё время едет, без толчков. */
 // кадр, опущенный под текст: только верхний край растворяется в поле (по бокам кадр не уменьшен — без краёв)
-const FILL_MASK = 'linear-gradient(to bottom, transparent 0%, black 9%)';
+const fillMask = (k: number) => (k > 0.001 ? `linear-gradient(to bottom, transparent 0%, black ${(9 * k).toFixed(2)}%)` : undefined);
 
 const Clip: React.FC<{clip: ClipSpec; matte?: boolean}> = ({clip, matte}) => {
   const frame = useCurrentFrame();
@@ -43,6 +43,12 @@ const Clip: React.FC<{clip: ClipSpec; matte?: boolean}> = ({clip, matte}) => {
     }
     if (cam.roll) rot += cam.roll[0] + (cam.roll[1] - cam.roll[0]) * cm;
   }
+
+  // карточка конца: картинка съезжает вниз, верх — под логотип; край растворяется в поле по мере сдвига
+  const sl = clip.slide ? interpolate(frame, [clip.slide.at, clip.slide.at + clip.slide.frames], [0, 1],
+    {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: ease('move')}) : 0;
+  const offY = (clip.offsetY ?? 0) + (clip.slide ? clip.slide.px * sl : 0);
+  const mask = clip.fillColor ? fillMask(clip.slide && !clip.offsetY ? sl : 1) : undefined;
 
   const tin = clip.transitionIn;
   if (tin && tin.type !== 'cut' && frame < tin.frames) {
@@ -127,7 +133,7 @@ const Clip: React.FC<{clip: ClipSpec; matte?: boolean}> = ({clip, matte}) => {
         style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${scale})`}} />
     );
     return (
-      <AbsoluteFill style={{transform: `translate(${tx}%, ${ty}%) translateY(${clip.offsetY ?? 0}px)${
+      <AbsoluteFill style={{transform: `translate(${tx}%, ${ty}%) translateY(${offY}px)${
         Math.abs(rot) > 0.01 ? ` rotate(${rot.toFixed(2)}deg)` : ''}`}}>
         {clip.freeze ? <Freeze frame={Math.max(0, clip.durationInFrames - 1)}>{mv}</Freeze> : mv}
       </AbsoluteFill>
@@ -153,7 +159,7 @@ const Clip: React.FC<{clip: ClipSpec; matte?: boolean}> = ({clip, matte}) => {
         opacity: clip.fillColor ? 1 : opacity,
         filter: [blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : '', bright > 1.005 ? `brightness(${bright.toFixed(3)})` : '']
           .filter(Boolean).join(' ') || undefined,
-        transform: `translate(${tx}%, ${ty}%) translateY(${clip.offsetY ?? 0}px)${Math.abs(rot) > 0.01 ? ` rotate(${rot.toFixed(2)}deg)` : ''}`,
+        transform: `translate(${tx}%, ${ty}%) translateY(${offY}px)${Math.abs(rot) > 0.01 ? ` rotate(${rot.toFixed(2)}deg)` : ''}`,
       }}
     >
       {clip.freeze ? (
@@ -165,8 +171,7 @@ const Clip: React.FC<{clip: ClipSpec; matte?: boolean}> = ({clip, matte}) => {
           muted
           style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${scale})`,
             // уменьшенный кадр на поле того же цвета: верхний край растворяется в поле, без шва
-            ...(clip.fillColor ? {
-              maskImage: FILL_MASK, WebkitMaskImage: FILL_MASK} : {})}}
+            ...(mask ? {maskImage: mask, WebkitMaskImage: mask} : {})}}
         />
         </Freeze>
       ) : (
@@ -177,8 +182,7 @@ const Clip: React.FC<{clip: ClipSpec; matte?: boolean}> = ({clip, matte}) => {
         muted
         style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${scale})`,
           // уменьшенный кадр на поле того же цвета: верхний край растворяется в поле, без шва
-          ...(clip.fillColor ? {
-            maskImage: FILL_MASK, WebkitMaskImage: FILL_MASK} : {})}}
+          ...(mask ? {maskImage: mask, WebkitMaskImage: mask} : {})}}
       />
       {STREAKS.map((k) => (
         <OffthreadVideo key={k} src={staticFile(clip.src)} startFrom={clip.startFrom ?? 0} muted
@@ -186,7 +190,7 @@ const Clip: React.FC<{clip: ClipSpec; matte?: boolean}> = ({clip, matte}) => {
             transform: streakX
               ? `translateX(${(streakX * 1.8 * streak * k).toFixed(3)}%) scale(${scale.toFixed(4)})`
               : `scale(${(scale * (1 + 0.045 * streak * k)).toFixed(4)})`, opacity: 0.42 / (k + 0.6),
-            ...(clip.fillColor ? {maskImage: FILL_MASK, WebkitMaskImage: FILL_MASK} : {})}} />
+            ...(mask ? {maskImage: mask, WebkitMaskImage: mask} : {})}} />
       ))}
       </>
       )}

@@ -113,11 +113,14 @@ def drop_test_days(days: list[dict], test_manifests: list[dict]) -> list[dict]:
     return out
 
 
-def eye_box(shot: dict | None) -> tuple[float, float] | None:
-    """Верх и низ чехла (доли кадра) у плана, рамка которого проверена глазами (qc/seen). Замер по цвету её не даёт,
-    когда чёрный чехол снят на фоне чёрной сумки (IMG_2007, 22.12)."""
-    bb = ((shot or {}).get("vision") or {}).get("case_bbox") if (shot or {}).get("eye") else None
-    return (float(bb[1]), float(bb[1]) + float(bb[3])) if bb and len(bb) == 4 else None
+def eye_boxes(sg, card_s: float = 0.0) -> tuple:
+    """Где чехол по высоте (доли кадра) — под надписью и под карточкой конца, по пути, снятому глазами (qc/seen.span);
+    None — не размечено. Главнее замера по цвету: чёрный чехол на чёрной сумке он не видит (IMG_2007, 22.12)."""
+    from qc import seen
+    a, b = sg.src_start, sg.src_start + sg.src_dur
+    if sg.reverse:                                       # задом наперёд: конец ролика — начало куска
+        return seen.span(sg.name, a + card_s, b), seen.span(sg.name, a, a + card_s) if card_s else None
+    return seen.span(sg.name, a, b - card_s), seen.span(sg.name, b - card_s, b) if card_s else None
 
 
 def take_names(ids, shots: list[dict]) -> set[str]:
@@ -945,7 +948,9 @@ def main(argv=None) -> int:
                 c["fillColor"], c["fillGradient"] = c0["fillColor"], c0.get("fillGradient")
                 continue
             try:
-                fr = pose3d.read_frame(REMOTION / "public" / c["src"], c["durationInFrames"] // 2)
+                # сдвиг под карточку конца (slide) — цвет края в тот момент, когда картинка съезжает
+                at_ = c["slide"]["at"] if c.get("slide") and not c.get("offsetY") else c["durationInFrames"] // 2
+                fr = pose3d.read_frame(REMOTION / "public" / c["src"], at_)
                 b, g, r = (int(x) for x in np.median(fr[:40].reshape(-1, 3), axis=0))
                 c["fillColor"] = f"#{r:02x}{g:02x}{b:02x}"
                 # поле повторяет фон верхнего края по ширине (фон — градиент слева направо): 9 точек
@@ -2259,12 +2264,16 @@ def main(argv=None) -> int:
     def check_visible(p) -> set:
         """Чехол в каждом плане — до рендера: отрезок сдвигается туда, где чехол виден (цвет + CLIP); не нашли
         в дубле — план в ctx.bad_shots (подбор кадров заново без него). → id планов без чехла."""
+        from planner.script_video import clear_text, place_card
         p.visible_notes, bad_ = [], set()
         p._vis_done = True
+        ef_ = p.props.get("endFrame") or {}
         for k_, sg in enumerate(p.segments):
+            last_ = bool(ef_.get("card")) and k_ == len(p.segments) - 1
+            card_ = ef_["durationInFrames"] / p.props["fps"] if last_ else 0.0
             try:
                 vr = visible_mod.refine(sg, get_src(sg.name), first=(k_ == 0),
-                                        entry=(shots_by_id.get(sg.shot_id) or {}).get("inside"))
+                                        entry=(shots_by_id.get(sg.shot_id) or {}).get("inside"), card_s=card_)
             except Exception as e:                       # noqa: BLE001 — проверка не должна ронять монтаж
                 print(f"  чехол в кадре {sg.name}: проверка не вышла ({str(e)[:100]})", flush=True)
                 continue
@@ -2287,8 +2296,10 @@ def main(argv=None) -> int:
             # надпись не на чехле — по кадрам отрезка, который попал в ролик (ролик 20.12: угол поворачивающегося
             # чехла касался «case, holds 2»)
             try:
-                from planner.script_video import clear_text
-                why_ = clear_text(p, k_, sg, (vr or {}).get("box") or eye_box(shots_by_id.get(sg.shot_id)))
+                eb_ = eye_boxes(sg, card_)
+                why_ = "; ".join(x_ for x_ in (clear_text(p, k_, sg, eb_[0] or (vr or {}).get("box")),
+                                               place_card(p, sg, eb_[1] or (vr or {}).get("card")) if last_ else None)
+                                 if x_)
             except Exception as e:                       # noqa: BLE001 — проверка не должна ронять монтаж
                 why_ = None
                 print(f"  надпись и чехол {sg.name}: проверка не вышла ({str(e)[:100]})", flush=True)

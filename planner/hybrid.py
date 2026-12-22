@@ -299,7 +299,8 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
         cid_e, e_e = end_c
         if (p.get("endFrame") or {}).get("card"):
             # у финал-сцены свой логотип и сайт — карточка конца (script_video) второй раз их не показывает
-            p["endFrame"] = None
+            from planner.script_video import drop_card
+            drop_card(p)
             notes.append("гибрид: финал-сцена с логотипом — карточка конца не нужна")
         st = base("end", kl, WHIP, 0)
         Le = int(e_e.get("frames", 60))
@@ -426,7 +427,7 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
             scene = what.startswith("sc_")
             plan.segments[ci] = lib3d_segment(cid_d, e_d, plan.segments[ci].src_dur, C)
             c = clips[ci]
-            for key in ("offsetY", "zoom", "fill", "fillColor", "fillGradient", "roomFor", "detailPull"):
+            for key in ("offsetY", "zoom", "fill", "fillColor", "fillGradient", "roomFor", "detailPull", "slide"):
                 c.pop(key, None)
             # проезд/поворот камеры реального плана (motion.camera) к 3D-вставке не относится: без наезда он открыл
             # бы край кадра; у клипа Blender своя камера

@@ -574,11 +574,85 @@ def test_end_card_falls_back_to_spread_bars_when_no_take_is_long_enough():
 def test_directors_caption_zone_never_covers_the_case():
     """Репетиция 22.12 (_agents_TEST/15): режиссёр попросил надпись вниз — а внизу чехол, и она легла на него."""
     from planner.script_video import on_case
-    from scripts.make_videos import eye_box
     sc = {"text": "Two stay flat inside", "layout": "L3"}
     assert on_case(sc, 1088, (0.25, 0.75), {"pushIn": [1.0, 1.0]})                     # на чехле
     assert not on_case(sc, 1088, (0.25, 0.5), {"pushIn": [1.0, 1.0]})                  # чехол выше — внизу свободно
     assert not on_case(sc, 300, (0.3, 0.7), {"pushIn": [1.0, 1.0]})
     assert on_case(sc, 300, (0.3, 0.7), {"pushIn": [1.0, 1.4]})                        # наезд поднимет чехол к надписи
-    shot = {"vision": {"case_bbox": [0.2, 0.25, 0.6, 0.5]}}
-    assert eye_box(shot) is None and eye_box({**shot, "eye": True}) == (0.25, 0.75) and eye_box(None) is None
+
+
+def test_end_card_stands_where_the_case_is_not():
+    """Репетиция 22.12 (_xmas_TEST/44): логотип в конце лёг на раскрытый чехол."""
+    from types import SimpleNamespace as NS
+    from planner.script_video import CARD_H, CARD_TOP, TEXT_GAP, TEXT_LOW, card_spot, drop_card, place_card
+    assert card_spot(700, 1300) == (300, 1.0, 0)                                       # над чехлом — как обычно
+    assert card_spot(540, 1300) == (540 - TEXT_GAP - CARD_H, 1.0, 0)                   # чуть выше ради чехла
+    assert card_spot(500, 1300) == (282, 0.82, 0)                                      # ещё теснее — поменьше
+    low = card_spot(330, 900)
+    assert low == (900 + TEXT_GAP, 1.0, 0) and low[0] + CARD_H <= TEXT_LOW             # чехол вверху — логотип под ним
+    assert card_spot(330, 1500) is None                                                # чехол на весь кадр
+    y, k, shift = card_spot(330, 1500, plain=True)                                     # ровный фон — картинка едет вниз
+    assert y == CARD_TOP[0] and 330 + shift - TEXT_GAP >= y + CARD_H * k and 1500 + shift <= 0.97 * 1920
+    assert card_spot(330, 1800, plain=True) is None                                    # ниже некуда: чехол ушёл бы за край
+
+    def plan():
+        return NS(props={"fps": 30, "endFrame": {"card": True, "top": 300, "from": 220},
+                         "clips": [{"from": 0}, {"from": 100, "pushIn": [1.0, 1.0]}]})
+    sg = NS(zoom=None, stabilize=False, world="home")
+    p = plan()
+    assert "под чехлом" in place_card(p, sg, (0.17, 0.48)) and p.props["endFrame"]["top"] > 900
+    assert "гуще" in place_card(p, sg, (0.18, 0.8)) and p.props["endFrame"]["deep"]
+    assert place_card(p, sg, None) is None
+    sg.world = "gloves"
+    place_card(p, sg, (0.18, 0.8))
+    c, ef = p.props["clips"][-1], p.props["endFrame"]
+    assert not ef["deep"] and c["fill"] and c["slide"]["at"] == 220 - 100 - 6 and c["slide"]["px"] > 100
+    assert place_card(p, sg, (0.45, 0.7)) is None                                      # место есть — сдвиг снят
+    assert "slide" not in c and "fill" not in c and (ef["top"], ef["size"], ef["deep"]) == (300, 1.0, False)
+    place_card(p, sg, (0.18, 0.8))
+    drop_card(p.props)                                                                 # у ролика своя финал-сцена
+    assert p.props["endFrame"] is None and "slide" not in c and "fill" not in c
+
+
+def test_text_and_logo_take_the_part_of_the_take_with_room(monkeypatch):
+    """Кусок дубля двигаем туда, где рядом с чехлом есть место под надпись и под логотип в конце."""
+    from agents import caster
+    from qc import seen
+    monkeypatch.setattr(seen, "takes", lambda: {"a.mov": {"path": [[t / 2, 10, 90] if t < 12 else [t / 2, 40, 70]
+                                                                     for t in range(20)]}})
+    s = {"file": {"name": "a.mov"}, "shot": {"id": "a", "start": 0.0, "end": 10.0, "vision": {"world": "home"}}}
+    b = {"on_screen": "", "card_s": 1.2}
+    src = caster.roomy_src(b, s, 3.0, 1.0, 0.15, 6.85)
+    assert src + 3.0 - 1.2 >= 5.9 and src < 6.0                                        # ближайшее место, а не конец дубля
+    assert caster.roomy_src(b, s, 3.0, 1.0, 0.15, 2.0) == 1.0                          # места нет — не двигаем
+    assert caster.tight(b, {**s, "shot": {**s["shot"], "end": 5.0}}, 3.0) == 1 and caster.tight(b, s, 3.0) == 0
+    txt = {"on_screen": "Looks like a wallet"}
+    assert caster.roomy_src(txt, s, 3.0, 1.0, 0.15, 6.85) >= 5.9 and caster.crowd(txt, s, 3.0, 1.0) == 1
+    assert caster.roomy_src({"on_screen": ""}, s, 3.0, 1.0, 0.15, 2.0) == 1.0          # писать нечего — не двигаем
+    assert seen.span("a.mov", 5.75, 7.0) == (0.25, 0.8) and seen.span("a.mov", 6.0, 8.0) == (0.4, 0.7)      # край — между отметками
+    assert seen.span("нет.mov", 0, 1) is None
+
+
+def test_frame_is_not_zoomed_when_that_gives_the_caption_no_room():
+    """22.12: наезд на 14–19 % ради надписи места не давал — «слишком сильный зум», а чехол всё равно под надписью."""
+    from planner.script_video import TEXT_LOW, _block, _place_text
+    shot = {"file": {"name": "x"}, "shot": {"id": "x", "vision": {"world": "home", "case_bbox": [0, 0.1, 1, 0.6]}}}
+    sc, clips = {"text": "Shuts with a click", "layout": "L1"}, [{"pushIn": [1.0, 1.04]}]
+    _place_text(sc, shot, clips, 0, "studio_paper", (0.07, 0.68))                      # мир плана главнее мира сценария
+    assert clips[0] == {"pushIn": [1.0, 1.04]} and sc["top"] == 300
+    _place_text(sc, shot, clips, 0, "home", (0.05, 0.6))
+    assert sc["top"] == TEXT_LOW - _block(sc)                                          # внизу под надписью меньше чехла
+    shot["shot"]["vision"]["world"] = "gloves"
+    _place_text(sc, shot, clips, 0, "home", (0.17, 0.7))
+    assert clips[0]["fill"] and clips[0]["pushIn"] == [1.0, 1.04]                      # ровный фон — кадр ниже, без наезда
+
+
+def test_boxes_under_text_and_card_follow_the_take_direction(monkeypatch):
+    from types import SimpleNamespace as NS
+    from qc import seen
+    from scripts.make_videos import eye_boxes
+    sg = NS(name="a.mov", src_start=0.0, src_dur=3.0, reverse=False)
+    monkeypatch.setattr(seen, "takes", lambda: {"a.mov": {"path": [[t / 2, *((10, 30) if t < 4 else (50, 80))] for t in range(7)]}})
+    assert eye_boxes(sg, 1.0) == ((0.1, 0.8), (0.5, 0.8)) and eye_boxes(sg) == ((0.1, 0.8), None)
+    sg.reverse = True                                                                  # конец ролика — начало дубля
+    assert eye_boxes(sg, 1.0)[1] == (0.1, 0.3)

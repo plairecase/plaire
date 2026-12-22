@@ -13,7 +13,7 @@ import math
 
 from agents import caster
 from agents.beats import BEATS, LOOP_ALIASES, TYPES, LAYOUTS, PACES, SFX, TEXT_ANIMS, reading_s, screen_lines, unknown
-from planner.templates import Plan, Segment, bbox, brand, frames, seg
+from planner.templates import Plan, Segment, bbox, brand, framing, frames, seg
 from planner.worlds import COMPAT, TRANS3D, _transition, v
 from planner import block2 as block2_mod
 from qc import claims as claims_mod
@@ -193,11 +193,11 @@ def _push_room(c: dict, at: int, box: tuple[float, float], screens: list[dict], 
 PLAIN_WORLDS = ("studio_paper", "gloves")   # ровный фон: кадр можно сдвинуть вниз, сверху — поле его цвета
 
 
-def _place_text(sc: dict, shot: dict, clips: list[dict], clip_idx: int, world: str):
+def _place_text(sc: dict, shot: dict, clips: list[dict], clip_idx: int, world: str, box=None):
     """Текст не ложится на чехол (как в планировщике fix-03): сверху; не помещается — под чехлом;
     иначе кадр сдвигается вниз."""
     layout = sc.get("layout", "L1")
-    top, bot = bbox(shot)
+    top, bot = box or bbox(shot)
     if layout == "L5":                                    # «субтитры» — низ безопасной зоны
         sc["top"] = 1100 if bot * 1920 < 1080 else max(300, int(top * 1920) - 200)
         return
@@ -213,21 +213,29 @@ def _place_text(sc: dict, shot: dict, clips: list[dict], clip_idx: int, world: s
         clips[clip_idx]["noPunch"] = True               # наезд посреди плана растит чехол вниз — на надпись под ним
         return
     c = clips[clip_idx]
-    shift_px, scale = 0.0, 1.0
+    shift_px, scale, room = 0.0, 1.0, False
     for _ in range(16):
         scale = 1 + 2 * shift_px / 1920 + 0.02
-        if 0.5 + (top - 0.5) * scale + shift_px / 1920 >= need_top or scale > 1.12:   # 16.12: было 1.35 — «зум»
+        room = 0.5 + (top - 0.5) * scale + shift_px / 1920 >= need_top
+        if room or scale > 1.12:                          # 16.12: было 1.35 — «зум»
             break
         shift_px += 30
     fill = False
     # поле над сдвинутым кадром — только на ровном фоне (бумага, перчатки). Мир — у самого плана: у смешанного
     # ролика (праздники, MIX) мир сценария None, и сдвиг с полем не делался (ролик 20.12 x20a: «case, holds 2»
-    # на краю открытого чехла)
-    world = world or ((shot.get("shot") or {}).get("vision") or {}).get("world")
-    if 0.5 + (top - 0.5) * scale + shift_px / 1920 < need_top and world in PLAIN_WORLDS:
+    # на краю открытого чехла). 22.12: мир плана — всегда главный: в ролике «дом» бывает план в перчатках
+    world = ((shot.get("shot") or {}).get("vision") or {}).get("world") or world
+    if not room and world in PLAIN_WORLDS:
         sh = min((need_top - top) * 1920, (0.97 - bot) * 1920)
         if sh > 40:
-            scale, shift_px, fill = 1.0, sh, True
+            scale, shift_px, fill, room = 1.0, sh, True, True
+    if not room:
+        # 22.12: места наезд не дал, а кадр оставался увеличенным на 14–19 % («слишком сильный зум»), чехол — под
+        # надписью. Такой кадр не трогаем; где под надписью меньше чехла, туда её и ставим
+        low = TEXT_LOW - block
+        under = lambda t0: max(0.0, min(t0 + block, bot * 1920) - max(t0, top * 1920))   # noqa: E731
+        sc["top"] = low if under(low) < 0.6 * under(base) else base
+        return
     c["offsetY"] = round(shift_px)
     c["pushIn"] = [round(scale * c["pushIn"][0], 3), round(scale * c["pushIn"][1], 3)]
     c["roomFor"] = "text"
@@ -237,6 +245,94 @@ def _place_text(sc: dict, shot: dict, clips: list[dict], clip_idx: int, world: s
 
 TEXT_GAP = 30               # зазор надпись ↔ чехол, px (как в _place_text и _push_room)
 TEXT_LOW = 1248             # низ безопасной зоны для надписи (интерфейс платформ ниже)
+
+
+CARD_H = 229                # карточка конца: логотип 131 + отступ 30 + сайт 68 px (EndFrame.tsx)
+CARD_K = (1.0, 0.82)        # размер карточки: обычный; меньше — если иначе она ложится на чехол
+CARD_TOP = (270, 300)       # верх карточки: обычное место 300; ради чехла — выше, но не выше безопасной зоны (270)
+CARD_SLIDE_S = 0.6          # за сколько картинка съезжает вниз, освобождая верх (ровный фон)
+
+
+def text_room(text: str, box: tuple[float, float], world: str | None, layout: str = "L1") -> bool:
+    """Надписи хватает места рядом с чехлом (box — доли кадра ролика) — как её ставит _place_text: над ним, под ним или
+    со сдвигом кадра на ровном фоне."""
+    top, bot = box
+    block, base = _block({"text": text, "layout": layout}), 330 if layout == "L3" else 300
+    need = (base + block + TEXT_GAP) / 1920 + 0.04
+    if top >= need or int(bot * 1920 + 40) + block <= TEXT_LOW:
+        return True
+    return world in PLAIN_WORLDS and need - top <= 0.97 - bot
+
+
+def win_box(s: dict, a: float, b: float) -> tuple[float, float]:
+    """Верх и низ чехла в кадре ролика за кусок [a, b] исходника: путь, снятый глазами (qc/seen.span), нет его —
+    рамка всего плана."""
+    from qc import seen
+    sp = seen.span(s["file"]["name"], a, b)
+    if sp is None:
+        return bbox(s)
+    z, _, y0 = framing(s)
+    return sp if z == 1.0 else (max(0.0, (sp[0] - y0) * z), min(1.0, (sp[1] - y0) * z))
+
+
+def card_spot(top: float, bot: float, plain: bool = False) -> tuple[int, float, int] | None:
+    """Место карточки конца — (верх в px, размер, сдвиг кадра вниз в px): логотип и сайт над чехлом (top, bot — px
+    ролика), нет места — под ним; не встаёт обычная — чуть меньше; чехол на весь кадр, а фон ровный (plain) — картинка
+    съезжает вниз. None — места нет нигде."""
+    for k in CARD_K:
+        up = min(CARD_TOP[1], int(top - TEXT_GAP - CARD_H * k))
+        if up >= CARD_TOP[0]:
+            return up, k, 0
+        low = max(CARD_TOP[1], int(bot) + TEXT_GAP)
+        if low + CARD_H * k <= TEXT_LOW:
+            return low, k, 0
+    shift = math.ceil(CARD_TOP[0] + CARD_H + TEXT_GAP - top)
+    return (CARD_TOP[0], 1.0, shift) if plain and bot + shift <= 0.97 * 1920 else None
+
+
+def _set_card(ef: dict, c: dict, spot: tuple[int, float, int] | None, fps: int) -> None:
+    """Поставить карточку. spot None (чехол на весь кадр) — обычное место, затемнение гуще; сдвиг — плавный, пока
+    появляется логотип (ClipLayer.tsx: slide), поле сверху — цвета верхнего края кадра (make_videos.fill_colors)."""
+    if c.pop("slide", None) and not c.get("offsetY"):
+        c.pop("fill", None)
+    ef["top"], ef["size"], shift = spot or (CARD_TOP[1], 1.0, 0)
+    ef["deep"] = spot is None
+    if shift:
+        c["slide"] = {"at": max(0, ef["from"] - c["from"] - round(0.2 * fps)), "frames": round(CARD_SLIDE_S * fps),
+                      "px": shift}
+        c["fill"] = True
+
+
+def drop_card(props: dict) -> None:
+    """Карточка конца не нужна (у ролика своя финал-сцена с логотипом) — убрать вместе со сдвигом кадра под неё."""
+    if (props.get("endFrame") or {}).get("card") and props.get("clips"):
+        c = props["clips"][-1]
+        if c.pop("slide", None) and not c.get("offsetY"):
+            c.pop("fill", None)
+    props["endFrame"] = None
+
+
+def on_screen(y: float, c: dict, sg) -> float:
+    """Высота y (доля кадра исходника 9:16) → px ролика: кадрирование плана, худший наезд, запас на кроп
+    стабилизации, сдвиг кадра."""
+    z, _, y0 = sg.zoom or (1.0, 0.0, 0.0)
+    z = max(1.0, z)
+    y0 = y0 if z > 1.0 else 0.0
+    scale = max(c.get("pushIn") or [1.0, 1.0]) * (1.04 if sg.stabilize else 1.0)
+    return 960 + (((y - y0) * z) * 1920 - 960) * scale + float(c.get("offsetY") or 0)
+
+
+def place_card(plan, sg, box) -> str | None:
+    """Карточка конца — не на чехле (репетиция 22.12, Done/_xmas_TEST/44: логотип лёг на раскрытый чехол). box — верх и
+    низ чехла в исходнике за секунды карточки. Места нет ни над, ни под чехлом — остаётся сверху, затемнение гуще."""
+    ef, clips = plan.props.get("endFrame") or {}, plan.props.get("clips") or []
+    if not box or not ef.get("card") or not clips:
+        return None
+    at = card_spot(*(on_screen(y, clips[-1], sg) for y in box), plain=(sg.world or "") in PLAIN_WORLDS)
+    _set_card(ef, clips[-1], at, plan.props.get("fps") or 30)
+    if at is None:
+        return "карточка конца: над и под чехлом места нет — логотип поверх чехла, затемнение гуще"
+    return "карточка конца под чехлом — сверху он" if at[0] > CARD_TOP[1] else None
 
 
 def on_case(sc: dict, at: float, box: tuple[float, float], c: dict) -> bool:
@@ -266,20 +362,10 @@ def clear_text(plan, k: int, sg, box) -> str | None:
            and not x.get("behind") and x.get("layout") != "L5"]
     if not scs:
         return None
-    z, _, y0 = sg.zoom or (1.0, 0.0, 0.0)
-    z = max(1.0, z)
-    if z <= 1.0:
-        y0 = 0.0
-    # худший масштаб за план: наезд pushIn + запас на кроп стабилизации
-    scale = max(c.get("pushIn") or [1.0, 1.0]) * (1.04 if sg.stabilize else 1.0)
-
-    def on_screen(y: float, off: float) -> float:
-        return 960 + (((y - y0) * z) * 1920 - 960) * scale + off
-
     out = []
     for sc in scs:
         off = float(c.get("offsetY") or 0)
-        top_s, bot_s = on_screen(box[0], off), on_screen(box[1], off)
+        top_s, bot_s = on_screen(box[0], c, sg), on_screen(box[1], c, sg)
         t0 = int(sc.get("top") or 300)
         block = _block(sc)
         base = 330 if sc.get("layout") == "L3" else 300     # как в _place_text
@@ -659,12 +745,14 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                             "anim": "none" if i == 0 else ("reveal" if b2 else (b.get("text_anim") or anim)),
                             "beatFrames": round(unit * fps)})
             c_before = {**clips[-1], "pushIn": list(clips[-1]["pushIn"])}
-            _place_text(screens[-1], s, clips, len(clips) - 1, W)
+            # чехол — там, где он в этом куске, пока видна надпись (до карточки конца)
+            box_ = win_box(s, src0, src0 + d - (b.get("card_s") or 0.0))
+            _place_text(screens[-1], s, clips, len(clips) - 1, W, box_)
             # правка режиссёра (задание 17.12 §2.3, move_text): надпись бита — в указанную зону безопасной области
             zone = b.get("text_zone")
             if zone in ("top", "bottom"):
                 want_ = 300 if zone == "top" else max(300, TEXT_LOW - _block(screens[-1]))
-                if on_case(screens[-1], want_, bbox(s), clips[-1]):
+                if on_case(screens[-1], want_, box_, clips[-1]):
                     # репетиция 22.12 (Done/_agents_TEST/15): «bottom» режиссёра положил «Two stay flat inside» на чехол
                     zone_notes.append(f"бит {b.get('n')}: надпись не {'сверху' if zone == 'top' else 'снизу'} (просил режиссёр) "
                                       "— там чехол")
@@ -724,6 +812,13 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         end_frame = {"from": f0, "durationInFrames": frames(total, fps) - f0, "color": "white", "card": True,
                      "scrim": True, "eyebrow": "", "price": "", "shipping": "", "site": card.get("site") or "",
                      "logo": card.get("logo"), "logoAspect": card.get("aspect")}
+        last_ = cast["chosen"][-1]
+        end_ = last_["src_start"] + last_["dur"]
+        c_, (y0_, y1_) = clips[-1], win_box(last_["shot"], end_ - card_s, end_)
+        k_ = max(c_.get("pushIn") or [1.0, 1.0])
+        _set_card(end_frame, c_, card_spot(*(960 + (y * 1920 - 960) * k_ + float(c_.get("offsetY") or 0)
+                                             for y in (y0_, y1_)),
+                                           plain=v(last_["shot"]).get("world") in PLAIN_WORLDS), fps)
         # появление логотипа — один мягкий «поп» (склейки нет: под карточкой тот же план)
         sfx.append({"t": round(f0 / fps, 2), "kind": "pop", "gain_db": -12, "force": True, "card": True})
 

@@ -19,14 +19,18 @@ const EndCard: React.FC<{spec: EndFrameSpec}> = ({spec}) => {
   const mark = appear(frame, Math.round(0.08 * fps), 500, fps);
   const site = appear(frame, Math.round(0.3 * fps), 450, fps);
   const c = colorOf(spec.color);
-  const top = 300;
-  const logoW = spec.logo ? 520 : 440;
+  const top = spec.top ?? 300;
+  const low = top > 760;                          // логотип под чехлом — затемнение снизу
+  const k = spec.deep ? 1.4 : 1;
+  const size = spec.size ?? 1;
+  const logoW = Math.round((spec.logo ? 520 : 440) * size);
   const logoH = spec.logo ? Math.round(logoW * (spec.logoAspect ?? 0.2513)) : Math.round((logoW * 100) / 488.55);
   return (
     <>
       {spec.scrim ? (
         <AbsoluteFill style={{opacity: scrim, background:
-          'linear-gradient(180deg, rgba(0,0,0,0.46) 0%, rgba(0,0,0,0.30) 34%, rgba(0,0,0,0) 62%)'}} />
+          low ? 'linear-gradient(0deg, rgba(0,0,0,0.46) 0%, rgba(0,0,0,0.36) 50%, rgba(0,0,0,0) 78%)'
+            : `linear-gradient(180deg, rgba(0,0,0,${0.46 * k}) 0%, rgba(0,0,0,${0.3 * k}) 34%, rgba(0,0,0,0) 62%)`}} />
       ) : null}
       <div style={{position: 'absolute', top, left: (W - logoW) / 2, width: logoW, height: logoH, opacity: mark,
         filter: spec.color === 'white' ? 'drop-shadow(0 2px 10px rgba(0,0,0,0.45))' : undefined}}>
@@ -40,8 +44,8 @@ const EndCard: React.FC<{spec: EndFrameSpec}> = ({spec}) => {
         )}
       </div>
       {spec.site ? (
-        <div style={{position: 'absolute', top: top + logoH + 30, left: 0, width: W, textAlign: 'center',
-          opacity: site, fontFamily: FONT, fontWeight: 600, fontSize: 58, lineHeight: '68px',
+        <div style={{position: 'absolute', top: top + logoH + Math.round(30 * size), left: 0, width: W, textAlign: 'center',
+          opacity: site, fontFamily: FONT, fontWeight: 600, fontSize: Math.round(58 * size), lineHeight: `${Math.round(68 * size)}px`,
           letterSpacing: '0.03em', color: c, textShadow: shadowOf(spec.color)}}>
           {spec.site}
         </div>
