@@ -236,7 +236,8 @@ def source_key(shot: str) -> str:
     here = Path(__file__).resolve().parent
     own = parts(here / "sea_scenes.py", ("camera", "build", "render"))
     look = parts(here / "domino_film.py", ("CM", "SUN_AZ", "SUN_EL", "SKY_AZ", "HDRI", "HDRI_SUN_U", "stone", "table",
-                                           "soft_sky", "world", "bounce", "sun", "settings", "look_quat"))
+                                           "soft_sky", "world", "bounce", "sun", "settings", "look_quat", "TONE",
+                                           "closed_case"))
     move = hashlib.sha1((MOTION / f"{shot}.npz").read_bytes()).hexdigest()
     return own + look + move + repr(SHOTS[shot][1:]) + repr(CAMS[shot])
 
@@ -264,7 +265,7 @@ def build(shot: str, model: str, color: str, frames: int, tune: dict | None = No
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     mv = motion(shot)
-    base = cl.closed(color)
+    base = film.closed_case(color)
     base.hide_render = base.hide_viewport = True
     objs, C = [], film.CM
     for k in range(mv["pos"].shape[1]):

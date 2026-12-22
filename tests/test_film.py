@@ -72,9 +72,13 @@ def test_camera_keeps_the_wave_in_frame():
         d = (T[f] - P[f]) / np.linalg.norm(T[f] - P[f])
         r = np.cross(d, [0, 0, 1])
         r /= np.linalg.norm(r)
-        q = np.append(film["poses"][e["k"] - 1][:2], 4.0) - P[f]
-        x = 0.5 + (q @ r) / (q @ d) / (36 / L[f] * 9 / 16)
-        assert 0.15 < x < 0.85, (e["t"], x)
+        q = np.append(film["poses"][e["k"]][:2], 4.0) - P[f]              # чехол, по которому пришёлся удар
+        half = 36 / L[f] * 9 / 16
+        x = 0.5 + (q @ r) / (q @ d) / half
+        assert 0.2 < x < 0.8, (e["t"], x)
+        if e["t"] < 3.3:                                                  # волна бежит перед закатом: солнце в кадре
+            az = np.degrees(np.arctan2(d[1], d[0]))
+            assert abs(np.tan(np.radians(domino_film.SKY_AZ - az))) < half / 2 * 0.9, (e["t"], az)
     speed = np.linalg.norm(np.diff(P, axis=0), axis=1)
     assert np.abs(np.diff(speed)).max() < 0.8                        # без рывков
 

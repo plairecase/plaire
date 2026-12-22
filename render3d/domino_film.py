@@ -29,15 +29,21 @@ SKY_AZ = 116.0                             # куда повёрнут зака�
 HDRI = "https://raw.githubusercontent.com/mrdoob/three.js/r170/examples/textures/equirectangular/venice_sunset_1k.hdr"
 HDRI_SUN_U = 0.60                          # где солнце на панораме (доля ширины), см. hdri_sun()
 RIGHT = 20                                 # первые чехлы (правая половина) — коньяк
+# тон кожи под закатным светом: с цветом студии коньяк уходил в кирпич (тон Lab 48–50° против 54° на съёмке владельца).
+# LOOK двойника не трогаем — от него подобран цвет библиотеки ежедневных роликов
+TONE = {"cognac": {"hue": 4, "sat": 1.08, "value": 0.80}}
 
 # камера: время, с → (место, см), (куда смотрит, см; None — на волну), фокусное, мм
+# до щелчка камера идёт снаружи сердца и почти не поворачивается (азимут 113–121°): волна бежит перед закатом, солнце
+# всё время в кадре. Ход «изнутри, вслед за волной» (первая версия) закрывал кадр плоской полосой упавших чехлов
 CAM = [
-    (0.00, (16.5, -19.0, 13.5), (7.8, 8.2, 5.4), 40),
-    (0.70, (14.0, -15.0, 14.5), None, 40),
-    (1.50, (7.5, -5.5, 17.0), None, 40),
-    (2.40, (-1.0, 7.0, 20.0), None, 40),
-    (3.10, (0.0, 3.0, 23.0), None, 40),
-    (3.55, (6.5, -11.5, 27.0), None, 40),                 # отъезд над открытым чехлом: он входит в кадр снизу,
+    (0.00, (17.0, -18.5, 12.6), (6.2, 8.2, 5.6), 40),
+    (0.70, (22.0, -10.5, 12.2), None, 40),
+    (1.40, (31.5, 2.0, 12.2), None, 40),
+    (2.00, (35.0, 13.0, 13.2), None, 40),
+    (2.50, (29.5, 17.0, 15.6), None, 40),
+    (3.00, (19.0, 6.5, 20.0), None, 40),
+    (3.50, (12.0, -11.5, 25.8), None, 40),                # отъезд над открытым чехлом: он входит в кадр снизу,
     (4.00, (12.0, -25.0, 28.5), None, 40),                # волна бежит к нему сверху — и он успевает постоять
     (4.45, (11.5, -24.5, 26.0), None, 40),
     (4.92, (9.0, -20.0, 21.5), (1.34, -3.53, 0.0), 40),   # щелчок: чехол-остриё чуть выше центра, под ним — место
@@ -251,7 +257,14 @@ def sun(energy: float = 6.0, angle: float = 1.6, color=(1.0, 0.75, 0.47)):
     return ob
 
 
-def build(film: dict, hdri: Path, frames: list[int], detail: float = 1.0, fstop: float = 0.8):
+def closed_case(color: str, detail: float = 1.0):
+    """Закрытый чехол в тоне этого света (как case_look.closed, но с TONE)."""
+    from render3d import case_look as cl
+    v, q, m, st = cl.case_mesh(0.0, False, detail)
+    return cl.mesh(f"case_{color}", v, q, cl.materials(color, False, TONE.get(color)), m, st)
+
+
+def build(film: dict, hdri: Path, frames: list[int], detail: float = 1.0, fstop: float = 1.2):
     """Сцена с ключами движения для кадров frames (и соседних — для смаза)."""
     import bpy
     from mathutils import Matrix, Vector
@@ -259,7 +272,7 @@ def build(film: dict, hdri: Path, frames: list[int], detail: float = 1.0, fstop:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     need = sorted({min(max(f + d, 0), len(film["pos"]) - 1) for f in frames for d in (-1, 0, 1)})
-    base = {c: cl.closed(c, detail=detail) for c in ("cognac", "black")}
+    base = {c: closed_case(c, detail) for c in ("cognac", "black")}
     for o in base.values():
         o.hide_render = True
         o.hide_viewport = True
@@ -279,7 +292,7 @@ def build(film: dict, hdri: Path, frames: list[int], detail: float = 1.0, fstop:
     a_ = [film["flap"][f] for f in need]
     lo, hi = max(min(a_) - 1, 0.0), min(max(a_) + 1, film["open_deg"])
     m = max(int(math.ceil((hi - lo) / 4.0)), 1)
-    fin = cl.opening("cognac", list(np.linspace(lo, hi, m + 1)), "final", detail)
+    fin = cl.opening("cognac", list(np.linspace(lo, hi, m + 1)), "final", detail, TONE["cognac"])
     fa = math.radians(film["final_deg"])
     ax, up = Vector((math.cos(fa), math.sin(fa), 0)), Vector((-math.sin(fa), math.cos(fa), 0))
     fin.matrix_world = (Matrix.Translation((Vector((*film["final"], 0)) + ax * 3.8 - up * 4.0
