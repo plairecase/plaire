@@ -218,7 +218,7 @@ def overlap(ctx, s: dict, a: float, b: float) -> float:
 
 
 def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -> dict:
-    """→ {"ok", "why", "color", "world", "chosen": [{"beat", "shot", "src_start", "dur"}]}"""
+    """→ {"ok", "why", "color", "world", "score", "chosen": [{"beat", "shot", "src_start", "dur"}]}"""
     from planner.worlds import fresh_start
 
     # владелец 16.12: «чехол в каждом плане» — планы, где проверка кадров (цвет + CLIP) не нашла чехла, не берём
@@ -494,5 +494,5 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                            "need": need_of(b), "fresh_overlap": round(overlap(ctx, s, src, src + d), 2),
                            "claim_win": win_, "guest": guest(i, s)})
         return {"ok": True, "why": None, "color": C, "world": world or v(chosen[0]["shot"]).get("world"),
-                "chosen": chosen, "loop": loop}
+                "chosen": chosen, "loop": loop, "score": round(best_sum, 2)}
     return {"ok": False, "why": "; ".join(why_all) or "нет годных планов", "chosen": []}

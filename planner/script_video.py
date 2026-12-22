@@ -9,6 +9,8 @@
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import math
 
 from agents import caster
@@ -250,6 +252,7 @@ TEXT_LOW = 1248             # низ безопасной зоны для над
 CARD_H = 229                # карточка конца: логотип 131 + отступ 30 + сайт 68 px (EndFrame.tsx)
 CARD_K = (1.0, 0.82)        # размер карточки: обычный; меньше — если иначе она ложится на чехол
 CARD_TOP = (270, 300)       # верх карточки: обычное место 300; ради чехла — выше, но не выше безопасной зоны (270)
+STRONG_DROP = 2.5           # раскладка на сильные доли может уступить прежней по баллу кадров (повтор дубля стоит 6–8)
 CARD_SLIDE_S = 0.6          # за сколько картинка съезжает вниз, освобождая верх (ровный фон)
 
 
@@ -580,19 +583,17 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     if not script.get("color") and ctx.avoid_color in colors:
         colors.remove(ctx.avoid_color)
         colors.append(ctx.avoid_color)
-    # Блок 2: склейки на сильные доли (ролик начинается на первой доле такта по Beat This!); кадров под
-    # сдвинутые биты нет — как было
-    snapped = 0
-    if b2 and mode == "music" and track is not None and getattr(track, "grid", "") == "beat_this" \
-            and not script.get("_xmas") and not script.get("locked_text"):
-        script_s, snapped = block2_mod.strong_cuts(script, unit, 60.0 / bpm)
-        if snapped:
-            cast_s = caster.cast(script_s, ctx.shots, ctx, unit, colors)
-            if cast_s["ok"]:
-                script = script_s
-            else:
-                snapped = 0
-    cast = cast_s if snapped else caster.cast(script, ctx.shots, ctx, unit, colors)
+
+    def unseen(cast_: dict) -> list[dict]:
+        """Биты, где надпись утверждает то, чего в этом куске дубля не видно по кадрам (щелчок, магнит, «внутри»)."""
+        if not gates or gates.get("relaxed"):
+            return []
+        return [ch for ch in cast_["chosen"] if ch["shot"]["shot"].get("inside") and any(
+            not claims_mod.shot_ok(c_, ch["shot"]["shot"], ch["src_start"],
+                                   ch["src_start"] + ch["dur"] - (ch["beat"].get("card_s") or 0.0))
+            for c_ in claims_mod.of_beat(ch["beat"]))]
+
+    cast = caster.cast(script, ctx.shots, ctx, unit, colors)
     if not cast["ok"] and script_nc is not None:
         # последний бит с долями лупа длинный — доли лупа по одной последним битам, карточка — сколько влезет
         sc_b, cs_b = card_units(script_nc, unit, spread=True)
@@ -600,6 +601,19 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         cast_b = caster.cast(sc_b, ctx.shots, ctx, unit, colors)
         if cast_b["ok"]:
             script, card_s, cast = sc_b, cs_b, cast_b
+    # Блок 2: склейки — на сильные доли такта (ролик начинается на первой доле, Beat This!). Берём первую раскладку,
+    # под которую кадры есть и они не хуже прежних; нет такой — как было
+    snapped = 0
+    if b2 and mode == "music" and track is not None and getattr(track, "grid", "") == "beat_this" \
+            and not script.get("_xmas") and not script.get("locked_text"):
+        for sc_s, n_ in block2_mod.strong_layouts(script, unit, 60.0 / bpm, CARD_S[0] if card_s else 0.0):
+            with contextlib.redirect_stdout(io.StringIO()):              # пробные подборы в журнал не пишем
+                cast_s = caster.cast(sc_s, ctx.shots, ctx, unit, colors)
+            if cast_s["ok"] and not unseen(cast_s) and (
+                    not cast["ok"] or cast_s["score"] >= cast["score"] - STRONG_DROP):
+                script, cast, snapped = sc_s, cast_s, n_
+                card_s = float(script["beats"][-1].get("card_s") or 0.0)
+                break
     if not cast["ok"]:
         raise ScriptError("нет кадров: " + cast["why"])
     claims_off: list[str] = []
@@ -607,11 +621,6 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         # Блок 1 (тест 21.12, _agents_TEST/8): надпись про щелчок / магнит / «внутри» на куске дубля, где этого не
         # видно по кадрам, — до рендера, как и бит доказательства: другой трек (другие длины битов) или запасной
         # сценарий; «не публиковать» — только когда не вышло ничего
-        def unseen(cast_: dict) -> list[dict]:
-            return [ch for ch in cast_["chosen"] if ch["shot"]["shot"].get("inside") and any(
-                not claims_mod.shot_ok(c_, ch["shot"]["shot"], ch["src_start"],
-                                       ch["src_start"] + ch["dur"] - (ch["beat"].get("card_s") or 0.0))
-                for c_ in claims_mod.of_beat(ch["beat"]))]
         bad_ = unseen(cast)
         if bad_ and card_s and script_nc is not None:
             # щелчок ушёл под карточку: доли лупа — нескольким последним битам, а не одному

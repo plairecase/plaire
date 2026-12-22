@@ -13,9 +13,10 @@
 from __future__ import annotations
 
 import math
+from itertools import product
 
 from agents.beats import BEATS, LOOP_ALIASES, reading_s
-from qc import claims as claims_mod
+from qc import claims as claims_mod, inside
 
 TEXTS_MAX = 3
 TEXT_MIN_S = 1.5
@@ -168,46 +169,62 @@ TEXT_NOTE = ("On-screen text is deliberately sparse (brand style): the hook plus
              "at least 1.5 s; shots without text are intentional — do not fail or ask for more text because of them.")
 
 
-def min_units(b: dict, unit: float) -> int:
-    """Сколько долей нужно биту: минимум роли, а с надписью — время чтения и не меньше TEXT_MIN_S (22.12: сдвиг
+def need_s(b: dict) -> float:
+    """Сколько секунд нужно биту: минимум роли, а с надписью — время чтения и не меньше TEXT_MIN_S (22.12: сдвиг
     склейки на сильную долю оставлял «Room for two.» 1.3 с на быстром треке)."""
     txt = _text(b)
-    need = max(BEATS.get(b.get("role"), {}).get("min_s", 0.5), reading_s(txt) if txt else 0.0, TEXT_MIN_S if txt else 0.0)
-    return max(1, math.ceil(need / unit - 1e-9))
+    return max(BEATS.get(b.get("role"), {}).get("min_s", 0.5), reading_s(txt) if txt else 0.0, TEXT_MIN_S if txt else 0.0)
 
 
-def strong_cuts(script: dict, unit: float, ib: float) -> tuple[dict, int]:
-    """Склейки на сильные доли (1-я и 3-я доля такта): граница бита сдвигается на ближайшую сильную долю, если оба
-    соседних бита не становятся короче своего минимума. Ролик начинается на первой доле такта (Beat This!), поэтому
-    сильная доля — каждые 2 доли трека от 0. Хук (конец бита 1 — окно доказательства) и бит с карточкой конца не
-    укорачиваются; длина ролика не меняется. → (сценарий, сколько склеек передвинуто)."""
+HOOK_LATE_S = 3.2          # длиннее хук ради сильной доли не делаем: первая склейка уходит за третью секунду
+STRONG_TRIES = 12          # столько раскладок пробует монтаж (каждая — подбор кадров, миллисекунды)
+
+
+def strong_layouts(script: dict, unit: float, ib: float, card_min: float = 1.0) -> list[tuple[dict, int]]:
+    """Раскладки долей, в которых больше склеек стоит на сильных долях (1-я и 3-я доля такта), — от лучшей к худшей.
+    Ролик начинается на первой доле такта (Beat This!), поэтому сильная доля — каждые 2 доли трека от 0.
+
+    22.12: двигалась только граница последних двух битов и только на одну сторону — на сильные доли попадала каждая
+    четвёртая склейка (симуляция 72 сценариев на 10 темпах), в шутках запаса — «0 из 2». Теперь двигаются все склейки,
+    и первая тоже: открытие чехла в куске такой длины проверяет подбор кадров. Каждый бит не короче своего минимума,
+    надпись успевает прочитаться, карточке конца остаётся не меньше card_min; длина ролика та же.
+    → [(сценарий, сколько склеек передвинуто)]; уже всё на сильных долях или нечем двигать — пусто."""
     step = max(1, round(2 * ib / unit))
-    if step <= 1:
-        return script, 0                                   # каждая доля сетки уже на сильной доле
-    beats = [dict(b) for b in script.get("beats") or []]
-    body = [b for b in beats if not _is_loop(b)]
-    units = lambda b: b["beats"][1] - b["beats"][0] + 1          # noqa: E731
-    moved = 0
-    for k in range(1, len(body) - 1):                     # граница 0 (конец хука) не двигается
-        a, b = body[k], body[k + 1]
-        end = a["beats"][1]
-        if end % step == 0:
+    body = [b for b in script.get("beats") or [] if not _is_loop(b)]
+    if step <= 1 or len(body) < 2:
+        return []                                          # каждая доля сетки уже на сильной доле
+    ends = [b["beats"][1] for b in body]
+    strong = lambda es: sum(e % step == 0 for e in es[:-1])      # noqa: E731
+    lo = [need_s(b) for b in body]                         # с
+    if script.get("proof"):                                # хук-доказательство: открытие и ≥ 1 с внутри
+        lo[0] = max(lo[0], inside.MIN_HOOK_S)
+    late = max(ends[0], math.floor(HOOK_LATE_S / unit + 1e-9))
+    card, ways = float(body[-1].get("card_s") or 0.0), []
+    for cut in product(*[sorted({e, *(x for x in range(max(step, e - step), e + step + 1) if x % step == 0)})
+                         for e in ends[:-1]]):
+        new = [*cut, ends[-1]]
+        us = [y - x for x, y in zip([0, *new], new)]
+        if strong(new) <= strong(ends) or new[0] > late or any(u * unit < m - 1e-6 for u, m in zip(us, lo)):
             continue
-        lo = end - end % step
-        for cand in sorted((lo, lo + step), key=lambda c: (abs(c - end), c)):
-            d = cand - end
-            if abs(d) > step // 2:
+        cs = min(card, us[-1] * unit - lo[-1]) if card else 0.0
+        if card and cs < card_min - 1e-6:
+            continue                                       # надпись последнего бита + карточка не помещаются
+        longest = max([u * unit for u in us[:-1]] + [us[-1] * unit - cs])
+        ways.append((-strong(new), sum(abs(x - y) for x, y in zip(new, ends)), longest, new, round(cs, 3)))
+    out = []
+    for _, _, _, new, cs in sorted(ways)[:STRONG_TRIES]:
+        moved, k, beats = sum(x != y for x, y in zip(new, ends)), 0, []
+        for b in script["beats"]:
+            if _is_loop(b):
+                beats.append(dict(b))
                 continue
-            if d > 0 and b.get("card_s"):
-                continue                                   # бит с карточкой не короче: надпись + карточка
-            if (d > 0 or units(a) + d >= min_units(a, unit)) and (d < 0 or units(b) - d >= min_units(b, unit)):
-                a["beats"] = [a["beats"][0], cand]
-                b["beats"] = [cand + 1, b["beats"][1]]
-                moved += 1
-                break
-    if not moved:
-        return script, 0
-    return {**script, "beats": beats}, moved
+            b2 = {**b, "beats": [(new[k - 1] if k else 0) + 1, new[k]]}
+            if b2.get("card_s"):
+                b2["card_s"] = cs
+            beats.append(b2)
+            k += 1
+        out.append(({**script, "beats": beats}, moved))
+    return out
 
 
 def strong_share(cut_s: list[float], beats: list[float], downbeats: list[float], tol: float = 0.06) -> tuple[int, int]:

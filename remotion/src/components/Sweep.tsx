@@ -4,6 +4,9 @@ import {H, W} from '../brand';
 import type {SweepSpec} from '../types';
 
 const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
+// чёрный 3D-чехол в тёплом свете сцены — с рыжими краями, и рядом с настоящим чехлом в том же кадре он читался как
+// коричневый (репетиция 23.12). Тон убираем только у 3D-модели, кадры владельца не трогаем
+const BLACK = 'saturate(0.35)';
 // смаз движения: копии чехла в пределах «выдержки» кадра (CSS не умеет направленный blur); края смаза — прозрачнее,
 // чтобы не было чётких «двойников» (предпросмотр 19.12: тиснение читалось дважды)
 const TAPS: [number, number][] = [[-0.5, 0.18], [-0.33, 0.26], [-0.17, 0.4], [0, 1], [0.17, 0.4], [0.33, 0.26],
@@ -31,7 +34,7 @@ const SweepOne: React.FC<{s: SweepSpec}> = ({s}) => {
       sc: S * (0.9 + 0.12 * k), rot: interpolate(t, [0, 1], [-7, 7]) * dir};
   };
   return (
-    <AbsoluteFill style={{pointerEvents: 'none', filter: 'blur(1px)'}}>
+    <AbsoluteFill style={{pointerEvents: 'none', filter: `blur(1px)${s.color === 'black' ? ` ${BLACK}` : ''}`}}>
       {TAPS.map(([dt, op], i) => {
         const q = at(frame + dt);
         return (

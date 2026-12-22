@@ -4,6 +4,7 @@ import random
 from audio.music import Track
 from planner import block2, motion, script_video
 from planner.templates import Ctx
+from qc import inside
 from scripts.make_videos import text_timeline
 from tests.test_quality_gates import CARD, shots
 
@@ -138,34 +139,59 @@ def test_text_timeline_without_gap_rule_for_sparse_text():
     assert not any("без текста" in e for e in text_timeline(props, gaps=False))
 
 
-def test_strong_cuts_move_boundaries_to_half_bars_without_shortening_the_hook():
-    # доля трека 0.6 с, сетка 0.3 с (две ячейки на долю) → сильная доля каждые 4 ячейки
-    sc = {"beats": [
-        {"n": 1, "beats": [1, 7], "role": "a_introducing_open", "on_screen": "Hook line."},   # конец хука не двигаем
-        {"n": 2, "beats": [8, 13], "role": "a_fact_single", "on_screen": None},
-        {"n": 3, "beats": [14, 21], "role": "a_fact_single", "on_screen": None},
-        {"n": 4, "beats": [22, 32], "role": "a_fact_single", "on_screen": "Last line.", "card_s": 1.2}]}
-    out, moved = block2.strong_cuts(sc, 0.3, 0.6)
-    ends = [b["beats"][1] for b in out["beats"]]
-    assert ends[0] == 7 and ends[-1] == 32                     # хук и длина ролика те же
-    assert all(e % 4 == 0 for e in ends[1:-1]) and moved == 2
-    starts = [b["beats"][0] for b in out["beats"]]
-    assert starts == [1] + [e + 1 for e in ends[:-1]]           # без дыр и наложений
-    # бит с карточкой не укорачивается: граница перед ним только назад
-    assert out["beats"][3]["beats"][1] - out["beats"][3]["beats"][0] + 1 >= 11
-    # шаг сетки = половина такта (быстрый трек) — уже на сильных долях
-    assert block2.strong_cuts(sc, 1.2, 0.6) == (sc, 0)
+def _units(sc):
+    return [b["beats"][1] - b["beats"][0] + 1 for b in sc["beats"]]
 
 
-def test_strong_cuts_keep_reading_time():
-    sc = {"beats": [
-        {"n": 1, "beats": [1, 4], "role": "a_introducing_open", "on_screen": "Hook."},
-        {"n": 2, "beats": [5, 9], "role": "a_fact_single", "on_screen": "A rather long line here."},
-        {"n": 3, "beats": [10, 11], "role": "a_fact_single", "on_screen": None},
-        {"n": 4, "beats": [12, 16], "role": "a_fact_single", "on_screen": None}]}
-    out, moved = block2.strong_cuts(sc, 0.5, 0.5)               # сильная доля — каждые 2 ячейки
-    b2_ = out["beats"][1]
-    assert (b2_["beats"][1] - b2_["beats"][0] + 1) * 0.5 >= 0.3 + 0.25 * 5 - 1e-6
+def _joke(*us, card=1.2):
+    """Три бита как у шутки из запаса: хук с открытием, «что внутри», закрытие с карточкой конца."""
+    k, beats = 1, []
+    for n, (u, role, txt) in enumerate(zip(us, ("a_introducing_open", "open_inside", "close_click"),
+                                           ("Now you see / condoms.", "Both of them.", "Now you don't.")), 1):
+        beats.append({"n": n, "beats": [k, k + u - 1], "role": role, "on_screen": txt})
+        k += u
+    beats[-1]["card_s"] = card
+    return {"beats": beats, "proof": "hook"}
+
+
+def test_strong_layouts_put_every_cut_on_a_half_bar():
+    # репетиция шутки 23.12: 97 BPM, 5-4-7 — обе склейки на слабых долях
+    unit = 60 / 97
+    ways = block2.strong_layouts(_joke(5, 4, 7), unit, unit)
+    assert ways
+    best, moved = ways[0]
+    ends = [b["beats"][1] for b in best["beats"]]
+    assert all(e % 2 == 0 for e in ends[:-1]) and ends[-1] == 16 and moved == 2      # длина ролика та же
+    for sc, _ in ways:
+        us = _units(sc)
+        assert [b["beats"][0] for b in sc["beats"]] == [1, us[0] + 1, us[0] + us[1] + 1]   # без дыр и наложений
+        assert inside.MIN_HOOK_S <= us[0] * unit <= block2.HOOK_LATE_S                  # доказательство и первая склейка
+        assert us[1] * unit >= block2.TEXT_MIN_S
+        card = sc["beats"][-1]["card_s"]
+        assert card >= 1.0 and us[2] * unit - card >= block2.TEXT_MIN_S - 1e-6         # надпись и карточка влезают
+    n = [sum(e % 2 == 0 for e in (b["beats"][1] for b in sc["beats"][:-1])) for sc, _ in ways]
+    assert n == sorted(n, reverse=True) and n[-1] >= 1                                 # сначала — все на сильных
+
+
+def test_strong_layouts_shorten_the_card_on_a_fast_track():
+    unit = 60 / 140                                             # 6-4-6: 2.57 с на последний бит
+    best, _ = block2.strong_layouts(_joke(5, 4, 7), unit, unit)[0]
+    assert _units(best) == [6, 4, 6] and 1.0 <= best["beats"][-1]["card_s"] < 1.2
+    # половинные доли сетки (медленный трек): сильная доля — каждые 4 шага
+    half = {"beats": [dict(b, beats=[2 * b["beats"][0] - 1, 2 * b["beats"][1]]) for b in _joke(5, 4, 7)["beats"]]}
+    best, _ = block2.strong_layouts(half, 0.3, 0.6)[0]
+    assert all(b["beats"][1] % 4 == 0 for b in best["beats"][:-1])
+
+
+def test_strong_layouts_leave_good_cuts_alone():
+    assert block2.strong_layouts(_joke(4, 4, 8), 0.5, 0.5) == []          # уже на сильных
+    assert block2.strong_layouts(_joke(5, 4, 7), 0.72, 0.36) == []        # каждый шаг сетки — две доли трека
+    # луп без карточки конца — отдельный бит, его граница не двигается
+    sc = {"beats": [{"n": 1, "beats": [1, 5], "role": "a_introducing_open", "on_screen": "Hook."},
+                    {"n": 2, "beats": [6, 14], "role": "a_fact_single", "on_screen": None},
+                    {"n": 3, "beats": [15, 16], "role": "loop", "on_screen": None}]}
+    for out, _ in block2.strong_layouts(sc, 0.5, 0.5):
+        assert out["beats"][-1] == sc["beats"][-1] and out["beats"][1]["beats"][1] == 14
 
 
 def test_strong_share_counts_cuts_on_beats_one_and_three():
