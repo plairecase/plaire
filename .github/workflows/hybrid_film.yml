@@ -1,0 +1,73 @@
+# Гибридный ролик: настоящая съёмка владельца + 3D-сцена + 3D-переходы (владелец 22.12: «Я не хочу полностью 3д ролики.
+# Мне нужно соединять их вместе с настоящими»). Только сборка: дубли, клипы 3D-библиотеки, трек и звуки — с Диска →
+# Done/_film_TEST/. Рендера, Claude и платных сервисов нет; никуда не публикуется. В кадрах — съёмка владельца, поэтому
+# раскадровка — только на Диске, не в публичной ветке отчётов. Только ручной запуск.
+name: Ролик — съёмка + 3D
+
+on:
+  workflow_dispatch:
+    inputs:
+      film:
+        description: "Какой ролик: two или pocket (render3d/hybrid_film.FILMS), all — все"
+        required: true
+        default: "all"
+
+concurrency:
+  group: film
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  cut:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Кеш ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ffmpeg-btbn
+          key: quality-a-v1-${{ github.run_id }}
+          restore-keys: quality-a-v1-
+      - name: Установить ffmpeg и rclone
+        timeout-minutes: 20
+        run: bash scripts/install_tools.sh
+      - name: Пакеты
+        run: pip install -q opencv-python-headless==5.1.0.95 numpy==2.5.5 pillow==13.0.0
+      - name: Подключить Google Диск
+        env:
+          GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
+          GDRIVE_OAUTH_TOKEN: ${{ secrets.GDRIVE_OAUTH_TOKEN }}
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: bash scripts/setup_rclone.sh
+      - name: Монтаж → Done/_film_TEST
+        env:
+          IN_FILM: ${{ inputs.film }}
+        run: |
+          mkdir -p work/film
+          python -c "from render3d import case_look; case_look.brand_logo()"
+          rclone lsf gdrive:SFX --files-only > work/film/sfx.txt
+          # музыка фильмов: ролики дня берут другую (audio/variety.py)
+          rclone copyto gdrive:_autoedit_state/film/heard.json work/film/heard.json || echo "записей о музыке фильмов ещё нет"
+          F="$IN_FILM"
+          [ "$F" = all ] && F=$(python -c "from render3d.hybrid_film import FILMS; print(*FILMS)")
+          for f in $F; do
+            W="work/film/$f"; N="hybrid_$f"
+            python -m render3d.hybrid_film --film "$f" --work "$W" --fetch
+            python -m render3d.hybrid_film --film "$f" --work "$W" --sfx-list work/film/sfx.txt --sfx-from gdrive:SFX \
+              --out "work/film/$N.mp4" --sheet "work/film/${N}_sheet.jpg" --small "work/film/${N}_small.mp4" --heard work/film/heard.json
+            rclone copyto "work/film/$N.mp4" "gdrive:Done/_film_TEST/$N.mp4"
+            # лёгкая копия и раскадровка — для проверки; в Done только мастер
+            rclone copyto "work/film/${N}_small.mp4" "gdrive:_autoedit_state/film/${N}_small.mp4"
+            rclone copyto "work/film/${N}_sheet.jpg" "gdrive:_autoedit_state/film/${N}_sheet.jpg"
+            echo "готово: Done/_film_TEST/$N.mp4"
+          done
+          rclone copyto work/film/heard.json gdrive:_autoedit_state/film/heard.json
