@@ -4,7 +4,7 @@ import random
 import numpy as np
 import pytest
 
-from scripts.make_videos import text_tone
+from scripts.make_videos import card_tone, text_tone
 
 
 def test_white_text_on_white_table_gets_strong_scrim():
@@ -54,3 +54,32 @@ def test_text_tone_bright_busy_midtones_go_white():
     assert t["color"] == "white" and t["scrim"] and t["scrimAlpha"] >= 0.5
     paper = np.full((200, 800), 0.9 * 255) + np.random.default_rng(1).normal(0, 6, (200, 800))
     assert text_tone(paper)["color"] == "ink"     # светлая бумага с фактурой — тёмный текст как раньше
+
+
+def _card(slide=0, **ef):
+    c = {"src": "x.mp4", "from": 100, "durationInFrames": 90, "pushIn": [1.0, 1.04]}
+    if slide:
+        c["slide"] = {"at": 40, "frames": 18, "px": slide}
+    return {"fps": 30, "clips": [c], "endFrame": {"from": 150, "durationInFrames": 40, "card": True, "scrim": True,
+                                                  "color": "white", "top": 270, "logo": "l.png", "logoAspect": 0.246, **ef}}
+
+
+def _frame(wall=215, case_top=700, case=60):
+    fr = np.full((1920, 1080, 3), wall, np.uint8)
+    fr[case_top:1500, 250:830] = case
+    return fr
+
+
+def test_end_card_logo_is_dark_on_a_light_wall_and_white_elsewhere():
+    p = _card()
+    assert card_tone(p, lambda c, f: _frame()) == "ink"
+    assert p["endFrame"]["color"] == "ink" and p["endFrame"]["scrim"] is False
+    p = _card()
+    assert card_tone(p, lambda c, f: _frame(wall=120)) == "white"                    # улица, полутон
+    assert p["endFrame"]["color"] == "white" and p["endFrame"]["scrim"] is True
+    assert card_tone(_card(), lambda c, f: _frame(case_top=300)) == "white"          # логотип на чехле
+    # картинка съезжает вниз: чехол ушёл из-под логотипа, сверху — поле цвета стены
+    assert card_tone(_card(slide=260), lambda c, f: _frame(case_top=300)) == "ink"
+    # фон темнеет к концу (рука, тень) — белый
+    assert card_tone(_card(), lambda c, f: _frame(wall=215 if f < 80 else 90)) == "white"
+    assert card_tone({**_card(), "endFrame": {"card": False}}, lambda c, f: _frame()) is None

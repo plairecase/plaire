@@ -266,6 +266,36 @@ def text_tone(g) -> dict:
     return out
 
 
+def card_tone(props: dict, read) -> str | None:
+    """Цвет логотипа и сайта на карточке конца. На светлом ровном фоне (студия) — тёмные и без затемнения: белый
+    логотип требовал серой тени на полкадра, светлый фон от неё грязнел (проба 22.12). Иначе — белые с тенью, как было.
+    Смотрим полосу под логотипом и сайтом в трёх кадрах; выше края съехавшей картинки — поле цвета её верхних строк.
+    read(клип, кадр) → кадр BGR. → "ink" / "white" или None (карточки нет)."""
+    import cv2
+    ef, clips = props.get("endFrame") or {}, props.get("clips") or []
+    if not ef.get("card") or not clips or not clips[-1].get("src"):
+        return None
+    c, fps, size = clips[-1], props.get("fps") or 30, ef.get("size") or 1.0
+    w = (520 if ef.get("logo") else 440) * size                       # размеры — как в EndFrame.tsx
+    h = w * (ef.get("logoAspect") or 0.2513) if ef.get("logo") else w * 100 / 488.55
+    y0, y1 = (ef.get("top") or 300) - 12, (ef.get("top") or 300) + h + 98 * size
+    f0, last = ef["from"] - c["from"], c["durationInFrames"] - 1
+    s0, s1 = c.get("pushIn") or [1.0, 1.0]
+    off = float(c.get("offsetY") or 0) + float((c.get("slide") or {}).get("px") or 0)
+    ink = True
+    for f in {min(max(0, f_), last) for f_ in (f0 + round(0.4 * fps), f0 + ef["durationInFrames"] // 2, last - 1)}:
+        k = s0 + (s1 - s0) * f / max(1, c["durationInFrames"])
+        a, b = (960 + (y - 960 - off) / k for y in (y0, y1))
+        x0, x1 = (int(540 + d * (w / 2 + 20) / k) for d in (-1, 1))
+        fr = read(c, f)
+        g = cv2.cvtColor(fr[max(0, int(a)):max(16, int(b)), x0:x1], cv2.COLOR_BGR2GRAY)
+        ink = ink and text_tone(g)["color"] == "ink"
+    if ink:
+        ef.update(color="ink", scrim=False)
+        ef.pop("deep", None)
+    return "ink" if ink else "white"
+
+
 def text_timeline(props: dict, gaps: bool = True) -> list[str]:
     """fix-01 §9: нет интервалов > 1.5 с без текста; нет «хвостов» (текст пропал раньше конца плана).
     gaps=False — Блок 2 (2–3 надписи на ролик): планы без текста задуманы, проверяются только «хвосты»."""
@@ -1349,6 +1379,14 @@ def main(argv=None) -> int:
             print(f"  3D {l.get('scene')}: фон {l['bg']}, свет {l['light']}, зерно {l['grain']}", flush=True)
         fill_colors(p)
         text_colors(p)
+        try:
+            tone_ = card_tone(p.props, lambda c_, f_: pose3d.read_frame(REMOTION / "public" / c_["src"],
+                                                                        f_ + (c_.get("startFrom") or 0)))
+            if tone_:
+                print("  карточка конца: " + ("фон светлый — логотип тёмный, без затемнения" if tone_ == "ink"
+                                              else "логотип белый с затемнением"), flush=True)
+        except Exception as e:                           # noqa: BLE001 — цвет логотипа не должен ронять монтаж
+            print(f"  карточка конца: цвет не выбран ({str(e)[:80]}) — белый с затемнением", flush=True)
         landing_targets = prep_transitions(p)
         if p.props.get("textAnim") != "fade" and not getattr(p, "script", None):
             punch_splits(p)                                # ролик по сценарию — только монтаж сценария                                # спокойный монтаж — без резких наездов внутри плана
