@@ -204,3 +204,8 @@ def test_no_ghost_of_the_old_words_on_the_new_shot(m):
         before = np.full((192, 108, 3), 128, np.float32)
         hf.words(before, m, f - 5)
         assert (before != 128).any(), ln.text
+
+
+def test_the_workflow_knows_every_film():
+    y = (Path(hf.ROOT) / ".github/workflows/hybrid_film.yml").read_text(encoding="utf-8")
+    assert json.dumps(list(hf.FILMS)) in y                         # «all» — все ролики таблицы

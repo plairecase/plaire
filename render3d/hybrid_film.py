@@ -441,7 +441,7 @@ def fetch(m: Film, work: Path) -> None:
         big = min(s.over, max(1.0, min(int(probe.get("width") or W), int(probe.get("height") or W)) / W))
         w, h = 2 * round(W * big / 2), 2 * round(H * big / 2)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{c['src']:.4f}", "-i", str(src), "-vf",
-                        f"{tm}fps={FPS},scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h}", "-frames:v", str(c["n"]),
+                        f"fps={FPS},{tm}scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h}", "-frames:v", str(c["n"]),
                         "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "8", "-pix_fmt", "yuv420p", str(take_file(work, k, s))], check=True)
         print(f"{s.src}: {c['src']:.2f} с, {c['n']} кадров, {w}×{h}", flush=True)
     if rc.get("file"):                                             # настоящий щелчок магнита — из съёмки владельца
@@ -461,13 +461,17 @@ def main() -> int:
     ap.add_argument("--out", type=Path)
     ap.add_argument("--sheet", type=Path)
     ap.add_argument("--small", type=Path, help="ещё и лёгкая копия (до 6.5 МБ)")
-    ap.add_argument("--heard", type=Path, help="куда записать музыку фильма (audio/variety: ролики дня её пока не берут)")
+    ap.add_argument("--heard", type=Path, help="только записать музыку фильма сюда (audio/variety: ролики дня её пока не берут)")
     ap.add_argument("--scale", type=float, default=1.0, help="для быстрых проб: доля размера кадра")
     ap.add_argument("--silent", action="store_true")
     a = ap.parse_args()
     m = FILMS[a.film]
     if a.fetch:
         fetch(m, a.work)
+        return 0
+    if a.heard:                                                    # фильмы собираются рядом — запись отдельным шагом, в конце
+        from audio import variety
+        variety.film(a.heard, f"hybrid_{m.name}", m.track, m.drop + m.shots[0].beat * m.beat)
         return 0
     out, wav, sfx = a.out or a.work / f"hybrid_{m.name}.mp4", None, a.work / "sfx"
     if not a.silent:
@@ -479,9 +483,6 @@ def main() -> int:
     build(m, a.work, wav, out, a.sheet, (2 * round(W * a.scale / 2), 2 * round(H * a.scale / 2)), 14 if a.scale == 1 else 20)
     if a.small:
         fc.small(out, a.small)
-    if a.heard:
-        from audio import variety
-        variety.film(a.heard, out.stem, m.track, m.drop + m.shots[0].beat * m.beat)
     print(f"{out.name}: {total(m) / FPS:.2f} с, {math.ceil(out.stat().st_size / 1e5) / 10} МБ")
     return 0
 
