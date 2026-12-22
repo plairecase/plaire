@@ -93,6 +93,8 @@ def apply(script: dict, fixes: list[dict], cast: list[dict] | None = None) -> tu
         elif op == "shorten_text" and b and b.get("on_screen") and sc.get("locked_text"):
             # праздничный план (раздел 5 брифа 15.12): тексты не перефразируем и не укорачиваем — этап 3 21.12
             notes.append(f"бит {n}: праздничный текст не меняем — оставлено")
+        elif op == "shorten_text" and b and b.get("on_screen") and sc.get("bank"):
+            notes.append(f"бит {n}: готовая шутка (agents/bank) — текст не меняем")
         elif op == "shorten_text" and b and b.get("on_screen"):
             new = _shorter(b["on_screen"], sc.get("hook_backup"), n == beats[0]["n"])
             if new and new != b["on_screen"]:

@@ -132,7 +132,7 @@ def worn_first(ctx, s: dict) -> bool:
 def claim_src(b: dict, s: dict, d: float, prefer: float | None = None) -> float | None:
     """Начало куска дубля, где видно то, что утверждает надпись бита (qc/claims); None — такого куска нет.
     Надпись видна до карточки конца (card_s), поэтому смотрим d − card_s."""
-    cl = claims_mod.by_frames(b.get("on_screen") or "")
+    cl = claims_mod.of_beat(b)
     lo, hi = s["shot"]["start"] + EDGE, s["shot"]["end"] - EDGE - d
     if hi < lo - 1e-6:
         return None
@@ -147,7 +147,7 @@ def claim_pool(b: dict, cand: list[dict], shots: list[dict], color: str, world: 
     таких нет — тот же цвет из другого мира (владелец 16.12: «можешь мешать видео с чехлами разного цвета, уличные и
     студийные»). 22.12: «Shuts with a click» — в «доме» чёрный чехол закрывается за краем дубля; сценарий агентов
     из-за этого выбыл целиком. Нигде нет — пул как был (надпись снимет монтаж)."""
-    if not claims_mod.by_frames(b.get("on_screen") or "") or (b.get("shot_need") or {}).get("align"):
+    if not claims_mod.of_beat(b) or (b.get("shot_need") or {}).get("align"):
         return cand
     good = [s for s in cand if claim_src(b, s, d) is not None]
     b2 = {**b, "shot_need": {**(b.get("shot_need") or {}), "any_world": True}}
@@ -204,7 +204,7 @@ def roomy_src(b: dict, s: dict, d: float, src: float, lo: float, hi: float, fits
 def tight(b: dict, s: dict, d: float, first: bool = False) -> int:
     """Надписей на чехле в лучшем куске плана — для оценки плана."""
     lo, hi = s["shot"]["start"] + EDGE, s["shot"]["end"] - EDGE - d
-    hi, cl = max(lo, hi), claims_mod.by_frames(b.get("on_screen") or "")
+    hi, cl = max(lo, hi), claims_mod.of_beat(b)
     if first and need_of(b) == "open_proof":
         return crowd(b, s, d, hook_src(s, d, "open_proof"))
     src = (claim_src(b, s, d) if cl else None) or (lo + hi) / 2
@@ -244,7 +244,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             # другого мира (22.12: сценарии в коньяке выбывали — «нет кадра для бита 3 (open_inside)»). Хук не трогаем
             roam = bool(i and getattr(ctx, "gates", None) and world and not script.get("_xmas")
                         and not script.get("locked_text"))
-            if not cand and roam and claims_mod.by_frames(b.get("on_screen") or ""):
+            if not cand and roam and claims_mod.of_beat(b):
                 # действие, которое называет надпись, из другого мира лучше запасного вида: под «Shuts with a click»
                 # вставал закрытый чехол из студии, и надпись снимали (22.12)
                 cand = [s for s in candidates({**b, "shot_need": {**sn_b, "any_world": True}}, shots, C, world, d)
@@ -465,7 +465,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                 src = lo if taken[s["shot"]["id"]] > mid else hi
             # Блок 1 (тест 21.12): надпись про щелчок/магнит/«внутри» — кусок дубля, где это видно по кадрам
             # (карта qc/inside), ближайший к выбранному; кадр владельца (align) не двигаем
-            cl_ = claims_mod.by_frames(b.get("on_screen") or "")
+            cl_ = claims_mod.of_beat(b)
             dt = d - (b.get("card_s") or 0.0)                   # надпись видна до карточки конца (script_video)
             by_map = bool(s["shot"].get("inside"))
 

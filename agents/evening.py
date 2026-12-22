@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "work"
 sys.path.insert(0, str(ROOT))
 
-from agents import critic, formats as fm, llm, writer  # noqa: E402
+from agents import bank, critic, formats as fm, llm, writer  # noqa: E402
 from agents import checks as chk  # noqa: E402
 from agents import similarity as sim  # noqa: E402
 
@@ -122,6 +122,7 @@ def load_state(drive, cfg: dict) -> dict:
             "trends": drive.read_json(f"{st}/agents/trends.json", {}),
             "ref_notes": drive.read_json(f"{st}/agents/reference_notes.json", {}),
             "budget": drive.read_json(f"{st}/agents_budget.json", {}),
+            "bank": drive.read_json(f"{st}/{bank.MEMORY}", {}) or {},
             "calendar": drive.read_json(f"{st}/calendar.json", None),
             "stats": read_stats(drive, cfg, archive)}
 
@@ -209,6 +210,17 @@ def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.
         else:
             passed.append((c, sc))
     log.append(f"Проверки кода: прошли {len(passed)} из {len(out['candidates'])}")
+    # запас готовых сценариев (agents/bank): до двух — к критику вместе с кандидатами сценариста, в том же вызове
+    b_cfg = bank.settings(cfg)
+    stock = bank.offer(cfg, state, day, brief["allowed"], int(b_cfg.get("per_day", 2))) if b_cfg else []
+    for c, sc in stock:
+        out["candidates"].append({"id": sc["id"], "format": c["format"], "color": c["color"], "world": c["world"],
+                                  "hook": sc["hook"]["text"][0], "mechanic": c["hook_mechanic"], "passed": True,
+                                  "errors": [], "script": sc, "raw": c})
+        passed.append((c, sc))
+    if stock:
+        out["bank_offered"] = [sc["bank"] for _, sc in stock]
+        log.append("Из запаса — к критику: " + ", ".join(f"«{sc['bank']}»" for _, sc in stock))
     if not passed:
         out["why"] = "все кандидаты выбыли на проверках кода — завтра шаблон daily_format"
         return out
@@ -222,7 +234,7 @@ def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.
         out["why"] = dec["why"]
         return out
     c_win, s_win = next((c, s) for c, s in passed if s["id"] == best)
-    if dec["asks"]:                                      # не больше одной доработки сценария в день (§6)
+    if dec["asks"] and not s_win.get("bank"):            # не больше одной доработки сценария в день (§6)
         try:
             c2 = writer.refine(client, spend, cfg, brand, brief, c_win, dec["asks"], batch=batch)
             if c2:
@@ -274,7 +286,9 @@ def report(out: dict, spend: llm.Spend, log: list[str], scout_res: dict | None, 
     if out.get("script"):
         sc = out["script"]
         L += ["## Победитель", "", f"**{sc['id']}** · формат {sc.get('format')} · {sc.get('color')} · "
-              f"мир {sc.get('world') or 'студия → улица'} · {out['critic']['total']} из 21"
+              f"мир {sc.get('world') or 'студия → улица'} · "
+              + (f"{out['critic']['total']} из 21" if out.get("critic") else "без критика")
+              + (f" · из запаса «{sc['bank']}»" if sc.get("bank") else "")
               + (" · после доработки" if out.get("refined") else ""), "",
               f"Хук ({sc['hook'].get('mechanic')}): «{sc['hook']['text'][0]}»", ""]
         L += [f"{b['n']}. {b['role']} [{(b.get('shot_need') or {}).get('need', 'луп')}, {b['beats'][1] - b['beats'][0] + 1} долей]"
@@ -409,6 +423,28 @@ def keeps_old(prev: dict | None, out: dict) -> bool:
     return bool((prev or {}).get("winner") and not out.get("winner"))
 
 
+def morning_stock(drive, cfg: dict, day: dt.date) -> dict | None:
+    """Утром сценария на сегодня нет (вечер не сработал или остался без победителя) — берём из запаса, без API.
+    → запись chosen (она же ложится на Диск) или None: дальше шаблон daily_format."""
+    if not (bank.settings(cfg) or {}).get("fallback"):
+        return None
+    st, log = cfg["drive"]["state"], []
+    path = f"{st}/agents/chosen/{day.isoformat()}.json"
+    prev = drive.read_json(path, None) or {}
+    state = beside(load_state(drive, cfg), day,
+                   {d: drive.read_json(f"{st}/agents/chosen/{d}.json", None)
+                    for d in ((day + dt.timedelta(days=k)).isoformat() for k in (-1, 1))})
+    out = bank.fallback(cfg, state, day, {**prev, "date": day.isoformat(), "winner": None, "script": None,
+                                          "why": prev.get("why") or "вечером сценарий не написан"}, log)
+    for x in log:
+        print("  " + x, flush=True)
+    if not out.get("winner"):
+        return None
+    drive.write_json(path, out)
+    drive.write_json(f"{st}/{bank.MEMORY}", bank.remember(state.get("bank") or {}, None, out["script"], day))
+    return out
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["evening", "measure", "scout", "style", "calibrate"], default="evening")
@@ -477,6 +513,12 @@ def main(argv=None) -> int:
                     log.append(f"Сценарист/критик не сработали: {e} — завтра шаблон daily_format")
                     out = {"date": day.isoformat(), "winner": None, "why": str(e)}
                 prev = drive.read_json(f"{st}/agents/chosen/{day.isoformat()}.json", None)
+                if a.mode == "evening" and not (prev or {}).get("winner"):
+                    out = bank.fallback(cfg, state, day, out, log)     # лучше запас, чем одинаковый шаблон
+                if a.mode == "evening" and bank.settings(cfg):
+                    drive.write_json(f"{st}/{bank.MEMORY}", bank.remember(
+                        state.get("bank") or {}, out.get("bank_offered"),
+                        (prev if keeps_old(prev, out) else out).get("script"), day))
                 out["attempts"] = (attempts_of(prev) if prev else 0) + 1
                 if keeps_old(prev, out):
                     log.append(f"Новый сценарий не вышел ({out.get('why') or 'нет победителя'}) — остаётся прежний "

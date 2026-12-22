@@ -47,6 +47,13 @@ def by_frames(text: str) -> list[str]:
     return [c for c in claims(text) if c in BY_FRAMES]
 
 
+def of_beat(b: dict) -> list[str]:
+    """Что обязан показать кусок дубля под битом: утверждения надписи и то, что бит требует сам (`shows`) — развязка
+    шутки из запаса («Case closed.», «Muted.») держится на закрытии чехла, хотя слова «закрывается» в ней нет."""
+    cl = by_frames(b.get("on_screen") or "")
+    return cl + [c for c in b.get("shows") or () if c not in cl]
+
+
 def moves(shot: dict, a: float | None, b: float | None) -> list[tuple[float, str]] | None:
     """Смены «открыт ↔ закрыт» в отрезке [a, b] исходника, которые видит зритель: до и после смены ≥ SEEN_FRAMES
     кадров карты (тест 21.12, режиссёр: «Hidden magnet closes it.» — чехол закрылся в первые кадры отрезка, дальше

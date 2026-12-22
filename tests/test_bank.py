@@ -1,0 +1,197 @@
+"""Запас готовых сценариев (agents/bank, 22.12): каждый проходит правила текста и фактов, показывается один раз, идёт к
+критику вместе с кандидатами сценариста и заменяет одинаковый шаблон, когда победителя нет."""
+import copy
+import datetime as dt
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from agents import bank, checks, evening, fixes, formats as fm, llm, writer
+from planner import script_video as sv
+from tests.test_agents import CFG, DAY, FakeClient, _msg, _row, _shot, _spend
+
+ITEMS = bank.items()
+WORLD = "street_hands"
+
+
+def _open(sid, colour="black"):
+    s = _shot(sid, "closed", "open", True, WORLD, colour)
+    s["shot"]["vision"].update(action="open", hands="bare")
+    return s
+
+
+def _shots(colour="black"):
+    ins = _shot("I#1", "open", "open", True, WORLD, colour)
+    shut = _shot("Z#1", "open", "closed", True, WORLD, colour)
+    shut["shot"]["vision"].update(action="close", hands="bare")
+    return [_open("H#1", colour), ins, shut]
+
+
+def _state(**kw):
+    return {"shots": _shots(), "archive": [], "used": {"days": []}, "lessons": {}, "trends": {}, "ref_notes": {},
+            "bank": {}, **kw}
+
+
+ALLOWED = [("punchline", "black", WORLD)]
+
+
+@pytest.mark.parametrize("e", ITEMS, ids=[e["id"] for e in ITEMS])
+def test_every_entry_passes_the_same_rules_as_the_writer(e):
+    colour = (e.get("colors") or ["black"])[0]
+    c = bank.raw(e, CFG, colour, WORLD)
+    errs, sc = checks.check(c, writer.to_script(c, CFG, DAY, 0), CFG, None, [("punchline", colour, WORLD)], [])
+    assert errs == [], e["id"]
+    assert sv.validate(sc, checks.UNIT) == []
+    lines = [e["hook"], e["inside"], e["end"]]
+    assert all(len(re.findall(r"[\w'’.-]+", x)) <= 6 and x.count("/") <= 1 for x in lines)
+    assert any("condom" in x.lower() for x in lines[:2])                    # что это — ясно за первые два экрана
+    assert not any("!" in x for x in lines + [e["caption"]])
+    assert sum(b["beats"][1] - b["beats"][0] + 1 for b in sc["beats"]) == 16
+    cap = sc["captions"]["tiktok"]
+    assert "plaire.eu" in cap and cap.count("#") == 3 and "#fyp" not in cap and len(e["caption"]) <= 60
+    assert e["pinned"].endswith("? 👇")
+
+
+def test_entries_are_all_different():
+    assert len(ITEMS) >= 30
+    for k in ("id", "hook", "caption", "pinned"):
+        assert len({e[k].lower() for e in ITEMS}) == len(ITEMS), k
+    seen, texts = [], [e["hook"].replace(" / ", " ") for e in ITEMS]
+    for e in ITEMS:                                                          # и не похожи по правилу архива
+        t = e["hook"].replace(" / ", " ")
+        assert checks.similar(t, seen, CFG["agents"]["similarity"]["hook_tfidf"], None, texts) is None, t
+        seen.append((e["id"], t))
+
+
+def test_offer_is_deterministic_and_never_repeats():
+    a = bank.offer(CFG, _state(), DAY, ALLOWED, 2)
+    assert [s["bank"] for _, s in a] == [ITEMS[0]["id"], ITEMS[1]["id"]]
+    assert a[0][1]["id"] == f"{DAY.isoformat()}_bank_{ITEMS[0]['id']}_black" and a[0][1]["format"] == "punchline"
+    assert [s["bank"] for _, s in bank.offer(CFG, _state(), DAY, ALLOWED, 2)] == [s["bank"] for _, s in a]
+    # уже вышел по памяти запаса и по used.json — больше не предлагаем
+    st = _state(bank={"used": {ITEMS[0]["id"]: "2026-12-01"}},
+                used={"days": [{"date": "2026-12-02", "hooks": [f"2026-12-02_bank_{ITEMS[1]['id']}_cognac:hook"]}]})
+    assert [s["bank"] for _, s in bank.offer(CFG, st, DAY, ALLOWED, 1)] == [ITEMS[2]["id"]]
+    # предлагали и не выбрали — в конец очереди
+    st = _state(bank={"offered": {ITEMS[0]["id"]: 1}})
+    assert bank.offer(CFG, st, DAY, ALLOWED, 1)[0][1]["bank"] == ITEMS[1]["id"]
+    # формат закрыт ротацией — ничего
+    assert bank.offer(CFG, _state(), DAY, [("street_pov", "black", WORLD)], 2) == []
+
+
+def test_colour_only_jokes_respect_the_colour():
+    e = next(x for x in ITEMS if x.get("colors") == ["black"])
+    others = {x["id"]: "2026-12-01" for x in ITEMS if x["id"] != e["id"]}
+    st = _state(shots=_shots("cognac"), bank={"used": others})
+    assert bank.offer(CFG, st, DAY, [("punchline", "cognac", WORLD)], 1) == []
+    assert bank.offer(CFG, _state(bank={"used": others}), DAY, ALLOWED, 1)[0][1]["bank"] == e["id"]
+
+
+def _client(replies):
+    it = iter(replies)
+
+    class C(FakeClient):
+        def __init__(self):
+            super().__init__()
+            outer = self
+
+            class M:
+                batches = None
+
+                def create(self, **kw):
+                    outer.created += 1
+                    outer.last = kw
+                    return next(it)
+            self.messages = M()
+    return C()
+
+
+def test_bank_goes_to_the_same_critic_call_and_is_not_rewritten():
+    sid = f"{DAY.isoformat()}_bank_{ITEMS[0]['id']}_black"
+    c = _client([_msg({"candidates": [], "ideas_for_editor": []}),
+                 _msg({"scores": [_row(sid, [3, 2, 3, 3, 3, 1, 3])], "winner": sid, "asks": ["Change the caption."]})])
+    log = []
+    out = evening.run_writer_critic(c, _spend(), CFG, _state(), DAY, False, log)
+    assert c.created == 2                                                   # сценарист и критик, доработки нет
+    assert out["winner"] == sid and out["script"]["bank"] == ITEMS[0]["id"] and not out["refined"]
+    assert out["bank_offered"] == [ITEMS[0]["id"], ITEMS[1]["id"]] and "Из запаса" in " ".join(log)
+    assert ITEMS[0]["end"].split(" / ")[0] in json.dumps(c.last["messages"], ensure_ascii=False)
+    md = evening.report(out, _spend(), [], None, "evening")
+    assert f"из запаса «{ITEMS[0]['id']}»" in md
+    mem = bank.remember({}, out["bank_offered"], out["script"], DAY)
+    assert mem["used"] == {ITEMS[0]["id"]: DAY.isoformat()} and mem["offered"][ITEMS[1]["id"]] == 1
+
+
+def test_no_winner_takes_the_best_joke_instead_of_the_template():
+    a, b = (f"{DAY.isoformat()}_bank_{ITEMS[i]['id']}_black" for i in (0, 1))
+    c = _client([_msg({"candidates": [], "ideas_for_editor": []}),
+                 _msg({"scores": [_row(a, [2, 1, 2, 2, 2, 1, 2]), _row(b, [2, 2, 2, 2, 2, 2, 2])], "winner": b,
+                       "asks": []})])
+    out = evening.run_writer_critic(c, _spend(), CFG, _state(), DAY, False, [])
+    assert out["winner"] is None
+    log = []
+    out = bank.fallback(CFG, _state(), DAY, out, log)
+    assert out["winner"] == b and out["from_bank"] == ITEMS[1]["id"] and "победителя нет" in log[0]
+    # сценарист не ответил вовсе (сбой API) — всё равно не шаблон
+    out = bank.fallback(CFG, _state(), DAY, {"winner": None, "script": None, "why": "сбой"}, [])
+    assert out["script"]["bank"] == ITEMS[0]["id"]
+    # выключено или формат не собрать — как раньше
+    off = copy.deepcopy(CFG)
+    off["agents"]["bank"]["fallback"] = False
+    assert bank.fallback(off, _state(), DAY, {"winner": None}, [])["winner"] is None
+    assert bank.fallback(CFG, _state(shots=[]), DAY, {"winner": None}, [])["winner"] is None
+
+
+def test_rewritten_day_frees_the_joke():
+    mem = {"used": {"magic": DAY.isoformat(), "flat": "2026-12-01"}, "offered": {}}
+    assert bank.remember(mem, [], {"id": "x"}, DAY)["used"] == {"flat": "2026-12-01"}
+
+
+def test_morning_without_a_script_uses_the_bank():
+    class D:
+        files = {f"_autoedit_state/{bank.MEMORY}": {"used": {ITEMS[0]["id"]: "2026-12-01"}}}
+        written = {}
+
+        def read_json(self, path, default=None):
+            return copy.deepcopy(self.files.get(path, default))
+
+        def write_json(self, path, data):
+            self.written[path] = data
+    cfg = copy.deepcopy(CFG)
+    cfg["drive"]["state"] = "_autoedit_state"
+    d = D()
+    old = evening.load_state
+    evening.load_state = lambda drive, c: _state(bank=d.read_json(f"_autoedit_state/{bank.MEMORY}"))
+    try:
+        out = evening.morning_stock(d, cfg, DAY)
+    finally:
+        evening.load_state = old
+    assert out["script"]["bank"] == ITEMS[1]["id"]
+    assert d.written[f"_autoedit_state/agents/chosen/{DAY.isoformat()}.json"]["winner"] == out["winner"]
+    assert d.written[f"_autoedit_state/{bank.MEMORY}"]["used"][ITEMS[1]["id"]] == DAY.isoformat()
+
+
+def test_the_case_must_close_under_the_punchline():
+    from qc import claims
+    sc = bank.offer(CFG, _state(), DAY, ALLOWED, 1)[0][1]
+    last = next(b for b in sc["beats"] if b["role"] == "close_click")
+    assert claims.by_frames(last["on_screen"]) == [] and claims.of_beat(last) == ["shut"]
+    assert claims.of_beat({"on_screen": "Shuts with a click.", "shows": ["shut"]}) == ["click", "shut"]
+    # план, где чехол только закрыт (закрытия не видно), под развязку не годится
+    still = _shots()[:2] + [_shot("Z#1", "closed", "closed", False, WORLD)]
+    assert bank.offer(CFG, _state(shots=still), DAY, ALLOWED, 1) == []
+
+
+def test_spare_for_the_morning_has_the_same_colour():
+    sp = bank.spare(CFG, _state(), DAY, {"id": "x", "color": "black"})
+    assert sp["color"] == "black" and sp["bank"] == ITEMS[0]["id"]
+    assert bank.spare(CFG, _state(), DAY, {"id": "x", "color": "cognac"}) is None        # коньячных кадров нет
+    assert bank.spare(CFG, _state(), DAY, {"id": "x", "color": "black", "bank": "magic"}) is None
+
+
+def test_director_cannot_shorten_a_finished_joke():
+    sc = bank.offer(CFG, _state(), DAY, ALLOWED, 1)[0][1]
+    new, _, notes = fixes.apply(sc, [{"op": "shorten_text", "beat": 1}])
+    assert new["beats"][0]["on_screen"] == ITEMS[0]["hook"] and "шутка" in " ".join(notes)

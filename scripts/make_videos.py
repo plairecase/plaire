@@ -26,6 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from agents import bank as bank_mod            # noqa: E402
 from analyze import drive                      # noqa: E402
 from analyze.index import sharp_enough, thresholds, usable   # noqa: E402
 from audio import mix                          # noqa: E402
@@ -1697,7 +1698,9 @@ def main(argv=None) -> int:
                 mixed_ = bool(sc0.get("mix"))
                 relax_ = ({"one_location", "shots_feel_continuous"} if mixed_ or proof_jump(p) or guest_shot(p)
                           or cut_scene(p) else set()) | \
-                    ({"hook_states_benefit"} if sc0.get("locked_text") else set())
+                    ({"hook_states_benefit"} if sc0.get("locked_text") or sc0.get("bank") else set())
+                if sc0.get("bank"):
+                    intent += " " + bank_mod.NOTE
                 if proof_jump(p):
                     intent += " " + PROOF_NOTE
                 if guest_shot(p):
@@ -1790,12 +1793,14 @@ def main(argv=None) -> int:
         try:
             sheets = vision_check.beat_sheets(final, p.props["clips"], WORK / f"dir_{name}")
             director_calls[sid] = director_calls.get(sid, 0) + 1
-            locked_ = bool(p.script.get("locked_text"))
+            locked_ = bool(p.script.get("locked_text") or p.script.get("bank"))
             codes_ = "; ".join(errs) or "все проверки кода прошли"
             cast_ = getattr(p, "cast", None) or []
             if any(c_.get("size") for c_ in cast_):
                 codes_ += "; " + vision_check.SIZE_NOTE
-            if locked_:
+            if p.script.get("bank"):
+                codes_ += "; " + bank_mod.NOTE
+            elif locked_:
                 codes_ += ("; on-screen texts are the owner's fixed holiday copy: do not judge the hook wording, "
                            "never request shorten_text")
             if proof_jump(p):
@@ -2226,13 +2231,32 @@ def main(argv=None) -> int:
         chosen_ = None if args.local else drive.read_json(f"{dcfg['state']}/agents/chosen/{a_day}.json", None)
         if not agents_arg and xmas_a.phase_for(now.date(), cal_a):
             agents_note = "праздничный слот — ролик по праздничному плану, сценарий агентов не берём"
+            chosen_ = None
+        elif not agents_arg and not args.local and not (chosen_ or {}).get("script"):
+            # вечер остался без сценария — готовый сценарий из запаса (agents/bank), а не одинаковый шаблон
+            try:
+                from agents import evening as evening_a
+                chosen_ = evening_a.morning_stock(drive, cfg, now.date()) or chosen_
+            except Exception as e:                       # noqa: BLE001 — запас не должен ронять ролик дня
+                print(f"  запас сценариев: не вышло ({type(e).__name__}: {str(e)[:120]}) — шаблон daily_format", flush=True)
+        if agents_note:
+            pass
         elif chosen_ and chosen_.get("script"):
             from planner import daily_format as df_a
-            sc_a = agents_fallback(dict(chosen_["script"]),
-                                   df_a.scripts_for(now.date(), shots, used_all.get("days", [])))
+            days_a = used_all.get("days", [])
+            sc_a = agents_fallback(dict(chosen_["script"]), df_a.scripts_for(now.date(), shots, days_a))
+            try:                                          # сценарий не встанет — сначала шутка из запаса, потом шаблон
+                mem_a = None if args.local else drive.read_json(f"{dcfg['state']}/{bank_mod.MEMORY}", None)
+                sp_a = bank_mod.spare(cfg, {"shots": shots, "used": used_all, "archive": [], "bank": mem_a or {}},
+                                      now.date(), sc_a)
+                if sp_a:
+                    sc_a["fallback"] = {**sp_a, **({"fallback": sc_a["fallback"]} if sc_a.get("fallback") else {})}
+            except Exception as e:                       # noqa: BLE001
+                print(f"  запас сценариев: {type(e).__name__}: {str(e)[:120]}", flush=True)
             scripts = [sc_a]
             agents_note = (f"сценарий агентов {sc_a['id']} (формат {sc_a.get('format')}, критик "
-                           f"{(chosen_.get('critic') or {}).get('total', '?')} из 21)")
+                           f"{(chosen_.get('critic') or {}).get('total', '?')} из 21)"
+                           + (f", из запаса «{sc_a['bank']}»" if sc_a.get("bank") else ""))
             motion_on = True
         else:
             agents_note = ("сценария агентов на " + a_day + " нет" + (f" ({chosen_.get('why')})" if chosen_ else "")

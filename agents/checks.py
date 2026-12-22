@@ -122,7 +122,7 @@ def _castable(script: dict, shots: list[dict], unit: float, gates: bool) -> str 
         for c in r["chosen"]:
             txt = (c["beat"].get("on_screen") or "").replace(" / ", " ")
             sh = c["shot"]["shot"]
-            bad += [f"бит {c['beat']['n']} «{txt}» — {claims.RU[k]}" for k in claims.claims(txt)
+            bad += [f"бит {c['beat']['n']} «{txt}» — {claims.RU[k]}" for k in dict.fromkeys(claims.claims(txt) + claims.of_beat(c["beat"]))
                     if not claims.shot_ok(k, sh, c["src_start"],
                                           c["src_start"] + c["dur"] - (c["beat"].get("card_s") or 0.0))]
         if bad:

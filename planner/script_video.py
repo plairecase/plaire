@@ -611,7 +611,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             return [ch for ch in cast_["chosen"] if ch["shot"]["shot"].get("inside") and any(
                 not claims_mod.shot_ok(c_, ch["shot"]["shot"], ch["src_start"],
                                        ch["src_start"] + ch["dur"] - (ch["beat"].get("card_s") or 0.0))
-                for c_ in claims_mod.by_frames(ch["beat"].get("on_screen") or ""))]
+                for c_ in claims_mod.of_beat(ch["beat"]))]
         bad_ = unseen(cast)
         if bad_ and card_s and script_nc is not None:
             # щелчок ушёл под карточку: доли лупа — нескольким последним битам, а не одному
@@ -623,7 +623,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             else:
                 few(script)                              # список снятых надписей — снова от выбранного сценария
         # хук без доказательства и тексты владельца (праздничные, locked_text) не режем — сценарий не подходит целиком
-        if bad_ and (bad_[0] is cast["chosen"][0] or script.get("_xmas") or script.get("locked_text")):
+        if bad_ and (bad_[0] is cast["chosen"][0] or script.get("_xmas") or script.get("locked_text")
+                     or script.get("bank")):             # без развязки шутки нет — другой трек или запасной сценарий
             raise ScriptError(f"надпись ↔ кадр: «{bad_[0]['beat'].get('on_screen')}» — "
                               f"{bad_[0]['shot']['file']['name']} — в этом куске дубля не видно")
         # 22.12: одна такая надпись выбрасывала весь сценарий агентов, и второй день подряд выходил шаблон.
