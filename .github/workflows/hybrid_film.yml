@@ -55,6 +55,8 @@ jobs:
       - name: Монтаж → Done/_film_TEST
         env:
           F: ${{ matrix.film }}
+          RCLONE_TIMEOUT: 45s           # Диск молчит — повторить сразу: 22.12 загрузка так висела 12 минут
+          RCLONE_CONTIMEOUT: 15s
         run: |
           W="work/film/$F"; N="hybrid_$F"; HEARD=_autoedit_state/film/heard.json
           mkdir -p "$W"

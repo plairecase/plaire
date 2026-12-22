@@ -170,7 +170,8 @@ def _duration(path: Path) -> float:
 
 
 def done_sheets(a, cfg: dict) -> int:
-    """Все .mp4 папки Done/<день> (с подпапками) → по листу на ролик: _autoedit_state/peek/<путь через __>.jpg."""
+    """Все .mp4 папки Done/<день> (с подпапками) → по листу на ролик: _autoedit_state/peek/<путь через __>.jpg, и лёгкая копия
+    со звуком рядом: <путь через __>_small.mp4."""
     dcfg = cfg["drive"]
     folder = a.name.rstrip("/")
     if ".." in folder.split("/"):
@@ -193,12 +194,16 @@ def done_sheets(a, cfg: dict) -> int:
         vf = sheet_filter(a.fps, False, cfg["render"]["hdr_tonemap"], cols, rows, font)
         cmd = ["ffmpeg", "-v", "error", "-y", "-copyts", "-ss", f"{a.t0:.2f}"] + (["-to", f"{t1:.2f}"] if a.t1 else []) \
             + ["-i", str(src), "-vf", vf, "-frames:v", "1", "-q:v", "3", str(out)]
-        r = subprocess.run(cmd, capture_output=True, text=True)
-        if r.returncode != 0 or not out.exists():
-            print(f"{x['Path']}: ffmpeg: " + (r.stderr or "")[-400:])
-            continue
-        drive.upload(out, f"{dcfg['state']}/peek/{out.name}")
-        print(f"лист {out.name}: {n} кадров ({a.fps:g} к/с, {a.t0:.1f}–{t1:.1f} с) → {dcfg['state']}/peek/")
+        light = work / f"{flat[:-4]}_small.mp4"
+        copy = ["ffmpeg", "-v", "error", "-y", "-i", str(src), "-vf", "scale=720:-2,format=yuv420p", "-c:v", "libx264", "-crf", "21",
+                "-preset", "medium", "-c:a", "aac", "-b:a", "160k", str(light)]
+        for what, args, got in (("лист", cmd, out), ("копия", copy, light)):
+            r = subprocess.run(args, capture_output=True, text=True)
+            if r.returncode != 0 or not got.exists():
+                print(f"{x['Path']}: {what}: ffmpeg: " + (r.stderr or "")[-400:])
+                continue
+            drive.upload(got, f"{dcfg['state']}/peek/{got.name}")
+        print(f"{flat}: {n} кадров ({a.fps:g} к/с, {a.t0:.1f}–{t1:.1f} с) → {dcfg['state']}/peek/")
     return 0
 
 

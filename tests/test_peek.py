@@ -6,7 +6,7 @@ from pathlib import Path
 from scripts import peek_source as ps
 
 
-def test_done_folder_gives_one_sheet_per_video(monkeypatch, tmp_path):
+def test_done_folder_gives_a_sheet_and_a_light_copy_per_video(monkeypatch, tmp_path):
     up, got = [], []
     (tmp_path / "config.json").write_text((ps.ROOT / "config.json").read_text())
     monkeypatch.setattr(ps, "ROOT", tmp_path)
@@ -30,7 +30,8 @@ def test_done_folder_gives_one_sheet_per_video(monkeypatch, tmp_path):
     monkeypatch.setattr(ps.subprocess, "run", run)
     assert ps.main(["--fps", "2", "--", "Done/2026-12-21"]) == 0
     assert got == [("Done/2026-12-21", "x21a/video_music.mp4")]
-    assert up == ["_autoedit_state/peek/Done__2026-12-21__x21a__video_music.mp4.jpg"]
+    assert up == ["_autoedit_state/peek/Done__2026-12-21__x21a__video_music.mp4.jpg",
+                  "_autoedit_state/peek/Done__2026-12-21__x21a__video_music_small.mp4"]                  # лист и лёгкая копия
 
 
 def test_done_path_cannot_climb_out(monkeypatch):

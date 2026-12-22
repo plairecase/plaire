@@ -301,18 +301,21 @@ def sweep_file(work: Path, x: dict) -> Path:
 
 
 def tones(m: Film, work: Path) -> tuple[dict, dict]:
-    """Тон 3D-чехла — по настоящему в соседних планах (leather): {номер плана: сдвиг}, {кадр склейки перехода: сдвиг}. Стык
-    «та же поза» — ровно по кадру, на который он выходит."""
+    """Тон 3D-чехла — по настоящему в соседних планах (leather): {номер плана: сдвиг}, {кадр склейки перехода: сдвиги от плана
+    до склейки к плану после}. Стык «та же поза» — ровно по кадру, на который он выходит."""
     t = timing(m)
     src = [None if c["shot"].three_d else c["shot"].src for c in t]
 
-    def shift(path: Path, names: list, alpha: bool = False) -> tuple | None:
+    def shift(path: Path, names: list) -> leather.Shift | None:
         want = leather.near([n for n in names if n])
-        return want and leather.by(leather.own(list(_raw(path, "rgba" if alpha else "rgb24", alpha=alpha))[::8]), want)
+        return want and leather.by(leather.own(list(_raw(path, "rgb24"))[::8]), want)
     shots = {k: shift(take_file(work, k, c["shot"]), src[k + 1:k + 2] if c["shot"].move == "match_out" else src[k - 1:k + 2:2])
              for k, c in enumerate(t) if c["shot"].three_d}
-    return shots, {x["at"]: shift(sweep_file(work, x), [n for c, n in zip(t, src) if x["at"] in (c["from"], c["from"] + c["n"])], True)
-                   for x in sweeps(m)}
+    turns = {}
+    for x in sweeps(m):
+        k = next(i for i, c in enumerate(t) if c["from"] == x["at"])
+        turns[x["at"]] = leather.turn(list(_raw(sweep_file(work, x), "rgba", alpha=True))[::8], src[k - 1], src[k])
+    return shots, turns
 
 
 def frames(m: Film, work: Path, size: tuple = (W, H)):
@@ -339,7 +342,7 @@ def frames(m: Film, work: Path, size: tuple = (W, H)):
                     o = next(it)
                     if o.shape[:2] != (hh, ww):
                         o = cv2.resize(o, (ww, hh), interpolation=cv2.INTER_AREA)
-                    o = leather.paint(o, tone_sw[x["at"]])
+                    o = leather.paint(o, leather.at(tone_sw[x["at"]], (f - start) / max(1, x["dur"] - 1)))
                     a = o[..., 3:].astype(np.float32) / 255
                     img += a * (o[..., :3] - img)
             card(img, m, f)
