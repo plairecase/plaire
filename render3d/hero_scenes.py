@@ -1,18 +1,21 @@
-"""Большие 3D-сцены гибридов: чехол, две упаковки и объёмная цифра позади — и всё это продолжает действие съёмки.
+"""Большие 3D-сцены гибридов: 3D продолжает действие съёмки и показывает то, чего глазом не увидеть.
 
-Владелец 22.12: «Хочу больше motion текста, чтобы он мог быть и сзади чехла, также улучши 3д motion на максимум»,
-«Надо придумать логическую цепочку видео… чтобы видео имело смысл», «И видео должны тоже идти по логике». Поэтому сцена —
-не вставка: в первом кадре чехол там же и так же повёрнут, как в руке за кадр до склейки, дальше видно то, чего глазом не
-увидеть (вопрос переворачивается в ответ, упаковки вылетают и возвращаются), а в последнем он снова в позе следующего
-настоящего плана (START, END — замер по углам чехла в кадре).
+Владелец 22.12: «улучши 3д motion на максимум», «Надо придумать логическую цепочку видео… чтобы видео имело смысл», «И видео
+должны тоже идти по логике», «Не надо цифры!», «Мне не нравится 3д текст», «убери летающие презервативы». Поэтому в сценах
+нет ни цифр, ни букв, ни летающих упаковок: двигаются чехол, камера и сама декорация — она открывается вместе с чехлом.
+Упаковки лежат внутри на своих местах. Надписи — обычный плоский текст монтажа; чтобы он мог встать за чехол, рядом с каждым
+кадром пишется маска чехла (m0001.png).
 
-    sc_mx_two    «?» разворачивается в «2»: рука начала раскрывать чехол — здесь он раскрывается, внутри две упаковки
-    sc_mx_zero   чехол закрыли и отпустили: пролетает сквозь «0», камера — за ним, и тихо ложится на стол
-    sc_mx_guest  список гостей: упаковки влетают по одной под ремешок, счётчик щёлкает «+1», «+2»
+В первом кадре чехол там же и так же повёрнут, как в руке за кадр до склейки, в последнем — в позе следующего настоящего
+плана (START, END — замер по углам чехла в кадре).
 
-Движение — как у брошенных вещей: быстро со смазом, долго тормозит, не замирает; тяжёлая цифра доворачивается; камера
-обходит дугой, поэтому планы сдвигаются друг относительно друга. Свет, штукатурка и цвета — как в motion_scenes (фото
-plaire.eu). Главный удар (HIT) монтаж ставит на долю музыки.
+    sc_mx_two    рука начала раскрывать чехол: он делает оборот, круглая каменная дверь откатывается — он раскрыт, внутри два
+    sc_mx_drop   чехол закрыли и отпустили: стена уходит в глубину кольцами, он пролетает сквозь них и тихо ложится на стол
+    sc_mx_doors  чёрный чехол у закрытых дверей: створки арки и чехол распахиваются разом, изнутри — вечерний свет
+
+Движение — как у брошенных вещей: быстро со смазом, долго тормозит, не замирает; камера обходит дугой, поэтому планы
+сдвигаются друг относительно друга. Свет, штукатурка и цвета — как в motion_scenes (фото plaire.eu). Главный удар (HIT)
+монтаж ставит на долю музыки.
 
 python -m render3d.hero_scenes --shot sc_mx_two --color cognac --out …   — как у других сцен (зовёт library_plan)
 """
@@ -27,50 +30,44 @@ import numpy as np
 from render3d import motion_bake as mb, motion_kit as kit
 from render3d.motion_kit import CM, FPS
 
-ROOT = Path(__file__).resolve().parents[1]
-FONTS = ROOT / "remotion" / "public" / "fonts"
-BOLD = FONTS / "TikTokSans-800-normal.ttf"
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 # id: (описание, кадров при 30 к/с, вид)
 SHOTS = {
-    "sc_mx_two": ("«?» разворачивается в «2», чехол раскрывается, две упаковки вылетают, висят и возвращаются", 96, "scene"),
-    "sc_mx_zero": ("чехол в замедлении пролетает сквозь «0» и тихо ложится на стол, камера — за ним", 84, "scene"),
-    "sc_mx_guest": ("чехол раскрывается, упаковки влетают по одной под ремешок, счётчик: «+1», «+2»", 102, "scene"),
+    "sc_mx_two": ("чехол в полёте делает оборот и раскрывается, каменная дверь за ним откатывается; внутри две упаковки", 74, "scene"),
+    "sc_mx_drop": ("чехол в замедлении пролетает сквозь круглые кольца стены и тихо ложится на стол, камера — за ним", 84, "scene"),
+    "sc_mx_doors": ("двери арки и чехол распахиваются разом, изнутри падает вечерний свет; внутри две упаковки", 82, "scene"),
 }
-HIT = {"sc_mx_two": 1.0, "sc_mx_zero": 2.17, "sc_mx_guest": 0.848}  # секунда главного удара от начала клипа
+HIT = {"sc_mx_two": 0.984, "sc_mx_drop": 2.17, "sc_mx_doors": 0.848}  # секунда главного удара от начала клипа
 SCENES = {
-    "sc_mx_two": {"set": "стена с круглой нишей, цифра в рост кадра", "light": "низкое солнце слева", "camera": "обходит дугой",
-                  "action": "раскрывается, упаковки вылетают и возвращаются", "end_at": 1.0, "accent": 1.0},
-    "sc_mx_zero": {"set": "круглый стол, «0» между камерой и столом", "light": "низкое солнце слева", "camera": "ныряет сквозь «0»",
-                   "action": "пролетает сквозь цифру и ложится", "end_at": 1.0, "accent": 2.17},
-    "sc_mx_guest": {"set": "арка, счётчик", "light": "вечернее солнце слева", "camera": "обходит дугой",
-                    "action": "упаковки влетают по одной", "end_at": 1.0, "accent": 0.848},
+    "sc_mx_two": {"set": "стена с круглой нишей, каменная дверь-колесо", "light": "низкое солнце слева", "camera": "обходит дугой",
+                  "action": "дверь откатывается, чехол раскрывается", "end_at": 1.0, "accent": 0.984},
+    "sc_mx_drop": {"set": "стена с круглым окном из колец, за ней круглый стол", "light": "низкое солнце слева", "camera": "ныряет в окно",
+                   "action": "пролетает кольца и ложится", "end_at": 1.0, "accent": 2.17},
+    "sc_mx_doors": {"set": "арка с двумя створками, за ними вечерний свет", "light": "вечернее солнце слева", "camera": "обходит дугой",
+                    "action": "двери и чехол распахиваются", "end_at": 1.0, "accent": 0.848},
 }
 # поза чехла в кадре у склейки: поворот и место середины закрытой половины в осях камеры (x вправо, y вниз, z вперёд, см),
 # угол створки. Замер по углам чехла и кнопкам в настоящих кадрах (при объективе LENS)
 START = {
     "sc_mx_two": ((0.694, 0.694, 0.135, 0.135), (0.45, 6.6, 53.0), 0.0),
-    "sc_mx_zero": ((-0.1403, 0.0100, 0.4822, -0.8647), (-2.89, 10.48, 56.61), 0.0),
-    "sc_mx_guest": ((0.8137, 0.4536, 0.3608, 0.0442), (0.17, -1.87, 47.16), 0.0),
+    "sc_mx_drop": ((-0.1403, 0.0100, 0.4822, -0.8647), (-2.89, 10.48, 56.61), 0.0),
+    "sc_mx_doors": ((0.8137, 0.4536, 0.3608, 0.0442), (0.17, -1.87, 47.16), 0.0),
 }
 END = {
     "sc_mx_two": ((0.8360, 0.3805, 0.3252, 0.2250), (1.56, 6.37, 55.36), 148.0),
-    "sc_mx_zero": ((0.8186, 0.5663, 0.0708, 0.0652), (-0.41, -0.26, 44.78), 0.0),
-    "sc_mx_guest": ((0.5167, 0.6868, 0.4769, 0.1841), (3.15, 3.12, 42.96), 176.0),
+    "sc_mx_drop": ((0.8186, 0.5663, 0.0708, 0.0652), (-0.41, -0.26, 44.78), 0.0),
+    "sc_mx_doors": ((0.5167, 0.6868, 0.4769, 0.1841), (3.15, 3.12, 42.96), 176.0),
 }
 LENS = 50.0                                                        # мм при кадре 36 мм по высоте
-FSTOP = {"sc_mx_two": 2.0, "sc_mx_zero": 2.2, "sc_mx_guest": 2.0}
-STONE, CREAM, SAND, DUNE = "#E7E2DA", "#DCD2C2", "#CEC4B3", "#BFAE9F"
-INK, MILK, TABLE = "#121212", "#EDE9E2", "#CFCBC8"
+FSTOP = {"sc_mx_two": 2.0, "sc_mx_drop": 2.2, "sc_mx_doors": 2.0}
+STONE, CREAM, SAND, DUNE, TABLE = "#E7E2DA", "#DCD2C2", "#CEC4B3", "#BFAE9F", "#CFCBC8"
 TONE = {
     "sc_mx_two": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 1.2, "value": 4.6}},
-    "sc_mx_zero": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 0.8, "value": 4.8}},
-    "sc_mx_guest": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 1.2, "value": 4.6}},
+    "sc_mx_drop": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 0.8, "value": 4.8}},
+    "sc_mx_doors": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 1.2, "value": 4.6}},
 }
-
-
-COLORS_OF = {"sc_mx_two": ("cognac",), "sc_mx_zero": ("cognac",), "sc_mx_guest": ("black",)}      # цвет чехла в соседней съёмке
-OPENING = {"sc_mx_two", "sc_mx_guest"}                              # видно нутро чехла
+COLORS_OF = {"sc_mx_two": ("cognac",), "sc_mx_drop": ("cognac",), "sc_mx_doors": ("black",)}      # цвет чехла в соседней съёмке
+OPENING = {"sc_mx_two", "sc_mx_doors"}                              # видно нутро чехла
 
 
 def kind(shot: str) -> str:
@@ -78,7 +75,7 @@ def kind(shot: str) -> str:
 
 
 def source_key(shot: str) -> str:
-    """Что решает вид клипа: этот файл без чужих сцен, свои числа, набор декораций и фольга упаковки."""
+    """Что решает вид клипа: этот файл без чужих сцен, свои числа и набор декораций (фольгу внутри чехла считает twin_key)."""
     import ast
     import hashlib
     here = Path(__file__).resolve().parent
@@ -92,10 +89,8 @@ def source_key(shot: str) -> str:
             {t.id for a in node.targets for t in ast.walk(a) if isinstance(t, ast.Name)} if isinstance(node, ast.Assign) else {"import"}
         if not who & (skip | {"import"}):
             text.append(ast.get_source_segment(src, node))
-    kit_src = (here / "motion_kit.py").read_bytes()
-    foil = (here / "motion" / "foil_full.npz").read_bytes() + (here / "foil_pack.py").read_bytes() if shot in OPENING else b""
     return "\n".join(text) + repr((SHOTS[shot][1:], HIT[shot], START[shot], END[shot], FSTOP[shot], TONE[shot])) \
-        + hashlib.sha1(kit_src + foil).hexdigest()
+        + hashlib.sha1((here / "motion_kit.py").read_bytes()).hexdigest()
 
 
 # ------------------------------------------------------------------ время
@@ -195,35 +190,6 @@ def screen(shot: str, t: float, xyz) -> np.ndarray:
 
 
 # ------------------------------------------------------------------ предметы
-def digit(text: str, high: float, thick: float, mat, root, x: float = 0.0, z: float = 0.0, back: bool = False, font: Path = BOLD,
-          edge: float = 0.22, fit: str = ""):
-    """Объёмный знак высотой high см (по росту знака fit) лицом к −Y в осях root: середина — над x, низ — на z, толщина
-    делится осью поворота пополам. back — на обороте."""
-    import bpy
-    cu = bpy.data.curves.new("digit", "FONT")
-    cu.font, cu.align_x, cu.size, cu.resolution_u = bpy.data.fonts.load(str(font)), "CENTER", 1.0, 32
-    ob = bpy.data.objects.new("digit", cu)
-    bpy.context.scene.collection.objects.link(ob)
-
-    def box(s: str):
-        cu.body = s
-        bpy.context.view_layer.update()
-        b = np.array(ob.bound_box)
-        return b.min(0), b.max(0)
-    lo, hi = box(fit or text)
-    k, low = high / float(hi[1] - lo[1]), float(lo[1])              # см на единицу шрифта; общая линия у «?» и «2»
-    lo, hi = box(text)
-    cu.size = k * CM
-    cu.offset = -edge * CM                                          # фаска не делает буквы толще
-    cu.extrude, cu.bevel_depth, cu.bevel_resolution = (thick / 2 - edge) * CM, edge * CM, 6
-    ob.parent = root
-    s = -1 if back else 1
-    ob.rotation_euler = (math.pi / 2, 0, math.pi if back else 0)
-    ob.location = ((x - s * (lo[0] + hi[0]) / 2 * k) * CM, 0, (z - low * k) * CM)
-    cu.materials.append(mat)
-    return ob
-
-
 def empty(name: str, at=(0, 0, 0)):
     import bpy
     ob = bpy.data.objects.new(name, None)
@@ -232,203 +198,72 @@ def empty(name: str, at=(0, 0, 0)):
     return ob
 
 
-def satin(code: str, rough: float = 0.34, coat: float = 0.25):
-    """Гладкая краска: мягкий блик по фаске, без зеркала."""
-    from render3d.case_look import _G
-    g = _G("satin")
-    g.b.inputs["Base Color"].default_value = (*kit.rgb(code), 1)
-    g.b.inputs["Roughness"].default_value, g.b.inputs["Specular IOR Level"].default_value = rough, 0.45
-    g.b.inputs["Coat Weight"].default_value, g.b.inputs["Coat Roughness"].default_value = coat, 0.18
-    return g.m
+def slab(xs, tops, low: float, thick: float, mat, edge: float = 0.3):
+    """Плита с фигурным верхом: лицо — плоскость y = 0 (к зрителю), толщина — назад; xs по возрастанию, см."""
+    n, xs = len(xs), np.asarray(xs, float)
+    rows = [np.column_stack([xs, np.full(n, y), z]) for y in (0.0, thick) for z in (np.full(n, low), np.asarray(tops, float))]
+    F = [(n - 1, 3 * n - 1, 4 * n - 1, 2 * n - 1), (2 * n, 0, n, 3 * n)]
+    for i in range(n - 1):
+        F += [(i, i + 1, n + i + 1, n + i), (2 * n + i + 1, 2 * n + i, 3 * n + i, 3 * n + i + 1),
+              (n + i, n + i + 1, 3 * n + i + 1, 3 * n + i), (2 * n + i, 2 * n + i + 1, i + 1, i)]
+    return kit.bevel(kit.mesh("slab", np.concatenate(rows), F, mat, False), edge)
 
 
-PACK_W, PACK_H, SEAM = 55.0, 60.0, (5.0, 5.5)                      # упаковка целиком, мм; шов по бокам и по коротким сторонам
-RING, RING_R, RING_H = 15.6, 1.65, 1.05                            # кольцо внутри: радиус, полуширина валика, высота
-
-
-def pack_mesh(step: float = 0.2):
-    """Упаковка целиком (мм): середина — в нуле, лицо к −Y. Складки — из той же симуляции ткани, что в чехле."""
-    from render3d import case_v3 as cv, foil_pack as fp
-    z = np.load(Path(__file__).parent / "motion" / "foil_full.npz")
-    st = float(z["step"])
-    x = np.arange(-PACK_W / 2, PACK_W / 2 + 1e-6, step)
-    y = np.arange(-PACK_H / 2, PACK_H / 2 + 1e-6, step)
-    A, B = np.meshgrid(x, y, indexing="ij")
-    px, py = PACK_W / 2 - SEAM[0], PACK_H / 2 - SEAM[1]
-    qx, qy = np.abs(A) - (px - fp.POCKET_R), np.abs(B) - (py - fp.POCKET_R)
-    inside = fp.POCKET_R - np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) - np.minimum(np.maximum(qx, qy), 0)
-    w = cv._smooth(inside / 0.7)
-    crimp = fp.CRIMP_H / 2 * (np.cos(2 * np.pi * A / fp.CRIMP_A) + np.cos(2 * np.pi * B / fp.CRIMP_Z))
-    r = np.hypot(A, B)
-    ring = RING_H * np.exp(-((r - RING) / RING_R) ** 2) + 0.30 / (1 + np.exp((r - RING) / 0.6))
-    bow = 0.0016 * A ** 2 + 0.0010 * B ** 2 + 0.25 * np.sin(A / 9.0 + 0.7) * np.sin(B / 11.0)      # лист чуть выгнут
-    t = np.clip((np.abs(B) - (PACK_H / 2 - 1.3)) / 1.3, 0, 1)      # короткие стороны — зубчиками
-    B2 = np.sign(B) * np.where(t > 0, PACK_H / 2 - 1.3 + t * (1.3 - fp.tooth(A)), np.abs(B))
-    vs, qs, ss, n = [], [], [], 0
-    for side, name in ((-1, "front"), (1, "back")):
-        h = z[name].astype(float)
-        u, v = np.clip(A / st + (h.shape[0] - 1) / 2, 0, h.shape[0] - 1.001), np.clip(B / st + (h.shape[1] - 1) / 2, 0, h.shape[1] - 1.001)
-        i, j = np.floor(u).astype(int), np.floor(v).astype(int)
-        a, b = u - i, v - j
-        f = h[i, j] * (1 - a) * (1 - b) + h[i + 1, j] * a * (1 - b) + h[i, j + 1] * (1 - a) * b + h[i + 1, j + 1] * a * b
-        top = 0.12 + crimp * (1 - w) + (0.55 + 0.62 * f + ring) * w
-        V = np.stack([A, side * top + bow, B2], -1).reshape(-1, 3)
-        g = np.arange(A.size).reshape(A.shape)
-        q = np.stack([g[:-1, :-1], g[1:, :-1], g[1:, 1:], g[:-1, 1:]], -1).reshape(-1, 4)
-        vs.append(V)
-        qs.append((q if side < 0 else q[:, ::-1]) + n)
-        ss.append(np.stack([A, B], -1).reshape(-1, 2))
-        n += len(V)
-    g = np.arange(A.size).reshape(A.shape)                          # край: полоска между сторонами
-    rim = np.concatenate([g[:, 0], g[-1, 1:], g[-2::-1, -1], g[0, -2:0:-1]])
-    nx = np.roll(rim, -1)
-    qs.append(np.stack([rim, rim + A.size, nx + A.size, nx], -1))
-    return np.concatenate(vs), np.concatenate(qs), np.concatenate(ss)
-
-
-def pack_object(name: str, step: float = 0.2):
-    from render3d import case_look as cl, foil_pack as fp
-    v, q, st = pack_mesh(step)
-    return cl.mesh(name, v, q, [fp.foil_material(cl.U, "foil_full")], None, st)
-
-
-def rig(color: str, angles, tune: dict, detail: float = 1.0):
-    """Чехол с раскрытием, упаковки внутри — отдельные объекты: их можно вынуть. → (чехол, [у неподвижной половины, у створки])."""
+def rig(color: str, angles, tune: dict, inside: bool, detail: float = 1.0):
+    """Чехол с раскрытием (упаковки — на своих местах внутри): формы для углов angles, между ними — плавно."""
     from render3d import case_look as cl
-    mats = cl.materials(color, True, tune)
-    first = cl.case_mesh(angles[0], True, detail)
-    v0, q, m, st = first
-    foil = m == 5
-    side = st[q[:, 0], 0] > 0
-    pick = [("case", ~foil), ("foil_a", foil & side), ("foil_b", foil & ~side)]
-    shapes = [first[0]] + [cl.case_mesh(a, True, detail)[0] for a in angles[1:]]
-    got = []
-    for name, use in pick:
-        keep, idx = np.unique(q[use], return_inverse=True)
-        ob = cl.mesh(f"{name}_{color}", v0[keep], idx.reshape(-1, 4), mats, m[use], st[keep])
+    v, q, m, st = cl.case_mesh(angles[0], inside, detail)
+    ob = cl.mesh(f"case_{color}", v, q, cl.materials(color, inside, tune), m, st)
+    if len(angles) > 1:
         ob.shape_key_add(name="Basis")
-        for a, v in zip(angles[1:], shapes[1:]):
-            ob.shape_key_add(name=f"a{a:g}").data.foreach_set("co", (np.asarray(v[keep], np.float32) * cl.U).ravel())
+        for a in angles[1:]:
+            ob.shape_key_add(name=f"a{a:g}").data.foreach_set(
+                "co", (np.asarray(cl.case_mesh(a, inside, detail)[0], np.float32) * cl.U).ravel())
         ob.data.shape_keys.use_relative = False
         ob["angles"] = [float(a) for a in angles]
-        got.append(ob)
-    for ob in got[1:]:
-        ob.parent = got[0]
-    return got[0], got[1:]
+    return ob
 
 
-def key(ob, f: int, at, q, prev, flat: float | None = None) -> np.ndarray:
-    """Место (см) и поворот объекта на кадр f; prev — прошлый поворот (без перескока знака); flat — толщина упаковки."""
+def key(ob, f: int, at, q, prev) -> np.ndarray:
+    """Место (см) и поворот объекта на кадр f; prev — прошлый поворот (без перескока знака)."""
     q = -q if prev is not None and float((q * prev).sum()) < 0 else q
     ob.rotation_mode = "QUATERNION"
     ob.location, ob.rotation_quaternion = np.asarray(at, float) * CM, q
     ob.keyframe_insert("location", frame=f)
     ob.keyframe_insert("rotation_quaternion", frame=f)
-    if flat is not None:
-        ob.scale = (1.0, flat, 1.0)
-        ob.keyframe_insert("scale", frame=f)
     return q
 
 
-def shown(ob, f: int, on: bool) -> None:
-    ob.hide_render = not on
-    ob.keyframe_insert("hide_render", frame=f)
+def moved(ob, frames: int, pose) -> None:
+    """Часть декорации: pose(секунда) → (место, см; повороты x, y, z, °) на каждый кадр."""
+    for f in range(frames + 2):
+        place, angles = pose((f - 1) / FPS)
+        ob.location, ob.rotation_euler = [c * CM for c in place], [math.radians(a) for a in angles]
+        ob.keyframe_insert("location", frame=f)
+        ob.keyframe_insert("rotation_euler", frame=f)
 
 
-# ------------------------------------------------------------------ чехол и упаковки: общее для раскрытия
+def _act(shot: str, color: str, frames: int, detail: float, nodes: int):
+    """Чехол по описанию движения MOVES[shot](секунда клипа)."""
+    from render3d import case_look as cl
+    opens = shot in OPENING
+    ob, prev = rig(color, np.linspace(0.0, 180.0, nodes).tolist() if opens else [0.0], TONE[shot][color], opens, detail), None
+    for f in range(frames + 2):
+        m = MOVES[shot]((f - 1) / FPS)
+        prev = key(ob, f, m["at"] - mb.spin(m["q"], m["pivot"]), m["q"], prev)
+        if opens:
+            cl.set_angle(ob, m["flap"], f)
+    return ob
+
+
+# ------------------------------------------------------------------ чехол: общее для раскрытия
 MID, SPINE = np.array([0.0, 0.0, 4.0]), np.array([-3.8, 0.0, 4.0])   # середина закрытого чехла (и неподвижной половины) и корешок, см
 FLAP = 172.0
-Q90 = turns((Y, 90.0))
 
 
-def home(k: int, at, q, pivot, flap: float) -> tuple:
-    """Место и поворот упаковки в кармане: 0 — в неподвижной половине, 1 — в створке."""
-    if k == 0:
-        p, own = np.array([0.0, 0.20, 4.0]), Q90
-    else:
-        own = turns((Z, 180.0 - flap))
-        p = SPINE + mb.spin(own, np.array([-3.19, 0.20, 0.0]))
-    return at + mb.spin(q, p - pivot), mb.mul(q, own)
-
-
-DIP = 0.20                                                          # доля пути, где упаковка ещё под кожей: видна только в окошке
-
-
-def slide(k: int, at, q, pivot, flap: float, free, u: float, spin: float) -> tuple:
-    """Упаковка между карманом (u = 0) и воздухом (u = 1): едет под кожей к окошку, приподнимает край и выходит из-под
-    ремешка; дальше — дугой к зрителю и на своё место free (место, поворот)."""
-    p0, q0 = home(k, at, q, pivot, flap)
-    s = -1.0 if k == 0 else 1.0
-    face = mb.mul(q, turns((Z, (180.0 - flap) * k)))                # лицо той половины, где карман
-    e = min(1.0, u / DIP)
-    up = soft((e - 0.30) / 0.70)
-    p1 = p0 + mb.spin(face, np.array([s * 3.1 * e, -2.0 * up, 0.0]))
-    lift = mb.mul(mb.axis(mb.spin(face, np.array(Z, float)), -s * 24.0 * up), q0)
-    if u <= DIP:
-        return p1, lift
-    v = (u - DIP) / (1 - DIP)
-    p3, q3 = free
-    away = mb.spin(face, np.array([0.0, -1.0, 0.0]))
-    p2 = p1 + (p3 - p1) * 0.45 + away * 7.0
-    p1b = p1 + away * 3.0 + mb.spin(face, np.array([s * 1.2, 0.0, 0.0]))
-    p = (1 - v) ** 3 * p1 + 3 * v * (1 - v) ** 2 * p1b + 3 * v * v * (1 - v) * p2 + v ** 3 * p3
-    return p, slerp(lift, mb.mul(q3, turns((X, spin))), soft(v / 0.8))
-
-
-def thin(u: float) -> float:
-    """В кармане упаковка сплющена между кожей и подкладкой — иначе кольцо проткнёт кожу."""
-    return 0.10 + 0.90 * soft((u / DIP - 0.45) / 0.50)
-
-
-# ------------------------------------------------------------------ «?» → «2»
-T_TWO, NUM_TWO = SHOTS["sc_mx_two"][1] / FPS, {"at": (0.0, 8.0), "high": 25.5, "thick": 4.4, "disc": 2.0}
-
-
-def two_camera(c: float) -> tuple:
-    t = c - HIT["sc_mx_two"]
-    az = math.radians(-90 + 6.0 + 33.0 * go(c, 0.42) - 9.5 * soft(c / 1.6) * max(t, 0.0))
-    d = 57.5 + 12.0 * go(c, 0.42) + 1.5 * knock(t, 0.16, 2.4) - 1.6 * max(t, 0.0) + 9.0 * soft((t - 1.25) / 0.85)
-    aim = np.array([0.0, 5.0, 12.2])
-    return aim + d * np.array([math.cos(az), math.sin(az), 0.045]), aim
-
-
-def two(c: float) -> dict:
-    """Всё движение сцены в секунду клипа c."""
-    t = c - HIT["sc_mx_two"]
-    P, T = two_camera(c)
-    face = facing(P, T)
-    r, u, d = axes(P, T)
-    a0, q0 = seen(*two_camera(0.0), START["sc_mx_two"])
-    live = soft((t + 0.1) / 0.5)
-    hold = np.array([0.0, -4.5, 10.6]) + np.array([0.4 * math.sin(1.1 * t), 0.0, 0.5 * math.sin(1.6 * t + 0.4)]) * live
-    at = hold + (a0 - hold) * go(c, 0.24) - d * 7.0 * bump(c, 0.30) + d * 1.6 * knock(t, 0.2, 1.7)
-    yaw = -360.0 * (1 - crit(c + 0.03, 0.135)) + 12.0 * math.sin(1.7 * t + 0.3) * live
-    hits = (1.72, 1.97)                                             # упаковки вернулись: доли 3,5 и 4
-    sway = 9.0 * knock(t - hits[0], 0.22, 1.6) - 7.0 * knock(t - hits[1], 0.22, 1.6)
-    roll = 22.0 * (1 - crit(c, 0.16)) + 3.5 * math.sin(1.5 * t + 0.6) * live + sway
-    q = mb.mul(face, turns((Z, yaw), (X, 6.0 + 9.0 * knock(t, 0.25, 1.5) + 5.0 * math.sin(1.4 * t + 1.0) * live), (Y, roll)))
-    q = slerp(q, q0, go(c, 0.05))
-    flap = FLAP * crit(t + 0.07, 0.070) + 6.0 * knock(t - 0.1, 0.25, 2.2)
-    flap = min(flap, 180.0)
-    side = soft((t + 0.04) / 0.28)
-    end = soft((t - 1.70) / 0.50)
-    pivot = MID + (SPINE - MID) * side
-    if end > 0:
-        a1, q1 = seen(*two_camera(T_TWO), END["sc_mx_two"])
-        q = slerp(q, q1, end)
-        at = at + (a1 + mb.spin(q, pivot - MID) - at) * end
-        flap += (END["sc_mx_two"][2] - flap) * end
-    packs = []
-    for k, (t0, t1, spot, tilt) in enumerate(((0.04, hits[0], (5.7, 5.6, 47.0), 14.0), (0.11, hits[1], (-5.9, 3.4, 46.0), -13.0))):
-        x, y, z = spot
-        free = P + r * x + u * (y + 0.5 * math.sin(1.6 * t + 1.9 * k)) + d * z
-        own = mb.mul(face, turns((Z, (-1) ** k * 12.0 + 34.0 * math.sin(2.6 * t + 2.2 * k)), (X, 12.0 * math.sin(1.9 * t + k)), (Y, tilt + 8.0 * t)))
-        out, inn = 1 - go(t - t0, 0.17), soft((t - t1 + 0.46) / 0.46) ** 1.3
-        p, qq = slide(k, at, q, pivot, flap, (free, own), out * (1 - inn), 360.0 * (out + inn))
-        packs.append({"at": p, "q": qq, "out": t > t0 and t < t1, "flat": thin(out * (1 - inn))})
-    rel = -180.0 * (1 - crit(t + 0.80, 0.145)) - 5.0 * knock(t, 0.3, 1.3)
-    turn = rel + math.degrees(math.atan2(T[1] - P[1], T[0] - P[0])) - 90.0 + (4.0 - 5.0 * t) * soft(t + 0.5)
-    return {"at": at, "q": q, "pivot": pivot, "flap": flap, "packs": packs, "turn": turn, "front": rel > -90.0}
+def swing(t: float) -> float:
+    """Угол створки: удар раскрытия в t = 0, перелетает и успокаивается."""
+    return min(FLAP * crit(t + 0.09, 0.070) + 6.0 * knock(t - 0.1, 0.25, 2.2), 180.0)
 
 
 def _light(shot: str, wall: str, sun: tuple, sky: float, glow: float):
@@ -443,61 +278,80 @@ def _floor(mat, z: float = 0.0):
     return kit.block(-300, 300, -260, 300, z - 5, z, mat, 0)
 
 
+# ------------------------------------------------------------------ каменная дверь откатывается
+T_TWO = SHOTS["sc_mx_two"][1] / FPS
+HOLE = (14.5, 20.5)                                                 # круглая ниша: радиус и высота середины, см
+WHEEL = {"r": 15.6, "thick": 4.0, "to": 24.5, "y": 23.6}            # дверь-колесо: катится по ступени вправо
+
+
+def two_camera(c: float) -> tuple:
+    t = c - HIT["sc_mx_two"]
+    az = math.radians(-90 + 6.0 + 33.0 * go(c, 0.42) - 9.5 * soft(c / 1.6) * max(t, 0.0))
+    d = 57.5 + 12.0 * go(c, 0.42) + 1.5 * knock(t, 0.16, 2.4) - 2.0 * max(t, 0.0)
+    aim = np.array([0.0, 5.0, 12.2])
+    return aim + d * np.array([math.cos(az), math.sin(az), 0.045]), aim
+
+
+def two(c: float) -> dict:
+    """Всё движение чехла в секунду клипа c."""
+    t = c - HIT["sc_mx_two"]
+    P, T = two_camera(c)
+    face = facing(P, T)
+    _, u, d = axes(P, T)
+    a0, q0 = seen(*two_camera(0.0), START["sc_mx_two"])
+    live = soft((t + 0.1) / 0.5)
+    hold = np.array([0.0, -5.0, 8.2]) + np.array([0.4 * math.sin(1.1 * t), 0.0, 0.5 * math.sin(1.6 * t + 0.4)]) * live
+    at = hold + (a0 - hold) * go(c, 0.24) + u * 6.5 * bump(c, 0.50) - d * 7.0 * bump(c, 0.30) + d * 1.6 * knock(t, 0.2, 1.7)
+    yaw = -360.0 * (1 - crit(c + 0.03, 0.150)) + (13.0 * math.sin(1.7 * t + 0.3) - 8.0) * live
+    roll = 26.0 * (1 - crit(c, 0.18)) + 4.0 * math.sin(1.5 * t + 0.6) * live
+    q = mb.mul(face, turns((Z, yaw), (X, -9.0 + 9.0 * knock(t, 0.25, 1.5) + 6.0 * math.sin(1.4 * t + 1.0) * live), (Y, roll)))
+    q = slerp(q, q0, go(c, 0.05))
+    flap, pivot = swing(t), MID + (SPINE - MID) * soft((t + 0.06) / 0.28)
+    end = soft((t - 0.90) / 0.56)
+    if end > 0:
+        a1, q1 = seen(*two_camera(T_TWO), END["sc_mx_two"])
+        q = slerp(q, q1, end)
+        at = at + (a1 + mb.spin(q, pivot - MID) - at) * end
+        flap += (END["sc_mx_two"][2] - flap) * end
+    return {"at": at, "q": q, "pivot": pivot, "flap": flap}
+
+
+def wheel(c: float) -> tuple:
+    """Дверь сперва закрывает нишу, потом катится вправо и долго тормозит: сколько проехала — на столько и провернулась."""
+    x = WHEEL["to"] * crit(c - 0.16, 0.235)
+    return (x, WHEEL["y"], HOLE[1]), (0.0, math.degrees(x / WHEEL["r"]), 0.0)
+
+
 def sc_mx_two(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
     shot = "sc_mx_two"
-    az, el = _light(shot, CREAM, (-146.0, 33.0, 5.4, (1.0, 0.87, 0.73)), 0.38, 24.0)
+    az, el = _light(shot, CREAM, (-146.0, 33.0, 5.4, (1.0, 0.87, 0.73)), 0.38, 34.0)
     kit.shade(az, el, (0, 27, 30), edge=9.0, tilt=52.0, far=70.0)
-    kit.card((40, -30, 30), (0, 0, 12), (18, 50), 9.0, (1.0, 0.95, 0.88))         # тонкий блик по фаске цифры
-    wall = kit.plaster(CREAM)
+    wall, stone = kit.plaster(CREAM), kit.plaster(STONE, 0.6)
     _floor(wall)
-    kit.opening(kit.round_hole(15.5, 15.0), wall, 27.0, 9.0, edge=0.7)
-    kit.block(-80, 80, 40.0, 44.0, -4, 120, kit.plaster(DUNE), 0)
-    ink = satin(INK)
-    root = empty("num", (*NUM_TWO["at"], 0.0))
-    top = NUM_TWO["disc"]
-    disc = kit.puck(16.5, top + 2.0, kit.plaster(STONE, 0.35), 0.45)
-    disc.location = [c * CM for c in (*NUM_TWO["at"], top)]
-    a = digit("2", NUM_TWO["high"], NUM_TWO["thick"], ink, root, z=top)
-    b = digit("?", NUM_TWO["high"], NUM_TWO["thick"], ink, root, z=top, back=True, fit="2")
-    return _act(shot, two, color, frames, detail, nodes, ((root, lambda m: ((*NUM_TWO["at"], 0.0), (0.0, 0.0, m["turn"]))),),
-                ((a, lambda m: m["front"]), (b, lambda m: not m["front"])))
+    r, cz = HOLE
+    kit.opening(kit.round_hole(r, cz), wall, 28.0, 9.0, edge=0.7)
+    kit.block(-80, 80, 42.0, 46.0, -4, 120, kit.plaster(DUNE), 0)
+    kit.block(-90, 90, 17.0, 30.0, -4, cz - WHEEL["r"], wall, 0.5)                 # ступень, по которой катится дверь
+    door = empty("door")
+    disc = kit.puck(WHEEL["r"], WHEEL["thick"], stone, 0.5)
+    knob = kit.puck(2.5, 1.6, stone, 0.35)                                          # выступ у края: видно, что катится
+    for ob, at in ((disc, (0, 0, 0)), (knob, (-9.4, -0.9, 2.6))):
+        ob.parent, ob.rotation_euler, ob.location = door, (math.pi / 2, 0, 0), [c * CM for c in at]
+    moved(door, frames, wheel)
+    return _act(shot, color, frames, detail, nodes)
 
 
-def _act(shot: str, moves, color: str, frames: int, detail: float, nodes: int, movers, signs):
-    """Чехол, упаковки и цифры по описанию движения moves(секунда клипа): movers — (держатель, место и повороты x, y, z °), signs —
-    (знак, когда он к зрителю)."""
-    from render3d import case_look as cl
-    ob, foil = rig(color, np.linspace(0.0, 180.0, nodes).tolist(), TONE[shot][color], detail)
-    packs = [pack_object(f"pack{k}", 0.2 / detail) for k in range(2)]
-    prev = [None] * 3
-    for f in range(frames + 2):
-        m = moves((f - 1) / FPS)
-        prev[0] = key(ob, f, m["at"] - mb.spin(m["q"], m["pivot"]), m["q"], prev[0])
-        for o in (ob, *foil):
-            cl.set_angle(o, m["flap"], f)
-        for k, p in enumerate(m["packs"]):
-            prev[k + 1] = key(packs[k], f, p["at"], p["q"], prev[k + 1], p["flat"])
-            shown(packs[k], f, p["out"])
-            shown(foil[k], f, p.get("in", not p["out"]))
-        for o, pose in movers:
-            place, angles = pose(m)
-            o.location, o.rotation_euler = [c * CM for c in place], [math.radians(x) for x in angles]
-            o.keyframe_insert("location", frame=f)
-            o.keyframe_insert("rotation_euler", frame=f)
-        for o, on in signs:
-            shown(o, f, on(m))
-    return ob
-
-
-# ------------------------------------------------------------------ сквозь «0»
-T_ZERO, NUM_ZERO = SHOTS["sc_mx_zero"][1] / FPS, {"back": 6.0, "high": 35.0, "thick": 4.6}
+# ------------------------------------------------------------------ сквозь кольца стены на стол
+T_DROP = SHOTS["sc_mx_drop"][1] / FPS
+WINDOW = {"back": 6.0, "rings": ((0.0, 11.7, 34.0, CREAM), (7.5, 11.0, 22.0, SAND), (15.0, 10.3, 20.0, STONE)), "thick": 3.6}
+# кольца стены: (на сколько уходит в глубину, см; радиус; край плиты; цвет). Плиты малы, чтобы солнце доставало до стола
 FAR = 85.0                                                         # на столько камера в начале дальше, чем в конце, см
 SPIN = 6.7                                                         # °/с: так поворачивается стол в следующем настоящем плане
 
 
 def _table() -> tuple:
     """Стол — плоскость y = 0 лицом к −y. Чехол лежит на ней в позе END: → (камера в конце, куда смотрит, наклон чехла, °)."""
-    q, at, _ = END["sc_mx_zero"]
+    q, at, _ = END["sc_mx_drop"]
     R = rot(q)
     psi = math.atan2(R[0, 2], R[0, 0])
     C = rot(mb.axis(Y, math.degrees(psi))) @ R.T
@@ -505,31 +359,31 @@ def _table() -> tuple:
     return P, C[:, 2], math.degrees(psi)
 
 
-def zero_camera(c: float) -> tuple:
+def drop_camera(c: float) -> tuple:
     P, d, _ = _table()
-    far = 2.0 + 0.55 * (T_ZERO - c) + (FAR - 9.0 * c - 2.0) * (1 - soft((c - 1.05) / 1.50))
+    far = 2.0 + 0.55 * (T_DROP - c) + (FAR - 9.0 * c - 2.0) * (1 - soft((c - 1.05) / 1.50))
     w = 1 - soft(c / 2.1)
     r, u, _ = axes(P, P + d)
-    aim = P - d * NUM_ZERO["back"]                                  # смотрит в середину «0», поэтому стол сдвигается за ним
+    aim = P - d * WINDOW["back"]                                    # смотрит в середину окна, поэтому стол сдвигается за ним
     at = P - d * (far - 2.0) + (r * 11.0 - u * 9.0) * w
     look = aim if w > 1e-6 else P + d
     k = soft((c - 1.0) / 1.0)
     return at, look * (1 - k) + (P + d * 40.0) * k if w > 1e-6 else at + d * 40.0
 
 
-def zero(c: float) -> dict:
+def drop(c: float) -> dict:
     P1, d1, psi = _table()
-    P, T = zero_camera(c)
+    P, T = drop_camera(c)
     face = facing(P, T)
-    a0, q0 = seen(*zero_camera(0.0), START["sc_mx_zero"])
-    land = HIT["sc_mx_zero"]
+    a0, q0 = seen(*drop_camera(0.0), START["sc_mx_drop"])
+    land = HIT["sc_mx_drop"]
     v = min(c / land, 1.0)                                          # вдоль оси: отпустили — летит — мягко лёг
     g = (v ** 3 - 2 * v * v + v) * 0.50 + (3 * v * v - 2 * v ** 3) + (v ** 3 - v * v) * 0.55
     end = np.array([0.0, -0.52, 0.0])
     away = a0 - end
     deep = (away @ d1) * d1
-    at = end + deep * (1 - g) + (away - deep) * (1 - soft(g / 0.30)) ** 1.0
-    flat = turns((Y, psi + SPIN * (T_ZERO - c)))
+    at = end + deep * (1 - g) + (away - deep) * (1 - soft(g / 0.30))
+    flat = turns((Y, psi + SPIN * (T_DROP - c)))
     tilt = 13.0 * (1 - soft((c - land + 0.05) / 0.17)) * soft((c - 1.2) / 0.6)     # нижнее ребро касается первым
     fly = mb.mul(face, turns((Z, 180.0 - 180.0 * soft((c + 0.10) / 1.75)), (X, 26.0 * math.sin(math.pi * v) + 6.0 * math.sin(2.3 * c)),
                              (Y, 16.0 * math.sin(2.0 * c + 0.4) + 10.0)))
@@ -537,109 +391,97 @@ def zero(c: float) -> dict:
     low = 0.52 * math.cos(math.radians(tilt)) + 4.0 * math.sin(math.radians(tilt))
     if c > 1.2:
         at[1] = min(at[1], -low)
-    return {"at": at, "q": q, "pivot": MID, "flap": 0.0, "packs": []}
+    return {"at": at, "q": q, "pivot": MID, "flap": 0.0}
 
 
-def sc_mx_zero(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
-    from render3d import case_look as cl
-    shot = "sc_mx_zero"
+def sc_mx_drop(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
+    shot = "sc_mx_drop"
     kit.sky(DUNE, DUNE, (0.76, 0.83, 0.92), 0.52)
-    kit.sun(-137.0, 24.0, 4.5, (1.0, 0.89, 0.78), 9.0)
+    kit.sun(-137.0, 24.0, 4.7, (1.0, 0.88, 0.76), 8.0)
     kit.card((-40, -120, 40), (0, 0, 0), (70, 70), 60.0, (1.0, 0.97, 0.93))
     for radius, deep, code in ((24.0, 0.0, TABLE), (37.0, 5.0, SAND), (55.0, 10.0, DUNE)):      # круглые ступени: вид сверху
         step = kit.puck(radius, 7.0, kit.plaster(code, 0.35), 0.6)
         step.rotation_euler, step.location = (math.pi / 2, 0, 0), (0, deep * CM, 0)
     kit.block(-300, 300, 15.0, 19.0, -300, 300, kit.plaster(DUNE), 0)
     P, d, _ = _table()
-    root = empty("num", P - d * NUM_ZERO["back"])
+    root = empty("window", P - d * WINDOW["back"])
     root.rotation_mode, root.rotation_quaternion = "QUATERNION", facing(P, P + d)
-    digit("0", NUM_ZERO["high"], NUM_ZERO["thick"], satin(INK), root, z=-NUM_ZERO["high"] / 2)
-    v, q, m, st = cl.case_mesh(0.0, False, detail)
-    ob = cl.mesh(f"case_{color}", v, q, cl.materials(color, False, TONE[shot][color]), m, st)
-    prev = None
-    for f in range(frames + 2):
-        w = zero((f - 1) / FPS)
-        prev = key(ob, f, w["at"] - mb.spin(w["q"], w["pivot"]), w["q"], prev)
-    return ob
+    for k, (deep, radius, big, code) in enumerate(WINDOW["rings"]):                # стена уходит в глубину кольцо за кольцом
+        wall = kit.opening(kit.round_hole(radius, 0.0), kit.plaster(code), -WINDOW["thick"], WINDOW["thick"], edge=0.6, big=big)
+        wall.parent = root
+        moved(wall, frames, lambda c, deep=deep, k=k: ((0.0, 0.05 * k + deep * crit(c - 0.12 - 0.09 * k, 0.17), 0.0), (0.0, 0.0, 0.0)))
+    return _act(shot, color, frames, detail, nodes)
 
 
-# ------------------------------------------------------------------ список гостей: «+1», «+2»
-T_GUEST, STEP = SHOTS["sc_mx_guest"][1] / FPS, 13.0                 # ступень, на которой встаёт счётчик, см
-NUM_GUEST = {"at": (4.9, 12.0), "plus": (-5.7, 12.0), "high": 14.5, "thick": 3.2}
-IN = (1.527, 2.205)                                                # упаковки легли под ремешок: доли 4 и 5
+# ------------------------------------------------------------------ двери распахиваются
+T_DOORS = SHOTS["sc_mx_doors"][1] / FPS
+ARCH = {"w": 26.0, "h": 19.0, "y": 27.0, "leaf": 2.2, "open": 122.0}      # арка: ширина, высота пяты, где стена; створки: толщина, °
 
 
-def guest_camera(c: float) -> tuple:
-    t = c - HIT["sc_mx_guest"]
-    az = math.radians(-90 - 5.0 - 32.0 * go(c, 0.42) + 7.5 * soft(c / 1.6) * max(t, 0.0))
-    d = 57.0 + 11.0 * go(c, 0.42) + 1.5 * knock(t, 0.16, 2.4) - 1.2 * max(t, 0.0)
-    aim = np.array([0.0, 5.0, 13.5])
+def doors_camera(c: float) -> tuple:
+    t = c - HIT["sc_mx_doors"]
+    az = math.radians(-90 - 5.0 - 32.0 * go(c, 0.42) + 8.5 * soft(c / 1.6) * max(t, 0.0))
+    d = 57.0 + 11.0 * go(c, 0.42) + 1.5 * knock(t, 0.16, 2.4) - 1.8 * max(t, 0.0)
+    aim = np.array([0.0, 5.0, 13.0])
     return aim + d * np.array([math.cos(az), math.sin(az), 0.045]), aim
 
 
-def guest(c: float) -> dict:
-    t = c - HIT["sc_mx_guest"]
-    P, T = guest_camera(c)
+def doors(c: float) -> dict:
+    t = c - HIT["sc_mx_doors"]
+    P, T = doors_camera(c)
     face = facing(P, T)
-    r, u, d = axes(P, T)
-    a0, q0 = seen(*guest_camera(0.0), START["sc_mx_guest"])
+    _, u, d = axes(P, T)
+    a0, q0 = seen(*doors_camera(0.0), START["sc_mx_doors"])
     live = soft((t + 0.1) / 0.5)
-    hold = np.array([-0.2, -5.5, 9.4]) + np.array([0.4 * math.sin(1.1 * t), 0.0, 0.5 * math.sin(1.5 * t + 0.4)]) * live
-    hits = [knock(c - x, 0.24, 1.6) for x in IN]
-    at = hold + (a0 - hold) * go(c, 0.24) - d * 6.0 * bump(c, 0.26) + d * (1.6 * knock(t, 0.2, 1.7) + 0.9 * sum(hits))
-    yaw = 360.0 * (1 - crit(c + 0.03, 0.112)) - 10.0 * math.sin(1.6 * t + 0.3) * live
-    roll = 28.0 + 62.0 * crit(t + 0.40, 0.125) + 4.0 * math.sin(1.4 * t) * live + 10.0 * hits[0] - 9.0 * hits[1]
-    q = mb.mul(face, turns((Z, yaw), (X, -4.0 + 9.0 * knock(t, 0.25, 1.5) + 4.0 * math.sin(1.3 * t + 1.0) * live), (Y, roll)))
+    hold = np.array([-0.2, -5.5, 8.4]) + np.array([0.4 * math.sin(1.1 * t), 0.0, 0.5 * math.sin(1.5 * t + 0.4)]) * live
+    at = hold + (a0 - hold) * go(c, 0.24) + u * 4.0 * bump(c, 0.45) - d * 6.0 * bump(c, 0.26) + d * 1.6 * knock(t, 0.2, 1.7)
+    yaw = 360.0 * (1 - crit(c + 0.03, 0.118)) - (12.0 * math.sin(1.6 * t + 0.3) + 7.0) * live
+    roll = 28.0 + 62.0 * crit(t + 0.40, 0.125) + 4.0 * math.sin(1.4 * t) * live
+    q = mb.mul(face, turns((Z, yaw), (X, -10.0 + 9.0 * knock(t, 0.25, 1.5) + 5.0 * math.sin(1.3 * t + 1.0) * live), (Y, roll)))
     q = slerp(q, q0, go(c, 0.05))
-    flap = min(FLAP * crit(t + 0.07, 0.070) + 6.0 * knock(t - 0.1, 0.25, 2.2), 180.0)
-    pivot = MID + (SPINE - MID) * soft((t + 0.04) / 0.28)
-    end = soft((c - 2.62) / 0.70)
+    flap, pivot = swing(t), MID + (SPINE - MID) * soft((t + 0.06) / 0.28)
+    end = soft((t - 1.22) / 0.62)
     if end > 0:
-        a1, q1 = seen(*guest_camera(T_GUEST), END["sc_mx_guest"])
+        a1, q1 = seen(*doors_camera(T_DOORS), END["sc_mx_doors"])
         q = slerp(q, q1, end)
         at = at + (a1 + mb.spin(q, pivot - MID) - at) * end
-        flap += (END["sc_mx_guest"][2] - flap) * end
-    packs = []
-    for k, (t0, spot, start, tilt) in enumerate(((0.70, (5.4, -3.6, 45.0), (17.0, 10.0, 27.0), -12.0), (1.36, (-5.4, 5.8, 45.0), (-17.0, -9.0, 27.0), 14.0))):
-        fly = go(c - t0, 0.15)
-        x, y, z = np.array(spot) + (np.array(start) - spot) * fly
-        free = P + r * x + u * (y + 0.4 * math.sin(1.6 * c + 1.9 * k)) + d * z
-        own = mb.mul(face, turns((Z, (-1) ** k * 14.0 + 300.0 * fly * (-1) ** k + 20.0 * math.sin(2.6 * c + k)), (X, 120.0 * fly + 9.0 * math.sin(1.9 * c + k)),
-                                 (Y, tilt + 9.0 * t)))
-        inn = soft((c - IN[k] + 0.46) / 0.46) ** 1.3
-        p, qq = slide(k, at, q, pivot, flap, (free, own), 1 - inn, 360.0 * inn)
-        packs.append({"at": p, "q": qq, "out": t0 < c < IN[k], "in": c >= IN[k], "flat": thin(1 - inn)})
-    base = 0.35 * (math.degrees(math.atan2(T[1] - P[1], T[0] - P[0])) - 90.0)
-    rel = -180.0 * (1 - crit(c - IN[1] + 0.10, 0.075)) - 6.0 * knock(c - IN[1] - 0.05, 0.28, 1.5)      # гость зашёл — счётчик щёлкнул
-    up = [-90.0 * (1 - crit(c - x, 0.062)) + 9.0 * knock(c - x - 0.12, 0.20, 2.1) for x in (IN[0] - 0.05, IN[0] + 0.03)]
-    return {"at": at, "q": q, "pivot": pivot, "flap": flap, "packs": packs, "turn": base + rel, "base": base, "up": up, "front": rel > -90.0}
+        flap += (END["sc_mx_doors"][2] - flap) * end
+    return {"at": at, "q": q, "pivot": pivot, "flap": flap}
 
 
-def sc_mx_guest(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
-    shot = "sc_mx_guest"
-    _light(shot, DUNE, (-148.0, 27.0, 5.6, (1.0, 0.83, 0.65)), 0.36, 24.0)
-    kit.card((40, -30, 30), (0, 0, 12), (18, 50), 9.0, (1.0, 0.95, 0.88))
-    wall = kit.plaster(DUNE)
+def leaf(c: float) -> float:
+    """Угол створок арки: чуть раньше чехла, тяжело, с мягкой остановкой."""
+    t = c - HIT["sc_mx_doors"]
+    return ARCH["open"] * crit(t + 0.38, 0.150) + 3.0 * knock(t - 0.35, 0.4, 0.9)
+
+
+def sc_mx_doors(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
+    shot = "sc_mx_doors"
+    _light(shot, DUNE, (-148.0, 27.0, 4.6, (1.0, 0.83, 0.65)), 0.34, 34.0)
+    wall, w, y = kit.plaster(DUNE), ARCH["w"] / 2, ARCH["y"]
     _floor(wall)
-    kit.opening(kit.arched(36.0, 15.5), wall, 27.0, 9.0)
-    kit.block(-80, 80, 48.0, 52.0, -4, 120, kit.plaster(SAND), 0)
-    kit.card((-10, 39, 14.0), (4, 48, 28), (26, 5), 22.0, (1.0, 0.72, 0.46))      # вечерний свет в арке
-    kit.block(-90, 90, 5.0, 40.0, -4, STEP, kit.plaster(SAND, 0.5), 0.6)
-    paint, n = satin(MILK, 0.42), NUM_GUEST
-    num, plus = empty("num"), empty("plus")
-    two_, one = digit("2", n["high"], n["thick"], paint, num), digit("1", n["high"], n["thick"], paint, num, back=True, fit="2")
-    digit("+", n["high"], n["thick"], paint, plus, z=2.0, fit="2")
+    kit.opening(kit.arched(ARCH["w"], ARCH["h"]), wall, y, 9.0, edge=0.35)
+    kit.block(-80, 80, 52.0, 56.0, -4, 120, kit.plaster(CREAM), 0)
+    warm = (1.0, 0.70, 0.43)
+    kit.card((0, 44, 30), (0, 52, 20), (30, 26), 34.0, warm)                        # вечерний свет за дверями: на стену
+    kit.card((0, 40, 27), (0, -8, 0), (22, 12), 60.0, warm)                         # и дорожкой на пол, к чехлу
+    panel, wide = kit.plaster(SAND, 0.6), w - 0.15
+    for side in (-1, 1):
+        xs = np.linspace(0.0, wide - 0.12, 25)                                      # от петли к стыку створок
+        tops = ARCH["h"] + np.sqrt(np.maximum(wide ** 2 - (wide - xs) ** 2, 0.0))
+        xs, tops = (-xs[::-1], tops[::-1]) if side > 0 else (xs, tops)
+        hinge = empty("hinge")
+        slab(xs, tops, 0.15, ARCH["leaf"], panel, 0.3).parent = hinge
+        knob = kit.puck(1.0, 1.0, panel, 0.3)                                       # ручка у стыка
+        knob.parent, knob.rotation_euler = hinge, (math.pi / 2, 0, 0)
+        knob.location = [c * CM for c in (-side * (w - 2.6), -0.8, 14.0)]
+        moved(hinge, frames, lambda c, side=side: ((side * wide, y - 0.3, 0.0), (0.0, 0.0, side * leaf(c))))
+    return _act(shot, color, frames, detail, nodes)
 
-    def stands(at, k: int, turn: str):
-        """Лежит на ступени лицом вверх, встаёт на нижнем ребре."""
-        return lambda m: ((*at, STEP + n["thick"] / 2 * abs(math.sin(math.radians(m["up"][k])))), (m["up"][k], 0.0, m[turn]))
-    return _act(shot, guest, color, frames, detail, nodes, ((num, stands(n["at"], 1, "turn")), (plus, stands(n["plus"], 0, "base"))),
-                ((two_, lambda m: m["front"]), (one, lambda m: not m["front"])))
 
-
-BUILD = {"sc_mx_two": sc_mx_two, "sc_mx_zero": sc_mx_zero, "sc_mx_guest": sc_mx_guest}
-MOVES = {"sc_mx_two": two, "sc_mx_zero": zero, "sc_mx_guest": guest}
-CAMERA = {"sc_mx_two": two_camera, "sc_mx_zero": zero_camera, "sc_mx_guest": guest_camera}
+BUILD = {"sc_mx_two": sc_mx_two, "sc_mx_drop": sc_mx_drop, "sc_mx_doors": sc_mx_doors}
+MOVES = {"sc_mx_two": two, "sc_mx_drop": drop, "sc_mx_doors": doors}
+CAMERA = {"sc_mx_two": two_camera, "sc_mx_drop": drop_camera, "sc_mx_doors": doors_camera}
 
 
 def open_angles(shot: str, frames: int) -> list[float]:
@@ -680,15 +522,57 @@ def build(shot: str, _model, color: str, frames: int, _tune=None, detail: float 
     return sc, {"rig_curves": 0, "thickness": 0.0, "objs": [ob], "case": ob}
 
 
-def render(sc, out_dir: Path, samples: int, res, still=None, part=None) -> list[Path]:
+def matte(sc, ob, path: Path, samples: int = 32) -> None:
+    """Тот же кадр, но виден только чехол: серый PNG — где он закрывает фон, с его смазом и резкостью. По нему плоский текст
+    монтажа встаёт за чехол."""
+    import bpy
+    import cv2
+    white = bpy.data.materials.get("matte")
+    if white is None:
+        white = bpy.data.materials.new("matte")
+        white.use_nodes = True
+        nt = white.node_tree
+        nt.nodes.clear()
+        nt.links.new(nt.nodes.new("ShaderNodeEmission").outputs[0], nt.nodes.new("ShaderNodeOutputMaterial").inputs["Surface"])
+    c, r, vl = sc.cycles, sc.render, sc.view_layers[0]
+    others = [o for o in sc.objects if o is not ob and o.type in ("MESH", "LIGHT") and not o.hide_render]
+    was = c.samples, c.use_denoising, c.max_bounces, r.film_transparent, r.image_settings.color_mode, r.filepath
+    for o in others:
+        o.hide_render = True
+    vl.material_override = white
+    c.samples, c.use_denoising, c.max_bounces, r.film_transparent, r.image_settings.color_mode, r.filepath = \
+        samples, False, 0, True, "RGBA", str(path)
+    try:
+        bpy.ops.render.render(write_still=True)
+    finally:
+        c.samples, c.use_denoising, c.max_bounces, r.film_transparent, r.image_settings.color_mode, r.filepath = was
+        vl.material_override = None
+        for o in others:
+            o.hide_render = False
+    cv2.imwrite(str(path), cv2.imread(str(path), cv2.IMREAD_UNCHANGED)[:, :, 3])
+
+
+def render(sc, out_dir: Path, samples: int, res, frames, ob=None) -> list[Path]:
+    """Кадры f0001.png…; ob — чехол: рядом с каждым его маска m0001.png."""
+    import bpy
     from render3d import motion_scenes as mo
-    return mo.render(sc, out_dir, samples, res, still, part)
+    mo.settings(sc, samples)
+    sc.render.resolution_x, sc.render.resolution_y = res
+    out_dir.mkdir(parents=True, exist_ok=True)
+    got = []
+    for f in frames:
+        sc.frame_set(f)
+        sc.render.filepath = str(out_dir / f"f{f:04d}.png")
+        bpy.ops.render.render(write_still=True)
+        got.append(out_dir / f"f{f:04d}.png")
+        if ob is not None:
+            matte(sc, ob, out_dir / f"m{f:04d}.png")
+    return got
 
 
 def main(argv=None) -> int:
     import sys
     import time
-    from render3d import motion_scenes as mo
     ap = argparse.ArgumentParser()
     ap.add_argument("--model")
     ap.add_argument("--color", required=True, choices=["cognac", "black"])
@@ -699,28 +583,22 @@ def main(argv=None) -> int:
     ap.add_argument("--res", default="1080x1920")
     ap.add_argument("--still", type=float)
     ap.add_argument("--only", default="", help="номера кадров через запятую (проба)")
+    ap.add_argument("--matte", action="store_true", help="маска чехла и у проб")
     ap.add_argument("--detail", type=float, default=1.0)
     ap.add_argument("--nodes", type=int, default=36)
     ap.add_argument("--tune", default="{}")
     ap.add_argument("--part", default="")
     a = ap.parse_args(list(sys.argv[1:] if argv is None else argv))
     t0 = time.time()
-    sc, _ = build(a.shot, a.model, a.color, a.frames or SHOTS[a.shot][1], None, a.detail, a.nodes)
+    sc, got = build(a.shot, a.model, a.color, a.frames or SHOTS[a.shot][1], None, a.detail, a.nodes)
     print(f"сцена собрана за {time.time() - t0:.0f} с", flush=True)
-    part = tuple(int(x) for x in a.part.split("/")) if a.part else None
-    res = tuple(int(x) for x in a.res.split("x"))
-    if a.only:
-        import bpy
-        mo.settings(sc, a.samples)
-        sc.render.resolution_x, sc.render.resolution_y = res
-        a.out.mkdir(parents=True, exist_ok=True)
-        for f in (int(x) for x in a.only.split(",")):
-            sc.frame_set(f)
-            sc.render.filepath = str(a.out / f"f{f:04d}.png")
-            bpy.ops.render.render(write_still=True)
-        print(f"пробы за {time.time() - t0:.0f} с", flush=True)
-        return 0
-    paths = render(sc, a.out, max(a.samples, 16), res, a.still, part)
+    frames = [int(x) for x in a.only.split(",")] if a.only else [max(1, round(a.still * sc.frame_end))] if a.still is not None \
+        else list(range(1, sc.frame_end + 1))
+    if a.part and not a.only and a.still is None:
+        k, n = (int(x) for x in a.part.split("/"))
+        frames = frames[k::n]
+    whole = not a.only or a.matte                                   # проба (--only) — без маски, если не просили
+    paths = render(sc, a.out, a.samples if a.only else max(a.samples, 16), tuple(int(x) for x in a.res.split("x")), frames, got["case"] if whole else None)
     print(f"{a.shot}/{a.color}: {len(paths)} кадров за {time.time() - t0:.0f} с → {a.out}", flush=True)
     return 0
 

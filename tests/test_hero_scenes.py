@@ -38,25 +38,28 @@ def test_motion_never_jumps_and_the_case_stays_in_frame(shot):
 
 
 @pytest.mark.parametrize("shot", sorted(hero.OPENING))
-def test_two_packs_fly_whole_and_both_are_home_at_the_end(shot):
-    n = hero.SHOTS[shot][1]
-    seen = [0, 0]
-    for f in range(n + 1):
-        t = f / FPS
-        m = hero.MOVES[shot](t)
-        for k, p in enumerate(m["packs"]):
-            x, y = hero.screen(shot, t, [p["at"]])[0]
-            whole = p["out"] and 0.13 < x < 0.87 and 0.12 < y < 0.72
-            seen[k] += whole and p["flat"] > 0.99
-    assert min(seen) >= 7                                           # каждая упаковка видна целиком хотя бы четверть секунды
-    assert not any(p["out"] for p in m["packs"]) and all(p.get("in", True) for p in m["packs"])
-    assert max(hero.open_angles(shot, n)) > 170
+def test_case_opens_on_the_hit_and_stays_open(shot):
+    n, hit = hero.SHOTS[shot][1], hero.HIT[shot]
+    flap = hero.open_angles(shot, n + 1)
+    assert max(flap[:round((hit - 0.25) * FPS)]) < 5 and flap[round((hit + 0.25) * FPS)] > 160
+    assert min(flap[round((hit + 0.25) * FPS):]) > 140              # до склейки не захлопывается: в следующем плане он открыт
+    wide = [hero.screen(shot, f / FPS, [hero.MOVES[shot](f / FPS)["at"]])[0] for f in range(round((hit + 0.3) * FPS), round((hit + 0.8) * FPS))]
+    assert all(0.3 < x < 0.7 and 0.4 < y < 0.72 for x, y in wide)    # чехол — посередине, верх кадра свободен для надписи
 
 
-def test_counter_answers_the_guests():
-    """Сначала гость зашёл — потом счётчик: до первого гостя цифры лежат, «2» — только после второго."""
-    before, one, two_ = hero.guest(hero.IN[0] - 0.3), hero.guest(hero.IN[1] - 0.25), hero.guest(hero.IN[1] + 0.5)
-    assert max(before["up"]) < -80 and abs(one["up"][0]) < 12 and not one["front"] and two_["front"]
+def test_scenery_opens_together_with_the_case():
+    """Дверь-колесо и створки арки: в начале закрыты, к удару открыты, катится — значит проворачивается."""
+    (x0, _, _), _ = hero.wheel(0.0)
+    (x1, _, _), (_, turned, _) = hero.wheel(hero.HIT["sc_mx_two"])
+    assert x0 == 0 and x1 > hero.HOLE[0] and np.radians(turned) * hero.WHEEL["r"] == pytest.approx(x1)
+    assert abs(hero.leaf(0.0)) < 1 and hero.leaf(hero.HIT["sc_mx_doors"]) > 60 and hero.leaf(hero.T_DOORS) > 115
+
+
+def test_scenes_have_no_letters_digits_or_flying_packs():
+    """Владелец 22.12: «Не надо цифры!», «Мне не нравится 3д текст», «убери летающие презервативы»."""
+    src = open(hero.__file__, encoding="utf-8").read()
+    assert '"FONT"' not in src and "pack_object" not in src
+    assert all("packs" not in hero.MOVES[s](0.5) for s in hero.SHOTS)
 
 
 def test_library_knows_the_scenes_and_shoots_only_the_needed_colour():

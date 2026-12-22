@@ -563,7 +563,7 @@ def cmd_finish(a) -> int:
         d = out / cid
         d.mkdir(exist_ok=True)
         for part_dir in frames_root.glob(f"frames-{cid}-*"):
-            for p in list(part_dir.rglob("f*.png")) + list(part_dir.rglob("points.json")) \
+            for p in list(part_dir.rglob("f*.png")) + list(part_dir.rglob("m*.png")) + list(part_dir.rglob("points.json")) \
                     + list(part_dir.rglob("plate_*.jpg")) + list(part_dir.rglob("plates.json")):
                 if not p.parent.name.startswith("_plate"):     # рабочий кадр плиты — не кадр клипа
                     p.replace(d / p.name)
@@ -597,6 +597,12 @@ def cmd_finish(a) -> int:
             for what in ("end_at", "accent"):                  # где кончить кусок; секунда удара — на бит музыки
                 if about.get(what):
                     entry[what] = about[what]
+        over = sorted(d.glob("m*.png"))
+        if len(over) == len(pngs):                              # маска чехла: по ней плоский текст монтажа встаёт за чехол
+            from render3d import matte
+            film = matte.write(out / f"{cid}{tail}_matte.mkv", np.stack([cv2.imread(str(p), cv2.IMREAD_GRAYSCALE) for p in over]))
+            drive.upload(film, f"{state}/{LIB_DIR}/{film.name}")
+            entry["matte"] = film.name
         pts = d / "points.json"
         if pts.exists():
             entry["points"] = json.loads(pts.read_text())      # {кадр: {деталь: [x, y, видно]}} — для выносок
