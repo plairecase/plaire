@@ -1,4 +1,5 @@
 """Настоящий щелчок магнита (audio/live_click.py): найти момент закрытия в звуке кадра и поставить звук на него."""
+import shutil
 from types import SimpleNamespace as NS
 
 import numpy as np
@@ -155,13 +156,40 @@ def _music(level, seed=1, dur=8.0):
     return level * np.stack([x, x], 1) / np.abs(x).max()
 
 
-@pytest.mark.parametrize("level", [0.05, 0.3, 0.99])
-def test_click_is_louder_than_the_music_on_any_track(tmp_path, monkeypatch, level):
-    """Владелец 22.12: «иногда его перебивает музыка» — треки отличаются на 13 дБ, щелчок стоял на одном уровне."""
-    from audio import mix, music
+def _click(tmp_path):
     n = int(0.03 * physics.SR)
     real = np.random.default_rng(5).standard_normal(n) * np.exp(-np.arange(n) / 160)
     live_click.write(real / np.abs(real).max(), tmp_path / live_click.NAME)
+
+
+@pytest.mark.parametrize("level", [0.05, 0.3, 0.99])
+def test_level_of_the_click_follows_the_track(tmp_path, monkeypatch, level):
+    """Владелец 22.12: «иногда его перебивает музыка» — треки отличаются на 13 дБ, щелчок стоял на одном уровне."""
+    import wave
+
+    def load(p):                                                             # на машине проверок нет ffmpeg
+        with wave.open(str(p)) as w:
+            return np.frombuffer(w.readframes(w.getnframes()), np.int16).reshape(-1, w.getnchannels()) / 32768.0
+    monkeypatch.setattr(physics, "load", load)
+    _click(tmp_path)
+    music = _music(level)
+    cue = {"t": 4.0, "kind": "magnet", "gain_db": live_click.GAIN, "file": live_click.NAME, "shut": True}
+    other = {"t": 1.0, "kind": "whoosh", "gain_db": -6, "file": "w.wav"}
+    (got, same), bed = live_click.over_music([cue, other], music, tmp_path, log=lambda m: None)
+    assert same == other
+    x = load(tmp_path / live_click.NAME) * 10 ** (got["gain_db"] / 20)
+    i = int(4.0 * physics.SR)
+    bed = bed.copy()
+    bed[i:i + len(x)] += x[:len(bed) - i]
+    b = live_click._Band(bed)
+    assert max(b.at(t) for t in np.arange(3.99, 4.05, 0.004)) > live_click._Band(music).hit(4.0)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="нет ffmpeg")
+@pytest.mark.parametrize("level", [0.05, 0.3, 0.99])
+def test_click_is_louder_than_the_music_in_the_finished_sound(tmp_path, level):
+    from audio import mix, music
+    _click(tmp_path)
     physics.write(_music(level), tmp_path / "track.wav")
     cue = {"t": 4.0, "kind": "magnet", "gain_db": live_click.GAIN, "file": live_click.NAME, "shut": True}
     got = music.render(music.Track(file="t", title="t", bpm=120, start_s=0.0), tmp_path / "track.wav", [cue], tmp_path,
