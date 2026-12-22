@@ -66,8 +66,8 @@ SAME_OUTSIDE = {"ed2602bde2": "510ec23dfa"}
 
 def opening() -> set:
     """Планы, где видно, что внутри чехла."""
-    from render3d import blender_pack as pack, blender_scenes as scenes, transitions as tr
-    return {"open_reveal", "sc_mo_open", *pack.OPENING, *scenes.OPENING, *tr.OPENING}
+    from render3d import blender_pack as pack, blender_scenes as scenes, hero_scenes as hero, transitions as tr
+    return {"open_reveal", "sc_mo_open", *pack.OPENING, *scenes.OPENING, *tr.OPENING, *hero.OPENING}
 
 
 def twin_key(shot: str | None = None) -> str:
@@ -101,8 +101,8 @@ def script_hash(shot: str | None = None) -> str:
     своей функции сцены и sets.py (материалы декорации), студийные — только от blender_library.py и лукдева: правка
     пакета или сцен не перерисовывает студийную библиотеку, правка одной сцены — другие сцены и пакет."""
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, motion_scenes as mo, sea_scenes as sea, transitions as tr
-    for own in (sea, mo, tr):                              # свой свет и своё движение — ключ считает сам модуль
+    from render3d import blender_scenes as scenes, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea, transitions as tr
+    for own in (sea, mo, tr, hero):                              # свой свет и своё движение — ключ считает сам модуль
         if shot in own.SHOTS:
             return hashlib.sha1(own.source_key(shot).encode()).hexdigest()[:10]
     h = hashlib.sha1()
@@ -119,15 +119,22 @@ def script_hash(shot: str | None = None) -> str:
 def all_shots() -> dict:
     from render3d import blender_library as bl
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, motion_scenes as mo, sea_scenes as sea, transitions as tr
-    return {**bl.SHOTS, **pack.SHOTS, **scenes.SHOTS, **sea.SHOTS, **mo.SHOTS, **tr.SHOTS}
+    from render3d import blender_scenes as scenes, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea, transitions as tr
+    return {**bl.SHOTS, **pack.SHOTS, **scenes.SHOTS, **sea.SHOTS, **mo.SHOTS, **tr.SHOTS, **hero.SHOTS}
 
 
 def module_of(shot: str):
     from render3d import blender_library as bl
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, motion_scenes as mo, sea_scenes as sea, transitions as tr
-    return next((m for m in (pack, scenes, sea, mo, tr) if shot in m.SHOTS), bl)
+    from render3d import blender_scenes as scenes, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea, transitions as tr
+    return next((m for m in (pack, scenes, sea, mo, tr, hero) if shot in m.SHOTS), bl)
+
+
+def colors_of(shot: str) -> tuple:
+    """Какие цвета чехла снимать в этом плане (обычно оба)."""
+    if shot == "two_colours":
+        return ("cognac",)
+    return tuple(getattr(module_of(shot), "COLORS_OF", {}).get(shot, COLORS))
 
 
 def shot_kind(shot: str) -> str:
@@ -273,7 +280,7 @@ def stills(shots, models: dict, tunes: dict, out: Path, lc: dict | None = None) 
     from render3d import blender_scenes as scenes, transitions as tr
     rows = []
     for shot in shots:
-        for col in (COLORS if shot != "two_colours" else ("cognac",)):
+        for col in colors_of(shot):
             if col not in models or (shot == "two_colours" and len(models) < 2):
                 continue
             ims = []
@@ -363,8 +370,8 @@ def cmd_plan(a) -> int:
         cv2.imwrite(str(WORK / "colour.jpg"), np.vstack([np.hstack(p) for p in swatches]))
 
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, motion_scenes as mo, sea_scenes as sea, transitions as tr
-    own = [*tr.SHOTS, *sea.SHOTS, *mo.SHOTS] if is_twin(lc) else []   # переходы, физика и motion — только с новым чехлом
+    from render3d import blender_scenes as scenes, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea, transitions as tr
+    own = [*tr.SHOTS, *sea.SHOTS, *mo.SHOTS, *hero.SHOTS] if is_twin(lc) else []   # переходы, физика и motion — только с новым чехлом
     shots = (lc["shots"] or list(bl.SHOTS)) + (lc.get("pack_shots") or list(pack.SHOTS)) \
         + (lc.get("scene_shots") or [*scenes.SHOTS, *own])
     if a.shots:                                                  # названные вручную — даже если их нет в scene_shots
@@ -381,7 +388,7 @@ def cmd_plan(a) -> int:
     include = []
     clips = manifest.get(clips_at, {})
     for shot in ([] if a.stills else shots):
-        for col in (COLORS if shot != "two_colours" else ("cognac",)):
+        for col in colors_of(shot):
             if col not in models or (shot == "two_colours" and len(models) < 2):
                 continue
             cid = clip_id(shot, col)
