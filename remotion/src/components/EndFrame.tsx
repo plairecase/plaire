@@ -38,9 +38,9 @@ const EndCard: React.FC<{spec: EndFrameSpec}> = ({spec}) => {
         )}
       </div>
       {spec.site ? (
-        <div style={{position: 'absolute', top: top + logoH + 34, left: 0, width: W, textAlign: 'center',
-          opacity: site, fontFamily: FONT, fontWeight: type.fine[0], fontSize: 40, lineHeight: '48px',
-          letterSpacing: '0.04em', color: c, textShadow: shadowOf(spec.color)}}>
+        <div style={{position: 'absolute', top: top + logoH + 30, left: 0, width: W, textAlign: 'center',
+          opacity: site, fontFamily: FONT, fontWeight: 600, fontSize: 58, lineHeight: '68px',
+          letterSpacing: '0.03em', color: c, textShadow: shadowOf(spec.color)}}>
           {spec.site}
         </div>
       ) : null}
