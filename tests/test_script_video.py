@@ -514,3 +514,25 @@ def test_split_exit_only_on_big_text():
             motion.assign(sc, "apple", 60 / 100, 30, random.Random(seed))
             seen[lay] |= {(s["motion"].get("exit") or {}).get("preset") for s in sc}
     assert "split_reveal" in seen["L1"] and "split_reveal" not in seen["L3"], seen
+
+
+def test_beat_step_does_not_drift_by_the_end_of_the_video():
+    """22.12: доли известны с точностью 0,02 с — медиана промежутков уводила склейки от удара до 0,2 с к концу ролика."""
+    from planner.templates import beat_step
+    for bpm in (77.0, 98.0, 110.0, 117.2, 127.3, 133.0):
+        true = [k * 60 / bpm for k in range(28)]
+        beats = [round(round(t / 0.02) * 0.02, 3) for t in true if t < 11]
+        step = beat_step(beats)
+        assert max(abs(k * step - t) for k, t in enumerate(true) if t < 11) < 0.03, bpm
+        gap = [b for i, b in enumerate(beats) if i != 7]                      # нейросеть пропустила долю
+        assert abs(beat_step(gap) - 60 / bpm) < 0.003
+        u, got = script_video.grid_unit(beats, "medium")
+        assert abs(got - bpm) < 0.6 and min(abs(60 / bpm / u - x) for x in (0.5, 1, 2)) < 0.01
+
+
+def test_beat_step_keeps_the_old_way_when_the_tempo_floats():
+    from planner.templates import beat_step
+    b = [0.0]
+    for i in range(20):
+        b.append(b[-1] + (0.5 if i < 11 else 0.62))
+    assert beat_step(b) == pytest.approx(0.5)

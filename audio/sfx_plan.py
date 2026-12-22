@@ -136,7 +136,7 @@ def enrich(props: dict, cues: list[dict], fps: int, hard_stop: tuple[float, floa
             out.append({"t": round((l["from"] + 0.35 * l["durationInFrames"]) / fps, 2), "kind": "flicker",
                         "gain_db": GAIN["flicker"]})
     if hard_stop:                                         # резкая остановка: 0.3 с тишины SFX (Apple motion §4.3)
-        out = [c for c in out if not hard_stop[0] - 0.1 <= c["t"] <= hard_stop[1]]
+        out = [c for c in out if c.get("shut") or not hard_stop[0] - 0.1 <= c["t"] <= hard_stop[1]]
     for c in out:                                         # громкость по виду, если монтаж не задал свою
         c.setdefault("gain_db", GAIN.get(c["kind"], -8))
     return out

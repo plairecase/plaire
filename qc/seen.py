@@ -63,6 +63,15 @@ def shuts(name: str) -> list[float] | None:
     return out
 
 
+def opens(name: str) -> list[float] | None:
+    """Секунды исходника, когда створка отрывается от магнита: задом наперёд (луп) это и есть закрытие."""
+    t = takes().get(name)
+    if not t:
+        return None
+    sp = t.get("spans") or []
+    return [float(q[0]) for p, q in zip(sp, sp[1:]) if p[2] == "c" and q[2] in "oie"]
+
+
 def span(name: str, a: float, b: float) -> tuple[float, float] | None:
     """Верх и низ чехла (доли высоты кадра 9:16) за весь кусок [a, b] исходника — по пути, снятому глазами; None —
     дубль так не размечен или чехла в куске нет. Замер по цвету ошибается, когда чёрный чехол снят на чёрной сумке

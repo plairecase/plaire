@@ -1401,8 +1401,9 @@ def main(argv=None) -> int:
         # больше уместного звука (владелец 04.12): надписи, акценты, блик — поверх склеек и действий
         duck_ = getattr(p, "duck", None) or []
         if cfg.get("real_click") and not args.local:
-            live_click.sync(p.sfx, p.props["clips"], p.segments, p.props.get("fps", 30), get_src,
-                            log=lambda m: print(m, flush=True))
+            # владелец 22.12: щелчок — на каждом закрытии чехла, которое видит зритель
+            live_click.place(p.sfx, p.props, p.segments, p.props.get("fps", 30), get_src, shots_by_id.get,
+                             log=lambda m: print(m, flush=True))
         if (getattr(p, "script", None) or {}).get("bank"):
             late_ = block2_mod.punch(p.props, p.sfx, 60.0 / float(p.bpm)) if getattr(p, "bpm", None) else 0.0
             if late_:
@@ -1541,6 +1542,9 @@ def main(argv=None) -> int:
         else:
             audio = music_mod.render(p.track, p.track_path, p.sfx, sfx_dir, p.duration_s, d / "_audio.wav",
                                      duck=getattr(p, "duck", None))
+            for c_ in audio.get("clicks") or []:           # владелец 22.12: щелчок слышно поверх музыки
+                print(f"  щелчок на {c_['t']:.2f} с: в готовом звуке {c_['over']:+.1f} дБ к самому громкому удару "
+                      f"музыки рядом", flush=True)
         final = mix.mux(silent, d / "_audio.wav", d / "video.mp4")
         errs = probe_ok(final, "promote" if p.purpose == "promote" else p.template)
         errs += tail_black(final)
@@ -3019,6 +3023,8 @@ def main(argv=None) -> int:
               f"- исходники: " + ", ".join(sorted({s.name for s in p.segments})),
               "- чехол в кадре: " + ("; ".join(getattr(p, "visible_notes", None) or []) or "во всех планах ✅"),
               f"- звук: {snd}; SFX: " + (", ".join(f"{c['kind']} «{c['file']}» {c['t']:.1f} с" for c in p.sfx) or "нет"),
+              *(["- щелчок на закрытии: " + ", ".join(f"{c_['t']:.1f} с ({c_['over']:+.1f} дБ к музыке рядом)"
+                                                     for c_ in a["clicks"])] if a.get("clicks") else []),
               *([f"- качество (этап A): " + quality_line(r["quality"])] if r.get("quality") else []),
               *([f"- качество (этап C): " + quality_c_line(r.get("quality") or {}, r.get("cover") or {},
                                                           next((sc_.get("behindSkip") for sc_ in p.props["screens"]

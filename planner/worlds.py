@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 
-from planner.templates import (_geom, framing, Ctx, Plan, Segment, bbox, brand, case_center, check_item, frames, seg, text_color,
+from planner.templates import (_geom, beat_step, framing, Ctx, Plan, Segment, bbox, brand, case_center, check_item, frames, seg, text_color,
                                usable_len)
 
 COMPAT = {"open": {"open", "closing"}, "closed": {"closed", "opening"},
@@ -243,8 +243,7 @@ def _build_color(ctx, template, purpose, bpm_fallback, spec, in_world, C):
 
     # 2. сетка темпа: длина — целое число тактов, первая склейка ≤ 1.5 с, планы ≤ 2 с (кроме лупа/карточки)
     if ctx.beats and len(ctx.beats) > 4:
-        diffs = sorted(b - a for a, b in zip(ctx.beats, ctx.beats[1:]))
-        ib = diffs[len(diffs) // 2]
+        ib = beat_step(ctx.beats)
     else:
         ib = 60.0 / bpm_fallback
     bar = 4 * ib

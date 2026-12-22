@@ -15,7 +15,7 @@ import math
 
 from agents import caster
 from agents.beats import BEATS, LOOP_ALIASES, TYPES, LAYOUTS, PACES, SFX, TEXT_ANIMS, reading_s, screen_lines, unknown
-from planner.templates import Plan, Segment, bbox, brand, framing, frames, seg
+from planner.templates import Plan, Segment, bbox, beat_step, brand, framing, frames, seg
 from planner.worlds import COMPAT, TRANS3D, _transition, v
 from planner import block2 as block2_mod
 from qc import claims as claims_mod
@@ -75,8 +75,7 @@ def lib3d_segment(cid: str, e: dict, dur_s: float, color: str) -> Segment:
 def grid_unit(beats: list | None, pace: str) -> tuple[float, float]:
     """→ (длина бита сценария, BPM трека)."""
     if beats and len(beats) > 4:
-        diffs = sorted(b - a for a, b in zip(beats, beats[1:]))
-        ib = diffs[len(diffs) // 2]
+        ib = beat_step(beats)
         u = ib
         while u > 0.66:
             u /= 2

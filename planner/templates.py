@@ -564,12 +564,28 @@ def build_n_statement(ctx: Ctx) -> Plan | None:
 OPENING = ("open", "close", "insert")
 
 
+def beat_step(beats: list) -> float:
+    """Длина доли трека, с: прямая через первую долю куска (с неё начинается ролик) и все остальные.
+
+    22.12: брали медиану промежутков, а доли известны с точностью 0,02 с — к концу ролика склейки уходили от удара
+    до 0,2 с (замер 12 треков владельца; по прямой — не больше 0,03 с), в отчёте было «на сильных долях 0 из 3»."""
+    diffs = sorted(b - a for a, b in zip(beats, beats[1:]))
+    med = diffs[len(diffs) // 2]
+    if med <= 0:
+        return med
+    k, top, bot = 0, 0.0, 0.0
+    for a, b in zip(beats, beats[1:]):
+        k += max(1, round((b - a) / med))                  # пропущенная доля считается
+        top += k * (b - beats[0])
+        bot += k * k
+    step = top / bot
+    return step if abs(step - med) <= 0.06 * med else med  # темп в куске «плывёт» — как раньше
+
+
 def grid_from(ctx: Ctx, bpm_fallback: float) -> tuple[float, float]:
     """(первая доля, длительность доли) — из трека, иначе из config.beat_grid_bpm."""
     if ctx.beats and len(ctx.beats) > 4:
-        diffs = sorted(b - a for a, b in zip(ctx.beats, ctx.beats[1:]))
-        ib = diffs[len(diffs) // 2]
-        return 0.0, ib
+        return 0.0, beat_step(ctx.beats)
     return 0.0, 60.0 / bpm_fallback
 
 

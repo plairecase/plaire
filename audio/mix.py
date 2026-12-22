@@ -80,6 +80,7 @@ def library(listing: list[dict]) -> dict[str, list[str]]:
 # приоритет при тесноте: действие и склейка важнее надписи, надпись важнее мелкого акцента
 FORCED_GAP = 0.5                                       # с, обязательные звуки разных событий
 TEXT_GAP = 0.3                                         # с, тихий звук надписи / выноски до соседнего звука
+SHUT_GAP = 0.25                                        # с, «вжух» до щелчка на закрытии чехла
 PRIORITY = {"magnet": 0, "click": 0, "hit": 0, "whoosh": 1, "shutter": 1, "rise": 1, "flicker": 2, "pop": 2, "tick": 3}
 
 
@@ -106,9 +107,12 @@ def pick(lib: dict, cues: list[dict], rng: random.Random, min_gap: float = 0.6, 
     forced = sorted(forced, key=lambda c: (not c.get("t3d"), c.get("cut") is None, PRIORITY.get(c["kind"], 2), c["t"]))
     # 17.12 (владелец): «больше SFX при переходах» — звук склейки (cut) обязателен и не режется лимитом; обязательные
     # звуки не теснее FORCED_GAP, кроме слоёв одного перехода (3D-переход; разгон + удар наезда одной склейки)
-    fk: list[dict] = []
-    for c in forced:
-        if all(abs(c["t"] - k["t"]) >= (TEXT_GAP if c.get("text") or k.get("text") else FORCED_GAP)
+    # щелчок на закрытии чехла (shut, audio/live_click) звучит всегда (владелец 22.12): раньше «вжух» склейки или
+    # 3D-пролёт ближе 0.5 с его вытеснял; теперь уступает сосед — и только если он совсем рядом
+    fk: list[dict] = [c for c in forced if c.get("shut")]
+    for c in (c for c in forced if not c.get("shut")):
+        if all(abs(c["t"] - k["t"]) >= (TEXT_GAP if c.get("text") or k.get("text") else
+                                        SHUT_GAP if k.get("shut") else FORCED_GAP)
                or (c.get("t3d") and k.get("t3d"))
                or (c.get("cut") is not None and c.get("cut") == k.get("cut")) for k in fk):
             fk.append(c)

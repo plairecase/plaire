@@ -148,11 +148,43 @@ def analyze(path: Path, length_s: float, rng: random.Random,
                  beats=rel, downbeats=down, vocal_free=vocal_free, steady=bool(calm), grid=grid)
 
 
+def _write_f32(x, path: Path) -> None:
+    """Стерео 48 кГц → wav с плавающей точкой (без обрезания пиков)."""
+    import numpy as np
+    raw = path.with_suffix(".f32")
+    raw.write_bytes(np.asarray(x, np.float32).tobytes())
+    run_ff(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", "48000", "-ac", "2", "-i", str(raw),
+            "-c:a", "pcm_f32le", str(path)], check=True)
+    raw.unlink(missing_ok=True)
+
+
+def master(src: Path, out: Path, target: float = -14.0, ceil: float = -1.0) -> dict:
+    """Готовый звук ролика: ровное усиление до target LUFS, пики щелчков снимает лимитер (миллисекунды).
+
+    Раньше, если щелчок торчал над потолком, loudnorm уходил в динамический режим и менял громкость музыки по ходу
+    ролика (владелец 04.12: «музыка волнами»). → замеры {"input_i", "input_tp"} готового файла."""
+    from audio import mix
+    m = mix._measure(src)
+    gain, top, after = target - float(m["input_i"]), 10 ** ((ceil - 0.4) / 20), {}
+    for _ in range(5):
+        over = float(m["input_tp"]) + gain > ceil
+        run_ff(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-af", f"volume={gain:.2f}dB" + (
+            f",aresample=192000,alimiter=limit={top:.4f}:attack=1:release=60:level=false,aresample=48000" if over else ""),
+                "-ar", "48000", str(out)], check=True)
+        after = mix._measure(out)
+        off, high = target - float(after["input_i"]), float(after["input_tp"]) - ceil
+        if abs(off) <= 0.3 and high <= 0:
+            break
+        gain += off if abs(off) > 0.15 else 0.0
+        top = max(0.3, top * 10 ** (-(high + 0.1) / 20)) if high > 0 else top
+    return after
+
+
 def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], sfx_dir: Path,
            duration: float, out: Path, duck: list[tuple[float, float]] | None = None) -> dict:
     """Музыка (fade in 0.3 с / out 0.8 с, дальше ровно) + SFX (громкость из плана), затем −14 LUFS / −1 dBTP.
     duck — окна «резкой остановки» (Apple motion §4.3): музыка на −6 дБ."""
-    from audio import mix
+    from audio import live_click, mix, physics
 
     if not track or not track_path:
         return mix.render(sfx_cues, sfx_dir, duration, out)
@@ -165,7 +197,15 @@ def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], s
                     f"afade=t=out:st={max(0.0, duration - 0.8):.3f}:d=0.8" + (
                         # резкая остановка (Apple §4.3): −6 дБ (было −12 — владелец 04.12: «музыка волнами»)
                         ",volume='if(" + "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in duck) + ",0.5,1)':eval=frame"
-                        if duck else ""), str(music)], check=True)
+                        if duck else ""), "-c:a", "pcm_f32le", str(music)], check=True)
+    # щелчок на закрытии чехла громче музыки на любом треке (владелец 22.12): его громкость — от музыки в этот миг
+    try:
+        stem = physics.load(music)
+        if stem is not None and any(c.get("shut") for c in sfx_cues):
+            sfx_cues[:], stem = live_click.over_music(sfx_cues, stem, sfx_dir)
+            _write_f32(stem, music)
+    except Exception as e:                                # noqa: BLE001 — щелчок останется на прежней громкости
+        print(f"  громкость щелчка: от музыки не посчитана ({type(e).__name__}: {str(e)[:80]})", flush=True)
     # владелец 04.12: SFX «вообще нет» — были на 14–20 дБ тише музыки; громкость теперь из плана (audio/sfx_plan.GAIN).
     # Владелец 04.12 (3): «музыка волнами, то громче, то тише» — приглушение музыки под каждым звуком (sidechain)
     # убрано: музыка ровная, звуки просто ложатся сверху
@@ -181,21 +221,16 @@ def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], s
         sx = "".join(f"[s{i}]" for i in range(1, len(cues) + 1))
         fc = (";".join(parts) + f";[0:a]{sx}amix=inputs={len(cues) + 1}:normalize=0:duration=first[out]")
         both = out.with_name(out.stem + "_both.wav")
-        run_ff(cmd + ["-filter_complex", fc, "-map", "[out]", str(both)], check=True)
+        # с плавающей точкой: трек с пиками у потолка + щелчок в 16 битах обрезались бы
+        run_ff(cmd + ["-filter_complex", fc, "-map", "[out]", "-c:a", "pcm_f32le", str(both)], check=True)
         music.unlink(missing_ok=True)
         music = both
-    m = mix._measure(music)
-    ln = (f"loudnorm=I=-14:TP=-1:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}:"
-          f"measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true")
-    run_ff(["ffmpeg", "-v", "error", "-y", "-i", str(music), "-af", ln, "-ar", "48000", str(out)], check=True)
-    after = mix._measure(out)
-    if abs(float(after["input_i"]) + 14) > 1 or float(after["input_tp"]) > -1:    # дожать усилением + лимитер
-        fixed = out.with_name(out.stem + "_fix.wav")
-        run_ff(["ffmpeg", "-v", "error", "-y", "-i", str(out), "-af",
-                        "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", str(fixed)], check=True)
-        fixed.replace(out)
-        after = mix._measure(out)
+    after = master(music, out)
     music.unlink(missing_ok=True)
-    return {"silent": False, "lufs": float(after["input_i"]), "true_peak": float(after["input_tp"]),
+    try:
+        clicks = live_click.heard(out, sfx_cues)
+    except Exception:                                     # noqa: BLE001 — замер для отчёта
+        clicks = []
+    return {"silent": False, "lufs": float(after["input_i"]), "true_peak": float(after["input_tp"]), "clicks": clicks,
             "music": {"file": track.file, "title": track.title, "bpm": track.bpm, "start_s": track.start_s,
                       "lyrics": getattr(track, "lyrics", None)}}

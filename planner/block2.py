@@ -148,7 +148,10 @@ def events_only(cues: list[dict], cap: int = SFX_MAX) -> list[dict]:
     first = [g for g in groups if g[0][0][0] != "cut"]
     cuts = [g for g in groups if g[0][0][0] == "cut"]
     t_of = lambda g: min(c["t"] for _, c in g)                     # noqa: E731
-    kept = sorted(first, key=t_of)[:cap]
+    # щелчок на каждом закрытии чехла не режется лимитом (владелец 22.12), остальное — в оставшиеся места
+    shut = [g for g in first if any(c.get("shut") for _, c in g)]
+    rest = sorted((g for g in first if not any(c.get("shut") for _, c in g)), key=t_of)
+    kept = shut + rest[:max(0, cap - len(shut))]
     # склейки: жадно — каждый раз та, что дальше всех от уже звучащих (при равенстве — раньше)
     while len(kept) < cap and cuts:
         def room(g):
