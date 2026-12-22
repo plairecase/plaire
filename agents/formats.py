@@ -14,6 +14,7 @@ import contextlib
 import datetime as dt
 import io
 import random
+import re
 
 WORLDS = ("studio_paper", "street_hands", "gloves", "lifestyle_other")
 WORLD_RU = {"studio_paper": "студия", "street_hands": "улица, руки", "gloves": "перчатки",
@@ -64,12 +65,17 @@ def history(days: list[dict], today: dt.date, n: int = 7) -> list[tuple[str, lis
 
 
 def last_color(days: list[dict], shots: list[dict], today: dt.date) -> str | None:
-    """Цвет последнего ролика до today (не старше 2 дней) — цвет его хука; None — не знаем."""
+    """Цвет последнего ролика до today (не старше 2 дней) — цвет его хука; None — не знаем. Сначала по id сценария
+    (…_black:hook): номера планов меняются, когда дубль перерезают, и 22.12 «вчера» читалось как коньячный."""
     col = {s["shot"]["id"]: (s["shot"].get("vision") or {}).get("color") for s in shots}
-    for d in sorted((d for d in days or [] if d.get("date") and d["date"] < today.isoformat()),
-                    key=lambda d: d["date"], reverse=True):
+    past = [d for d in days or [] if d.get("date") and d["date"] < today.isoformat()]
+    for _, _, d in sorted(((d["date"], i, d) for i, d in enumerate(past)), key=lambda x: x[:2], reverse=True):
         if (today - dt.date.fromisoformat(d["date"])).days > 2:
             return None
+        for h in d.get("hooks") or []:
+            m = re.search(r"_(cognac|black)(?::|$)", str(h or ""))
+            if m:
+                return m[1]
         for i in d.get("shots") or []:
             c = col.get(str(i).split("#loop")[0])
             if c in ("cognac", "black"):

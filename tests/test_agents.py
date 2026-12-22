@@ -638,6 +638,11 @@ def test_case_colour_alternates_by_day(monkeypatch):
     black = next(s["shot"]["id"] for s in SHOTS if s["shot"]["vision"]["color"] == "black")
     days = [{"date": (DAY - dt.timedelta(days=1)).isoformat(), "shots": [black + "#loop0"], "formats": ["street_pov"]}]
     assert fm.last_color(days, SHOTS, DAY) == "black" and fm.last_color(days, SHOTS, DAY + dt.timedelta(days=3)) is None
+    # цвет — из id сценария: планы дубля могли перерезать, и первым узнаётся план другого цвета
+    mixed = [{**days[0], "hooks": ["2026-12-17_x17a_mix_cognac:hook"]}]
+    assert fm.last_color(mixed, SHOTS, DAY) == "cognac"
+    same_day = [{**days[0], "hooks": ["a_cognac:hook"]}, {**days[0], "hooks": ["b_black:hook"]}]
+    assert fm.last_color(same_day, SHOTS, DAY) == "black"                                  # два за день — последний
     o = fm.options(CFG, SHOTS, days, DAY)
     assert o["avoid_color"] == "black" and {a[1] for a in o["allowed"]} == {"cognac"}
     # сценарий соседнего дня, ролика которого ещё нет, важнее старого ролика
@@ -662,6 +667,20 @@ def test_evening_ok_looks_at_the_slowest_track():
     assert fm.evening_ok(CFG, SHOTS, "studio3d", f, "black", "studio_paper")
     tiny = [dict(x, shot={**x["shot"], "dur": 1.2}) for x in SHOTS]
     assert not fm.evening_ok(CFG, tiny, "studio3d", f, "black", "studio_paper")
+
+
+def test_same_script_with_the_other_case():
+    sc = writer.to_script(GOOD, CFG, DAY, 0)
+    old, new = sc["color"], "cognac" if sc["color"] == "black" else "black"
+    other = [{**s, "shot": {**s["shot"], "id": "x" + s["shot"]["id"], "vision": {**s["shot"]["vision"], "color": new}}}
+             for s in SHOTS]
+    r = checks.recolour(sc, CFG, SHOTS + other, new)
+    assert r["color"] == new and r["id"].endswith(new) and r["format"] == sc["format"]
+    assert [b.get("on_screen") for b in r["beats"]] == [b.get("on_screen") for b in sc["beats"]] and r["captions"] == sc["captions"]
+    assert checks.recolour(sc, CFG, SHOTS, new) is None                                    # кадров нет
+    assert checks.recolour(sc, CFG, SHOTS + other, old) is None                            # уже этот цвет
+    said = {**sc, "captions": {**sc["captions"], "tiktok": f"The {old} one. plaire.eu"}}
+    assert checks.recolour(said, CFG, SHOTS + other, new) is None                          # цвет назван в тексте
 
 
 def test_too_long_hook_swaps_to_fitting_backup():

@@ -2260,9 +2260,9 @@ def main(argv=None) -> int:
             try:                                          # цвет чехла — через день: вчерашний ролик теперь известен
                 sc_0 = bank_mod.alternate(cfg, state_a, day_a, sc_0)
                 if sc_0["color"] != chosen_["script"]["color"]:
-                    print(f"  запас сценариев: вчера был тот же цвет — «{sc_0['bank']}» с чехлом {sc_0['color']}", flush=True)
+                    print(f"  вчера был чехол того же цвета — сценарий {sc_0['id']} собираем с чехлом {sc_0['color']}", flush=True)
             except Exception as e:                       # noqa: BLE001
-                print(f"  запас сценариев: {type(e).__name__}: {str(e)[:120]}", flush=True)
+                print(f"  цвет чехла не сменился: {type(e).__name__}: {str(e)[:120]}", flush=True)
             sc_a = agents_fallback(sc_0, df_a.scripts_for(now.date(), shots, days_a))
             try:                                          # сценарий не встанет — сначала шутка из запаса, потом шаблон
                 state_a["bank"] = (None if args.local else drive.read_json(f"{dcfg['state']}/{bank_mod.MEMORY}", None)) or {}

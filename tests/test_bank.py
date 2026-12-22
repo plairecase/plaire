@@ -233,8 +233,11 @@ def test_same_joke_changes_colour_when_yesterday_was_the_same():
     # вчера был другой цвет, кадров другого цвета нет, сценарий не из запаса — без изменений
     assert bank.alternate(CFG, _state(shots=both, used={"days": [{"date": "2026-12-17", "shots": ["cH#1"]}]}), DAY, sc) is sc
     assert bank.alternate(CFG, _state(used=yesterday), DAY, sc) is sc
-    own = {"id": "x", "color": "black"}
-    assert bank.alternate(CFG, _state(shots=both, used=yesterday), DAY, own) is own
+    # сценарий сценариста — те же тексты и формат с другим чехлом (checks.recolour)
+    own = {k: v for k, v in sc.items() if k != "bank"}
+    got = bank.alternate(CFG, _state(shots=both, used=yesterday), DAY, own)
+    assert got["color"] == "cognac" and got["captions"] == own["captions"] and "bank" not in got
+    assert bank.alternate(CFG, _state(used=yesterday), DAY, own) is own
 
 
 def test_a_joke_that_was_only_tested_is_still_new():

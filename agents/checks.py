@@ -143,6 +143,34 @@ def refit(script: dict, shots: list[dict], unit: float = UNIT, card: bool = Fals
     return None
 
 
+COLOUR_WORDS = ("black", "cognac", "brown", "tan ")
+
+
+def recolour(script: dict, cfg: dict, shots: list[dict], color: str) -> dict | None:
+    """Тот же сценарий с чехлом другого цвета: тексты, биты и формат те же, кадры подбирает код. Цвет назван в
+    текстах или под какой-то бит нет кадра этого цвета — None."""
+    from agents.writer import MAX_S
+    cap = script.get("captions") or {}
+    said = " ".join([*(b.get("on_screen") or "" for b in script["beats"]), *((script.get("hook") or {}).get("text") or []),
+                     *(str(v or "") for v in cap.values())]).lower() + " "
+    fmt = fm.catalogue(cfg).get(script.get("format"))
+    old = script.get("color")
+    if not fmt or not old or old == color or any(w in said for w in COLOUR_WORDS):
+        return None
+    unit = max(UNIT, MAX_S / max(b["beats"][1] for b in script["beats"]))
+    card = bool((cfg.get("end_card") or {}).get("enabled"))
+    here = script.get("world") or "mix"
+    for w in sorted(fm.worlds_of(fmt), key=lambda x: x != here):                     # свой мир — первым
+        sc = {**script, "id": script["id"].replace(f"_{old}", f"_{color}"), "color": color,
+              "world": None if w == "mix" else w, "mix": w == "mix"}
+        with contextlib.redirect_stdout(io.StringIO()):
+            ok = feasible(sc, shots, unit, card) is None
+        sc = sc if ok else refit(sc, shots, unit, card)
+        if sc:
+            return sc
+    return None
+
+
 def _castable(script: dict, shots: list[dict], unit: float, gates: bool) -> str | None:
     from agents import caster
     from planner.templates import Ctx

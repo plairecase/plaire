@@ -138,12 +138,15 @@ def fallback(cfg: dict, state: dict, day: dt.date, out: dict, log: list[str]) ->
 
 
 def alternate(cfg: dict, state: dict, day: dt.date, sc: dict) -> dict:
-    """Утром: вчера вышел ролик с чехлом того же цвета — та же шутка с чехлом другого цвета, без API. Вечером
-    вчерашнего ролика могло ещё не быть (запуск вручную, опоздание GitHub). Кадров нет — сценарий как был."""
+    """Утром: вчера вышел ролик с чехлом того же цвета — тот же сценарий с чехлом другого цвета, без API (и шутка из
+    запаса, и сценарий сценариста). Вечером вчерашнего ролика могло ещё не быть (запуск вручную, опоздание GitHub).
+    Кадров другого цвета нет — сценарий как был."""
     prev = fm.last_color((state.get("used") or {}).get("days") or [], state["shots"], day)
-    e = next((x for x in items() if x["id"] == sc.get("bank")), None)
-    if not settings(cfg) or not e or prev != sc.get("color"):
+    if prev is None or prev != sc.get("color"):
         return sc
+    e = next((x for x in items() if x["id"] == sc.get("bank")), None)
+    if not e:
+        return chk.recolour(sc, cfg, state["shots"], "cognac" if prev == "black" else "black") or sc
     got = build(cfg, state, day, e, [a for a in anywhere(cfg, state, prev) if a[1] != prev])
     return {**got[1], **{k: sc[k] for k in ("critic_scores", "novelty_score") if k in sc}} if got else sc
 
