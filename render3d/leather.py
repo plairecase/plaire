@@ -8,7 +8,7 @@
 Дубля нет в таблице или тон и так близок — клип идёт как есть. Чёрная кожа в дублях тоже разная; у переходов без фона 3D-чехол
 темнеет до настоящего, если тот темнее (на бумаге он почти чёрный), светлее не становится; в сценах чёрный не меняем — тени
 на стене от него не отличить.
-Чехол перехода летит из одного плана в другой — и тон его за полёт переходит от первого ко второму, как свет вокруг.
+Чехол перехода летит из одного плана в другой — и тон его меняется вместе с миром за ним: на склейке он уже как во втором.
 """
 from __future__ import annotations
 
@@ -110,9 +110,9 @@ def turn(frames, before: str | None, after: str | None) -> dict:
     return out
 
 
-def at(ends: dict, x: float) -> list[Shift]:
-    """Сдвиги turn() в момент x (0 — начало перехода, 1 — конец)."""
-    t = float(_step(np.float64(x), 0.0, 1.0))
+def at(ends: dict, k: int, cut: int) -> list[Shift]:
+    """Сдвиги turn() на кадре перехода k; cut — кадр, на котором план за чехлом сменился."""
+    t = float(_step(np.float64(k), cut - 6.0, cut + 2.0))
     return [Shift(*(p + (q - p) * t for p, q in zip(a[:4], b[:4])), c) for c, (a, b) in ends.items()]
 
 
@@ -181,15 +181,15 @@ def adapt(src: Path, out: Path, names, color: str = "cognac") -> Shift | None:
     return shift
 
 
-def adapt_turn(src: Path, out: Path, before: str | None, after: str | None) -> dict | None:
-    """Клип перехода → out: тон идёт от плана before к плану after. None — менять нечего, берётся src."""
+def adapt_turn(src: Path, out: Path, before: str | None, after: str | None, cut: int) -> dict | None:
+    """Клип перехода → out: тон идёт от плана before к плану after, склейка — на кадре cut. None — менять нечего, берётся src."""
     if not any(near([n], c) for n in (before, after) if n for c in LIMIT):
         return None
     frames, rate = read(src)
     ends = turn(frames[:: max(1, len(frames) // 6)], before, after)
     if not ends:
         return None
-    write([paint(f, at(ends, k / max(1, len(frames) - 1))) for k, f in enumerate(frames)], rate, out)
+    write([paint(f, at(ends, k, cut)) for k, f in enumerate(frames)], rate, out)
     return ends
 
 
@@ -221,7 +221,7 @@ def montage(props: dict, segments: list, public: Path, color: str, name_of=lambd
     for x in props.get("sweeps") or []:
         k = next((i for i, c in enumerate(clips[:len(real)]) if c["from"] == x["at"]), None)
         if k:
-            fit(x, [real[k - 1], real[k]], lambda a, b, n: adapt_turn(a, b, *n))
+            fit(x, [real[k - 1], real[k]], lambda a, b, n, cut=x["pre"]: adapt_turn(a, b, *n, cut))
     return done
 
 

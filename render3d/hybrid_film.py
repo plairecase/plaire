@@ -342,7 +342,7 @@ def frames(m: Film, work: Path, size: tuple = (W, H)):
                     o = next(it)
                     if o.shape[:2] != (hh, ww):
                         o = cv2.resize(o, (ww, hh), interpolation=cv2.INTER_AREA)
-                    o = leather.paint(o, leather.at(tone_sw[x["at"]], (f - start) / max(1, x["dur"] - 1)))
+                    o = leather.paint(o, leather.at(tone_sw[x["at"]], f - start, x["pre"]))
                     a = o[..., 3:].astype(np.float32) / 255
                     img += a * (o[..., :3] - img)
             card(img, m, f)

@@ -82,19 +82,19 @@ def _plan():
     clips = [{"from": 0, "src": "clips/c0.mp4"}, {"from": 60, "src": "clips/c1.mp4", "lib3d": "sc_mo_air_cognac"},
              {"from": 120, "src": "clips/c2.mp4"}, {"from": 180, "src": "clips/c3.mp4", "lib3d": "dark_macro_open_cognac"}]
     segs = [NS(name="IMG_2012.MOV"), NS(name="lib3d/sc_mo_air_cognac_v3.mp4"), NS(name="IMG_1440 задом"), NS(name="lib3d/dark.mp4")]
-    return {"clips": clips, "sweeps": [{"at": 120, "src": "lib3d/tr_hover_cognac_v3.webm"}]}, segs
+    return {"clips": clips, "sweeps": [{"at": 120, "pre": 16, "src": "lib3d/tr_hover_cognac_v3.webm"}]}, segs
 
 
 def test_daily_montage_touches_only_our_clips(monkeypatch, tmp_path):
     got = []
     monkeypatch.setattr(le, "adapt", lambda src, out, names, color: got.append((src.name, out.name, tuple(names))) or (0.8, 2.0, 9.0, 45.0))
-    monkeypatch.setattr(le, "adapt_turn", lambda src, out, a, b: got.append((src.name, out.name, (a, b))) or
+    monkeypatch.setattr(le, "adapt_turn", lambda src, out, a, b, cut: got.append((src.name, out.name, (a, b), cut)) or
                         {"cognac": (le.Shift(1, 0, 0, 45), le.Shift(0.8, 2, 9, 45))})
     props, segs = _plan()
     memo, of = {}, lambda n: "IMG_1440.MOV" if "задом" in n else n
     done = le.montage(props, segs, tmp_path, "cognac", of, memo, log=lambda m: None)
     assert [g[0] for g in got] == ["c1.mp4", "tr_hover_cognac_v3.webm"] and len(done) == 2
-    assert got[0][2] == ("IMG_2012.MOV", "IMG_1440.MOV") and got[1][2] == (None, "IMG_1440.MOV")     # до склейки — 3D-сцена
+    assert got[0][2] == ("IMG_2012.MOV", "IMG_1440.MOV") and got[1][2:] == ((None, "IMG_1440.MOV"), 16)     # до склейки — 3D-сцена
     assert [c["src"] for c in props["clips"]][0::2] == ["clips/c0.mp4", "clips/c2.mp4"]   # съёмка владельца — как была
     assert props["clips"][1]["src"] == "clips/" + got[0][1] and props["sweeps"][0]["src"] == "lib3d/" + got[1][1]
     got.clear()                                                                    # вторая сборка: из исходного клипа, не из крашеного
@@ -135,12 +135,13 @@ def test_the_tone_turns_from_one_shot_to_the_other():
     a = _alpha()
     ends = le.turn([a], "IMG_1955.mov", "IMG_1386.MOV")
     assert set(ends) == {"black"}                                                  # коньячного чехла в этих планах нет
-    tone = [lab_of(le.paint(a, le.at(ends, x)), "чёрная кожа")[0] for x in (0, 0.25, 0.5, 0.75, 1)]
-    assert tone == sorted(tone, reverse=True) and tone[0] > 1.2 * tone[2] > 1.4 * tone[4]
+    tone = [lab_of(le.paint(a, le.at(ends, k, 8)), "чёрная кожа")[0] for k in (0, 5, 8, 10, 24)]
+    assert tone == sorted(tone, reverse=True) and tone[3] == tone[4] < 0.62 * tone[0]
+    assert tone[2] < tone[4] + 0.25 * (tone[0] - tone[4])                          # чехол сел на новый план — тон уже его
     one = le.turn([a], "IMG_2008.MOV", None)                                       # второй план — 3D-сцена: тон один весь полёт
     assert "cognac" in one and all(p == q for p, q in one.values()) and one.get("black", [NS(light=1)])[0].light == 1
     assert le.turn([a], None, None) == {} and le.turn([a], "нет", "такого") == {}
-    assert le.paint(a, le.at({}, 0.5)) is a
+    assert le.paint(a, le.at({}, 5, 8)) is a
 
 
 def test_switch_and_wiring():
