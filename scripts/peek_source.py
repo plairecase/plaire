@@ -6,6 +6,11 @@
 
     python scripts/peek_source.py "IMG_7027.MOV" [--fps 4] [--from 0] [--to 0]
     python scripts/peek_source.py "Done/2026-12-21" --fps 2      # готовые ролики дня (все .mp4 папки)
+    python scripts/peek_source.py "*" --fps 4                    # все исходники базы → peek/eye_<имя>_<n>.jpg
+    python scripts/peek_source.py "IMG_1948.MOV,IMG_8801.MOV"    # несколько исходников — так же
+
+«*» и список — для разметки глазами (qc/seen.json, 22.12): карту кадров размечала дешёвая модель, и в дубле
+6796620381629818176.MP4 она приняла раскрытый чехол за закрытый — под него встала бы «Shuts with a click».
 
 Готовые ролики (имя — папка в Done): владелец 21.12 «пересмотри всю систему монтажа как критик» — ролик больше
 10 МБ через коннектор Диска не открыть, а критику нужны кадры того, что вышло. Ролик только читается.
@@ -34,6 +39,41 @@ def sheet_filter(fps: float, hdr: bool, tonemap: str, cols: int, rows: int, font
     return f"{tm}fps={fps},scale=270:-2{stamp},tile={cols}x{rows}:padding=4:color=white"
 
 
+def many(names: list[str] | None, a, cfg: dict) -> int:
+    """Несколько исходников (None — все из базы) → листы по 40 кадров: peek/eye_<имя>_<n>.jpg."""
+    dcfg = cfg["drive"]
+    index = drive.read_json(f"{dcfg['state']}/clips_index.json", {})
+    fs = sorted((x for x in (index.get("files") or {}).values() if not x.get("deleted")
+                 and x["name"] not in set(cfg.get("exclude_sources", {})) and (names is None or x["name"] in names)),
+                key=lambda x: x["name"])
+    work = ROOT / "work" / "peek"
+    font = FONT if Path(FONT).exists() else None
+    done, seen = 0, set()
+    for f in fs:
+        if f["name"] in seen:                                # копия того же дубля в другой папке
+            continue
+        seen.add(f["name"])
+        src = drive.download(dcfg["sources"], f.get("path") or f["name"], work / "src" / f["name"], f.get("size"), f.get("id"))
+        hdr = bool((f.get("probe") or {}).get("hdr"))
+        T = a.t1 or float((f.get("probe") or {}).get("duration") or 0) or _duration(src)
+        k, t = 1, a.t0
+        while t < T - 0.05:
+            out = work / f"eye_{f['name']}_{k}.jpg"
+            vf = sheet_filter(a.fps, hdr, cfg["render"]["hdr_tonemap"], 8, 5, font).replace("scale=270", "scale=200")
+            r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-copyts", "-ss", f"{t:.2f}", "-to",
+                                f"{min(T, t + 40 / a.fps):.2f}", "-i", str(src), "-vf", vf, "-frames:v", "1", "-q:v", "3",
+                                str(out)], capture_output=True, text=True)
+            if r.returncode != 0 or not out.exists():
+                print(f"{f['name']}: ffmpeg: " + (r.stderr or "")[-300:])
+                break
+            drive.upload(out, f"{dcfg['state']}/peek/{out.name}")
+            done += 1
+            k, t = k + 1, t + 40 / a.fps
+        print(f"{f['name']}: {T:.1f} с, листов {k - 1}")
+        src.unlink(missing_ok=True)
+    return 0 if done else 1
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("name")
@@ -45,6 +85,8 @@ def main(argv=None) -> int:
     dcfg = cfg["drive"]
     if a.name.split("/")[0] == dcfg["done"]:
         return done_sheets(a, cfg)
+    if a.name == "*" or "," in a.name:
+        return many(None if a.name == "*" else [x.strip() for x in a.name.split(",") if x.strip()], a, cfg)
     index = drive.read_json(f"{dcfg['state']}/clips_index.json", {})
     f = next((x for x in (index.get("files") or {}).values() if x.get("name") == a.name and not x.get("deleted")), None)
     if not f:

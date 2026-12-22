@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       name:
-        description: "Имя файла в Videos (IMG_7027.MOV) или папка готовых роликов (Done/2026-12-21)"
+        description: "Имя файла в Videos (IMG_7027.MOV), несколько через запятую, * — все, или папка Done/2026-12-21"
         required: true
       fps:
         description: "Кадров в секунду на листе"
