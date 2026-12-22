@@ -492,8 +492,17 @@ def test_feasibility_on_the_slowest_track_the_montage_accepts():
              for s in SHOTS]
     c = _cand()
     c["beats"][0]["units"], c["beats"][1]["units"], c["beats"][2]["units"] = 5, 3, 6       # 5 × 0.656 = 3.3 с > 2.7
-    errs, _ = _check(c, shots=short)
-    assert any("нет кадр" in e for e in errs), errs
+    sc0 = writer.to_script(c, CFG, DAY, 0)
+    assert "нет кадр" in checks.feasible(sc0, short, writer.MAX_S / 16)
+    # 22.12: длины битов раздаёт код — та же длина ролика и те же тексты, но каждому биту хватает дубля
+    errs, s = _check(c, shots=short)
+    lens = [b["beats"][1] - b["beats"][0] + 1 for b in s["beats"]]
+    assert errs == [] and sum(lens) == 16 and lens[0] <= 4 and lens != [5, 3, 6, 2]
+    assert [b.get("on_screen") for b in s["beats"]] == [b.get("on_screen") for b in sc0["beats"]]
+    assert any("длины битов" in n for n in s["agent"]["code_notes"])
+    # дубли ещё короче — ни одна раскладка не подходит: кандидат выбывает
+    tiny = [dict(x, shot={**x["shot"], "dur": 1.2}) for x in SHOTS]
+    assert any("нет кадр" in e for e in _check(c, shots=tiny)[0])
     c["beats"][0]["units"], c["beats"][1]["units"] = 4, 4                                   # 4 × 0.656 = 2.6 с
     assert _check(c, shots=short)[0] == []
     from agents import evening
@@ -625,6 +634,7 @@ def test_rewrite_without_a_winner_keeps_the_old_script():
 def test_case_colour_alternates_by_day(monkeypatch):
     # 22.12: ролики 21, 22 и 23.12 подряд вышли бы чёрными
     monkeypatch.setattr(fm, "feasible", lambda *a, **k: (True, ""))
+    monkeypatch.setattr(fm, "evening_ok", lambda *a, **k: True)
     black = next(s["shot"]["id"] for s in SHOTS if s["shot"]["vision"]["color"] == "black")
     days = [{"date": (DAY - dt.timedelta(days=1)).isoformat(), "shots": [black + "#loop0"], "formats": ["street_pov"]}]
     assert fm.last_color(days, SHOTS, DAY) == "black" and fm.last_color(days, SHOTS, DAY + dt.timedelta(days=3)) is None
@@ -636,6 +646,22 @@ def test_case_colour_alternates_by_day(monkeypatch):
     # другого цвета нет — пишем тем, что есть
     monkeypatch.setattr(fm, "feasible", lambda sh, f, fmt, colour, world, unit=0.5: (colour == "black", "нет"))
     assert {a[1] for a in fm.options(CFG, SHOTS, days, DAY)["allowed"]} == {"black"}
+
+
+def test_writer_is_offered_only_what_can_pass(monkeypatch):
+    # 22.12: «studio3d black» предлагали пять вечеров подряд — зонд на быстром треке проходил, а сценарий выбывал
+    monkeypatch.setattr(fm, "feasible", lambda *a, **k: (True, ""))
+    monkeypatch.setattr(fm, "evening_ok", lambda cfg, sh, f, fmt, colour, world: f == "punchline" and colour == "black")
+    assert {(a[0], a[1]) for a in fm.options(CFG, SHOTS, [], DAY)["allowed"]} == {("punchline", "black")}
+    monkeypatch.setattr(fm, "evening_ok", lambda *a, **k: False)                          # ничего — прежний список
+    assert len(fm.options(CFG, SHOTS, [], DAY)["allowed"]) > 10
+
+
+def test_evening_ok_looks_at_the_slowest_track():
+    f = fm.catalogue(CFG)["studio3d"]
+    assert fm.evening_ok(CFG, SHOTS, "studio3d", f, "black", "studio_paper")
+    tiny = [dict(x, shot={**x["shot"], "dur": 1.2}) for x in SHOTS]
+    assert not fm.evening_ok(CFG, tiny, "studio3d", f, "black", "studio_paper")
 
 
 def test_too_long_hook_swaps_to_fitting_backup():

@@ -12,6 +12,8 @@
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import random
 
 from agents import formats as fm
@@ -100,6 +102,45 @@ def feasible(script: dict, shots: list[dict], unit: float = UNIT, card: bool = F
         if whys[-1] is None:
             return None
     return whys[0]
+
+
+REFIT_LOOP = 2      # луп длиннее не нужен: на его месте карточка конца (1,0–1,6 с), лишние доли достаются кадрам
+REFIT_TRIES = 48    # столько раскладок пробуем — от ближайшей к задуманной
+
+
+def refit(script: dict, shots: list[dict], unit: float = UNIT, card: bool = False) -> dict | None:
+    """Другая раскладка долей той же длины ролика, на которой под каждый бит есть кадр. Сценарист раздаёт доли
+    на глаз (4-4-4-4, луп 2 с), а дубля такой длины нет — так выбывал каждый второй оплаченный кандидат
+    (17–22.12). Роли, тексты и порядок те же, надписи успевают прочитаться. → сценарий или None."""
+    from itertools import product
+    from planner import script_video as sv
+    from planner.proof import FREE_ROLES
+    beats = script["beats"]
+    was = [b["beats"][1] - b["beats"][0] + 1 for b in beats]
+    total = sum(was)
+    free = beats[-1]["role"] in FREE_ROLES
+    ranges = [range(max(2, u - 3), u + 4) for u in (was[:-1] if free else was)]
+    ways = []
+    for us in product(*ranges[:-1]):
+        for lu in (range(1, min(was[-1], REFIT_LOOP) + 1) if free else (0,)):
+            last = total - sum(us) - lu
+            if last not in range(2, max(ranges[-1]) + (was[-1] if free else 0) + 1):
+                continue
+            new = [*us, last] + ([lu] if free else [])
+            if new != was:
+                ways.append((sum(abs(a - b) for a, b in zip(new, was)), new))
+    for _, new in sorted(ways)[:REFIT_TRIES]:
+        out, k = [], 1
+        for b, u in zip(beats, new):
+            out.append({**b, "beats": [k, k + u - 1]})
+            k += u
+        sc = {**script, "beats": out}
+        if sv.validate({**sc, "max_s": None}, UNIT):
+            continue
+        with contextlib.redirect_stdout(io.StringIO()):                  # пробные подборы в журнал не пишем
+            if feasible(sc, shots, unit, card) is None:
+                return sc
+    return None
 
 
 def _castable(script: dict, shots: list[dict], unit: float, gates: bool) -> str | None:
@@ -221,8 +262,15 @@ def check(c: dict, script: dict, cfg: dict, shots: list[dict] | None, allowed: l
         # проверяем на самой длинной доле, которую примет монтаж (max_s / число долей), но не короче 0.5 с
         n_units = max(b["beats"][1] for b in script["beats"])
         worst = max(UNIT, (script.get("max_s") or 0) / n_units) if n_units else UNIT
-        why_f = feasible(script, shots, worst, bool((cfg.get("end_card") or {}).get("enabled")))
+        card = bool((cfg.get("end_card") or {}).get("enabled"))
+        why_f = feasible(script, shots, worst, card)
         if why_f:
-            errs.append(why_f)
+            new = refit(script, shots, worst, card)
+            if new:
+                lens = lambda x: "-".join(str(b["beats"][1] - b["beats"][0] + 1) for b in x["beats"])   # noqa: E731
+                notes.append(f"длины битов {lens(script)} → {lens(new)}: {why_f}")
+                script = new
+            else:
+                errs.append(why_f)
     script = {**script, "agent": {**(script.get("agent") or {}), "code_notes": notes}}
     return errs, script

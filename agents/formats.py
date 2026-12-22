@@ -10,7 +10,9 @@
 """
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
+import io
 import random
 
 WORLDS = ("studio_paper", "street_hands", "gloves", "lifestyle_other")
@@ -136,6 +138,21 @@ def feasible(shots: list[dict], fmt_id: str, fmt: dict, colour: str, world: str,
     return False, r.get("why") or "нет кадров"
 
 
+def evening_ok(cfg: dict, shots: list[dict], fmt_id: str, fmt: dict, colour: str, world: str) -> bool:
+    """Пройдёт ли сценарий такого формата вечернюю проверку кадров (agents/checks) хоть с одной раскладкой долей:
+    на самом медленном треке биты длиннее, и коротких дублей не хватает. Такое сценаристу не предлагаем — иначе
+    платим за кандидата, который не может пройти (22.12: «studio3d black» выбывал пять вечеров подряд)."""
+    from agents import checks
+    from agents.writer import MAX_S
+    sc = probe_script(fmt_id, fmt, colour, world)
+    sc["beats"][0]["on_screen"] = "Where do condoms live?"             # надпись без утверждений — длина хука как у людей
+    sc.update(hook={"text": [sc["beats"][0]["on_screen"]]}, captions={})
+    unit = max(checks.UNIT, MAX_S / max(b["beats"][1] for b in sc["beats"]))
+    card = bool((cfg.get("end_card") or {}).get("enabled"))
+    with contextlib.redirect_stdout(io.StringIO()):                      # пробные подборы в журнал не пишем
+        return checks.feasible(sc, shots, unit, card) is None or checks.refit(sc, shots, unit, card) is not None
+
+
 def missing_needs(shots: list[dict], fmt: dict, colour: str, world: str) -> list[str]:
     """Каких видов кадра нет совсем (для строки «снять»)."""
     from agents.beats import NEEDS
@@ -183,6 +200,8 @@ def options(cfg: dict, shots: list[dict], days: list[dict], today: dt.date, near
                     if miss and world in (fmt.get("worlds") or []):
                         shoot.append(f"для формата {fid} ({colour}, {WORLD_RU.get(world, world)}) не хватает кадров: "
                                      + ", ".join(miss) + " — снять")
+    cat = catalogue(cfg)
+    allowed = [a for a in allowed if evening_ok(cfg, shots, a[0], cat[a[0]], a[1], a[2])] or allowed
     if rot["avoid_world"] and any(w != rot["avoid_world"] for _, _, w in allowed):
         allowed_w = [a for a in allowed if a[2] != rot["avoid_world"]]
     else:

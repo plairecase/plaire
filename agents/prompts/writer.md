@@ -28,7 +28,7 @@ Forbidden hashtags: {forbidden_tags}
 - Each later screen says what is visible in its shot (e.g. "Holds 2." only on an open case with two inside;
   the magnet only on an opening/closing shot). Later screens do not repeat the hook's key words.
 - Reading time: 0.3 s + 0.25 s per word; a beat must be at least that long (one grid unit is about 0.5 s).
-- The last beat is the loop: no text, it cuts back to the first frame.
+- The last beat is the loop: no text, 1–2 units, it cuts back to the first frame.
 
 ## How a script is built
 A video is a sequence of beats on the music grid (1 unit ≈ 0.5 s). The total must be 16, 20 or 24 units

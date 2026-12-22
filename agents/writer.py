@@ -23,6 +23,7 @@ ANIMS = ("reveal", "words", "slide_up", "type_on", "none")
 PACES = ("slow", "medium", "fast")
 CUTS = ("zoom_blur", "zoom_spin")
 TRANS = ("none", "t_spin_match", "t_flip_profile", "t_tumble", "t_spiral", "t_toss")
+MAX_S = 10.5                 # длиннее ролик не собираем: медленнее трек — берём другой
 UNITS_TOTAL = (16, 20, 24)
 
 
@@ -202,7 +203,7 @@ def to_script(c: dict, cfg: dict, day: dt.date, idx: int) -> dict:
         "id": f"{day.isoformat()}_ai{idx + 1}_{c['format']}_{c['color']}",
         "type": fmt.get("type", "premium_product"), "purpose": "organic", "series": fmt.get("series"),
         "brief_id": "agents_writer", "format": c["format"], "world": None if world == "mix" else world,
-        "mix": world == "mix", "color": c["color"], "max_s": 10.5,
+        "mix": world == "mix", "color": c["color"], "max_s": MAX_S,
         "structure": " → ".join(b["role"] for b in beats), "angle": c.get("angle", ""),
         "hook": {"text": [c["hook"].strip()], "mechanic": c.get("hook_mechanic")},
         "hook_options": c.get("hook_options") or [], "hook_backup": c.get("hook_backup"),
