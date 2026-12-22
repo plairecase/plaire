@@ -59,15 +59,18 @@ jobs:
           rclone copyto gdrive:_autoedit_state/film/heard.json work/film/heard.json || echo "записей о музыке фильмов ещё нет"
           F="$IN_FILM"
           [ "$F" = all ] && F=$(python -c "from render3d.hybrid_film import FILMS; print(*FILMS)")
-          for f in $F; do
-            W="work/film/$f"; N="hybrid_$f"
-            python -m render3d.hybrid_film --film "$f" --work "$W" --fetch
-            python -m render3d.hybrid_film --film "$f" --work "$W" --sfx-list work/film/sfx.txt --sfx-from gdrive:SFX \
-              --out "work/film/$N.mp4" --sheet "work/film/${N}_sheet.jpg" --small "work/film/${N}_small.mp4" --heard work/film/heard.json
-            rclone copyto "work/film/$N.mp4" "gdrive:Done/_film_TEST/$N.mp4"
+          one() {
+            W="work/film/$1"; N="hybrid_$1"
+            python -m render3d.hybrid_film --film "$1" --work "$W" --fetch &&
+            python -m render3d.hybrid_film --film "$1" --work "$W" --sfx-list work/film/sfx.txt --sfx-from gdrive:SFX \
+              --out "work/film/$N.mp4" --sheet "work/film/${N}_sheet.jpg" --small "work/film/${N}_small.mp4" --heard work/film/heard.json &&
+            rclone copyto "work/film/$N.mp4" "gdrive:Done/_film_TEST/$N.mp4" &&
             # лёгкая копия и раскадровка — для проверки; в Done только мастер
-            rclone copyto "work/film/${N}_small.mp4" "gdrive:_autoedit_state/film/${N}_small.mp4"
-            rclone copyto "work/film/${N}_sheet.jpg" "gdrive:_autoedit_state/film/${N}_sheet.jpg"
+            rclone copyto "work/film/${N}_small.mp4" "gdrive:_autoedit_state/film/${N}_small.mp4" &&
+            rclone copyto "work/film/${N}_sheet.jpg" "gdrive:_autoedit_state/film/${N}_sheet.jpg" &&
             echo "готово: Done/_film_TEST/$N.mp4"
-          done
+          }
+          BAD=""
+          for f in $F; do one "$f" || BAD="$BAD $f"; done                # один не собрался — остальные всё равно выходят
           rclone copyto work/film/heard.json gdrive:_autoedit_state/film/heard.json
+          [ -z "$BAD" ] || { echo "::error::не собрались:$BAD"; exit 1; }
