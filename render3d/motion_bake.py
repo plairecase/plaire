@@ -279,7 +279,100 @@ def slide(seed: int | None = None) -> dict:
     return {"pos": P, "quat": Q, "hits": _heard([h for h in sim["hits"] if h[2] == 0 or h[1] == 0], lambda t: float(clock(t)), P, 0.2)}
 
 
-SCENES = {"sc_mo_land": land, "sc_mo_stack": stack, "sc_mo_air": air, "sc_mo_slide": slide}
+# ------------------------------------------------------------------ чехол раскрывается
+HINGE = -3.625                                                     # петля, см: поворот вокруг неё переводит створку case_v3.Fold
+#                                                                    из закрытой точно в раскрытую
+# высота корешка, см; наклоны, °; вращение, рад/с; скорость вниз, м/с — из ~2000 попыток, где обе створки легли в стороны
+OPEN_THROW = (11.5573, 4.7785, -4.3221, 0.8425, 0.4573, 2.2514, 1.8713)
+OPEN_HIT, OPEN_AT, OPEN_YAW = 0.34, 1.12, 9.0                      # секунды клипа: корешок о стол, створки легли; лежит наискосок, °
+
+
+def _book() -> str:
+    """Чехол из двух створок на петле корешка. Магнит держит их до удара; кожа на сгибе упругая и гасит качание."""
+    def half(s: int, x0: float) -> str:
+        v = [(x, y, z) for y in (0.10 * s, domino.LIP * s)
+             for x, z in ((-3.45, 0.0), (3.8, 0.7), (3.1, 0.0), (3.8, 7.3), (3.1, 8.0), (-3.45, 8.0))]
+        v += [(x, 0.5 * s, z) for x, z in ((-2.0, 1.6), (2.4, 1.6), (2.4, 6.4), (-2.0, 6.4))]
+        return " ".join(f"{(c - (0 if i else x0)) / 100:.5f}" for p in v for i, c in enumerate(p))
+    f, h, m = 'friction="0.45 0.004 0.0001"', HINGE / 100, domino.MASS
+    return f"""<mujoco><compiler angle="radian"/><option timestep="0.0005" gravity="0 0 -9.81" integrator="implicitfast"
+ cone="elliptic" impratio="4"/><default><geom condim="4" solref="0.005 0.7" solimp="0.9 0.97 0.001"/></default>
+ <asset><mesh name="a" vertex="{half(1, 0.0)}"/><mesh name="b" vertex="{half(-1, HINGE)}"/></asset><worldbody>
+ <geom type="plane" size="4 4 0.1" {f}/><body name="A" pos="0 0 1"><freejoint/><geom type="mesh" mesh="a" mass="{m * 0.46}" {f}/>
+ <geom type="capsule" fromto="{h} 0 0.003 {h} 0 0.077" size="0.00175" mass="{m * 0.08}" {f}/>
+ <body name="B" pos="{h} 0 0"><joint name="h" type="hinge" axis="0 0 -1" limited="true" range="0 3.2" stiffness="0.0026"
+ springref="{math.radians(72)}" damping="0.00013" frictionloss="0.00008"/><geom type="mesh" mesh="b" mass="{m * 0.46}" {f}/>
+ </body></body></worldbody><equality><joint joint1="h" polycoef="0 0 0 0 0" solref="0.002 1"/></equality>
+ <contact><exclude body1="A" body2="B"/></contact></mujoco>"""
+
+
+def _lowest(deg: float, pos, q) -> float:
+    """Высота самой низкой точки настоящей сетки чехла (case_v3), раскрытого на deg, см."""
+    from render3d import case_v3 as cv
+    v = cv.parts(float(deg), None, 0.25, False)["shell"][0].reshape(-1, 3) / 10
+    return float((spin(np.broadcast_to(q, (len(v), 4)), v)[:, 2] + pos[2]).min())
+
+
+def open_book() -> dict:
+    """Чехол падает корешком на стол: от удара магнит отпускает, створки раскрываются под своим весом в обе стороны и
+    ложатся, внутри — две упаковки. flap — угол раскрытия по кадрам, °."""
+    import mujoco
+    high, roll, pitch, *w, vz = OPEN_THROW
+    m = mujoco.MjModel.from_xml_string(_book())
+    d = mujoco.MjData(m)
+    q0 = mul(axis((1, 0, 0), pitch), mul(axis((0, 1, 0), roll), axis((0, 1, 0), -90)))     # корешок вниз, лицо к зрителю
+    arm, mid = spin(q0, MID), np.array([0.0, 0.0, high + 3.8])
+    d.qpos[:8] = [*((mid - arm) / 100), *q0, 0.0]
+    d.qvel[:6] = [*(np.array([0, 0, -vz]) - np.cross(w, arm) / 100), *spin([q0[0], *(-q0[1:])], w)]
+    mujoco.mj_forward(m, d)
+    dt, first, T, P, Q, F, seen, hits, force = m.opt.timestep, None, [], [], [], [], {}, [], np.zeros(6)
+    for i in range(int(1.4 / dt)):
+        t = i * dt
+        T.append(t)
+        P.append(d.qpos[:3] * 100)
+        Q.append(d.qpos[3:7].copy())
+        F.append(math.degrees(d.qpos[7]))
+        mujoco.mj_step(m, d)
+        for c in range(d.ncon):
+            g = int(max(d.contact[c].geom1, d.contact[c].geom2))
+            if t - seen.get(g, -1.0) > 0.025:
+                hits.append([t, g, 0.0])
+            seen[g] = t
+            last = next(h for h in reversed(hits) if h[1] == g)
+            if t - last[0] < 0.008:
+                mujoco.mj_contactForce(m, d, c, force)
+                last[2] += abs(force[0]) * dt
+        first = first if first is not None or not d.ncon else t
+        if first is not None and t - first > 0.004:
+            d.eq_active[0] = 0                                      # удар: магнит отпустил
+    T, P, Q, F = np.array(T), np.array(P), np.array(Q), np.array(F)
+    land = [next(t for t, g, _ in hits if g == k and t > first + 0.1) for k in (1, 3)]      # задняя створка, лицевая
+    if F[-1] < 155 or abs(F[-1] - F[-400]) > 0.5 or spin(Q[-1], (0, 1, 0))[2] > -0.95:
+        raise RuntimeError(f"чехол не раскрылся: {F[-1]:.0f}°")
+    slow = (OPEN_AT - OPEN_HIT) / (max(land) - first)               # замедленная съёмка, около 1 к 3
+    tau = first + (CLIP - OPEN_HIT) / slow
+    pos, quat, flap = np.zeros((N + 2, 3)), np.zeros((N + 2, 4)), np.zeros(N + 2)
+    for f, t in enumerate(tau):
+        if t < 0:                                                   # до начала записи — свободный полёт назад
+            quat[f] = mul(axis(w, math.degrees(np.linalg.norm(w)) * t), q0)
+            pos[f] = mid - (0, 0, 100 * vz * t + 490.5 * t * t) - spin(quat[f], MID)
+            continue
+        k = min(int(t / dt), len(T) - 2)
+        u = t / dt - k
+        q = Q[k] * (1 - u) + Q[k + 1] * u * (1 if Q[k] @ Q[k + 1] > 0 else -1)
+        pos[f], quat[f], flap[f] = P[k] * (1 - u) + P[k + 1] * u, q / np.linalg.norm(q), max(0.0, F[k] * (1 - u) + F[k + 1] * u)
+        if t > first:                                               # петля модели проще сгиба кожи: до 1 мм по высоте
+            pos[f, 2] -= min(0.0, _lowest(flap[f], pos[f], quat[f]))
+    turn = axis((0, 0, 1), OPEN_YAW)
+    pos, quat = spin(np.broadcast_to(turn, quat.shape), pos), np.array([mul(turn, q) for q in quat])
+    end = pos[-1] + spin(quat[-1], (HINGE, 0, 4.0))
+    pos -= (end[0], end[1], 0.0)                                    # раскрытый лежит серединой в нуле
+    loud = {first: 0.8, land[0]: 0.72, land[1]: 1.0}                # громче всех — последняя створка: внутри уже видно всё
+    return {"pos": pos[:, None], "quat": quat[:, None], "flap": flap,
+            "hits": np.array([(OPEN_HIT + (t - first) * slow, loud[t], 0.0, k) for k, t in enumerate(sorted(loud))])}
+
+
+SCENES = {"sc_mo_land": land, "sc_mo_stack": stack, "sc_mo_air": air, "sc_mo_slide": slide, "sc_mo_open": open_book}
 
 
 def main() -> int:

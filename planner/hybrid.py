@@ -35,11 +35,11 @@ CALLOUT_READ_S = 1.2              # выноска на экране не кор
 DROP_LAND = 27                    # cut_drop: кадр клипа, на котором чехол садится
 DROP_AT = 10                      # кадр клипа на первом кадре финала: чехол уже в кадре (свайп не открывает пустое поле)
 # сцена Plaire по смыслу надписи — только при равной давности (очередь давно не бывших важнее)
-SCENE_BY_TEXT = (("sc_slot_slide", SLIM), ("sc_table_open", OPEN))
+SCENE_BY_TEXT = (("sc_slot_slide", SLIM), ("sc_table_open", OPEN), ("sc_mo_open", OPEN))
 LIGHT_INK = "#F5F4F0"
 # владелец 19.12: «3д съемки где открывается чехол уже в 12 видео подряд, нужно придумать более уникальное» — 3D с
 # открытием чехла (выноски на открытом cut_open, сцена у стола) — не чаще раза в неделю (allow_open, make_videos)
-OPEN_SCENES = ("sc_table_open",)
+OPEN_SCENES = ("sc_table_open", "sc_mo_open")
 REVEAL = ("open_inside", "slow_open", "close_click")   # биты раскрытия чехла (реальный кадр — суть бита)
 OPEN_MID = ("feature_open",)
 # владелец 19.12: «не нравятся кадры, где ты приближаешь 3д модель надпись Plaire» — наезд на тиснение

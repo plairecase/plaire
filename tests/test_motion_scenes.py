@@ -5,12 +5,13 @@ import re
 import numpy as np
 import pytest
 
-from planner import script_video as sv
-from render3d import library_plan as lp, motion_bake as mb, motion_scenes as mo
+from planner import hybrid, script_video as sv
+from render3d import case_v3 as cv, library_plan as lp, motion_bake as mb, motion_scenes as mo
 from render3d.blender_scenes import TEXT_ZONE
 
 HULL = np.array([float(v) * 100 for v in mb._hull().split()]).reshape(-1, 3)
 BAKED = [s for s in mo.SHOTS if mo.MOVES.get(s) == s]
+SHUT = [s for s in mo.SHOTS if s != "sc_mo_open"]                   # где чехол закрыт весь клип
 
 
 def _poses(shot):
@@ -49,7 +50,7 @@ def _seen(shot, f):
     return False
 
 
-@pytest.mark.parametrize("shot", list(mo.SHOTS))
+@pytest.mark.parametrize("shot", SHUT)
 def test_case_is_seen_in_every_frame_and_ends_facing_the_viewer(shot):
     P, Q = _poses(shot)
     assert len(P) == len(Q) == mo.N + 2 and np.allclose(np.linalg.norm(Q, axis=-1), 1, atol=1e-3)
@@ -69,7 +70,7 @@ def test_case_is_seen_in_every_frame_and_ends_facing_the_viewer(shot):
     assert b[0] > a[0] + 0.15
 
 
-@pytest.mark.parametrize("shot", BAKED)
+@pytest.mark.parametrize("shot", [s for s in BAKED if s in SHUT])
 def test_motion_is_the_simulation(shot):
     got, saved = mo.motion(shot), mb.MOTION / f"{shot}.npz"
     assert saved.exists() and got["pos"].shape[0] == mo.N + 2 and got["pos"].shape[2] == 3
@@ -103,6 +104,35 @@ def test_stack_ends_with_the_hero_on_top():
     assert (mb.spin(Q[-1], (0, -1, 0))[:, 2] > 0.99).all()
 
 
+def _book(f, inside=False):
+    """Точки настоящего чехла (case_v3) сцены с раскрытием в кадре f, см; стол — z = 0."""
+    mv = mo.motion("sc_mo_open")
+    p = cv.parts(float(mv["flap"][f]), None, 0.25, inside)
+    v = p["foil" if inside else "shell"][0].reshape(-1, 3) / 10
+    return mv["pos"][f, 0] + mb.spin(np.broadcast_to(mv["quat"][f, 0], (len(v), 4)), v)
+
+
+def test_case_falls_on_its_spine_and_opens_by_itself():
+    mv, on = mo.motion("sc_mo_open"), lambda v, f: np.array([mo.place("sc_mo_open", x + (0, 0, mo.OPEN_Z), (f - 1) / (mo.N - 1)) for x in v[::37]])
+    flap, hit, down = mv["flap"], round(mb.OPEN_HIT * mo.FPS) + 1, round(mb.OPEN_AT * mo.FPS) + 1
+    assert flap[:hit].max() < 0.05 and flap[down + 1] > 150 and flap.max() < 184      # до удара закрыт, потом раскрыт
+    assert 155 < flap[-1] < 176 and np.ptp(flap[-12:]) < 2.0                        # лёг и не качается пружиной
+    assert np.ptp(flap[down + 1:]) < 16
+    low = np.array([_book(f)[:, 2].min() for f in range(1, mo.N + 1, 2)])
+    assert low.min() > -0.05 and np.abs(low[-20:]).max() < 0.05                     # сквозь стол не проходит, в конце лежит
+    lo, hi = on(_book(mo.N), mo.N).min(0), on(_book(mo.N), mo.N).max(0)
+    assert lo[0] > 0.06 and hi[0] < 0.94 and lo[1] > TEXT_ZONE[0] + 0.17 and hi[1] < 0.86   # раскрытый — весь в кадре, верх под надпись
+    for f in range(2, mo.N + 1, 3):                                                 # «чехол в каждом плане»
+        xy = on(_book(f), f)
+        assert min(xy[:, 1].max(), 1) - max(xy[:, 1].min(), 0) > 0.02
+    foil = _book(mo.N, True)                                                        # упаковки внутри — к зрителю, крупно
+    x = on(foil, mo.N)[:, 0]
+    assert np.ptp(x) > 0.30 and mb.spin(mv["quat"][-1, 0], (0, -1, 0))[2] > 0.95
+    h = mo.hits("sc_mo_open")
+    assert np.allclose(h[[0, -1], 0], (mb.OPEN_HIT, mb.OPEN_AT), atol=0.01) and h[-1, 1] == h[:, 1].max()
+    assert max(mo.open_angles("sc_mo_open", mo.N)) > 150
+
+
 def test_colours_are_only_from_the_site():
     site = {mo.STONE, mo.CREAM, mo.SAND, mo.DUNE, mo.SAGE}
     assert {c for p in mo.PAL.values() for v in p.values() for c in v.values()} <= site
@@ -114,7 +144,8 @@ def test_colours_are_only_from_the_site():
 def test_scenes_are_in_the_library():
     for shot in mo.SHOTS:
         assert shot in lp.all_shots() and lp.module_of(shot) is mo and lp.shot_kind(shot) == "scene"
-        assert lp.open_max(shot) == 0 and re.fullmatch(r"[0-9a-f]{10}", lp.script_hash(shot))
+        assert (lp.open_max(shot) == 0) == (shot in SHUT) and (shot in SHUT) == (shot not in hybrid.OPEN_SCENES)
+        assert re.fullmatch(r"[0-9a-f]{10}", lp.script_hash(shot))
     assert len({lp.script_hash(s) for s in mo.SHOTS}) == len(mo.SHOTS)
     for t in (mo.SCENES, mo.CAMS, mo.PAL, mo.SUN, mo.TONE, mo.BUILD):
         assert set(t) == set(mo.SHOTS)

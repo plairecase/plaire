@@ -14,7 +14,7 @@ from audio import physics
 
 KIND = "scene"
 GAIN = {"sc_sea_domino": -5.0, "sc_mo_domino": -5.0, "sc_mo_land": -4.0, "sc_mo_stack": -4.0,   # стук слышно поверх
-        "sc_mo_slide": -4.0, "sc_mo_air": -8.0,                                               # музыки (замер 22.12);
+        "sc_mo_slide": -4.0, "sc_mo_open": -4.0, "sc_mo_air": -8.0,                           # музыки (замер 22.12);
         "sc_sea_slide": -10.0}                                                                # касание и шорох — фоном
 
 
