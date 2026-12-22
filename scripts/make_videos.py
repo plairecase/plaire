@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT))
 from analyze import drive                      # noqa: E402
 from analyze.index import thresholds, usable   # noqa: E402
 from audio import mix                          # noqa: E402
-from audio import lyrics as lyrics_mod, music as music_mod, sfx_plan           # noqa: E402
+from audio import live_click, lyrics as lyrics_mod, music as music_mod, sfx_plan           # noqa: E402
 from planner import block2 as block2_mod        # noqa: E402
 from planner import media                      # noqa: E402
 from planner import picks as picks_mod      # noqa: E402
@@ -779,6 +779,16 @@ def main(argv=None) -> int:
     sfx_listing = drive.list_files(dcfg["sfx"]) if not args.local else []
     sfx_ids = {f["Name"]: f.get("ID") for f in sfx_listing}
     lib = mix.library(sfx_listing)
+    if not args.local and cfg.get("real_click") and not lib.get("magnet"):
+        # щелчок магнита — настоящий, из видео владельца (в папке SFX такого звука нет — раньше звучал чужой «click»)
+        rc_ = cfg["real_click"]
+        try:
+            src_ = drive.download(dcfg["sources"], rc_["file"], WORK / "click_src" / "src.mp4")
+            if live_click.build(src_, float(rc_["at"]), sfx_dir / live_click.NAME):
+                lib["magnet"] = [live_click.NAME]
+                print(f"  щелчок магнита: настоящий, из {rc_['file']}", flush=True)
+        except Exception as e:                           # noqa: BLE001 — без него работает прежний «click»
+            print(f"  щелчок магнита: не вырезан ({type(e).__name__}) — прежний звук", flush=True)
 
     def make_plan(vi: int, style: str, purpose: str):
         track, tpath = next_track()
@@ -1303,6 +1313,9 @@ def main(argv=None) -> int:
         timing["нарезка"] = timing.get("нарезка", 0) + time.time() - t1
         # больше уместного звука (владелец 04.12): надписи, акценты, блик — поверх склеек и действий
         duck_ = getattr(p, "duck", None) or []
+        if cfg.get("real_click") and not args.local:
+            live_click.sync(p.sfx, p.props["clips"], p.segments, p.props.get("fps", 30), get_src,
+                            log=lambda m: print(m, flush=True))
         p.sfx = sfx_plan.enrich(p.props, p.sfx, p.props.get("fps", 30), hard_stop=duck_[0] if duck_ else None)
         # владелец 17.12: звук на каждой склейке — чаще «вжух», иногда затвор / флеш
         p.sfx = sfx_plan.transitions(p.props, p.sfx, p.props.get("fps", 30), hard_stop=duck_[0] if duck_ else None)
