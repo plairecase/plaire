@@ -156,3 +156,11 @@ def test_beat_window_holds_the_action_even_if_the_caption_does_not_name_it():
     got = caster.cast(script, [hook, shut], ctx, 0.5, ["black"])
     c = got["chosen"][1]
     assert c["shot"] is shut and c["src_start"] < 2.0 < c["src_start"] + 2.0
+
+
+def test_recent_takes_are_known_after_a_new_cut():
+    """Память роликов хранит id планов; нарезка изменилась — дубль всё равно узнаём по id файла."""
+    from scripts.make_videos import take_names
+    shots = [_pool_shot("x", 2.0, 5.0, "c" * 12), _pool_shot("y", 0.0, 4.0, "c" * 16), _pool_shot("z~rev", 0.0, 4.0, "c" * 16)]
+    assert take_names(["x#0.00-3.00", "z~rev#1.00-2.00", "gone#0.00-1.00", "lib3d#0.00-2.00"], shots) == {"x", "z~rev"}
+    assert take_names(["y"], shots) == {"y"}

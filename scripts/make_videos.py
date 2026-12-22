@@ -113,6 +113,13 @@ def drop_test_days(days: list[dict], test_manifests: list[dict]) -> list[dict]:
     return out
 
 
+def take_names(ids, shots: list[dict]) -> set[str]:
+    """Планы и отрезки из памяти («id дубля#с-по») → имена дублей. По id дубля, а не плана: 22.12 дубли нарезаны заново
+    (qc/seen), прежних id планов в базе нет — и дубль из вчерашнего ролика считался бы свежим."""
+    name = {s["file"]["id"]: s["file"]["name"] for s in shots}
+    return {name[k] for k in (str(x).split("#")[0] for x in ids) if k in name}
+
+
 def load_shots(index: dict, cfg: dict) -> list[dict]:
     th = thresholds(index)
     excl = set(cfg.get("exclude_sources", {}))
@@ -1834,9 +1841,8 @@ def main(argv=None) -> int:
     ctx_avoid_first = {f for d in recent for f in d.get("first_shots", [])}
     ctx_avoid_first |= {s_["shot"]["id"] for s_ in shots if s_["shot"].get("no_hook")}    # кадр владельца — не хук
     # те же штрафы по файлу (у дубля бывает несколько планов: IMG_1384 0–3 с и 3–6 с — для зрителя это один кадр)
-    file_of = {s_["shot"]["id"]: s_["file"]["name"] for s_ in shots}
-    ctx_first_files = {file_of[x] for x in ctx_avoid_first if x in file_of}
-    ctx_recent_files = {file_of[x] for x in ctx_recent_shots if x in file_of}
+    ctx_first_files = take_names((f for d in recent for f in d.get("first_shots", [])), shots)
+    ctx_recent_files = take_names(ctx_recent_shots, shots)
     ctx = Ctx(shots, texts, rng, cfg["render"]["fps"], cfg["render"]["dissolve_frames"], models=models,
               first_files=ctx_first_files, recent_files=ctx_recent_files,
               avoid_hooks=set(ctx_avoid_hooks), avoid_first=set(ctx_avoid_first), avoid_texts=set(ctx_avoid_texts), avoid_segments=ctx_avoid_segments, recent_shots=ctx_recent_shots,
@@ -1848,9 +1854,9 @@ def main(argv=None) -> int:
               max3d_share=c3.get("max_share_of_duration", 0.3))
     # владелец 19.12: «ролик очень сильно похож на прошлый» — хук не из того же мира, что хук вчерашнего ролика
     # (оба предпросмотра открывались чехлом на белой бумаге); штраф тот же, что между роликами одного запуска
-    world_of_shot = {s_["shot"]["id"]: (s_["shot"].get("vision") or {}).get("world") for s_ in shots}
+    world_of_take = {s_["file"]["id"]: (s_["shot"].get("vision") or {}).get("world") for s_ in shots}
     last_day = hist[-1] if hist and hist[-1].get("date", "") < f"{now:%Y-%m-%d}" else {}
-    ctx.run_hook_worlds |= {world_of_shot[x] for x in last_day.get("first_shots", []) if world_of_shot.get(x)}
+    ctx.run_hook_worlds |= {w_ for x in last_day.get("first_shots", []) if (w_ := world_of_take.get(x.split("#")[0]))}
     # «обучение монтажёра» (владелец 16.12): что проверка Claude находила в последних роликах — журнал
     # _autoedit_state/editor_lessons.json; доля ошибки за 14 последних роликов сдвигает выбор кадров (agents/caster)
     # без новых вызовов Claude

@@ -275,7 +275,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
                     # второй раз (предпросмотр x19a 18.12: хук и бит 2 — IMG_1384, 4.4 с одного кадра)
                     still = v(prev).get("end_state") == "closed" and v(s).get("start_state") == "closed" \
                         and v(s).get("end_state") == "closed"
-                    sc += -3 if still else -1
+                    sc += -6 if still else -4.5
             # владелец 19.12: «ролик очень сильно похож на прошлый» — предпросмотры 19.12 и 20.12 собрались из тех же
             # 5 дублей в том же порядке. Дубль из роликов последних 2 дней — сильно назад (было −2 / −1: перевешивали
             # бонусы за улицу и смену мира); свежий дубль выигрывает, если он есть
@@ -342,7 +342,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
             opts = sorted((s for s in pool if ok_(s)),
                           key=lambda s: score(s, prev, used, i == 0, need_of(b), b.get("on_screen") or "")
                           - 4 * used.count(s["shot"]["id"])
-                          - 2.5 * seen(s) - GUEST * (s["shot"]["id"] not in own)
+                          - 4 * seen(s) - GUEST * (s["shot"]["id"] not in own)
                           - 6 * any(clash(x, s) for _, x, _ in acc),
                           reverse=True)[:4]
             for s in opts:
