@@ -63,7 +63,7 @@ jobs:
           pip install -q -r requirements.txt
           cd remotion && npm ci --no-audit --no-fund && npx remotion browser ensure
 
-      # Whisper — слова в музыке (мат → трек не берём); HyperFrames — проверка готового ролика (склейки, текст).
+      # Whisper — слова в музыке (мат → трек не берём; модель качается сама, когда в папке Music новый трек); HyperFrames — проверка готового ролика (склейки, текст).
       # Не встало — ролики делаются как раньше, без этих проверок.
       - name: Whisper и HyperFrames
         continue-on-error: true
@@ -124,12 +124,6 @@ jobs:
             mkdir -p "$D/train_log" && cp "$P"/*.py "$P"/flownet.pkl "$D/train_log/"
           fi
           python -c "from render import slowmo as s; print('RIFE:', s.selftest())"
-
-      - name: Кеш модели Whisper
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/whisper
-          key: whisper-base-v1
 
       - name: Кеш модели CLIP
         uses: actions/cache@v4

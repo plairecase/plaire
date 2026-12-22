@@ -340,6 +340,8 @@ def main() -> int:
     ap.add_argument("--frames", default="work/film/frames")
     ap.add_argument("--music", default="")
     ap.add_argument("--drop", type=float, default=0.0, help="секунда дропа в треке — на неё приходится щелчок")
+    ap.add_argument("--heard", default="", help="куда записать музыку фильма (audio/variety: ролики дня её пока не берут)")
+    ap.add_argument("--track", default="", help="имя трека для этой записи")
     ap.add_argument("--click-src", default="", help="видео, где чехол закрывают на магнит")
     ap.add_argument("--click-at", type=float, default=0.0, help="секунда щелчка в этом видео")
     ap.add_argument("--out", default="work/film/film.mp4")
@@ -360,6 +362,9 @@ def main() -> int:
     build(film, Path(a.frames), wav, out, not a.clean, sheet=Path(a.sheet) if a.sheet else None)
     if a.small:
         print(f"{small(out, Path(a.small)).name}: {Path(a.small).stat().st_size / 1e6:.1f} МБ")
+    if a.heard and a.track:
+        from audio import variety
+        variety.film(Path(a.heard), out.stem, a.track, max(0.0, a.drop - film["click"]))
     print(f"{out.name}: {len(film['pos']) / FPS:.2f} с, звук {info['lufs']} LUFS, пик {info['peak']} дБ, щелчок: {info['click']}")
     return 0
 

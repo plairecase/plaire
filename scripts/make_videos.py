@@ -30,7 +30,7 @@ from agents import bank as bank_mod            # noqa: E402
 from analyze import drive                      # noqa: E402
 from analyze.index import sharp_enough, thresholds, usable   # noqa: E402
 from audio import mix                          # noqa: E402
-from audio import live_click, lyrics as lyrics_mod, music as music_mod, scene_sound, sfx_plan           # noqa: E402
+from audio import live_click, lyrics as lyrics_mod, music as music_mod, scene_sound, sfx_plan, variety  # noqa: E402
 from planner import block2 as block2_mod        # noqa: E402
 from planner import media                      # noqa: E402
 from planner import picks as picks_mod      # noqa: E402
@@ -735,20 +735,13 @@ def main(argv=None) -> int:
         tracks_pool = [p.name for p in (args.local / "_music").iterdir()]
         music_dir = args.local / "_music"
 
-    # 09.12 («ролики повторяются»): трек не повторяется, пока не прозвучали остальные — сначала те, что давно
-    # не звучали (used.json → tracks), недавние — в конце очереди (pop() берёт с конца)
-    last_used = {}
-    for di_, d_ in enumerate(used_all.get("days", [])):
-        for t_ in d_.get("tracks", []):
-            last_used[t_] = di_
-    tracks_pool.sort(key=lambda t_: -last_used.get(t_, -1))
-    all_tracks = list(tracks_pool)
     broken: set[str] = set()
 
-    vocal_later: list = []                               # треки со словами — после инструментальных
+    vocal_later: list = []                               # песни, которые берём, только если нет других
+    words_ok = (cfg.get("music") or {}).get("words", True)
     short_later: list = []                               # короткие (играли бы по кругу) — в самом конце
-    # Блок 2: кэш разбора треков (_autoedit_state/music_cache.json) — где поют (Whisper) и доли / сильные доли
-    # (Beat This!); трек разбирается один раз, ключ — имя файла и размер (новый файл с тем же именем — заново)
+    # Блок 2: кэш разбора треков (_autoedit_state/music_cache.json) — что поют (Whisper), доли / сильные доли
+    # (Beat This!) и как звучит (audio/variety); трек разбирается один раз, ключ — имя файла и размер (новый файл с тем же именем — заново)
     b2_music = block2_mod.settings(cfg, preview)
     msizes = {f["Name"]: f.get("Size") for f in mlisting}
     MCACHE = "music_cache.json"
@@ -768,40 +761,85 @@ def main(argv=None) -> int:
             except Exception as e:                       # noqa: BLE001
                 print(f"  кэш музыки не записался: {str(e)[:80]}", flush=True)
 
+    # Очередь (audio/variety): 09.12 — трек не повторяется, пока не прозвучали остальные; владелец 22.12 «Используй более
+    # разнообразную музыку» — из отдохнувших первым идёт самый непохожий по звуку на последние. Музыка фильмов
+    # (_autoedit_state/film/heard.json) тоже считается; описание звука — один раз на трек, в том же кэше
+    def mentry(name_: str) -> dict:
+        size_ = msizes.get(name_) or ((music_dir / name_).stat().st_size if (music_dir / name_).exists() else 0)
+        return mcache.setdefault(f"{name_}|{size_}", {})
+
+    def mfile(name_: str) -> Path:
+        return music_dir / name_ if args.local else drive.download(dcfg["music"], name_, music_dir / name_,
+                                                                   file_id=mids.get(name_))
+    for name_ in tracks_pool:
+        ent_ = mentry(name_)
+        if (ent_.get("sound") or {}).get("v") == variety.V and ent_.get("dur"):
+            continue
+        try:
+            y_, sr_ = music_mod.load(mfile(name_))
+            b_ = ent_.get("beats") or []
+            step_ = sorted(q - p for p, q in zip(b_, b_[1:]))
+            ent_.update(dur=round(len(y_) / sr_, 2),
+                        sound=variety.describe(y_, sr_, 60.0 / step_[len(step_) // 2] if step_ else None))
+            mcache_dirty[0] = True
+        except Exception as e:                           # noqa: BLE001 — без описания трек просто «средний»
+            print(f"  трек {name_}: описание звука не вышло ({str(e)[:80]})", flush=True)
+    mcache_save()
+    films_ = []
+    if not args.local:
+        try:
+            films_ = drive.read_json(f"{dcfg['state']}/{variety.FILMS}", []) or []
+        except Exception as e:                           # noqa: BLE001
+            print(f"  музыка фильмов не прочиталась: {str(e)[:80]}", flush=True)
+    heard_ = variety.history(used_all.get("days", []), films_)
+    queue_, why_track = variety.order(tracks_pool, heard_, {n_: mentry(n_) for n_ in tracks_pool}, words_ok)
+    all_tracks = queue_[::-1]                            # pop() берёт с конца
+    tracks_pool = list(all_tracks)
+    for n_ in queue_[:4]:
+        print(f"  очередь музыки: {n_} — {why_track.get(n_, 'звучал недавно или не подходит')}", flush=True)
+
     def least_words():
         """Трек со словами — только если без слов не нашлось: тот, где в куске ролика меньше всего слов."""
         best_ = min(vocal_later, key=lambda tp: len(((tp[0].lyrics or {}).get("text") or "").split()))
         vocal_later.remove(best_)
         return best_
 
-    def next_track():
+    def next_track(length: float = 15.0, once: bool = False):
         if not tracks_pool and vocal_later:
             return least_words()
         vocal_seen = 0                                   # треков со словами за этот вызов
         if not tracks_pool:                              # треков меньше, чем роликов — повторяем
             tracks_pool.extend(t for t in all_tracks if t not in broken)
-            tracks_pool.sort(key=lambda t_: -last_used.get(t_, -1))
         while tracks_pool:
             name = tracks_pool.pop()
             try:
-                path = music_dir / name if args.local else drive.download(dcfg["music"], name, music_dir / name,
-                                                                         file_id=mids.get(name))
-                key_ = f"{name}|{msizes.get(name) or path.stat().st_size}"
-                ent_ = mcache.setdefault(key_, {})
+                path = mfile(name)
+                ent_ = mentry(name)
                 before_ = json.dumps(ent_, sort_keys=True)
                 cached_grid_ = ent_.get("engine") == "beat_this"
-                if "spans" in ent_:
-                    spans = [tuple(x) for x in ent_["spans"]] if ent_["spans"] is not None else None
-                else:
-                    try:                                 # где поют — чтобы взять кусок без слов (16.12)
-                        spans = lyrics_mod.vocal_spans(path)
-                        if spans is not None:            # None — Whisper не встал: в кэш не пишем, в другой раз заново
-                            ent_["spans"] = [list(x) for x in spans]
+                info = ent_.get("lyrics") if lyrics_mod.ready(ent_) else None
+                if info is None:
+                    try:                                 # что и где поют (Whisper turbo) — один раз на трек
+                        info = lyrics_mod.listen(path)
+                        if info is not None:             # None — Whisper не встал: в кэш не пишем, в другой раз заново
+                            ent_["lyrics"] = info
+                            ent_.pop("spans", None)      # разбор прежней маленькой модели
                     except Exception as e:               # noqa: BLE001
-                        spans = None
-                        print(f"  трек {name}: разметка вокала не вышла ({str(e)[:60]})", flush=True)
-                tr_ = music_mod.analyze(path, 15.0, rng, avoid=spans, max_s=120.0, cache=ent_,
-                                        neural=bool(b2_music))
+                        print(f"  трек {name}: слова не разобраны ({str(e)[:60]})", flush=True)
+                    lyrics_mod.free()
+                dirt_, never_ = lyrics_mod.rude(info)    # мат и откровенное не звучат никогда
+                if never_ is None:
+                    broken.add(name)
+                    mcache_dirty[0] = True
+                    print(f"  трек {name}: в песне мат ({len(dirt_)}) — не берём", flush=True)
+                    continue
+                if dirt_:
+                    print(f"  трек {name}: одна грубая строка — обхожу этот кусок", flush=True)
+                spans = lyrics_mod.spans(info)
+                tr_ = music_mod.analyze(path, length, rng, avoid=spans, max_s=120.0, cache=ent_,
+                                        neural=bool(b2_music), heard=variety.starts(heard_, name), once=once,
+                                        never=never_)
+                tr_.why = why_track.get(name)
                 if json.dumps(ent_, sort_keys=True) != before_:
                     mcache_dirty[0] = True
                     mcache_save()
@@ -819,26 +857,16 @@ def main(argv=None) -> int:
                 if spans:
                     print(f"  трек {name}: вокал {len(spans)} фраз(ы); кусок без слов: "
                           f"{'да, с ' + format(tr_.start_s, '.1f') + ' с' if tr_.vocal_free else 'нет'}", flush=True)
-                # Whisper: что спето в куске, который пойдёт в ролик; мат и откровенное — трек не берём
-                try:
-                    ly = lyrics_mod.check(path, tr_.start_s, 16.0)
-                except Exception as e:                   # noqa: BLE001
-                    ly = {"skipped": str(e)[:80]}
-                tr_.lyrics = ly
-                if ly.get("explicit"):
-                    broken.add(name)
-                    print(f"  трек {name}: в словах {', '.join(ly['explicit'])} — не берём", flush=True)
-                    continue
-                # владелец 16.12 «как профессиональный монтажёр»: под рекламу — инструментал; трек со словами
-                # (случайный текст поверх надписей ролика) — только если без слов не нашлось. 17.12: очередь треков
-                # со словами была до 4 на весь запуск — третий ролик взял пятый такой трек сразу, не проверив
-                # остальные. Теперь — до 8 проверок на каждый ролик, потом трек с наименьшим числом слов
-                if ly.get("vocals"):
+                tr_.lyrics = lyrics_mod.piece(info, tr_.start_s, min(length + 1.0, tr_.room_s or 99.0))
+                # 16.12: «под рекламу — инструментал» — из-за этого в ротации оставалась половина папки. Владелец 22.12
+                # «Используй более разнообразную музыку»: песни с чистым текстом играют наравне (config.music.words;
+                # false — как раньше, только если без слов ничего нет); кусок без слов в треке есть — берётся он.
+                # Песня на русском (ролики — для Европы, надписи английские) — тоже только если больше нечего
+                if tr_.lyrics.get("vocals") and (not words_ok or tr_.lyrics.get("lang") in lyrics_mod.CYRILLIC):
                     vocal_later.append((tr_, path))
                     vocal_seen += 1
                     if tracks_pool and vocal_seen < 8:
-                        print(f"  трек {name}: со словами («{(ly.get('text') or '')[:40]}») — сначала ищу без слов",
-                              flush=True)
+                        print(f"  трек {name}: песня ({tr_.lyrics.get('lang')}) — сначала ищу другой", flush=True)
                         continue
                     break
                 return tr_, path
@@ -2429,7 +2457,7 @@ def main(argv=None) -> int:
             if keep is not None:
                 (track, tpath), keep = keep, None
             else:
-                track, tpath = next_track() if mode_ == "music" else (None, None)
+                track, tpath = next_track(script_video.MUSIC_S, once=True) if mode_ == "music" else (None, None)
             try:
                 # пресеты текста — иначе, чем у роликов, уже собранных в этом запуске (Apple motion §3.1: ≥ 3 разных)
                 ctx.avoid_motion = set().union(*[set(getattr(x_["plan"], "text_motion", None) or [])
@@ -2901,6 +2929,9 @@ def main(argv=None) -> int:
                 "worlds": [getattr(r["plan"], "world", None) for r in results],
                 "tracks": [Path(str(getattr(r["plan"], "track_path", None))).name for r in results
                            if getattr(r["plan"], "track_path", None)],
+                # с какой секунды звучал трек: в другой раз — другой его кусок (audio/variety, владелец 22.12)
+                "music": [{"track": Path(str(r["plan"].track_path)).name, "start": r["plan"].track.start_s} for r in results
+                          if getattr(r["plan"], "track_path", None) and getattr(r["plan"], "track", None)],
                 "framings": [x for r in results for x in r.get("framings", [])],
                 "segments": [f"{sg.file_id}#{sg.src_start:.2f}-{sg.src_start + sg.src_dur:.2f}"
                              for r in results for sg in r["plan"].segments],
@@ -2984,9 +3015,11 @@ def main(argv=None) -> int:
         snd = "тишина" if a.get("silent") else f"{a['lufs']:.1f} LUFS, пик {a['true_peak']:.1f} dBTP"
         mu = a.get("music")
         ly = (mu or {}).get("lyrics") or {}
-        voc = ("" if not mu else f"слова (Whisper): «{ly['text'][:80]}»; " if ly.get("vocals") else
+        # сами слова песни в отчёт не пишем: ветка отчётов публичная, а тексты чужие
+        voc = ("" if not mu else f"песня со словами ({ly.get('lang') or '?'}), мата нет; " if ly.get("vocals") else
                "слов нет (Whisper); " if "vocals" in ly else f"Whisper: {ly['skipped']}; " if ly.get("skipped") else "")
-        snd = (f"музыка «{mu['title']}», {mu['bpm']:.0f} BPM, с {mu['start_s']:.1f} с; " + voc if mu
+        snd = (f"музыка «{mu['title']}», {mu['bpm']:.0f} BPM, с {mu['start_s']:.1f} с"
+               + (f" ({mu['why']})" if mu.get("why") else "") + "; " + voc if mu
                else "⚠️ без музыки (папка Music пустая); ") + snd
         return [f"## {r['folder']}",
               f"- {p.purpose}, {p.duration_s:.1f} с, {len(p.segments)} планов, цвет {p.color}, сетка {p.bpm:.0f} BPM",

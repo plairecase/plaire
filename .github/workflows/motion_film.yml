@@ -51,12 +51,16 @@ jobs:
           done
           rclone copyto "gdrive:Music/$(python -c "from render3d import motion_film as m; print(m.TRACK)")" work/film/music.mp3
           rclone lsf gdrive:SFX --files-only > work/film/sfx.txt
+          # музыка фильмов: ролики дня берут другую (audio/variety.py)
+          rclone copyto gdrive:_autoedit_state/film/heard.json work/film/heard.json || echo "записей о музыке фильмов ещё нет"
           python -m render3d.motion_film --clips work/film/clips --music work/film/music.mp3 \
             --sfx work/film/sfx --sfx-list work/film/sfx.txt --sfx-from gdrive:SFX \
-            --out work/film/3d_motion.mp4 --sheet work/film/motion_sheet.jpg --small work/film/3d_motion_small.mp4
+            --out work/film/3d_motion.mp4 --sheet work/film/motion_sheet.jpg --small work/film/3d_motion_small.mp4 \
+            --heard work/film/heard.json
           rclone copyto work/film/3d_motion.mp4 "gdrive:Done/_film_TEST/3d_motion.mp4"
           # лёгкая копия — для проверки и показа в чате; в Done только мастер
           rclone copyto work/film/3d_motion_small.mp4 "gdrive:_autoedit_state/film/3d_motion_small.mp4"
+          rclone copyto work/film/heard.json gdrive:_autoedit_state/film/heard.json
           echo "готово: Done/_film_TEST/3d_motion.mp4"
       - name: Превью в ветку autoedit-reports
         if: always()

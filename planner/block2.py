@@ -179,6 +179,28 @@ def need_s(b: dict) -> float:
     return max(BEATS.get(b.get("role"), {}).get("min_s", 0.5), reading_s(txt) if txt else 0.0, TEXT_MIN_S if txt else 0.0)
 
 
+def fewer_bars(script: dict, unit: float) -> dict:
+    """Сценарий на медленном треке (81–83 BPM, доля 0.74 с): 16 долей — 11.8 с при пределе max_s 10.5, поэтому такие
+    треки не звучали никогда (владелец 22.12: «Используй более разнообразную музыку»). Ролик короче на целый такт — доли
+    отдают биты с самым большим запасом, надписи успевают прочитаться. Не выходит — сценарий как был."""
+    lim, beats = script.get("max_s"), [dict(b) for b in script.get("beats") or []]
+    us = [b["beats"][1] - b["beats"][0] + 1 for b in beats]
+    want = int((lim or 0) / unit + 1e-6) // 4 * 4
+    if not lim or sum(us) * unit <= lim + 1e-6 or want < 8:
+        return script
+    lo = [1 if _is_loop(b) else max(1, math.ceil(need_s(b) / unit - 1e-9)) for b in beats]
+    lo[0] = max(lo[0], math.ceil(inside.MIN_HOOK_S / unit - 1e-9))
+    while sum(us) > want:
+        k = max(range(len(us)), key=lambda i: (us[i] - lo[i], us[i], -i))
+        if us[k] <= lo[k]:
+            return script
+        us[k] -= 1
+    at = 1
+    for b, u in zip(beats, us):
+        b["beats"], at = [at, at + u - 1], at + u
+    return {**script, "beats": beats}
+
+
 HOOK_LATE_S = 3.2          # длиннее хук ради сильной доли не делаем: первая склейка уходит за третью секунду
 STRONG_TRIES = 12          # столько раскладок пробует монтаж (каждая — подбор кадров, миллисекунды)
 

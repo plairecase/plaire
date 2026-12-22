@@ -28,6 +28,7 @@ class Track:
     grid: str = "librosa"              # кто нашёл доли: librosa или beat_this (Блок 2)
     vocal_free: bool | None = None     # кусок выбран между вокальными партиями (Whisper); None — не проверяли
     looped: bool = False               # трек короче ролика — играл бы по кругу (стык слышен как «музыка тормозит»)
+    room_s: float | None = None        # сколько музыки от начала куска до конца трека: ролик длиннее не делаем
     steady: bool | None = None         # в куске ролика ровный темп, без «тормоза» и провала громкости
 
 
@@ -37,10 +38,33 @@ def candidates(listing: list[dict], recent: set[str] | None = None) -> list[str]
     return fresh or names
 
 
+SHORT_S = 9.0              # трек короче length_s, но хотя бы такой: звучит с первой доли один раз, если ролик не длиннее
+
+
+def load(path: Path, sr: int = 22050):
+    """Звук файла → (моно float32, частота) через ffmpeg — им же ролик и сводится.
+
+    librosa судила о файле по имени: два трека владельца — AAC с расширением .mp3 — у неё не открывались, и эти две
+    минуты музыки не прозвучали ни разу (22.12). На остальных 17 треках чтение совпало до миллисекунды."""
+    import numpy as np
+    r = run_ff(["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
+               capture_output=True, timeout=120)
+    y = np.frombuffer(r.stdout or b"", np.float32)
+    if len(y) < sr:
+        raise ValueError("звук не читается: " + (r.stderr or b"").decode(errors="replace").strip()[:80])
+    return y, sr
+
+
 def analyze(path: Path, length_s: float, rng: random.Random,
             avoid: list[tuple[float, float]] | None = None, max_s: float | None = None,
-            cache: dict | None = None, neural: bool = False) -> Track:
+            cache: dict | None = None, neural: bool = False, heard: list[float] | None = None,
+            once: bool = False, never: list[tuple[float, float]] | None = None) -> Track:
     """BPM, доли и отрезок трека с наибольшей энергией (обычно припев/дроп).
+
+    heard — с каких секунд трек уже звучал в роликах: в другой раз берём другой кусок (владелец 22.12), нет его —
+    самый яркий, как раньше. once — короткий звук (от SHORT_S) годится, если ролик уместится в него без повтора: длину
+    сверяет script_video.build по room_s. never — куски, которые не звучат ни при каком раскладе (мат): другого куска
+    нет — ValueError.
 
     avoid — где поют (lyrics.vocal_spans по первым max_s с): начало берём так, чтобы кусок ролика не задевал вокал
     (запас 0.3 с); нет такого куска — как раньше, самый яркий.
@@ -50,13 +74,7 @@ def analyze(path: Path, length_s: float, rng: random.Random,
     import librosa
     import numpy as np
 
-    if path.suffix.lower() in VIDEO_EXT:                 # видео → звуковая дорожка wav (librosa читает надёжно)
-        wav = path.with_suffix(".audio.wav")
-        if not wav.exists():
-            run_ff(["ffmpeg", "-v", "error", "-y", "-i", str(path), "-vn", "-ac", "2", "-ar", "44100", str(wav)],
-                           check=True, timeout=120)
-        path = wav
-    y, sr = librosa.load(str(path), sr=22050, mono=True)
+    y, sr = load(path)
     dur = len(y) / sr
     nb = None                                             # (доли, сильные доли) нейросети
     if neural:
@@ -78,10 +96,22 @@ def analyze(path: Path, length_s: float, rng: random.Random,
         bpm = float(np.atleast_1d(tempo)[0])
         downs = None
     grid = "beat_this" if nb else "librosa"
+    foul = lambda a, b: any(p < b and q > a for p, q in never or ())     # noqa: E731
     rms = librosa.feature.rms(y=y)[0]
     t_rms = librosa.frames_to_time(np.arange(len(rms)), sr=sr)
     need = length_s + 1.0
     ib = float(np.median(np.diff(beats))) if len(beats) > 2 else 60.0 / max(bpm, 60.0)
+    if once and dur >= SHORT_S and dur < need + 3.0 + 4 * ib:
+        # короткий звук, выбирать кусок не из чего: один раз от первой сильной доли до конца. Ролик длиннее — трек не
+        # подойдёт, это сверит script_video.build
+        first = next((float(b) for b in (downs if downs is not None and len(downs) else beats)), 0.0)
+        if dur - first >= SHORT_S - 0.6 and not foul(first, dur):
+            rel = [round(max(0.0, float(b) - first), 3) for b in beats if b >= first - 0.02]
+            marks = downs if downs is not None and len(downs) else beats[int(np.searchsorted(beats, first - 0.02))::4]
+            return Track(file=path.name, title=Path(path.name).stem, bpm=round(bpm, 1), start_s=round(first, 3), beats=rel,
+                         downbeats=[round(max(0.0, float(d) - first), 3) for d in marks if d >= first - 0.02],
+                         vocal_free=None if avoid is None else not any(b > first for _, b in avoid), grid=grid,
+                         room_s=round(dur - first, 2))
     if dur < need + 0.5:
         # короткий звук (например, из TikTok): играем с начала по кругу, сетку продлеваем ровным шагом
         base = list(beats) or [0.0]
@@ -91,6 +121,8 @@ def analyze(path: Path, length_s: float, rng: random.Random,
             ext.append(base[-1] + k * ib)
             k += 1
         allb = sorted(set([float(b) for b in base] + ext[1:]))
+        if foul(0.0, dur):
+            raise ValueError("без мата куска нужной длины нет")
         rel = [round(b, 3) for b in allb if b < need]
         first = rel[0] if rel else 0.0
         down = [round(b, 3) for i, b in enumerate(rel) if i % 4 == 0]
@@ -102,6 +134,9 @@ def analyze(path: Path, length_s: float, rng: random.Random,
         starts = [float(d) for d in downs if d + need < dur and d > 3.0] or [0.0]
     else:
         starts = [b for i, b in enumerate(beats) if i % 4 == 0 and b + need < dur and b > 3.0] or [0.0]
+    starts = [s for s in starts if not foul(s, s + need)]
+    if not starts:
+        raise ValueError("без мата куска нужной длины нет")
     # владелец 19.12: «в момент музыка тормозит» — в куске ролика темп ровный (нет «тормоза» и пропавших долей) и
     # громкость не проваливается; нет такого куска — как раньше
     def steady(s):
@@ -128,6 +163,9 @@ def analyze(path: Path, length_s: float, rng: random.Random,
         vocal_free = bool(clean)
         if clean:
             starts = clean
+    fresh = [s for s in starts if all(abs(s - h) >= 0.6 * need for h in heard or ())]
+    if fresh:
+        starts = fresh                                    # этот кусок зрители ещё не слышали
     def energy(s):
         m = (t_rms >= s) & (t_rms < s + need)
         return float(rms[m].mean()) if m.any() else 0.0
@@ -140,12 +178,14 @@ def analyze(path: Path, length_s: float, rng: random.Random,
         rel = [max(0.0, b) for b in rel]
         down = [round(max(0.0, float(d) - start), 3) for d in downs if start - 0.02 <= d < start + need]
         return Track(file=path.name, title=Path(path.name).stem, bpm=round(bpm, 1), start_s=round(start, 3),
-                     beats=rel, downbeats=down, vocal_free=vocal_free, steady=bool(calm), grid=grid)
+                     beats=rel, downbeats=down, vocal_free=vocal_free, steady=bool(calm), grid=grid,
+                     room_s=round(dur - start, 2))
     rel = [round(float(b) - start, 3) for b in beats if start <= b < start + need]
     first_idx = int(np.argmin(np.abs(beats - start))) if len(beats) else 0
     down = [round(float(b) - start, 3) for i, b in enumerate(beats) if start <= b < start + need and (i - first_idx) % 4 == 0]
     return Track(file=path.name, title=Path(path.name).stem, bpm=round(bpm, 1), start_s=round(start, 2),
-                 beats=rel, downbeats=down, vocal_free=vocal_free, steady=bool(calm), grid=grid)
+                 beats=rel, downbeats=down, vocal_free=vocal_free, steady=bool(calm), grid=grid,
+                 room_s=round(dur - start, 2))
 
 
 def _write_f32(x, path: Path) -> None:
@@ -234,4 +274,4 @@ def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], s
         clicks = []
     return {"silent": False, "lufs": float(after["input_i"]), "true_peak": float(after["input_tp"]), "clicks": clicks,
             "music": {"file": track.file, "title": track.title, "bpm": track.bpm, "start_s": track.start_s,
-                      "lyrics": getattr(track, "lyrics", None)}}
+                      "lyrics": getattr(track, "lyrics", None), "why": getattr(track, "why", None)}}

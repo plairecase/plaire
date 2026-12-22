@@ -282,6 +282,7 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=Path("work/film/3d_motion.mp4"))
     ap.add_argument("--sheet", type=Path)
     ap.add_argument("--small", type=Path, help="ещё и лёгкая копия (до 6.5 МБ)")
+    ap.add_argument("--heard", type=Path, help="куда записать музыку фильма (audio/variety: ролики дня её пока не берут)")
     a = ap.parse_args()
     wav = None
     if a.music:
@@ -293,6 +294,9 @@ def main() -> int:
     build(a.clips, wav, a.out, a.sheet)
     if a.small:
         fc.small(a.out, a.small)
+    if a.heard:
+        from audio import variety
+        variety.film(a.heard, a.out.stem, TRACK, DOWN[0] - FILM[0].lead * BEAT)
     c = timing()
     print(f"{a.out.name}: {c[-1]['t'] + c[-1]['dur']:.2f} с, {len(c)} сцен, {math.ceil(a.out.stat().st_size / 1e5) / 10} МБ")
     return 0

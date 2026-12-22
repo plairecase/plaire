@@ -21,6 +21,7 @@ from planner import block2 as block2_mod
 from qc import claims as claims_mod
 
 DUR_S = (6.0, 15.0)
+MUSIC_S = 11.5       # столько музыки ищем под ролик по сценарию: самый длинный — 11.1 с (с 3D-перебивкой)
 
 
 class ScriptError(ValueError):
@@ -548,6 +549,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     mode = audio.get("mode") or vp.get("audio_mode") or "music"
     pace = vp.get("pace") or vp.get("pacing") or "medium"
     unit, bpm = grid_unit(track.beats if (track and mode == "music") else None, pace)
+    if not script.get("_xmas") and not script.get("locked_text"):
+        script = block2_mod.fewer_bars(script, unit)          # медленный трек — ролик на такт короче, а не другой трек
     # бриф 20.12, часть A4: длина планов к профилю референсов — только при style.enabled_bonus (иначе bias = None)
     sb_note = None
     sb = getattr(ctx, "style_bias", None)
@@ -660,6 +663,11 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     if mode == "music" and track is not None:
         from planner import cutaway
         script, cast, cut_note = cutaway.insert(script, cast, unit, bpm, ctx)
+        have, room = sum(c["dur"] for c in cast["chosen"]), getattr(track, "room_s", None)
+        if cast.get("loop"):
+            have += (cast["loop"]["beats"][1] - cast["loop"]["beats"][0] + 1) * unit
+        if room and have > room + 0.05:                       # короткий звук по кругу не играет (владелец 19.12)
+            raise ScriptError(f"длина {have:.1f} с > {room:.1f} с музыки — короткий трек")
     C, W = cast["color"], cast["world"]
     layout0 = vp.get("layout", "L1")
     anim = vp.get("text_anim", "reveal")
