@@ -135,6 +135,12 @@ def upload(local: Path, path: str) -> None:
     _run("copyto", str(local), f"{REMOTE}{path}")
 
 
+def copy(src: str, path: str) -> None:
+    """Копия файла внутри Диска — на стороне Google, без скачивания (готовый фильм → папка дня)."""
+    _check_writable(path)
+    _run("copyto", f"{REMOTE}{src}", f"{REMOTE}{path}")
+
+
 def upload_sfx_preview(local_dir: Path) -> None:
     """Звуки earshot (es_*.wav) — в SFX/_earshot_preview: rclone copy с --ignore-existing (файл с таким именем на
     Диске не перезаписывается, ничего не удаляется). Утренний прогон подпапку не видит (list_files без -R);

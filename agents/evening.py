@@ -470,6 +470,10 @@ def main(argv=None) -> int:
     day = dt.date.fromisoformat(a.day) if a.day else target_day(now_)
     st = cfg["drive"]["state"]
     if a.mode == "evening" and not a.force:
+        from planner import release
+        if release.due(cfg, day):
+            print(f"{day}: ролик дня — готовый гибрид «{release.due(cfg, day)}» (config.releases) — сценарий не пишем, не платим")
+            return 0
         # сценарий на этот день уже написан (запуск вручную раньше расписания) — второй раз не платим
         have = drive.read_json(f"{st}/agents/chosen/{day.isoformat()}.json", None)
         if have and have.get("winner"):

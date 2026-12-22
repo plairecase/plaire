@@ -664,6 +664,10 @@ def main(argv=None) -> int:
         if drive.read_json(f"{dcfg['state']}/manifests/{folder}.json", None):
             print(f"Ролики на {folder} уже есть в Done — повторно не собираю (force=true, чтобы пересобрать)")
             return 0
+    if daily and not args.local and not args.scripts and args.only == "all":
+        from planner import release                       # на сегодня назначен готовый гибрид (config.releases) — он и есть ролик дня
+        if release.morning(drive, cfg, now.date(), WORK / "videos_report.md"):
+            return 0
     if daily:                                             # ежедневно — быстрее: меньше попыток и время
         cfg.setdefault("qc", {})["max_attempts"] = cfg["qc"].get("daily_max_attempts", 3)
         cfg["qc"]["time_budget_min"] = cfg["qc"].get("daily_budget_min", 40)

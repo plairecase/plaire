@@ -97,6 +97,14 @@ jobs:
           GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
         run: bash scripts/setup_rclone.sh
 
+      # владелец 22.12 «Да, выпусти их 24, 25 и 26 декабря»: ночью по Таллину уже этот день — готовый гибрид сразу в Done,
+      # утреннего запуска (GitHub задерживает его до 16:00) не ждём. Не вышло — положит утренний
+      - name: Готовый ролик дня (config.releases)
+        if: steps.gate.outputs.run == '1' && (inputs.mode || 'evening') == 'evening'
+        continue-on-error: true
+        timeout-minutes: 15
+        run: python -m planner.release
+
       # архив должен быть свежим, иначе проверка похожести слепая (задание §4)
       - name: Архив роликов
         if: steps.gate.outputs.run == '1' && inputs.mode != 'scout' && steps.gate.outputs.light != '1'

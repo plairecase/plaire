@@ -70,6 +70,8 @@ class Film:
     logo: float                                                    # доля, на которой проявляется логотип
     whip: tuple = ()                                               # склейки рывком вниз: чехол «падает» из рук в 3D
     hit: float = 0.0                                               # доля главного удара 3D-сцены
+    color: str = "cognac"                                          # цвет чехла хука: на следующий день ролик — с другим
+    post: tuple = ()                                               # соцсети: хук описания, третий хэштег, закреплённый комментарий
 
 
 FILMS = {f.name: f for f in (
@@ -86,7 +88,7 @@ FILMS = {f.name: f for f in (
         Line("How many condoms", -9, -2), Line("for one date?", -7, -2, 1),
         Line("Two.", 0.25, 6, ink=True), Line("Just in case.", 2.75, 6, 1, True),
         Line("Cognac", 8.4, 14, ink=True), Line("or black.", 10.8, 14, 1, True),
-    ), 15, whip=(-2,)),
+    ), 15, whip=(-2,), post=("How many condoms for one date?", "#datenight", "One, two or optimistic? 👇")),
     # в клубе чехол достают из кармана и открывают — на вступлении раскрывается 3D-чехол, за ним настоящий; под «Zero
     # drama.» чехлы парят, щелчок — настоящий, вместе с басом
     Film("pocket", "ssstik.io_1796313147311.mp3", 4.975, 0.6205, (
@@ -99,7 +101,7 @@ FILMS = {f.name: f for f in (
     ), 17.5, (("tr_open", "cognac", 0), ("tr_hover", "black", 9), ("tr_slam", "cognac", 13)), (
         Line("One pocket.", -3, 0), Line("Two condoms.", 0.4, 3),
         Line("Zero drama.", 3.3, 6.5, ink=True), Line("Just a click.", 6.6, 9),
-    ), 14.5, hit=4),
+    ), 14.5, hit=4, post=("One pocket, two condoms, zero drama.", "#edc", "Jeans or jacket? 👇")),
     # весь в чёрном, с первого же удара музыки: сумка и чехол, очередь чехлов падает к арке — последний ровно в бочку, внутри
     # двое; настоящий щелчок — и двери из чехлов закрываются вслед за ним
     Film("black", "ssstik.io_1795780819059.mp3", 5.455, 0.6785, (
@@ -112,7 +114,7 @@ FILMS = {f.name: f for f in (
         Line("Dress code:", -0.5, 4), Line("black.", 0, 4, 1),
         Line("Guest list:", 4.5, 11, ink=True), Line("you + 2 condoms.", 7.8, 11, 1, True),
         Line("Doors close", 11.9, 15, ink=True), Line("with a click.", 13, 15, 1, True),
-    ), 16, whip=(4,), hit=6),
+    ), 16, whip=(4,), hit=6, color="black", post=("Dress code: black.", "#allblack", "All black or a bit of cognac? 👇")),
 )}
 X, Y, SIZE, LEAD = 120, 270, 86, 95                                # крупно, но «How many condoms» — в безопасной зоне TikTok
 LOGO_W, LOGO_Y, SITE_SIZE, SITE_AFTER = 520, 300, 58, 0.25         # как карточка конца роликов дня (EndFrame.tsx)
@@ -353,8 +355,10 @@ def build(m: Film, work: Path, audio: Path | None, out: Path, sheet: Path | None
     out.parent.mkdir(parents=True, exist_ok=True)
     cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{size[0]}x{size[1]}", "-r", str(FPS), "-i", "-"]
     cmd += ["-i", str(audio)] if audio else []
-    cmd += ["-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", str(crf),
-            "-profile:v", "high", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-g", str(FPS)]
+    # поток — как у роликов дня (render/export): Instagram не берёт больше 25 Мбит/с
+    cmd += ["-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1", "-c:v", "libx264", "-preset", "slow", "-crf", str(crf),
+            "-maxrate", "20M", "-bufsize", "40M", "-profile:v", "high", "-level", "4.2", "-g", str(2 * FPS),
+            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
     cmd += ["-c:a", "aac", "-b:a", "320k", "-shortest"] if audio else []
     pr = subprocess.Popen(cmd + ["-movflags", "+faststart", str(out)], stdin=subprocess.PIPE)
     cells = []
