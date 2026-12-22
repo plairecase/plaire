@@ -165,8 +165,11 @@ jobs:
           rclone copyto "gdrive:Videos/$CLICK_SRC" work/film/snd/click.mp4 || echo "видео со щелчком не скачалось — будет синтез"
           python -m render3d.film_cut --music work/film/snd/music.mp3 --drop "$DROP" \
             --click-src work/film/snd/click.mp4 --click-at "$CLICK_AT" \
-            --out work/film/40_cases_one_push.mp4 --sheet work/film/film_sheet.jpg
+            --out work/film/40_cases_one_push.mp4 --sheet work/film/film_sheet.jpg \
+            --small work/film/40_cases_one_push_small.mp4
           rclone copyto work/film/40_cases_one_push.mp4 "gdrive:Done/_film_TEST/40_cases_one_push.mp4"
+          # лёгкая копия — для проверки и показа в чате; в Done только мастер
+          rclone copyto work/film/40_cases_one_push_small.mp4 "gdrive:_autoedit_state/film/40_cases_one_push_small.mp4"
           echo "готово: Done/_film_TEST/40_cases_one_push.mp4"
       - name: Превью в ветку autoedit-reports
         if: always()

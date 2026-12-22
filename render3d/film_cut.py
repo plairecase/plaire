@@ -297,6 +297,20 @@ def build(film: dict, frames: Path, audio: Path | None, out: Path, titles: bool 
     return out
 
 
+def small(src: Path, out: Path, mbytes: float = 6.5, seconds: float | None = None) -> Path:
+    """Лёгкая копия не больше mbytes (два прохода): показать в чате и проверить глазами — мастер весит втрое больше."""
+    seconds = seconds or cv2.VideoCapture(str(src)).get(cv2.CAP_PROP_FRAME_COUNT) / FPS
+    kbit = int(mbytes * 8000 * 0.97 / seconds - 160)
+    log = out.with_suffix("")
+    base = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-c:v", "libx264", "-preset", "slow", "-b:v", f"{kbit}k",
+            "-pix_fmt", "yuv420p", "-passlogfile", str(log)]
+    subprocess.run(base + ["-pass", "1", "-an", "-f", "null", "-"], check=True)
+    subprocess.run(base + ["-pass", "2", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(out)], check=True)
+    for p in out.parent.glob(log.name + "-0.log*"):
+        p.unlink()
+    return out
+
+
 def camera_speed(film: dict) -> np.ndarray:
     """Скорость взгляда: сдвиг камеры за секунду в долях расстояния до точки, куда она смотрит. Только взлёт после
     щелчка — до него звучат удары."""
@@ -330,6 +344,7 @@ def main() -> int:
     ap.add_argument("--click-at", type=float, default=0.0, help="секунда щелчка в этом видео")
     ap.add_argument("--out", default="work/film/film.mp4")
     ap.add_argument("--sheet", default="")
+    ap.add_argument("--small", default="", help="ещё и лёгкая копия (до 6.5 МБ)")
     ap.add_argument("--only", default="", help="только эти кадры — лист для проверки титров")
     ap.add_argument("--clean", action="store_true", help="без титров")
     a = ap.parse_args()
@@ -343,6 +358,8 @@ def main() -> int:
     info = sound(film, Path(a.music) if a.music else None, a.drop - film["click"],
                  Path(a.click_src) if a.click_src else None, a.click_at, wav)
     build(film, Path(a.frames), wav, out, not a.clean, sheet=Path(a.sheet) if a.sheet else None)
+    if a.small:
+        print(f"{small(out, Path(a.small)).name}: {Path(a.small).stat().st_size / 1e6:.1f} МБ")
     print(f"{out.name}: {len(film['pos']) / FPS:.2f} с, звук {info['lufs']} LUFS, пик {info['peak']} дБ, щелчок: {info['click']}")
     return 0
 
