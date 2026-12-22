@@ -81,6 +81,7 @@ def check(video: Path, props: dict) -> dict:
     T3D = ("spin", "flip", "push", "drop", "tumble", "spiral", "toss")
     win3 = [(l["from"] / fps - 2 / fps, (l["from"] + l["durationInFrames"]) / fps + 2 / fps)
             for l in props.get("threeD", []) if l.get("type") in T3D]
+    win3 += [((s["at"] - s["pre"]) / fps, (s["at"] - s["pre"] + s["dur"]) / fps) for s in props.get("sweeps") or [] if s.get("full")]
     planned = []
     for c in props.get("clips", [])[1:]:
         tr = c.get("transitionIn") or {}

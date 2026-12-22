@@ -52,11 +52,22 @@ const SweepOne: React.FC<{s: SweepSpec}> = ({s}) => {
   );
 };
 
+/** 3D-переход целиком из Blender (владелец 22.12: «разнообразие 3д роликов с 3д переходами»): чехол зависает, шлёпается
+ *  на кадр, чехлы волной или створками закрывают его, чехол раскрывается на лету. Вес, смаз и тени — в клипе; здесь
+ *  только положить его поверх съёмки так, чтобы его кадр склейки совпал со склейкой. */
+const SweepFull: React.FC<{s: SweepSpec}> = ({s}) => (
+  <AbsoluteFill style={{pointerEvents: 'none'}}>
+    <OffthreadVideo src={staticFile(s.src)} startFrom={s.startFrom ?? 0} muted transparent
+      style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+  </AbsoluteFill>
+);
+
 export const SweepLayer: React.FC<{sweeps: SweepSpec[]}> = ({sweeps}) => (
   <>
     {sweeps.map((s, i) => (
-      <Sequence key={`sw${i}`} from={Math.max(0, s.at - Math.floor(s.dur / 2))} durationInFrames={s.dur} layout="none">
-        <SweepOne s={s} />
+      <Sequence key={`sw${i}`} from={s.full ? s.at - (s.pre ?? 0) : Math.max(0, s.at - Math.floor(s.dur / 2))}
+        durationInFrames={s.dur} layout="none">
+        {s.full ? <SweepFull s={s} /> : <SweepOne s={s} />}
       </Sequence>
     ))}
   </>

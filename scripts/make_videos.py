@@ -38,6 +38,7 @@ from analyze import pose3d                     # noqa: E402
 
 FADE_T = 3                       # кадров кросс-фейда 3D ↔ реальный (worlds.FADE3D)
 from planner import templates                  # noqa: E402
+from planner import tr3d as tr3d_mod           # noqa: E402
 from planner.templates import BUILDERS, Ctx    # noqa: E402
 from planner import worlds                     # noqa: E402
 from qc import seen as seen_mod                # noqa: E402
@@ -1463,6 +1464,9 @@ def main(argv=None) -> int:
         # сцена с физикой (чехлы падают волной, чехол скользит по камню) звучит своими ударами из симуляции
         scene_sound.add(p.sfx, p.props["clips"], p.segments, p.props.get("fps", 30), sfx_dir, tag=name,
                         log=lambda m: print(m, flush=True))
+        # 3D-переход (render3d/transitions) — удары, шелест и щелчок его чехлов из того же движения
+        scene_sound.sweeps(p.sfx, p.props.get("sweeps"), p.props.get("fps", 30), sfx_dir, tag=name,
+                           log=lambda m: print(m, flush=True))
         p.sfx = sfx_plan.enrich(p.props, p.sfx, p.props.get("fps", 30), hard_stop=duck_[0] if duck_ else None)
         # владелец 17.12: звук на каждой склейке — чаще «вжух», иногда затвор / флеш
         p.sfx = sfx_plan.transitions(p.props, p.sfx, p.props.get("fps", 30), hard_stop=duck_[0] if duck_ else None)
@@ -1773,6 +1777,8 @@ def main(argv=None) -> int:
                     intent += " " + PLACE_NOTE
                 if cut_scene(p):
                     intent += " " + cutaway_mod.NOTE
+                if any(s_.get("full") for s_ in p.props.get("sweeps") or []):
+                    intent += " " + tr3d_mod.NOTE
                 if has_card(p):
                     intent += " " + CARD_NOTE
                 if getattr(p, "block2", False):
@@ -2567,7 +2573,7 @@ def main(argv=None) -> int:
             built.notes += hybrid_mod.apply(built, ctx.lib3d, json.loads((ROOT / "brand.json").read_text()),
                                             "brand_logo/plaire.png" if hybrid_logo else None,
                                             avoid_mid=run_mid, recent_scenes=scene_age,
-                                            allow_open=open_ok())
+                                            allow_open=open_ok(), tr3d=tr3d_day(built))
             for st_ in built.props.get("stages") or []:
                 if st_.get("logo") and hybrid_logo:
                     st_["logoAspect"] = hybrid_logo["aspect"]
@@ -2602,6 +2608,19 @@ def main(argv=None) -> int:
     scene_age = {s_: i_ for i_, d_ in enumerate(used_all.get("days", [])) for s_ in d_.get("scenes3d", [])}
     ctx.recent_scenes = scene_age
 
+    tr_past = tr3d_mod.history(used_all.get("days", []))       # виды 3D-переходов прошлых роликов (planner/tr3d)
+    tr_cfg = tr3d_mod.settings(cfg)
+
+    def tr3d_day(built) -> dict | None:
+        """Очередь 3D-переходов для этого ролика и проверка, что переход не закрыл доказательство хука."""
+        if not tr_cfg["enabled"]:
+            return None
+
+        def ok() -> bool:
+            from planner import proof as proof_mod
+            return not ctx.gates or proof_mod.measure(built, shots_by_id, ctx.fps)["ok"]
+        return {"past": tr_past, "rest_after": tr_cfg["rest_after"], "ok": ok if ok() else None}
+
     def open_ok() -> bool:
         """3D с открытием чехла — не чаще раза в неделю (владелец 19.12: «открывается чехол уже в 12 видео подряд»):
         не было в последние 6 дней и в роликах этого запуска."""
@@ -2614,7 +2633,7 @@ def main(argv=None) -> int:
         for d_ in used_all.get("days", [])[-6:] + [{"mid3d": sorted(run_mid), "scenes3d": run_scenes}]:
             if set(d_.get("mid3d") or []) & set(hm_.OPEN_MID) or set(d_.get("scenes3d") or []) & set(hm_.OPEN_SCENES):
                 return False
-        return True
+        return not any(k_ in tr3d_mod.tr.OPENING for day_ in tr_past[-6:] for k_ in day_ or [])
 
     def remember_run(p) -> None:
         """Ролик готов — следующий ролик запуска берёт другие дубли, другой мир хука и другой 3D-приём
@@ -2640,6 +2659,8 @@ def main(argv=None) -> int:
         if hw:
             ctx.run_hook_worlds.add(hw)
         run_mid.update(getattr(p, "hybrid_mid", None) or [])
+        if getattr(p, "hybrid", None):
+            tr_past.append([p.hybrid["tr3d"]] if p.hybrid.get("tr3d") else [])
         for c_ in p.props.get("clips") or []:             # сцена этого ролика — в конец очереди и для следующего
             if str(c_.get("lib3d") or "").startswith("sc_"):
                 scene_age[c_["lib3d"].rsplit("_", 1)[0]] = len(used_all.get("days", [])) + 1
@@ -2966,7 +2987,8 @@ def main(argv=None) -> int:
                 # гибрид: приёмы середины и сцены Plaire — чередование по дням и очередь сцен (владелец 18.12)
                 "mid3d": [m_ for r in results for m_ in (getattr(r["plan"], "hybrid_mid", None) or [])],
                 "scenes3d": [c_["lib3d"].rsplit("_", 1)[0] for r in results for c_ in r["plan"].props.get("clips", [])
-                             if str(c_.get("lib3d") or "").startswith("sc_")]})
+                             if str(c_.get("lib3d") or "").startswith("sc_")],
+                "tr3d": [k_ for r in results for k_ in [(getattr(r["plan"], "hybrid", None) or {}).get("tr3d")] if k_]})
             used_all["days"] = used_all["days"][-400:]           # история на год: тексты не повторяются
             drive.write_json(f"{dcfg['state']}/used.json", used_all)
         if any(r.get("style") for r in results):
@@ -3060,8 +3082,8 @@ def main(argv=None) -> int:
               "- тексты: " + " → ".join(f"«{sc['text']}»" for sc in p.props['screens']),
               # гибрид (сцены Stage, пролёт, Blender-вставки) — своя строка: прежняя «переход нет, доля 3D 0 %»
               # противоречила замечаниям гибрида («3D 25 % ролика», 19.12)
-              "- 3D: " + ((lambda hy: f"гибрид — сцены {', '.join(hy.get('stages') or []) or 'нет'}, пролёт "
-                                      f"{'на склейке ' + str(hy['sweep']) + '→' + str(hy['sweep'] + 1) if hy.get('sweep') is not None else 'нет'}, "
+              "- 3D: " + ((lambda hy: f"гибрид — сцены {', '.join(hy.get('stages') or []) or 'нет'}, переход "
+                                      f"{tr3d_mod.ABOUT.get(hy.get('tr3d'), 'чехол') + ' на склейке ' + str(hy['sweep']) + '→' + str(hy['sweep'] + 1) if hy.get('sweep') is not None else 'нет'}, "
                                       f"доля 3D {int(hy.get('share3d', 0) * 100)} %")(p.hybrid) if getattr(p, "hybrid", None) else
                           (lambda th: (f"переход {th.get('transition') or 'нет'}, 3D-планы "
                                       f"{', '.join(th.get('segment') or []) or 'нет'}, финал {th.get('endcard') or 'нет'}, модель {th.get('model')}, "

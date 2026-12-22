@@ -76,6 +76,55 @@ def main_hit(shot: str, start: float, dur: float) -> float | None:
     return round(float(best[0]) - start, 3)
 
 
+# 3D-переходы (render3d/transitions): доля воздуха к ударам; громкость главного удара к удару музыки рядом, дБ
+AIR = {"tr_hover": 1.0, "tr_slam": 0.10, "tr_cards": 0.10, "tr_doors": 0.09, "tr_open": 0.12}
+SWEEP_OVER = {"tr_slam": 0.0, "tr_cards": -3.0, "tr_doors": -3.0, "tr_open": -4.0}
+SWEEP_TAIL = 0.30                                              # с: отзвук после последнего кадра перехода
+
+
+def sweep_track(shot: str, color: str, seed: int = 3) -> np.ndarray:
+    """Звук перехода — из движения чехлов: удары кожи, шелест карт, воздух по скорости. Стерео, пик ≈ 0,9. Щелчок
+    магнита в файл не входит: он отдельно, настоящий (audio/live_click)."""
+    from render3d import transitions as tr
+    snd, total = tr.sound(shot, color), tr.SHOTS[shot][1] / 30 + SWEEP_TAIL
+    rng, buf = np.random.default_rng(seed), np.zeros((int(total * physics.SR), 2))
+    for at, force, pan, tone in snd["taps"]:
+        physics._add(buf, physics.tap(rng, float(tone), 0.9 + 0.3 * float(force)), float(at) - 0.001, float(force), float(pan))
+    if snd["taps"]:
+        buf = physics._room(buf, rng)
+        buf /= np.abs(buf).max()
+    v = np.concatenate([snd["air"], np.zeros(int(SWEEP_TAIL * 30))])
+    x = buf + AIR[shot] * physics.air(v, total, seed)[:len(buf)]
+    f = int(0.05 * physics.SR)
+    x[-f:] *= np.linspace(1, 0, f)[:, None]
+    return 0.89 * x / np.abs(x).max()
+
+
+def sweeps(cues: list[dict], specs: list[dict], fps: int, sfx_dir: Path, tag: str = "", log=print) -> list[str]:
+    """Свой звук 3D-перехода и щелчок там, где в нём закрывается чехол. Вместе с «вжухом» — одно событие (t3d)."""
+    from audio import live_click
+    from render3d import transitions as tr
+    names = []
+    for k, s in enumerate(x for x in specs or [] if x.get("full")):
+        shot, color = s["kind"], s["color"]
+        snd, name = tr.sound(shot, color), f"sweep_{tag or 'v'}_{k}.wav"
+        x = sweep_track(shot, color)
+        Path(sfx_dir).mkdir(parents=True, exist_ok=True)
+        physics.write(x, Path(sfx_dir) / name)
+        t = (s["at"] - s["pre"]) / fps
+        cue = {"t": round(max(t, 0.0), 3), "kind": KIND, "gain_db": -12.0, "force": True, "t3d": True, "file": name,
+               "len": round(len(x) / physics.SR, 3)}
+        if shot in SWEEP_OVER:                                # главный удар — вровень с ударом музыки
+            cue |= {"accent": round(tr.CUT[shot] / 30 if shot != "tr_open" else snd["accent"], 3), "over": SWEEP_OVER[shot]}
+        cues.append(cue)
+        for at in snd["clicks"]:                              # владелец 22.12: щелчок — при каждом закрытии чехла
+            cues.append({"t": round(t + at, 3), "kind": "magnet", "gain_db": live_click.GAIN, "force": True, "live": True,
+                         "shut": True, "t3d": True})
+        log(f"  звук 3D-перехода {shot}: из его движения, {cue['len']:.2f} с, ударов {len(snd['taps'])}, щелчков {len(snd['clicks'])}")
+        names.append(name)
+    return names
+
+
 def add(cues: list[dict], clips: list[dict], segments: list, fps: int, sfx_dir: Path, tag: str = "",
         log=print) -> list[str]:
     """Звук сцены — на её бит. → имена собранных файлов (для библиотеки звуков, вид «scene»)."""

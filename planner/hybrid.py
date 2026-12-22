@@ -182,9 +182,8 @@ def _whoosh(plan, t: float, fps: int) -> None:
                      "prefer": ("whoosh", "swoosh")})           # именно «вжух» (владелец 17.12), не «box slide»
 
 
-def _sweep(plan, lib: dict, clips: list, beats: list, three_d: set, C: str, fps: int, sid: str = "") -> dict | None:
-    """3D-пролёт на склейке k−1 → k: оба плана — реальные (не сцена, не тёмная вставка, не финал), чехол — цвета
-    плана B (cut_float, нет — цвета ролика). Пролёт целиком внутри двух планов."""
+def _cuts(plan, clips: list, beats: list, three_d: set, C: str, sid: str = "") -> list[tuple[int, str]]:
+    """Склейки двух реальных планов для 3D-перехода, по предпочтению: (номер плана B, его цвет)."""
     shots = [x for x in (getattr(plan, "shots", None) or []) if x.get("role") != "loop"]
     col = lambda i: (shots[i].get("color") if i < len(shots) else None) or C          # noqa: E731
     cands = []
@@ -201,8 +200,14 @@ def _sweep(plan, lib: dict, clips: list, beats: list, three_d: set, C: str, fps:
     rot = zlib.crc32(sid.encode())                    # сумма кодов букв у id соседних дней — одной чётности
     best = [k for same, k in cands if same == min((c[0] for c in cands), default=False)]
     best = best[rot % len(best):] + best[:rot % len(best)] if best else []
-    for k in best + [k for _, k in sorted(cands) if k not in best]:
-        got = _clip(lib, "cut_float", col(k)) or _clip(lib, "cut_float", C)
+    return [(k, col(k)) for k in best + [k for _, k in sorted(cands) if k not in best]]
+
+
+def _sweep(plan, lib: dict, clips: list, beats: list, three_d: set, C: str, fps: int, sid: str = "") -> dict | None:
+    """3D-пролёт на склейке k−1 → k: оба плана — реальные (не сцена, не тёмная вставка, не финал), чехол — цвета
+    плана B (cut_float, нет — цвета ролика). Пролёт целиком внутри двух планов."""
+    for k, own in _cuts(plan, clips, beats, three_d, C, sid):
+        got = _clip(lib, "cut_float", own) or _clip(lib, "cut_float", C)
         if not got:
             continue
         cid, e = got
@@ -223,7 +228,7 @@ def _sweep(plan, lib: dict, clips: list, beats: list, three_d: set, C: str, fps:
 
 
 def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set | None = None,
-          recent_scenes: dict | None = None, allow_open: bool = True) -> list[str]:
+          recent_scenes: dict | None = None, allow_open: bool = True, tr3d: dict | None = None) -> list[str]:
     """Переделывает план в гибрид. Возвращает замечания для отчёта; план без нужных клипов не трогает.
     avoid_mid — 3D-приёмы середины, уже взятые роликами этого запуска и последним днём (feature_open / dark /
     feature_float / scene): следующий ролик берёт другой, если может (владелец 17.12 вечер: «3 уникальных видео»).
@@ -465,19 +470,36 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
         used.add(ci)
     # --- 3D-переход (владелец 19.12: «нет 3D переходов, хотя они были бы уместны»): пролёт чехла Blender на склейке
     # двух реальных планов — лучше там, где меняется цвет чехла (пролёт «меняет» чехол), и раньше в ролике
-    sweep = _sweep(plan, lib, clips, beats, three_d, C, fps, sid)
-    if sweep:
-        p["sweeps"] = [sweep]
-        k = sweep["clip"]
-        # фон «следит» за чехлом: оба плана рвутся в сторону его полёта (whip_blur), склейка — когда чехол в центре
-        clips[k]["transitionIn"] = {"type": "whip_blur", "frames": SWEEP_WHIP + 1, "dir": sweep["dir"]}
-        clips[k - 1]["transitionOut"] = {"type": "whip_blur", "frames": SWEEP_WHIP, "dir": sweep["dir"]}
-        _whoosh(plan, sweep["at"] / fps - 0.1, fps)
-        notes.append(f"гибрид: 3D-пролёт чехла ({sweep['color']}, целиком) на склейке {k}→{k + 1}, фон — рывок за ним")
     p["stages"] = sorted(stages, key=lambda s: s["from"])
     p["flashes"] = flashes
+    # владелец 22.12: «разнообразие 3д роликов с 3д переходами» — виды tr_* по очереди (planner/tr3d), пролёт — один из них
+    from planner import tr3d as kinds
+    past, sweep, rest = (tr3d or {}).get("past") or [], None, False
+    if tr3d and any(k.startswith("tr_") for k in lib):
+        rest = bool(three_d) and kinds.resting(past, tr3d.get("rest_after") or kinds.REST_AFTER)
+        if not rest:
+            sweep = kinds.place(plan, lib, _cuts(plan, clips, beats, three_d, C, sid), fps, sid, past, allow_open,
+                                SWEEP_WHIP, tr3d.get("ok"))
+    if isinstance(sweep, dict):
+        k = sweep["clip"]
+        notes.append(f"гибрид: 3D-переход «{sweep['kind']}» ({kinds.ABOUT[sweep['kind']]}, {sweep['color']}) на склейке "
+                     f"{k}→{k + 1}")
+    elif rest:
+        sweep = None
+        notes.append("гибрид: сегодня без 3D-перехода — был в последних роликах подряд; 3D в ролике — сценой")
+    else:
+        sweep = _sweep(plan, lib, clips, beats, three_d, C, fps, sid)
+        if sweep:
+            p["sweeps"] = [sweep]
+            k = sweep["clip"]
+            # фон «следит» за чехлом: оба плана рвутся в сторону его полёта (whip_blur), склейка — когда чехол в центре
+            clips[k]["transitionIn"] = {"type": "whip_blur", "frames": SWEEP_WHIP + 1, "dir": sweep["dir"]}
+            clips[k - 1]["transitionOut"] = {"type": "whip_blur", "frames": SWEEP_WHIP, "dir": sweep["dir"]}
+            _whoosh(plan, sweep["at"] / fps - 0.1, fps)
+            notes.append(f"гибрид: 3D-пролёт чехла ({sweep['color']}, целиком) на склейке {k}→{k + 1}, фон — рывок за ним")
     share = (sum(clips[i]["durationInFrames"] for i in three_d)) / max(1, p["durationInFrames"])
     plan.hybrid = {"stages": [s["kind"] for s in p["stages"]], "sweep": (sweep or {}).get("clip"),
+                   "tr3d": (sweep.get("kind") or kinds.FLY) if sweep else None,
                    "dark": [c.get("lib3d") for c in clips if str(c.get("lib3d") or "").startswith("dark_")],
                    "scenes": [c.get("lib3d") for c in clips if str(c.get("lib3d") or "").startswith("sc_")],
                    "field": field, "share3d": round(share, 2), "decor": sum(1 for s in p["stages"] if s.get("bg")),

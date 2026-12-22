@@ -94,6 +94,10 @@ def _covered(props: dict, fps: int) -> list[tuple[float, float]]:
         for x in props.get(key) or []:
             if "from" in x and "durationInFrames" in x:
                 out.append((x["from"] / fps, (x["from"] + x["durationInFrames"]) / fps))
+    for x in props.get("sweeps") or []:                   # 3D-переход: кадры, в которые чехлы закрывают середину
+        if x.get("hide"):
+            a = x["at"] - x["pre"]
+            out.append(((a + x["hide"][0]) / fps, (a + x["hide"][1]) / fps))
     return out
 
 

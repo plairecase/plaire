@@ -66,8 +66,8 @@ SAME_OUTSIDE = {"ed2602bde2": "510ec23dfa"}
 
 def opening() -> set:
     """Планы, где видно, что внутри чехла."""
-    from render3d import blender_pack as pack, blender_scenes as scenes
-    return {"open_reveal", "sc_mo_open", *pack.OPENING, *scenes.OPENING}
+    from render3d import blender_pack as pack, blender_scenes as scenes, transitions as tr
+    return {"open_reveal", "sc_mo_open", *pack.OPENING, *scenes.OPENING, *tr.OPENING}
 
 
 def twin_key(shot: str | None = None) -> str:
@@ -101,8 +101,8 @@ def script_hash(shot: str | None = None) -> str:
     своей функции сцены и sets.py (материалы декорации), студийные — только от blender_library.py и лукдева: правка
     пакета или сцен не перерисовывает студийную библиотеку, правка одной сцены — другие сцены и пакет."""
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, motion_scenes as mo, sea_scenes as sea
-    for own in (sea, mo):                                  # свой свет и своё движение — ключ считает сам модуль
+    from render3d import blender_scenes as scenes, motion_scenes as mo, sea_scenes as sea, transitions as tr
+    for own in (sea, mo, tr):                              # свой свет и своё движение — ключ считает сам модуль
         if shot in own.SHOTS:
             return hashlib.sha1(own.source_key(shot).encode()).hexdigest()[:10]
     h = hashlib.sha1()
@@ -119,15 +119,15 @@ def script_hash(shot: str | None = None) -> str:
 def all_shots() -> dict:
     from render3d import blender_library as bl
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, motion_scenes as mo, sea_scenes as sea
-    return {**bl.SHOTS, **pack.SHOTS, **scenes.SHOTS, **sea.SHOTS, **mo.SHOTS}
+    from render3d import blender_scenes as scenes, motion_scenes as mo, sea_scenes as sea, transitions as tr
+    return {**bl.SHOTS, **pack.SHOTS, **scenes.SHOTS, **sea.SHOTS, **mo.SHOTS, **tr.SHOTS}
 
 
 def module_of(shot: str):
     from render3d import blender_library as bl
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, motion_scenes as mo, sea_scenes as sea
-    return next((m for m in (pack, scenes, sea, mo) if shot in m.SHOTS), bl)
+    from render3d import blender_scenes as scenes, motion_scenes as mo, sea_scenes as sea, transitions as tr
+    return next((m for m in (pack, scenes, sea, mo, tr) if shot in m.SHOTS), bl)
 
 
 def shot_kind(shot: str) -> str:
@@ -270,7 +270,7 @@ def stills(shots, models: dict, tunes: dict, out: Path, lc: dict | None = None) 
     import numpy as np
     from render3d import blender_library as bl
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes
+    from render3d import blender_scenes as scenes, transitions as tr
     rows = []
     for shot in shots:
         for col in (COLORS if shot != "two_colours" else ("cognac",)):
@@ -287,6 +287,8 @@ def stills(shots, models: dict, tunes: dict, out: Path, lc: dict | None = None) 
                 if shot in pack.SHOTS:
                     sc, info = pack.build(shot, model_arg(lc, col), col, pack.SHOTS[shot][1],
                                           tunes.get(col, {}).get("tune"))
+                elif shot in tr.SHOTS:
+                    sc, info = tr.build(shot, col), {"rig_curves": 0}
                 elif shot_kind(shot) == "scene":
                     sc, info = module_of(shot).build(shot, model_arg(lc, col), col, all_shots()[shot][1],
                                                      tunes.get(col, {}).get("tune"))
@@ -361,8 +363,8 @@ def cmd_plan(a) -> int:
         cv2.imwrite(str(WORK / "colour.jpg"), np.vstack([np.hstack(p) for p in swatches]))
 
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, motion_scenes as mo, sea_scenes as sea
-    own = [*sea.SHOTS, *mo.SHOTS] if is_twin(lc) else []         # с физикой и motion — только с новым чехлом
+    from render3d import blender_scenes as scenes, motion_scenes as mo, sea_scenes as sea, transitions as tr
+    own = [*tr.SHOTS, *sea.SHOTS, *mo.SHOTS] if is_twin(lc) else []   # переходы, физика и motion — только с новым чехлом
     shots = (lc["shots"] or list(bl.SHOTS)) + (lc.get("pack_shots") or list(pack.SHOTS)) \
         + (lc.get("scene_shots") or [*scenes.SHOTS, *own])
     if a.shots:                                                  # названные вручную — даже если их нет в scene_shots
@@ -532,6 +534,7 @@ def cmd_finish(a) -> int:
     import cv2
     import numpy as np
     from analyze import drive
+    from render3d import transitions as tr
     cfg = _cfg()
     shots = all_shots()
     state = cfg["drive"]["state"]
@@ -567,7 +570,7 @@ def cmd_finish(a) -> int:
         plates = json.loads(plates_j.read_text()) if plates_j.exists() else []
         plates = [pl for pl in plates if (d / pl["file"]).exists()]
         plate0 = d / plates[0]["file"] if plates else None        # для листа превью (до переименования на Диске)
-        if plates:
+        if plates or x["shot"] in tr.SHADOW:
             print(f"  {cid}: шум ловушки тени убран в {clean_alpha(d)} кадрах", flush=True)
         vid = out / f"{cid}{tail}.{'webm' if kind == 'alpha' else 'mp4'}"
         if not encode(d, vid):
@@ -578,6 +581,8 @@ def cmd_finish(a) -> int:
                  "file": vid.name, "frames": len(pngs), "fps": 30, "kind": kind, "alpha": kind == "alpha",
                  "desc": shots[x["shot"]][0], "key": x["key"], "open_max": open_max(x["shot"]),
                  "rendered": time.strftime("%Y-%m-%d"), "bytes": vid.stat().st_size}
+        if x["shot"] in tr.SHOTS:                              # переход: кадр склейки и что делает съёмка под чехлом
+            entry |= {"cut": tr.CUT[x["shot"]], "world": tr.WORLD[x["shot"]], "dir": tr.SIDE[x["color"]]}
         if kind == "scene":                                    # сцена Plaire: цвет надписи бита и конец действия
             from render3d import blender_scenes as scenes
             entry["ink"] = scenes.ink_of(pngs[::max(1, len(pngs) // 6)])
