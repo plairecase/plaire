@@ -41,6 +41,13 @@ STONE = (0.86, 0.82, 0.76)         # травертин
 CASE_H = 0.6                       # длинная сторона чехла в сцене, м (настоящий 8 см — масштаб для глубины резкости)
 CAM_DIST = 3.6                     # чехол ≈ 55 % ширины кадра 9:16 (владелец 16.12: «слишком сильный зум»)
 DEFAULT_TUNE = {"black": {"value": 0.35, "spec": 0.5}, "cognac": {"spec": 0.7}}
+TWIN = "twin"                      # вместо пути к GLB: точный двойник чехла (case_v3, case_look)
+
+
+def start_tune(model: str, color: str) -> dict:
+    """Материал до подстройки: у двойника цвет уже снят с реальных кадров — только уровень блика."""
+    d = DEFAULT_TUNE.get(color, {})
+    return {k: v for k, v in d.items() if k == "spec"} if model == TWIN else dict(d)
 
 
 def _ease(t: float) -> float:
@@ -271,6 +278,9 @@ def import_case(path: str, color: str, angles: list[float], tune: dict | None = 
     """
     import bpy
     from mathutils import Matrix
+    if path == TWIN:
+        from render3d import case_look
+        return case_look.library_case(color, angles, tune, CASE_H, DEFAULT_TUNE[color]["spec"])
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=path)
     objs = [o for o in bpy.data.objects if o not in before]
@@ -474,7 +484,9 @@ def render(sc, out: Path, samples: int, res: tuple[int, int], still: float | Non
     sc.cycles.max_bounces, sc.cycles.diffuse_bounces, sc.cycles.glossy_bounces = 4, 2, 3
     sc.cycles.transmission_bounces, sc.cycles.volume_bounces, sc.cycles.transparent_max_bounces = 2, 0, 4
     sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False
-    sc.render.use_persistent_data = True                   # текстуры и BVH не пересобираются на каждом кадре
+    # сцену между кадрами не переиспользуем: тронувшийся чехол на отдельных кадрах освещался по старой позе
+    # (чёрный мелькал белым, 22.12); пересборка — секунды на кадр
+    sc.render.use_persistent_data = False
     from render3d import lookdev
     lookdev.motion_blur(sc)
     sc.render.resolution_x, sc.render.resolution_y = res
@@ -543,7 +555,7 @@ def next_tune(t: dict, real, got) -> dict:
 def calibrate(model: str, color: str, real_lab, out: Path, tries: int = 5, target: float = 3.0) -> dict:
     """Подбор материала 3D под реальный кадр: рендер 3/4 без фона → ΔE2000 → шаг; лучшая попытка."""
     from render3d.check_models import delta_e2000
-    t = dict(DEFAULT_TUNE.get(color, {}))
+    t = start_tune(model, color)
     best = None
     log = []
     for i in range(tries):

@@ -26,6 +26,44 @@ FOIL = (1.0, 0.56, 0.085)
 NICKEL = (0.78, 0.76, 0.73)
 
 
+def brand_logo(to: Path | None = None) -> Path:
+    """Логотип владельца: в репозитории его нет — качаем по адресу из config.json. Без него чехлы вышли бы без
+    тиснения, поэтому не скачался — ошибка, а не рендер впустую."""
+    import json
+    import time
+    if not LOGO.exists():
+        from render import logo
+        cfg = json.loads((LOGO.parents[3] / "config.json").read_text(encoding="utf-8"))
+        for i in range(4):
+            if logo.fetch(cfg["hybrid"]["logo_url"], LOGO):
+                break
+            time.sleep(5 * (i + 1))
+        else:
+            raise RuntimeError("логотип не скачался — чехлы вышли бы без тиснения")
+    if to:
+        to.write_bytes(LOGO.read_bytes())
+    return LOGO
+
+
+def tuned(rgb, tune: dict | None):
+    """Цвет кожи с подстройкой библиотеки (hue °, sat ×, value × — render3d/blender_library.calibrate)."""
+    import colorsys
+    t = tune or {}
+    h, s, v = colorsys.rgb_to_hsv(*rgb)
+    return colorsys.hsv_to_rgb((h + float(t.get("hue", 0.0)) / 360.0) % 1.0, min(s * float(t.get("sat", 1.0)), 1.0),
+                               v * float(t.get("value", 1.0)))
+
+
+def look(color: str, tune: dict | None = None) -> dict:
+    """Цвета чехла с подстройкой: кожа, урез, нить и ремешок меняются вместе (нить — в тон коже)."""
+    lk = dict(LOOK[color])
+    for k in ("leather", "edge", "thread", "strap"):
+        lk[k] = tuned(lk[k], tune)
+    lk["shine"] = float((tune or {}).get("shine", 1.0))
+    lk["spec"] *= lk["shine"]
+    return lk
+
+
 # ------------------------------------------------------------------ узлы
 class _G:
     """Короткая запись графа материала."""
@@ -83,9 +121,9 @@ class _G:
         return n.outputs["Vector"]
 
 
-def leather(color: str, name: str = "leather", inner: bool = False):
+def leather(color: str, name: str = "leather", inner: bool = False, tune: dict | None = None):
     """Кожа: ячейки зерна ~0.8 мм с тонкими складками, мелкая пора, мягкие пятна тона, живой блик."""
-    lk = LOOK[color]
+    lk = look(color, tune)
     g = _G(f"{name}_{color}")
     st = g.attr("st")
     warp = g.noise(st, 0.55, 2.0)
@@ -125,11 +163,12 @@ def leather(color: str, name: str = "leather", inner: bool = False):
     return g.m
 
 
-def edge_paint(color: str):
+def edge_paint(color: str, tune: dict | None = None):
+    lk = look(color, tune)
     g = _G(f"edge_{color}")
-    g.b.inputs["Base Color"].default_value = (*LOOK[color]["edge"], 1)
+    g.b.inputs["Base Color"].default_value = (*lk["edge"], 1)
     g.b.inputs["Roughness"].default_value = 0.36
-    g.b.inputs["Coat Weight"].default_value = 0.25
+    g.b.inputs["Coat Weight"].default_value = 0.25 * lk["shine"]
     g.b.inputs["Coat Roughness"].default_value = 0.2
     n = g.noise(g.attr("st"), 1.6, 3.0)
     bump = g.node("ShaderNodeBump")
@@ -200,12 +239,12 @@ def _join(sets):
     return np.concatenate(vs), np.concatenate(qs), np.concatenate(ms), np.concatenate(ss)
 
 
-def materials(color: str, inside: bool = True) -> list:
-    lk = LOOK[color]
-    ms = [leather(color), edge_paint(color), leather(color, "lining", True),
-          plain(f"thread_{color}", lk["thread"], 0.62, sheen=0.15)]
+def materials(color: str, inside: bool = True, tune: dict | None = None) -> list:
+    lk = look(color, tune)
+    ms = [leather(color, tune=tune), edge_paint(color, tune), leather(color, "lining", True, tune),
+          plain(f"thread_{color}", lk["thread"], 0.62, sheen=0.15 * lk["shine"])]
     if inside:
-        ms += [plain(f"strap_{color}", lk["strap"], 0.72, sheen=0.25, noise=(55.0, U * 0.06)),
+        ms += [plain(f"strap_{color}", lk["strap"], 0.72, sheen=0.25 * lk["shine"], noise=(55.0, U * 0.06)),
                plain("foil", FOIL, 0.30, metal=1.0, noise=(9.0, U * 0.10)),
                plain("nickel", NICKEL, 0.20, metal=1.0)]
     return ms
@@ -237,9 +276,9 @@ def closed(color: str, name: str | None = None, detail: float = 1.0):
     return mesh(name or f"case_{color}", v, q, materials(color, False), m, st)
 
 
-def opening(color: str, angles, name: str | None = None, detail: float = 1.0):
+def opening(color: str, angles, name: str | None = None, detail: float = 1.0, tune: dict | None = None):
     """Чехол с раскрытием: формы на углах angles (°, по возрастанию); угол — через set_angle()."""
-    mats = materials(color, True)
+    mats = materials(color, True, tune)
     first = case_mesh(angles[0], True, detail)
     ob = mesh(name or f"open_{color}", first[0], first[1], mats, first[2], first[3])
     ob.shape_key_add(name="Basis")
@@ -261,3 +300,46 @@ def set_angle(ob, deg: float, frame: float | None = None) -> None:
     sk.eval_time = float(np.interp(deg, an, fr))
     if frame is not None:
         sk.keyframe_insert("eval_time", frame=frame)
+
+
+# ------------------------------------------------------------------ чехол для библиотеки 3D-планов (blender_library.py)
+def library_case(color: str, angles, tune: dict | None = None, height: float = 0.6, spec0: float = 1.0,
+                 detail: float = 1.0):
+    """Двойник вместо модели GLB в любой сцене библиотеки: держатель (его и анимируют), толщина в сцене, объекты, число
+    ключей угла. Масштаб — height на 80 мм; оси как у GLB: лицо к камере (−Y), петля слева, тиснение справа внизу.
+
+    angles — угол створки по кадрам (кадр 1 — angles[0]); tune — подстройка к реальному кадру (blender_library), её
+    spec — доля от spec0 (блик тёмных планов вдвое слабее)."""
+    global U
+    import bpy
+    brand_logo()
+    t = dict(tune or {})
+    t["shine"] = float(t.get("spec", spec0)) / spec0
+    top = max(angles)
+    nodes = [0.0] if top < 0.01 else [float(x) for x in np.linspace(0.0, top, max(2, int(np.ceil(top / 4.0)) + 1))]
+    keep, U = U, height / cv.H
+    try:
+        ob = opening(color, nodes, f"twin_{color}", detail, t)
+    finally:
+        U = keep
+    for i, word in ((4, "window_strap"), (5, "window_foil"), (6, "magnet")):        # по этим словам ищут точки выносок
+        ob.material_slots[i].material.name = f"{word}_{color}"
+    v = np.empty(len(ob.data.vertices) * 3, np.float32)
+    ob.data.vertices.foreach_get("co", v)
+    v = v.reshape(-1, 3)
+    bpy.ops.object.empty_add(location=(0, 0, 0))
+    holder = bpy.context.object
+    holder.name = f"case_{color}"
+    ob.parent = holder
+    ob.location = -(v.min(0) + v.max(0)) / 2                                 # держатель — в середине закрытого чехла
+    n = 0
+    if len(nodes) > 1:
+        from render3d.blender_library import _anim_curves
+        for i, a in enumerate(angles):
+            set_angle(ob, a, i + 1)
+            n += 1
+        for fc in _anim_curves(ob.data.shape_keys)[1]:
+            for k in fc.keyframe_points:
+                k.interpolation = "LINEAR"
+    bpy.context.view_layer.update()
+    return holder, float(v[:, 1].max() - v[:, 1].min()), [ob], n

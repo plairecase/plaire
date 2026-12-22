@@ -1880,7 +1880,8 @@ def main(argv=None) -> int:
     if c3.get("blender", {}).get("use_library", True):
         try:
             man3 = {} if args.local else drive.read_json(f"{dcfg['state']}/3d_library/manifest.json", {})
-            ctx.lib3d = {k: v for k, v in (man3.get("clips") or {}).items() if v.get("file")}
+            from render3d.library_plan import daily_clips
+            ctx.lib3d = daily_clips(man3, bool(c3.get("blender", {}).get("twin")))
         except Exception as e:                           # noqa: BLE001 — без библиотеки — Three.js, как раньше
             print(f"  3D-библиотека недоступна: {e}", flush=True)
         print(f"  3D-библиотека Blender: {len(ctx.lib3d)} клипов", flush=True)

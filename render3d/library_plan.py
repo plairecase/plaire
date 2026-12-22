@@ -39,9 +39,42 @@ def _cfg() -> dict:
 
 
 def lib_cfg(cfg: dict) -> dict:
-    d = {"shots": None, "samples": 24, "res": "1080x1920", "parts": PARTS}
+    """Настройки библиотеки. case: glb — модель владельца, twin — точный двойник (case_v3); LIB_CASE и LIB_MAX — для
+    ручного запуска. max_clips — не больше стольких клипов за запуск (первыми — first), остальное — в следующий."""
+    d = {"shots": None, "samples": 24, "res": "1080x1920", "parts": PARTS, "case": "glb", "max_clips": 0, "first": []}
     d.update(cfg.get("3d", {}).get("blender", {}))
+    d["case"] = os.environ.get("LIB_CASE") or d["case"]
+    d["max_clips"] = int(os.environ.get("LIB_MAX") or d["max_clips"] or 0)
     return d
+
+
+def is_twin(lc: dict) -> bool:
+    return lc["case"] == "twin"
+
+
+def store(lc: dict) -> tuple[str, str, str]:
+    """(раздел клипов, раздел цвета, добавка к имени файла): клипы двойника лежат рядом с прежними, а не вместо."""
+    return ("twin", "tunes_twin", "_v3") if is_twin(lc) else ("clips", "tunes", "")
+
+
+def twin_key() -> str:
+    return "twin-" + hashlib.sha1(b"".join((ROOT / "render3d" / f).read_bytes()
+                                           for f in ("case_v3.py", "case_look.py"))).hexdigest()[:10]
+
+
+def model_arg(lc: dict, color: str) -> str:
+    from render3d import blender_library as bl
+    return bl.TWIN if is_twin(lc) else str(MODELS / f"{color}.glb")
+
+
+def pick_clips(include: list[dict], lc: dict) -> list[dict]:
+    """Не больше max_clips клипов за запуск; первыми — планы из first (по порядку), дальше как в плане."""
+    top = int(lc.get("max_clips") or 0)
+    order = {s: i for i, s in enumerate(lc.get("first") or [])}
+    ids = list(dict.fromkeys(x["clip"] for x in sorted(include, key=lambda x: order.get(x["shot"], len(order)))))
+    if top:
+        ids = ids[:top]
+    return [x for c in ids for x in include if x["clip"] == c]
 
 
 def script_hash(shot: str | None = None) -> str:
@@ -193,8 +226,9 @@ def clean_alpha(frames_dir: Path, floor: int = 7) -> int:
     return n
 
 
-def stills(shots, models: dict, tunes: dict, out: Path) -> Path | None:
+def stills(shots, models: dict, tunes: dict, out: Path, lc: dict | None = None) -> Path | None:
     """Быстрая проверка постановки: каждый план × цвет в 3 моментах (540×960, 16 сэмплов) → лист."""
+    lc = lc or lib_cfg({})
     import cv2
     import numpy as np
     from render3d import blender_library as bl
@@ -208,20 +242,20 @@ def stills(shots, models: dict, tunes: dict, out: Path) -> Path | None:
             ims = []
             plate = None
             if shot in pack.SHOTS and pack.kind(shot) == "alpha":   # декорация под кадры — как в монтаже
-                pl = pack.plates(shot, str(MODELS / f"{col}.glb"), col, tunes.get(col, {}).get("tune"),
+                pl = pack.plates(shot, model_arg(lc, col), col, tunes.get(col, {}).get("tune"),
                                  out / f"{shot}_{col}_plate", res=(972, 1728), samples=16)
                 plate = out / f"{shot}_{col}_plate" / pl[0]["file"]
             for at in STILL_AT:
                 other = "black" if col == "cognac" else "cognac"
                 if shot in pack.SHOTS:
-                    sc, info = pack.build(shot, str(MODELS / f"{col}.glb"), col, pack.SHOTS[shot][1],
+                    sc, info = pack.build(shot, model_arg(lc, col), col, pack.SHOTS[shot][1],
                                           tunes.get(col, {}).get("tune"))
                 elif shot in scenes.SHOTS:
-                    sc, info = scenes.build(shot, str(MODELS / f"{col}.glb"), col, scenes.SHOTS[shot][1],
+                    sc, info = scenes.build(shot, model_arg(lc, col), col, scenes.SHOTS[shot][1],
                                             tunes.get(col, {}).get("tune"))
                 else:
-                    sc, info = bl.build(shot, str(MODELS / f"{col}.glb"), col, bl.SHOTS[shot][1],
-                                        str(MODELS / f"{other}.glb") if shot == "two_colours" else None,
+                    sc, info = bl.build(shot, model_arg(lc, col), col, bl.SHOTS[shot][1],
+                                        model_arg(lc, other) if shot == "two_colours" else None,
                                         tunes.get(col, {}).get("tune"), tunes.get(other, {}).get("tune"))
                 p = bl.render(sc, out / f"{shot}_{col}_{int(at * 100)}", 16, (540, 960), still=at)[0]
                 im = cv2.resize(on_plate(p, plate) if plate else flat(p), (270, 480))
@@ -246,18 +280,19 @@ def cmd_plan(a) -> int:
     WORK.mkdir(parents=True, exist_ok=True)
     state = cfg["drive"]["state"]
     manifest = drive.read_json(f"{state}/{LIB_DIR}/manifest.json", {}) or {}
-    models = fetch_models(drive, cfg)
+    clips_at, tunes_at, _ = store(lc)
+    models = {c: {"Name": "двойник"} for c in COLORS} if is_twin(lc) else fetch_models(drive, cfg)
     if not models:
         print("::warning::в Plaire／3D нет моделей cognac/black (.glb)")
         _out("matrix", {"include": []})
         return 0
     sh = script_hash()
-    keys = {c: model_key(f) for c, f in models.items()}
+    keys = {c: twin_key() if is_twin(lc) else model_key(f) for c, f in models.items()}
     report = [f"# 3D-библиотека Blender — план ({time.strftime('%Y-%m-%d %H:%M', time.gmtime())} UTC)", "",
               f"- скрипт: {sh}; модели: " + ", ".join(f"{c} — {f['Name']}" for c, f in models.items())]
 
     # 1. цвет 3D к реальному кадру (только если модель или скрипт изменились)
-    tunes = dict(manifest.get("tunes", {}))
+    tunes = dict(manifest.get(tunes_at, {}))
     swatches = []
     for col in models:
         old = tunes.get(col, {})
@@ -270,10 +305,10 @@ def cmd_plan(a) -> int:
             print(f"  реальный кадр {col} недоступен: {e}", flush=True)
             lab = None
         if lab is None:
-            tunes[col] = {"key": f"{keys[col]}|{sh}", "tune": dict(bl.DEFAULT_TUNE.get(col, {})), "dE": None}
+            tunes[col] = {"key": f"{keys[col]}|{sh}", "tune": bl.start_tune(model_arg(lc, col), col), "dE": None}
             report.append(f"- цвет {col}: реального кадра нет — по умолчанию {tunes[col]['tune']}")
             continue
-        res = bl.calibrate(str(MODELS / f"{col}.glb"), col, lab, WORK / "cal")
+        res = bl.calibrate(model_arg(lc, col), col, lab, WORK / "cal")
         tunes[col] = {"key": f"{keys[col]}|{sh}", "tune": res["tune"], "dE": res["dE"],
                       "real_lab": [round(x, 1) for x in lab]}
         report.append(f"- цвет {col}: ΔE2000 {res['dE']} → материал {res['tune']} (попыток {len(res['log'])})")
@@ -297,11 +332,11 @@ def cmd_plan(a) -> int:
     shots = [s for s in dict.fromkeys(shots) if s in all_shots()]
     report.append(f"- планы: {', '.join(shots)}")
     if a.stills:
-        sheet = stills(shots, models, tunes, WORK / "stills")
+        sheet = stills(shots, models, tunes, WORK / "stills", lc)
         report.append(f"- проверочные кадры: {'stills.jpg' if sheet else 'нет'}")
     # 2. что рендерить: изменилась модель / скрипт / нет клипа — или --force
     include = []
-    clips = manifest.get("clips", {})
+    clips = manifest.get(clips_at, {})
     for shot in ([] if a.stills else shots):
         for col in (COLORS if shot != "two_colours" else ("cognac",)):
             if col not in models or (shot == "two_colours" and len(models) < 2):
@@ -313,7 +348,11 @@ def cmd_plan(a) -> int:
                 continue
             for k in range(int(lc["parts"])):
                 include.append({"clip": cid, "shot": shot, "color": col, "part": f"{k}/{lc['parts']}", "key": key})
-    report.append(f"- к рендеру: {len({x['clip'] for x in include})} клипов, {len(include)} кусков")
+    due = len({x["clip"] for x in include})
+    include = pick_clips(include, lc)
+    now = len({x["clip"] for x in include})
+    report.append(f"- к рендеру: {now} клипов, {len(include)} кусков"
+                  + (f" (ещё {due - now} — в следующие запуски)" if due > now else ""))
     (WORK / "plan_report.md").write_text("\n".join(report) + "\n")
     (WORK / "tunes.json").write_text(json.dumps(tunes, ensure_ascii=False))
     print("\n".join(report), flush=True)
@@ -328,11 +367,12 @@ def cmd_render(a) -> int:
     from render3d import blender_library as bl
     cfg = _cfg()
     lc = lib_cfg(cfg)
-    fetch_models(drive, cfg)
+    if not is_twin(lc):
+        fetch_models(drive, cfg)
     tp = WORK / "tunes.json"
     tunes = json.loads(tp.read_text()) if tp.exists() else {}
     other = "black" if a.color == "cognac" else "cognac"
-    args = ["--model", str(MODELS / f"{a.color}.glb"), "--color", a.color, "--shot", a.shot,
+    args = ["--model", model_arg(lc, a.color), "--color", a.color, "--shot", a.shot,
             "--out", str(WORK / "frames" / clip_id(a.shot, a.color)), "--samples", str(lc["samples"]),
             "--res", lc["res"], "--part", a.part,
             "--tune", json.dumps(tunes.get(a.color, {}).get("tune") or {})]
@@ -343,7 +383,7 @@ def cmd_render(a) -> int:
     if a.shot in scenes.SHOTS:
         return scenes.main(args)
     if a.shot == "two_colours":
-        args += ["--model2", str(MODELS / f"{other}.glb"), "--tune2", json.dumps(tunes.get(other, {}).get("tune") or {})]
+        args += ["--model2", model_arg(lc, other), "--tune2", json.dumps(tunes.get(other, {}).get("tune") or {})]
     return bl.main(args)
 
 
@@ -368,6 +408,12 @@ def encode(frames_dir: Path, out: Path) -> bool:
     return subprocess.run(cmd).returncode == 0
 
 
+def daily_clips(man: dict, twin: bool = False) -> dict:
+    """Клипы для ролика дня; twin (config 3d.blender.twin) — где готов новый чехол, берём его, где нет — прежний."""
+    clips = {**(man.get("clips") or {}), **((man.get("twin") or {}) if twin else {})}
+    return {k: v for k, v in clips.items() if v.get("file")}
+
+
 def cmd_finish(a) -> int:
     import cv2
     import numpy as np
@@ -376,10 +422,11 @@ def cmd_finish(a) -> int:
     shots = all_shots()
     state = cfg["drive"]["state"]
     manifest = drive.read_json(f"{state}/{LIB_DIR}/manifest.json", {}) or {}
-    manifest.setdefault("clips", {})
+    clips_at, tunes_at, tail = store(lib_cfg(cfg))
+    manifest.setdefault(clips_at, {})
     tunes_p = WORK / "tunes.json"
     if tunes_p.exists():
-        manifest["tunes"] = json.loads(tunes_p.read_text())
+        manifest[tunes_at] = json.loads(tunes_p.read_text())
     plan = json.loads(os.environ.get("PLAN_MATRIX") or '{"include": []}')["include"]
     by_clip: dict[str, dict] = {}
     for x in plan:
@@ -408,7 +455,7 @@ def cmd_finish(a) -> int:
         plate0 = d / plates[0]["file"] if plates else None        # для листа превью (до переименования на Диске)
         if plates:
             print(f"  {cid}: пелена ловушки тени убрана в {clean_alpha(d)} кадрах", flush=True)
-        vid = out / f"{cid}.{'webm' if kind == 'alpha' else 'mp4'}"
+        vid = out / f"{cid}{tail}.{'webm' if kind == 'alpha' else 'mp4'}"
         if not encode(d, vid):
             lines.append(f"- ❌ {cid}: ffmpeg не собрал")
             continue
@@ -428,12 +475,12 @@ def cmd_finish(a) -> int:
         if plates:                                             # декорация: плиты по вариантам поля (render3d/sets.py)
             from render3d import sets
             for pl in plates:
-                name = f"{cid}_{pl['file']}"
+                name = f"{cid}{tail}_{pl['file']}"
                 drive.upload(d / pl["file"], f"{state}/{LIB_DIR}/{name}")
                 pl["file"] = name
             entry["plates"] = plates
             entry["overscan"] = sets.OVERSCAN
-        manifest["clips"][cid] = entry
+        manifest[clips_at][cid] = entry
         lines.append(f"- ✅ {cid}: {len(pngs)} кадров, {vid.stat().st_size // 1024} КБ"
                      f"{', точки деталей' if pts.exists() else ''}"
                      f"{', декорация: ' + ', '.join(pl['field'] + ' → текст ' + pl['ink'] for pl in plates) if plates else ''}"
