@@ -85,7 +85,9 @@ def grid_unit(beats: list | None, pace: str) -> tuple[float, float]:
     return 60.0 / bpm, bpm
 
 
-def validate(script: dict, unit: float) -> list[str]:
+def validate(script: dict, unit: float, carded: bool = False) -> list[str]:
+    """Ошибки сценария при такой длине доли. carded — вместо лупа будет карточка конца: его длина не важна (22.12:
+    на треках от 128 BPM сценарий выбывал из-за «луп короче 0.5 с», хотя лупа в ролике нет)."""
     errs = unknown(script)
     # луп Apple (a_hard_stop_loop) проверяется как обычный луп — так же, как его собирает build()
     beats = [({**b, "role": "loop", **LOOP_ALIASES[b["role"]]} if b.get("role") in LOOP_ALIASES else b)
@@ -109,7 +111,8 @@ def validate(script: dict, unit: float) -> list[str]:
                 errs.append(f"бит {b['n']}: «{txt}» — {nl} строки на экране в {lay}, максимум 2 (сократить в сценарии)")
             if d + 1e-6 < reading_s(txt):
                 errs.append(f"бит {b['n']}: «{txt}» читается {reading_s(txt):.2f} с, а бит {d:.2f} с — сократить текст")
-        if d + 1e-6 < BEATS.get(b["role"], {}).get("min_s", 0.5):
+        if d + 1e-6 < BEATS.get(b["role"], {}).get("min_s", 0.5) and not (
+                carded and b is beats[-1] and b["role"] == "loop"):
             errs.append(f"бит {b['n']} ({b['role']}) короче {BEATS[b['role']]['min_s']} с")
     n = k - 1
     if n % 4:
@@ -452,13 +455,14 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                                           keep_loop=bool(getattr(ctx, "end_card", None)))
         if why_p and not gates.get("relaxed"):
             raise ScriptError("бит доказательства: " + why_p)
-    errs = validate(script, unit)
+    carded = bool(getattr(ctx, "end_card", None)) and not script.get("_xmas") and not script.get("locked_text")
+    errs = validate(script, unit, carded)
     if errs:
         raise ScriptError("; ".join(errs))
     # конец ролика (владелец 21.12 «Добавь конец»): луп убираем, его доли — последнему биту, а последние
     # 1.0–1.6 с этого бита — карточка поверх живого кадра (логотип + сайт, без наезда)
     card, card_s, script_nc = getattr(ctx, "end_card", None), 0.0, None
-    if card and not script.get("_xmas") and not script.get("locked_text"):
+    if carded:
         script_nc = script
         script, card_s = card_units(script, unit)
     # Блок 2 (21.12): хук + до 2 надписей, каждая ≥ 1.5 с; тексты слово в слово, лишние биты — без надписи.
@@ -519,7 +523,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                 script, card_s, cast, bad_, snapped = sc_b, cs_b, cast_b, [], 0
             else:
                 few(script)                              # список снятых надписей — снова от выбранного сценария
-        if bad_ and bad_[0] is cast["chosen"][0]:
+        # хук без доказательства и тексты владельца (праздничные, locked_text) не режем — сценарий не подходит целиком
+        if bad_ and (bad_[0] is cast["chosen"][0] or script.get("_xmas") or script.get("locked_text")):
             raise ScriptError(f"надпись ↔ кадр: «{bad_[0]['beat'].get('on_screen')}» — "
                               f"{bad_[0]['shot']['file']['name']} — в этом куске дубля не видно")
         # 22.12: одна такая надпись выбрасывала весь сценарий агентов, и второй день подряд выходил шаблон.

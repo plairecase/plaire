@@ -439,6 +439,27 @@ def test_claim_that_no_take_shows_is_dropped_and_the_script_stays():
     assert script_video.build(c, sc, TRACK).segments
 
 
+def test_owners_own_texts_are_never_dropped():
+    # праздничные и закреплённые тексты слово в слово: показать нечем — сценарий не подходит, но надпись не снимаем
+    sh = shots()
+    cl = shot("cl", 0.0, 8.0, action="close", start_state="open", end_state="closed")
+    cl["shot"]["inside"] = {**_entry([0.0] * 32, a=0.0), "st": "e" * 31 + "c"}
+    sh.append(cl)
+    sc = {**script3d(), "locked_text": True}
+    sc["beats"][1].update(on_screen="Snaps shut.", shot_need={"need": "close_click"})
+    with pytest.raises(script_video.ScriptError, match="надпись"):
+        script_video.build(gctx(sh), sc, TRACK)
+
+
+def test_loop_length_does_not_matter_when_the_card_takes_its_place():
+    # сценарий на 23.12: на 128 BPM луп в одну долю короче 0.5 с, но вместо лупа — карточка конца
+    sc = script3d()
+    k = sc["beats"][-1]["beats"][0]
+    sc["beats"][-1]["beats"] = [k, k]
+    short = [e for e in script_video.validate(sc, 0.46) if "(loop)" in e]
+    assert short and not [e for e in script_video.validate(sc, 0.46, True) if "(loop)" in e]
+
+
 def _card_click_script(click_at):
     sh = shots()
     n = 32
