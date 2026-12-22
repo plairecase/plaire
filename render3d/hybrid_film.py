@@ -227,11 +227,14 @@ def _over(img: np.ndarray, m: np.ndarray, x: int, y: int, color, op: float = 1.0
 
 
 def words(img: np.ndarray, m: Film, f: int) -> None:
-    """Надписи на кадр f: строка поднимается из-за своей нижней кромки, вторая — под первой."""
+    """Надписи на кадр f: строка поднимается из-за своей нижней кромки, вторая — под первой. Гаснет к кадру склейки: на новом
+    плане от прежней надписи не остаётся и тени."""
     k, beat = img.shape[0] / H, beat_of(m, f)
-    on = [ln for ln in m.text if ln.a - 1e-6 <= beat < ln.b - 1e-6]
-    white = [min(1.0, (ln.b - beat) * m.beat / 0.10) * min(1.0, 1.0 if ln.a == m.shots[0].beat else (beat - ln.a) * m.beat / 0.2)
-             for ln in on if not ln.ink]
+    on = [ln for ln in m.text if ln.a - 1e-6 <= beat and f < frame_of(m, ln.b)]
+
+    def left(ln: Line) -> float:
+        return min(1.0, (frame_of(m, ln.b) - f) / 4)
+    white = [left(ln) * min(1.0, 1.0 if ln.a == m.shots[0].beat else (beat - ln.a) * m.beat / 0.2) for ln in on if not ln.ink]
     if white:                                                      # мягкое затемнение под белой надписью, без видимого края
         y = np.arange(img.shape[0]) / k
         g = np.interp(y, [40, 270, 500, 860], [0, 1, 0.8, 0]) * SCRIM * max(white)
@@ -239,7 +242,7 @@ def words(img: np.ndarray, m: Film, f: int) -> None:
     for ln in on:
         t = (beat - ln.a) * m.beat
         up = 1.0 if ln.a == m.shots[0].beat else fc.ease(t / 0.30)  # хук читается с первого кадра
-        op = min(1.0, (ln.b - beat) * m.beat / 0.10)
+        op = left(ln)
         mk = _mask(ln.text, round(SIZE * k))
         if up < 1:
             n = int(round((1 - up) * mk.shape[0]))

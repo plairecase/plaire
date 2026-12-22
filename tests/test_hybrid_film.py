@@ -189,3 +189,18 @@ def test_film_builds_from_takes_and_library_clips(tmp_path):
     out = hf.build(m, tmp_path, None, tmp_path / "film.mp4", tmp_path / "sheet.jpg", (108, 192))
     import cv2
     assert cv2.VideoCapture(str(out)).get(cv2.CAP_PROP_FRAME_COUNT) == hf.total(m) and (tmp_path / "sheet.jpg").exists()
+
+
+@film
+def test_no_ghost_of_the_old_words_on_the_new_shot(m):
+    """Сборка 22.12: доля приходилась между кадрами, и на первом кадре нового плана оставалась тень прежней надписи."""
+    for ln in m.text:
+        f = hf.frame_of(m, ln.b)
+        if any(x is not ln and x.a <= hf.beat_of(m, f) and f < hf.frame_of(m, x.b) for x in m.text):
+            continue
+        img = np.full((192, 108, 3), 128, np.float32)
+        hf.words(img, m, f)
+        assert (img == 128).all(), ln.text
+        before = np.full((192, 108, 3), 128, np.float32)
+        hf.words(before, m, f - 5)
+        assert (before != 128).any(), ln.text
