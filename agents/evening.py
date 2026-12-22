@@ -402,7 +402,10 @@ def beside(state: dict, day: dt.date, chosen: dict) -> dict:
     повторяет. chosen — {дата: chosen/<дата>.json}. Их хуки и подписи — в архив для проверок похожести, их форматы и
     цвет сценаристу не предлагаются (formats.options, near)."""
     recs, near = [], {"formats": set(), "colors": []}
-    done = {r.get("date") for r in state["archive"]} | {d.get("date") for d in state["used"].get("days", [])}
+    # вышел — только настоящий ролик: тестовые прогоны (origin test) ложатся в архив датой запуска, и 22.12 из-за них
+    # «ролик дня уже был» — сценарий на 23-е взял тот же чёрный чехол
+    done = {r.get("date") for r in state["archive"] if r.get("origin") != "test"} \
+        | {d.get("date") for d in state["used"].get("days", [])}
     for k in (-1, 1):                                    # сначала вчерашний: его цвет важнее
         dd = (day + dt.timedelta(days=k)).isoformat()
         ch = chosen.get(dd) or {}

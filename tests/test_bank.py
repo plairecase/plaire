@@ -219,3 +219,25 @@ def test_punchline_comes_with_the_click():
     for cues in ([{"kind": "magnet", "t": 2.3}], [{"kind": "whoosh", "t": 3.6}], []):
         p = _props()
         assert block2.punch(p, cues, 0.5) == 0.0 and p["screens"][1]["from"] == 60
+
+
+def test_same_joke_changes_colour_when_yesterday_was_the_same():
+    both = _shots("black") + [{**s, "shot": {**s["shot"], "id": "c" + s["shot"]["id"]},
+                               "file": {"id": "c" + s["file"]["id"], "name": "c" + s["file"]["name"]}}
+                              for s in _shots("cognac")]
+    sc = bank.offer(CFG, _state(shots=both), DAY, ALLOWED, 1)[0][1]
+    yesterday = {"days": [{"date": "2026-12-17", "shots": ["H#1"]}]}                      # вчера — чёрный
+    new = bank.alternate(CFG, _state(shots=both, used=yesterday), DAY, {**sc, "novelty_score": 3})
+    assert new["color"] == "cognac" and new["bank"] == sc["bank"] and new["novelty_score"] == 3
+    assert [b["on_screen"] for b in new["beats"][:3]] == [b["on_screen"] for b in sc["beats"][:3]]
+    # вчера был другой цвет, кадров другого цвета нет, сценарий не из запаса — без изменений
+    assert bank.alternate(CFG, _state(shots=both, used={"days": [{"date": "2026-12-17", "shots": ["cH#1"]}]}), DAY, sc) is sc
+    assert bank.alternate(CFG, _state(used=yesterday), DAY, sc) is sc
+    own = {"id": "x", "color": "black"}
+    assert bank.alternate(CFG, _state(shots=both, used=yesterday), DAY, own) is own
+
+
+def test_a_joke_that_was_only_tested_is_still_new():
+    old = {"date": "2026-12-17", "id": "t", "hook": ITEMS[0]["hook"].replace(" / ", " "), "caption_tt": "", "origin": "test"}
+    assert bank.offer(CFG, _state(archive=[old]), DAY, ALLOWED, 1)[0][1]["bank"] == ITEMS[0]["id"]
+    assert bank.offer(CFG, _state(archive=[{**old, "origin": "daily"}]), DAY, ALLOWED, 1)[0][1]["bank"] != ITEMS[0]["id"]

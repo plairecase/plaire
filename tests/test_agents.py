@@ -603,6 +603,11 @@ def test_script_does_not_repeat_its_neighbours():
     # вчерашний ролик уже вышел (есть в used.json) — его сценарий второй раз не считаем
     gone = {**state, "used": {"days": [{"date": before}]}}
     assert evening.beside(gone, DAY, {before: nxt}) is gone
+    # тестовый прогон в архиве — ещё не ролик дня (22.12: из-за него 23-е снова вышло бы чёрным)
+    rec = {"id": "t", "date": before, "hook": "Another hook here", "caption_tt": "", "structure": [], "format": fmt}
+    tested, real = ({**state, "archive": [{**rec, "origin": o}]} for o in ("test", "daily"))
+    assert evening.beside(tested, DAY, {before: nxt})["near"]["colors"] == [sc["color"]]
+    assert evening.beside(real, DAY, {before: nxt}) is real
     brief, _ = evening.make_brief(CFG, st, DAY)
     kinds = {x[0] for x in free["allowed"]}
     assert {x[0] for x in brief["allowed"]} == (kinds - {fmt} or kinds)              # единственный формат — остаётся

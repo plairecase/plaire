@@ -77,24 +77,32 @@ def queue(mem: dict, day: dt.date, days: list[dict] | None = None) -> list[dict]
                                      if used.get(e["id"]) in (None, day.isoformat())), key=lambda x: x[:2])]
 
 
+def build(cfg: dict, state: dict, day: dt.date, e: dict, places: list[tuple]) -> tuple[dict, dict] | None:
+    """Одна запись запаса в первом месте (цвет, мир), где она проходит все проверки кода. → (кандидат, сценарий)."""
+    if not places:
+        return None
+    k = day.toordinal() % len(places)                                  # мир — по очереди, без случайности
+    # тестовые прогоны зритель не видел: шутка, которую только проверяли, не «похожа на прошлый ролик»
+    old = [r for r in state["archive"] if r.get("origin") != "test"]
+    for _, color, world in places[k:] + places[:k]:
+        if e.get("colors") and color not in e["colors"]:
+            continue
+        c = raw(e, cfg, color, world)
+        errs, sc = chk.check(c, script(e, c, cfg, day), cfg, state["shots"], places, old)
+        if not errs:
+            return c, sc
+    return None
+
+
 def offer(cfg: dict, state: dict, day: dt.date, allowed: list[tuple], n: int) -> list[tuple[dict, dict]]:
     """До n сценариев запаса, прошедших все проверки кода на этот день. → [(кандидат, сценарий)]."""
-    places = [tuple(a) for a in allowed if a[0] == FORMAT]
+    places, out = [tuple(a) for a in allowed if a[0] == FORMAT], []
     if not places or n <= 0:
         return []
-    k = day.toordinal() % len(places)                                  # мир — по очереди, без случайности
-    places = places[k:] + places[:k]
-    out = []
     for e in queue(state.get("bank") or {}, day, (state.get("used") or {}).get("days")):
-        for _, color, world in places:
-            if e.get("colors") and color not in e["colors"]:
-                continue
-            c = raw(e, cfg, color, world)
-            sc = script(e, c, cfg, day)
-            errs, sc = chk.check(c, sc, cfg, state["shots"], places, state["archive"])
-            if not errs:
-                out.append((c, sc))
-                break
+        got = build(cfg, state, day, e, places)
+        if got:
+            out.append(got)
         if len(out) >= n:
             break
     return out
@@ -127,6 +135,17 @@ def fallback(cfg: dict, state: dict, day: dt.date, out: dict, log: list[str]) ->
     log.append(f"Запас сценариев: победителя нет ({out.get('why') or '—'}) — берём «{sc['bank']}»: "
                + " → ".join(f"«{x['on_screen']}»" for x in sc["beats"] if x.get("on_screen")))
     return {**out, "winner": sc["id"], "script": sc, "from_bank": sc["bank"]}
+
+
+def alternate(cfg: dict, state: dict, day: dt.date, sc: dict) -> dict:
+    """Утром: вчера вышел ролик с чехлом того же цвета — та же шутка с чехлом другого цвета, без API. Вечером
+    вчерашнего ролика могло ещё не быть (запуск вручную, опоздание GitHub). Кадров нет — сценарий как был."""
+    prev = fm.last_color((state.get("used") or {}).get("days") or [], state["shots"], day)
+    e = next((x for x in items() if x["id"] == sc.get("bank")), None)
+    if not settings(cfg) or not e or prev != sc.get("color"):
+        return sc
+    got = build(cfg, state, day, e, [a for a in anywhere(cfg, state, prev) if a[1] != prev])
+    return {**got[1], **{k: sc[k] for k in ("critic_scores", "novelty_score") if k in sc}} if got else sc
 
 
 def spare(cfg: dict, state: dict, day: dt.date, sc: dict) -> dict | None:

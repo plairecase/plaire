@@ -443,6 +443,12 @@ PLACE_NOTE = ("One shot comes from another place on purpose: the owner mixes str
               "shots_feel_continuous for it.")
 
 
+def shots_line(shots: list[dict]) -> str:
+    """Планы ролика одной строкой для отчёта; у 3D-сцены рук нет (репетиция 22.12: отчёт падал на hands = None)."""
+    return " → ".join(f"{x['role']} ({x.get('world')}, {x.get('color')}"
+                      + (f", руки {x['hands']}" if (x.get("hands") or "none") != "none" else "") + ")" for x in shots)
+
+
 def guest_shot(p) -> bool:
     """В ролике есть план из другого места — в мире сценария нужного действия нет (agents/caster: guest)."""
     return any(x.get("guest") and not str(x.get("shot")).startswith("lib3d:") for x in (getattr(p, "shots", None) or []))
@@ -2248,11 +2254,19 @@ def main(argv=None) -> int:
         elif chosen_ and chosen_.get("script"):
             from planner import daily_format as df_a
             days_a = used_all.get("days", [])
-            sc_a = agents_fallback(dict(chosen_["script"]), df_a.scripts_for(now.date(), shots, days_a))
+            day_a = dt.date.fromisoformat(a_day)
+            state_a = {"shots": shots, "used": used_all, "archive": [], "bank": {}}
+            sc_0 = dict(chosen_["script"])
+            try:                                          # цвет чехла — через день: вчерашний ролик теперь известен
+                sc_0 = bank_mod.alternate(cfg, state_a, day_a, sc_0)
+                if sc_0["color"] != chosen_["script"]["color"]:
+                    print(f"  запас сценариев: вчера был тот же цвет — «{sc_0['bank']}» с чехлом {sc_0['color']}", flush=True)
+            except Exception as e:                       # noqa: BLE001
+                print(f"  запас сценариев: {type(e).__name__}: {str(e)[:120]}", flush=True)
+            sc_a = agents_fallback(sc_0, df_a.scripts_for(now.date(), shots, days_a))
             try:                                          # сценарий не встанет — сначала шутка из запаса, потом шаблон
-                mem_a = None if args.local else drive.read_json(f"{dcfg['state']}/{bank_mod.MEMORY}", None)
-                sp_a = bank_mod.spare(cfg, {"shots": shots, "used": used_all, "archive": [], "bank": mem_a or {}},
-                                      now.date(), sc_a)
+                state_a["bank"] = (None if args.local else drive.read_json(f"{dcfg['state']}/{bank_mod.MEMORY}", None)) or {}
+                sp_a = bank_mod.spare(cfg, state_a, day_a, sc_a)
                 if sp_a:
                     sc_a["fallback"] = {**sp_a, **({"fallback": sc_a["fallback"]} if sc_a.get("fallback") else {})}
             except Exception as e:                       # noqa: BLE001
@@ -2959,7 +2973,8 @@ def main(argv=None) -> int:
               "6. Чехол сбоку на уровне стола (показать толщину) — 3 с.",
               "7. Открытый чехол, внутри видны оба презерватива, чехол целиком в кадре (fix-03).",
               "Все кадры — без фильтров, вертикально или 4K горизонтально, чехол в фокусе.", ""]
-    for r in results:
+
+    def report_of(r) -> list[str]:
         p = r["plan"]
         a = r["audio"]
         snd = "тишина" if a.get("silent") else f"{a['lufs']:.1f} LUFS, пик {a['true_peak']:.1f} dBTP"
@@ -2969,7 +2984,7 @@ def main(argv=None) -> int:
                "слов нет (Whisper); " if "vocals" in ly else f"Whisper: {ly['skipped']}; " if ly.get("skipped") else "")
         snd = (f"музыка «{mu['title']}», {mu['bpm']:.0f} BPM, с {mu['start_s']:.1f} с; " + voc if mu
                else "⚠️ без музыки (папка Music пустая); ") + snd
-        L += [f"## {r['folder']}",
+        return [f"## {r['folder']}",
               f"- {p.purpose}, {p.duration_s:.1f} с, {len(p.segments)} планов, цвет {p.color}, сетка {p.bpm:.0f} BPM",
               (f"- монтаж по сценарию: мир {p.checks.get('world')} {int(p.checks.get('world_share', 0) * 100)} % "
                f"{'✅' if p.checks.get('world_consistency') else '❌'} · руки {'✅' if p.checks.get('hands_consistency') else '❌'}"
@@ -2980,8 +2995,7 @@ def main(argv=None) -> int:
                f"{'✅' if p.checks.get('hands_consistency') else '❌'} · цвет {'✅' if p.checks.get('color_consistency') else '❌'}"
                f" · текст = план {'✅' if p.checks.get('text_shot_match') else '❌'} · внутри в первые 3 с "
                f"{'✅' if p.checks.get('inside_early') else '❌'}" if 'world' in p.checks else "- fix-03: —"),
-              "- планы: " + " → ".join(f"{x['role']} ({x['world']}, {x['color']}{', руки ' + x['hands'] if x['hands'] != 'none' else ''})"
-                                       for x in getattr(p, 'shots', [])),
+              "- планы: " + shots_line(getattr(p, "shots", None) or []),
               "- тексты: " + " → ".join(f"«{sc['text']}»" for sc in p.props['screens']),
               # гибрид (сцены Stage, пролёт, Blender-вставки) — своя строка: прежняя «переход нет, доля 3D 0 %»
               # противоречила замечаниям гибрида («3D 25 % ролика», 19.12)
@@ -3030,6 +3044,14 @@ def main(argv=None) -> int:
                                 if (r.get("cover") or {}).get("status") == "ok"
                                 else "выключена (config covers.enabled)" if not r.get("cover")
                                 else "cover: failed — " + (r.get("cover") or {}).get("reason", "")[:200])), ""]
+
+    for r in results:
+        try:
+            L += report_of(r)
+        except Exception as e:                           # noqa: BLE001 — ролик уже на Диске: отчёт не роняет запуск
+            import traceback
+            traceback.print_exc()
+            L += [f"## {r['folder']}", f"- отчёт не собрался ({type(e).__name__}: {str(e)[:120]}) — ролик на Диске", ""]
     if skipped:
         L.append(f"- Пропущены шаблоны (мало исходников): {', '.join(skipped)}")
     L.append(f"- Ворота качества (Блок 1): {gates_note}")

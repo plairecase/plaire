@@ -99,3 +99,15 @@ def test_owner_texts_and_long_scripts_are_left_alone():
     assert cutaway.insert(_script(), five, 0.6, 100, _ctx()) == (_script(), five, None)
     assert cutaway.settings({"hybrid": {"cutaway": {"preview": True}}}, False) is None
     assert cutaway.settings({"hybrid": {"cutaway": {"preview": True}}}, True)["max_total_s"] == cutaway.MAX_TOTAL_S
+
+
+def test_report_line_with_a_scene():
+    """Репетиция 22.12: у 3D-сцены не было поля «руки» — отчёт упал, хотя ролик уже лежал на Диске."""
+    from scripts import make_videos as mv
+    p = sv.build(_ctx(), _script(), TRACK)
+    assert [x["hands"] for x in p.shots if str(x.get("shot")).startswith("lib3d:")] == ["none"]
+    line = mv.shots_line(p.shots)
+    assert line.count(" → ") == len(p.shots) - 1 and "None" not in line
+    assert mv.shots_line([{"role": "hook", "world": "gloves", "color": "black", "hands": "gloves"},
+                          {"role": "feature", "world": "gloves", "color": "black", "hands": None}]) \
+        == "hook (gloves, black, руки gloves) → feature (gloves, black)"

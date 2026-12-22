@@ -92,7 +92,7 @@ def insert(script: dict, cast: dict, unit: float, bpm: float, ctx) -> tuple[dict
     beat = {"n": BEAT_N, "role": "feature", "on_screen": None, "shot_need": {"need": "scene3d"}, "beats": [1, k]}
     shot = {"file": {"id": "lib3d", "name": f"lib3d/{e['file']}", "probe": {"hdr": False}},
             "shot": {"id": f"lib3d:{cid}", "start": 0.0, "end": e.get("frames", 75) / e.get("fps", 30), "metrics": {},
-                     "vision": {"color": cast["color"], "world": cast["world"], "setting": "3d",
+                     "vision": {"color": cast["color"], "world": cast["world"], "setting": "3d", "hands": "none",
                                 "case_bbox": [0.0, 0.0, 1.0, 1.0]}}}
     scene = {"beat": beat, "shot": shot, "dur": k * unit, "src_start": 0.0, "need": "scene3d", "fresh_overlap": 0,
              "guest": True, "lib3d": (cid, e)}
