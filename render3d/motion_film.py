@@ -24,6 +24,7 @@ from render3d import film_cut as fc, motion_scenes as mo
 
 W, H, FPS = 1080, 1920, mo.FPS
 PAINT = np.array([0.20, 0.13, 0.095], np.float32)                  # «краска» на штукатурке: умножение, фактура остаётся
+SUN = np.array([245, 244, 240], np.float32)                        # финал — как солнечный свет на тени ниши (#F5F4F0 сайта)
 LEAD = 1.12                                                        # шаг строк в долях кегля
 
 
@@ -38,7 +39,7 @@ class Take:
     size: float = 4.0                                              # кегль, см
     y: float | None = None                                         # стена: расстояние от нуля, см; None — лежит на столе
     z: float = 0.0                                                 # высота стола, см
-    deep: float = 1.0                                              # вытянутость букв вглубь стола: иначе сплющены
+    deep: float = 1.0                                              # вытянутость букв вглубь стола: на экране — как в шрифте
 
 
 # Трек без слов, 130 ударов в минуту; спокойное начало, на 29.6 с входит бочка — там столкновение и «condom cases»
@@ -47,14 +48,14 @@ DOWN = (24.18, 26.00, 27.80, 29.60, 31.40, 33.20, 35.02)           # первы�
 BEAT = 0.46
 FILM = (
     Take("sc_mo_land", "cognac", 1, (("This isn’t", None), ("a wallet.", None)), (0.0, 22.2), 5.2, y=36.0),
-    Take("sc_mo_slide", "black", 1, (("Neither", 0.0), ("is this one.", 0.3)), (-1.4, 21.4), 3.9, deep=1.2),
-    Take("sc_mo_domino", "cognac", 2, (("Or", 0.0), ("these.", 0.3)), (-10.1, 24.4), 3.2, y=46.0),
+    Take("sc_mo_slide", "black", 1, (("Neither", 0.0), ("is this one.", 0.3)), (-1.4, 16.3), 3.9, deep=1.65),
+    Take("sc_mo_domino", "cognac", 1.5, (("Or", 0.0), ("these.", 0.3)), (-10.1, 24.4), 3.2, y=46.0),
     Take("sc_mo_air", "black", 1.5, (("They’re", 0.0), ("condom", 1.5), ("cases.", 1.5)), (0.0, 22.6), 3.4, y=13.0),
     Take("sc_mo_table", "cognac", 1, (("Cognac", 0.0), ("or black.", 0.5)), (0.0, 18.9), 4.4, y=45.0),
-    Take("sc_mo_stack", "black", 1.5, (("Ultra-slim.", 0.0), ("Holds two.", 1.5)), (0.5, 32.4), 4.4, z=-3.4, deep=1.4),
-    Take("sc_mo_rise", "cognac", 1.3, (), (0.0, 19.6), 4.0, y=16.0),
+    Take("sc_mo_stack", "black", 1.5, (("Ultra-slim.", 0.0), ("Holds two.", 1.5)), (0.4, 21.8), 4.25, z=-3.4, deep=2.05),
+    Take("sc_mo_rise", "cognac", 1.3, (), (0.0, 19.4), 4.0, y=16.0),
 )
-LOGO_AT, SITE_AT = 1.8, 2.3                                         # доля после склейки последней сцены: логотип, сайт
+LOGO_AT, SITE_AT = 1.3, 1.8                                         # доля после склейки последней сцены: логотип, сайт
 
 
 # ------------------------------------------------------------------ время
@@ -133,9 +134,9 @@ def box(tk: Take, f: int, center, size, frame=(W, H)) -> np.ndarray:
     return _project(tk.shot, f, [c - ex + ey, c + ex + ey, c + ex - ey, c - ex - ey], frame)
 
 
-def paint(img: np.ndarray, tk: Take, f: int, mask: np.ndarray, center, size, up: float = 1.0) -> None:
+def paint(img: np.ndarray, tk: Take, f: int, mask: np.ndarray, center, size, up: float = 1.0, sun: bool = False) -> None:
     """Маска шириной и высотой size — краской на стене или столе. up — сколько строки уже поднялось из-за своей
-    нижней кромки, 0…1. Чехлы, которые пролетают перед надписью, её закрывают."""
+    нижней кромки, 0…1. sun — не краска, а солнечный свет. Чехлы, которые пролетают перед надписью, её закрывают."""
     if up <= 0:
         return
     hh, ww = img.shape[:2]
@@ -158,7 +159,10 @@ def paint(img: np.ndarray, tk: Take, f: int, mask: np.ndarray, center, size, up:
         m = cv2.GaussianBlur(m, (0, 0), s)
     part = img[y0:y1, x0:x1]
     m = np.clip(m, 0, 1) * (1 - leather(part)) * 0.95
-    part *= 1 - m[..., None] * (1 - PAINT)
+    if sun:
+        part += m[..., None] * (SUN - part)
+    else:
+        part *= 1 - m[..., None] * (1 - PAINT)
 
 
 def rows(tk: Take) -> list[tuple]:
@@ -166,8 +170,8 @@ def rows(tk: Take) -> list[tuple]:
     x, v = tk.at
     if tk is FILM[-1]:                                             # финал: логотип и сайт
         logo, site = fc.logo_mask(900), _text("plaire.eu")
-        return [(logo, (x, v), (12.0, 12.0 * logo.shape[0] / logo.shape[1]), LOGO_AT, True),
-                (site, (x, v - 2.7), (6.4, 6.4 * site.shape[0] / site.shape[1]), SITE_AT, True)]
+        return [(logo, (x, v), (10.6, 10.6 * logo.shape[0] / logo.shape[1]), LOGO_AT, True),
+                (site, (x, v - 2.5), (6.4, 6.4 * site.shape[0] / site.shape[1]), SITE_AT, True)]
     out = []
     for i, (s, when) in enumerate(tk.lines):
         m = _text(s)
@@ -181,7 +185,7 @@ def letter(img: np.ndarray, tk: Take, f: int, beats: float) -> None:
         t = 9.0 if when is None else (beats - when) * BEAT
         if logo:                                                   # логотип только проявляется, без движения (19.12)
             if t > 0:
-                paint(img, tk, f, m * fc.ease(t / 0.35), center, size)
+                paint(img, tk, f, m * fc.ease(t / 0.35), center, size, sun=True)
         else:
             paint(img, tk, f, m, center, size, fc.ease(t / 0.30))
 

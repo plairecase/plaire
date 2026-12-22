@@ -53,6 +53,19 @@ def test_words_are_short_honest_and_stay_in_the_safe_zone():
             assert pts[:, 0].min() >= z["side"] - 2 and pts[:, 0].max() <= 1080 - z["side"] + 2, (tk.shot, pts[:, 0])
             assert pts[:, 1].min() >= z["top"] - 4 and pts[:, 1].max() <= 1920 - z["bottom"], (tk.shot, pts[:, 1])
             assert (when or 0) * mf.BEAT <= c["dur"] - 1.0, (tk.shot, "строку не успеть прочесть")
+        assert c["dur"] >= 1.5, (tk.shot, "надпись мелькает")
+    assert mf.timing()[-1]["dur"] - mf.SITE_AT * mf.BEAT >= 1.6                    # сайт — последнее, что запоминают
+
+
+def test_letters_on_the_table_keep_the_shape_of_the_font():
+    """Стол виден под углом: буквы вытянуты вглубь ровно настолько, чтобы на экране не казаться сплющенными."""
+    for tk, c in _screens():
+        f = round((c["src"] + c["dur"] / 2) * 30)
+        for m, center, size, _, _ in mf.rows(tk):
+            q = mf.box(tk, f, center, size)
+            w = np.linalg.norm(q[1] - q[0] + q[2] - q[3])
+            h = np.linalg.norm(q[3] - q[0] + q[2] - q[1])
+            assert 0.9 < (w / h) / (m.shape[1] / m.shape[0]) < 1.1, tk.shot
 
 
 def test_first_frame_already_reads():
@@ -87,7 +100,7 @@ def test_logo_only_fades_in():
     for beats in (mf.LOGO_AT, mf.LOGO_AT + 0.3, mf.LOGO_AT + 3):
         img = np.full((960, 540, 3), 210, np.float32)
         mf.letter(img, tk, 60, beats)
-        m = 210 - img.min(2)
+        m = np.abs(img - 210).max(2)                                               # финал светлее стены: солнечный свет, не краска
         seen.append((m.max(), np.argwhere(m > 0.5 * max(m.max(), 1))[:, 0].min() if m.max() > 1 else None))
     assert seen[0][0] == 0 < seen[1][0] < seen[2][0] and seen[1][1] == seen[2][1]
 
