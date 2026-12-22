@@ -612,6 +612,10 @@ def test_end_card_stands_where_the_case_is_not():
     place_card(p, sg, (0.18, 0.8))
     drop_card(p.props)                                                                 # у ролика своя финал-сцена
     assert p.props["endFrame"] is None and "slide" not in c and "fill" not in c
+    q = {"fps": 30, "endFrame": {"card": True, "from": 180, "durationInFrames": 54}, "clips": [{"from": 141, "durationInFrames": 93}],
+         "screens": [{"from": 0, "durationInFrames": 94}, {"from": 141, "durationInFrames": 39}]}
+    drop_card(q)                                                                       # надпись — снова до конца плана
+    assert [s["from"] + s["durationInFrames"] for s in q["screens"]] == [94, 234]
 
 
 def test_text_and_logo_take_the_part_of_the_take_with_room(monkeypatch):

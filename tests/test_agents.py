@@ -318,6 +318,30 @@ def test_fix_move_text_and_change_transition():
     assert sc2["visual_pack"] == SC["visual_pack"] and "пропущен" in notes[0]
 
 
+def test_fix_asks_for_another_3d_transition_or_none():
+    # репетиция 22.12: «change_transition» писал t_spin_match, а в пересборке стоял тот же tr_slam
+    from qc import vision_check as vc
+    to = vc.director_schema()["properties"]["fixes"]["items"]["properties"]["to"]["enum"]
+    assert set(to) == {"none", fixes.OTHER_3D, *fixes.CUTS}                          # старых переходов в списке нет
+    ask = [{"op": "change_transition", "to": fixes.OTHER_3D}]
+    sc, _, notes = fixes.apply(SC, ask, CAST, "tr_slam")
+    assert sc["tr3d_skip"] == ["tr_slam"] and "другой" in notes[0]
+    assert fixes.apply(sc, ask, CAST, "tr_cards")[0]["tr3d_skip"] == ["tr_cards", "tr_slam"]
+    assert "tr3d_skip" not in fixes.apply(SC, ask, CAST)[0]
+    off = fixes.apply(SC, [{"op": "change_transition", "to": "none"}], CAST, "tr_slam")[0]
+    assert off["tr3d_off"] and "tr3d_skip" not in off
+
+
+def test_director_sees_clean_frames_not_the_3d_case_in_flight():
+    from qc import vision_check as vc
+    clips = [{"from": 0, "durationInFrames": 94}, {"from": 94, "durationInFrames": 47}, {"n": 3, "from": 141, "durationInFrames": 93}]
+    plain = vc.beat_frames(clips)
+    assert [n for n, _ in plain] == [1, 1, 2, 2, 3, 3] and plain[2][1] == 107        # посреди падения чехла
+    seen = vc.beat_frames(clips, [(87, 112)])
+    assert seen[2] == (2, 112) and [seen[i] for i in (0, 1, 3, 4, 5)] == [plain[i] for i in (0, 1, 3, 4, 5)]
+    assert vc.beat_frames([{"from": 0, "durationInFrames": 20}], [(0, 40)]) == [(1, 5), (1, 14)]      # чистых нет — как было
+
+
 def test_fix_move_text_is_dropped_when_the_same_beat_gets_another_shot():
     # репетиция 22.12: место «внизу» выбрано по старому кадру — на новом надпись легла на чехол
     two = [{"op": "move_text", "beat": 2, "zone": "bottom"}, {"op": "swap_shot", "beat": 2}]

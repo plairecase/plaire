@@ -318,8 +318,14 @@ def _set_card(ef: dict, c: dict, spot: tuple[int, float, int] | None, fps: int) 
 
 
 def drop_card(props: dict) -> None:
-    """Карточка конца не нужна (у ролика своя финал-сцена с логотипом) — убрать вместе со сдвигом кадра под неё."""
-    if (props.get("endFrame") or {}).get("card") and props.get("clips"):
+    """Карточка конца не нужна (у ролика своя финал-сцена с логотипом) — убрать вместе со сдвигом кадра под неё;
+    надпись, которая уходила до карточки, снова стоит до конца плана (репетиция 22.12: режиссёру уходило «исчезает
+    раньше конца плана», хотя на экране она была)."""
+    ef = props.get("endFrame") or {}
+    if ef.get("card") and props.get("clips"):
+        for s in props.get("screens") or []:
+            if s["from"] + s["durationInFrames"] == ef["from"]:
+                s["durationInFrames"] += ef.get("durationInFrames") or 0
         c = props["clips"][-1]
         if c.pop("slide", None) and not c.get("offsetY"):
             c.pop("fill", None)

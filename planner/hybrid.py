@@ -476,17 +476,18 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
     from planner import tr3d as kinds
     past, sweep, rest = (tr3d or {}).get("past") or [], None, False
     if tr3d and any(k.startswith("tr_") for k in lib):
-        rest = bool(three_d) and kinds.resting(past, tr3d.get("rest_after") or kinds.REST_AFTER)
+        rest = bool(tr3d.get("off")) or (bool(three_d) and kinds.resting(past, tr3d.get("rest_after") or kinds.REST_AFTER))
         if not rest:
             sweep = kinds.place(plan, lib, _cuts(plan, clips, beats, three_d, C, sid), fps, sid, past, allow_open,
-                                SWEEP_WHIP, tr3d.get("ok"))
+                                SWEEP_WHIP, tr3d.get("ok"), tr3d.get("skip"))
     if isinstance(sweep, dict):
         k = sweep["clip"]
         notes.append(f"гибрид: 3D-переход «{sweep['kind']}» ({kinds.ABOUT[sweep['kind']]}, {sweep['color']}) на склейке "
                      f"{k}→{k + 1}")
     elif rest:
         sweep = None
-        notes.append("гибрид: сегодня без 3D-перехода — был в последних роликах подряд; 3D в ролике — сценой")
+        notes.append("гибрид: без 3D-перехода — так решил режиссёр" if tr3d.get("off") else
+                     "гибрид: сегодня без 3D-перехода — был в последних роликах подряд; 3D в ролике — сценой")
     else:
         sweep = _sweep(plan, lib, clips, beats, three_d, C, fps, sid)
         if sweep:

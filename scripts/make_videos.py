@@ -1786,7 +1786,7 @@ def main(argv=None) -> int:
                     intent += " " + PLACE_NOTE
                 if cut_scene(p):
                     intent += " " + cutaway_mod.NOTE
-                if any(s_.get("full") for s_ in p.props.get("sweeps") or []):
+                if tr3d_mod.busy(p.props):
                     intent += " " + tr3d_mod.NOTE
                 if has_card(p):
                     intent += " " + CARD_NOTE
@@ -1872,7 +1872,7 @@ def main(argv=None) -> int:
             errs.append("режиссёр: лимит вызовов на ролик — пересборку не смотрел")
             return None
         try:
-            sheets = vision_check.beat_sheets(final, p.props["clips"], WORK / f"dir_{name}")
+            sheets = vision_check.beat_sheets(final, p.props["clips"], WORK / f"dir_{name}", busy=tr3d_mod.busy(p.props))
             director_calls[sid] = director_calls.get(sid, 0) + 1
             locked_ = bool(p.script.get("locked_text") or p.script.get("bank"))
             codes_ = "; ".join(errs) or "все проверки кода прошли"
@@ -1890,6 +1890,8 @@ def main(argv=None) -> int:
                 codes_ += "; " + PLACE_NOTE
             if cut_scene(p):
                 codes_ += "; " + cutaway_mod.NOTE
+            if tr3d_mod.busy(p.props):
+                codes_ += "; " + tr3d_mod.NOTE
             if has_card(p):
                 codes_ += "; " + CARD_NOTE
             if getattr(p, "block2", False):
@@ -2628,7 +2630,9 @@ def main(argv=None) -> int:
         def ok() -> bool:
             from planner import proof as proof_mod
             return not ctx.gates or proof_mod.measure(built, shots_by_id, ctx.fps)["ok"]
-        return {"past": tr_past, "rest_after": tr_cfg["rest_after"], "ok": ok if ok() else None}
+        sc_ = getattr(built, "script", None) or {}         # правка режиссёра: другой вид или без перехода (agents/fixes)
+        return {"past": tr_past, "rest_after": tr_cfg["rest_after"], "ok": ok if ok() else None,
+                "skip": sc_.get("tr3d_skip"), "off": sc_.get("tr3d_off")}
 
     def open_ok() -> bool:
         """3D с открытием чехла — не чаще раза в неделю (владелец 19.12: «открывается чехол уже в 12 видео подряд»):
@@ -2761,7 +2765,8 @@ def main(argv=None) -> int:
                 # Блок 1 (21.12): ❌ без правок режиссёра — правка из причины (провал хука → другой план хука)
                 fx_ = vq_.get("fixes") or fixes_a.from_failed(vq_.get("failed"))
                 if use_director and fx_ and "score" in vq_ and not vq_.get("pass") and not redo.get(vi):
-                    new_sc, bad_, notes_ = fixes_a.apply(scripts[vi], fx_, getattr(p, "cast", None))
+                    new_sc, bad_, notes_ = fixes_a.apply(scripts[vi], fx_, getattr(p, "cast", None),
+                                                         (getattr(p, "hybrid", None) or {}).get("tr3d"))
                     redo[vi] = notes_
                     scripts[vi] = new_sc
                     ctx.bad_shots |= bad_

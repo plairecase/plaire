@@ -48,10 +48,11 @@ def resting(past: list, rest_after: int = REST_AFTER) -> bool:
     return len(last) == rest_after and all(last)
 
 
-def queue(lib: dict, color: str, past: list, sid: str, allow_open: bool = True) -> list[str]:
-    """Виды по очереди: дольше всех не бывший — первый; раскрытие чехла — только когда можно (раз в неделю)."""
+def queue(lib: dict, color: str, past: list, sid: str, allow_open: bool = True, skip=()) -> list[str]:
+    """Виды по очереди: дольше всех не бывший — первый; раскрытие чехла — только когда можно (раз в неделю); skip —
+    виды, которые режиссёр попросил заменить в этом ролике."""
     have = [s for s in tr.SHOTS if (lib.get(f"{s}_{color}") or {}).get("file") and (allow_open or s not in tr.OPENING)]
-    have.append(FLY)
+    have = [s for s in have if s not in (skip or ())] + [FLY]
     last = {k: i for i, day in enumerate(past) for k in ([FLY] if day is None else day)}
     rot = zlib.crc32(sid.encode())
     return sorted(have, key=lambda k: (last.get(k, -1), (have.index(k) - rot) % len(have)))
@@ -120,14 +121,19 @@ def sfx(cues: list[dict], sweep: dict, fps: int) -> None:
                  "prefer": prefer})
 
 
+def busy(props: dict) -> list[tuple[int, int]]:
+    """Кадры ролика, где поверх съёмки идёт 3D-переход на весь кадр: [с, до)."""
+    return [(s["at"] - s["pre"], s["at"] - s["pre"] + s["dur"]) for s in props.get("sweeps") or [] if s.get("full")]
+
+
 def place(plan, lib: dict, cuts: list[tuple[int, str]], fps: int, sid: str, past: list, allow_open: bool, whip: int,
-          ok=None) -> dict | str | None:
+          ok=None, skip=()) -> dict | str | None:
     """Поставить переход. cuts — склейки по предпочтению: (номер плана B, его цвет). ok() — ворота качества готового
     плана. → описание перехода; FLY — очередь прежнего пролёта; None — новые клипы никуда не встали."""
     p = plan.props
     clips, screens = p["clips"], p.get("screens") or []
     for color in dict.fromkeys(c for _, c in cuts):
-        for kind in queue(lib, color, past, sid, allow_open):
+        for kind in queue(lib, color, past, sid, allow_open, skip):
             if kind == FLY:
                 return FLY
             for k in (k for k, c in cuts if c == color):

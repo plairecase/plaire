@@ -184,3 +184,22 @@ def test_config_turns_them_on():
     cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
     assert tr3d.settings(cfg) == {"enabled": True, "rest_after": 3}
     assert not tr3d.settings({})["enabled"]
+
+
+def test_the_director_can_have_another_transition_or_none():
+    def go(**ask):
+        p = _plan(TEXTS, dur=60)
+        p.script = {"id": "d1"}
+        return p, hybrid.apply(p, _tr_lib(), BRAND, tr3d={"past": [None], "rest_after": 3, **ask})
+    first = go()[0].hybrid["tr3d"]
+    assert go(skip=[first])[0].hybrid["tr3d"] not in (None, first)
+    q, notes = go(off=True)
+    assert q.hybrid["tr3d"] is None and not q.props.get("sweeps") and any("режиссёр" in n for n in notes)
+
+
+def test_frames_under_a_transition_are_known():
+    p = _run([None], sid="d1")
+    s = p.props["sweeps"][0]
+    want = [(s["at"] - s["pre"], s["at"] - s["pre"] + s["dur"])] if s.get("full") else []
+    assert tr3d.busy(p.props) == want and tr3d.busy({"sweeps": [{"at": 5}]}) == [] and tr3d.busy({}) == []
+

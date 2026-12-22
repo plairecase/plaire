@@ -128,7 +128,8 @@ DIRECTOR_SYSTEM = """You are the supervising director of a small product studio.
 video (6–10 s, TikTok / Reels, watched without sound) for Plaire: a slim eco-leather condom case that looks like a \
 mini wallet (holds 2 condoms, hidden magnetic closure; Cognac Brown or Midnight Black). The edit mixes real footage \
 with intentional 3D shots of the same case (a 3D case on a coloured field, dark cinematic 3D macro inserts, a logo end \
-card) and fast transitions (push/whip blur) — those are the house style, not errors.
+card) and fast transitions (push/whip blur, a 3D case falling, opening or flying over the footage at a cut) — those are \
+the house style, not errors.
 
 You get 1–2 contact sheets (3×3 frames, left→right, top→bottom; two frames per beat, labelled by beat number), the \
 on-screen text timeline in seconds, the script one line per beat and the results of the automatic code checks.
@@ -138,14 +139,17 @@ its shot, is the case visible and well framed, does it feel premium and alive (n
 Return JSON:
 - pass: true if you would publish it as is.
 - score: 0–10 overall.
-- failed: the check keys that fail, only from this list: %s.
+- failed: the check keys that fail, only from this list: %s. \
+hook_states_benefit passes when the first text names a benefit OR an everyday problem the case solves (a problem hook \
+is fine when the next beats show the answer); it fails only for a mood or an empty phrase.
 - issues: up to 5 concrete problems, in Russian.
 - fixes: up to 3 MACHINE fixes the editor can apply automatically (no wishes). Allowed ops:
   swap_shot (beat n: use a different shot for this beat — wrong/weak/blurred shot, case not visible),
   extend_beat (beat n, ms: make this beat longer — text not readable in time or the payoff is too short),
   move_text (beat n, zone top|bottom: the text covers the case or sits on a busy area),
   shorten_text (beat n: the text is too long for its beat),
-  change_transition (to: zoom_blur | zoom_spin | none | t_spin_match | t_flip_profile | t_tumble | t_spiral | t_toss).
+  change_transition (to: zoom_blur | zoom_spin = the style of plain cuts; other_3d = another kind of 3D transition;
+  none = no 3D transition).
   Unused fields: beat 0, ms 0, zone "none", to "none". If pass is true, fixes may be empty.""" % ", ".join(CHECKS + ["empty_background_ratio"])
 
 
@@ -153,8 +157,7 @@ def director_schema() -> dict:
     fix = {"type": "object", "properties": {
         "op": {"type": "string", "enum": list(FIX_OPS)}, "beat": {"type": "integer"}, "ms": {"type": "integer"},
         "zone": {"type": "string", "enum": ["top", "bottom", "none"]},
-        "to": {"type": "string", "enum": ["none", "zoom_blur", "zoom_spin", "t_spin_match", "t_flip_profile",
-                                          "t_tumble", "t_spiral", "t_toss"]},
+        "to": {"type": "string", "enum": ["none", "zoom_blur", "zoom_spin", "other_3d"]},
         "why": {"type": "string"}},
         "required": ["op", "beat", "ms", "zone", "to", "why"], "additionalProperties": False}
     return {"type": "object", "properties": {
@@ -165,16 +168,27 @@ def director_schema() -> dict:
         "required": ["pass", "score", "failed", "issues", "fixes"], "additionalProperties": False}
 
 
-def beat_sheets(video: Path, clips: list[dict], out_prefix: Path, width: int = 768) -> list[Path]:
-    """1–2 листа 3×3 (≈ 768 px по ширине): по 2 кадра на бит (30 % и 75 % его длины), подпись — номер бита."""
+def beat_frames(clips: list[dict], busy: list[tuple[int, int]] | None = None) -> list[tuple[int, int]]:
+    """Кадры для режиссёра: по 2 на бит (30 % и 75 % его длины) → [(номер бита, кадр)]. busy — кадры, где поверх съёмки
+    летит 3D-чехол перехода: стоп-кадр со шлейфом выглядит браком (репетиция 22.12), берём ближайший чистый."""
+    out = []
+    for k, c in enumerate(clips):
+        a, b = c["from"], c["from"] + max(1, c["durationInFrames"]) - 1
+        for frac in (0.3, 0.75):
+            f = int(a + frac * (b - a))
+            for x, y in busy or []:
+                if x <= f < y:
+                    f = min([g for g in (y, x - 1) if a <= g <= b] or [f], key=lambda g: abs(g - f))
+            out.append((c.get("n") or (k + 1), f))
+    return out
+
+
+def beat_sheets(video: Path, clips: list[dict], out_prefix: Path, width: int = 768,
+                busy: list[tuple[int, int]] | None = None) -> list[Path]:
+    """1–2 листа 3×3 (≈ 768 px по ширине): кадры beat_frames, подпись — номер бита."""
     import cv2
     import numpy as np
-    picks = []
-    for k, c in enumerate(clips):
-        n = c.get("n") or (k + 1)
-        for frac in (0.3, 0.75):
-            picks.append((n, int(c["from"] + frac * max(1, c["durationInFrames"] - 1))))
-    picks = picks[:18]
+    picks = beat_frames(clips, busy)[:18]
     cap = cv2.VideoCapture(str(video))
     tw = width // 3
     th = int(tw * 16 / 9)

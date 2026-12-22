@@ -5,7 +5,8 @@
 - extend_beat(beat=n, ms=+M)   — бит n длиннее на ⌈M / 500⌉ долей за счёт самого длинного другого бита;
 - move_text(beat=n, zone=Z)    — надпись бита n в зону top / bottom безопасной области;
 - shorten_text(beat=n)         — короче: для хука — запасной хук, иначе первая фраза; не вышло — без изменений;
-- change_transition(to=X)      — склейки zoom_blur / zoom_spin или 3D-переход (t_*), «none» — без 3D-перехода.
+- change_transition(to=X)      — склейки zoom_blur / zoom_spin; other_3d — другой вид 3D-перехода (planner/tr3d);
+                                 «none» — без 3D-перехода.
 Код не придумывает тексты: укорачивает только из того, что уже есть в сценарии; праздничные (locked_text) не трогает.
 """
 from __future__ import annotations
@@ -17,6 +18,7 @@ from agents.beats import BEATS
 
 OPS = ("swap_shot", "extend_beat", "move_text", "shorten_text", "change_transition")
 CUTS = ("zoom_blur", "zoom_spin")
+OTHER_3D = "other_3d"
 TRANS = ("t_spin_match", "t_flip_profile", "t_tumble", "t_spiral", "t_toss")
 UNIT_MS = 500
 
@@ -47,8 +49,10 @@ def _shorter(text: str, backup: str | None, first: bool) -> str | None:
     return None
 
 
-def apply(script: dict, fixes: list[dict], cast: list[dict] | None = None) -> tuple[dict, set, list[str]]:
-    """→ (новый сценарий, id планов «не брать», заметки о применённом/пропущенном)."""
+def apply(script: dict, fixes: list[dict], cast: list[dict] | None = None,
+          tr3d: str | None = None) -> tuple[dict, set, list[str]]:
+    """→ (новый сценарий, id планов «не брать», заметки о применённом/пропущенном). tr3d — вид 3D-перехода, который
+    режиссёр видел в ролике (hybrid.tr3d)."""
     sc = copy.deepcopy(script)
     beats = sc["beats"]
     bad: set = set()
@@ -110,8 +114,15 @@ def apply(script: dict, fixes: list[dict], cast: list[dict] | None = None) -> tu
             if to in CUTS:
                 vp["cut_style"] = to
                 notes.append(f"склейки — {to}")
-            elif to in TRANS or to == "none":
-                vp["transition_3d"] = None if to == "none" else to
+            elif to == "none":
+                vp["transition_3d"], sc["tr3d_off"] = None, True
+                notes.append("без 3D-перехода")
+            elif to == OTHER_3D or (tr3d and to in TRANS):
+                if tr3d:
+                    sc["tr3d_skip"] = sorted({*(sc.get("tr3d_skip") or []), tr3d})
+                notes.append(f"3D-переход — другой вместо «{tr3d}»" if tr3d else "3D-перехода в ролике нет — пропущено")
+            elif to in TRANS:
+                vp["transition_3d"] = to
                 notes.append(f"3D-переход — {to}")
             else:
                 notes.append(f"переход {to} не из списка — пропущен")
