@@ -1,62 +1,55 @@
-# ИИ-агенты: вечерний запуск — сценарий на 2026-12-23
+# ИИ-агенты: вечерний запуск — сценарий на 2026-12-22
 
+- Сценарий на следующий день уже есть (формат question_answer) — этот его не повторяет
 - Без чехла по утренней проверке «чехол в кадре» — вечером не беру: 1 планов
-- Разрешено на 2026-12-23: 13 сочетаний формат/цвет/мир; заблокировано ротацией: нет; нужен studio3d (не было неделю)
+- Разрешено на 2026-12-22: 10 сочетаний формат/цвет/мир; заблокировано ротацией: нет; нужен studio3d (не было неделю)
 - Сценарист: кандидатов 3 за 82 с (batch)
 - Проверки кода: прошли 1 из 3
-- Критик: лучший 2026-12-23_ai3_question_answer_black — 14 из 21 за 102 с (batch)
-- Доработка: критик 17 из 21 (batch)
-- Доработка прошла порог — берём её
+- Критик: победитель 2026-12-22_ai2_problem_solution_black — 16 из 21 за 82 с (batch)
 
 ## Расход
 
 | агент | модель | режим | вход | кэш чтение | кэш запись | выход | поиски | $ |
 |---|---|---|---|---|---|---|---|---|
-| writer | claude-sonnet-5-5 | batch | 6401 | 0 | 5616 | 3266 | 0 | 0.0340 |
-| critic | claude-sonnet-5-5 | batch | 1044 | 0 | 1820 | 674 | 0 | 0.0080 |
-| writer | claude-sonnet-5-5 | batch | 7178 | 5616 | 0 | 586 | 0 | 0.0104 |
-| critic | claude-sonnet-5-5 | batch | 1055 | 1820 | 0 | 539 | 0 | 0.0038 |
+| writer | claude-sonnet-5-5 | batch | 6299 | 5616 | 0 | 3734 | 0 | 0.0253 |
+| critic | claude-sonnet-5-5 | batch | 1023 | 1820 | 0 | 453 | 0 | 0.0034 |
 
-Claude: за этот запуск $0.056; сегодня $0.061; за месяц $1.66 из $10.00 (writer $0.343, critic $0.088, director $0.169, scout $0.059)
+Claude: за этот запуск $0.029; сегодня $0.090; за месяц $1.69 из $10.00 (writer $0.368, critic $0.091, director $0.169, scout $0.059)
 
 ## Победитель
 
-**2026-12-23_ai3_question_answer_black** · формат question_answer · black · мир lifestyle_other · 14 из 21 · после доработки
+**2026-12-22_ai2_problem_solution_black** · формат problem_solution · black · мир lifestyle_other · 16 из 21
 
-Хук (question): «Where do you keep condoms?»
+Хук (pain): «Tired of crumpled condoms?»
 
-1. question_hook [in_hand, 5 долей]: «Where do you keep condoms?»
-2. answer [open_inside, 5 долей]: «Not in your wallet. Here.»
-3. answer [close_click, 5 долей]: «Magnet clicks shut.»
-4. loop [луп, 1 долей]
+1. problem_hook [in_hand, 5 долей]: «Tired of crumpled condoms?»
+2. reveal_inside [open_inside, 5 долей]: «Two stay flat inside»
+3. feature [close_click, 4 долей]: «Shuts with a click»
+4. loop [луп, 2 долей]
 
 TikTok:
 ```
-Where do you keep condoms? Here. plaire.eu #plaire #condomcase #minimalwallet
+Pockets are rough on foil. plaire.eu #plaire #condomcase #everydaycarry
 ```
 Instagram:
 ```
-Where do you keep condoms? Here. plaire.eu #plaire #condomcase #minimalwallet
+Pockets are rough on foil. plaire.eu #plaire #condomcase #everydaycarry
 ```
-Закреплённый: Pocket, bag or somewhere else? 👇
+Закреплённый: Where do you keep yours right now 👇
 
 ## Оценки критика
 
 | кандидат | hook | clarity | novelty | rhythm | text | captions | feasibility | сумма |
 |---|---|---|---|---|---|---|---|---|
-| 2026-12-23_ai3_question_answer_black | 2 | 1 | 3 | 2 | 2 | 1 | 3 | 14 |
+| 2026-12-22_ai2_problem_solution_black | 2 | 2 | 2 | 3 | 2 | 2 | 3 | 16 |
 
-**2026-12-23_ai3_question_answer_black**: hook — Прямой вопрос «Where do you keep condoms?» цепляет и интригует, но он довольно общий и без яркой боли.; clarity — Понятно, что это футляр для презервативов, но нет сравнения с кошельком или карманом и непонятно, чем он лучше.; novelty — Формат question_answer и вопросная механика совсем новые на фоне архива, где сплошь bold_claim и problem_solution.; rhythm — Действие в первом кадре, раскрытие с двумя презервативами как payoff и щелчок магнита; луч короткий, но петля из 1 юнита слабовата.; text — Короткий, спокойный, без корпоративщины: «Here. Slim, with two inside.» и «Magnet clicks shut.» в голосе бренда, но без остроумия.; captions — «Your bag has a new secret.» не связано с вопросом и сужает продукт до сумки; в TikTok и Instagram одинаково, хэштег #nightout случайный.; feasibility — Все биты используют перечисленные кадры (in_hand, open_inside, close_click, loop) и простые эффекты.
-
-Просьбы критика: Clarity: change the answer line to «Not in your wallet. Here.» or similar, max 6 words, so the case is clearly better than a wallet or pocket.; Captions: replace «Your bag has a new secret.» with a hook phrase that echoes the question, e.g. «Where do you keep condoms? Here.», max 60 chars.; Captions: swap #nightout for a more fitting third hashtag such as #minimalwallet and keep #plaire #condomcase.
-
-После доработки — **2026-12-23_ai3_question_answer_black**: 17 из 21 (hook 2, clarity 2, novelty 3, rhythm 2, text 3, captions 2, feasibility 3)
+**2026-12-22_ai2_problem_solution_black**: hook — «Tired of crumpled condoms?» — понятная боль, но формула «Tired of…» довольно шаблонная и не цепляет визуально.; clarity — Слово condoms есть, и «Two stay flat inside» объясняет выгоду, но сравнения с кошельком или карманом нет.; novelty — Формат problem_solution с болью уже был дважды 21.12, но формулировка новая и отличается от студийных bold_claim.; rhythm — Действие в руке с первого кадра, затем открытый кейс с содержимым, клик и чистый луп.; text — Коротко и без корпоративщины, но тон скорее нейтральный, чем остроумный.; captions — «Pockets are rough on foil.» — спокойно и ясно, но чуть сухо и не про кейс; хэштеги на месте.; feasibility — Все биты используют перечисленные типы кадров, спецэффекты не нужны.
 
 ## Кандидаты
 
-- 2026-12-23_ai1_studio3d_cognac — studio3d, cognac, studio_paper, bold_claim: «Two condoms. Zero bulge.» — выбыл: нет кадров: cognac: нет кадра для бита 3 (open_inside: open_inside)
-- 2026-12-23_ai2_problem_solution_cognac — problem_solution, cognac, gloves, pain: «Crushed condom in your pocket?» — выбыл: похожесть хука: «Crushed condom in your pocket?» похож на ролик 2026-12-21 «Your wallet crushes condoms.» (TF-IDF 0.31, эмб 0.64)
-- 2026-12-23_ai3_question_answer_black — question_answer, black, lifestyle_other, question: «Where do you keep condoms?» — прошёл проверки кода
+- 2026-12-22_ai1_studio3d_cognac — studio3d, cognac, studio_paper, fact: «Two condoms. Zero bulk.» — выбыл: нет кадров: cognac: нет кадра для бита 3 (open_inside: open_inside)
+- 2026-12-22_ai2_problem_solution_black — problem_solution, black, lifestyle_other, pain: «Tired of crumpled condoms?» — прошёл проверки кода
+- 2026-12-22_ai3_walletcheck_cognac — walletcheck, cognac, gloves, comparison: «Crumpled foil, or this?» — выбыл: монтаж: бит 2: «A condom case that stays flat» — 3 строки на экране в L2, максимум 2 (сократить в сценарии)
 
 ## Для форматов не хватает кадров — снять
 
@@ -68,6 +61,6 @@ Where do you keep condoms? Here. plaire.eu #plaire #condomcase #minimalwallet
 
 ## Идеи сценариста для монтажёра (пока не умеет)
 
-- Split-screen 3D scale shot: a tiny case on the left, a giant macro of the stitching on the right
-- Beat-synced before and after: a crushed wrapper in a pocket cuts to the slim case, with a click SFX on the close
-- Macro pan across the eco-leather texture on a coloured 3D field, ending on a logo end card
+- Split-screen with a tiny case on one side and a macro of the stitching on the other, on a coloured field
+- A click sound effect timed to the close on the beat
+- Macro pan over the cognac texture before the first hook screen
