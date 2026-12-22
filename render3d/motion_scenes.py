@@ -332,7 +332,6 @@ def sc_mo_open(color: str, frames: int):
     mv = motion("sc_mo_open")
     flap = mv["flap"]
     ob = cl.opening(color, np.linspace(0.0, float(flap.max()) + 0.5, 42).tolist(), tune=TONE["sc_mo_open"][color])
-    ob.material_slots[4].material = ob.material_slots[2].material     # ремешок — из той же кожи, как у настоящего
     kit.card((-7.0, 44.0, 60.0), (0, 0, OPEN_Z), (15, 9), 26.0, (1.0, 0.95, 0.86))    # два окна напротив зрителя: их
     kit.card((9.0, 52.0, 56.0), (0, 0, OPEN_Z), (7, 26), 22.0, (1.0, 0.97, 0.92))     # видно только бликами на фольге
     ob.rotation_mode = "QUATERNION"

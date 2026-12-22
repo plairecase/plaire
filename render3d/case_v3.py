@@ -37,8 +37,7 @@ STITCH_D = 2.1                     # строчка от края
 STITCH_PITCH, STITCH_LEN, STITCH_R = 2.75, 1.95, 0.225
 LOGO_X, LOGO_Z, LOGO_W = 16.0, 12.2, 26.0        # тиснение: центр и ширина (якорь anchor_logo в GLB)
 LOGO_DEPTH = 0.34
-MAG_X, MAG_R, MAG_T = 18.0, 4.7, 1.15
-WIN_S, WIN_Z = 19.0, 32.4          # полуоси окошка в развёртке
+MAG_X = 18.0                       # середина кнопки-магнита от середины створки
 STRAP = 8.6                        # полуширина ремешка
 EDGE = 0.55                        # до этой глубины от края — краска уреза
 
@@ -165,8 +164,9 @@ def inner_height(s, z, d=None, window=True):
     groove = 0.16 * np.exp(-((d - STITCH_D) / 0.55) ** 2)
     v = -(lip - groove)
     if window:
-        r = np.sqrt(((np.asarray(s) - S0) / WIN_S) ** 2 + ((np.asarray(z) - H / 2) / WIN_Z) ** 2)
-        v = v + 1.35 * (1 - _smooth((r - 0.985) / 0.03))
+        from render3d import foil_pack
+        w = foil_pack.window(np.asarray(s) - S0, np.asarray(z) - H / 2)
+        v = v + 1.35 * (1 - _smooth((w + 0.05) / 0.45))
     return v
 
 
@@ -193,7 +193,11 @@ def sheet(logo=None, detail: float = 1.0, window: bool = True):
     lx = L - (W / 2 - LOGO_X)
     dense_s = [(lx - LOGO_W / 2 - 0.7, lx + LOGO_W / 2 + 0.7, 0.16 / detail)] if logo is not None else []
     dense_z = [(LOGO_Z - 4.0, LOGO_Z + 4.0, 0.16 / detail)] if logo is not None else []
-    dense_s.append((S0 - 7.0, S0 + 7.0, 0.45 / detail))
+    if window:                                                          # край окошка — кривая: сетка подкладки чаще
+        dense_s.append((S0 - 22.0, S0 + 22.0, 0.40 / detail))
+        dense_z.insert(0, (H / 2 - 33.5, H / 2 + 33.5, 0.45 / detail))
+    else:
+        dense_s.append((S0 - 7.0, S0 + 7.0, 0.45 / detail))
     s1 = _lines(0.0, L, dense_s, base=0.9 / detail)
     z1 = _lines(0.0, H, dense_z, base=0.9 / detail)
     S, Z = np.meshgrid(s1, z1, indexing="ij")
@@ -298,77 +302,13 @@ def stitches(fold: Fold, side: int = 1, seed: int = 5, logo=None):
     return np.concatenate(vs), np.concatenate(qs)
 
 
-# ------------------------------------------------------------------ внутри: ремешок, фольга, магниты
-def strap(fold: Fold):
-    """Ремешок вдоль сгиба: лежит в окошке ниже кожи (реальный кадр), концы уходят под неё."""
-    ss = np.linspace(-STRAP, STRAP, 23)
-    zz = np.linspace(4.0, H - 4.0, 90)
-    A, Z = np.meshgrid(S0 + ss, zz, indexing="ij")
-    prof = _edge_round(STRAP - np.abs(A - S0), 0.7)
-    n = -(0.05 + 0.42 * prof + 0.10 * np.cos((A - S0) / STRAP * math.pi / 2))
-    return _patch(fold, A, Z, n, flip=False)
-
-
-def foil(fold: Fold):
-    """Золотая фольга двух упаковок под ремешком: оттиск кольца и мягкие заломы."""
-    ss = np.linspace(-WIN_S - 0.6, WIN_S + 0.6, 120)
-    zz = np.linspace(H / 2 - WIN_Z - 0.6, H / 2 + WIN_Z + 0.6, 200)
-    A, Z = np.meshgrid(S0 + ss, zz, indexing="ij")
-    r = np.hypot(A - S0, (Z - H / 2) * 0.78)
-    ring = 0.22 * np.exp(-((r - 13.6) / 1.5) ** 2) + 0.10 * np.exp(-((r - 18.0) / 1.0) ** 2)
-    rng = np.random.default_rng(8)
-    wr = np.zeros_like(A)
-    for _ in range(12):
-        t, p, k = rng.uniform(0, math.pi), rng.uniform(0, 6.3), rng.uniform(0.18, 0.7)
-        wr = wr + np.sin(k * (A * math.cos(t) + Z * math.sin(t)) + p) * 0.022
-    n = 0.34 - ring - wr
-    return _patch(fold, A, Z, n, flip=False)
-
-
-def rim(fold: Fold, rad: float = 0.5):
-    """Срез кожи по краю окошка — тонкий скруглённый кант."""
-    m, k = 220, 10
-    t = np.linspace(0, 2 * math.pi, m, endpoint=False)
-    a = np.linspace(0, 2 * math.pi, k, endpoint=False)
-    cs, cz = np.cos(t), np.sin(t)
-    nx, nz = cs / WIN_S, cz / WIN_Z
-    ln = np.hypot(nx, nz)
-    nx, nz = nx / ln, nz / ln
-    off = rad * np.cos(a)
-    A = S0 + (WIN_S * cs)[:, None] + nx[:, None] * off[None]
-    Z = H / 2 + (WIN_Z * cz)[:, None] + nz[:, None] * off[None]
-    n = np.broadcast_to(-(HALF - rad + 0.10) - rad * np.sin(a)[None], A.shape)
-    g = np.arange(m * k).reshape(m, k)
-    g2 = np.roll(g, -1, 0)
-    q = np.stack([g, np.roll(g, -1, 1), np.roll(g2, -1, 1), g2], -1).reshape(-1, 4)
-    return fold.point(A, Z, n).reshape(-1, 3), q
-
-
+# ------------------------------------------------------------------ сборка (нутро — окошко, ремешок, упаковки, магниты — foil_pack.py)
 def _patch(fold, S, Z, n, flip):
     v = fold.point(S, Z, n)
     a, b = S.shape
     g = np.arange(a * b).reshape(a, b)
     q = np.stack([g[:-1, :-1], g[1:, :-1], g[1:, 1:], g[:-1, 1:]], -1).reshape(-1, 4)
     return v.reshape(-1, 3), (q[:, ::-1] if flip else q)
-
-
-def magnet(fold: Fold, s_c: float):
-    """Диск кнопки-магнита: фаска, поле, отверстие в центре."""
-    prof = [(0.0, 0.55), (1.15, 0.55), (1.3, 0.75), (1.3, MAG_T - 0.08), (1.42, MAG_T), (3.7, MAG_T),
-            (4.2, MAG_T - 0.06), (4.55, MAG_T - 0.3), (MAG_R, MAG_T - 0.7), (MAG_R, 0.0)]
-    m = 64
-    t = np.linspace(0, 2 * math.pi, m, endpoint=False)
-    r = np.array([p[0] for p in prof])[:, None]
-    h = np.array([p[1] for p in prof])[:, None]
-    S = s_c + r * np.cos(t)[None]
-    Z = H / 2 + r * np.sin(t)[None]
-    x, y, tx, ty = fold.frame(np.array(s_c))                            # диск жёсткий — плоскость в центре
-    n = -(HALF - 0.02 + np.broadcast_to(h, S.shape))
-    v = np.stack([x + (S - s_c) * tx + n * ty, y + (S - s_c) * ty - n * tx, Z], -1)
-    a = len(prof)
-    g = np.arange(a * m).reshape(a, m)
-    q = np.stack([g[:-1], np.roll(g[:-1], -1, 1), np.roll(g[1:], -1, 1), g[1:]], -1).reshape(-1, 4)
-    return v.reshape(-1, 3), q
 
 
 def parts(open_deg: float = 0.0, logo=None, detail: float = 1.0, inside: bool = True) -> dict:
@@ -378,9 +318,10 @@ def parts(open_deg: float = 0.0, logo=None, detail: float = 1.0, inside: bool = 
     out = {"shell": shell(f, grid), "thread": stitches(f, 1)}
     if inside:
         out["thread_in"] = stitches(f, -1, seed=6)
-        out["strap"] = strap(f)
-        out["foil"] = foil(f)
-        out["rim"] = rim(f)
+        from render3d import foil_pack
+        out["strap"] = foil_pack.strap(f)
+        out["foil"] = foil_pack.packs(f)
+        out["rim"] = foil_pack.rim(f)
         for i, s_c in enumerate((W / 2 - MAG_X, L - (W / 2 - MAG_X))):
-            out[f"magnet{i}"] = magnet(f, s_c)
+            out[f"magnet{i}"] = foil_pack.magnet(f, s_c, stud=i == 1)
     return out

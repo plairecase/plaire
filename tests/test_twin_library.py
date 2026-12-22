@@ -70,3 +70,33 @@ def test_colour_fit_starts_from_the_look_taken_from_real_frames():
 def test_config_names_only_real_scenes():
     b = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))["3d"]["blender"]
     assert set(b["first"]) <= set(lp.all_shots()) and 0 < b["max_clips"] <= 12
+
+
+def test_inside_of_the_case_redraws_only_the_opening_shots(monkeypatch, tmp_path):
+    """Правка нутра (foil_pack.py) не должна перерисовывать всю библиотеку: в закрытом чехле его не видно."""
+    from render3d import blender_scenes, blender_pack, motion_scenes
+    shots = lp.all_shots()
+    inside = lp.opening()
+    assert {"open_reveal", "cut_open", "dark_macro_open", "sc_table_open", "sc_mo_open"} == inside <= set(shots)
+    assert {*blender_pack.OPENING, *blender_scenes.OPENING} <= inside and "sc_mo_open" in motion_scenes.SHOTS
+    before = {s: lp.twin_key(s) for s in shots}
+    assert {before[s] for s in shots if s not in inside} == {lp.twin_key()}          # закрытые — ключ цвета, без нутра
+    here = tmp_path / "render3d" / "motion"
+    here.mkdir(parents=True)
+    for f in ("case_v3.py", "case_look.py", "foil_pack.py", "motion/foil_pack.npz"):
+        (tmp_path / "render3d" / f).write_bytes((ROOT / "render3d" / f).read_bytes())
+    monkeypatch.setattr(lp, "ROOT", tmp_path)
+    assert {s: lp.twin_key(s) for s in shots} == before
+    with (tmp_path / "render3d" / "foil_pack.py").open("a") as h:
+        h.write("# другая фольга\n")
+    assert {s for s in shots if lp.twin_key(s) != before[s]} == inside
+    with (tmp_path / "render3d" / "case_v3.py").open("a") as h:
+        h.write("# другая форма\n")
+    assert all(lp.twin_key(s) != before[s] for s in shots)                           # форма чехла видна везде
+
+
+def test_closed_clips_shot_before_the_new_inside_stay():
+    """22.12: поменялось только нутро — ключ закрытых планов прежний, их 60 клипов не перерисовываются. Поменялась
+    форма, цвет или кожа снаружи — этот тест больше не нужен, а библиотека должна перерисоваться."""
+    assert lp.twin_key() == "twin-510ec23dfa"
+    assert lp.twin_key("sc_mo_open").startswith("twin-510ec23dfa-")

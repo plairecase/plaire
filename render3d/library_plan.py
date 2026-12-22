@@ -59,9 +59,26 @@ def store(lc: dict) -> tuple[str, str, str]:
     return ("twin", "tunes_twin", "_v3") if is_twin(lc) else ("clips", "tunes", "")
 
 
-def twin_key() -> str:
-    return "twin-" + hashlib.sha1(b"".join((ROOT / "render3d" / f).read_bytes()
-                                           for f in ("case_v3.py", "case_look.py"))).hexdigest()[:10]
+# Правки case_v3.py и case_look.py, после которых закрытый чехол снаружи остался прежним (поменялось только нутро):
+# клипы без раскрытия, снятые с прежним ключом, остаются. {новый: прежний}; любая следующая правка — новый ключ.
+SAME_OUTSIDE = {"ed2602bde2": "510ec23dfa"}
+
+
+def opening() -> set:
+    """Планы, где видно, что внутри чехла."""
+    from render3d import blender_pack as pack, blender_scenes as scenes
+    return {"open_reveal", "sc_mo_open", *pack.OPENING, *scenes.OPENING}
+
+
+def twin_key(shot: str | None = None) -> str:
+    """Ключ двойника. Нутро (foil_pack.py: окошко, ремешок, упаковки) видно только в планах с раскрытием — его
+    правка перерисовывает их, а не всю библиотеку."""
+    h = hashlib.sha1(b"".join((ROOT / "render3d" / f).read_bytes() for f in ("case_v3.py", "case_look.py"))).hexdigest()[:10]
+    h = SAME_OUTSIDE.get(h, h)
+    if shot in opening():
+        inside = b"".join((ROOT / "render3d" / f).read_bytes() for f in ("foil_pack.py", "motion/foil_pack.npz"))
+        h += "-" + hashlib.sha1(inside).hexdigest()[:8]
+    return "twin-" + h
 
 
 def model_arg(lc: dict, color: str) -> str:
@@ -367,7 +384,8 @@ def cmd_plan(a) -> int:
                 continue
             cid = clip_id(shot, col)
             ssh = script_hash(shot)
-            key = f"{keys[col]}|{keys.get('black', '')}|{ssh}" if shot == "two_colours" else f"{keys[col]}|{ssh}"
+            mine = twin_key(shot) if is_twin(lc) else keys[col]
+            key = f"{mine}|{keys.get('black', '')}|{ssh}" if shot == "two_colours" else f"{mine}|{ssh}"
             if not a.force and clips.get(cid, {}).get("key") == key:
                 continue
             for k in range(int(lc["parts"])):

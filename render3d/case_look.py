@@ -18,12 +18,10 @@ LOGO = Path(__file__).resolve().parents[1] / "remotion" / "public" / "brand_logo
 # линейный RGB: кожа, урез, нить, ремешок
 LOOK = {
     "cognac": {"leather": (0.208, 0.064, 0.0235), "edge": (0.105, 0.036, 0.016), "thread": (0.105, 0.034, 0.014),
-               "strap": (0.33, 0.125, 0.055), "rough": 0.42, "spec": 0.34},
+               "strap": (0.40, 0.185, 0.045), "rough": 0.42, "spec": 0.34},
     "black": {"leather": (0.0066, 0.0070, 0.0080), "edge": (0.006, 0.006, 0.0065), "thread": (0.0125, 0.012, 0.0125),
-              "strap": (0.030, 0.028, 0.030), "rough": 0.40, "spec": 0.24},
+              "strap": (0.0062, 0.0060, 0.0064), "rough": 0.40, "spec": 0.24},
 }
-FOIL = (1.0, 0.56, 0.085)
-NICKEL = (0.78, 0.76, 0.73)
 
 
 def brand_logo(to: Path | None = None) -> Path:
@@ -133,14 +131,15 @@ def leather(color: str, name: str = "leather", inner: bool = False, tune: dict |
     g.link(st, add.inputs[2])
     v1 = g.node("ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE")
     g.link(add.outputs["Vector"], v1.inputs["Vector"])
-    v1.inputs["Scale"].default_value = 1.18
+    v1.inputs["Scale"].default_value = 1.10 if inner else 1.18
     v2 = g.node("ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE")
     g.link(add.outputs["Vector"], v2.inputs["Vector"])
     v2.inputs["Scale"].default_value = 2.5
     c1 = g.ramp(v1.outputs["Distance"], 0.0, 0.34)              # мягкие «галечки», а не сетка трещин
     c2 = g.ramp(v2.outputs["Distance"], 0.0, 0.30)
     pore = g.noise(st, 5.5, 3.0, 0.6).outputs["Fac"]
-    h = g.math("ADD", g.math("MULTIPLY", c1, 0.052), g.math("MULTIPLY", c2, 0.026))
+    deep = 1.2 if inner else 1.0                                # внутри зерно чуть крупнее и глубже (кадры владельца)
+    h = g.math("ADD", g.math("MULTIPLY", c1, 0.052 * deep), g.math("MULTIPLY", c2, 0.026 * deep))
     h = g.math("ADD", h, g.math("MULTIPLY", pore, 0.022))
     bump = g.node("ShaderNodeBump")
     bump.inputs["Strength"].default_value = 0.85
@@ -153,11 +152,11 @@ def leather(color: str, name: str = "leather", inner: bool = False, tune: dict |
     crease = g.math("ADD", 0.86, g.math("MULTIPLY", c1, 0.14))
     col = g.tint(lk["leather"], g.math("MULTIPLY", tone, crease))
     g.link(col, g.b.inputs["Base Color"])
-    r0 = lk["rough"] + (0.06 if inner else 0.0)
+    r0 = lk["rough"] - (0.03 if inner else 0.0)
     r = g.math("ADD", r0 + 0.16, g.math("MULTIPLY", c1, -0.16))
     r = g.math("ADD", r, g.math("MULTIPLY", g.math("SUBTRACT", pore, 0.5), 0.12))
     g.link(r, g.b.inputs["Roughness"])
-    g.b.inputs["Specular IOR Level"].default_value = lk["spec"]
+    g.b.inputs["Specular IOR Level"].default_value = lk["spec"] * (1.5 if inner else 1.0)
     g.b.inputs["Coat Weight"].default_value = 0.05
     g.b.inputs["Coat Roughness"].default_value = 0.30
     return g.m
@@ -244,9 +243,9 @@ def materials(color: str, inside: bool = True, tune: dict | None = None) -> list
     ms = [leather(color, tune=tune), edge_paint(color, tune), leather(color, "lining", True, tune),
           plain(f"thread_{color}", lk["thread"], 0.62, sheen=0.15 * lk["shine"])]
     if inside:
-        ms += [plain(f"strap_{color}", lk["strap"], 0.72, sheen=0.25 * lk["shine"], noise=(55.0, U * 0.06)),
-               plain("foil", FOIL, 0.30, metal=1.0, noise=(9.0, U * 0.10)),
-               plain("nickel", NICKEL, 0.20, metal=1.0)]
+        from render3d import foil_pack
+        ms += [foil_pack.strap_material(U, lk["strap"], f"strap_{color}"), foil_pack.foil_material(U),
+               foil_pack.nickel_material(U)]
     return ms
 
 
@@ -265,8 +264,9 @@ def case_mesh(open_deg: float = 0.0, inside: bool = False, detail: float = 1.0):
     v, q, st, m = p["shell"]
     sets = [(v, q, m, st), (*p["thread"], 3, None)]
     if inside:
-        sets += [(*p["thread_in"], 3, None), (*p["strap"], 4, None), (*p["foil"], 5, None), (*p["rim"], 1, None),
-                 (*p["magnet0"], 6, None), (*p["magnet1"], 6, None)]
+        (sv, sq, ss), (fv, fq, fs), (rv, rq, rs) = p["strap"], p["foil"], p["rim"]
+        sets += [(*p["thread_in"], 3, None), (sv, sq, 4, ss), (fv, fq, 5, fs), (rv, rq, 2, rs),
+                 *((mv, mq, 6, ms) for mv, mq, ms in (p["magnet0"], p["magnet1"]))]
     return _join(sets)
 
 
