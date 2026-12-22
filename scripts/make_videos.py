@@ -113,6 +113,13 @@ def drop_test_days(days: list[dict], test_manifests: list[dict]) -> list[dict]:
     return out
 
 
+def eye_box(shot: dict | None) -> tuple[float, float] | None:
+    """Верх и низ чехла (доли кадра) у плана, рамка которого проверена глазами (qc/seen). Замер по цвету её не даёт,
+    когда чёрный чехол снят на фоне чёрной сумки (IMG_2007, 22.12)."""
+    bb = ((shot or {}).get("vision") or {}).get("case_bbox") if (shot or {}).get("eye") else None
+    return (float(bb[1]), float(bb[1]) + float(bb[3])) if bb and len(bb) == 4 else None
+
+
 def take_names(ids, shots: list[dict]) -> set[str]:
     """Планы и отрезки из памяти («id дубля#с-по») → имена дублей. По id дубля, а не плана: 22.12 дубли нарезаны заново
     (qc/seen), прежних id планов в базе нет — и дубль из вчерашнего ролика считался бы свежим."""
@@ -2281,7 +2288,7 @@ def main(argv=None) -> int:
             # чехла касался «case, holds 2»)
             try:
                 from planner.script_video import clear_text
-                why_ = clear_text(p, k_, sg, (vr or {}).get("box"))
+                why_ = clear_text(p, k_, sg, (vr or {}).get("box") or eye_box(shots_by_id.get(sg.shot_id)))
             except Exception as e:                       # noqa: BLE001 — проверка не должна ронять монтаж
                 why_ = None
                 print(f"  надпись и чехол {sg.name}: проверка не вышла ({str(e)[:100]})", flush=True)

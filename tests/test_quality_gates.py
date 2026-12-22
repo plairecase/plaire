@@ -569,3 +569,16 @@ def test_end_card_falls_back_to_spread_bars_when_no_take_is_long_enough():
     c.end_card = CARD
     p = script_video.build(c, script3d(), TRACK)
     assert p.props["endFrame"]["card"] and abs(p.props["durationInFrames"] / 30 - 9.6) < 0.05
+
+
+def test_directors_caption_zone_never_covers_the_case():
+    """Репетиция 22.12 (_agents_TEST/15): режиссёр попросил надпись вниз — а внизу чехол, и она легла на него."""
+    from planner.script_video import on_case
+    from scripts.make_videos import eye_box
+    sc = {"text": "Two stay flat inside", "layout": "L3"}
+    assert on_case(sc, 1088, (0.25, 0.75), {"pushIn": [1.0, 1.0]})                     # на чехле
+    assert not on_case(sc, 1088, (0.25, 0.5), {"pushIn": [1.0, 1.0]})                  # чехол выше — внизу свободно
+    assert not on_case(sc, 300, (0.3, 0.7), {"pushIn": [1.0, 1.0]})
+    assert on_case(sc, 300, (0.3, 0.7), {"pushIn": [1.0, 1.4]})                        # наезд поднимет чехол к надписи
+    shot = {"vision": {"case_bbox": [0.2, 0.25, 0.6, 0.5]}}
+    assert eye_box(shot) is None and eye_box({**shot, "eye": True}) == (0.25, 0.75) and eye_box(None) is None

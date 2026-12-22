@@ -239,6 +239,13 @@ TEXT_GAP = 30               # зазор надпись ↔ чехол, px (ка
 TEXT_LOW = 1248             # низ безопасной зоны для надписи (интерфейс платформ ниже)
 
 
+def on_case(sc: dict, at: float, box: tuple[float, float], c: dict) -> bool:
+    """Надпись с верхом at (px) ляжет на чехол: box — верх и низ чехла в кадре ролика (0…1), c — клип (сдвиг, наезд)."""
+    scale, off = max(c.get("pushIn") or [1.0, 1.0]), float(c.get("offsetY") or 0)
+    top, bot = (960 + (y * 1920 - 960) * scale + off for y in box)
+    return at < bot + TEXT_GAP and at + _block(sc) + TEXT_GAP > top
+
+
 def clear_text(plan, k: int, sg, box) -> str | None:
     """Надпись не на чехле — по кадрам того отрезка, что попал в ролик (visible.case_box: 4 к/с, после сдвига
     «чехол в кадре»). _place_text ставит надпись по замеру всего дубля (5 кадров), а чехол в отрезке поворачивается
@@ -548,7 +555,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     if layout0 not in LAYOUTS or anim not in TEXT_ANIMS:
         raise ScriptError(f"неизвестная раскладка/анимация {layout0}/{anim}")
     calm = pace in ("slow", "medium")
-    clips, segments, screens, sfx, chosen3 = [], [], [], [], []
+    clips, segments, screens, sfx, chosen3, zone_notes = [], [], [], [], [], []
     t = 0.0
     for i, ch in enumerate(cast["chosen"]):
         b, s, d = ch["beat"], ch["shot"], ch["dur"]
@@ -656,7 +663,13 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             # правка режиссёра (задание 17.12 §2.3, move_text): надпись бита — в указанную зону безопасной области
             zone = b.get("text_zone")
             if zone in ("top", "bottom"):
-                screens[-1]["top"] = 300 if zone == "top" else max(300, 1248 - _block(screens[-1]))
+                want_ = 300 if zone == "top" else max(300, TEXT_LOW - _block(screens[-1]))
+                if on_case(screens[-1], want_, bbox(s), clips[-1]):
+                    # репетиция 22.12 (Done/_agents_TEST/15): «bottom» режиссёра положил «Two stay flat inside» на чехол
+                    zone_notes.append(f"бит {b.get('n')}: надпись не {'сверху' if zone == 'top' else 'снизу'} (просил режиссёр) "
+                                      "— там чехол")
+                else:
+                    screens[-1]["top"] = want_
             if i == 0 and getattr(ctx, "text_behind", None):
                 _text_behind(screens[-1], s, segments[-1], clips, c_before, d, ctx.text_behind)
         t += d
@@ -715,7 +728,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         sfx.append({"t": round(f0 / fps, 2), "kind": "pop", "gain_db": -12, "force": True, "card": True})
 
     # 3D-переход из визуального пакета (или без него); не встал — обычная склейка, причина в отчёт
-    three, trans_used, notes = [], None, ([sb_note] if sb_note else [])
+    three, trans_used, notes = [], None, ([sb_note] if sb_note else []) + zone_notes
     if claims_off:
         notes.append("надпись ↔ кадр: снята, в базе нет куска, где это видно, — " + "; ".join(claims_off))
     if b2_dropped:
