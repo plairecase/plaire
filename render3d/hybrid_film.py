@@ -25,7 +25,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from render3d import film_cut as fc, motion_scenes as mo, transitions as tr
+from render3d import film_cut as fc, leather, motion_scenes as mo, transitions as tr
 
 ROOT = Path(__file__).resolve().parents[1]
 W, H, FPS = 1080, 1920, 30
@@ -278,10 +278,25 @@ def sweep_file(work: Path, x: dict) -> Path:
     return work / f"{x['kind']}_{x['color']}_v3.webm"
 
 
+def tones(m: Film, work: Path) -> tuple[dict, dict]:
+    """Тон 3D-чехла — по настоящему в соседних планах (leather): {номер плана: сдвиг}, {кадр склейки перехода: сдвиг}. Стык
+    «та же поза» — ровно по кадру, на который он выходит."""
+    t = timing(m)
+    src = [None if c["shot"].three_d else c["shot"].src for c in t]
+
+    def shift(path: Path, names: list, alpha: bool = False) -> tuple | None:
+        want = leather.near([n for n in names if n])
+        return want and leather.by(leather.own(list(_raw(path, "rgba" if alpha else "rgb24", alpha=alpha))[::8]), want)
+    shots = {k: shift(take_file(work, k, c["shot"]), src[k + 1:k + 2] if c["shot"].move == "match_out" else src[k - 1:k + 2:2])
+             for k, c in enumerate(t) if c["shot"].three_d}
+    return shots, {x["at"]: shift(sweep_file(work, x), [n for c, n in zip(t, src) if x["at"] in (c["from"], c["from"] + c["n"])], True)
+                   for x in sweeps(m)}
+
+
 def frames(m: Film, work: Path, size: tuple = (W, H)):
     """Готовые кадры ролика по порядку (float RGB)."""
     ww, hh = size
-    sw = sweeps(m)
+    sw, (tone, tone_sw) = sweeps(m), tones(m, work)
     over = [(x["at"] - x["pre"], x, _raw(sweep_file(work, x), "rgba", alpha=True)) for x in sw]
     whips, slams = [frame_of(m, b) for b in m.whip], [x["at"] for x in sw if x["kind"] == "tr_slam"]
     for k, c in enumerate(timing(m)):
@@ -294,13 +309,15 @@ def frames(m: Film, work: Path, size: tuple = (W, H)):
             if hit is not None:                                    # чехол шлёпнулся на кадр — план вздрагивает
                 cam = (cam[0] * (1 + 0.10 * (1 - fc.ease(hit / 7))), cam[1], cam[2])
             whip = next((-((f - a + 6) / 6) ** 2 if f < a else 1 - fc.ease((f - a) / 7) for a in whips if a - 6 <= f < a + 7), 0.0)
-            img = _place(im, cam, size, whip).astype(np.float32)
+            im = _place(im, cam, size, whip)
+            img = (leather.paint(im, tone[k], wall=s.move == "match_out") if s.three_d else im).astype(np.float32)
             words(img, m, f)
             for start, x, it in over:
                 if start <= f < start + x["dur"]:
                     o = next(it)
                     if o.shape[:2] != (hh, ww):
                         o = cv2.resize(o, (ww, hh), interpolation=cv2.INTER_AREA)
+                    o = leather.paint(o, tone_sw[x["at"]])
                     a = o[..., 3:].astype(np.float32) / 255
                     img += a * (o[..., :3] - img)
             card(img, m, f)

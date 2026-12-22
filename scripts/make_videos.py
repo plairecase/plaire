@@ -40,6 +40,7 @@ FADE_T = 3                       # кадров кросс-фейда 3D ↔ р�
 from planner import templates                  # noqa: E402
 from planner import tr3d as tr3d_mod           # noqa: E402
 from planner.templates import BUILDERS, Ctx    # noqa: E402
+from render3d import leather as leather_mod    # noqa: E402
 from planner import worlds                     # noqa: E402
 from qc import seen as seen_mod                # noqa: E402
 from qc import vision_check                    # noqa: E402
@@ -1497,6 +1498,14 @@ def main(argv=None) -> int:
                 if st_.get(key_) and not (REMOTION / "public" / st_[key_]).exists():
                     (REMOTION / "public" / st_[key_]).parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(get_src(st_[key_]), REMOTION / "public" / st_[key_])
+        if (cfg.get("hybrid") or {}).get("match_leather"):
+            # 3D-чехол рядом с настоящим — в тоне настоящего (render3d/leather); съёмка не меняется
+            t2_ = time.time()
+            p.tone_memo = getattr(p, "tone_memo", {})
+            p.tone3d = leather_mod.montage(p.props, p.segments, REMOTION / "public", p.color,
+                                           lambda n_: (picks_mod.VIRTUAL.get(n_) or {}).get("of", n_), p.tone_memo,
+                                           log=lambda m: print(m, flush=True))
+            timing["тон 3D"] = timing.get("тон 3D", 0) + time.time() - t2_
         silent = render(p.props, COMP_ID[p.template], d / "_silent.mp4", cfg)
         timing["рендер"] = timing.get("рендер", 0) + time.time() - t1
         p.quality = {"engines": [], "clips": p.quality_clips}
@@ -3090,7 +3099,8 @@ def main(argv=None) -> int:
                                       f"доля 3D {int(th.get('share', 0) * 100)} %") if th else "нет")(getattr(p, "three", None)))
               + (lambda lb: f"; Blender: {', '.join(c['lib3d'] for c in lb)} "
                             f"({sum(c['durationInFrames'] for c in lb) / p.props['fps']:.1f} с)" if lb else "")(
-                  [c for c in p.props.get("clips", []) if c.get("lib3d")]),
+                  [c for c in p.props.get("clips", []) if c.get("lib3d")])
+              + (f"; тон чехла — как в {'; '.join(p.tone3d)}" if getattr(p, "tone3d", None) else ""),
               f"- проверки: первая склейка {p.checks.get('first_cut_s')} с, склейки на долях "
               f"{'✅' if p.checks.get('cuts_on_beats', True) else '❌'}, целые такты {'✅' if p.checks.get('whole_bars', True) else '❌'}, "
               f"самый длинный план {p.checks.get('max_shot_s')} с, цена на экране: {'да' if p.checks.get('price_on_screen') else 'нет'}"
