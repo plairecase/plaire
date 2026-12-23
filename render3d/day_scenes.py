@@ -1,372 +1,517 @@
-"""3D-сцены, которые делают в ролике дня середину истории между двумя настоящими планами (planner/story).
+"""3D-сцены роликов дня: чистая студия — бумажный фон без швов, солнце и только чехол.
 
-У части дублей нет конца: чехол достали и раскрыли, а как его закрывают, не снято. Раньше щелчок брали из другого места,
-и выходило «все в кучу» (владелец 22.12). Теперь руки открывают чехол в съёмке, дальше одним куском идёт 3D — внутри два,
-закрылся, — а в конце снова съёмка («Мне нужно соединять их вместе с настоящими»).
+Владелец 23.12: «Домики с деревьями тоже хуйня. Сделай просто как студию», «сцены должны быть уникальными для 3д motion»,
+«добавь больше солнечного освещения». Декораций нет ни одной; у каждой сцены своё движение и своя причина.
 
-    sc_mx_ball    из маленькой арки по жёлобу в полу выкатывается каменный шар, огибает раскрытый чехол и сам его
-                  закрывает: толкает створку, за вертикалью её забирает магнит, щелчок — шар качнулся в лунке и встал
-    sc_mx_arena   раскрытый чехол стоит на каменном полу; пол вокруг него расходится кругами и поднимается ступенями —
-                  амфитеатр, на сцене чехол и две упаковки. Створка идёт сама, за вертикалью падает, у края её дёргает
-                  магнит — и от щелчка ступени волной падают обратно: ровный пол, закрытый чехол, тишина
+Середина истории (planner/story): руки открыли чехол в съёмке, дальше одним куском 3D — внутри два, закрылся, — а в конце
+снова съёмка («Мне нужно соединять их вместе с настоящими»):
 
-Правила — как в hero_scenes: ни букв, ни цифр, ни летающих упаковок; тела с весом, движение гаснет само и не замирает;
-штукатурка и солнце с фото plaire.eu. Верх кадра спокойный: там плоская надпись монтажа, рядом с кадрами — маска чехла
-(m0001.png), чтобы буквы могли уйти за него. Щелчок (HIT) монтаж ставит на долю музыки.
+    sc_st_spin    волчок: раскрытый чехол крутится на бумаге, вращение держит его раскрытым; замедлился — закрылся
+    sc_st_float   парит над бумагой, падает — и створка захлопывается вслед за ударом
+    sc_st_sun     стоит, а солнце обходит его: тень ползёт по студии, как стрелка часов, и останавливается со щелчком
+    sc_st_rock    качели: лежит на корешке, качается с половинки на половинку и перекачивается в закрытый
+    sc_st_lid     раскрыт, как ноутбук: крышка поднимается, проходит вертикаль и падает на магнит
+    sc_st_walk    идёт к зрителю с угла на угол, как двигают шкаф; последний шаг захлопывает створку
 
-python -m render3d.day_scenes --shot sc_mx_arena --color cognac --out …   — как у других сцен (зовёт library_plan)
+Упаковки в конце ролика (закрытый чехол, рядом встаёт логотип) — движение из записей физики (motion_bake):
+
+    sc_st_stand   упал на ребро, качается и остаётся стоять        sc_st_toss    подбросили, как монету: лёг логотипом вверх
+    sc_st_jump    подпрыгнул с оборотом и завис над своей тенью    sc_st_push    прокатился по бумаге, толкнул второй и замер
+    sc_st_pile    чехлы ложатся стопкой, главный — сверху          sc_st_wave    ряд чехлов падает волной
+
+Правила — как в hero_scenes: ни букв, ни цифр, ни летающих упаковок; тела с весом, движение гаснет само и не замирает.
+Верх кадра пустой: там плоская надпись монтажа. Щелчок и удары (HIT) монтаж ставит на долю музыки.
+
+python -m render3d.day_scenes --shot sc_st_spin --color cognac --out …   — как у других сцен (зовёт library_plan)
 """
 from __future__ import annotations
 
+import functools
+import hashlib
 import math
 
 import numpy as np
 
-from render3d import hero_scenes as hero, motion_bake as mb, motion_kit as kit, water
-from render3d.hero_scenes import CREAM, DUNE, SAND, STONE, X, Z, bump, go, knock, soft, turns
-from render3d.motion_kit import FPS
+from render3d import hero_scenes as hero, motion_bake as mb, motion_kit as kit
+from render3d.hero_scenes import MID, SPINE, X, Y, Z, bump, go, knock, soft, turns
+from render3d.motion_kit import CM, FPS
 from render3d.scene_key import used
 
+LONG, SHORT, CLICK = 156, 75, 3.10                                 # кадров в середине и в упаковке; секунда щелчка в середине
 SHOTS = {
-    "sc_mx_arena": ("вокруг раскрытого чехла поднимается каменный амфитеатр; чехол закрывается, и от щелчка ступени падают", 156, "scene"),
-    "sc_mx_ball": ("из арки по жёлобу выкатывается каменный шар, обходит раскрытый чехол и закрывает его", 156, "scene"),
-    "sc_mx_pool": ("раскрытый чехол стоит на камне над тихой водой; закрывается, и от щелчка по воде расходится круг", 156, "scene"),
+    "sc_st_spin": ("раскрытый чехол крутится на бумаге, как волчок, замедляется и закрывается", LONG, "scene"),
+    "sc_st_float": ("раскрытый чехол парит над бумагой, падает, и створка захлопывается", LONG, "scene"),
+    "sc_st_sun": ("раскрытый чехол стоит, солнце обходит его, тень доходит до места — и он закрывается", LONG, "scene"),
+    "sc_st_rock": ("чехол лежит на корешке, качается с половинки на половинку и закрывается", LONG, "scene"),
+    "sc_st_lid": ("чехол раскрыт, как ноутбук; крышка поднимается и падает на магнит", LONG, "scene"),
+    "sc_st_walk": ("раскрытый чехол шагает к зрителю с угла на угол, от последнего шага закрывается", LONG, "scene"),
+    "sc_st_stand": ("чехол падает на ребро, качается и остаётся стоять (физика)", SHORT, "scene"),
+    "sc_st_toss": ("чехол подбросили, как монету: два оборота, лёг логотипом вверх (физика)", SHORT, "scene"),
+    "sc_st_jump": ("чехол подпрыгивает с оборотом и зависает над своей тенью", SHORT, "scene"),
+    "sc_st_push": ("чехол скользит по бумаге, толкает второй и замирает (физика)", SHORT, "scene"),
+    "sc_st_pile": ("чехлы ложатся стопкой, последним — главный, логотипом к зрителю (физика)", SHORT, "scene"),
+    "sc_st_wave": ("ряд чехлов падает волной от зрителя (физика)", SHORT, "scene"),
 }
-HIT = {"sc_mx_arena": 3.10, "sc_mx_ball": 3.10, "sc_mx_pool": 3.10}  # секунда щелчка от начала клипа
+OPENING = {"sc_st_spin", "sc_st_float", "sc_st_sun", "sc_st_rock", "sc_st_lid", "sc_st_walk"}      # раскрыт → закрылся: середина истории
+HIT = {**dict.fromkeys(OPENING, CLICK), "sc_st_stand": 0.66, "sc_st_toss": 0.94, "sc_st_jump": 0.60, "sc_st_push": 0.62,
+       "sc_st_pile": 1.28, "sc_st_wave": 1.29}                      # секунда главного удара от начала клипа
+_ROOM = {"set": "чистая студия, бумажный фон"}
 SCENES = {                                                         # shut — чехол закрывается на этой секунде, до неё раскрыт
-    "sc_mx_arena": {"set": "круглый каменный амфитеатр", "light": "низкое солнце слева", "camera": "обходит дугой и подъезжает",
-                    "action": "пол поднимается ступенями, чехол закрывается, ступени падают", "accent": 3.10, "shut": 3.10},
-    "sc_mx_ball": {"set": "каменный пол с жёлобом и арка в стене", "light": "солнце справа", "camera": "обходит дугой и подъезжает",
-                   "action": "шар катится из арки по жёлобу, толкает створку, чехол закрывается", "accent": 3.10, "shut": 3.10},
-    "sc_mx_pool": {"set": "камень в воде и круглые ворота в стене", "light": "солнце слева, за воротами светлое небо",
-                   "camera": "спускается к воде, обходит дугой и подъезжает", "action": "вода дышит, чехол закрывается, от щелчка идёт круг",
-                   "accent": 3.10, "shut": 3.10},
-}
-FSTOP = {"sc_mx_arena": 2.0, "sc_mx_ball": 2.0, "sc_mx_pool": 2.2}
-TONE = {"sc_mx_arena": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 1.2, "value": 4.6}},
-        "sc_mx_ball": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 1.2, "value": 4.6}},
-        "sc_mx_pool": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 1.2, "value": 4.6}}}
-PAL = {"sc_mx_arena": {c: {"arena": STONE, "steps": ("#DFD6C9", "#D8CDBD", "#D1C5B4", "#C9BBA9", "#C3B3A2"), "wall": w}
-                       for c, w in (("cognac", DUNE), ("black", SAND))},
-       "sc_mx_ball": {"cognac": {"floor": CREAM, "wall": SAND, "ball": "#26282C", "vein": "#D8CDBD"},
-                      "black": {"floor": SAND, "wall": CREAM, "ball": "#663A28", "vein": "#C9A184"}},
-       "sc_mx_pool": {c: {"stone": SAND, "wall": w, "bed": "#4A4239", "dawn": "#F6EBD9"}
-                      for c, w in (("cognac", CREAM), ("black", CREAM))}}
-SEE = {"sc_mx_arena": {                                             # что видно под строками сценария (agents/scenes)
-    "inside": "3D: the same case stands open on a round stone floor, two condoms under the strap, stone steps rise around it like a small theatre",
-    "shut": "3D: the case shuts by itself with a click and the steps drop flat; then a studio shot of the closed case"},
-       "sc_mx_ball": {
-    "inside": "3D: the same case stands open on a stone floor, two condoms under the strap; a stone ball rolls out of a small arch towards it",
-    "shut": "3D: the ball rolls round and nudges the case shut with a click; then a studio shot of the closed case"},
-       "sc_mx_pool": {
-    "inside": "3D: the same case stands open on a flat stone above calm water, two condoms under the strap; a round gate glows behind it",
-    "shut": "3D: the case shuts with a click and one ring spreads across the still water; then a studio shot of the closed case"}}
-SHOWN = {"sc_mx_arena": "it stands open on a round stone floor, stone steps rise around it, it shuts by itself with a click and the steps drop back",
-         "sc_mx_ball": "it stands open on a stone floor, a polished stone ball rolls out of a small arch along a groove, goes round it and "
-                       "nudges it shut with a click, then comes to rest",
-         "sc_mx_pool": "it stands open on a flat stone above calm dark water in front of a round gate, shuts by itself with a click, and a "
-                       "ring spreads across its reflection"}                   # то же для режиссёра готового ролика (planner/story: act_note)
-OPENING = {"sc_mx_arena", "sc_mx_ball", "sc_mx_pool"}               # видно нутро чехла
+    s: {**_ROOM, "light": light, "camera": cam, "action": act, "accent": HIT[s], **({"shut": HIT[s]} if s in OPENING else {"end_at": end})}
+    for s, light, cam, act, end in (
+        ("sc_st_spin", "солнце слева, длинная тень", "сверху, подъезжает", "крутится, замедляется, закрывается", 0),
+        ("sc_st_float", "солнце слева сверху", "сбоку, поднимается над чехлом", "парит, падает, захлопывается", 0),
+        ("sc_st_sun", "солнце идёт слева направо", "чуть сверху, обходит дугой", "тень ползёт, чехол закрывается", 0),
+        ("sc_st_rock", "солнце справа сзади", "сверху в 3/4", "качается, закрывается", 0),
+        ("sc_st_lid", "солнце слева", "низкая, поднимается", "крышка поднимается и падает", 0),
+        ("sc_st_walk", "низкое солнце слева", "чуть сверху, навстречу", "шагает с угла на угол, закрывается", 0),
+        ("sc_st_stand", "солнце слева", "прямо, медленный наезд", "падает на ребро и встаёт", 0.80),
+        ("sc_st_toss", "солнце слева", "сверху в 3/4, наезд", "взлетает, два оборота, лёг", 0.80),
+        ("sc_st_jump", "солнце слева", "прямо, медленно обходит", "подпрыгивает и зависает", 0.80),
+        ("sc_st_push", "солнце слева", "сверху в 3/4, плывёт", "скользит, толкает второй", 0.80),
+        ("sc_st_pile", "солнце слева", "сверху в 3/4, наезд", "ложатся стопкой", 0.82),
+        ("sc_st_wave", "солнце слева", "низкая, едет за волной", "падают волной", 0.66))}
+FSTOP = {**dict.fromkeys(SHOTS, 2.8), "sc_st_wave": 2.0}
+TONE = dict.fromkeys(SHOTS, {"cognac": {"hue": 2, "sat": 0.93, "value": 1.30}, "black": {"sat": 0.3, "value": 6.6}})
+WHITE, SAND, STONE = "#ECE6DE", "#E4DACD", "#E1DDD5"               # бумага: как в настоящей студии владельца, песочнее, серее
+PAL = {s: {"cognac": a, "black": b} for s, a, b in (
+    ("sc_st_spin", WHITE, SAND), ("sc_st_float", SAND, STONE), ("sc_st_sun", WHITE, WHITE), ("sc_st_rock", STONE, SAND),
+    ("sc_st_lid", WHITE, STONE), ("sc_st_walk", SAND, WHITE), ("sc_st_stand", WHITE, SAND), ("sc_st_toss", STONE, WHITE),
+    ("sc_st_jump", SAND, WHITE), ("sc_st_push", WHITE, SAND), ("sc_st_pile", SAND, STONE), ("sc_st_wave", WHITE, WHITE))}
+# солнце: азимут от +X против часовой (−90 — от камеры) и высота, °; reach — радиус светлого круга, см: дальше свет мягко гаснет
+LIGHT = {"sc_st_spin": {"sun": (-158.0, 32.0), "reach": 58.0}, "sc_st_float": {"sun": (-138.0, 47.0), "reach": 80.0},
+         "sc_st_sun": {"aim": (0.0, 1.0, 3.0), "reach": 84.0}, "sc_st_rock": {"sun": (-32.0, 33.0), "reach": 78.0},
+         "sc_st_lid": {"sun": (-160.0, 38.0), "aim": (0.0, 12.0, 2.0), "reach": 86.0}, "sc_st_walk": {"sun": (-146.0, 30.0), "reach": 90.0},
+         "sc_st_stand": {"sun": (-150.0, 33.0), "aim": (0.0, 12.0, 4.0), "reach": 84.0}, "sc_st_toss": {"sun": (-142.0, 42.0), "reach": 74.0},
+         "sc_st_jump": {"sun": (-140.0, 58.0), "aim": (0.0, 12.0, 4.0), "reach": 90.0}, "sc_st_push": {"sun": (-150.0, 35.0), "reach": 70.0},
+         "sc_st_pile": {"sun": (-150.0, 36.0), "reach": 74.0}, "sc_st_wave": {"sun": (-148.0, 31.0), "aim": (2.0, 14.0, 4.0), "reach": 96.0}}
+SEE = {                                                             # что видно под строками сценария (agents/scenes)
+    "sc_st_spin": {"inside": "3D, plain sunny studio, seen from above: the same case spins wide open on white paper like a spinning top, two condoms under the strap",
+                   "shut": "3D: the spin slows down and the case shuts by itself with a click; then a studio shot of the closed case"},
+    "sc_st_float": {"inside": "3D, plain sunny studio: the same case hangs open in the air above its own shadow, two condoms under the strap",
+                    "shut": "3D: it drops onto the paper and snaps shut with a click; then a studio shot of the closed case"},
+    "sc_st_sun": {"inside": "3D, plain sunny studio: the same case stands open while the sun moves round it and its shadow turns like a clock hand, two condoms under the strap",
+                  "shut": "3D: the shadow stops and the case shuts with a click; then a studio shot of the closed case"},
+    "sc_st_rock": {"inside": "3D, plain sunny studio: the same case lies open on its spine and rocks from half to half like a seesaw, two condoms under the strap",
+                   "shut": "3D: it rocks over and shuts with a click; then a studio shot of the closed case"},
+    "sc_st_lid": {"inside": "3D, plain sunny studio: the same case lies open like a tiny laptop, two condoms under the strap",
+                  "shut": "3D: the lid rises, tips over and drops shut with a click; then a studio shot of the closed case"},
+    "sc_st_walk": {"inside": "3D, plain sunny studio: the same case stands open and walks towards the viewer corner by corner, two condoms under the strap",
+                   "shut": "3D: with the last step it shuts with a click; then a studio shot of the closed case"}}
+SHOWN = {                                                           # то же для режиссёра готового ролика (planner/story: act_note)
+    "sc_st_spin": "seen from above in a plain sunny studio, it spins wide open on the paper like a top, slows down and shuts by itself with a click",
+    "sc_st_float": "in a plain sunny studio it hangs open in the air above its own shadow, drops onto the paper and snaps shut with a click",
+    "sc_st_sun": "in a plain studio it stands open while the sun travels round it and its shadow turns like a clock hand; the shadow stops "
+                 "and it shuts by itself with a click",
+    "sc_st_rock": "in a plain sunny studio it lies open on its spine, rocks from half to half like a seesaw, tips over and shuts with a click",
+    "sc_st_lid": "in a plain sunny studio it lies open like a tiny laptop, the lid rises, tips over and drops shut with a click",
+    "sc_st_walk": "in a plain sunny studio it walks towards the viewer corner by corner, standing open, and shuts with a click on the last step"}
 
 
 def kind(shot: str) -> str:
     return SHOTS[shot][2]
 
 
-# ------------------------------------------------------------------ амфитеатр поднимается, чехол закрывается, ступени падают
-ARENA, STEP, RISE, HIGH = 10.2, 3.7, 1.3, 9.0                      # арена: радиус; ступени: ширина, высота; толщина камня, см
-OPEN, TAKE = 146.0, 0.86                                           # угол раскрытия и за сколько секунд створка проходит путь
-HEAD = 0.30                                                        # чехол уже стоит, пол ещё ровный — запас на медленную музыку, с
-FIRST, NEXT, SLOW = HEAD + 0.10, 0.20, 0.13                        # ступени встают: первая, каждая следующая через, плавность, с
-RUN, FALL = 0.07, 490.0                                            # толчок доходит до следующей за; камень идёт вниз, см/с²
+# ------------------------------------------------------------------ студия: бумага без швов и солнце
+SUNRAY, COOL = (1.0, 0.95, 0.885), (0.76, 0.84, 0.96)              # солнце тёплое, тень от него — прохладная
+FAR, ROLL, BACK = 230.0, 26.0, 46.0                                # лампа-солнце, см; радиус изгиба бумаги; где она уходит вверх
 
 
-def shut_flap(t: float) -> float:
-    """Угол створки, t — секунды от щелчка: поднимается не спеша, за вертикалью падает, чуть отскакивает от магнита."""
-    if t >= 0:
-        return 2.4 * math.sin(math.pi * t / 0.11) * (1 - t / 0.11) if t < 0.11 else 0.0
-    u = max(0.0, 1 + t / TAKE)
-    return OPEN * (1 - 0.34 * u ** 2.2 - 0.66 * u ** 4.6) + 2.0 * math.sin(2.1 * t) * soft(-t / TAKE)
-
-
-def landing(k: int) -> float:
-    """Секунда клипа, когда ступень k легла на место."""
-    return HIT["sc_mx_arena"] + RUN * k + math.sqrt(2 * RISE * k / FALL)
-
-
-def level(k: int, c: float) -> float:
-    """Высота верха ступени k, см. Нулевая — круг, где стоит чехол: от щелчка только вздрагивает."""
-    if k == 0:
-        return -0.9 * knock(c - HIT["sc_mx_arena"], 0.15, 2.3) / 0.537
-    high, t = RISE * k * hero.crit(c - FIRST - NEXT * (k - 1), SLOW), c - HIT["sc_mx_arena"] - RUN * k
-    if t <= 0:
-        return high
-    down = c - landing(k)
-    return high - FALL * t * t / 2 if down < 0 else 0.10 * math.sqrt(k) * RISE * knock(down, 0.08, 3.5) / 0.537
-
-
-def arena_camera(c: float) -> tuple:
-    """Кран обходит чехол одной дугой и опускается; пока чехол раскрыт, он целиком в кадре, вслед за створкой камера
-    подаётся вперёд и дальше едет не останавливаясь."""
-    t, c = c - HIT["sc_mx_arena"], c - HEAD
-    u = c / 4.6
-    k = soft((t + 0.80) / 1.15)
-    az = math.radians(-120.0 + 46.0 * u * (1.15 - 0.15 * u))
-    el = math.radians(29.0 - 14.0 * soft((c - 0.2) / 2.7) - 3.5 * soft((t + 0.1) / 1.7))
-    d = 52.5 - 10.0 * k - 1.8 * c + 0.7 * knock(t, 0.14, 2.6)
-    aim = np.array([-3.4 * (1 - k), 0.0, 6.6 + 0.4 * k])
-    return aim + d * np.array([math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)]), aim
-
-
-def arena(c: float) -> dict:
-    """Створка идёт против часовой (если смотреть сверху), чехол от неё чуть доворачивает назад, а щелчок бросает его следом."""
-    t = c - HIT["sc_mx_arena"]
-    yaw = -19.0 + 23.0 * soft((t + 0.30) / 0.62) - 5.0 * bump(t + TAKE, 0.62) * soft(-t / 0.3) + 7.0 * knock(t, 0.20, 1.7) + 1.6 * math.sin(1.1 * t)
-    fall = -FALL * t * t if t > 0 else 0.0                           # камень ушёл вниз — чехол догоняет его падая
-    low = max(level(0, c), fall) if 0 < t < 0.05 else level(0, c)
-    lean = 3.0 * knock(t, 0.16, 2.0)                                 # качнулся от удара створки
-    q = turns((Z, yaw), (X, lean))
-    at = np.array([0.0, 0.25 * (1 - go(t, 0.09)) if t > 0 else 0.0, 4.0 + low])
-    return {"at": at, "q": q, "pivot": hero.MID, "flap": shut_flap(t)}
-
-
-def ring(inner: float, outer: float, high: float, mat, edge: float = 0.4):
-    """Каменное кольцо с верхом на нуле, края верха скруглены."""
-    a = np.linspace(0, np.pi / 2, 8)
-    prof = [(outer, -high)] + [(outer - edge + edge * math.cos(x), -edge + edge * math.sin(x)) for x in a] \
-        + [(inner + edge - edge * math.sin(x), -edge + edge * math.cos(x)) for x in a] + [(inner, -high)]
-    ob = kit.turned("ring", prof, mat, 160)
-    ob.modifiers.new("e", "EDGE_SPLIT").split_angle = math.radians(50)
-    return ob
-
-
-def sc_mx_arena(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
-    shot, pal = "sc_mx_arena", PAL["sc_mx_arena"][color]
-    az, el = hero._light(shot, pal["wall"], (-146.0, 35.0, 5.6, (1.0, 0.87, 0.72)), 0.34, 32.0)
-    kit.shade(az, el, (0, 30, 20), edge=13.0, tilt=50.0, far=70.0)
-    pose = lambda k: lambda c: ((0.0, 0.0, level(k, c)), (0.0, 0.0, 0.0))                                        # noqa: E731
-    hero.moved(kit.puck(ARENA, HIGH, kit.plaster(pal["arena"], 0.35), 0.4), frames, pose(0))
-    n = len(pal["steps"])
-    for k, code in enumerate(pal["steps"], 1):
-        r = ARENA + STEP * (k - 1) + 0.12
-        hero.moved(ring(r, r + STEP - 0.12 if k < n else 260.0, HIGH, kit.plaster(code, 0.4)), frames, pose(k))
-    kit.block(-120, 120, 34.0, 38.0, -6, 140, kit.plaster(pal["wall"]), 0)
-    return hero._act(shot, color, frames, detail, nodes)
-
-
-# ------------------------------------------------------------------ шар выкатывается из арки и закрывает чехол
-BALL, ROUND, SPOT = 1.7, 6.0, (-3.8, 0.0)                          # радиус шара; жёлоб огибает корешок чехла: радиус дуги, середина, см
-CUT, WIDE, DIMPLE = 0.85, 2.2, 0.22                                # жёлоб: глубина, скругление дна; лунка в конце глубже на, см
-TURN, REST, STOP = 202.0, 84.0, 60.0                               # углы вокруг корешка, °: прямая входит в дугу; лунка; конец жёлоба
-BACK = 22.0                                                        # стена с аркой, см
-WIDE_OPEN, LET, PULL = 146.0, 78.0, 0.30                           # створка ждёт раскрытой; отсюда её забирает магнит — за столько секунд
-SPEED = (18.0, 15.5, 11.0, 2.0)                                    # шар, см/с: у створки, сразу после касания, когда отпустил её; разгон до неё, см/с²
-ROCK, CALM = 1.3, 0.55                                             # качается в лунке, Гц; успокаивается, с
-SKIN = ((0, 30, 60, 90, 120, 146, 180), (0.50, 0.39, 0.32, 0.32, 0.38, 0.44, 0.50))     # наружная сторона створки от оси корешка, см
-
-
-def behind(flap: float) -> float:
-    """На сколько градусов середина шара отстаёт от створки, пока он её толкает."""
-    return math.degrees(math.asin((BALL + float(np.interp(flap, *SKIN))) / ROUND))
-
-
-def arc(beta: float) -> float:
-    """Путь по жёлобу до угла beta (от корешка: 0 — закрытая створка, 90 — к зрителю), см; ноль — где прямая вошла в дугу."""
-    return ROUND * math.radians(TURN - beta)
-
-
-def way(s: float) -> tuple[np.ndarray, np.ndarray]:
-    """Точка жёлоба на пути s и куда он там идёт (x, y)."""
-    b = math.radians(TURN) - max(s, 0.0) / ROUND
-    at, to = np.array([math.cos(b), -math.sin(b)]), np.array([math.sin(b), math.cos(b)])
-    return np.array(SPOT) + ROUND * at + min(s, 0.0) * to, to
-
-
-def touch() -> float:
-    """Когда шар дотрагивается до створки: секунды от щелчка (меньше нуля)."""
-    return -PULL - 2 * (arc(LET + behind(LET)) - arc(WIDE_OPEN + behind(WIDE_OPEN))) / (SPEED[1] + SPEED[2])
-
-
-def ball_path(t: float) -> float:
-    """Где шар, см пути; t — секунды от щелчка. Катится ровно, у створки теряет часть хода, отпустив её — закатывается в
-    лунку и качается."""
-    meet, free, end, t0 = arc(WIDE_OPEN + behind(WIDE_OPEN)), arc(LET + behind(LET)), arc(REST), touch()
-    v0, v1, v2, a = SPEED
-    push = -PULL - t0
-    if t < t0:
-        return meet + v0 * (t - t0) + a * (t - t0) ** 2 / 2
-    if t < -PULL:
-        return meet + v1 * (t - t0) + (v2 - v1) / push * (t - t0) ** 2 / 2
-    w, u, x = 2 * math.pi * ROCK, t + PULL, free - end
-    return end + math.exp(-u / CALM) * (x * math.cos(w * u) + (v2 + x / CALM) / w * math.sin(w * u))
-
-
-def ball_flap(t: float) -> float:
-    """Угол створки: стоит, пока шар не коснётся; идёт перед ним; за вертикалью её забирает магнит, у края чуть отскакивает."""
-    if t >= 0:
-        return 2.4 * math.sin(math.pi * t / 0.11) * (1 - t / 0.11) if t < 0.11 else 0.0
-    if t >= -PULL:                                                  # вошла со скоростью шара, дальше — всё быстрее
-        u, v = 1 + t / PULL, math.degrees(SPEED[2] / ROUND) * PULL
-        return LET - v * u - (LET - v) * (0.55 * u ** 2 + 0.45 * u ** 4)
-    beta = TURN - math.degrees(ball_path(t) / ROUND)
-    a = np.linspace(LET - 2, WIDE_OPEN, 120)
-    return float(np.interp(beta, [x + behind(x) for x in a], a))
-
-
-def deep(s) -> np.ndarray:
-    """Глубина жёлоба на пути s: у конца — лунка."""
-    return CUT + DIMPLE * np.exp(-((np.asarray(s, float) - arc(REST)) / 1.7) ** 2)
-
-
-def ball_at(t: float) -> tuple[np.ndarray, np.ndarray]:
-    """Место середины шара (см) и его поворот: катится без скольжения."""
-    s = ball_path(t)
-    n = max(2, int(abs(s) / 0.15) + 1)
-    q = np.array([1.0, 0, 0, 0])
-    for a, b in zip(np.linspace(0, s, n), np.linspace(0, s, n)[1:]):
-        x, y = way((a + b) / 2)[1]
-        q = mb.mul(mb.axis((-y, x, 0.0), math.degrees((b - a) / BALL)), q)
-    return np.array([*way(s)[0], BALL - float(deep(s))]), q
-
-
-def ball_camera(c: float) -> tuple:
-    """Кран спускается и обходит чехол слева направо; за створкой камера подаётся вперёд и дальше едет не останавливаясь."""
-    t, c = c - HIT["sc_mx_ball"], c - HEAD
-    u, k = c / 4.8, soft((t + 0.80) / 1.15)
-    az = math.radians(-114.0 + 33.0 * u * (1.12 - 0.12 * u))
-    el = math.radians(24.0 - 14.0 * soft((c - 0.4) / 2.7) - 2.0 * soft((t + 0.1) / 1.7))
-    d = 55.0 - 10.5 * k - 1.6 * c + 0.7 * knock(t, 0.14, 2.6)
-    aim = np.array([-3.9 + 3.0 * k, 0.0, 6.6 + 0.4 * k])
-    return aim + d * np.array([math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)]), aim
-
-
-def ball_case(c: float) -> dict:
-    """Чехол стоит, пока шар закрывает его; от щелчка вздрагивает, отъезжает на пару миллиметров и чуть поворачивается."""
-    t = c - HIT["sc_mx_ball"]
-    q = turns((Z, 5.0 * (1 - go(t, 0.12)) + 5.0 * knock(t, 0.20, 1.7)), (X, 2.6 * knock(t, 0.16, 2.0)))
-    return {"at": np.array([0.0, 0.25 * (1 - go(t, 0.09)), 4.0]), "q": q, "pivot": hero.MID, "flap": ball_flap(t)}
-
-
-def carved(mat):
-    """Каменный пол с жёлобом: от арки прямо, потом вокруг корешка чехла, в конце — лунка."""
-    fine = lambda a, b, far: np.concatenate([-np.geomspace(far, 1.0, 14) + a + 1.0 - 1e-6, np.arange(a, b, 0.11), np.geomspace(1.0, far, 14) + b - 1.0])   # noqa: E731
-    X_, Y_ = np.meshgrid(fine(-14.0, 9.0, 260.0), fine(-9.5, BACK + 2, 260.0))
-    start, to = way(0.0)
-    rel = np.stack([X_ - start[0], Y_ - start[1]], -1)
-    line = np.clip(rel @ to, -BACK - 30.0, 0.0)
-    near = np.linalg.norm(rel - line[..., None] * to, axis=-1)
-    px, py = X_ - SPOT[0], Y_ - SPOT[1]
-    beta = np.degrees(np.arctan2(-py, px)) % 360.0
-    s = ROUND * np.radians(TURN - np.clip(np.where(beta > TURN + 90, beta - 360.0, beta), STOP, TURN))
-    b = math.radians(TURN) - s / ROUND
-    bow = np.hypot(px - ROUND * np.cos(b), py + ROUND * np.sin(b))
-    s, off = np.where(near < bow, line, s), np.minimum(near, bow)
-    low = np.sqrt(np.maximum(WIDE ** 2 - off ** 2, 0.0)) - (WIDE - deep(s))
-    z = -0.10 * np.log1p(np.exp(np.clip(low / 0.10, -40, 40)))       # края жёлоба скруглены
-    i = np.arange(X_.size).reshape(X_.shape)
-    F = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
-    return kit.mesh("floor", np.stack([X_, Y_, z], -1).reshape(-1, 3), F, mat)
-
-
-def marble(code: str, vein: str):
-    """Полированный камень с редкими жилами: по ним видно, что шар катится."""
-    from render3d.case_look import _G
-    g = _G("marble")
+def paper(code: str):
+    """Плотная матовая бумага: чуть живая по тону и на ощупь."""
+    g = kit._g("paper")
     co = g.node("ShaderNodeTexCoord").outputs["Object"]
-    wave = g.noise(co, 4.5, 5.0, 0.55).outputs["Fac"]
-    gap, some = g.node("ShaderNodeMath", operation="SUBTRACT"), g.node("ShaderNodeMath", operation="MULTIPLY")
-    g.link(g.ramp(wave, 0.488, 0.5), gap.inputs[0])
-    g.link(g.ramp(wave, 0.5, 0.512), gap.inputs[1])
-    g.link(gap.outputs[0], some.inputs[0])
-    g.link(g.ramp(g.noise(co, 2.6, 2.0).outputs["Fac"], 0.42, 0.6), some.inputs[1])      # жила то видна, то уходит в камень
-    m = g.node("ShaderNodeMix")
-    m.data_type = "RGBA"
-    g.link(some.outputs[0], m.inputs["Factor"])
-    m.inputs["A"].default_value, m.inputs["B"].default_value = (*kit.rgb(code), 1), (*kit.rgb(vein), 1)
-    g.link(m.outputs["Result"], g.b.inputs["Base Color"])
-    g.b.inputs["Roughness"].default_value, g.b.inputs["Specular IOR Level"].default_value = 0.22, 0.5
+    kit._paint(g, g.tint(kit.rgb(code), g.ramp(g.noise(co, 0.35, 2.0).outputs["Fac"], 0.3, 0.7, 0.985, 1.012)), code)
+    g.b.inputs["Roughness"].default_value, g.b.inputs["Specular IOR Level"].default_value = 0.9, 0.12
+    grain = g.node("ShaderNodeBump")
+    grain.inputs["Strength"].default_value, grain.inputs["Distance"].default_value = 0.12, 0.03 * CM
+    g.link(g.noise(co, 55.0, 4.0, 0.65).outputs["Fac"], grain.inputs["Height"])
+    g.link(grain.outputs["Normal"], g.b.inputs["Normal"])
     return g.m
 
 
-def sc_mx_ball(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
-    shot, pal = "sc_mx_ball", PAL["sc_mx_ball"][color]
-    az, el = hero._light(shot, pal["wall"], (-40.0, 31.0, 4.7, (1.0, 0.88, 0.74)), 0.36, 30.0)
-    kit.shade(az, el, (0, BACK, 22), edge=21.0, tilt=-75.0, far=70.0)
-    carved(kit.plaster(pal["floor"], 0.35))
-    wall = kit.plaster(pal["wall"])
-    door = float(way(-(BACK - way(0.0)[0][1]) / -way(0.0)[1][1])[0][0])                        # где жёлоб уходит в стену
-    kit.opening(kit.arched(4.7, 2.0), wall, BACK, thick=8.0, edge=0.35, x=door)
-    for box in ((door - 14, door + 14, BACK + 14, BACK + 16, -4, 14), (door - 14, door + 14, BACK + 7.5, BACK + 16, 9, 11),
-                (door - 16, door - 14, BACK + 7.5, BACK + 16, -4, 11), (door + 14, door + 16, BACK + 7.5, BACK + 16, -4, 11)):
-        kit.block(*box, wall, 0)                                                               # за аркой — тёмная комната
-    a = np.linspace(-np.pi / 2, np.pi / 2, 49)
-    ball, prev = kit.turned("ball", np.stack([BALL * np.cos(a) + 1e-4, BALL * np.sin(a)], -1), marble(pal["ball"], pal["vein"]), 96), None
+def shine(ob, aim, az: float, el: float) -> None:
+    """Поставить лампу-солнце: светит в aim (см) с азимута az и высоты el."""
+    from mathutils import Vector
+    way = np.array(kit.direction(az, el), float)
+    ob.location = [(aim[k] + way[k] * FAR) * CM for k in range(3)]
+    ob.rotation_quaternion = Vector(way).to_track_quat("Z", "Y")
+
+
+def studio(shot: str, color: str, sun: tuple | None = None, power: float = 5.5):
+    """Бумага, солнце с чёткой прохладной тенью и мягкий отблеск окна. → (лампа, куда светит)."""
+    import bpy
+    code, light = PAL[shot][color], LIGHT[shot]
+    aim = light.get("aim", (0.0, 4.0, 2.0))
+    kit.sky(code, code, COOL, 0.32, 24.0)
+    d = bpy.data.lights.new("lamp", "SPOT")
+    d.energy, d.color = power * 4 * math.pi * (FAR * CM) ** 2, SUNRAY
+    d.spot_size, d.spot_blend = 2 * math.atan(light["reach"] / FAR), 1.0
+    d.shadow_soft_size = FAR * CM * math.tan(math.radians(0.75))
+    ob = bpy.data.objects.new("lamp", d)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.rotation_mode = "QUATERNION"
+    shine(ob, aim, *(sun or light["sun"]))
+    kit.card((-40, -34, 70), (0, 4, 0), (70, 70), 24.0, (1.0, 0.98, 0.95))
+    a = np.linspace(0, np.pi / 2, 24)[1:]
+    line = [(-260.0, 0.0), (BACK - ROLL, 0.0), *((BACK - ROLL + ROLL * math.sin(u), ROLL - ROLL * math.cos(u)) for u in a), (BACK, 220.0)]
+    kit.mesh("paper", [(x, y, z) for y, z in line for x in (-260.0, 260.0)],
+             [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(len(line) - 1)], paper(code), True)
+    return ob, aim
+
+
+def orbit(aim, d: float, az: float, el: float) -> tuple:
+    """Камера на расстоянии d от точки aim: азимут (−90 — спереди) и высота, °."""
+    aim = np.asarray(aim, float)
+    return aim + d * np.array(kit.direction(az, el)), aim
+
+
+# ------------------------------------------------------------------ чехол: общее
+LIE = 0.55                                                         # середина лежащего чехла над бумагой, см
+
+
+def snap(t: float) -> float:
+    """Створка ударилась о магнит: отскок на пару градусов."""
+    return 2.4 * math.sin(math.pi * t / 0.11) * (1 - t / 0.11) if 0 <= t < 0.11 else 0.0
+
+
+def shutting(t: float, wide: float, take: float, slow: float = 0.30, a: float = 2.2, b: float = 4.6) -> float:
+    """Угол створки, t — секунды от щелчка: поднимается не спеша, за вертикалью падает, чуть отскакивает от магнита."""
+    if t >= 0:
+        return snap(t)
+    u = max(0.0, 1 + t / take)
+    return wide * (1 - slow * u ** a - (1 - slow) * u ** b)
+
+
+# ------------------------------------------------------------------ волчок
+def spin_yaw(c: float) -> float:
+    """Поворот на бумаге, °: раскручен, трение тормозит, к щелчку почти встал и чуть докатывается."""
+    t, slow = c - CLICK, 1.35
+    return -15.0 - 260.0 * (math.exp(-c / slow) - math.exp(-CLICK / slow)) + (3.0 * (1 - go(t, 0.25)) + 5.0 * knock(t, 0.22, 1.5) if t > 0 else 0.0)
+
+
+def spinning(c: float) -> dict:
+    t = c - CLICK
+    k = soft((t + 0.70) / 0.90)                                      # крутится вокруг корешка, закрытый — вокруг своей середины
+    return {"at": np.array([0.0, 0.0, LIE + 0.10 * knock(t, 0.10, 3.2)]), "q": turns((Z, spin_yaw(c)), (X, -90.0)),
+            "pivot": MID + (SPINE - MID) * (1 - k), "flap": shutting(t, 172.0, 0.78)}
+
+
+def spin_camera(c: float) -> tuple:
+    t = c - CLICK
+    return orbit([0.0, 2.6, 0.8], 58.5 - 8.0 * soft((t + 0.8) / 1.2) - 1.0 * c + 0.3 * knock(t, 0.14, 2.6), -90.0, 79.0)
+
+
+def sc_st_spin(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
+    studio("sc_st_spin", color)
+    return hero._act("sc_st_spin", color, frames, detail, nodes)
+
+
+# ------------------------------------------------------------------ парит и падает
+LANDS, FALLS = -0.13, 0.17                                         # лёг на бумагу за столько до щелчка; падает, с
+
+
+def floating(c: float) -> dict:
+    t = c - CLICK
+    u, after = min(max((t - LANDS + FALLS) / FALLS, 0.0), 1.0), t - LANDS
+    high = (7.4 + 0.7 * math.sin(1.6 * c + 0.5)) * (1 - u * u)
+    hop = 0.42 * abs(math.sin(after * 17.0)) * math.exp(-after / 0.07) if after > 0 else 0.0
+    flat = soft((after + 0.55) / 0.55)
+    yaw = -30.0 + 17.0 * min(c, CLICK) - 2.6 * min(c, CLICK) ** 2 + (2.7 * (1 - go(t, 0.3)) if t > 0 else 0.0)
+    air = turns((Z, yaw), (Y, -9.0 + 7.0 * math.sin(1.3 * c + 0.4)), (X, -42.0 + 7.0 * math.sin(1.7 * c)))
+    q = hero.slerp(air, turns((Z, yaw + 2.0 * knock(t, 0.2, 1.6)), (X, -90.0)), flat)
+    flap = shutting(t, 150.0 + 8.0 * math.sin(2.3 * c + 0.6), 0.62, 0.42, 1.8, 5.0)
+    return {"at": np.array([0.0, 0.8, LIE + high + hop + 3.4 * (1 - flat)]), "q": q,
+            "pivot": MID + (SPINE - MID) * 0.75 * soft(-(t + 0.05) / 0.8), "flap": flap}
+
+
+def float_camera(c: float) -> tuple:
+    t = c - CLICK
+    k, low = soft((t + 0.75) / 1.15), soft((t + 0.35) / 0.80)
+    return orbit([0.0, 1.6 + 0.9 * low, 10.2 - 8.0 * low], 61.0 - 16.0 * k - 0.9 * c + 0.7 * knock(t, 0.14, 2.6), -101.0 + 2.5 * c, 25.0 + 22.0 * low)
+
+
+def sc_st_float(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
+    studio("sc_st_float", color)
+    return hero._act("sc_st_float", color, frames, detail, nodes)
+
+
+# ------------------------------------------------------------------ солнце обходит чехол
+def day_sun(c: float) -> tuple:
+    """Где солнце: (азимут, высота). Идёт ровно, замедляется и встаёт со щелчком."""
+    u = min(max((c - 0.05) / (CLICK - 0.05), 0.0), 1.0)
+    p = 0.5 * u * u * (3 - 2 * u) + 0.5 * u + (0.012 * knock(c - CLICK, 0.16, 2.6) if c > CLICK else 0.0)
+    return -182.0 + 146.0 * p, 29.0 + 18.0 * math.sin(math.pi * min(p, 1.0) * 0.86)
+
+
+def standing(c: float) -> dict:
+    """Стоит на ребре; створка закрывается сама, щелчок чуть бросает чехол следом."""
+    t = c - CLICK
+    yaw = -16.0 + 20.0 * soft((t + 0.30) / 0.62) - 5.0 * bump(t + 0.86, 0.62) * soft(-t / 0.3) + 7.0 * knock(t, 0.20, 1.7) + 1.4 * math.sin(1.1 * t)
+    return {"at": np.array([0.0, 0.25 * (1 - go(t, 0.09)), 4.0]), "q": turns((Z, yaw), (X, 3.0 * knock(t, 0.16, 2.0))), "pivot": MID,
+            "flap": shutting(t, 146.0, 0.86, 0.34) + (2.0 * math.sin(2.1 * t) * soft(-t / 0.86) if t < 0 else 0.0)}
+
+
+def sun_camera(c: float) -> tuple:
+    t = c - CLICK
+    k = soft((t + 0.80) / 1.25)
+    return orbit([-2.8 * (1 - k), 2.6, 5.4 - 0.2 * k], 58.0 - 13.5 * k - 1.0 * c + 0.6 * knock(t, 0.14, 2.6), -98.0 + 2.7 * c, 38.0 - 0.8 * c - 4.0 * k)
+
+
+def sc_st_sun(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
+    ob, aim = studio("sc_st_sun", color, day_sun(0.0))
+    power = ob.data.energy
     for f in range(frames + 2):
-        prev = hero.key(ball, f, *ball_at((f - 1) / FPS - HIT[shot]), prev)
+        az, el = day_sun((f - 1) / FPS)
+        w = min(max((el - 28.0) / 14.0, 0.0), 1.0)                   # низкое — золотистое, к полудню белее; бумага светлая всё время
+        shine(ob, aim, az, el)
+        ob.data.color, ob.data.energy = (1.0, 0.88 + 0.065 * w, 0.74 + 0.13 * w), power * (1.45 - 0.45 * w)
+        for ch in ("rotation_quaternion", "location"):
+            ob.keyframe_insert(ch, frame=f)
+        for ch in ("color", "energy"):
+            ob.data.keyframe_insert(ch, frame=f)
+    return hero._act("sc_st_sun", color, frames, detail, nodes)
+
+
+# ------------------------------------------------------------------ качели
+SWAY, OVER = 16.0, 0.86                                            # качается на столько, ° (раскрыт на 180 − 2·16); за сколько закрывается, с
+BEAT = 1.16                                                        # полный период качания, с
+
+
+def rocking(c: float) -> dict:
+    t = c - CLICK
+    phi = SWAY if t >= -OVER else SWAY * math.cos(2 * math.pi * (t + OVER) / BEAT) * (0.72 + 0.28 * min(1.0, max(c, 0.0) / 1.2))
+    q = turns((Z, 9.0 + 1.5 * math.sin(1.1 * t) + 5.0 * knock(t, 0.2, 1.5)), (Y, phi - SWAY), (X, -90.0))
+    return {"at": np.array([-3.4 + 0.11 * phi, 0.4, LIE]), "q": q, "pivot": SPINE, "flap": shutting(t, 180.0 - 2 * SWAY, OVER, 0.26, 1.7, 4.0)}
+
+
+def rock_camera(c: float) -> tuple:
+    t = c - CLICK
+    k = soft((t + 0.70) / 1.15)
+    return orbit([-2.6 + 4.5 * k, 3.6 - 1.0 * k, 1.6], 59.0 - 12.5 * k - 0.9 * c + 0.6 * knock(t, 0.14, 2.6), -95.0 + 1.7 * c, 44.0 + 1.35 * c)
+
+
+def sc_st_rock(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
+    studio("sc_st_rock", color)
+    return hero._act("sc_st_rock", color, frames, detail, nodes)
+
+
+# ------------------------------------------------------------------ крышка, как у ноутбука
+def lid(c: float) -> dict:
+    """Кожа сама поднимает крышку, та проходит вертикаль и падает на магнит; чехол от удара сдвигается."""
+    t = c - CLICK
+    u = max(0.0, 1 + t / 0.60)
+    a = (132.0 - 34.0 * soft((t + 2.9) / 2.25) + 1.2 * math.sin(3.1 * t)) * (1 - 0.30 * u ** 2.4 - 0.70 * u ** 4.4) if t < 0 else snap(t)
+    yaw = -17.0 + 13.0 * soft((c - 0.2) / 3.0) + 4.0 * knock(t, 0.2, 1.6)
+    q = mb.mul(turns((Z, yaw), (X, 1.6 * knock(t, 0.12, 2.6))), hero.quat(np.array([[0.0, 0, 1.0], [-1.0, 0, 0], [0, -1.0, 0]])))
+    return {"at": np.array([0.0, -1.2 - 0.35 * (1 - go(t, 0.10)), LIE + 0.10 * knock(t, 0.1, 3.2)]), "q": q, "pivot": MID, "flap": a}
+
+
+def lid_camera(c: float) -> tuple:
+    t = c - CLICK
+    k = soft((t + 0.55) / 1.05)
+    return orbit([0.0, 1.8 - 0.4 * k, 4.0 - 2.4 * k], 56.0 - 9.0 * k - 0.9 * c + 0.6 * knock(t, 0.14, 2.6), -100.0 + 3.1 * c, 27.0 + 24.0 * k)
+
+
+def sc_st_lid(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
+    studio("sc_st_lid", color)
+    return hero._act("sc_st_lid", color, frames, detail, nodes)
+
+
+# ------------------------------------------------------------------ шаги
+STEPS, STEP, REST, SWING = 4, 0.40, 0.14, 27.0                     # шагов; шаг и пауза, с; поворот за шаг, °
+LEGS, FIRST, LIFT = 118.0, 0.30, 3.6                               # раскрыт на, °; когда первый шаг, с; как поднимает ногу, °
+
+
+def stride(c: float) -> tuple:
+    """Где чехол на секунду c, если первый шаг — от начала координат: поворот (°), место (см), ось и угол наклона, опора."""
+    a = math.radians(LEGS)
+    feet = np.array([3.8, 0.0]), np.array([-3.8 + 7.6 * math.cos(a), -7.6 * math.sin(a)])
+    yaw, at, tilt = -90.0 + LEGS / 2 - SWING / 2, np.zeros(2), None
+    on = lambda d: np.array([[math.cos(math.radians(d)), -math.sin(math.radians(d))], [math.sin(math.radians(d)), math.cos(math.radians(d))]])   # noqa: E731
+    for i in range(STEPS):
+        u = min(max((c - FIRST - i * (STEP + REST)) / STEP, 0.0), 1.0)
+        if u <= 0:
+            break
+        stay, side = feet[i % 2], (1, -1)[i % 2]
+        P, d = at + on(yaw) @ stay, side * SWING * u * u * (3 - 2 * u)
+        at, yaw = P + on(d) @ (at - P), yaw + d
+        if u < 1:
+            leg = at + on(yaw) @ feet[1 - i % 2] - P
+            tilt = (leg / np.linalg.norm(leg), LIFT * math.sin(math.pi * u) ** 0.9, P)
+    return yaw, at, tilt
+
+
+def walking(c: float) -> dict:
+    t, (end_yaw, end, _), (yaw, at, tilt) = c - CLICK, stride(9.0), stride(c)
+    q = turns((Z, yaw + (3.0 - end_yaw) * soft((t + 0.45) / 0.75) + 7.0 * knock(t, 0.2, 1.7)))
+    P = np.array([*(at - end), 4.0])
+    if tilt:                                                         # нога в воздухе: чехол наклонён через ту, на которой стоит
+        (x, y), a, on = tilt
+        foot, over = np.array([*(on - end), 0.0]), mb.axis((-y, x, 0.0), -a)
+        q, P = mb.mul(over, q), foot + mb.spin(over, P - foot)
+    return {"at": P, "q": q, "pivot": MID, "flap": shutting(t, LEGS, 0.72, 0.30, 1.8, 4.0)}
+
+
+def walk_camera(c: float) -> tuple:
+    t = c - CLICK
+    k = soft((t + 0.70) / 1.15)
+    return orbit([-2.2 * (1 - k), 1.6 - 1.0 * k, 5.8 - 0.3 * k], 59.0 - 13.0 * k - 0.9 * c + 0.6 * knock(t, 0.14, 2.6), -94.0 + 1.9 * c, 25.0 - 0.6 * c)
+
+
+def sc_st_walk(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
+    studio("sc_st_walk", color)
+    return hero._act("sc_st_walk", color, frames, detail, nodes)
+
+
+# ------------------------------------------------------------------ упаковки: записи физики в той же студии
+TAPES = {"sc_st_stand": ("sc_mo_land", 0), "sc_st_toss": ("sc_st_toss", 0), "sc_st_push": ("sc_mo_slide", 0), "sc_st_pile": ("sc_mo_stack", -1),
+         "sc_st_wave": ("sc_sea_domino", 0)}                        # запись и кто в ней главный
+ALONE = {"sc_st_stand", "sc_st_toss"}                              # в кадре только он
+
+
+@functools.lru_cache(8)
+def tape(name: str) -> dict:
+    z = np.load(mb.MOTION / f"{name}.npz", allow_pickle=False)
+    return {k: z[k] for k in z.files}
+
+
+def recorded(shot: str, c: float, who: int | None = None) -> dict:
+    """Чехол из записи (кадры 0…N+1) на секунду клипа c: место середины, см, и поворот."""
+    name, main = TAPES[shot]
+    mv = tape(name)
+    f, k = min(max(round(c * FPS) + 1, 0), len(mv["pos"]) - 1), main if who is None else who
+    q = mv["quat"][f, k].astype(float)
+    return {"at": mv["pos"][f, k] + mb.spin(q, MID) + (0, 0, 0.02), "q": q, "pivot": MID, "flap": 0.0}
+
+
+def crew(shot: str, color: str, frames: int, detail: float) -> None:
+    """Остальные чехлы записи — того же цвета: ролик рассказывает про один."""
+    import bpy
+    name, main = TAPES[shot]
+    n = tape(name)["pos"].shape[1]
+    base = hero.rig(color, [0.0], TONE[shot][color], False, detail)
+    base.hide_render = True
+    for k in set(range(n)) - {main % n}:
+        ob, prev = bpy.data.objects.new(f"case{k}", base.data), None
+        bpy.context.scene.collection.objects.link(ob)
+        for f in range(frames + 2):
+            m = recorded(shot, (f - 1) / FPS, k)
+            prev = hero.key(ob, f, m["at"] - mb.spin(m["q"], MID), m["q"], prev)
+
+
+def played(shot: str, color: str, frames: int, detail: float, nodes: int):
+    studio(shot, color)
+    if shot not in ALONE:
+        crew(shot, color, frames, detail)
     return hero._act(shot, color, frames, detail, nodes)
 
 
-# ------------------------------------------------------------------ чехол над водой: от щелчка расходится круг
-ISLE, SEA, BED = (-12.0, 6.6, -2.4, 5.6), -0.9, -4.6               # камень, на котором чехол: x0, x1, y0, y1; уровень воды; дно, см
-GATE = (-1.0, 1.0, 7.0, 26.0)                                      # круглые ворота: x, высота середины, радиус, где стена, см
-RING = (10.5, 2.6, 3.1, 0.11, 1.2)                                 # круг по воде (water.py): ход, см/с; волна; ширина; высота, см; тает за, с
-ECHO = ((0.0, 1.0), (0.42, 0.45))                                  # второй круг: позже на, с; доля высоты
-STONES = ((9.5, 9.0, 2.9), (4.6, 15.0, 2.6), (0.6, 20.6, 2.3))     # камни дорожкой к воротам: x, y, радиус, см
+def glide(c: float, d0: float, d1: float, aim0, aim1, az: tuple, el: tuple) -> tuple:
+    """Ровный медленный проезд за весь клип упаковки: главное движение — у чехла."""
+    u = c / (SHORT / FPS)
+    mix = lambda a, b: np.asarray(a, float) * (1 - u) + np.asarray(b, float) * u                                   # noqa: E731
+    return orbit(mix(aim0, aim1), float(mix(d0, d1)), float(mix(*az)), float(mix(*el)))
 
 
-def rings(t: float) -> tuple:
-    """Два круга от щелчка — от удара створки и от того, как чехол качнулся: (путь, см; высота, см) каждого."""
-    return tuple(water.circle(t, RING, late, part) for late, part in ECHO)
+def stand_case(c: float) -> dict:
+    return recorded("sc_st_stand", c)
 
 
-def pool_camera(c: float) -> tuple:
-    """Кран опускается почти к воде, обходит камень дугой; за створкой камера подаётся вперёд и дальше едет не останавливаясь."""
-    t, c = c - HIT["sc_mx_pool"], c - HEAD
-    u, k = c / 4.8, soft((t + 0.80) / 1.15)
-    az = math.radians(-118.0 + 39.0 * u * (1.12 - 0.12 * u))
-    el = math.radians(21.0 - 9.5 * soft((c - 0.2) / 2.9) - 2.0 * soft((t + 0.1) / 1.7))
-    d = 54.0 - 10.0 * k - 1.6 * c + 0.7 * knock(t, 0.14, 2.6)
-    aim = np.array([-3.6 + 3.2 * k, 0.0, 6.3 + 0.5 * k])
-    return aim + d * np.array([math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)]), aim
+def stand_camera(c: float) -> tuple:
+    return glide(c, 46.0, 40.0, (0.0, 0.0, 6.2), (0.0, 0.0, 5.8), (-86.0, -91.0), (15.0, 13.0))
 
 
-def pool_case(c: float) -> dict:
-    t = c - HIT["sc_mx_pool"]
-    yaw = -16.0 + 20.0 * soft((t + 0.30) / 0.62) - 5.0 * bump(t + TAKE, 0.62) * soft(-t / 0.3) + 7.0 * knock(t, 0.20, 1.7) + 1.4 * math.sin(1.1 * t)
-    return {"at": np.array([0.0, 0.25 * (1 - go(t, 0.09)), 4.0]), "q": turns((Z, yaw), (X, 3.0 * knock(t, 0.16, 2.0))), "pivot": hero.MID,
-            "flap": shut_flap(t)}
+def sc_st_stand(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
+    return played("sc_st_stand", color, frames, detail, nodes)
 
 
-def dawn(code: str):
-    """Светлое небо за воротами: видно в них самих и в воде, комнату не освещает."""
-    from render3d.case_look import _G
-    g = _G("dawn")
-    e = g.node("ShaderNodeEmission")
-    e.inputs["Color"].default_value, e.inputs["Strength"].default_value = (*kit.rgb(code), 1), 0.95
-    g.link(e.outputs[0], next(x for x in g.nt.nodes if x.type == "OUTPUT_MATERIAL").inputs["Surface"])
-    y = GATE[3] + 9
-    ob = kit.mesh("dawn", [(-90, y, -60), (90, y, -60), (90, y, 60), (-90, y, 60)], [(0, 1, 2, 3)], g.m, False)
-    ob.visible_diffuse = ob.visible_shadow = False
-    return ob
+def toss_case(c: float) -> dict:
+    return recorded("sc_st_toss", c)
 
 
-def sc_mx_pool(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
-    shot, pal = "sc_mx_pool", PAL["sc_mx_pool"][color]
-    hero._light(shot, pal["wall"], (-130.0, 32.0, 4.7, (1.0, 0.88, 0.74)), 0.36, 30.0)
-    dawn(pal["dawn"])
-    stone, wall = kit.plaster(pal["stone"], 0.35), kit.plaster(pal["wall"])
-    kit.block(*ISLE, BED, 0.0, stone, 0.5)
-    for k, (x, y, r) in enumerate(STONES):
-        kit.puck(r, 5.0, stone, 0.4).location = (x * kit.CM, y * kit.CM, (SEA + 0.35) * kit.CM)
-    kit.block(-300, 300, -300, 300, BED - 2, BED, kit.plaster(pal["bed"], 0.4), 0)
-    kit.opening(kit.round_hole(GATE[2], GATE[1], 160), wall, GATE[3], thick=5.0, edge=0.4, x=GATE[0])
-    water.surface(frames, HIT[shot], RING, tuple((ISLE, late, part) for late, part in ECHO), SEA)
-    return hero._act(shot, color, frames, detail, nodes)
+def toss_camera(c: float) -> tuple:
+    return glide(c, 52.0, 42.0, (0.0, 2.6, 3.0), (0.0, 2.6, 1.0), (-94.0, -88.0), (42.0, 52.0))
 
 
-BUILD = {"sc_mx_arena": sc_mx_arena, "sc_mx_ball": sc_mx_ball, "sc_mx_pool": sc_mx_pool}
-MOVES = {"sc_mx_arena": arena, "sc_mx_ball": ball_case, "sc_mx_pool": pool_case}
-CAMERA = {"sc_mx_arena": arena_camera, "sc_mx_ball": ball_camera, "sc_mx_pool": pool_camera}
+def sc_st_toss(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
+    return played("sc_st_toss", color, frames, detail, nodes)
+
+
+def jump_case(c: float) -> dict:
+    """Стоял на бумаге, подпрыгнул: скорость гаснет сама, как у брошенного вверх, — и завис, чуть покачиваясь."""
+    t = max(c - 0.10, 0.0)
+    up, turn, live = go(t, 0.24), go(t, 0.36), 1 - go(t, 0.5)
+    sway = go(t, 0.70) * math.cos(2 * math.pi * 0.95 * t) * live
+    at = [0.0, 0.0, 4.0 + 7.6 * (1 - up) + 0.24 * math.sin(2 * math.pi * 0.42 * (t - 0.9)) * live]
+    return {"at": np.array(at), "q": turns((X, -6.0 * live - 7.0 * sway), (Y, -5.0 * live - 8.0 * sway), (Z, -14.0 - 360.0 * turn + 5.0 * t * live)),
+            "pivot": MID, "flap": 0.0}
+
+
+def jump_camera(c: float) -> tuple:
+    return glide(c, 49.0, 41.0, (0.0, 0.0, 10.0), (0.0, 0.0, 12.0), (-96.0, -86.0), (16.0, 12.0))
+
+
+def sc_st_jump(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
+    studio("sc_st_jump", color)
+    return hero._act("sc_st_jump", color, frames, detail, nodes)
+
+
+def push_case(c: float) -> dict:
+    return recorded("sc_st_push", c)
+
+
+def push_camera(c: float) -> tuple:
+    return glide(c, 54.0, 49.0, (-1.8, 3.8, 1.0), (-2.9, 3.4, 1.0), (-84.0, -90.0), (49.0, 51.0))
+
+
+def sc_st_push(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
+    return played("sc_st_push", color, frames, detail, nodes)
+
+
+def pile_case(c: float) -> dict:
+    """Верхний чехол; пока его черёд не пришёл, он ждёт за краем кадра на глубине стопки: резкость — на ней."""
+    got = recorded("sc_st_pile", c)
+    return got if got["at"][2] < 100 else {**got, "at": np.array([90.0, 9.0, 4.0])}
+
+
+def pile_camera(c: float) -> tuple:
+    return glide(c, 51.0, 45.0, (0.0, 1.4, 6.6), (0.0, 1.2, 6.8), (-84.0, -88.0), (39.0, 41.0))
+
+
+def sc_st_pile(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
+    return played("sc_st_pile", color, frames, detail, nodes)
+
+
+def wave_case(c: float) -> dict:
+    return recorded("sc_st_wave", c)
+
+
+def wave_camera(c: float) -> tuple:
+    return glide(c, 50.0, 48.0, (3.0, 8.0, 9.0), (1.6, 12.0, 8.6), (-83.0, -86.0), (9.0, 14.0))
+
+
+def sc_st_wave(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
+    return played("sc_st_wave", color, frames, detail, nodes)
+
+
+def hits(shot: str) -> np.ndarray | None:
+    """Удары упаковки для звука (audio/scene_sound): (секунда клипа, сила 0…1, панорама, тон). None — ударов нет."""
+    if shot not in TAPES:
+        return None
+    name, main = TAPES[shot]
+    h = tape(name)["hits"]
+    if h.shape[1] == 3:                                              # домино: каждый следующий чуть выше тоном
+        return np.array([(t, 0.55 + 0.45 * f ** 0.5, x, 0.92 + 0.022 * k) for k, (t, f, x) in enumerate(h)])
+    tone = {"sc_st_stand": 0.92, "sc_st_toss": 0.80, "sc_st_push": 0.84, "sc_st_pile": 0.74}[shot]
+    return np.array([(t, f, x, tone + 0.05 * (k % 4)) for t, f, x, k in h if shot not in ALONE or k == main])
+
+
+BUILD = {s: globals()[s] for s in SHOTS}
+MOVES = {"sc_st_spin": spinning, "sc_st_float": floating, "sc_st_sun": standing, "sc_st_rock": rocking, "sc_st_lid": lid, "sc_st_walk": walking,
+         "sc_st_stand": stand_case, "sc_st_toss": toss_case, "sc_st_jump": jump_case, "sc_st_push": push_case, "sc_st_pile": pile_case,
+         "sc_st_wave": wave_case}
+CAMERA = {s: globals()[f"{s[6:]}_camera"] for s in SHOTS}
 for mine, theirs in ((BUILD, hero.BUILD), (MOVES, hero.MOVES), (CAMERA, hero.CAMERA), (FSTOP, hero.FSTOP), (TONE, hero.TONE), (HIT, hero.HIT)):
     theirs.update(mine)                                              # сборка, камера и рендер — общие с hero_scenes
 hero.OPENING |= OPENING
@@ -377,10 +522,11 @@ def open_angles(shot: str, frames: int) -> list[float]:
 
 
 def source_key(shot: str) -> str:
-    """Что решает вид клипа: своя функция и всё, на что она ссылается здесь, в hero_scenes, motion_kit и water."""
-    files = (("day_scenes.py", ""), ("hero_scenes.py", "hero."), ("motion_kit.py", "kit."), ("water.py", "water."))
+    """Что решает вид клипа: своя функция и всё, на что она ссылается здесь, в hero_scenes и motion_kit, свой свет и запись."""
+    files = (("day_scenes.py", ""), ("hero_scenes.py", "hero."), ("motion_kit.py", "kit."))
+    film = hashlib.sha1((mb.MOTION / f"{TAPES[shot][0]}.npz").read_bytes()).hexdigest() if shot in TAPES else ""
     return used(files, [f.__name__ for f in (BUILD[shot], MOVES[shot], CAMERA[shot])] + ["hero.build", "hero.render", "hero.matte"]) \
-        + repr((SHOTS[shot][1:], HIT[shot], FSTOP[shot], TONE[shot], PAL[shot]))
+        + repr((SHOTS[shot][1:], HIT[shot], FSTOP[shot], TONE[shot], PAL[shot], LIGHT[shot])) + film
 
 
 def main(argv=None) -> int:

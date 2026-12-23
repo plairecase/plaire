@@ -195,7 +195,7 @@ def adapt_turn(src: Path, out: Path, before: str | None, after: str | None, cut:
 
 
 def montage(props: dict, segments: list, public: Path, color: str, name_of=lambda n: n, memo: dict | None = None, log=print) -> list[str]:
-    """Ролик дня: 3D-планы (sc_mo_*) и 3D-переходы — в тоне настоящих планов рядом. Меняет только src наших клипов; memo —
+    """Ролик дня: 3D-планы (sc_st_*, sc_mo_*) и 3D-переходы — в тоне настоящих планов рядом. Меняет только src наших клипов; memo —
     {новый файл: исходный клип}: вторая сборка того же ролика красит исходный клип, а не уже покрашенный. → что подогнано."""
     memo = {} if memo is None else memo
     clips, done = props.get("clips") or [], []
@@ -217,7 +217,7 @@ def montage(props: dict, segments: list, public: Path, color: str, name_of=lambd
             done.append(", ".join(dict.fromkeys(n for n in names if n)))
             log(f"  тон 3D-чехла: {Path(src).name} — как в {done[-1]} ({say(got)})")
     for k, c in enumerate(clips[:len(real)]):
-        if str(c.get("lib3d") or "").startswith("sc_mo_"):
+        if str(c.get("lib3d") or "").startswith(("sc_st_", "sc_mo_")):
             fit(c, [real[j] for j in (k - 1, k + 1) if 0 <= j < len(real) and real[j]], lambda a, b, n: adapt(a, b, n, color))
     for x in props.get("sweeps") or []:
         k = next((i for i, c in enumerate(clips[:len(real)]) if c["from"] == x["at"]), None)

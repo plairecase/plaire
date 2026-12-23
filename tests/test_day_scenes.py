@@ -1,4 +1,6 @@
-"""3D-сцены — середина истории дня: раскрытый чехол стоит посреди амфитеатра, закрывается, и от щелчка ступени падают."""
+"""3D-сцены роликов дня: чистая студия и только чехол; у каждой сцены своё движение (владелец 23.12)."""
+import re
+
 import numpy as np
 import pytest
 
@@ -6,172 +8,197 @@ from planner import hybrid
 from qc import claims
 from render3d import day_scenes as day, hero_scenes as hero, library_plan as lp, motion_bake as mb
 
-FPS, SHOT, BALL, POOL = 30, "sc_mx_arena", "sc_mx_ball", "sc_mx_pool"
-N, HIT = day.SHOTS[SHOT][1], day.HIT[SHOT]
-EACH = pytest.mark.parametrize("shot", sorted(day.SHOTS))
+FPS, N, HIT = 30, day.LONG, day.CLICK
+MIDDLE, ENDS = sorted(day.OPENING), sorted(set(day.SHOTS) - day.OPENING)
+EACH, MIDDLES, LAST = (pytest.mark.parametrize("shot", s) for s in (sorted(day.SHOTS), MIDDLE, ENDS))
 CASE = [(x, y, z) for x in (-3.8, 3.8) for y in (-0.52, 0.52) for z in (-4.0, 4.0)]
 
 
-def corners(c: float, shot: str = SHOT) -> np.ndarray:
-    """Углы закрытой половины и край створки в кадре c, доли кадра."""
+def frames(shot: str) -> range:
+    return range(day.SHOTS[shot][1] + 1)
+
+
+def body(shot: str, c: float) -> np.ndarray:
+    """Углы закрытой половины и край створки, см."""
     m = day.MOVES[shot](c)
     a = np.radians(m["flap"])
     leaf = [(-3.8 + 7.6 * np.cos(a), -0.52 - 7.6 * np.sin(a), z) for z in (-4.0, 4.0)]
-    return np.array(hero.screen(shot, c, [m["at"] + mb.spin(m["q"], np.array(p) - m["pivot"] + hero.MID) for p in CASE + leaf]))
+    return np.array([m["at"] + mb.spin(m["q"], np.array(p) - m["pivot"] + hero.MID) for p in CASE + leaf])
+
+
+def corners(shot: str, c: float) -> np.ndarray:
+    return np.array(hero.screen(shot, c, body(shot, c)))
+
+
+# ---------------------------------------------------------------- студия: ни декораций, ни букв, ни летающих упаковок
+def test_studio_has_nothing_but_paper_sun_and_the_case():
+    """«Домики с деревьями тоже…», «Шар не подходит», двери — тоже нет: «Сделай просто как студию»."""
+    src = open(day.__file__, encoding="utf-8").read()
+    assert set(re.findall(r"\bkit\.(\w+)\(", src)) == {"_g", "_paint", "rgb", "sky", "card", "mesh", "direction"}
+    assert src.count("kit.mesh(") == 1 and "FONT" not in src and "pack_object" not in src and "hero.moved" not in src
+    assert not any(w in " ".join(map(str, day.SEE.values())) + str(day.SHOWN) for w in ("stone", "steps", "water", "ball", "door", "arch"))
+    for shot in day.SHOTS:
+        assert "студия" in day.SCENES[shot]["set"] and all("packs" not in day.MOVES[shot](t) for t in (0.0, 1.0, 2.4))
+        for c in day.PAL[shot].values():
+            r, g, b = (int(c[i:i + 2], 16) for i in (1, 3, 5))
+            assert min(r, g, b) > 190 and r >= g >= b and r - b < 34                      # бумага: светлая, чуть тёплая, не пёстрая
 
 
 @EACH
+def test_sun_shines_from_the_front_and_above_the_paper(shot):
+    """Лампа за изгибом бумаги светила бы в её изнанку: кадр чёрный."""
+    for c in (0.0, 0.7, 1.5, 2.3, HIT, 4.5):
+        az, el = day.day_sun(c) if shot == "sc_st_sun" else day.LIGHT[shot]["sun"]
+        y = day.LIGHT[shot].get("aim", (0, 4, 2))[1] + day.FAR * np.sin(np.radians(az)) * np.cos(np.radians(el))
+        assert y < day.BACK - 10 and 28 <= el <= 60                                        # солнечно: ни сумерек, ни зенита
+
+
+# ---------------------------------------------------------------- раскрыт → закрылся
+@MIDDLES
 def test_case_is_open_until_the_click_and_shut_after_it(shot):
     assert (day.SHOTS[shot][1], day.HIT[shot]) == (N, HIT)                           # монтаж считает на них один и тот же запас
-    flap = day.open_angles(shot, N + 1)
-    hit = round(HIT * FPS)
-    assert min(flap[:round((HIT - day.TAKE) * FPS)]) > 135 and all(abs(b - a) < 4 for a, b in zip(flap[:50], flap[1:]))
+    flap, hit = day.open_angles(shot, N + 1), round(HIT * FPS)
+    assert min(flap[:round((HIT - 0.9) * FPS)]) > 95 and all(abs(b - a) < 4 for a, b in zip(flap[:50], flap[1:]))
     assert flap[hit] < 3 and max(flap[hit:]) < 3 and flap[hit - 3] > 25              # падает на магнит, не подползает
     drop = [a - b for a, b in zip(flap[hit - 24:hit], flap[hit - 23:hit + 1])]
-    assert drop[-1] > drop[0] and max(drop) < 40                                     # разгоняется, но не телепорт
+    assert drop[-1] > drop[0] and max(drop) < 48                                     # разгоняется, но не телепорт
     assert day.SCENES[shot]["shut"] == day.SCENES[shot]["accent"] == HIT
 
 
-@EACH
+@MIDDLES
 def test_open_case_is_whole_in_frame_and_the_top_is_free_for_the_caption(shot):
-    for f in range(0, N + 1, 3):
-        xy = corners(f / FPS, shot)
-        assert xy[:, 0].min() > 0.03 and xy[:, 0].max() < 0.9 and xy[:, 1].max() < 0.85, f
-        assert xy[:, 1].min() * 1920 > 700, f                                        # две-три строки надписи — выше чехла
-
-
-def test_steps_rise_one_after_another_and_fall_from_the_click():
-    n = len(day.PAL[SHOT]["cognac"]["steps"])
-    up = [day.level(k, HIT - 0.05) for k in range(1, n + 1)]
-    assert up == sorted(up) and all(b - a == pytest.approx(day.RISE, abs=0.1) for a, b in zip(up, up[1:]))
-    assert all(day.level(k, 0.0) == pytest.approx(0, abs=0.05) for k in range(n + 1))      # в начале — ровный пол
-    lands = [day.landing(k) for k in range(1, n + 1)]
-    assert lands == sorted(lands) and HIT < lands[0] and lands[-1] < HIT + 0.6
-    assert all(abs(day.level(k, N / FPS)) < 0.03 for k in range(n + 1))                    # в конце — снова ровный
-
-
-def test_ball_shuts_the_case_and_never_goes_through_it():
-    """Причина и следствие: створка трогается ровно когда шар её коснулся, дальше он идёт вплотную за ней, а за вертикалью
-    её забирает магнит. Сквозь чехол и пол шар не проходит."""
-    meet = HIT + day.touch()
-    for f in range(0, N * 4 + 1):
-        c = f / FPS / 4
-        at, _ = day.ball_at(c - HIT)
-        a = np.radians(day.ball_flap(c - HIT))
-        p = at[:2] - np.array(day.SPOT)
-        along, off = p @ (np.cos(a), -np.sin(a)), p @ (-np.sin(a), -np.cos(a))               # вдоль створки и наружу от неё
-        gap = off - day.BALL - np.interp(np.degrees(a), *day.SKIN)
-        if 0 < along < 7.4 + day.BALL:
-            assert gap > -0.06, c
-        if meet + 0.02 < c < HIT - day.PULL:
-            assert abs(gap) < 0.06 and 0 < along < 7.4, c                                    # вплотную
-        assert at[2] - day.BALL == pytest.approx(-float(day.deep(day.ball_path(c - HIT))), abs=1e-6)     # лежит на дне жёлоба
-    flap = [day.ball_flap(meet - HIT + d) for d in (-0.2, 0.0, 0.05)]
-    assert flap[0] == flap[1] == pytest.approx(day.WIDE_OPEN, abs=0.1) and flap[2] < day.WIDE_OPEN - 3
-
-
-def test_ball_rolls_without_slipping_and_settles():
-    q = [day.ball_at(f / FPS - HIT) for f in range(N + 1)]
-    way = [day.ball_path(f / FPS - HIT) for f in range(N + 1)]
-    for (a, qa), (b, qb), x, y in zip(q, q[1:], way, way[1:]):
-        assert 2 * np.degrees(np.arccos(min(1.0, abs(float(qa @ qb))))) == pytest.approx(np.degrees(abs(y - x) / day.BALL), abs=0.6)
-        assert np.linalg.norm(b[:2] - a[:2]) == pytest.approx(abs(y - x), abs=0.02)
-    v = np.diff(way) * FPS
-    assert v[:round((HIT - 0.4) * FPS)].min() > 10 and np.abs(np.diff(v)).max() < 4            # катится ровно, без рывков
-    assert np.abs(v[-6:]).max() < 0.6                                                         # к концу стоит
-    door = float(q[0][0][1])
-    assert door > day.BACK + day.BALL and hero.screen(BALL, 0.0, [q[0][0]])[0][0] > 0.2        # вначале ещё в арке, арка в кадре
-
-
-def test_floor_is_carved_where_the_ball_rolls(monkeypatch):
-    got = {}
-    monkeypatch.setattr(day.kit, "mesh", lambda name, V, F, mat=None, soft=True: got.update(V=np.asarray(V), F=np.asarray(F)))
-    day.carved(None)
-    V = got["V"]
-    flat = V[np.hypot(V[:, 0], V[:, 1] + 30) < 12]
-    assert len(flat) and np.abs(flat[:, 2]).max() < 1e-3 and V[:, 2].max() <= 0
-    assert np.abs(V[np.abs(V[:, 1]) < 0.52][:, 2][np.abs(V[np.abs(V[:, 1]) < 0.52][:, 0]) < 3.6]).max() < 0.02      # под чехлом пол ровный
-    for s in (-20.0, -5.0, 0.5, 4.0, 9.0, day.arc(day.REST)):
-        p = day.way(s)[0]
-        k = np.argmin(np.hypot(V[:, 0] - p[0], V[:, 1] - p[1]))
-        assert -V[k, 2] == pytest.approx(float(day.deep(s)), abs=0.04), s
-    assert got["F"].max() < len(V)
-
-
-def test_ring_leaves_the_stone_on_the_click_and_reaches_the_gate_before_it_dies():
-    """Вода до щелчка спокойна; после него от камня идёт круг, за ним второй, слабее; к концу клипа вода снова тихая."""
-    before = [h for f in range(round(HIT * FPS) + 1) for _, h in day.rings(f / FPS - HIT)]
-    assert max(before) == 0.0
-    way = np.array([[r for r, _ in day.rings(k / FPS)] for k in range(1, N + 1 - round(HIT * FPS))])
-    high = np.array([[h for _, h in day.rings(k / FPS)] for k in range(1, N + 1 - round(HIT * FPS))])
-    assert (np.diff(way[:, 0]) > 0).all() and way[0, 0] < 2.0                                # от самого камня
-    back = day.GATE[3] - day.ISLE[3]
-    there = int(np.argmax(way[:, 0] >= back))
-    assert way[-1, 0] >= back and high[there, 0] > 0.1 * high[:, 0].max()                      # дошёл до ворот ещё видимым
-    assert np.argmax(high[:, 0]) / FPS < 0.3 and high[:, 1].max() < 0.7 * high[:, 0].max()
-    assert high[-1].max() < 0.3 * high[:, 0].max()
-
-
-def test_case_stands_on_the_stone_above_the_water():
-    x0, x1, y0, y1 = day.ISLE
-    assert day.BED < day.SEA < 0 and all(day.SEA + 0.35 < 0 for _ in day.STONES)
-    for f in range(0, N + 1, 2):
-        m = day.pool_case(f / FPS)
-        foot = np.array([m["at"] + mb.spin(m["q"], np.array(p) - m["pivot"] + hero.MID) for p in CASE if p[2] < 0])
-        assert foot[:, 0].min() > x0 and foot[:, 0].max() < x1 and foot[:, 1].min() > y0 and foot[:, 1].max() < y1, f
-        eye, _ = day.pool_camera(f / FPS)
-        assert eye[2] > 8 and eye[1] < y0 - 20                                               # камера над водой и перед камнем
+    for f in frames(shot)[::3]:
+        xy = corners(shot, f / FPS)
+        assert xy[:, 0].min() > 0.03 and xy[:, 0].max() < 0.95 and xy[:, 1].max() < 0.85, f
+        assert xy[:, 1].min() * 1920 > 620, f                                        # три строки надписи (300 … 612) — выше чехла
+    wide = np.ptp(corners(shot, N / FPS)[:, 0])
+    assert 0.46 < wide < 0.62                                                        # закрытый чехол в конце — крупно
 
 
 @EACH
 def test_nothing_jumps_and_the_picture_never_freezes(shot):
-    k = range(len(day.PAL[SHOT]["cognac"]["steps"]) + 1)
-    lev = np.array([[day.level(i, f / FPS) for i in k] for f in range(N + 1)])
-    assert np.abs(np.diff(lev, axis=0)).max() < 2.5                                        # см за кадр
-    mid = np.array([corners(f / FPS, shot).mean(0) for f in range(N + 1)]) * (1080, 1920)
-    eye = np.array([day.CAMERA[shot](f / FPS)[0] for f in range(N + 1)])
+    eye = np.array([day.CAMERA[shot](f / FPS)[0] for f in frames(shot)])
     step = np.linalg.norm(np.diff(eye, axis=0), axis=1)
-    assert step.min() > 0.02 and step.max() < 2.0                                          # камера едет всё время, без рывков
-    calm = np.linalg.norm(np.diff(mid, axis=0), axis=1)[:round((HIT - 1) * FPS)]
-    assert calm.max() < 14
+    assert step.min() > 0.02 and step.max() < 2.0 and eye[:, 2].min() > 5                  # камера едет всё время, без рывков, над бумагой
+    low = min(body(shot, f / FPS)[:, 2].min() for f in frames(shot))
+    assert low > (-0.4 if shot in day.TAPES else -0.05)                                    # чехол не проходит сквозь бумагу
+    if shot in day.OPENING:
+        at = np.array([body(shot, f / FPS)[:4].mean(0) for f in frames(shot)])
+        assert np.linalg.norm(np.diff(at, axis=0), axis=1).max() < 3.2                      # см за кадр
 
 
-@EACH
-def test_no_letters_digits_or_flying_packs(shot):
-    """Владелец 22.12: «Не надо цифры!», «Мне не нравится 3д текст», «убери летающие презервативы»."""
-    src = open(day.__file__, encoding="utf-8").read()
-    assert '"FONT"' not in src and "pack_object" not in src and all("packs" not in day.MOVES[shot](t) for t in (0.0, 1.0, HIT, 4.0))
+# ---------------------------------------------------------------- у каждой сцены — своя причина
+def test_top_slows_down_and_stops_with_the_logo_to_the_viewer():
+    yaw = np.array([day.spin_yaw(f / FPS) for f in range(N + 1)])
+    v = np.diff(yaw) * FPS
+    assert yaw[round(HIT * FPS)] - yaw[0] > 200 and v[0] > 180 and (np.diff(v[:round(HIT * FPS) - 1]) < 0).all()
+    assert v[round(HIT * FPS) - 2] < 25 and abs(yaw[-1]) < 12
 
 
-def test_library_knows_the_scenes_and_each_has_its_own_key():
+def test_floating_case_hangs_then_lands_right_before_the_click():
+    high = lambda c: body("sc_st_float", c)[:, 2].min()                                    # noqa: E731
+    assert min(high(c) for c in np.arange(0, HIT - 0.45, 0.1)) > 5
+    assert high(HIT + day.LANDS - day.FALLS / 2) > 1.5 and high(HIT + day.LANDS + 0.005) < 0.6 and high(HIT + 0.5) < 0.1
+
+
+def test_sun_goes_round_the_case_and_stops_at_the_click():
+    az = np.array([day.day_sun(f / FPS)[0] for f in range(N + 1)])
+    k = round(HIT * FPS)
+    assert az[k] - az[0] > 130 and (np.diff(az[:k]) >= -1e-9).all() and np.abs(az[k + 25:] - az[k]).max() < 0.6
+    assert np.diff(az[2:k]).max() < 3 * np.diff(az[2:k]).mean()                             # тень ползёт, а не прыгает
+
+
+def test_rocking_case_touches_the_paper_with_each_half_in_turn():
+    for k in range(4):
+        z = body("sc_st_rock", HIT - day.OVER - k * day.BEAT / 2)[:, 2]
+        half, leaf = z[4:8].mean(), z[8:].mean()                                             # дальние от корешка края обеих половин
+        assert (half < 0.7 and leaf > 3) if k % 2 == 0 else (leaf < 1.5 and half > 3), k
+
+
+def test_walking_case_never_slides_and_comes_to_the_viewer():
+    """Каждый шаг — вокруг ноги, которая стоит: она не едет. Все шаги — ближе к зрителю."""
+    a = np.radians(day.LEGS)
+    feet = np.array([(3.8, 0.0, 0.0), (-3.8 + 7.6 * np.cos(a), -7.6 * np.sin(a), 0.0)])
+
+    def on(c):
+        m = day.walking(c)
+        return np.array([m["at"] + mb.spin(m["q"], p - m["pivot"]) for p in feet])
+    for i in range(day.STEPS):
+        t0 = day.FIRST + i * (day.STEP + day.REST)
+        got = np.array([on(t0 + u * day.STEP) for u in (0.0, 0.25, 0.5, 0.75, 1.0)])
+        assert np.abs(got[:, i % 2] - got[0, i % 2]).max() < 1e-6                           # стоит
+        assert got[2, 1 - i % 2, 2] > 0.4 and np.linalg.norm(got[-1, 1 - i % 2] - got[0, 1 - i % 2]) > 4     # другая — в воздухе и шагнула
+    assert day.walking(0.0)["at"][1] - day.walking(HIT)["at"][1] > 5
+    assert day.FIRST + day.STEPS * (day.STEP + day.REST) < HIT - 0.5                        # дошёл — и закрывается
+
+
+def test_lid_goes_over_the_top_and_the_base_lies_still():
+    base = [body("sc_st_lid", f / FPS)[:8, 2].mean() for f in range(round(HIT * FPS))]
+    assert np.ptp(base) < 0.01 and 95 < min(day.open_angles("sc_st_lid", 70)) and day.lid(HIT - 0.13)["flap"] < 90
+
+
+# ---------------------------------------------------------------- упаковки: движение из записей физики
+@LAST
+def test_packshot_comes_to_rest_with_room_for_the_logo(shot):
+    n = day.SHOTS[shot][1]
+    assert n == day.SHORT and "shut" not in day.SCENES[shot] and day.SCENES[shot]["accent"] == day.HIT[shot]
+    for f in range(round((day.HIT[shot] + 0.35) * FPS), n + 1, 3):
+        assert corners(shot, f / FPS)[:, 1].min() * 1920 > 620, f                          # логотип и адрес — над чехлом
+    end = np.array([body(shot, f / FPS) for f in range(n - 9, n + 1)])
+    assert np.linalg.norm(np.diff(end, axis=0), axis=-1).max() < (0.12 if shot in day.TAPES else 0.2)
+    if shot in day.TAPES:
+        at = day.hits(shot)[:, 0]
+        assert np.abs(at - day.HIT[shot]).min() < 0.01 and at.max() < n / FPS
+    m = day.MOVES[shot](n / FPS)
+    face, up = mb.spin(m["q"], (0, -1.0, 0)), mb.spin(m["q"], (0, 0, 1.0))
+    look = np.subtract(*day.CAMERA[shot](n / FPS)[::-1])
+    assert face @ -look / np.linalg.norm(look) > 0.45 and up @ (0, 0.6, 0.8) > 0.5              # логотип к зрителю, не вверх ногами
+
+
+def test_only_the_main_case_waits_out_of_frame_at_the_depth_of_the_pile():
+    """До своего падения верхний чехол стоит за краем кадра: резкость (hero_scenes.build) остаётся на стопке."""
+    for c in np.arange(0.0, 0.6, 0.1):
+        m, (P, T) = day.pile_case(c), day.CAMERA["sc_st_pile"](c)
+        d = (T - P) / np.linalg.norm(T - P)
+        assert hero.screen("sc_st_pile", c, [m["at"]])[0][0] > 1.5 and abs((m["at"] - (0, 0, 4.0)) @ d) < 4
+
+
+# ---------------------------------------------------------------- библиотека, проверки, выбор
+def test_library_knows_the_scenes_and_each_has_its_own_key(monkeypatch):
     for shot in day.SHOTS:
         assert lp.module_of(shot) is day and lp.shot_kind(shot) == "scene" and lp.colors_of(shot) == lp.COLORS
-        assert shot in lp.opening() and shot not in hero.SHOTS                             # список больших сцен прежний
-        assert {"inside", "shut"} == set(day.SEE[shot]) and shot in hybrid.OPEN_SCENES and shot in claims.DAY_3D
+        assert (shot in lp.opening()) == (shot in day.OPENING) and shot not in hero.SHOTS          # список больших сцен прежний
         assert set(day.PAL[shot]) == set(day.TONE[shot]) == {"cognac", "black"}
+    assert set(day.SEE) == set(day.SHOWN) == set(day.OPENING) == set(claims.DAY_3D) == {s for s in hybrid.OPEN_SCENES if s.startswith("sc_st_")}
+    assert all(set(x) == {"inside", "shut"} for x in day.SEE.values())
     keys = {s: lp.script_hash(s) for s in (*hero.SHOTS, *day.SHOTS)}
     assert len(set(keys.values())) == len(keys)
-    key = day.source_key(SHOT)
-    assert "def level" in key and "def arena_camera" in key and "def sc_mx_lake" not in key and "def tier" not in key
-    ball = day.source_key(BALL)
-    assert all(f"def {f}" in ball and f"def {f}" not in key for f in ("ball_path", "ball_flap", "carved", "marble", "ball_camera"))
-    assert "def level" not in ball and "def arena" not in ball                              # правка шара не перерисует амфитеатр
-    pool = day.source_key(POOL)
-    assert all(f"def {f}" in pool and f"def {f}" not in key + ball for f in ("surface", "circle", "dawn", "pool_camera", "pool_case"))
-    assert "def ball_path" not in pool and "def level" not in pool
+    spin, walk, pile = (day.source_key(f"sc_st_{n}") for n in ("spin", "walk", "pile"))
+    assert all("def studio" in k and "def paper" in k and "def matte" in k and "def sc_mx_lake" not in k for k in (spin, walk, pile))
+    assert "def stride" in walk and "def stride" not in spin + pile and "def spin_yaw" in spin and "def spin_yaw" not in walk + pile
+    assert "def crew" in pile and "def crew" not in spin + walk                                    # правка одной сцены другие не перерисует
+    monkeypatch.setitem(day.LIGHT, "sc_st_walk", {**day.LIGHT["sc_st_walk"], "reach": 1.0})
+    assert {s for s in day.SHOTS if lp.script_hash(s) != keys[s]} == {"sc_st_walk"}
 
 
 def test_scene_is_the_middle_of_the_story_and_never_a_packshot():
     """Раскрыт → закрылся: такую сцену берёт только planner/story; в очередь упаковок и перебивок она не попадает."""
-    e = {"file": "a.mp4", "kind": "scene", "shot": SHOT, "color": "black", "frames": N, "fps": FPS, "shut": HIT}
-    land = {**e, "file": "b.mp4", "shot": "sc_mo_land", "frames": 75, "shut": None}
-    assert hybrid.scene_pick({f"{SHOT}_black": e}, "black", 1.8, "", "x") is None and SHOT in hybrid.OPEN_SCENES
-    man = {"twin": {f"{SHOT}_black": e, **{f"sc_mo_{n}_black": {**land, "shot": f"sc_mo_{n}"} for n in "abcd"},
-                    "sc_mx_hall_black": {**land, "shot": "sc_mx_hall"}}}
-    assert set(lp.daily_clips(man, True)) == {f"{SHOT}_black", *(f"sc_mo_{n}_black" for n in "abcd")}
+    e = {"file": "a.mp4", "kind": "scene", "shot": "sc_st_spin", "color": "black", "frames": N, "fps": FPS, "shut": HIT}
+    assert hybrid.scene_pick({"sc_st_spin_black": e}, "black", 1.8, "", "x") is None
 
 
-@EACH
+def test_daily_video_takes_the_studio_and_forgets_the_scenes_with_decor():
+    clip = lambda shot, **k: (f"{shot}_black", {"file": f"{shot}.mp4", "shot": shot, "kind": "scene", "color": "black", **k})       # noqa: E731
+    old = dict([clip(f"sc_mo_{n}") for n in ("land", "stack", "air", "rise")] + [clip("sc_mx_hall"), clip("sc_mx_arena", shut=HIT),
+                                                                                clip("sc_mx_ball", shut=HIT)])
+    middle, ends = dict([clip("sc_st_spin", shut=HIT), clip("sc_st_walk", shut=HIT)]), dict(clip(s) for s in ENDS)
+    few = dict(list(ends.items())[:lp.MIN_MOTION - 1])
+    assert set(lp.daily_clips({"twin": {**old, **middle}}, True)) == {k for k in old if "_mo_" in k} | set(middle)
+    assert set(lp.daily_clips({"twin": {**old, **middle, **few}}, True)) == {k for k in old if "_mo_" in k} | set(middle)
+    assert set(lp.daily_clips({"twin": {**old, **middle, **ends}}, True)) == set(middle) | set(ends)
+
+
+@MIDDLES
 @pytest.mark.parametrize("text, ok", [("Two inside.", True), ("One click, done.", True), ("Now shut the case.", True)])
 def test_captions_about_inside_click_and_closing_fit_the_scene(text, ok, shot):
     assert claims.fits_3d(text, shot) is ok

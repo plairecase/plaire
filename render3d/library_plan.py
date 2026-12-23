@@ -517,12 +517,15 @@ def cmd_repair(_a) -> int:
 
 MIN_TWIN_SCENES = 4            # столько сцен с новым чехлом хватает, чтобы не показывать прежние
 MIN_MOTION = 4                 # столько сцен 3D motion хватает, чтобы ролик дня брал только их (владелец 22.12)
+MOTION = ("sc_st_", "sc_mo_")  # сначала чистая студия (владелец 23.12: «сделай просто как студию»), нет её — сцены с декорацией
 
 
 def daily_clips(man: dict, twin: bool = False) -> dict:
     """Клипы для ролика дня; twin (config 3d.blender.twin) — где готов новый чехол, берём его, где нет — прежний.
     Когда сцен с новым чехлом уже хватает, прежние сцены того же цвета не берём: чехол в роликах один и тот же."""
-    new = {k: v for k, v in ((man.get("twin") or {}) if twin else {}).items() if v.get("file")}
+    from render3d import day_scenes as day
+    new = {k: v for k, v in ((man.get("twin") or {}) if twin else {}).items()
+           if v.get("file") and (not v.get("shut") or v.get("shot") in day.SHOTS)}         # прежние середины (шар, ступени, вода) не берём
     clips = {**(man.get("clips") or {}), **new}
     for col in COLORS:
         mine = [k for k in clips if k.startswith("sc_") and k.endswith(f"_{col}")]
@@ -530,8 +533,9 @@ def daily_clips(man: dict, twin: bool = False) -> dict:
             for k in mine:
                 if k not in new:
                     clips.pop(k)
-        motion = [k for k in mine if k in new and k.startswith("sc_mo_")]
-        if len(motion) >= MIN_MOTION:                          # «не как ИИ видео, а скорее как 3d motion»
+        motion = next((m for m in ([k for k in mine if k in new and k.startswith(pre) and not new[k].get("shut")] for pre in MOTION)
+                       if len(m) >= MIN_MOTION), [])
+        if motion:                                             # «не как ИИ видео, а скорее как 3d motion»
             for k in set(mine) - set(motion):
                 if not clips.get(k, {}).get("shut"):           # середина истории (planner/story), в очереди упаковок её нет
                     clips.pop(k, None)

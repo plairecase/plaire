@@ -16,8 +16,11 @@ KIND = "scene"
 GAIN = {"sc_sea_domino": -5.0, "sc_mo_domino": -5.0, "sc_mo_land": -4.0, "sc_mo_stack": -4.0,   # стук слышно поверх
         "sc_mo_slide": -4.0, "sc_mo_open": -4.0, "sc_mo_air": -8.0,                           # музыки (замер 22.12);
         "sc_sea_slide": -10.0,                                                                # касание и шорох — фоном
-        "sc_mx_lake": -4.0, "sc_mx_drop": -5.0, "sc_mx_hall": -4.0, "sc_mx_arena": -4.0, "sc_mx_ball": -4.0, "sc_mx_pool": -4.0}
-OVER = {"sc_mo_air": -6.0, "sc_mx_drop": -3.0, "sc_mx_arena": -3.0, "sc_mx_ball": -3.0, "sc_mx_pool": -3.0}   # дБ к удару музыки рядом;
+        "sc_mx_lake": -4.0, "sc_mx_drop": -5.0, "sc_mx_hall": -4.0,
+        **dict.fromkeys(("sc_st_spin", "sc_st_float", "sc_st_sun", "sc_st_rock", "sc_st_lid", "sc_st_walk", "sc_st_stand", "sc_st_toss",
+                         "sc_st_push", "sc_st_pile"), -4.0), "sc_st_wave": -5.0, "sc_st_jump": -8.0}
+OVER = {"sc_mo_air": -6.0, "sc_mx_drop": -3.0, "sc_st_jump": -6.0,                             # дБ к удару музыки рядом;
+        **dict.fromkeys(("sc_st_spin", "sc_st_float", "sc_st_sun", "sc_st_rock", "sc_st_lid", "sc_st_walk"), -3.0)}
 OVER_ALL = -1.0                                               # остальные — столько: главный удар стоит на бите, и трек его глушил (22.12)
 
 
@@ -25,13 +28,11 @@ def _move(shot: str) -> tuple[np.ndarray, np.ndarray | None, float] | None:
     """Движение сцены: удары (секунда, сила 0…1, панорама, тон), скорость скольжения 0…1 по кадрам (или None) и длина
     клипа, с. Нечему звучать — None."""
     from render3d import day_scenes as day, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea
-    if shot == "sc_mx_ball":                                 # шар ткнулся в створку, створка легла
-        return ((day.HIT[shot] + day.touch(), 0.17, -0.3, 0.60), (day.HIT[shot], 0.95, 0.0, 0.86)), None, day.SHOTS[shot][1] / 30
-    if shot == "sc_mx_pool":                                 # створка легла; вода отвечает в _bed
-        return ((day.HIT[shot], 0.95, 0.0, 0.86),), None, day.SHOTS[shot][1] / 30
-    if shot in day.SHOTS:                                    # створка легла (щелчок магнита — отдельно, настоящий), камни упали
-        steps = [(day.landing(k), 0.62 * 0.88 ** (k - 1), 0.4 * (-1) ** k, 0.52 - 0.025 * k) for k in range(1, 6)]
-        return ((day.HIT[shot], 0.95, 0.0, 0.86), *steps), None, day.SHOTS[shot][1] / 30
+    if shot in day.OPENING:                                  # створка легла (щелчок магнита — отдельно, настоящий) и то, что было до неё
+        return ((day.CLICK, 0.95, 0.0, 0.86), *_before(shot)), None, day.SHOTS[shot][1] / 30
+    if shot in day.SHOTS:
+        got = ((0.10, 0.5, 0.0, 0.70),) if shot == "sc_st_jump" else day.hits(shot)            # оттолкнулся от бумаги
+        return got, mo.glide("sc_mo_slide") if shot == "sc_st_push" else None, day.SHOTS[shot][1] / 30
     if shot in hero.SHOTS:
         return HERO[shot], None, hero.SHOTS[shot][1] / 30
     if shot in sea.SHOTS:
@@ -40,6 +41,18 @@ def _move(shot: str) -> tuple[np.ndarray, np.ndarray | None, float] | None:
         return mv["hits"], None if v is None else v / v.max(), sea.SHOTS[shot][1] / 30
     hits = mo.hits(shot) if shot in mo.SHOTS else None
     return None if hits is None else (hits, mo.glide(shot), mo.SHOTS[shot][1] / 30)
+
+
+def _before(shot: str) -> tuple:
+    """Чем чехол касается бумаги до щелчка (render3d/day_scenes): лёг после падения, половинки качелей, шаги."""
+    from render3d import day_scenes as day
+    if shot == "sc_st_float":
+        return ((day.CLICK + day.LANDS, 0.80, 0.0, 0.62),)
+    if shot == "sc_st_rock":
+        return tuple((day.CLICK - day.OVER - k * day.BEAT / 2, 0.20, 0.3 * (-1) ** k, 0.56) for k in range(4))
+    if shot == "sc_st_walk":
+        return tuple((day.FIRST + i * (day.STEP + day.REST) + day.STEP, 0.17 + 0.03 * i, 0.22 * (-1) ** i, 0.66) for i in range(day.STEPS))
+    return ()
 
 
 # большие сцены гибридов: (секунда, сила, панорама, тон) — чехол раскрылся; кольца стены встали и он лёг; ступени встали одна за другой
@@ -83,22 +96,16 @@ def _wet(total: float, hit: float, high, plips: tuple, seed: int) -> np.ndarray:
 def _bed(shot: str, total: float, seed: int) -> np.ndarray | None:
     """Всё, что движется без удара: вода отвечает кругами, кольца уходят в стену, поднимаются ступени, чехол режет воздух."""
     from render3d import day_scenes as day, hero_scenes as hero, water
-    if shot == "sc_mx_ball":                                 # камень катится по камню: гул и шорох, ближе — громче
-        hit = day.HIT[shot]
-        far = lambda c: float(np.linalg.norm(day.ball_at(c - hit)[0] - day.ball_camera(c)[0]))                                # noqa: E731
-        v = _speed(lambda c: day.ball_path(c - hit), total)
-        v = v * np.interp(np.arange(len(v)) / 120, np.arange(0, total, 0.1), [(42.0 / far(c)) ** 1.5 for c in np.arange(0, total, 0.1)])
-        flap = np.clip(_speed(lambda c: day.ball_flap(min(c - hit, 0.0)), total), 0, 1)
-        return 0.22 * _rumble(v / v.max(), total, 70, 480, seed) + 0.12 * physics.scrape((v / v.max())[::4], total, seed + 2) + 0.08 * physics.air(flap, total, seed + 4)
-    if shot == "sc_mx_pool":                                 # тихо плещет; от щелчка вода отвечает дважды, как и круги в кадре
-        hit = day.HIT[shot]
-        flap = np.clip(_speed(lambda c: day.pool_case(min(c, hit))["flap"], total), 0, 1)
-        out = _wet(total, hit, lambda t: max(h for _, h in day.rings(t)) / day.RING[3], ((0.07, 560.0, 0.20, -0.2), (0.49, 720.0, 0.10, 0.25)), seed)
-        return physics._room(out + 0.08 * physics.air(flap, total, seed + 4), np.random.default_rng(seed + 6))
-    if shot in day.SHOTS:                                    # пол поднимается ступенями — низкий гул; створка гонит воздух
-        rise = np.sum([_speed(lambda c, k=k: day.level(k, min(c, day.HIT[shot])), total) * k for k in range(1, 6)], axis=0)
-        flap = np.clip(_speed(lambda c: day.arena(min(c, day.HIT[shot]))["flap"], total), 0, 1)
-        return 0.24 * _rumble(rise / rise.max(), total, 50, 320, seed) + 0.10 * physics.air(flap, total, seed + 4)
+    if shot in day.SHOTS:                                    # створка гонит воздух; крутится и шагает по бумаге — шорох; падает — свист
+        way = {"sc_st_spin": day.spin_yaw, "sc_st_sun": lambda c: day.day_sun(c)[0]}.get(shot, lambda c: day.MOVES[shot](c)["at"])
+        if shot in day.TAPES:
+            return None
+        v = _speed(way, total)
+        out = {"sc_st_spin": 0.17, "sc_st_walk": 0.09, "sc_st_rock": 0.05}.get(shot, 0.0) * physics.scrape(v[::4], total, seed + 2)
+        out = out + {"sc_st_float": 0.12, "sc_st_jump": 0.60, "sc_st_sun": 0.03}.get(shot, 0.0) * physics.air(v, total, seed)
+        if shot in day.OPENING:
+            out = out + 0.10 * physics.air(np.clip(_speed(lambda c: day.MOVES[shot](min(c, day.CLICK))["flap"], total), 0, 1), total, seed + 4)
+        return out
     if shot not in hero.SHOTS:
         return None
     fly = physics.air(_speed(lambda c: hero.MOVES[shot](c)["at"] - hero.CAMERA[shot](c)[0], total), total, seed)
@@ -212,7 +219,7 @@ def add(cues: list[dict], clips: list[dict], segments: list, fps: int, sfx_dir: 
     names = []
     for k, (sg, cl) in enumerate(zip(segments, clips)):
         shot = str(cl.get("lib3d") or "").rsplit("_", 1)[0]
-        if not shot.startswith(("sc_sea_", "sc_mo_", "sc_mx_")):
+        if not shot.startswith(("sc_sea_", "sc_mo_", "sc_mx_", "sc_st_")):
             continue
         after = lambda i: clips[i].get("act") and i > 0 and clips[i - 1].get("act") and clips[i - 1]["lib3d"] == clips[i]["lib3d"]      # noqa: E731
         if after(k):                                        # второй бит той же сцены: её звук уже стоит одним файлом

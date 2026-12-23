@@ -372,7 +372,27 @@ def open_book() -> dict:
             "hits": np.array([(OPEN_HIT + (t - first) * slow, loud[t], 0.0, k) for k, t in enumerate(sorted(loud))])}
 
 
-SCENES = {"sc_mo_land": land, "sc_mo_stack": stack, "sc_mo_air": air, "sc_mo_slide": slide, "sc_mo_open": open_book}
+TOSS_SEED, TOSS_SLOW, TOSS_YAW = 4084, 3.0, -13.0                  # бросок; во сколько раз замедлен; поворот лежащего в конце, °
+
+
+def toss(seed: int | None = None) -> dict:
+    """Чехол подбросили с бумаги, как монету: два оборота, лёг логотипом вверх, подпрыгнул и затих (day_scenes, sc_st_toss)."""
+    r = np.random.default_rng(TOSS_SEED if seed is None else seed)
+    m, d = _world(1, 0.55, "0.004 0.62")
+    up, w = r.uniform(150, 175), (r.uniform(33, 41), r.uniform(-3.0, 3.0), r.uniform(-3.5, 3.5))
+    _pose(d, 0, (0, 0, 0.53), FLAT, (r.uniform(-14, 14), r.uniform(-12, 12), up), w)
+    sim = _run(m, d, 0.9)
+    if spin(sim["quat"][-1, 0], (0, -1, 0))[2] < 0.9998:
+        raise RuntimeError("чехол лёг не логотипом вверх")
+    P, Q = _at(sim, np.maximum(CLIP, 0.0) / TOSS_SLOW)
+    face = spin(Q[-1, 0], (0, 0, 1))                                # верх чехла в конце смотрит от зрителя, повёрнут на TOSS_YAW
+    turn = axis((0, 0, 1), TOSS_YAW + math.degrees(math.atan2(face[0], face[1])))
+    P, Q = spin(np.broadcast_to(turn, Q.shape), P), np.array([[mul(turn, b) for b in f] for f in Q])
+    P -= np.array([*(P[-1, 0] + spin(Q[-1, 0], MID))[:2], 0.0])
+    return {"pos": P, "quat": Q, "hits": _heard([h for h in sim["hits"] if h[0] > 0.2], lambda t: t * TOSS_SLOW, P, 0.12)}
+
+
+SCENES = {"sc_mo_land": land, "sc_mo_stack": stack, "sc_mo_air": air, "sc_mo_slide": slide, "sc_mo_open": open_book, "sc_st_toss": toss}
 
 
 def main() -> int:

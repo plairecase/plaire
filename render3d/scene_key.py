@@ -5,7 +5,8 @@ import ast
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-TABLES = {"SHOTS", "HIT", "SCENES", "START", "END", "TONE", "PAL", "FSTOP", "COLORS_OF", "OPENING", "BUILD", "MOVES", "CAMERA"}
+TABLES = {"SHOTS", "HIT", "SCENES", "START", "END", "TONE", "PAL", "FSTOP", "COLORS_OF", "OPENING", "BUILD", "MOVES", "CAMERA",
+          "LIGHT", "TAPES", "ALONE"}
 
 
 def used(files: tuple, roots: list[str]) -> str:

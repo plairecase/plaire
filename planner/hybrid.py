@@ -40,7 +40,8 @@ SCENE_BY_TEXT = (("sc_slot_slide", SLIM), ("sc_table_open", OPEN), ("sc_mo_open"
 LIGHT_INK = "#F5F4F0"
 # владелец 19.12: «3д съемки где открывается чехол уже в 12 видео подряд, нужно придумать более уникальное» — 3D с
 # открытием чехла (выноски на открытом cut_open, сцена у стола) — не чаще раза в неделю (allow_open, make_videos)
-OPEN_SCENES = ("sc_table_open", "sc_mo_open", "sc_mx_lake", "sc_mx_hall", "sc_mx_arena", "sc_mx_ball", "sc_mx_pool")
+OPEN_SCENES = ("sc_table_open", "sc_mo_open", "sc_mx_lake", "sc_mx_hall", "sc_st_spin", "sc_st_float", "sc_st_sun", "sc_st_rock",
+               "sc_st_lid", "sc_st_walk")
 REVEAL = ("open_inside", "slow_open", "close_click")   # биты раскрытия чехла (реальный кадр — суть бита)
 OPEN_MID = ("feature_open",)
 # владелец 19.12: «не нравятся кадры, где ты приближаешь 3д модель надпись Plaire» — наезд на тиснение

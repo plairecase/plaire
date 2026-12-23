@@ -19,11 +19,11 @@ from render3d import day_scenes as day
 from scripts import make_videos as mv
 from tests.test_story import WHOLE, ctx, real, script, studio, take
 
-SHOT, FPS = "sc_mx_arena", 30
+SHOT, OTHER, FPS = "sc_st_spin", "sc_st_walk", 30
 HIT, N = day.HIT[SHOT], day.SHOTS[SHOT][1]
 CID = f"{SHOT}_black"
 SCENE = {"shot": SHOT, "file": f"{CID}_v3.mp4", "matte": f"{CID}_v3_matte.mkv", "color": "black", "frames": N, "fps": FPS,
-         "kind": "scene", "ink": "#121212", "accent": HIT, "shut": HIT, "desc": "arena"}
+         "kind": "scene", "ink": "#121212", "accent": HIT, "shut": HIT, "desc": "spin"}
 OPENED = "cccccc" + "oo" + "i" * 20                                            # открыли и так и не закрыли
 
 
@@ -212,31 +212,31 @@ def test_closing_in_the_scene_clicks_and_its_sound_is_one_file_for_both_pieces(t
     assert len(cues) == 1 and cues[0]["t"] == pytest.approx(b["from"] / FPS, abs=0.05)
 
 
+def loud(shot):
+    x = scene_sound.track(shot, 0.0, N / FPS)
+    return lambda a, b: float(np.sqrt((x[int(a * 48000):int(b * 48000)] ** 2).mean()))
+
+
+@pytest.mark.parametrize("shot", sorted(day.OPENING))
+def test_every_scene_is_quiet_until_the_click_and_still_after_it(shot):
+    """Удар створки — главный звук сцены: до него только то, что видно в кадре, после — тишина под надпись и музыку."""
+    lev = loud(shot)
+    assert lev(HIT, HIT + 0.1) > 4 * max(lev(k / 5, k / 5 + 0.1) for k in range(14))
+    assert lev(N / FPS - 0.5, N / FPS) < 0.01 and scene_sound.main_hit(shot, 0.0, N / FPS) == HIT
+
+
 def test_sound_of_the_scene_follows_its_motion():
-    x = scene_sound.track(SHOT, 0.0, N / FPS)
-    lev = lambda a, b: float(np.sqrt((x[int(a * 48000):int(b * 48000)] ** 2).mean()))      # noqa: E731
-    calm = lev(HIT - 1.2, HIT - 0.8)
-    assert lev(0.6, 1.2) > 3 * calm and lev(HIT, HIT + 0.1) > 20 * calm                    # пол растёт — гул; тишина — и удар
-    assert all(lev(day.landing(k), day.landing(k) + 0.04) > 10 * calm for k in range(1, 6))
-    assert lev(N / FPS - 0.5, N / FPS) < calm + 0.01
-
-
-def test_rolling_ball_gets_louder_until_the_click_and_then_rests():
-    x = scene_sound.track("sc_mx_ball", 0.0, N / FPS)
-    lev = lambda a, b: float(np.sqrt((x[int(a * 48000):int(b * 48000)] ** 2).mean()))      # noqa: E731
-    assert lev(0.2, 0.6) < lev(1.0, 1.4) < lev(1.8, 2.2) and lev(HIT, HIT + 0.1) > 3 * lev(1.8, 2.2)
-    assert lev(N / FPS - 0.5, N / FPS) < 0.1 * lev(0.2, 0.6)
-    assert scene_sound.main_hit("sc_mx_ball", 0.0, N / FPS) == HIT
-
-
-def test_water_is_quiet_until_the_click_and_answers_it_twice():
-    x = scene_sound.track("sc_mx_pool", 0.0, N / FPS)
-    lev = lambda a, b: float(np.sqrt((x[int(a * 48000):int(b * 48000)] ** 2).mean()))      # noqa: E731
-    calm = lev(0.2, 2.0)
-    assert 0 < calm < 0.01 and lev(HIT, HIT + 0.1) > 30 * calm
-    assert lev(HIT + 0.49, HIT + 0.56) > 1.3 * lev(HIT + 0.40, HIT + 0.47) > 1.3 * calm     # второй круг слышно отдельно
-    assert lev(N / FPS - 0.4, N / FPS) < 0.15 * lev(HIT, HIT + 0.1)
-    assert scene_sound.main_hit("sc_mx_pool", 0.0, N / FPS) == HIT
+    spin, sun, lid = loud("sc_st_spin"), loud("sc_st_sun"), loud("sc_st_lid")
+    assert spin(0.1, 0.4) > 2 * spin(1.0, 1.3) > 4 * spin(2.2, 2.3)                         # волчок тормозит — шорох гаснет
+    assert sun(0.0, 0.1) < sun(1.0, 1.6) and lid(2.55, 2.75) < lid(2.95, 3.05)              # крышка падает — свистит у самого магнита
+    steps, rock = loud("sc_st_walk"), loud("sc_st_rock")
+    for i in range(day.STEPS):                                                              # каждый шаг слышно, между шагами тихо
+        t = day.FIRST + i * (day.STEP + day.REST) + day.STEP
+        assert steps(t, t + 0.05) > 2 * steps(t - 0.12, t - 0.04), i
+    for k in range(4):                                                                      # качели стукают по бумаге в свой такт
+        t = HIT - day.OVER - k * day.BEAT / 2
+        assert rock(t, t + 0.05) > 3 * rock(t - 0.15, t - 0.05), k
+    assert loud("sc_st_float")(HIT + day.LANDS, HIT + day.LANDS + 0.05) > 8 * loud("sc_st_float")(1.0, 2.0)      # лёг — и захлопнулся
 
 
 # ---------------------------------------------------------------- вечер: сценарист знает, что под строками будет 3D
@@ -271,19 +271,19 @@ def test_evening_offers_the_scene_and_the_morning_gets_the_same(monkeypatch):
 
 
 def test_two_scenes_take_turns_and_the_morning_shows_the_one_the_lines_were_written_for(monkeypatch):
-    """Сцены чередуются: вечером берём ту, что была давно; строка под шар не попадёт на амфитеатр."""
+    """Сцены чередуются: вечером берём ту, что была давно; строка под волчок не попадёт на шаги."""
     from agents import scenes
     monkeypatch.setattr(scenes, "every", lambda shots: [("a.mov", "black", "street_hands")])
     monkeypatch.setattr(scenes, "stage", lambda name: {"id": "knee", "place": "a bench", "open": "hands open it"} if name == "a.mov" else {})
-    ball = {**SCENE, "file": "sc_mx_ball_black_v3.mp4", "shot": "sc_mx_ball"}
-    shots, both = [take("a", WHOLE), studio()], {CID: SCENE, "sc_mx_ball_black": ball}
+    walk = {**SCENE, "file": f"{OTHER}_black_v3.mp4", "shot": OTHER}
+    shots, both = [take("a", WHOLE), studio()], {CID: SCENE, f"{OTHER}_black": walk}
     try:
         story.use(both)
-        for last, want in ((SHOT, "sc_mx_ball"), ("sc_mx_ball", SHOT)):
+        for last, want in ((SHOT, OTHER), (OTHER, SHOT)):
             old = [{"date": "2026-12-20", "scenes3d": [last]}]
             x, = scenes.ready(shots, old, dt.date(2026, 12, 31))
             assert x["act3d"] == want and x["see"][1:] == [day.SEE[want]["inside"], day.SEE[want]["shut"]]
-        for name in (SHOT, "sc_mx_ball"):
+        for name in (SHOT, OTHER):
             c = world(shots)
             c.lib3d.update(both)
             c.recent_scenes = {name: 1}                                          # монтаж сам взял бы другую — но строки написаны под эту
@@ -298,11 +298,14 @@ def test_two_scenes_take_turns_and_the_morning_shows_the_one_the_lines_were_writ
 def test_the_judge_knows_the_way_is_on_purpose():
     p = build([take("a", OPENED), studio()])
     note = " ".join(mv.shot_notes(p))
-    assert "real → 3D → real on purpose" in note and "one continuous take" not in note and "steps rise" in note
-    for shot in day.SHOTS:                                                       # про шар и воду не говорим «ступени»
+    assert "real → 3D → real on purpose" in note and "one continuous take" not in note and "like a top" in note
+    own = {"sc_st_spin": "like a top", "sc_st_float": "hangs open in the air", "sc_st_sun": "clock hand", "sc_st_rock": "seesaw",
+           "sc_st_lid": "laptop", "sc_st_walk": "walks towards"}
+    assert set(own) == day.OPENING
+    for shot in day.OPENING:                                                     # про шаги не говорим «волчок»
         note = story.act_note(shot)
         assert day.SHOWN[shot] in note and "{" not in note and len(note) < 1700
-        assert (shot == SHOT) == ("steps" in note) and (shot == "sc_mx_ball") == ("ball" in note) and (shot == "sc_mx_pool") == ("water" in note)
+        assert [s for s, w in own.items() if w in note] == [shot]
     note = " ".join(mv.shot_notes(build([take("a", WHOLE), studio()], opens=[1])))
     assert "one continuous take" in note and "real → 3D" not in note
 
