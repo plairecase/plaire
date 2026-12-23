@@ -157,7 +157,8 @@ def test_foil_table_goes_from_fold_to_glare():
     assert t[""] and set(t) - {""} <= set(le.table())
     for name, rows in t.items():
         assert len(rows) == len(le.STEPS) and [r[0] for r in rows] == sorted(r[0] for r in rows), name
-        assert all(15 < L < 95 and np.hypot(a, b) <= 58 for L, a, b in rows), name      # «Слишком яркие цвета» — кислотного нет
+        assert all(15 < L < 95 and np.hypot(a, b) <= 50 for L, a, b in rows), name      # «Слишком яркие цвета» — кислотного нет
+        assert rows[2][0] <= 81 and rows[4][0] - rows[2][0] >= 9, name                  # бликам есть куда расти: иначе плоская бумага
 
 
 def test_open_scenes_get_their_foil_even_from_a_new_take(monkeypatch, tmp_path):
