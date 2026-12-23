@@ -163,7 +163,7 @@ def test_morning_without_a_script_uses_the_bank():
     cfg["drive"]["state"] = "_autoedit_state"
     d = D()
     old = evening.load_state
-    evening.load_state = lambda drive, c: _state(bank=d.read_json(f"_autoedit_state/{bank.MEMORY}"))
+    evening.load_state = lambda drive, c, day=None: _state(bank=d.read_json(f"_autoedit_state/{bank.MEMORY}"))
     try:
         out = evening.morning_stock(d, cfg, DAY)
     finally:
