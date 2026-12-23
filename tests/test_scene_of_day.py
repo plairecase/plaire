@@ -58,6 +58,25 @@ def test_a_scene_for_short_questions_only_says_so(base, monkeypatch):
     assert "at most 4 words" in park and "at most" not in desk
 
 
+def test_writer_knows_how_long_a_line_each_scene_can_carry(base, monkeypatch):
+    """23.12: на 27.12 сценарист написал длиннее, чем держит снятое, — выбыли все. Предел каждой строки он видит заранее."""
+    rows = lambda t: 1 if len(t) <= 17 else 2                                             # noqa: E731
+    def fits(sc, shots):
+        q, inside_, click = sc["hook"]["text"][0], *(b["on_screen"] for b in sc["beats"][1:])
+        tight = sc["take"] == ["park.mov"]
+        return "нет кадров" if tight and (rows(inside_) > 1 or len(q.replace("/", "").split()) > 5) else None
+    monkeypatch.setattr(scenes, "fits", fits)
+    x = {"color": "cognac", "take": ["park.mov"], "act3d": False}
+    assert scenes.room(x, base) == (5, scenes.ROW, scenes.ROWS) and scenes.room({**x, "take": ["desk.mov"]}, base) == (6, scenes.ROWS, scenes.ROWS)
+    text = " ".join(writer.scene_lines({"scenes": [{"id": "park", "color": "cognac", "world": "w", "place": "a park", "see": ["1", "2", "3"], "room": (5, 16, 32)}],
+                                        "allowed": [("question_answer", "cognac", "w")]}))
+    assert "up to 5 words" in text and "`inside` one row, 16 characters" in text and "`click` up to 32 characters" in text
+    monkeypatch.setattr(scenes, "fits", lambda sc, shots: "нет кадров" if sc["take"] == ["roof.mov"] else None)
+    assert scenes.room({**x, "take": ["roof.mov"]}, base) is None
+    got = fm.options(CFG, base, [], DAY)
+    assert got["scenes"] and all(s["room"] for s in got["scenes"])                         # сцену, где не встанет ничего, не предлагаем
+
+
 def test_lines_that_push_the_click_to_another_place_are_refused(base, monkeypatch):
     c = writer.expand(_written(), CFG, scenes.ready(base))
     sc = writer.to_script(c, CFG, DAY, 0)

@@ -26,6 +26,9 @@ TEMPOS = (92, 104, 116, 128)          # темпы музыки роликов: 
 PROBE = ("Where do condoms / go on dates?", "Two, to be exact.", "Now you know.")
 SHORT = ("Where do condoms / live?", *PROBE[1:])     # длинный вопрос створка закрыла бы раньше, чем его прочтут
 SHORT_WORDS = 4
+ROW, ROWS = 16, 32                     # знаков с пробелами в одну строку экрана и в две (92 px, TikTok Sans)
+TRY = ((3, "Condoms, but / tidy?"), (4, SHORT[0]), (5, "Where do condoms / go tonight?"), (6, PROBE[0])), \
+      ((ROW, PROBE[1]), (ROWS, "Always ready for two.")), ((ROW, "Viewing is over."), (ROWS, "And nobody ever knows."))      # вопрос — по словам
 FRESH_DAYS = 3                        # хук этого дубля уже был в последние дни — сцена отдыхает
 FEW = 4                               # меньше сцен на цвет — просим владельца снять ещё
 RU = {"cognac": "коньячный", "black": "чёрный"}
@@ -117,6 +120,20 @@ def ready(shots: list[dict], days: list[dict] | None = None, day: dt.date | None
                     "lone": bool(act) and not shown and not story.closes(got[0]["chosen"][0]["shot"], same),
                     "rest": any(age <= FRESH_DAYS for age in shown)})
     return sorted(out, key=lambda x: (x["rest"], not x["joined"], -x["score"], x["id"]))
+
+
+def room(x: dict, shots: list[dict]) -> tuple[int, int, int] | None:
+    """Что ещё встаёт под каждую строку этой сцены, вместе и так, чтобы закрывали те же руки: слов в вопросе, знаков во
+    «внутри» и в развязке (ROW — только одна строка экрана). 23.12: сценарист писал длиннее, чем держит снятое, и все его
+    сценарии на 27.12 выбыли («нет кадров»). None — сцена не держит и самых коротких."""
+    ok = lambda n: fits({**_script(x["color"], [t[k][1] for t, k in zip(TRY, n)], x.get("act3d") or False), "take": x.get("take")}, shots) is None   # noqa: E731
+    n = next((k for k in ([1, 0, 0], [0, 0, 0]) if ok(k)), None)
+    if n is None:
+        return None
+    for i in (1, 2, 0, 0):                                            # сначала место ответу и развязке, потом вопросу
+        more = [*n[:i], n[i] + 1, *n[i + 1:]]
+        n = more if more[i] < len(TRY[i]) and ok(more) else n
+    return tuple(t[k][0] for t, k in zip(TRY, n))
 
 
 def fresh(found: list[dict]) -> list[dict]:

@@ -77,7 +77,13 @@ def scene_lines(brief: dict) -> list[str]:
             continue
         out += [f"\n### {x['id']} — {x['color']} case", f"Place: {x['place']}."]
         out += [f"{k}: {t}." for k, t in zip(("OPEN (`hook`)", "INSIDE (`inside`)", "CLICK (`click`)"), x["see"])]
-        if x.get("words"):
+        if x.get("room"):
+            h, *ends = x["room"]
+            out.append("What this footage has room for (a longer line is dropped by the code): "
+                       + "; ".join([f"`hook` and `hook_backup` up to {h} words",
+                                    *(f"`{k}` one row, {n} characters with spaces at most" if n < 20 else f"`{k}` up to {n} characters"
+                                      for k, n in zip(("inside", "click"), ends))]) + ".")
+        elif x.get("words"):
             out.append(f"Here the open flap soon covers the question: `hook` and `hook_backup` have at most {x['words']} words.")
         if x.get("suits"):
             out.append(f"It suggests: {x['suits']}.")

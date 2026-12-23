@@ -233,6 +233,8 @@ def options(cfg: dict, shots: list[dict], days: list[dict], today: dt.date, near
     left = scenes.fresh([x for x in found if any(a[1:] == (x["color"], x["world"]) for a in allowed_w)])
     if left:
         allowed_w = [a for a in allowed_w if any(a[1:] == (x["color"], x["world"]) for x in left)]
+        left = [{**x, "room": scenes.room(x, shots)} for x in left]                    # какой длины строки держит снятое — сценаристу
+        left = [x for x in left if x["room"]] or left                                  # не держит никаких — и не предлагаем
     return {"avoid_color": avoid_color[0] if avoid_color else None, "allowed": allowed_w, "blocked": rot["blocked"], "shoot": sorted(set(shoot)),
             "scenes": left, "need_studio3d": not found and rot["need_studio3d"] and any(a[0] == "studio3d" for a in allowed_w),
             "avoid_world": rot["avoid_world"], "history": hist}

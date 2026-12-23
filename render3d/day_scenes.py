@@ -72,7 +72,8 @@ SCENES = {                                                         # shut — ч
         ("sc_st_pile", "солнце слева", "сверху в 3/4, наезд", "ложатся стопкой", 0.82),
         ("sc_st_wave", "солнце слева", "низкая, едет за волной", "падают волной", 0.66))}
 FSTOP = {**dict.fromkeys(SHOTS, 2.8), "sc_st_wave": 2.0}
-TONE = dict.fromkeys(SHOTS, {"cognac": {"hue": 2, "sat": 0.93, "value": 1.30}, "black": {"sat": 0.3, "value": 6.6}})
+# кожа на солнце, как в съёмке: насыщенная, без розового отлива (Lab освещённой створки 56/24/32; IMG_2012 — 55/29/42, IMG_1440 — 43/21/31)
+TONE = dict.fromkeys(SHOTS, {"cognac": {"hue": 1, "sat": 0.97, "value": 1.32, "shine": 0.5}, "black": {"sat": 0.3, "value": 6.0, "shine": 0.6}})
 WHITE, SAND, STONE = "#ECE6DE", "#E4DACD", "#E1DDD5"               # бумага: как в настоящей студии владельца, песочнее, серее
 PAL = {s: {"cognac": a, "black": b} for s, a, b in (
     ("sc_st_spin", WHITE, SAND), ("sc_st_float", SAND, STONE), ("sc_st_sun", WHITE, WHITE), ("sc_st_rock", STONE, SAND),
