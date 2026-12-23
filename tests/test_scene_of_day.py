@@ -70,11 +70,45 @@ def test_writer_knows_how_long_a_line_each_scene_can_carry(base, monkeypatch):
     assert scenes.room(x, base) == (5, scenes.ROW, scenes.ROWS) and scenes.room({**x, "take": ["desk.mov"]}, base) == (6, scenes.ROWS, scenes.ROWS)
     text = " ".join(writer.scene_lines({"scenes": [{"id": "park", "color": "cognac", "world": "w", "place": "a park", "see": ["1", "2", "3"], "room": (5, 16, 32)}],
                                         "allowed": [("question_answer", "cognac", "w")]}))
-    assert "up to 5 words on two rows" in text and "`inside` one row, 16 characters" in text and "`click` up to 32 characters" in text
+    assert "up to 5 words on two rows" in text and "`inside` one row, 16 characters" in text and "`click` two rows, 17 characters a row" in text
     monkeypatch.setattr(scenes, "fits", lambda sc, shots: "нет кадров" if sc["take"] == ["roof.mov"] else None)
     assert scenes.room({**x, "take": ["roof.mov"]}, base) is None
     got = fm.options(CFG, base, [], DAY)
     assert got["scenes"] and all(s["room"] for s in got["scenes"])                         # сцену, где не встанет ничего, не предлагаем
+
+
+def test_rows_of_a_line_are_counted_like_on_screen():
+    assert [scenes.rows(t) for t in ("Two, to be exact.", "Two works, on loan", "Packing: phone, / keys, condoms.", "Packing light: / keys, phone, condoms.",
+                                     "Tonight's collection is complete.")] == [1, 2, 2, 3, 3]
+    assert scenes.over((4, scenes.ROW, scenes.ROWS), "Exhibit one: / the condom case", "Two, well kept.", "Tonight's collection is complete.") == 2
+    assert scenes.over(None, "a", "b", "c") == 0 == scenes.over((6, 32, 32), "Where do condoms / go on dates?", "Always ready for two.", "And nobody ever knows.")
+
+
+def test_one_long_line_does_not_lose_the_whole_script(base, monkeypatch):
+    """23.12: сценарист написал развязку в три строки экрана и вопрос без слова «condom» — выбыли два сценария из трёх, хотя его
+    же другие варианты вставали. Теперь код берёт их: сначала как написано, потом то, что помещается, с меньшим числом замен."""
+    from agents import evening
+    from tests.test_agents import WRITTEN
+    raw = {**WRITTEN, "scene": "park", "format": "question_answer", "hook": "Exhibit one: / the condom case", "hook_backup": "Exhibit one: / condoms",
+           "hook_options": ["Exhibit one: / the condom case", "A museum piece"], "inside": "Two, on loan.", "inside_short": "Two, on loan.",
+           "click": "Tonight's collection is complete.", "click_short": "Museum closed."}
+    ways = writer.wordings(raw, (4, scenes.ROW, scenes.ROW))
+    assert ways[0] is raw and len(ways) == 1 + 3 * 2 - 1                                                            # одинаковые строки не повторяются
+    assert (ways[1]["hook"], ways[1]["click"]) == ("Exhibit one: / condoms", "Museum closed.")                     # помещается всё
+    assert writer.wordings({"beats": []}) == [{"beats": []}]                                                        # запас: строки одни
+    seen = []
+    def check(c, sc, *a):
+        lines = [b["on_screen"] for b in sc["beats"][:3]]; seen.append(lines)
+        return (["нет кадров: длинно"] if scenes.over((4, scenes.ROW, scenes.ROW), *lines) else []), sc
+    monkeypatch.setattr(evening.chk, "check", check)
+    brief = {"allowed": [], "scenes": [{"id": "park", "color": "cognac", "world": "w", "take": ["park.mov"], "place": "p", "see": ["1", "2", "3"], "room": (4, 16, 16)}]}
+    errs, c, sc, why = evening.settle(raw, CFG, {"shots": base, "archive": []}, brief, DAY, 1)
+    assert errs == [] and len(seen) == 2 and why == "нет кадров: длинно" and "_ai2_" in sc["id"] and c["as_written"]["click"] == "Museum closed."
+    assert sc["hook"]["text"] == ["Exhibit one: / condoms"] and sc["beats"][2]["on_screen"] == "Museum closed." and sc["take"] == ["park.mov"]
+    monkeypatch.setattr(evening.chk, "check", lambda c, sc, *a: (["нет кадров: никак"], sc))
+    monkeypatch.setattr(evening, "TRIES", 3)
+    errs, c, sc, why = evening.settle(raw, CFG, {"shots": base, "archive": []}, brief, DAY, 1)
+    assert errs == ["нет кадров: никак"] and why == "" and sc["hook"]["text"] == [raw["hook"]]                     # причина — о том, что написано
 
 
 def test_lines_that_push_the_click_to_another_place_are_refused(base, monkeypatch):

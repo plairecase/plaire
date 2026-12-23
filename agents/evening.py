@@ -202,6 +202,26 @@ def critic_lines(archive: list[dict], last: int = 12) -> list[str]:
             f"{' → '.join(r['structure'])}" for r in recent_patterns(archive, last)]
 
 
+TRIES = 12                # столько раз примеряем к съёмке строки одного кандидата
+
+
+def settle(raw: dict, cfg: dict, state: dict, brief: dict, day: dt.date, i: int) -> tuple[list[str], dict, dict, str]:
+    """Кандидат теми из своих строк, что проходят проверки кода: одна длинная фраза — не повод терять весь сценарий (23.12:
+    так выбывали два из трёх). → (причины, кандидат, сценарий, почему не как написано)."""
+    limits = next((x.get("room") for x in brief["scenes"] if x["id"] == str(raw.get("scene") or "").strip()), None)
+    first, tries = None, 0
+    for w in writer.wordings(raw, limits):
+        c = writer.expand(w, cfg, brief["scenes"])
+        errs, sc = chk.check(c, writer.to_script(c, cfg, day, i), cfg, state["shots"], brief["allowed"], state["archive"])
+        if not errs:
+            return [], c, sc, "; ".join(first[0][:2]) if first else ""
+        first = first or (errs, c, sc)
+        tries += errs[0].startswith("нет кадров")
+        if tries >= TRIES:
+            break
+    return (*first, "")
+
+
 def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.date, batch: bool,
                       log: list[str]) -> dict:
     """→ запись chosen (или с winner = None и причиной)."""
@@ -225,9 +245,9 @@ def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.
     out["ideas_for_editor"] = res.get("ideas_for_editor") or []
     passed = []
     for i, c in enumerate(res.get("candidates") or []):
-        c = writer.expand(c, cfg, brief["scenes"])
-        sc = writer.to_script(c, cfg, day, i)
-        errs, sc = chk.check(c, sc, cfg, state["shots"], brief["allowed"], state["archive"])
+        errs, c, sc, why = settle(c, cfg, state, brief, day, i)
+        if why:
+            log.append(f"{sc['id']}: взяты его запасные строки " + " → ".join(f"«{b['on_screen']}»" for b in sc["beats"][:3]) + f" (как написано — {why})")
         out["candidates"].append({"id": sc["id"], "format": c.get("format"), "color": c.get("color"),
                                   "world": c.get("world"), "hook": sc["hook"]["text"][0],
                                   "mechanic": c.get("hook_mechanic"), "passed": not errs, "errors": errs[:6],
@@ -265,9 +285,7 @@ def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.
         try:
             c2 = writer.refine(client, spend, cfg, brand, brief, c_win, dec["asks"], batch=batch)
             if c2:
-                c2 = writer.expand(c2, cfg, brief["scenes"])
-                s2 = writer.to_script(c2, cfg, day, int(s_win["id"].split("_ai")[1].split("_")[0]) - 1)
-                errs2, s2 = chk.check(c2, s2, cfg, state["shots"], brief["allowed"], state["archive"])
+                errs2, c2, s2, _ = settle(c2, cfg, state, brief, day, int(s_win["id"].split("_ai")[1].split("_")[0]) - 1)
                 if errs2:
                     log.append("Доработка не прошла проверки кода — " + ("берём кандидата как есть: " if dec["winner"]
                                                                         else "") + "; ".join(errs2[:3]))

@@ -26,7 +26,7 @@ TEMPOS = (92, 104, 116, 128)          # темпы музыки роликов: 
 PROBE = ("Where do condoms / go on dates?", "Two, to be exact.", "Now you know.")
 SHORT = ("Where do condoms / live?", *PROBE[1:])     # длинный вопрос створка закрыла бы раньше, чем его прочтут
 SHORT_WORDS = 4
-ROW, ROWS = 16, 32                     # знаков с пробелами в одну строку экрана и в две (92 px, TikTok Sans)
+ROW, ROWS, WIDE = 16, 32, 17           # знаков с пробелами: в одну строку экрана с запасом, в две, самая длинная строка (92 px, TikTok Sans)
 TRY = ((3, "Condoms, but / tidy?"), (4, SHORT[0]), (5, "Where do condoms / go tonight?"), (6, PROBE[0])), \
       ((ROW, PROBE[1]), (ROWS, "Always ready for two.")), ((ROW, "Viewing is over."), (ROWS, "And nobody ever knows."))      # вопрос — по словам
 FRESH_DAYS = 3                        # хук этого дубля уже был в последние дни — сцена отдыхает
@@ -134,6 +134,25 @@ def room(x: dict, shots: list[dict]) -> tuple[int, int, int] | None:
         more = [*n[:i], n[i] + 1, *n[i + 1:]]
         n = more if more[i] < len(TRY[i]) and ok(more) else n
     return tuple(t[k][0] for t, k in zip(TRY, n))
+
+
+def rows(text: str) -> int:
+    """Сколько строк экрана займёт надпись: « / » — свой перенос, длинная часть переносится сама (92 px, WIDE знаков в строке)."""
+    n = 0
+    for part in str(text or "").split("/"):
+        n, x = n + 1, 0
+        for w in part.split():
+            if x and x + 1 + len(w) > WIDE:
+                n, x = n + 1, 0
+            x += len(w) + (x > 0)
+    return n
+
+
+def over(limits: tuple[int, int, int] | None, hook: str, *ends: str) -> int:
+    """Сколько из трёх строк длиннее, чем держит сцена (room)."""
+    if not limits:
+        return 0
+    return (len(hook.replace("/", " ").split()) > limits[0] or rows(hook) > 2) + sum(rows(t) > (n > ROW) + 1 for t, n in zip(ends, limits[1:]))
 
 
 def fresh(found: list[dict]) -> list[dict]:

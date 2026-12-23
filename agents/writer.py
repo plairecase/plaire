@@ -3,7 +3,8 @@
 Владелец 22.12: «Надо придумать логическую цепочку видео для сценариста, чтобы видео имело смысл». Кандидат — одна сцена
 (agents/scenes: что завтра можно показать по порядку) и одна мысль в три строки: вопрос, пока чехол открывают → ответ, пока
 видно, что внутри → развязка на щелчок. Цвет, место, длины и биты даёт код (`expand`): сценарист отвечает только за мысль.
-Кандидаты отличаются механикой хука и тем, как идёт мысль (формат). У каждого 6 вариантов хука, лучший и запасной.
+Кандидаты отличаются механикой хука и тем, как идёт мысль (формат). У каждого 6 вариантов хука, лучший и запасной, и короткие
+варианты двух других строк: не поместилась одна — код берёт другую (`wordings`, agents/evening.settle).
 
 Неизменная часть промпта (роль, факты brand.json, как устроен ролик, правила текста, форматы) — с кэшем; меняющаяся — сцены
 завтрашнего дня, паттерны последних 30 роликов, уроки, тренды, решения владельца. Ответ — строгий JSON (structured
@@ -18,6 +19,7 @@ from pathlib import Path
 
 from agents import formats as fm
 from agents import llm
+from agents import scenes as filmed
 
 ROOT = Path(__file__).resolve().parent.parent
 MECHANICS = ("question", "pain", "fact", "pov", "comparison", "bold_claim", "objection")
@@ -41,7 +43,7 @@ def schema(cfg: dict) -> dict:
         "scene": s(), "format": {"type": "string", "enum": list(visible(cfg))},
         "hook_mechanic": {"type": "string", "enum": list(MECHANICS)}, "angle": s(), "story": s(),
         "hook_options": {"type": "array", "items": s()},
-        "hook": s(), "hook_backup": s(), "inside": s(), "click": s(),
+        "hook": s(), "hook_backup": s(), "inside": s(), "click": s(), "inside_short": s(), "click_short": s(),
         "pace": {"type": "string", "enum": list(PACES)},
         "captions": obj({"tiktok": s(), "instagram": s(), "pinned_comment": s()}),
         "why": s(),
@@ -81,7 +83,7 @@ def scene_lines(brief: dict) -> list[str]:
             h, *ends = x["room"]
             out.append("What this footage has room for (a longer line is dropped by the code): "
                        + "; ".join([f"`hook` and `hook_backup` up to {h} words on two rows, 17 characters a row at most",
-                                    *(f"`{k}` one row, {n} characters with spaces at most" if n < 20 else f"`{k}` up to {n} characters"
+                                    *(f"`{k}` one row, {n} characters with spaces at most" if n < 20 else f"`{k}` two rows, 17 characters a row at most"
                                       for k, n in zip(("inside", "click"), ends))]) + ".")
         elif x.get("words"):
             out.append(f"Here the open flap soon covers the question: `hook` and `hook_backup` have at most {x['words']} words.")
@@ -170,6 +172,19 @@ def refine(client, spend: llm.Spend, cfg: dict, brand: dict, brief: dict, cand: 
 
 
 # ------------------------------------------------------------ кандидат → сценарий agents/scripts
+def wordings(raw: dict, limits: tuple | None = None) -> list[dict]:
+    """Тот же сценарий другими его же строками: ещё шесть вопросов и короткие ответ с развязкой сценарист пишет под одну мысль.
+    Первым — как написано; дальше сначала то, что помещается в сцену (limits — scenes.room), и чем меньше замен, тем раньше."""
+    if "beats" in raw:                                                         # запас: строки одни
+        return [raw]
+    own = lambda *t: [x for x in dict.fromkeys(str(x or "").strip() for x in t) if x]                              # noqa: E731
+    asks = own(raw.get("hook"), raw.get("hook_backup"), *(raw.get("hook_options") or []))
+    ins, ends = (own(raw.get(k), raw.get(f"{k}_short")) for k in ("inside", "click"))
+    every = [(filmed.over(limits, h, i, k), (a > 0) + (b > 0) + (c > 0), a, {**raw, "hook": h, "inside": i, "click": k})
+             for a, h in enumerate(asks) for b, i in enumerate(ins) for c, k in enumerate(ends)]
+    return [raw, *(x[3] for x in sorted(every[1:], key=lambda x: x[:3]))]
+
+
 def expand(c: dict, cfg: dict, scenes: list[dict]) -> dict:
     """Сцена и три строки → полная форма кандидата: цвет, мир и дубль сцены, биты формата, визуальный пакет. Сцены нет в
     списке — цвет пустой, и кандидат выбывает на проверках (agents/checks)."""

@@ -127,6 +127,7 @@ WRITTEN = {                                   # так отвечает сцен
     "story": "A wallet is the wrong place for condoms, so they get a case and the wallet is free.",
     "hook_options": ["Your wallet crushes condoms."] * 6, "hook": "Wallets crush condoms.",
     "hook_backup": "Stop bending them in your pocket.", "inside": "This condom case doesn't.", "click": "Wallet off duty.",
+    "inside_short": "This case won't.", "click_short": "Wallet retired.",
     "pace": "medium",
     "captions": {"tiktok": "A condom case your wallet can't crush. Eco-leather, holds 2. plaire.eu #condomcase #plaire #edc",
                  "instagram": "A slim eco-leather condom case. Holds 2. plaire.eu #condomcase #plaire #edc",
