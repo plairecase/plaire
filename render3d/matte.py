@@ -59,6 +59,13 @@ def points(text: str) -> tuple[np.ndarray, np.ndarray]:
     return np.array(xy, np.float32), np.array(on, np.int32)
 
 
+def short_floats() -> bool:
+    """Умеет ли процессор bfloat16 сам (AMX или AVX-512 BF16). Без этого torch считает его в обход: 23.12 на одной из машин
+    GitHub кадр шёл 100 с вместо 10, и сборку «Two» остановил лимит времени. Там считаем в обычных float32."""
+    import torch
+    return any(bool(getattr(torch.cpu, n, bool)()) for n in ("_is_avx512_bf16_supported", "_is_amx_tile_supported"))
+
+
 def cut(frames: list, prompts: tuple, step: int = 1, log=print) -> dict[str, np.ndarray]:
     """Кадры RGB и точки ((группа, номер кадра, "x,y;-x,y"), …) → {группа: маски n × h × w, uint8}. Предметы одной группы —
     строки prompts с одним именем до «:» (front:рука, front:чехол). step — считать каждый такой кадр (черновик)."""
@@ -72,7 +79,11 @@ def cut(frames: list, prompts: tuple, step: int = 1, log=print) -> dict[str, np.
         torch.set_num_threads(max(1, os.cpu_count() or 1))
         net = build_sam2_video_predictor(CONFIG, str(weights()), device="cpu")
         names = list(dict.fromkeys(p[0] for p in prompts))
-        with torch.inference_mode(), torch.autocast("cpu", dtype=torch.bfloat16):
+        short = short_floats()
+        if not short:                                              # память прошлых кадров модель держит в bfloat16
+            attend = net.memory_attention.forward
+            net.memory_attention.forward = lambda **k: attend(**{**k, "memory": k["memory"].float()})
+        with torch.inference_mode(), torch.autocast("cpu", dtype=torch.bfloat16, enabled=short):
             st = net.init_state(tmp)
             h, w = frames[0].shape[:2]
             for name, f, text in prompts:
@@ -93,7 +104,7 @@ def cut(frames: list, prompts: tuple, step: int = 1, log=print) -> dict[str, np.
             every = [soft[i][x] * (1 - a) + soft[j][x] * a for x in names if x.split(":")[0] == g and x in soft[i] and x in soft[j]]
             if every:
                 got[g][f] = edge(np.maximum.reduce(every), frames[f])
-    log(f"маски: {n} кадров, предметов {len(names)}, {time.time() - t0:.0f} с")
+    log(f"маски: {n} кадров, предметов {len(names)}, {time.time() - t0:.0f} с ({'bfloat16' if short else 'float32'})")
     return got
 
 

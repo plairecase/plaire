@@ -54,3 +54,15 @@ def test_every_prompt_of_the_films_is_inside_its_take():
                 xy, on = matte.points(text)
                 assert what in ("hands", "case", "bag", "dark") and on[0] == 1 and ((xy >= 0) & (xy <= 1)).all()
                 assert -0.02 <= sec - c["src"] <= (c["take"] - 1) / 30 + 0.02, (m.name, c["shot"].src, what)
+
+
+def test_short_floats_only_where_the_processor_has_them(monkeypatch):
+    """23.12: на машине без bfloat16 кадр маски считался 100 с вместо 10 — там модель идёт в float32."""
+    import sys
+    from types import SimpleNamespace as NS
+    from render3d import matte
+    no, yes = (lambda: False), (lambda: True)
+    for cpu, want in ((NS(_is_avx512_bf16_supported=no, _is_amx_tile_supported=no), False), (NS(), False),
+                      (NS(_is_avx512_bf16_supported=yes), True), (NS(_is_avx512_bf16_supported=no, _is_amx_tile_supported=yes), True)):
+        monkeypatch.setitem(sys.modules, "torch", NS(cpu=cpu))
+        assert matte.short_floats() is want
