@@ -18,6 +18,7 @@ from agents.beats import BEATS, LOOP_ALIASES, TYPES, LAYOUTS, PACES, SFX, TEXT_A
 from planner.templates import Plan, Segment, bbox, beat_step, brand, framing, frames, seg
 from planner.worlds import COMPAT, TRANS3D, _transition, v
 from planner import block2 as block2_mod
+from planner import story as story_mod
 from qc import claims as claims_mod
 
 DUR_S = (6.0, 15.0)
@@ -128,7 +129,7 @@ def validate(script: dict, unit: float, carded: bool = False) -> list[str]:
                 carded and b is beats[-1] and b["role"] == "loop"):
             errs.append(f"бит {b['n']} ({b['role']}) короче {BEATS[b['role']]['min_s']} с")
     n = k - 1
-    if n % 4:
+    if n % 4 and not script.get("story"):                  # цепочка считает такты трека сама (planner/story.layouts)
         errs.append(f"{n} долей — не целое число тактов")
     total = n * unit
     if not DUR_S[0] <= total <= DUR_S[1]:
@@ -264,6 +265,7 @@ CARD_H = 229                # карточка конца: логотип 131 + 
 CARD_K = (1.0, 0.82)        # размер карточки: обычный; меньше — если иначе она ложится на чехол
 CARD_TOP = (270, 300)       # верх карточки: обычное место 300; ради чехла — выше, но не выше безопасной зоны (270)
 STRONG_DROP = 2.5           # раскладка на сильные доли может уступить прежней по баллу кадров (повтор дубля стоит 6–8)
+LIGHT_INK = "#F5F4F0"       # «ink» светлой надписи у сцен Blender (render3d/blender_scenes)
 CARD_SLIDE_S = 0.6          # за сколько картинка съезжает вниз, освобождая верх (ровный фон)
 
 
@@ -497,6 +499,7 @@ def apply_fallback(props: dict) -> None:
                 c.update(frame_of(base))
 
 
+SNAP_F = 6                  # наезд на долю внутри дубля (planner/story), кадров
 HOOK_REVEAL = {"type": "punch", "frames": 10, "reveal": True}           # отъезд на старте хука (ClipLayer: punch 1.12 → 1)
 
 
@@ -545,16 +548,10 @@ def card_units(script: dict, unit: float, spread: bool = False) -> tuple[dict, f
     return {**script, "beats": beats}, card_s
 
 
-def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
-    fps = ctx.fps
-    # луп Apple (a_hard_stop_loop) = обычный луп с резкой остановкой
-    script = {**script, "beats": [({**b, "role": "loop", **LOOP_ALIASES[b["role"]]} if b.get("role") in LOOP_ALIASES else b)
-                                  for b in (script.get("beats") or [])]}
-    vp = script.get("visual_pack") or {}
-    audio = script.get("audio") or {}
-    mode = audio.get("mode") or vp.get("audio_mode") or "music"
-    pace = vp.get("pace") or vp.get("pacing") or "medium"
-    unit, bpm = grid_unit(track.beats if (track and mode == "music") else None, pace)
+def _arrange(ctx, script: dict, unit: float, bpm: float, mode: str, track) -> tuple:
+    """Раскладка битов и подбор кадров без цепочки planner/story (праздничные ролики, locked_text, звук без музыки, база
+    без дубля «открыли → закрыли»). → (сценарий, подбор, карточка с, замечания: стиль, 3D-перебивка; снятые надписи:
+    без доказательства, лишние; сколько склеек сдвинуто на сильные доли)."""
     if not script.get("_xmas") and not script.get("locked_text"):
         script = block2_mod.fit_bars(script, unit)            # медленный или быстрый трек — на такт короче или длиннее
     # бриф 20.12, часть A4: длина планов к профилю референсов — только при style.enabled_bonus (иначе bias = None)
@@ -582,7 +579,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         raise ScriptError("; ".join(errs))
     # конец ролика (владелец 21.12 «Добавь конец»): луп убираем, его доли — последнему биту, а последние
     # 1.0–1.6 с этого бита — карточка поверх живого кадра (логотип + сайт, без наезда)
-    card, card_s, script_nc = getattr(ctx, "end_card", None), 0.0, None
+    card_s, script_nc = 0.0, None
     if carded:
         script_nc = script
         script, card_s = card_units(script, unit)
@@ -674,6 +671,40 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             have += (cast["loop"]["beats"][1] - cast["loop"]["beats"][0] + 1) * unit
         if room and have > room + 0.05:                       # короткий звук по кругу не играет (владелец 19.12)
             raise ScriptError(f"длина {have:.1f} с > {room:.1f} с музыки — короткий трек")
+    return script, cast, card_s, sb_note, cut_note, claims_off, b2_dropped, snapped
+
+
+def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
+    fps = ctx.fps
+    # луп Apple (a_hard_stop_loop) = обычный луп с резкой остановкой
+    script = {**script, "beats": [({**b, "role": "loop", **LOOP_ALIASES[b["role"]]} if b.get("role") in LOOP_ALIASES else b)
+                                  for b in (script.get("beats") or [])]}
+    vp = script.get("visual_pack") or {}
+    audio = script.get("audio") or {}
+    mode = audio.get("mode") or vp.get("audio_mode") or "music"
+    pace = vp.get("pace") or vp.get("pacing") or "medium"
+    unit, bpm = grid_unit(track.beats if (track and mode == "music") else None, pace)
+    told = None
+    if getattr(ctx, "story", None) is not None and mode == "music" and track is not None \
+            and getattr(ctx, "gates", None) and not ctx.gates.get("relaxed"):
+        # владелец 22.12: «Надо придумать логическую цепочку видео… И видео должны тоже идти по логике» — один дубль по
+        # порядку действия, в конце закрытый чехол с логотипом (planner/story)
+        try:
+            told = story_mod.build(ctx, script, unit, bpm)
+        except ValueError as e:
+            raise ScriptError(f"одна история: {e}") from None
+    if told:
+        script, cast, card_s, cut_note = told
+        errs = validate(script, unit, True)
+        if errs:
+            raise ScriptError("; ".join(errs))
+        have, room = sum(c["dur"] for c in cast["chosen"]), getattr(track, "room_s", None)
+        if room and have > room + 0.05:                       # короткий звук по кругу не играет (владелец 19.12)
+            raise ScriptError(f"длина {have:.1f} с > {room:.1f} с музыки — короткий трек")
+        vp, sb_note, claims_off, b2_dropped, snapped = script.get("visual_pack") or {}, None, [], [], 0
+    else:
+        script, cast, card_s, sb_note, cut_note, claims_off, b2_dropped, snapped = _arrange(ctx, script, unit, bpm, mode, track)
+    card, b2 = getattr(ctx, "end_card", None), getattr(ctx, "block2", None)
     C, W = cast["color"], cast["world"]
     layout0 = vp.get("layout", "L1")
     anim = vp.get("text_anim", "reveal")
@@ -689,7 +720,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             clips[-1].pop("transitionOut", None)
             clips.append({"src": "", "from": frames(t, fps), "durationInFrames": frames(t + d, fps) - frames(t, fps),
                           "pushIn": [1.0, 1.0], "role": b["role"], "n": b["n"], "lib3d": ch["lib3d"][0],
-                          "cutaway": True, "transitionIn": {"type": "cut", "frames": 0}})
+                          "cutaway": True, **({"pack": True} if ch.get("pack") else {}),
+                          "transitionIn": {"type": "cut", "frames": 0}})
             chosen3.append((s, b["role"], round(d / unit)))
             sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -13,
                         "prefer": ("soft", "swish", "air", "slide")})
@@ -709,6 +741,9 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         tin = b.get("transition_in") or (zstyle if calm else "punch")
         if i > 0 and clips[-1].get("cutaway"):
             tin = "cut"
+        same = ch.get("join") == "take"                     # тот же дубль дальше (planner/story): место не меняется
+        if same:
+            tin = "cut"
         tr = None
         if i == 0 and not cast.get("loop") and not ch.get("preroll"):
             # владелец 17.12: хук — реальный кадр без 3D, и он не должен стоять. Первые кадры — отъезд камеры
@@ -724,9 +759,10 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                   "whip_blur": {"type": "whip_blur", "frames": 7, "dir": 1 if (i // 2) % 2 else -1}}.get(
                 tin, {"type": "cut", "frames": 0})
         ov = tr["frames"] / fps if tr and tr["type"] in ("zoom", "whip") else 0.0
-        segments.append(seg(s, max(s["shot"]["start"] + caster.EDGE, ch["src_start"] - ov), d + ov))
+        segments.append(seg(s, max(s["shot"]["start"] + (0.0 if ch.get("frame") else caster.EDGE),
+                                   ch["src_start"] - ov), d + ov))
         if (b.get("shot_need") or {}).get("align") or (b.get("shot_need") or {}).get("case_optional") \
-                or (i == 0 and ch.get("preroll")) or ch.get("proof") or ch.get("claim_win"):
+                or (i == 0 and ch.get("preroll")) or ch.get("proof") or ch.get("claim_win") or ch.get("locked"):
             # посадка 3D / луп-разбег / план без чехла по сценарию / хук-доказательство (отрезок — по карте кадров) /
             # надпись про щелчок, магнит, «внутри» — кусок, где это видно по кадрам (Блок 1)
             segments[-1].locked = True
@@ -737,6 +773,21 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         if motion_on and BEATS[b["role"]].get("detail_pull"):
             # медленный показ на реальном кадре (§4.1): кроп на деталь 1.45× → весь чехол за план, кривая move
             clip["pushIn"], clip["detailPull"] = [1.45, 1.0], True
+        if ch.get("frame"):
+            # одна история: крупность и место надписи посчитаны вместе (planner/story.frame)
+            k_in, off_, at_ = ch["frame"]
+            clip["pushIn"] = [k_in, k_in]
+            clip["level"] = True
+            if off_:
+                clip["offsetY"], clip["roomFor"] = off_, "text"
+            if same:
+                # склейка внутри дубля: кадр в долю наезжает (или отъезжает), место и действие те же
+                p_ = cast["chosen"][i - 1]
+                jump = ch["src_start"] - p_["src_start"] - p_["dur"] > story_mod.JUMP_S
+                tr = {"type": "snap", "frames": SNAP_F, **({"jump": True} if jump else {})}
+                clip["same"] = True
+        if ch.get("pack"):
+            clip["pack"] = True
         if tr:
             clip["transitionIn"] = tr
             if tr["type"] in ("zoom", "whip"):
@@ -770,7 +821,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                         "prefer": ("soft", "swish", "air", "slide") if kind == "whoosh" else None})
         if shut is not None and kind != "magnet":
             sfx.append({"t": round(t + shut, 2), "kind": "magnet", "gain_db": -5})
-        if zcut or (i > 0 and mode == "music" and not kind):
+        if zcut or (i > 0 and mode == "music" and not kind and not same):
             if zcut:
                 # наезд сквозь склейку: «вжух» разгоняется в склейку и мягкий низкий удар ровно на склейке
                 # (06.12: «переходы энергичнее, с SFX»). 16.12: «SFX перегружен» — обязательный «вжух» только на
@@ -791,7 +842,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                 lay = "L1"                                  # «субтитры» не на хуке
             if b2:
                 lay = "L1"                                  # Блок 2: одна раскладка, без плашек и «субтитров»
-            screens.append({"from": frames(t, fps), "durationInFrames": frames(t + d, fps) - frames(t, fps),
+            t_in = t + (ch.get("wait") or 0.0)
+            screens.append({"from": frames(t_in, fps), "durationInFrames": frames(t + d, fps) - frames(t_in, fps),
                             "text": txt, "eyebrow": None, "animateIn": i > 0, "role": b["role"],
                             "shot": s["shot"]["id"], "layout": lay,
                             "anim": "none" if i == 0 else ("reveal" if b2 else (b.get("text_anim") or anim)),
@@ -799,10 +851,15 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             c_before = {**clips[-1], "pushIn": list(clips[-1]["pushIn"])}
             # чехол — там, где он в этом куске, пока видна надпись (до карточки конца)
             box_ = win_box(s, src0, src0 + d - (b.get("card_s") or 0.0))
-            _place_text(screens[-1], s, clips, len(clips) - 1, W, box_)
+            if ch.get("frame") and ch["frame"][2] is not None:
+                screens[-1]["top"] = ch["frame"][2]
+            else:
+                _place_text(screens[-1], s, clips, len(clips) - 1, W, box_)
             # правка режиссёра (задание 17.12 §2.3, move_text): надпись бита — в указанную зону безопасной области
             zone = b.get("text_zone")
-            if zone in ("top", "bottom"):
+            if zone in ("top", "bottom") and ch.get("frame"):
+                zone_notes.append(f"бит {b.get('n')}: место надписи посчитано вместе с крупностью кадра — просьба режиссёра не нужна")
+            elif zone in ("top", "bottom"):
                 want_ = 300 if zone == "top" else max(300, TEXT_LOW - _block(screens[-1]))
                 if on_case(screens[-1], want_, box_, clips[-1]):
                     # репетиция 22.12 (Done/_agents_TEST/15): «bottom» режиссёра положил «Two stay flat inside» на чехол
@@ -866,11 +923,16 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                      "logo": card.get("logo"), "logoAspect": card.get("aspect")}
         last_ = cast["chosen"][-1]
         end_ = last_["src_start"] + last_["dur"]
-        c_, (y0_, y1_) = clips[-1], win_box(last_["shot"], end_ - card_s, end_)
-        k_ = max(c_.get("pushIn") or [1.0, 1.0])
-        _set_card(end_frame, c_, card_spot(*(960 + (y * 1920 - 960) * k_ + float(c_.get("offsetY") or 0)
-                                             for y in (y0_, y1_)),
-                                           plain=v(last_["shot"]).get("world") in PLAIN_WORLDS), fps)
+        if last_.get("lib3d"):
+            # сцена Blender (planner/story): верх пустой нарочно, цвет логотипа — по замеру сцены (ink), тень не нужна
+            end_frame.update(top=CARD_TOP[1], size=1.0, deep=False, scrim=False, fixed=True,
+                             color="white" if last_["lib3d"][1].get("ink") == LIGHT_INK else "ink")
+        else:
+            c_, (y0_, y1_) = clips[-1], win_box(last_["shot"], end_ - card_s, end_)
+            k_ = max(c_.get("pushIn") or [1.0, 1.0])
+            _set_card(end_frame, c_, card_spot(*(960 + (y * 1920 - 960) * k_ + float(c_.get("offsetY") or 0)
+                                                 for y in (y0_, y1_)),
+                                               plain=v(last_["shot"]).get("world") in PLAIN_WORLDS), fps)
         # появление логотипа — один мягкий «поп» (склейки нет: под карточкой тот же план)
         sfx.append({"t": round(f0 / fps, 2), "kind": "pop", "gain_db": -12, "force": True, "card": True})
 
@@ -941,7 +1003,12 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                          f" ({fmt(why_ab)})" + (f"; запасной t_drop_in тоже ({fmt(why_d)})"
                                                  if getattr(ctx, "trans3d_last", False) else ""))
     if vp.get("energy", True):
-        energize(clips, three, unit, fps, screens, [bbox(x) for x, _, _ in chosen3])
+        boxes = [bbox(x) for x, _, _ in chosen3]
+        if told:                                            # чехол — там, где он в этом куске, пока видна надпись
+            boxes = [None if ch.get("lib3d") else
+                     win_box(ch["shot"], ch["src_start"] + (ch.get("wait") or 0.0), ch["src_start"] + ch["dur"])
+                     for ch in cast["chosen"]]
+        energize(clips, three, unit, fps, screens, boxes)
     mstyle = vp.get("motion_style") or ("apple" if script.get("type") == "premium_product" else "native")
     # 3D-биты Apple (§5): hero reveal / линия света поверх реального плана того же бита (нет модели — виден план)
     for k, c in enumerate(clips):
@@ -982,7 +1049,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
 
     # Блок 4: слоумо ×2 одного бита с действием — после 3D: не под 3D-слоем и не Blender-план (render/slowmo: 60 fps — настоящие кадры, иначе RIFE)
     sm = getattr(ctx, "slowmo", None)
-    if sm and not script.get("_xmas"):
+    if sm and not script.get("_xmas") and not told:       # в цепочке куски дубля посчитаны до кадра
         k_sl, what_sl = slow_pick(cast, clips, three, sm["speed"])
         if k_sl is not None:
             segments[k_sl].slow = sm["speed"]

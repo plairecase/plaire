@@ -172,6 +172,8 @@ def check(plan, shots_by_id: dict, fps: int) -> list[str]:
                 sh = shots_by_id.get(sg.shot_id.split("#loop")[0]) or {}
                 a = sg.src_start + (f0 - clips[k]["from"]) / fps
                 b = sg.src_start + (min(f1, clips[k]["from"] + clips[k]["durationInFrames"]) - clips[k]["from"]) / fps
+                if c in ("click", "shut", "magnet"):         # развязка приходит вместе со щелчком — движение с начала плана
+                    a = sg.src_start
                 ok, what = (shot_ok(c, sh, a, b) if sh else True), sg.name
             if not ok:
                 bad.append(f"«{txt}» — надпись про {RU[c]}, а в кадре {what} этого не показывает")

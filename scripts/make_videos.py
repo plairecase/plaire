@@ -39,6 +39,8 @@ from analyze import pose3d                     # noqa: E402
 FADE_T = 3                       # кадров кросс-фейда 3D ↔ реальный (worlds.FADE3D)
 from planner import templates                  # noqa: E402
 from planner import tr3d as tr3d_mod           # noqa: E402
+from planner import cutaway as cutaway_mod     # noqa: E402
+from planner import story as story_mod         # noqa: E402
 from planner.templates import BUILDERS, Ctx    # noqa: E402
 from render3d import leather as leather_mod    # noqa: E402
 from planner import worlds                     # noqa: E402
@@ -105,14 +107,22 @@ def run_folder(today, xmas_day, id_days: list, preview: bool) -> str:
     return f"{today:%Y-%m-%d}"
 
 
-def eye_boxes(sg, card_s: float = 0.0) -> tuple:
+def eye_boxes(sg, card_s: float = 0.0, wait_s: float = 0.0) -> tuple:
     """Где чехол по высоте (доли кадра) — под надписью и под карточкой конца, по пути, снятому глазами (qc/seen.span);
-    None — не размечено. Главнее замера по цвету: чёрный чехол на чёрной сумке он не видит (IMG_2007, 22.12)."""
+    None — не размечено. Главнее замера по цвету: чёрный чехол на чёрной сумке он не видит (IMG_2007, 22.12).
+    wait_s — через сколько после склейки входит надпись (развязка — вместе со щелчком)."""
     from qc import seen
     a, b = sg.src_start, sg.src_start + sg.src_dur
     if sg.reverse:                                       # задом наперёд: конец ролика — начало куска
-        return seen.span(sg.name, a + card_s, b), seen.span(sg.name, a, a + card_s) if card_s else None
-    return seen.span(sg.name, a, b - card_s), seen.span(sg.name, b - card_s, b) if card_s else None
+        return seen.span(sg.name, a + card_s, b - wait_s), seen.span(sg.name, a, a + card_s) if card_s else None
+    return seen.span(sg.name, a + wait_s, b - card_s), seen.span(sg.name, b - card_s, b) if card_s else None
+
+
+def text_wait(props: dict, k: int) -> float:
+    """Через сколько секунд после склейки входит надпись плана k (0 — сразу или надписи нет)."""
+    c = (props.get("clips") or [])[k]
+    at = [s["from"] for s in props.get("screens") or [] if s.get("text") and c["from"] <= s["from"] < c["from"] + c["durationInFrames"]]
+    return (min(at) - c["from"]) / (props.get("fps") or 30) if at else 0.0
 
 
 def take_names(ids, shots: list[dict]) -> set[str]:
@@ -304,17 +314,20 @@ def card_tone(props: dict, read) -> str | None:
     f0, last = ef["from"] - c["from"], c["durationInFrames"] - 1
     s0, s1 = c.get("pushIn") or [1.0, 1.0]
     off = float(c.get("offsetY") or 0) + float((c.get("slide") or {}).get("px") or 0)
-    ink = True
+    ink, shade = True, False
     for f in {min(max(0, f_), last) for f_ in (f0 + round(0.4 * fps), f0 + ef["durationInFrames"] // 2, last - 1)}:
         k = s0 + (s1 - s0) * f / max(1, c["durationInFrames"])
         a, b = (960 + (y - 960 - off) / k for y in (y0, y1))
         x0, x1 = (int(540 + d * (w / 2 + 20) / k) for d in (-1, 1))
         fr = read(c, f)
         g = cv2.cvtColor(fr[max(0, int(a)):max(16, int(b)), x0:x1], cv2.COLOR_BGR2GRAY)
-        ink = ink and text_tone(g)["color"] == "ink"
+        tone = text_tone(g)
+        ink, shade = ink and tone["color"] == "ink", shade or bool(tone.get("scrim"))
     if ink:
         ef.update(color="ink", scrim=False)
         ef.pop("deep", None)
+    elif ef.get("fixed"):                               # сцена Blender: белый логотип, тень — только на светлом фоне
+        ef.update(color="white", scrim=shade)
     return "ink" if ink else "white"
 
 
@@ -478,6 +491,31 @@ def guest_shot(p) -> bool:
 def cut_scene(p) -> bool:
     """В ролике есть 3D-перебивка (planner/cutaway) — сцена Blender между двумя реальными планами."""
     return any(c.get("cutaway") for c in (getattr(p, "props", None) or {}).get("clips") or [])
+
+
+def told(p) -> bool:
+    """Ролик собран одной историей (planner/story): дубль по порядку действия, в конце — упаковка."""
+    return bool((getattr(p, "script", None) or {}).get("story"))
+
+
+def moves_place(p) -> bool:
+    """Смена места в ролике задумана — «одно место» и «планы продолжают друг друга» не требуем."""
+    return told(p) or proof_jump(p) or guest_shot(p) or cut_scene(p)
+
+
+def shot_notes(p) -> list[str]:
+    """Что в ролике задумано — режиссёру и простой проверке: смены места, 3D, карточка конца, мало надписей."""
+    if told(p):
+        out = [story_mod.NOTE]
+    else:
+        out = [n for ok, n in ((proof_jump(p), PROOF_NOTE), (guest_shot(p), PLACE_NOTE), (cut_scene(p), cutaway_mod.NOTE)) if ok]
+    if tr3d_mod.busy(p.props):
+        out.append(tr3d_mod.NOTE)
+    if has_card(p):
+        out.append(CARD_NOTE)
+    if getattr(p, "block2", False):
+        out.append(block2_mod.TEXT_NOTE)
+    return out
 
 
 def no_publish_text(r: dict) -> str:
@@ -1462,10 +1500,10 @@ def main(argv=None) -> int:
             # владелец 22.12: щелчок — на каждом закрытии чехла, которое видит зритель
             live_click.place(p.sfx, p.props, p.segments, p.props.get("fps", 30), get_src, shots_by_id.get,
                              log=lambda m: print(m, flush=True))
-        if (getattr(p, "script", None) or {}).get("bank"):
+        if any((getattr(p, "script", None) or {}).get(k_) for k_ in ("bank", "story")):
             late_ = block2_mod.punch(p.props, p.sfx, 60.0 / float(p.bpm)) if getattr(p, "bpm", None) else 0.0
             if late_:
-                print(f"  развязка шутки: через {late_:.2f} с после склейки, вместе со щелчком", flush=True)
+                print(f"  развязка: через {late_:.2f} с после склейки, вместе со щелчком", flush=True)
         # сцена с физикой (чехлы падают волной, чехол скользит по камню) звучит своими ударами из симуляции
         scene_sound.add(p.sfx, p.props["clips"], p.segments, p.props.get("fps", 30), sfx_dir, tag=name,
                         log=lambda m: print(m, flush=True))
@@ -1779,23 +1817,11 @@ def main(argv=None) -> int:
                                               "(text 'Made to carry.'), then back to the first frame (loop)"}.get(p.template, "")
                 sc0 = getattr(p, "script", None) or {}
                 mixed_ = bool(sc0.get("mix"))
-                relax_ = ({"one_location", "shots_feel_continuous"} if mixed_ or proof_jump(p) or guest_shot(p)
-                          or cut_scene(p) else set()) | \
+                relax_ = ({"one_location", "shots_feel_continuous"} if mixed_ or moves_place(p) else set()) | \
                     ({"hook_states_benefit"} if sc0.get("locked_text") or sc0.get("bank") else set())
                 if sc0.get("bank"):
                     intent += " " + bank_mod.NOTE
-                if proof_jump(p):
-                    intent += " " + PROOF_NOTE
-                if guest_shot(p):
-                    intent += " " + PLACE_NOTE
-                if cut_scene(p):
-                    intent += " " + cutaway_mod.NOTE
-                if tr3d_mod.busy(p.props):
-                    intent += " " + tr3d_mod.NOTE
-                if has_card(p):
-                    intent += " " + CARD_NOTE
-                if getattr(p, "block2", False):
-                    intent += " " + block2_mod.TEXT_NOTE
+                intent += "".join(" " + n_ for n_ in shot_notes(p))
                 if any(c_.get("size") for c_ in getattr(p, "cast", None) or []):
                     intent += " " + vision_check.SIZE_NOTE            # план масштаба владельца (IMG_1951)
                 vq = vision_check.check(sheet, p.purpose, vision_client, vision_usage, intent, relax_, mixed_)
@@ -1888,18 +1914,7 @@ def main(argv=None) -> int:
             elif locked_:
                 codes_ += ("; on-screen texts are the owner's fixed holiday copy: do not judge the hook wording, "
                            "never request shorten_text")
-            if proof_jump(p):
-                codes_ += "; " + PROOF_NOTE
-            if guest_shot(p):
-                codes_ += "; " + PLACE_NOTE
-            if cut_scene(p):
-                codes_ += "; " + cutaway_mod.NOTE
-            if tr3d_mod.busy(p.props):
-                codes_ += "; " + tr3d_mod.NOTE
-            if has_card(p):
-                codes_ += "; " + CARD_NOTE
-            if getattr(p, "block2", False):
-                codes_ += "; " + block2_mod.TEXT_NOTE
+            codes_ += "".join("; " + n_ for n_ in shot_notes(p))
             r_ = vision_check.direct(sheets, vision_check.text_timeline(p.props), vision_check.script_lines(p.script, cast_),
                                      codes_, director_client, director_spend, cfg)
             if locked_:
@@ -1910,7 +1925,7 @@ def main(argv=None) -> int:
                 r_["fixes"] = [f_ for f_ in r_["fixes"] if f_.get("op") != "shorten_text"]
                 if hook_only_ and not r_["pass"]:
                     r_["pass"] = True
-            if proof_jump(p) or guest_shot(p) or cut_scene(p):
+            if moves_place(p):
                 # смена места после хука-доказательства задумана (владелец 19.12 разрешил мешать места) — как relax у
                 # простой проверки: одна эта претензия — не повод для пересборки и пометки «не публиковать»
                 jump_only_ = bool(r_["failed"]) and set(r_["failed"]) <= {"one_location", "shots_feel_continuous"}
@@ -2086,7 +2101,6 @@ def main(argv=None) -> int:
         print("  гибрид: в 3D-библиотеке ещё нет клипов без фона — ролики как раньше", flush=True)
     ctx.hybrid_on = hybrid_on                             # script_video: без 3D-битов — 3D даёт гибрид
     # 3D-перебивка перед закрытием чехла (22.12): в коротких сценариях сцене библиотеки не оставалось места
-    from planner import cutaway as cutaway_mod
     ctx.cutaway = cutaway_mod.settings(cfg, preview) if hybrid_on else None
     # конец ролика (владелец 21.12 «Добавь конец»): карточка — логотип владельца (нет файла — векторный PLAIRE)
     # и сайт поверх последнего плана, на месте лупа (script_video.card_units)
@@ -2465,7 +2479,7 @@ def main(argv=None) -> int:
             # надпись не на чехле — по кадрам отрезка, который попал в ролик (ролик 20.12: угол поворачивающегося
             # чехла касался «case, holds 2»)
             try:
-                eb_ = eye_boxes(sg, card_)
+                eb_ = eye_boxes(sg, card_, text_wait(p.props, k_))
                 why_ = "; ".join(x_ for x_ in (clear_text(p, k_, sg, eb_[0] or (vr or {}).get("box")),
                                                place_card(p, sg, eb_[1] or (vr or {}).get("card")) if last_ else None)
                                  if x_)
@@ -2625,6 +2639,12 @@ def main(argv=None) -> int:
 
     tr_past = tr3d_mod.history(used_all.get("days", []))       # виды 3D-переходов прошлых роликов (planner/tr3d)
     tr_cfg = tr3d_mod.settings(cfg)
+    # одна история на ролик (владелец 22.12 «все в кучу… логическую цепочку»): дубль по порядку действия, planner/story
+    ctx.story = story_mod.settings(cfg, preview)
+    if ctx.story is not None:
+        ctx.story.update(tr3d=tr_past if tr_cfg["enabled"] and hybrid_on else None,
+                         **story_mod.memory(used_all.get("days", []), now.date()))
+        print("  одна история: включена — открывают → внутри → щелчок → упаковка с логотипом", flush=True)
 
     def tr3d_day(built) -> dict | None:
         """Очередь 3D-переходов для этого ролика и проверка, что переход не закрыл доказательство хука."""

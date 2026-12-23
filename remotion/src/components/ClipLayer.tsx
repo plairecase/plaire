@@ -16,12 +16,27 @@ import {easeIn} from './anim';
  *  whip_blur — рывок камеры вбок сквозь склейку (владелец 17.12 вечер: «больше motion»): уходящий план срывается
  *    в сторону со смазом, входящий прилетает с той же стороны и тормозит. Без перекрытия планов (как zoom_blur):
  *    кадр на время рывка чуть крупнее — края не открываются.
+ *  snap — склейка внутри одного дубля (planner/story, владелец 22.12: «видео должны идти по логике»): место и действие
+ *    те же, кадр за несколько кадров подъезжает (или отъезжает) от прежней крупности к новой. Без смаза и вспышки.
  *  Камера плана (camera.pan / camera.roll): плавный проезд вбок/вверх и лёгкий поворот за план по кривой move —
  *    кадр всё время едет, без толчков. */
 // кадр, опущенный под текст: только верхний край растворяется в поле (по бокам кадр не уменьшен — без краёв)
 const fillMask = (k: number) => (k > 0.001 ? `linear-gradient(to bottom, transparent 0%, black ${(9 * k).toFixed(2)}%)` : undefined);
 
-const Clip: React.FC<{clip: ClipSpec; matte?: boolean}> = ({clip, matte}) => {
+/** Где кадр плана стоит в самом конце: с этого места начинает склейка snap следующего плана. */
+const endPose = (c: ClipSpec, fps: number) => {
+  const cam = c.camera;
+  const T = c.durationInFrames / fps;
+  return {
+    scale: (c.pushIn ?? [1, 1])[1],
+    tx: (cam?.drift ? cam.drift[0] * T : 0) + (cam?.pan ? cam.pan[2] : 0),
+    ty: (cam?.drift ? cam.drift[1] * T : 0) + (cam?.pan ? cam.pan[3] : 0),
+    rot: cam?.roll ? cam.roll[1] : 0,
+    off: (c.offsetY ?? 0) + (c.slide?.px ?? 0),
+  };
+};
+
+const Clip: React.FC<{clip: ClipSpec; matte?: boolean; prev?: ClipSpec}> = ({clip, matte, prev}) => {
   const frame = useCurrentFrame();
   const total = clip.durationInFrames;
   const [s0, s1] = clip.pushIn ?? [1, 1];
@@ -47,11 +62,20 @@ const Clip: React.FC<{clip: ClipSpec; matte?: boolean}> = ({clip, matte}) => {
   // карточка конца: картинка съезжает вниз, верх — под логотип; край растворяется в поле по мере сдвига
   const sl = clip.slide ? interpolate(frame, [clip.slide.at, clip.slide.at + clip.slide.frames], [0, 1],
     {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: ease('move')}) : 0;
-  const offY = (clip.offsetY ?? 0) + (clip.slide ? clip.slide.px * sl : 0);
+  let offY = (clip.offsetY ?? 0) + (clip.slide ? clip.slide.px * sl : 0);
   const mask = clip.fillColor ? fillMask(clip.slide && !clip.offsetY ? sl : 1) : undefined;
 
   const tin = clip.transitionIn;
-  if (tin && tin.type !== 'cut' && frame < tin.frames) {
+  if (tin && tin.type === 'snap' && frame < tin.frames) {
+    const p = interpolate(frame, [0, tin.frames], [0, 1], {easing: ease('enter'), extrapolateRight: 'clamp'});
+    // действие идёт дальше без пропуска — от того места, где стоял кадр; с пропуском — новая крупность сразу, посадка 4 %
+    const a = prev && !tin.jump ? endPose(prev, fps) : {scale: scale * 1.04, tx, ty, rot, off: offY};
+    scale = a.scale + (scale - a.scale) * p;
+    tx = a.tx + (tx - a.tx) * p;
+    ty = a.ty + (ty - a.ty) * p;
+    rot = a.rot + (rot - a.rot) * p;
+    offY = a.off + (offY - a.off) * p;
+  } else if (tin && tin.type !== 'cut' && frame < tin.frames) {
     const p = interpolate(frame, [0, tin.frames], [0, 1], {easing: easeIn, extrapolateRight: 'clamp'});
     if (tin.type === 'zoom') {
       scale *= 1.25 - 0.25 * p;
@@ -203,16 +227,16 @@ const Clip: React.FC<{clip: ClipSpec; matte?: boolean}> = ({clip, matte}) => {
 };
 
 /** Push / whip с настоящим размытием движения — только на кадрах перехода (§4.3), чтобы не раздувать рендер. */
-const WithBlur: React.FC<{clip: ClipSpec}> = ({clip}) => {
+const WithBlur: React.FC<{clip: ClipSpec; prev?: ClipSpec}> = ({clip, prev}) => {
   const frame = useCurrentFrame();
   const tin = clip.transitionIn, tout = clip.transitionOut;
   const moving = (t?: {type: string; frames: number}) => t && (t.type === 'push' || t.type === 'whip');
   const inT = moving(tin) && frame < tin!.frames;
   const outT = moving(tout) && frame >= clip.durationInFrames - tout!.frames;
-  if (!clip.camera?.motionBlur || !(inT || outT)) return <Clip clip={clip} />;
+  if (!clip.camera?.motionBlur || !(inT || outT)) return <Clip clip={clip} prev={prev} />;
   return (
     <CameraMotionBlur samples={clip.camera.motionBlur} shutterAngle={180}>
-      <Clip clip={clip} />
+      <Clip clip={clip} prev={prev} />
     </CameraMotionBlur>
   );
 };
@@ -221,7 +245,7 @@ export const ClipLayer: React.FC<{clips: ClipSpec[]}> = ({clips}) => (
   <AbsoluteFill style={{backgroundColor: '#000', overflow: 'hidden'}}>
     {clips.map((c, i) => (
       <Sequence key={i} from={c.from} durationInFrames={c.durationInFrames} layout="none">
-        <WithBlur clip={c} />
+        <WithBlur clip={c} prev={clips[i - 1]} />
       </Sequence>
     ))}
   </AbsoluteFill>
@@ -232,7 +256,7 @@ export const MatteLayer: React.FC<{clips: ClipSpec[]}> = ({clips}) => (
   <AbsoluteFill style={{overflow: 'hidden', pointerEvents: 'none'}}>
     {clips.map((c, i) => !c.matte ? null : (
       <Sequence key={i} from={c.from} durationInFrames={c.durationInFrames} layout="none">
-        <Clip clip={c} matte />
+        <Clip clip={c} matte prev={clips[i - 1]} />
       </Sequence>
     ))}
   </AbsoluteFill>

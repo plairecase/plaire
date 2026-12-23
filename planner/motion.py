@@ -429,6 +429,8 @@ def camera(clips: list[dict], flows: list[dict], fps: int, rng, style: str = "ap
                 dx, dy, roll = own_f[0] / n, own_f[1] / n, mv.get("roll", 0.0) * ROLL_DEG
             else:
                 (dx, dy), roll = mv["pan"], mv.get("roll", 0.0) * ROLL_DEG
+            if c.get("level"):                           # надпись у самого чехла (planner/story): вверх-вниз кадр не едет
+                dx, dy = (1.0 if dx >= 0 else -1.0), 0.0
             s1 = max((c.get("pushIn") or [s0, s0])[1], round(s0 * rng.uniform(*PUSH_MOVE), 3))
             c["pushIn"] = [round(s0, 3), round(s1, 3)]
             a = PAN_PCT

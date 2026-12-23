@@ -187,7 +187,11 @@ def _cuts(plan, clips: list, beats: list, three_d: set, C: str, sid: str = "") -
     shots = [x for x in (getattr(plan, "shots", None) or []) if x.get("role") != "loop"]
     col = lambda i: (shots[i].get("color") if i < len(shots) else None) or C          # noqa: E731
     cands = []
-    for j, k in enumerate(beats[1:-1], 1):
+    # одна история (planner/story): 3D-переход — только там, где ролик меняет место: с действия на упаковку в студии
+    only = [k for k in beats[1:] if clips[k].get("pack")]
+    for j, k in enumerate(beats[1:] if only else beats[1:-1], 1):
+        if only and k not in only:
+            continue
         a = beats[j - 1]
         if a != k - 1 or a in three_d or k in three_d or clips[k].get("lib3d") or clips[a].get("lib3d"):
             continue
@@ -294,10 +298,13 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
     # Блок 1 (разбор 21.12): надпись про коробку / размер / что внутри / магнит — 3D-финал (закрытый чехол на
     # пустом поле) её не показывает; бит остаётся реальным кадром
     end_txt = text_of(kl)
-    end_on = role_kl not in REVEAL and claims_mod.fits_3d(end_txt, "end")
+    pack = bool(clips[kl].get("pack"))                          # упаковка с логотипом уже в плане (planner/story)
+    end_on = not pack and role_kl not in REVEAL and claims_mod.fits_3d(end_txt, "end")
     cuts3d = {i for i, c in enumerate(clips) if c.get("cutaway")}      # 3D-перебивка (planner/cutaway) — уже в плане
     three_d = ({kl} if end_on else set()) | cuts3d
-    if role_kl in REVEAL:
+    if pack:
+        pass
+    elif role_kl in REVEAL:
         notes.append(f"гибрид: последний бит — раскрытие чехла ({role_kl}), финал-сцену на него не ставим")
     elif not end_on:
         notes.append(f"гибрид: надпись последнего бита «{end_txt}» — про то, чего 3D-финал не показывает; реальный кадр")
@@ -328,7 +335,7 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
         # свайп реальный план → финал: «вжух» чуть раньше середины свайпа (остальные склейки — sfx_plan.transitions)
         _whoosh(plan, st["from"] / fps - 0.06, fps)
     # --- середина: 3D-битов меньше половины ролика (финал + не больше ceil(n/2) − 2 в середине)
-    room = 0 if cuts3d else max(0, math.ceil(n / 2) - 2)
+    room = 0 if cuts3d or pack else max(0, math.ceil(n / 2) - 2)
     mid = [i for i in beats[1:-1]]
     # 3D-вставка — сначала на бит, чей дубль уже виден в другом бите (кадров мало: предпросмотр x19a 19.12 — под
     # сцену уходил единственный план коньяка в студии, а дубль хука повторялся); потом от середины ролика к краям.
@@ -509,6 +516,8 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
         fin = (f"финал — сцена на поле {field} (чехол {C})"
                f"{', студийная декорация (подиум, арка, свет из окна)' if plan.hybrid['decor'] else ''}, "
                f"логотип — {plan.hybrid['logo']}")
+    elif pack:
+        fin = "финал — " + ("3D-сцена" if clips[kl].get("lib3d") else "студия") + " с закрытым чехлом и логотипом"
     else:
         fin = "финал — реальный кадр раскрытия чехла"
     notes.insert(0, f"гибрид: хук — реальный кадр, {fin}; 3D {share:.0%} ролика")

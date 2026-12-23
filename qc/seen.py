@@ -11,7 +11,9 @@
 - `shut` — секунды, когда створка легла на магнит (до кадра): туда ставится щелчок (audio/live_click);
 - `path` — [секунда, верх, низ чехла в сотых долях высоты кадра] каждые 0,5 с: куда можно ставить надпись и логотип;
 - `cuts` — планы по действиям (вместо кусков равной длины из индекса): start, end, vision — разметка поверх, frame,
-  anchor, no_hook, note — как у кадров владельца (planner/picks.py).
+  anchor, no_hook, note — как у кадров владельца (planner/picks.py);
+- `who` — чьи руки и где: дубли с одной меткой в ролике можно ставить рядом (planner/story); `scene` — что в дубле
+  происходит, по-английски: сценарист пишет надписи под настоящее действие (agents/writer).
 
 Главнее автоматики, но не владельца: его кадры (config.owner_picks) и запреты (exclude_sources / exclude_ranges) — как были.
 """
@@ -31,6 +33,11 @@ def takes() -> dict:
     except FileNotFoundError:
         return {}
     return {k: x for k, x in d.items() if not k.startswith("_")}
+
+
+def who(name: str) -> str | None:
+    """Чьи руки и какое место в дубле; None — глазами не размечен."""
+    return (takes().get(name) or {}).get("who")
 
 
 def letter(name: str, t: float) -> str | None:

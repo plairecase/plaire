@@ -42,6 +42,14 @@ def transitions(props: dict, cues: list[dict], fps: int, hard_stop: tuple[float,
             continue
         near = [c for c in out if t - 0.35 <= c["t"] <= t + 0.15]
         forced = [c for c in near if c.get("force") and c["kind"] not in ("pop", "tick")]
+        if clips[i].get("same"):
+            # склейка внутри дубля (planner/story): место то же, кадр только подъезжает — тихий мягкий «вжик», не «вжух»;
+            # щелчок рядом говорит сам за себя. В счёт до затвора не идёт
+            if not forced:
+                out = [c for c in out if c not in near or c["kind"] != "whoosh"]
+                out.append({"t": round(max(0.0, t - 0.05), 2), "kind": "whoosh", "gain_db": -15, "force": True, "cut": f,
+                            "prefer": SWISH})
+            continue
         # звуки самой склейки-наезда («вжух» разгона и удар) — не особое событие: склейка идёт в общий счёт
         if any(not ((c["kind"] == "whoosh" and c.get("zcut")) or c["kind"] == "hit") for c in forced):
             # своё событие (магнит, 3D-переход, свайп сцены) — его звук и есть звук склейки

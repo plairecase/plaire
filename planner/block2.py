@@ -38,6 +38,13 @@ def settings(cfg: dict, preview: bool) -> dict | None:
             "sfx_max": int(b2.get("sfx_max") or SFX_MAX)}
 
 
+def wait_s(click: float, dur: float, text: str, unit: float) -> float:
+    """На сколько после склейки ждёт развязка, чтобы прийти вместе со щелчком: click и dur — от начала плана."""
+    late = min(click - PUNCH_LEAD, dur - max(TEXT_MIN_S, reading_s(text)))
+    late = math.floor(late / (unit / 2) + 1e-6) * unit / 2 if unit > 0 else 0.0
+    return late if late >= PUNCH_MIN else 0.0
+
+
 def punch(props: dict, sfx: list[dict], unit: float) -> float:
     """Развязка шутки (agents/bank) — вместе со щелчком, а не сразу после склейки: пауза, пока чехол открыт, и фраза,
     когда его закрывают. К щелчку она уже проявилась (PUNCH_LEAD), стоит не меньше TEXT_MIN_S и успевает прочитаться;
@@ -52,9 +59,8 @@ def punch(props: dict, sfx: list[dict], unit: float) -> float:
     if click is None:
         return 0.0
     end = (sc["from"] + sc["durationInFrames"]) / fps
-    late = min(click - PUNCH_LEAD, end - max(TEXT_MIN_S, reading_s(sc["text"]))) - t0
-    late = math.floor(late / (unit / 2) + 1e-6) * unit / 2
-    if late < PUNCH_MIN:
+    late = wait_s(click - t0, end - t0, sc["text"], unit)
+    if not late:
         return 0.0
     n = round((t0 + late) * fps) - sc["from"]
     sc["from"], sc["durationInFrames"] = sc["from"] + n, sc["durationInFrames"] - n

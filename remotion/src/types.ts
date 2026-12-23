@@ -1,12 +1,13 @@
 export type TextColor = 'ink' | 'white';
 
 export type TransitionType = 'cut' | 'zoom' | 'push' | 'whip' | 'punch' | 'impact' | 'zoom_blur' | 'zoom_spin'
-  | 'whip_blur';
+  | 'whip_blur' | 'snap';
 
 export type Transition = {
   type: TransitionType;
   frames: number;           // длительность перехода (для zoom/push/whip = перекрытие планов)
   dir?: number;             // whip_blur: 1 — входящий прилетает справа (камера рвётся вправо), −1 — слева
+  jump?: boolean;           // snap: действие внутри дубля перескочило вперёд — новая крупность сразу, с мягкой посадкой
 };
 
 export type ClipSpec = {
@@ -34,6 +35,8 @@ export type ClipSpec = {
   camera?: {drift?: [number, number]; motionBlur?: number; pan?: [number, number, number, number]; roll?: [number, number]};
   // «текст за чехлом» (движки качества, этап C): альфа-видео чехла того же плана (SAM 2.1), кладётся поверх текста
   matte?: string;
+  same?: boolean;           // тот же дубль продолжается (planner/story): склейка snap, без смаза и смены места
+  pack?: boolean;           // последний план: закрытый чехол с логотипом и сайтом (planner/story)
 };
 
 /** Apple-style motion текста (planner/motion.py → MotionText): кадры относительно начала экрана. */
