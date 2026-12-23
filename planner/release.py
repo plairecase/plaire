@@ -113,6 +113,14 @@ def item(m: hf.Film, date: str, folder: str, got: list[dict], caps: dict) -> dic
                                 "cut_s": round(c["from"] / hf.FPS, 2)} for r, c in zip(role, cuts)]}
 
 
+def ahead(cfg: dict, days: list[dict], index: dict, shots: list[dict], day: dt.date) -> list[dict]:
+    """Фильмы, которые выйдут до этого дня, но в памяти их ещё нет: сценарий, написанный заранее, уже знает, что покажут
+    накануне, — и не повторит дубли, цвет и 3D-сцену."""
+    have = {str(d.get("date")) for d in days}
+    films = [(date, hf.FILMS[n]) for date, n in planned(cfg).items() if date < day.isoformat() and date not in have]
+    return [memory(m, date, takes(m, index, shots), captions(m)) for date, m in films]
+
+
 # ------------------------------------------------------------------ выпуск
 def _why(e: Exception) -> str:
     """Причина сбоя для журнала: он открыт всем, номеров файлов Диска в нём быть не должно."""

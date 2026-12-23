@@ -88,7 +88,7 @@ def owner_view(archive: list[dict], last: int = 30) -> dict:
     return {f"format {k}": f"published {a} of {b}" for k, (a, b) in sorted(by.items())}
 
 
-def load_state(drive, cfg: dict) -> dict:
+def load_state(drive, cfg: dict, day: dt.date | None = None) -> dict:
     from analyze import drive as _d  # noqa: F401 — тот же модуль, что передан
     from scripts.make_videos import load_shots
     st = cfg["drive"]["state"]
@@ -104,6 +104,14 @@ def load_state(drive, cfg: dict) -> dict:
         print(f"  3D-библиотека вечером недоступна: {type(e).__name__}", flush=True)
     # планы, где утренняя проверка «чехол в кадре» чехла не нашла, — вечером не берём: тень 20–21.12 — вечером
     # кадров «хватало», утром монтаж их отбрасывал, и сценарий агентов не вставал (0 из 3)
+    used = drive.read_json(f"{st}/used.json", {"days": []}) or {"days": []}
+    if day:                                              # сценарий пишем заранее — готовые фильмы до этого дня ещё не вышли
+        try:
+            from planner import release
+            used = {**used, "days": sorted([*(used.get("days") or []), *release.ahead(cfg, used.get("days") or [], index, shots, day)],
+                                           key=lambda d: str(d.get("date", "")))}
+        except Exception as e:                           # noqa: BLE001 — без них вечер работает как раньше
+            print(f"  готовые ролики до {day} не учтены: {type(e).__name__}", flush=True)
     no_case = vis.remembered_bad(drive.read_json(f"{st}/{vis.MEMORY}", {}), dt.datetime.now(dt.timezone.utc).date())
     n_all = len(shots)
     # Блок 1: карта кадров «внутри видно / движение» (её считает утренний монтаж) — для проверки хука-доказательства.
@@ -125,7 +133,7 @@ def load_state(drive, cfg: dict) -> dict:
         raw = ""
     archive = sorted((json.loads(x) for x in raw.splitlines() if x.strip()), key=lambda r: (r.get("date", ""), r.get("id", "")))
     return {"shots": shots, "archive": archive, "no_case": n_all - len(shots),
-            "used": drive.read_json(f"{st}/used.json", {"days": []}),
+            "used": used,
             "lessons": drive.read_json(f"{st}/editor_lessons.json", {}),
             "trends": drive.read_json(f"{st}/agents/trends.json", {}),
             "ref_notes": drive.read_json(f"{st}/agents/reference_notes.json", {}),
@@ -454,7 +462,7 @@ def morning_stock(drive, cfg: dict, day: dt.date) -> dict | None:
     st, log = cfg["drive"]["state"], []
     path = f"{st}/agents/chosen/{day.isoformat()}.json"
     prev = drive.read_json(path, None) or {}
-    state = beside(load_state(drive, cfg), day,
+    state = beside(load_state(drive, cfg, day), day,
                    {d: drive.read_json(f"{st}/agents/chosen/{d}.json", None)
                     for d in ((day + dt.timedelta(days=k)).isoformat() for k in (-1, 1))})
     out = bank.fallback(cfg, state, day, {**prev, "date": day.isoformat(), "winner": None, "script": None,
@@ -503,7 +511,7 @@ def main(argv=None) -> int:
             print(f"Сценарий агентов на {day} уже пробовали {attempts_of(have)} раза без победителя — больше не "
                   "платим (--force, чтобы попробовать ещё); утром шаблон daily_format")
             return 0
-    state = load_state(drive, cfg)
+    state = load_state(drive, cfg, day)
     if a.mode == "evening":
         around = [(day + dt.timedelta(days=k)).isoformat() for k in (-1, 1)]
         state = beside(state, day, {d: drive.read_json(f"{st}/agents/chosen/{d}.json", None) for d in around})

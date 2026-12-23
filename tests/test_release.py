@@ -187,6 +187,23 @@ def test_morning_report_is_text_only(disk, tmp_path):
 
 
 # ------------------------------------------------------------------ соседние дни и агенты
+def test_script_written_days_ahead_already_knows_the_films(disk, monkeypatch):
+    """Сценарий на 27.12 можно написать 23-го: фильмы, которые ещё не вышли, вечер считает показанными."""
+    monkeypatch.setattr(mv, "load_shots", lambda index, cfg: [])
+    monkeypatch.setattr(evening, "read_stats", lambda *a: {})
+    disk._run = lambda *a, **k: ""
+    disk.REMOTE = "gdrive:"
+    was = disk.days()
+    early = evening.load_state(disk, CFG, dt.date(2026, 12, 27))["used"]["days"]
+    assert disk.days() == was                                                             # в общую память ничего не пишем
+    assert [d["date"] for d in evening.load_state(disk, CFG, dt.date(2026, 12, 25))["used"]["days"]] == ["2026-12-23", "2026-12-24"]
+    assert len(evening.load_state(disk, CFG)["used"]["days"]) == 1                          # день не назван — как раньше
+    for d in DATES:
+        assert release.put(disk, CFG, dt.date.fromisoformat(d))
+    assert early == disk.days()                                                           # та же память, что будет 26-го вечером
+    assert evening.load_state(disk, CFG, dt.date(2026, 12, 27))["used"]["days"] == early      # вышли — второй раз не добавляем
+
+
 @pytest.fixture
 def released(disk):
     for d in DATES:
