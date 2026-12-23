@@ -1,61 +1,53 @@
-# ИИ-агенты: вечерний запуск — сценарий на 2026-12-23
+# ИИ-агенты: вечерний запуск — сценарий на 2026-12-27
 
-- Разрешено на 2026-12-23: 24 сочетаний формат/цвет/мир; заблокировано ротацией: нет; нужен studio3d (не было неделю)
-- Сценарист: кандидатов 3 за 123 с (batch)
+- Разрешено на 2026-12-27: 12 сочетаний формат/цвет/мир; заблокировано ротацией: punchline
+- Сцены на завтра: fountain (cognac), gloves (cognac)
+- Сценарист: кандидатов 3 за 82 с (batch)
 - Проверки кода: прошли 0 из 3
-- Из запаса — к критику: «magic», «detective»
-- Критик: победитель 2026-12-23_bank_magic_black — 19 из 21 за 82 с (batch)
+- Запас сценариев: победителя нет (все кандидаты выбыли на проверках кода — завтра шаблон daily_format) — берём «incognito»: «Incognito mode / for condoms.» → «Two tabs open.» → «All tabs closed.»
 
 ## Расход
 
 | агент | модель | режим | вход | кэш чтение | кэш запись | выход | поиски | $ |
 |---|---|---|---|---|---|---|---|---|
-| writer | claude-sonnet-5-5 | batch | 6562 | 0 | 5690 | 3393 | 0 | 0.0349 |
-| critic | claude-sonnet-5-5 | batch | 1286 | 0 | 1820 | 800 | 0 | 0.0089 |
+| writer | claude-sonnet-5-5 | batch | 4472 | 0 | 3755 | 1261 | 0 | 0.0183 |
 
-Claude: за этот запуск $0.044; сегодня $0.303; за месяц $1.90 из $10.00 (writer $0.480, critic $0.104, director $0.215, scout $0.059)
+Claude: за этот запуск $0.018; сегодня $0.056; за месяц $2.08 из $10.00 (writer $0.498, critic $0.104, director $0.374, scout $0.059)
 
 ## Победитель
 
-**2026-12-23_bank_magic_black** · формат punchline · black · мир street_hands · 19 из 21 · из запаса «magic»
+**2026-12-27_bank_incognito_cognac** · формат punchline · cognac · сцена gloves · без критика · из запаса «incognito»
 
-Хук (bold_claim): «Now you see / condoms.»
+Хук (comparison): «Incognito mode / for condoms.»
 
-1. a_introducing_open [open_action, 5 долей]: «Now you see / condoms.»
-2. open_inside [open_inside, 4 долей]: «Both of them.»
-3. close_click [close_click, 5 долей]: «Now you don't.»
+1. a_introducing_open [open_action, 5 долей]: «Incognito mode / for condoms.»
+2. open_inside [open_inside, 4 долей]: «Two tabs open.»
+3. close_click [close_click, 5 долей]: «All tabs closed.»
 4. loop [луп, 2 долей]
 
 TikTok:
 ```
-Nothing up my sleeve, two in my pocket. plaire.eu #plaire #condomcase #edc
+No history, just a click. plaire.eu #plaire #condomcase #edc
 ```
 Instagram:
 ```
-Nothing up my sleeve, two in my pocket. plaire.eu #plaire #condomcase #edc
+No history, just a click. plaire.eu #plaire #condomcase #edc
 ```
-Закреплённый: Want to see it again? 👇
+Закреплённый: What else needs incognito mode? 👇
 
-## Оценки критика
-
-| кандидат | hook | clarity | novelty | rhythm | text | captions | feasibility | сумма |
-|---|---|---|---|---|---|---|---|---|
-| 2026-12-23_bank_magic_black | 2 | 2 | 3 | 3 | 3 | 3 | 3 | 19 |
-| 2026-12-23_bank_detective_black | 2 | 2 | 2 | 3 | 3 | 2 | 3 | 17 |
-
-**2026-12-23_bank_magic_black**: hook — «Now you see / condoms.» — интригующий фокус-приём, но слово condoms появляется неожиданно, без боли.; clarity — Понятно, что внутри презервативы и кейс скрывает их, но чем лучше кошелька — только намёк на дискретность.; novelty — Новый механизм: фокус «Now you see / Now you don't», в архиве такого нет, формат punchline новый.; rhythm — Действие с первого кадра, открытие с содержимым («Both of them.»), закрытие «Now you don't.» замыкает петлю.; text — Коротко, остроумно, спокойно; игра с фразой фокусника без пошлости.; captions — «Nothing up my sleeve, two in my pocket.» — остроумно, в тоне бренда и поддерживает тему фокуса.; feasibility — Только открыть и закрыть кейс в кадре, всё из списанных типов шотов.
-
-**2026-12-23_bank_detective_black**: hook — «The case of the / missing condoms.» — игра слов с case, цепляет, но боль слабая.; clarity — Идея потерянных презервативов и кейса, который держит два вместе, читается, но игра слов отвлекает.; novelty — Детективный сюжет свежий, но механика pain-хука ближе к уже использованным в архиве.; rhythm — Открытие сразу, «Found: 2.» как выплата, «Case closed.» хорошо замыкает петлю.; text — Коротко, остроумно, спокойно, без пошлости.; captions — «Detectives checked every pocket.» — забавно, но без связи с продуктом менее ясно.; feasibility — Те же простые шоты открытия и закрытия кейса, ничего лишнего.
 
 ## Кандидаты
 
-- 2026-12-23_ai1_studio3d_black — studio3d, black, studio_paper, question: «Condom without the bulge?» — выбыл: нет кадров: black: нет кадра для бита 3 (open_inside: open_inside)
-- 2026-12-23_ai2_life_pov_black — life_pov, black, lifestyle_other, pain: «Crushed condom in your pocket?» — выбыл: похожесть хука: «Crushed condom in your pocket?» похож на ролик 2026-12-21 «Your wallet crushes condoms.» (TF-IDF 0.31, эмб 0.64)
-- 2026-12-23_ai3_punchline_black — punchline, black, gloves, objection: «Not a tin. / A condom case.» — выбыл: нет кадров: black: нет кадра для бита 3 (close_click: close_click)
-- 2026-12-23_bank_magic_black — punchline, black, street_hands, bold_claim: «Now you see / condoms.» — прошёл проверки кода
-- 2026-12-23_bank_detective_black — punchline, black, street_hands, pain: «The case of the / missing condoms.» — прошёл проверки кода
+- 2026-12-27_ai1_street_pov_cognac — street_pov, cognac, street_hands, pov: «POV: the date is going well» — выбыл: нет кадров: сцена fountain закрывается в другом месте с «POV: the date is going well» → «Condoms: two, just in case» → «Plan accepted.»
+- 2026-12-27_ai2_gloves_story_cognac — gloves_story, cognac, gloves, fact: «Exhibit A: condom case» — выбыл: нет кадров: сцена gloves не собирается с «Exhibit A: condom case» → «Two works, on loan» → «Viewing is over.»
+- 2026-12-27_ai3_question_answer_cognac — question_answer, cognac, street_hands, objection: «Too bulky for a stroll?» — выбыл: монтаж: в первых двух надписях нет слова «condom» — зритель не поймёт, что это за продукт и зачем
+
+## Для форматов не хватает кадров — снять
+
+- коньячный чехол: сцен, где одним дублем видно «закрыт → открыли, внутри два → закрыли», 3 — снять новое место (бар, такси, спальня, спортзал): 8–10 с без остановки, чехол крупно, сверху место для надписи
+- чёрный чехол: сцен, где одним дублем видно «закрыт → открыли, внутри два → закрыли», 2 — снять новое место (бар, такси, спальня, спортзал): 8–10 с без остановки, чехол крупно, сверху место для надписи
 
 ## Идеи сценариста для монтажёра (пока не умеет)
 
-- Split screen with a tiny case on the left and a huge macro of the stitching on the right, on a coloured 3D field.
-- A before and after cut on the beat: a crumpled pocket turns into the case flat in a pocket.
+- A split-screen of the case next to a phone to show how slim it is
+- A macro pan along the cognac eco-leather seam with a clear click sound
