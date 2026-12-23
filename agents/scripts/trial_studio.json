@@ -1,0 +1,241 @@
+{
+ "_note": "23.12: проба — середина ролика в чистой 3D-студии (планы sc_st_*), только preview: → Done/_agents_TEST",
+ "scripts": [
+  {
+   "id": "trial_studio_fountain_cognac",
+   "type": "premium_product",
+   "purpose": "organic",
+   "series": null,
+   "brief_id": "agents_writer",
+   "format": "punchline",
+   "world": "street_hands",
+   "mix": false,
+   "color": "cognac",
+   "max_s": 10.5,
+   "structure": "a_introducing_open → open_inside → close_click → loop",
+   "angle": "A date that is going well needs a plan; the plan is two, and the magnet accepts it.",
+   "hook": {
+    "text": [
+     "POV: the date is going well"
+    ],
+    "mechanic": "pov"
+   },
+   "hook_options": [],
+   "hook_backup": "",
+   "beats": [
+    {
+     "n": 1,
+     "beats": [
+      1,
+      5
+     ],
+     "role": "a_introducing_open",
+     "shot_need": {
+      "need": "open_action",
+      "alt": [
+       "in_hand",
+       "hero_closed"
+      ]
+     },
+     "on_screen": "POV: the date is going well",
+     "layout": "L1"
+    },
+    {
+     "n": 2,
+     "beats": [
+      6,
+      9
+     ],
+     "role": "open_inside",
+     "shot_need": {
+      "need": "open_inside",
+      "alt": []
+     },
+     "on_screen": "Condoms: two, just in case"
+    },
+    {
+     "n": 3,
+     "beats": [
+      10,
+      14
+     ],
+     "role": "close_click",
+     "shot_need": {
+      "need": "close_click",
+      "alt": []
+     },
+     "on_screen": "Plan accepted.",
+     "shows": [
+      "shut"
+     ]
+    },
+    {
+     "n": 4,
+     "beats": [
+      15,
+      16
+     ],
+     "role": "loop",
+     "match_to": 1
+    }
+   ],
+   "audio": {
+    "mode": "music"
+   },
+   "visual_pack": {
+    "layout": "L1",
+    "text_anim": "reveal",
+    "pace": "medium",
+    "transition_3d": null,
+    "audio_mode": "music",
+    "motion_style": "apple",
+    "cut_style": "zoom_spin"
+   },
+   "facts_used": [
+    "Eco-leather",
+    "Holds 2",
+    "Ultra-slim",
+    "Hidden magnetic closure"
+   ],
+   "captions": {
+    "structure": "agent",
+    "tiktok": "POV: the date is going well. plaire.eu #plaire #condomcase #datenight",
+    "instagram": "POV: the date is going well. plaire.eu #plaire #condomcase #datenight",
+    "pinned_comment": "Best first date spot? 👇"
+   },
+   "agent": {
+    "writer_why": "запас «trialwalk»"
+   },
+   "scene": "fountain",
+   "take": [
+    "IMG_8801.MOV"
+   ],
+   "place": "a park with a big fountain, a stone railing, blue sky",
+   "see": [
+    "two hands with leather bracelets open the cognac case above the railing",
+    "3D, plain sunny studio: the same case stands open and walks towards the viewer corner by corner, two condoms under the strap",
+    "3D: with the last step it shuts with a click; then a studio shot of the closed case"
+   ],
+   "act3d": "sc_st_walk",
+   "story_line": "A date that is going well needs a plan; the plan is two, and the magnet accepts it."
+  },
+  {
+   "id": "trial_studio_handbag_black",
+   "type": "premium_product",
+   "purpose": "organic",
+   "series": null,
+   "brief_id": "agents_writer",
+   "format": "punchline",
+   "world": "lifestyle_other",
+   "mix": false,
+   "color": "black",
+   "max_s": 10.5,
+   "structure": "a_introducing_open → open_inside → close_click → loop",
+   "angle": "What goes into the smallest bag: two condoms in a case, and the click means packed.",
+   "hook": {
+    "text": [
+     "Packing: phone, / keys, condoms."
+    ],
+    "mechanic": "question"
+   },
+   "hook_options": [],
+   "hook_backup": "",
+   "beats": [
+    {
+     "n": 1,
+     "beats": [
+      1,
+      5
+     ],
+     "role": "a_introducing_open",
+     "shot_need": {
+      "need": "open_action",
+      "alt": [
+       "in_hand",
+       "hero_closed"
+      ]
+     },
+     "on_screen": "Packing: phone, / keys, condoms.",
+     "layout": "L1"
+    },
+    {
+     "n": 2,
+     "beats": [
+      6,
+      9
+     ],
+     "role": "open_inside",
+     "shot_need": {
+      "need": "open_inside",
+      "alt": []
+     },
+     "on_screen": "Two, to be exact."
+    },
+    {
+     "n": 3,
+     "beats": [
+      10,
+      14
+     ],
+     "role": "close_click",
+     "shot_need": {
+      "need": "close_click",
+      "alt": []
+     },
+     "on_screen": "Packed.",
+     "shows": [
+      "shut"
+     ]
+    },
+    {
+     "n": 4,
+     "beats": [
+      15,
+      16
+     ],
+     "role": "loop",
+     "match_to": 1
+    }
+   ],
+   "audio": {
+    "mode": "music"
+   },
+   "visual_pack": {
+    "layout": "L1",
+    "text_anim": "reveal",
+    "pace": "medium",
+    "transition_3d": null,
+    "audio_mode": "music",
+    "motion_style": "apple",
+    "cut_style": "zoom_spin"
+   },
+   "facts_used": [
+    "Eco-leather",
+    "Holds 2",
+    "Ultra-slim",
+    "Hidden magnetic closure"
+   ],
+   "captions": {
+    "structure": "agent",
+    "tiktok": "Packing: phone, keys, condoms. plaire.eu #plaire #condomcase #edc",
+    "instagram": "Packing: phone, keys, condoms. plaire.eu #plaire #condomcase #edc",
+    "pinned_comment": "What is always in your bag? 👇"
+   },
+   "agent": {
+    "writer_why": "запас «trialrock»"
+   },
+   "scene": "handbag",
+   "take": [
+    "IMG_2007.MOV"
+   ],
+   "place": "a white table with a black handbag on it",
+   "see": [
+    "hands with long nails open the black case",
+    "3D, plain sunny studio: the same case lies open on its spine and rocks from half to half like a seesaw, two condoms under the strap",
+    "3D: it rocks over and shuts with a click; then a studio shot of the closed case"
+   ],
+   "act3d": "sc_st_rock",
+   "story_line": "What goes into the smallest bag: two condoms in a case, and the click means packed."
+  }
+ ]
+}

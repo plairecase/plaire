@@ -70,7 +70,7 @@ def test_writer_knows_how_long_a_line_each_scene_can_carry(base, monkeypatch):
     assert scenes.room(x, base) == (5, scenes.ROW, scenes.ROWS) and scenes.room({**x, "take": ["desk.mov"]}, base) == (6, scenes.ROWS, scenes.ROWS)
     text = " ".join(writer.scene_lines({"scenes": [{"id": "park", "color": "cognac", "world": "w", "place": "a park", "see": ["1", "2", "3"], "room": (5, 16, 32)}],
                                         "allowed": [("question_answer", "cognac", "w")]}))
-    assert "up to 5 words" in text and "`inside` one row, 16 characters" in text and "`click` up to 32 characters" in text
+    assert "up to 5 words on two rows" in text and "`inside` one row, 16 characters" in text and "`click` up to 32 characters" in text
     monkeypatch.setattr(scenes, "fits", lambda sc, shots: "нет кадров" if sc["take"] == ["roof.mov"] else None)
     assert scenes.room({**x, "take": ["roof.mov"]}, base) is None
     got = fm.options(CFG, base, [], DAY)
