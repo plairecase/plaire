@@ -185,8 +185,8 @@ def use(lib: dict | None) -> None:
 def closers(ctx, script: dict) -> list[dict]:
     """Сцены библиотеки (render3d/day_scenes), где раскрытый чехол этого цвета сам закрывается, — в виде планов. Руки
     открывают чехол в съёмке, дальше «внутри» и щелчок идут одним куском 3D, в конце — снова съёмка.
-    script["act3d"] — как решил вечер (agents/scenes): строки написаны под эту сцену или под съёмку; не решено — сцена
-    отдыхает, если раскрытый чехол в 3D был в последние SCENE_DAYS дней."""
+    script["act3d"] — как решил вечер (agents/scenes): имя сцены, под которую написаны строки, или False — под съёмку; не
+    решено — сцена отдыхает, если раскрытый чехол в 3D был в последние SCENE_DAYS дней."""
     say = script.get("act3d")
     opens = (getattr(ctx, "story", None) or {}).get("opens") or ()
     if say is False or (say is None and any(age < SCENE_DAYS for age in opens)):
@@ -194,7 +194,8 @@ def closers(ctx, script: dict) -> list[dict]:
     C, bad = script.get("color"), {str(x) for x in getattr(ctx, "bad_shots", None) or ()}
     recent = getattr(ctx, "recent_scenes", None) or {}
     lib = [(cid, e) for cid, e in (getattr(ctx, "lib3d", None) or LIB).items()
-           if e.get("shut") and e.get("file") and e.get("color") == C and f"lib3d:{cid}" not in bad]
+           if e.get("shut") and e.get("file") and e.get("color") == C and f"lib3d:{cid}" not in bad
+           and (not isinstance(say, str) or e.get("shot") == say)]
     return [{"file": {"id": "lib3d", "name": f"lib3d/{e['file']}", "probe": {"hdr": False}}, "lib3d": (cid, e),
              "shot": {"id": f"lib3d:{cid}", "start": 0.0, "end": e.get("frames", 75) / e.get("fps", 30), "metrics": {"text_luma": 0.7},
                       "vision": {"color": C, "world": "3d", "setting": "3d", "hands": "none", "case_bbox": [0.0, 0.0, 1.0, 1.0]}}}

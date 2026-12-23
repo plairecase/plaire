@@ -54,6 +54,7 @@ def context(shots: list[dict], days: list[dict] | None = None, day: dt.date | No
     ctx.avoid_first = {x for d in since(3) for x in d.get("first_shots") or []}
     ctx.recent_files, ctx.first_files = files(ctx.recent_shots), files(ctx.avoid_first)
     ctx.story = story.memory(days, day)
+    ctx.recent_scenes = {x: i for i, d in enumerate(days) for x in d.get("scenes3d") or []}       # какая 3D-сцена была давно
     return ctx
 
 
@@ -73,7 +74,7 @@ def chains(script: dict, shots: list[dict], ctx, take: list[str] | None = None) 
     return out
 
 
-def _script(color: str, lines=PROBE, act: bool = False) -> dict:
+def _script(color: str, lines=PROBE, act: str | bool = False) -> dict:
     roles = ("a_introducing_open", "open_inside", "close_click")
     return {"id": "probe", "color": color, "act3d": act, "hook": {"text": [lines[0]]},
             "beats": [{"n": i + 1, "beats": [4 * i + 1, 4 * i + 4], "role": r, "on_screen": t} for i, (r, t) in enumerate(zip(roles, lines))]}
@@ -92,13 +93,13 @@ def every(shots: list[dict]) -> list[tuple[str, str, str]]:
 def ready(shots: list[dict], days: list[dict] | None = None, day: dt.date | None = None) -> list[dict]:
     """Сцены, которые завтра соберутся: [{"id", "take", "color", "world", "place", "suits", "see": [что видно под каждой из
     трёх строк], "whole": один дубль на всё действие, "joined": закрывают те же руки, "score", "rest": отдыхает после
-    показа, "words": больше стольких слов вопрос здесь не встанет, None — обычный предел, "act3d": середину покажет 3D —
-    раз в несколько дней, planner/story: closers, "lone": как этот чехол закрывают, не снято, и дубль давно не
+    показа, "words": больше стольких слов вопрос здесь не встанет, None — обычный предел, "act3d": имя 3D-сцены, которая
+    покажет середину, — раз в несколько дней, planner/story: closers, "lone": как этот чехол закрывают, не снято, и дубль давно не
     показывали — без 3D ему кончиться нечем}], лучшие первыми."""
     ctx, out = context(shots, days, day), []
     for name, color, world in every(shots):
-        for act, lines, short in ((a, x, n) for a in ((True, False) if story.closers(ctx, {"color": color}) else (False,))
-                                  for x, n in ((PROBE, None), (SHORT, SHORT_WORDS))):
+        three = dict.fromkeys(str(c["lib3d"][1].get("shot")) for c in story.closers(ctx, {"color": color}))
+        for act, lines, short in ((a, x, n) for a in (*three, False) for x, n in ((PROBE, None), (SHORT, SHORT_WORDS))):
             got = chains(_script(color, lines, act), shots, ctx, [name])
             if len(got) >= len(TEMPOS) / 2:
                 break
@@ -107,13 +108,13 @@ def ready(shots: list[dict], days: list[dict] | None = None, day: dt.date | None
         names = [Counter(g["chosen"][k]["shot"]["file"]["name"] for g in got).most_common(1)[0][0] for k in range(3)]
         # щелчок — в тех же руках, что открывали; иначе это другое место, и ролик «в куче»
         joined = sum(story.link(g["chosen"][0]["shot"], g["chosen"][2]["shot"]) != "other" for g in got) >= len(TEMPOS) / 2
-        st, see = stage(name), day_scenes.SEE.get(str(got[0]["chosen"][1]["lib3d"][1].get("shot")), {}) if act else {}
+        st, see = stage(name), day_scenes.SEE.get(act, {}) if act else {}
         shown = [age for age, ids in (getattr(ctx, "story", None) or {}).get("hooks") or [] if _id(shots, name) in ids]
         same = [s for s in shots if caster.v(s).get("color") == color]
         out.append({"id": st["id"], "take": [name], "color": color, "world": world, "place": st["place"], "suits": st.get("suits") or "",
                     "see": [see.get(k) or stage(n).get(k) or d for n, k, d in zip(names, ("open", "inside", "shut"), DEFAULT)],
                     "act3d": act, "whole": len(set(names)) == 1, "joined": joined, "score": round(max(g["score"] for g in got), 2), "words": short,
-                    "lone": act and not shown and not story.closes(got[0]["chosen"][0]["shot"], same),
+                    "lone": bool(act) and not shown and not story.closes(got[0]["chosen"][0]["shot"], same),
                     "rest": any(age <= FRESH_DAYS for age in shown)})
     return sorted(out, key=lambda x: (x["rest"], not x["joined"], -x["score"], x["id"]))
 
@@ -139,7 +140,7 @@ def fits(script: dict, shots: list[dict]) -> str | None:
     """Соберётся ли этот сценарий своими кадрами и текстами (утром трек выбирают по темпу — хватит половины темпов):
     каждой строке есть место и время, а чехол закрывают те же руки, что открыли, — или 3D, если строки написаны под него.
     → причина или None."""
-    got = chains({**script, "act3d": bool(script.get("act3d"))}, shots, context(shots), script.get("take"))
+    got = chains({**script, "act3d": script.get("act3d") or False}, shots, context(shots), script.get("take"))
     if sum(not g["elsewhere"] for g in got) >= len(TEMPOS) / 2:
         return None
     lines = " → ".join(f"«{b['on_screen']}»" for b in script["beats"] if b.get("on_screen"))

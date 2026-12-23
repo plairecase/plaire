@@ -4,6 +4,8 @@
 и выходило «все в кучу» (владелец 22.12). Теперь руки открывают чехол в съёмке, дальше одним куском идёт 3D — внутри два,
 закрылся, — а в конце снова съёмка («Мне нужно соединять их вместе с настоящими»).
 
+    sc_mx_ball    из маленькой арки по жёлобу в полу выкатывается каменный шар, огибает раскрытый чехол и сам его
+                  закрывает: толкает створку, за вертикалью её забирает магнит, щелчок — шар качнулся в лунке и встал
     sc_mx_arena   раскрытый чехол стоит на каменном полу; пол вокруг него расходится кругами и поднимается ступенями —
                   амфитеатр, на сцене чехол и две упаковки. Створка идёт сама, за вертикалью падает, у края её дёргает
                   магнит — и от щелчка ступени волной падают обратно: ровный пол, закрытый чехол, тишина
@@ -22,26 +24,35 @@ from pathlib import Path
 
 import numpy as np
 
-from render3d import hero_scenes as hero, motion_kit as kit
-from render3d.hero_scenes import DUNE, SAND, STONE, X, Z, bump, go, knock, soft, turns
+from render3d import hero_scenes as hero, motion_bake as mb, motion_kit as kit
+from render3d.hero_scenes import CREAM, DUNE, SAND, STONE, X, Z, bump, go, knock, soft, turns
 from render3d.motion_kit import FPS
 
 SHOTS = {
     "sc_mx_arena": ("вокруг раскрытого чехла поднимается каменный амфитеатр; чехол закрывается, и от щелчка ступени падают", 156, "scene"),
+    "sc_mx_ball": ("из арки по жёлобу выкатывается каменный шар, обходит раскрытый чехол и закрывает его", 156, "scene"),
 }
-HIT = {"sc_mx_arena": 3.10}                                        # секунда щелчка от начала клипа
+HIT = {"sc_mx_arena": 3.10, "sc_mx_ball": 3.10}                    # секунда щелчка от начала клипа
 SCENES = {                                                         # shut — чехол закрывается на этой секунде, до неё раскрыт
     "sc_mx_arena": {"set": "круглый каменный амфитеатр", "light": "низкое солнце слева", "camera": "обходит дугой и подъезжает",
                     "action": "пол поднимается ступенями, чехол закрывается, ступени падают", "accent": 3.10, "shut": 3.10},
+    "sc_mx_ball": {"set": "каменный пол с жёлобом и арка в стене", "light": "солнце справа", "camera": "обходит дугой и подъезжает",
+                   "action": "шар катится из арки по жёлобу, толкает створку, чехол закрывается", "accent": 3.10, "shut": 3.10},
 }
-FSTOP = {"sc_mx_arena": 2.0}
-TONE = {"sc_mx_arena": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 1.2, "value": 4.6}}}
+FSTOP = {"sc_mx_arena": 2.0, "sc_mx_ball": 2.0}
+TONE = {"sc_mx_arena": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 1.2, "value": 4.6}},
+        "sc_mx_ball": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 1.2, "value": 4.6}}}
 PAL = {"sc_mx_arena": {c: {"arena": STONE, "steps": ("#DFD6C9", "#D8CDBD", "#D1C5B4", "#C9BBA9", "#C3B3A2"), "wall": w}
-                       for c, w in (("cognac", DUNE), ("black", SAND))}}
+                       for c, w in (("cognac", DUNE), ("black", SAND))},
+       "sc_mx_ball": {"cognac": {"floor": CREAM, "wall": SAND, "ball": "#26282C", "vein": "#D8CDBD"},
+                      "black": {"floor": SAND, "wall": CREAM, "ball": "#663A28", "vein": "#C9A184"}}}
 SEE = {"sc_mx_arena": {                                             # что видно под строками сценария (agents/scenes)
     "inside": "3D: the same case stands open on a round stone floor, two condoms under the strap, stone steps rise around it like a small theatre",
-    "shut": "3D: the case shuts by itself with a click and the steps drop flat; then a studio shot of the closed case"}}
-OPENING = {"sc_mx_arena"}                                           # видно нутро чехла
+    "shut": "3D: the case shuts by itself with a click and the steps drop flat; then a studio shot of the closed case"},
+       "sc_mx_ball": {
+    "inside": "3D: the same case stands open on a stone floor, two condoms under the strap; a stone ball rolls out of a small arch towards it",
+    "shut": "3D: the ball rolls round and nudges the case shut with a click; then a studio shot of the closed case"}}
+OPENING = {"sc_mx_arena", "sc_mx_ball"}                             # видно нутро чехла
 
 
 def kind(shot: str) -> str:
@@ -129,9 +140,161 @@ def sc_mx_arena(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
     return hero._act(shot, color, frames, detail, nodes)
 
 
-BUILD = {"sc_mx_arena": sc_mx_arena}
-MOVES = {"sc_mx_arena": arena}
-CAMERA = {"sc_mx_arena": arena_camera}
+# ------------------------------------------------------------------ шар выкатывается из арки и закрывает чехол
+BALL, ROUND, SPOT = 1.7, 6.0, (-3.8, 0.0)                          # радиус шара; жёлоб огибает корешок чехла: радиус дуги, середина, см
+CUT, WIDE, DIMPLE = 0.85, 2.2, 0.22                                # жёлоб: глубина, скругление дна; лунка в конце глубже на, см
+TURN, REST, STOP = 202.0, 84.0, 60.0                               # углы вокруг корешка, °: прямая входит в дугу; лунка; конец жёлоба
+BACK = 22.0                                                        # стена с аркой, см
+WIDE_OPEN, LET, PULL = 146.0, 78.0, 0.30                           # створка ждёт раскрытой; отсюда её забирает магнит — за столько секунд
+SPEED = (18.0, 15.5, 11.0, 2.0)                                    # шар, см/с: у створки, сразу после касания, когда отпустил её; разгон до неё, см/с²
+ROCK, CALM = 1.3, 0.55                                             # качается в лунке, Гц; успокаивается, с
+SKIN = ((0, 30, 60, 90, 120, 146, 180), (0.50, 0.39, 0.32, 0.32, 0.38, 0.44, 0.50))     # наружная сторона створки от оси корешка, см
+
+
+def behind(flap: float) -> float:
+    """На сколько градусов середина шара отстаёт от створки, пока он её толкает."""
+    return math.degrees(math.asin((BALL + float(np.interp(flap, *SKIN))) / ROUND))
+
+
+def arc(beta: float) -> float:
+    """Путь по жёлобу до угла beta (от корешка: 0 — закрытая створка, 90 — к зрителю), см; ноль — где прямая вошла в дугу."""
+    return ROUND * math.radians(TURN - beta)
+
+
+def way(s: float) -> tuple[np.ndarray, np.ndarray]:
+    """Точка жёлоба на пути s и куда он там идёт (x, y)."""
+    b = math.radians(TURN) - max(s, 0.0) / ROUND
+    at, to = np.array([math.cos(b), -math.sin(b)]), np.array([math.sin(b), math.cos(b)])
+    return np.array(SPOT) + ROUND * at + min(s, 0.0) * to, to
+
+
+def touch() -> float:
+    """Когда шар дотрагивается до створки: секунды от щелчка (меньше нуля)."""
+    return -PULL - 2 * (arc(LET + behind(LET)) - arc(WIDE_OPEN + behind(WIDE_OPEN))) / (SPEED[1] + SPEED[2])
+
+
+def ball_path(t: float) -> float:
+    """Где шар, см пути; t — секунды от щелчка. Катится ровно, у створки теряет часть хода, отпустив её — закатывается в
+    лунку и качается."""
+    meet, free, end, t0 = arc(WIDE_OPEN + behind(WIDE_OPEN)), arc(LET + behind(LET)), arc(REST), touch()
+    v0, v1, v2, a = SPEED
+    push = -PULL - t0
+    if t < t0:
+        return meet + v0 * (t - t0) + a * (t - t0) ** 2 / 2
+    if t < -PULL:
+        return meet + v1 * (t - t0) + (v2 - v1) / push * (t - t0) ** 2 / 2
+    w, u, x = 2 * math.pi * ROCK, t + PULL, free - end
+    return end + math.exp(-u / CALM) * (x * math.cos(w * u) + (v2 + x / CALM) / w * math.sin(w * u))
+
+
+def ball_flap(t: float) -> float:
+    """Угол створки: стоит, пока шар не коснётся; идёт перед ним; за вертикалью её забирает магнит, у края чуть отскакивает."""
+    if t >= 0:
+        return 2.4 * math.sin(math.pi * t / 0.11) * (1 - t / 0.11) if t < 0.11 else 0.0
+    if t >= -PULL:                                                  # вошла со скоростью шара, дальше — всё быстрее
+        u, v = 1 + t / PULL, math.degrees(SPEED[2] / ROUND) * PULL
+        return LET - v * u - (LET - v) * (0.55 * u ** 2 + 0.45 * u ** 4)
+    beta = TURN - math.degrees(ball_path(t) / ROUND)
+    a = np.linspace(LET - 2, WIDE_OPEN, 120)
+    return float(np.interp(beta, [x + behind(x) for x in a], a))
+
+
+def deep(s) -> np.ndarray:
+    """Глубина жёлоба на пути s: у конца — лунка."""
+    return CUT + DIMPLE * np.exp(-((np.asarray(s, float) - arc(REST)) / 1.7) ** 2)
+
+
+def ball_at(t: float) -> tuple[np.ndarray, np.ndarray]:
+    """Место середины шара (см) и его поворот: катится без скольжения."""
+    s = ball_path(t)
+    n = max(2, int(abs(s) / 0.15) + 1)
+    q = np.array([1.0, 0, 0, 0])
+    for a, b in zip(np.linspace(0, s, n), np.linspace(0, s, n)[1:]):
+        x, y = way((a + b) / 2)[1]
+        q = mb.mul(mb.axis((-y, x, 0.0), math.degrees((b - a) / BALL)), q)
+    return np.array([*way(s)[0], BALL - float(deep(s))]), q
+
+
+def ball_camera(c: float) -> tuple:
+    """Кран спускается и обходит чехол слева направо; за створкой камера подаётся вперёд и дальше едет не останавливаясь."""
+    t, c = c - HIT["sc_mx_ball"], c - HEAD
+    u, k = c / 4.8, soft((t + 0.80) / 1.15)
+    az = math.radians(-114.0 + 33.0 * u * (1.12 - 0.12 * u))
+    el = math.radians(24.0 - 14.0 * soft((c - 0.4) / 2.7) - 2.0 * soft((t + 0.1) / 1.7))
+    d = 55.0 - 10.5 * k - 1.6 * c + 0.7 * knock(t, 0.14, 2.6)
+    aim = np.array([-3.9 + 3.0 * k, 0.0, 6.6 + 0.4 * k])
+    return aim + d * np.array([math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)]), aim
+
+
+def ball_case(c: float) -> dict:
+    """Чехол стоит, пока шар закрывает его; от щелчка вздрагивает, отъезжает на пару миллиметров и чуть поворачивается."""
+    t = c - HIT["sc_mx_ball"]
+    q = turns((Z, 5.0 * (1 - go(t, 0.12)) + 5.0 * knock(t, 0.20, 1.7)), (X, 2.6 * knock(t, 0.16, 2.0)))
+    return {"at": np.array([0.0, 0.25 * (1 - go(t, 0.09)), 4.0]), "q": q, "pivot": hero.MID, "flap": ball_flap(t)}
+
+
+def carved(mat):
+    """Каменный пол с жёлобом: от арки прямо, потом вокруг корешка чехла, в конце — лунка."""
+    fine = lambda a, b, far: np.concatenate([-np.geomspace(far, 1.0, 14) + a + 1.0 - 1e-6, np.arange(a, b, 0.11), np.geomspace(1.0, far, 14) + b - 1.0])   # noqa: E731
+    X_, Y_ = np.meshgrid(fine(-14.0, 9.0, 260.0), fine(-9.5, BACK + 2, 260.0))
+    start, to = way(0.0)
+    rel = np.stack([X_ - start[0], Y_ - start[1]], -1)
+    line = np.clip(rel @ to, -BACK - 30.0, 0.0)
+    near = np.linalg.norm(rel - line[..., None] * to, axis=-1)
+    px, py = X_ - SPOT[0], Y_ - SPOT[1]
+    beta = np.degrees(np.arctan2(-py, px)) % 360.0
+    s = ROUND * np.radians(TURN - np.clip(np.where(beta > TURN + 90, beta - 360.0, beta), STOP, TURN))
+    b = math.radians(TURN) - s / ROUND
+    bow = np.hypot(px - ROUND * np.cos(b), py + ROUND * np.sin(b))
+    s, off = np.where(near < bow, line, s), np.minimum(near, bow)
+    low = np.sqrt(np.maximum(WIDE ** 2 - off ** 2, 0.0)) - (WIDE - deep(s))
+    z = -0.10 * np.log1p(np.exp(np.clip(low / 0.10, -40, 40)))       # края жёлоба скруглены
+    i = np.arange(X_.size).reshape(X_.shape)
+    F = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
+    return kit.mesh("floor", np.stack([X_, Y_, z], -1).reshape(-1, 3), F, mat)
+
+
+def marble(code: str, vein: str):
+    """Полированный камень с редкими жилами: по ним видно, что шар катится."""
+    from render3d.case_look import _G
+    g = _G("marble")
+    co = g.node("ShaderNodeTexCoord").outputs["Object"]
+    wave = g.noise(co, 4.5, 5.0, 0.55).outputs["Fac"]
+    gap, some = g.node("ShaderNodeMath", operation="SUBTRACT"), g.node("ShaderNodeMath", operation="MULTIPLY")
+    g.link(g.ramp(wave, 0.488, 0.5), gap.inputs[0])
+    g.link(g.ramp(wave, 0.5, 0.512), gap.inputs[1])
+    g.link(gap.outputs[0], some.inputs[0])
+    g.link(g.ramp(g.noise(co, 2.6, 2.0).outputs["Fac"], 0.42, 0.6), some.inputs[1])      # жила то видна, то уходит в камень
+    m = g.node("ShaderNodeMix")
+    m.data_type = "RGBA"
+    g.link(some.outputs[0], m.inputs["Factor"])
+    m.inputs["A"].default_value, m.inputs["B"].default_value = (*kit.rgb(code), 1), (*kit.rgb(vein), 1)
+    g.link(m.outputs["Result"], g.b.inputs["Base Color"])
+    g.b.inputs["Roughness"].default_value, g.b.inputs["Specular IOR Level"].default_value = 0.22, 0.5
+    return g.m
+
+
+def sc_mx_ball(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
+    shot, pal = "sc_mx_ball", PAL["sc_mx_ball"][color]
+    az, el = hero._light(shot, pal["wall"], (-40.0, 31.0, 4.7, (1.0, 0.88, 0.74)), 0.36, 30.0)
+    kit.shade(az, el, (0, BACK, 22), edge=21.0, tilt=-75.0, far=70.0)
+    carved(kit.plaster(pal["floor"], 0.35))
+    wall = kit.plaster(pal["wall"])
+    door = float(way(-(BACK - way(0.0)[0][1]) / -way(0.0)[1][1])[0][0])                        # где жёлоб уходит в стену
+    kit.opening(kit.arched(4.7, 2.0), wall, BACK, thick=8.0, edge=0.35, x=door)
+    for box in ((door - 14, door + 14, BACK + 14, BACK + 16, -4, 14), (door - 14, door + 14, BACK + 7.5, BACK + 16, 9, 11),
+                (door - 16, door - 14, BACK + 7.5, BACK + 16, -4, 11), (door + 14, door + 16, BACK + 7.5, BACK + 16, -4, 11)):
+        kit.block(*box, wall, 0)                                                               # за аркой — тёмная комната
+    a = np.linspace(-np.pi / 2, np.pi / 2, 49)
+    ball, prev = kit.turned("ball", np.stack([BALL * np.cos(a) + 1e-4, BALL * np.sin(a)], -1), marble(pal["ball"], pal["vein"]), 96), None
+    for f in range(frames + 2):
+        prev = hero.key(ball, f, *ball_at((f - 1) / FPS - HIT[shot]), prev)
+    return hero._act(shot, color, frames, detail, nodes)
+
+
+BUILD = {"sc_mx_arena": sc_mx_arena, "sc_mx_ball": sc_mx_ball}
+MOVES = {"sc_mx_arena": arena, "sc_mx_ball": ball_case}
+CAMERA = {"sc_mx_arena": arena_camera, "sc_mx_ball": ball_camera}
 for mine, theirs in ((BUILD, hero.BUILD), (MOVES, hero.MOVES), (CAMERA, hero.CAMERA), (FSTOP, hero.FSTOP), (TONE, hero.TONE), (HIT, hero.HIT)):
     theirs.update(mine)                                              # сборка, камера и рендер — общие с hero_scenes
 hero.OPENING |= OPENING
@@ -139,7 +302,6 @@ hero.OPENING |= OPENING
 
 def pocket(shot: str, t: float) -> tuple[float, float]:
     """Где на экране карман чехла (у сгиба, чуть выше середины), доли кадра: туда уходят прочитанные буквы (planner/flight)."""
-    from render3d import motion_bake as mb
     m = MOVES[shot](t)
     x, y = hero.screen(shot, t, [m["at"] + mb.spin(m["q"], np.array([-3.4, 0.0, 1.0]) + hero.MID - m["pivot"])])[0]
     return float(x), float(y)

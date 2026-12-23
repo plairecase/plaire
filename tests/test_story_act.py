@@ -223,6 +223,14 @@ def test_sound_of_the_scene_follows_its_motion():
     assert lev(N / FPS - 0.5, N / FPS) < calm + 0.01
 
 
+def test_rolling_ball_gets_louder_until_the_click_and_then_rests():
+    x = scene_sound.track("sc_mx_ball", 0.0, N / FPS)
+    lev = lambda a, b: float(np.sqrt((x[int(a * 48000):int(b * 48000)] ** 2).mean()))      # noqa: E731
+    assert lev(0.2, 0.6) < lev(1.0, 1.4) < lev(1.8, 2.2) and lev(HIT, HIT + 0.1) > 3 * lev(1.8, 2.2)
+    assert lev(N / FPS - 0.5, N / FPS) < 0.1 * lev(0.2, 0.6)
+    assert scene_sound.main_hit("sc_mx_ball", 0.0, N / FPS) == HIT
+
+
 # ---------------------------------------------------------------- вечер: сценарист знает, что под строками будет 3D
 def test_evening_offers_the_scene_and_the_morning_gets_the_same(monkeypatch):
     from agents import bank, scenes, writer
@@ -248,10 +256,35 @@ def test_evening_offers_the_scene_and_the_morning_gets_the_same(monkeypatch):
     cfg = mv.json.loads((mv.ROOT / "config.json").read_text(encoding="utf-8"))
     c = writer.expand({"scene": "knee", "format": "punchline", "hook": "Condoms, but tidy?", "inside": "Room for two.", "click": "Now zero drama.",
                        "captions": {"tiktok": "x", "instagram": "x", "pinned_comment": "x"}}, cfg, [x])
-    assert c["act3d"] is True and writer.to_script(c, cfg, dt.date(2026, 12, 31), 0)["act3d"] is True
+    assert c["act3d"] == SHOT and writer.to_script(c, cfg, dt.date(2026, 12, 31), 0)["act3d"] == SHOT
     e = bank.items()[0]
-    assert bank.raw(e, cfg, "black", "street_hands", x)["act3d"] is True and bank.raw(e, cfg, "black", "street_hands", y)["act3d"] is False
+    assert bank.raw(e, cfg, "black", "street_hands", x)["act3d"] == SHOT and bank.raw(e, cfg, "black", "street_hands", y)["act3d"] is False
     assert "act3d" not in bank.raw(e, cfg, "black", "street_hands", None)
+
+
+def test_two_scenes_take_turns_and_the_morning_shows_the_one_the_lines_were_written_for(monkeypatch):
+    """Сцены чередуются: вечером берём ту, что была давно; строка под шар не попадёт на амфитеатр."""
+    from agents import scenes
+    monkeypatch.setattr(scenes, "every", lambda shots: [("a.mov", "black", "street_hands")])
+    monkeypatch.setattr(scenes, "stage", lambda name: {"id": "knee", "place": "a bench", "open": "hands open it"} if name == "a.mov" else {})
+    ball = {**SCENE, "file": "sc_mx_ball_black_v3.mp4", "shot": "sc_mx_ball"}
+    shots, both = [take("a", WHOLE), studio()], {CID: SCENE, "sc_mx_ball_black": ball}
+    try:
+        story.use(both)
+        for last, want in ((SHOT, "sc_mx_ball"), ("sc_mx_ball", SHOT)):
+            old = [{"date": "2026-12-20", "scenes3d": [last]}]
+            x, = scenes.ready(shots, old, dt.date(2026, 12, 31))
+            assert x["act3d"] == want and x["see"][1:] == [day.SEE[want]["inside"], day.SEE[want]["shut"]]
+        for name in (SHOT, "sc_mx_ball"):
+            c = world(shots)
+            c.lib3d.update(both)
+            c.recent_scenes = {name: 1}                                          # монтаж сам взял бы другую — но строки написаны под эту
+            p = script_video.build(c, script(act3d=name), track(120), motion_on=True)
+            assert [x["lib3d"] for x, _ in acts(p)] == [f"{name}_black"] * 2
+            c.bad_shots = {f"lib3d:{name}_black"}                                # её забраковали — съёмка, а не чужая сцена
+            assert not acts(script_video.build(c, script(act3d=name), track(120), motion_on=True))
+    finally:
+        story.use({})
 
 
 def test_the_judge_knows_the_way_is_on_purpose():

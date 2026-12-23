@@ -16,8 +16,8 @@ KIND = "scene"
 GAIN = {"sc_sea_domino": -5.0, "sc_mo_domino": -5.0, "sc_mo_land": -4.0, "sc_mo_stack": -4.0,   # стук слышно поверх
         "sc_mo_slide": -4.0, "sc_mo_open": -4.0, "sc_mo_air": -8.0,                           # музыки (замер 22.12);
         "sc_sea_slide": -10.0,                                                                # касание и шорох — фоном
-        "sc_mx_two": -4.0, "sc_mx_drop": -5.0, "sc_mx_doors": -4.0, "sc_mx_arena": -4.0}
-OVER = {"sc_mo_air": -6.0, "sc_mx_drop": -3.0, "sc_mx_arena": -3.0}                                  # дБ к удару музыки рядом; остальные — OVER_ALL: главный
+        "sc_mx_two": -4.0, "sc_mx_drop": -5.0, "sc_mx_doors": -4.0, "sc_mx_arena": -4.0, "sc_mx_ball": -4.0}
+OVER = {"sc_mo_air": -6.0, "sc_mx_drop": -3.0, "sc_mx_arena": -3.0, "sc_mx_ball": -3.0}                                  # дБ к удару музыки рядом; остальные — OVER_ALL: главный
 OVER_ALL = -1.0                                               # удар стоит на бите музыки, и трек его глушил (22.12)
 
 
@@ -25,6 +25,8 @@ def _move(shot: str) -> tuple[np.ndarray, np.ndarray | None, float] | None:
     """Движение сцены: удары (секунда, сила 0…1, панорама, тон), скорость скольжения 0…1 по кадрам (или None) и длина
     клипа, с. Нечему звучать — None."""
     from render3d import day_scenes as day, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea
+    if shot == "sc_mx_ball":                                 # шар ткнулся в створку, створка легла
+        return ((day.HIT[shot] + day.touch(), 0.17, -0.3, 0.60), (day.HIT[shot], 0.95, 0.0, 0.86)), None, day.SHOTS[shot][1] / 30
     if shot in day.SHOTS:                                    # створка легла (щелчок магнита — отдельно, настоящий), камни упали
         steps = [(day.landing(k), 0.62 * 0.88 ** (k - 1), 0.4 * (-1) ** k, 0.52 - 0.025 * k) for k in range(1, 6)]
         return ((day.HIT[shot], 0.95, 0.0, 0.86), *steps), None, day.SHOTS[shot][1] / 30
@@ -62,6 +64,13 @@ def _rumble(v: np.ndarray, total: float, lo: float, hi: float, seed: int) -> np.
 def _bed(shot: str, total: float, seed: int) -> np.ndarray | None:
     """Всё, что движется без удара: каменная дверь катится, кольца уходят в стену, створки распахиваются, чехол режет воздух."""
     from render3d import day_scenes as day, hero_scenes as hero
+    if shot == "sc_mx_ball":                                 # камень катится по камню: гул и шорох, ближе — громче
+        hit = day.HIT[shot]
+        far = lambda c: float(np.linalg.norm(day.ball_at(c - hit)[0] - day.ball_camera(c)[0]))                                # noqa: E731
+        v = _speed(lambda c: day.ball_path(c - hit), total)
+        v = v * np.interp(np.arange(len(v)) / 120, np.arange(0, total, 0.1), [(42.0 / far(c)) ** 1.5 for c in np.arange(0, total, 0.1)])
+        flap = np.clip(_speed(lambda c: day.ball_flap(min(c - hit, 0.0)), total), 0, 1)
+        return 0.22 * _rumble(v / v.max(), total, 70, 480, seed) + 0.12 * physics.scrape((v / v.max())[::4], total, seed + 2) + 0.08 * physics.air(flap, total, seed + 4)
     if shot in day.SHOTS:                                    # пол поднимается ступенями — низкий гул; створка гонит воздух
         rise = np.sum([_speed(lambda c, k=k: day.level(k, min(c, day.HIT[shot])), total) * k for k in range(1, 6)], axis=0)
         flap = np.clip(_speed(lambda c: day.arena(min(c, day.HIT[shot]))["flap"], total), 0, 1)

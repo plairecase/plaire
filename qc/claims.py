@@ -33,8 +33,9 @@ CLAIMS = {
     "click": re.compile(r"(?i)\b(snaps?|click(?:s|ed|ing)?\b(?!\s+(?:the\s+)?(?:link|here|to|below|bio|in)\b))"),
     "shut": re.compile(r"(?i)\b(shuts?|shutting|closes|closing|close\s+it|(?:snap|click)s?\s+closed)\b"),
 }
-THREE_OK = {"inside": ("feature_open", "sc_mx_arena"), "box": (), "size": (), "magnet": ("feature_open", "sc_mx_arena"),
-            "click": ("feature_open", "sc_mx_arena"), "shut": ("sc_mx_arena",)}
+DAY_3D = ("sc_mx_arena", "sc_mx_ball")                 # render3d/day_scenes: чехол раскрыт, внутри два, закрывается на глазах
+THREE_OK = {"inside": ("feature_open", *DAY_3D), "box": (), "size": (), "magnet": ("feature_open", *DAY_3D),
+            "click": ("feature_open", *DAY_3D), "shut": DAY_3D}
 BY_FRAMES = ("click", "shut", "magnet", "inside")      # видно только в своём куске дубля — отрезок ставим по карте кадров
 SEEN_FRAMES = 2          # щелчок/магнит: до и после смены ≥ 2 кадров карты (4 к/с → 0.5 с)
 RU = {"inside": "что внутри", "box": "коробку", "size": "размер (не с чем сравнить)", "magnet": "магнит",
