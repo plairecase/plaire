@@ -27,8 +27,8 @@ export const Video: React.FC<VideoProps> = (p) => (
           labels={l.labels} set={l.set} />
       </Sequence>
     ))}
-    {p.textMode === 'script' ? <ScriptText screens={p.screens} /> : p.style === 'premium' ? <Hook screens={p.screens} color={p.textColor} anim={p.textAnim}
-      flies={(p.threeD ?? []).filter((l) => l.type === 'fly').map((l) => ({from: l.from, dur: l.durationInFrames}))} /> : <NativeText screens={p.screens} />}
+    {p.textMode === 'script' ? <ScriptText screens={p.screens} /> : p.style === 'premium' ? <Hook screens={p.screens} color={p.textColor} anim={p.textAnim} />
+      : <NativeText screens={p.screens} />}
     {p.clips.some((c) => c.matte) ? <MatteLayer clips={p.clips} /> : null}
     {p.stages?.length || p.flashes?.length ? <StageLayer stages={p.stages ?? []} flashes={p.flashes ?? []} /> : null}
     {p.sweeps?.length ? <SweepLayer sweeps={p.sweeps} /> : null}

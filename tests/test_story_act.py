@@ -14,7 +14,7 @@ import pytest
 
 from audio import live_click, scene_sound
 from audio.music import Track
-from planner import flight, motion, script_video, story
+from planner import lines, motion, script_video, story
 from render3d import day_scenes as day
 from scripts import make_videos as mv
 from tests.test_story import WHOLE, ctx, real, script, studio, take
@@ -86,17 +86,15 @@ def test_joint_has_no_transition_no_whoosh_and_no_camera_of_the_edit():
     assert [b, c] == before                                                      # у сцены своя камера
 
 
-def test_letters_leave_behind_the_case_of_the_scene():
+def test_the_case_of_the_scene_passes_in_front_of_the_caption():
     p = build([take("a", OPENED), studio()])
-    flight.assign(p.props, p.segments, p.sfx, 120.0)
+    lines.assign(p.props, p.segments, p.sfx, 120.0)
     (b, sb), _ = acts(p)
     m = p.props["screens"][1]["motion"]
-    assert m["exit"]["preset"] == "into_case" and b["front"] is True
-    x, y = m["exit"]["to"]
-    assert 100 < x < 980 and y > 900                                             # карман чехла — ниже надписи: буквы идут вниз
-    assert flight.spot(b, sb, 0, FPS)[1] > 900
-    b["mask"] = None                                                             # маски нет — буквы уходят перед чехлом
-    assert flight.behind(b, sb, p.props["screens"][1], 0, 60, FPS) is None
+    assert m["exit"]["preset"] == "blur_out" and b["front"] is True
+    assert len({s["top"] for s in p.props["screens"]}) == 1                      # и в сцене надпись на той же высоте
+    b["mask"] = None                                                             # маски нет — надпись гаснет перед чехлом
+    assert lines.behind(b, sb, p.props["screens"][1], 0, 60, FPS) is None
 
 
 # ---------------------------------------------------------------- когда сцена, а когда съёмка

@@ -31,16 +31,11 @@ PRESETS = {
     "weight_pulse":    {"kind": "accent", "spring": "smooth"},
     "width_morph":     {"kind": "accent", "spring": "smooth"},
     "blur_out":        {"kind": "exit", "ease": "exit", "ms": 300},
-    "depth_push":      {"kind": "exit", "ease": "exit", "ms": 400},
-    "split_reveal":    {"kind": "exit", "ease": "move", "ms": 450},
-    # надпись живёт вместе с чехлом (planner/flight, 22.12): развязка — на щелчок, прочитанное уходит в чехол
-    "click_in":        {"kind": "enter", "ease": "enter", "ms": 300},
-    "into_case":       {"kind": "exit", "ease": "exit", "ms": 500},
+    "click_in":        {"kind": "enter", "ease": "enter", "ms": 300},       # развязка — на щелчок (planner/lines)
 }
-# Владелец 23.12: «Мне не нравится, как текст появляется… Раньше было лучше. Я не хочу чтобы он поднимался» — входов и
-# выходов с движением вверх (blur_rise, mask_up, letter_rise, вылет из чехла) больше нет: слова проявляются на месте
+# Владелец 23.12: «Я не хочу чтобы он поднимался», «Мне не нравится как текст уходит вниз, пусть он будет на одной высоте»:
+# надписи не ездят — ни вверх, ни вниз. Слова проявляются на своём месте, а уход один — blur_out, там же
 SELF_ACCENT = {"click_in"}          # вход сам и есть акцент: слово отдельно не выделяем
-HEAVY = {"morph_to_next", "split_reveal", "word_roll", "kinetic_burst"}
 NATIVE_OK = {"settle", "word_cascade", "scale_punch", "underline_draw", "word_roll", "blur_out", "follow_object",
              "pop_in", "highlight_box"}
 # владелец 04.12: «на текст больше анимации» (под TikTok) — в пулах pop_in и highlight_box, у хука — плашка-маркер.
@@ -48,7 +43,7 @@ NATIVE_OK = {"settle", "word_cascade", "scale_punch", "underline_draw", "word_ro
 # стоит неподвижно (движение — во входе, акценте и выходе)
 ENTER_APPLE = ("slam_in", "pop_in", "blur_in", "word_cascade", "line_wipe", "tracking_settle")
 ACCENT_APPLE = ("highlight_box", "color_sweep", "scale_punch", "underline_draw", "weight_pulse")
-ECHO = False                        # контурное эхо надписи (см. assign)
+OUT_ROOM_S = 0.45                   # сколько после акцента остаётся надписи на уход
 PULSE = 0.0                         # толчок масштаба на долю: выключен (17.12 «тряска текста»; было 2.5 %)
 NARROW = {"slim", "ultra-slim", "flat", "thin", "narrow", "slimmer", "flatter"}   # «шрифт изображает смысл»: сжимается
 _STRIP = re.compile(r"[^\w€'-]+", re.UNICODE)
@@ -109,14 +104,13 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
     """Пресеты и времена для экранов ролика по сценарию; → список пресетов ролика (visual_pack.text_motion).
 
     Хук (экран 0): вход только `settle`, виден целиком на кадре 0, акцент через 0.2–0.3 с.
-    Каждая надпись: вход + акцент + выход/переход; посадки на долях; тяжёлых пресетов ≤ 2; ≥ 4 разных пресета.
-    uniform (Блок 2, одна система шрифта): у всех надписей один вход, один акцент и один уход (planner/block2),
-    без эха и разреза строки; заказ пресетов сценаристом не действует.
+    Каждая надпись: вход + акцент + уход на месте; посадки на долях; ≥ 4 разных пресета.
+    uniform (Блок 2, одна система шрифта): у всех надписей один вход, один акцент и один уход (planner/block2); заказ
+    пресетов сценаристом не действует.
     """
     beat = unit * fps
     tm = TOKENS["timing"]
     used: list[str] = []
-    heavy = 0
     acc_pool = [a for a in ACCENT_APPLE if style == "apple" or a in NATIVE_OK]
     ent_pool = [e for e in ENTER_APPLE if style == "apple" or e in NATIVE_OK]
     rng.shuffle(acc_pool)
@@ -167,9 +161,9 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
             land = ef                                       # хук уже на месте: лёгкая посадка scale 1.02 → 1.00
         else:
             land = nb(ef)                                   # встаёт ровно на долю
-            # место после посадки: пауза акцента (до 0.3 с) + короткий акцент + самый длинный выход
+            # место после посадки: пауза акцента (до 0.3 с) + короткий акцент + уход с запасом
             need_after = round(tm["accent_delay_ms"][1] / 1000 * fps) + dur_frames("underline_draw", fps) \
-                + (dur_frames("split_reveal", fps) if not loop else 0) + 1
+                + (math.ceil(OUT_ROOM_S * fps) if not loop else 0) + 1
             wait = sc.pop("enterAfter", 0)
             if wait:
                 # 3D hero reveal: надпись садится, когда камера уже отъехала от макро (иначе чехол под текстом)
@@ -229,19 +223,7 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
         # выход: 60–70 % входа, кончается с планом; у лупа выхода нет (держится до конца)
         exit_ = None
         if not sc.get("holdEnd") and i < len(screens) - 1:
-            nxt_loop = screens[i + 1].get("role") == "loop"
-            # разрез строки — только на крупном шрифте (L1 92 px, L2): на L3 (70 px) половины строк на уходе
-            # читались как перечёркнутый / двоящийся текст (ролик 18.12, проверка Claude text_readable)
-            big = (sc.get("layout") or "L1") in ("L1", "L2")
-            if uniform:
-                exit_ = "blur_out"
-            elif style == "apple" and big and heavy < 2 and not nxt_loop and n >= 1.6 * fps and rng.random() < 0.35:
-                exit_ = "split_reveal"
-                heavy += 1
-            elif style == "apple" and i == len(screens) - 2 and rng.random() < 0.3:
-                exit_ = "depth_push"
-            else:
-                exit_ = "blur_out"
+            exit_ = "blur_out"
         xf = dur_frames(exit_, fps) if exit_ else 0
         x_start = n - xf
         limit = x_start if exit_ else n - 2
@@ -279,14 +261,6 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
             "drift": {"dir": -1 if i % 2 == 0 else 1, "pct_per_s": 0.0},
             "stagger": round(rng.uniform(*tm["word_stagger_ms"]) / 1000 * fps, 2),
         }
-        # контурное «эхо» надписи (рекламный кинетический шрифт из референсов): в момент посадки два контура текста
-        # расходятся от него и гаснут за ≈ 0.5 с; у хука — вместе с акцентом (на кадре 0 хук чистый)
-        e_at = land if i else (a_start if a_start is not None else round(0.25 * fps))
-        # 16.12 (вечер): на шрифте 92 px контуры читаются как двоение текста, а не приём — выключено
-        # (ECHO = True включает; нужен крупный шрифт как в референсе)
-        sc["motion"]["echo"] = {"at": int(max(0, e_at - 1)), "frames": round(0.5 * fps)} \
-            if ECHO and not uniform and style == "apple" and not loop and i and e_at + round(0.5 * fps) <= (x_start if exit_ else n) \
-            else None
         # толчок в такт: после посадки (у хука — после акцента) до выхода; луп последнюю долю стоит (= кадр 0)
         p_start = land if i else (a_land if a_land is not None else round(beat))
         p_end = x_start if exit_ else (n - round(beat) if loop or sc.get("holdEnd") else n)
@@ -505,11 +479,8 @@ def qc(props: dict, fps: int, unit: float, text_motion: list[str], cut_angles: l
                 warns.append(f"motion: удар акцента надписи {k + 1} не на долю (не хватило места)")
     if len(set(text_motion)) < 4:
         errs.append(f"motion: пресетов текста {len(set(text_motion))} < 4")
-    if sum(1 for p in set(text_motion) if p in HEAVY) > 2:
-        errs.append("motion: тяжёлых пресетов > 2")
-    depth = sum(1 for sc in screens if ((sc.get("motion") or {}).get("exit") or {}).get("preset") in ("depth_push", "hide_behind"))
-    if depth > 1:
-        errs.append("motion: выходов в глубину > 1")
+    if any(((sc.get("motion") or {}).get("exit") or {}).get("preset") not in (None, "blur_out") for sc in screens):
+        errs.append("motion: надпись должна гаснуть на своём месте (blur_out)")
     # одновременно ≤ 3 элементов: надписи (слова фразы — один), переходы, 3D-слои
     n_fr = props.get("durationInFrames", 0)
     for f in range(0, n_fr, 2):

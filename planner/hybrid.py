@@ -168,10 +168,9 @@ def _end_early(s: dict, k: int) -> None:
     a = m.get("accent")
     if a and a.get("land") is not None and a["land"] > x["start"]:
         m["accent"] = None                                # удар после начала выхода не нужен
-    for key in ("pulse", "echo"):
-        q = m.get(key)
-        if q and q.get("end") is not None:
-            q["end"] = min(int(q["end"]), int(x["start"]))
+    q = m.get("pulse")
+    if q and q.get("end") is not None:
+        q["end"] = min(int(q["end"]), int(x["start"]))
 
 
 def _whoosh(plan, t: float, fps: int) -> None:

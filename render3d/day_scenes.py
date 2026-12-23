@@ -372,13 +372,6 @@ for mine, theirs in ((BUILD, hero.BUILD), (MOVES, hero.MOVES), (CAMERA, hero.CAM
 hero.OPENING |= OPENING
 
 
-def pocket(shot: str, t: float) -> tuple[float, float]:
-    """Где на экране карман чехла (у сгиба, чуть выше середины), доли кадра: туда уходят прочитанные буквы (planner/flight)."""
-    m = MOVES[shot](t)
-    x, y = hero.screen(shot, t, [m["at"] + mb.spin(m["q"], np.array([-3.4, 0.0, 1.0]) + hero.MID - m["pivot"])])[0]
-    return float(x), float(y)
-
-
 def open_angles(shot: str, frames: int) -> list[float]:
     return [MOVES[shot](f / FPS)["flap"] for f in range(frames)]
 

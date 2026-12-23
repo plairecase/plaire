@@ -43,19 +43,15 @@ export type ClipSpec = {
 /** Apple-style motion текста (planner/motion.py → MotionText): кадры относительно начала экрана. */
 export type MotionSpec = {
   style: 'apple' | 'native';
-  // rest — кадр, с которого все буквы стоят; gap — через сколько секунд следующая буква; from / to — середина чехла, px: оттуда буквы вылетают, туда их затягивает
-  // (click_in, into_case — planner/flight.py, components/Letters.tsx)
-  // ready — слова стоят, dot — последний знак ждёт щелчка (land)
+  // ready — слова стоят, dot — последний знак ждёт щелчка (land): planner/lines.py
   enter: {preset: string; start: number; land: number; frames: number; spring?: {duration: number; bounce: number};
     ready?: number; dot?: boolean};
   accent: {preset: string; word: number; start: number; land: number} | null;
-  exit: {preset: string; start: number; end: number; to?: [number, number]} | null;
+  exit: {preset: string; start: number; end: number} | null;
   drift: {dir: number; pct_per_s: number};
   stagger: number;
   // толчок масштаба на каждую долю — выключен (17.12 вечер «убери тряску текста»), поле оставлено для старых планов
   pulse?: {beat: number; start: number; end: number; amp?: number} | null;
-  // контурное «эхо» надписи в момент посадки (владелец 16.12: motion как в reference video)
-  echo?: {at: number; frames: number} | null;
 };
 
 export type TextScreen = {

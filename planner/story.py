@@ -26,7 +26,7 @@ import zlib
 
 from agents import caster
 from agents.beats import BEATS, LOOP_ALIASES, reading_s
-from planner import flight
+from planner import lines
 from qc import claims as claims_mod
 from qc import inside, seen
 from render import front
@@ -50,6 +50,7 @@ WEIGHT = {"take": 3.5, "hands": 0.5, "studio": -1.0, "other": -10.0}
 SCENE_DAYS = 5               # раскрытый чехол в 3D — раз в столько дней, не чаще (владелец 19.12: «уже в 12 видео подряд»)
 LONE = 4.0                   # в день 3D-сцены — дубль, где чехол так и не закрывают: в другие дни ему кончиться нечем
 CLOSER = (1.12, 1.09, 1.06)  # склейка внутри дубля: на сколько ближе кадр (меньше — если мешает чехол или надпись)
+TOPS = (300, 270)            # верх надписей, px: один на все три; 270 — если на 300 хоть одной мешает чехол, иначе под ним
 STEP = 0.05                  # меньшую разницу крупности соседних планов глаз принимает за дрожь, а не за склейку
 PAD = 0.012                  # запас между надписью и чехлом сверх зазора, доля высоты: кадр в плане почти стоит
 CARD_WAIT = (0.35, 0.6)      # логотип: через сколько после склейки — сцена Blender, студия за 3D-переходом
@@ -69,11 +70,9 @@ ACT = ("The video is one action in time order, real → 3D → real on purpose: 
        "the closed case carries the logo. Do not call the scene another location, another product or a mistake, do not fail "
        "one_location, one_colour or shots_feel_continuous for it, and do not ask to swap it unless the case in it looks "
        "broken. ")
-WORDS = ("The captions are part of the action: the words appear in place, one after another; once a caption has been read, its "
-         "letters are pulled down into the open case for a few frames or the case passes in front of them, and the final full "
-         "stop lands exactly on the click. "
-         "Blurred letters in flight over the case are intended; judge readability on the frames where the caption stands "
-         "still.")
+WORDS = ("The captions never move: every caption stands at the same height, its words appear in place one after another, fade out "
+         "in place, and the final full stop lands exactly on the click. Once a caption has been read, hands or the case may "
+         "pass in front of it on purpose; judge readability on the frames before that.")
 NOTE = ONE + WORDS                                             # режиссёру: что задумано (scripts/make_videos: shot_notes)
 
 
@@ -156,8 +155,8 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
     step, half = max(1, round(ib / unit)), max(1, round(2 * ib / unit))          # доля и полтакта в шагах сетки
     bar = max(1, round(4 * ib / unit))
     b1, b2, b3 = script["beats"][:3]
-    # с надписью: её успевают прочитать, а буквы — вылететь из чехла и вернуться (planner/flight)
-    need = lambda b, lo, n: max(lo, reading_s(_text(b)), flight.need_s(n, _text(b)) - SLACK_S, text_min if _text(b) else 0.0)   # noqa: E731
+    # с надписью: она успевает проявиться, её читают, и она гаснет (planner/lines)
+    need = lambda b, lo, n: max(lo, reading_s(_text(b)), lines.need_s(n, _text(b)) - SLACK_S, text_min if _text(b) else 0.0)   # noqa: E731
     lo_a, lo_b = need(b1, HOOK_S[0], 1), need(b2, INSIDE_S[0], 2)
     lo_c = max(SHUT_S[0], reading_s(_text(b3)), text_min if _text(b3) else 0.0)
     top = min(TOTAL_S[1], float(script.get("max_s") or 99) + 0.1)
@@ -346,7 +345,7 @@ def _worth(s: dict, ctx, first: bool, sid: str) -> float:
 
 def _tight(b: dict, s: dict, x: float, d: float, wait: float = 0.0) -> bool:
     """Надписи бита нет места ни в одном кадрировании: чехол закрыл бы её раньше, чем её прочтут."""
-    return bool(_text(b)) and not places(b, s, x, d, wait)
+    return bool(_text(b)) and not any(places(b, s, x, d, wait, top) for top in (*TOPS, *_under(b, s, x, d, wait)))
 
 
 def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bool = False, only=None, acts=None) -> dict:
@@ -404,7 +403,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
                         if j == "take" and xc < xa + da - LAP_S:
                             continue                                      # назад по времени дубля не идём
                         s3 = top + WEIGHT[j] + esc \
-                            - NO_ROOM * crowd(b3, e, dc, xc, flight.wait_s(t - xc, dc, _text(b3))) \
+                            - NO_ROOM * crowd(b3, e, dc, xc, lines.wait_s(t - xc, dc, _text(b3))) \
                             + (0.0 if j == "take" else plain[e["shot"]["id"]] - busy(e, xc, dc))
                         got = _middle(b2, h, xa + da, e, xc, own, db, crowd, plain, busy, chains)
                         if got and (best is None or s3 + got[0] > best[0] + 1e-6):
@@ -437,7 +436,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
            # другом месте, хотя эти же руки чехол закрывают
            "elsewhere": (h["file"]["name"] not in take and any(s["file"]["name"] in take for s in hooks) if take else False)
            or (link(h, e) == "other" and any(link(h, x) != "other" for x in ends))}
-    chosen[2]["wait"] = flight.wait_s(t - xc, c * unit, _text(b3))                      # развязка — вместе со щелчком
+    chosen[2]["wait"] = lines.wait_s(t - xc, c * unit, _text(b3))                      # развязка — вместе со щелчком
     frame(got)
     return got
 
@@ -599,28 +598,27 @@ def build(ctx, script: dict, unit: float, bpm: float) -> tuple[dict, dict, float
     return {**sc, "beats": beats, "visual_pack": vp}, got, card_s, note
 
 
-def framings(text: str, box: tuple[float, float], world: str | None) -> list[tuple[float, int, int | None]]:
-    """Как показать план, чтобы надпись не легла на чехол: [(крупность, сдвиг кадра вниз px, верх надписи px)] — от
-    обычного кадра к более крупным. Ближе — от верхнего края: сверху места становится больше, а не меньше. box — верх
-    и низ чехла в кадре, пока надпись на экране."""
+def framings(text: str, box: tuple[float, float], top: int) -> list[tuple[float, int]]:
+    """Как показать план, чтобы надпись на высоте top не легла на чехол: [(крупность, сдвиг кадра вниз px)] — от обычного
+    кадра к более крупным. Ближе — от верхнего края: сверху места становится больше, а не меньше. box — верх и низ чехла в
+    кадре, пока надпись на экране."""
     from planner import script_video as sv
-    out = []
+    out, gap, h = [], sv.TEXT_GAP + PAD * 1920, sv._block({"text": text, "layout": "L1"})
     for k in (1.0, *reversed(CLOSER)):
         off = round((k - 1) * 960 * 0.96)                                # край кадра не открывается
-        a, z = ((960 + (y * 1920 - 960) * k + off) / 1920 for y in box)
-        if z > 0.985 or a < 0.015:
-            continue
-        if not text:
-            out.append((k, off, None))
-            continue
-        h = sv._block({"text": text, "layout": "L1"})
-        at = next((t for t in (300, sv.CARD_TOP[0]) if (t + h + sv.TEXT_GAP) / 1920 + PAD <= a), None)
-        if at is None:
-            low = int(z * 1920 + sv.TEXT_GAP)
-            at = low if low + h <= sv.TEXT_LOW else None
-        if at is not None:
-            out.append((k, off, at))
+        a, z = (960 + (y * 1920 - 960) * k + off for y in box)
+        clear = top + h + gap <= a or (z + gap <= top and top + h <= sv.TEXT_LOW)
+        if z <= 0.985 * 1920 and a >= 0.015 * 1920 and (not text or clear):
+            out.append((k, off))
     return out
+
+
+def _under(b: dict, s: dict, x: float, d: float, wait: float = 0.0) -> tuple[int, ...]:
+    """Высота надписи под чехлом — для дубля, где чехол сам у верха кадра. () — без надписи и у 3D-сцены."""
+    from planner import script_video as sv
+    if not _text(b) or s.get("lib3d"):
+        return ()
+    return (math.ceil((text_box(s, x, d, wait)[1] + PAD) * 1920 + sv.TEXT_GAP),)
 
 
 def text_box(s: dict, x: float, d: float, wait: float = 0.0) -> tuple[float, float]:
@@ -628,42 +626,42 @@ def text_box(s: dict, x: float, d: float, wait: float = 0.0) -> tuple[float, flo
     return win_box(s, x + wait, x + d)
 
 
-def places(b: dict, s: dict, x: float, d: float, wait: float = 0.0) -> list[tuple[float, int, int | None, bool]]:
-    """Как показать план с надписью бита: [(крупность, сдвиг кадра вниз px, верх надписи px, закроет ли её чехол)].
-    Обычно надпись стоит рядом с чехлом. Вопрос хука может стоять и там, куда придёт раскрытая створка: сначала его
-    читают, потом чехол проходит поверх букв (владелец 22.12: «чтобы он мог быть и сзади чехла») — если руки и чехол в
-    дубле вырезаны (render/front)."""
+def places(b: dict, s: dict, x: float, d: float, wait: float, top: int) -> list[tuple[float, int, bool]]:
+    """Как показать план с надписью бита на высоте top: [(крупность, сдвиг кадра вниз px, закроет ли её чехол)]. Обычно
+    надпись стоит над чехлом. Вопрос хука может стоять и там, куда придёт раскрытая створка: сначала его читают, потом чехол
+    проходит поверх букв (владелец 22.12: «чтобы он мог быть и сзади чехла») — если руки и чехол в дубле вырезаны
+    (render/front)."""
     from planner import script_video as sv
     text, name = _text(b), s["file"]["name"]
     if s.get("lib3d"):                                        # у сцены своя камера, верх кадра пустой нарочно
-        return [(1.0, 0, 300, False)]
-    near = [(*f, False) for f in framings(text, text_box(s, x, d, wait), caster.v(s).get("world"))]
+        return [(1.0, 0, False)] if top in TOPS else []
+    near = [(*f, False) for f in framings(text, text_box(s, x, d, wait), top)]
     if near or not text or b.get("n") != 1 or sv.framing(s)[0] != 1.0 or not front.ready(name, x, x + d):
         return near
-    out, read = [], min(d, reading_s(text))
-    for k in (1.0, *reversed(CLOSER)):
-        off = round((k - 1) * 960 * 0.96)
-        at = next((t for t in (300, sv.CARD_TOP[0]) if front.since(name, x, x + read, text, t, k, off) is not None), None)
-        if at is not None:
-            out.append((k, off, at, True))
-    return out
+    read, ways = min(d, reading_s(text)), [(k, round((k - 1) * 960 * 0.96)) for k in (1.0, *reversed(CLOSER))]
+    return [(k, off, True) for k, off in ways if front.since(name, x, x + read, text, top, k, off) is not None]
 
 
 def frame(got: dict) -> None:
-    """Крупность каждого плана: надписи хватает места, а соседние куски одного дубля отличаются — видно, что это
+    """Одна высота для всех надписей ролика (владелец 23.12: «Мне не нравится как текст уходит вниз, пусть он будет на одной
+    высоте») и крупность каждого плана: надписи хватает места, а соседние куски одного дубля отличаются — видно, что это
     склейка, а не дрожь камеры."""
+    trio = [(c, c["shot"], c["beat"], c["src_start"], c["dur"], c.get("wait") or 0.0) for c in got["chosen"][:3]]
+    low = max((y for _, *row in trio for y in _under(row[1], row[0], *row[2:])), default=TOPS[-1])
+    top = next((t for t in (*TOPS, low) if all(places(b, s, x, d, w, t) for _, s, b, x, d, w in trio)), TOPS[-1])
     prev = None
-    for c in got["chosen"][:3]:
-        s, b = c["shot"], c["beat"]
-        fs = places(b, s, c["src_start"], c["dur"], c.get("wait") or 0.0)
+    for c, s, b, x, d, w in trio:
+        fs = places(b, s, x, d, w, top)
         if c.get("join") == "take" and prev:
             far = [f for f in fs if abs(f[0] - prev) >= STEP]
             # после обычного кадра — самый крупный, после крупного — обычный
             fs = sorted(far, key=lambda f: -abs(f[0] - prev)) or fs
-        k, off, at, under = fs[0] if fs else (1.0, 0, None, False)
-        c["frame"], prev = (k, off, at), k
+        k, off, under = fs[0] if fs else (1.0, 0, False)
+        c["frame"], prev = (k, off, top if _text(b) else None), k
+        if _text(b) and not fs:                                # места нет ни в одном кадрировании: сценарию нужен другой дубль
+            c["crowded"] = True
         if under:                                              # сколько вопрос стоит открытым, пока его не закроет чехол
-            c["under"] = round(min(c["dur"], reading_s(_text(b))), 3)
+            c["under"] = round(min(d, reading_s(_text(b))), 3)
 
 
 def units_ok(script: dict) -> bool:

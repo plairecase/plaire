@@ -1,4 +1,4 @@
-"""Надпись за чехлом (render/front, planner/flight, planner/story): руки и чехол проходят поверх прочитанных букв.
+"""Надпись за чехлом (render/front, planner/lines, planner/story): руки и чехол проходят поверх прочитанных букв.
 
 Владелец 22.12: «Хочу больше motion текста, чтобы он мог быть и сзади чехла». Без Диска и ffmpeg.
 """
@@ -12,10 +12,10 @@ import numpy as np
 import pytest
 
 from agents.beats import reading_s
-from planner import flight, motion, story
+from planner import lines, motion, story
 from render import front
 from scripts import make_videos as mv
-from tests.test_flight import BPM, FPS, WHOLE
+from tests.test_lines import BPM, FPS, WHOLE
 from tests.test_story import build, script, studio, take
 
 FREE, ALL = "999" * front.COLS, "000" * front.COLS
@@ -29,7 +29,7 @@ def table(monkeypatch, secs=20.0, high=lambda t: 0.6, name="a.mov", pieces=None)
     return d
 
 
-def flown():
+def timed():
     """План истории с камерой и щелчком, как перед рендером; чехол в кадре крупно — план показан целиком, без кропа."""
     p = build([take("a", WHOLE, box=(0.35, 0.9)), studio()])
     clips, seg = p.props["clips"], p.segments[2]
@@ -37,7 +37,7 @@ def flown():
     p.sfx = [x for x in p.sfx if x.get("kind") != "magnet"] + [{"kind": "magnet", "t": clips[2]["from"] / FPS + 8.0 - seg.src_start}]
     for k, c in enumerate(clips):
         c["src"] = f"clips/c{k}.mp4"
-    return p, flight.assign(p.props, p.segments, p.sfx, BPM)
+    return p, lines.assign(p.props, p.segments, p.sfx, BPM)
 
 
 # ---------------------------------------------------------------- таблица: где на экране руки и чехол
@@ -142,13 +142,13 @@ def high_take(**k):
 
 def test_a_question_may_stand_where_the_flap_will_come(monkeypatch):
     b, s = {"n": 1, "on_screen": "Condoms, but tidy?"}, high_take()
-    assert story.places(b, s, 0.5, 2.5) == []                                           # не вырезано — места нет
+    assert story.places(b, s, 0.5, 2.5, 0.0, 300) == []                                 # не вырезано — места нет
     table(monkeypatch, high=tall)
-    got = story.places(b, s, 0.5, 2.5)
-    assert got and all(under for *_, under in got) and got[0][2] == 300
-    assert story.places({**b, "n": 2}, s, 0.5, 2.5) == []                               # ответ и развязку чехол не закрывает
-    assert story.places(b, s, 0.9, 2.5) == []                                           # створка придёт раньше, чем прочтут
-    assert [f[3] for f in story.places(b, take("a", WHOLE), 0.5, 2.5)][:1] == [False]   # место есть и так — обычная надпись
+    got = story.places(b, s, 0.5, 2.5, 0.0, 300)
+    assert got and all(under for *_, under in got)
+    assert story.places({**b, "n": 2}, s, 0.5, 2.5, 0.0, 300) == []                     # ответ и развязку чехол не закрывает
+    assert story.places(b, s, 0.9, 2.5, 0.0, 300) == []                                 # створка придёт раньше, чем прочтут
+    assert [f[2] for f in story.places(b, take("a", WHOLE), 0.5, 2.5, 0.0, 300)][:1] == [False]      # место есть и так — обычная надпись
 
 
 def test_the_chosen_question_knows_how_long_it_stays_open(monkeypatch):
@@ -160,37 +160,36 @@ def test_the_chosen_question_knows_how_long_it_stays_open(monkeypatch):
     assert front.covered("a.mov", a, a + c["under"] / FPS, "Condoms, but tidy?", p.props["screens"][0]["top"]) <= front.HIDE
 
 
-# ---------------------------------------------------------------- буквы уходят за чехол
-def test_read_letters_go_behind_the_case_where_it_is_cut_out(monkeypatch):
-    p, notes = flown()
-    assert not any(c.get("front") for c in p.props["clips"]) and "в чехол" in notes[0]
+# ---------------------------------------------------------------- чехол проходит перед надписью
+def test_the_case_passes_in_front_of_the_caption_where_it_is_cut_out(monkeypatch):
+    p, notes = timed()
+    assert not any(c.get("front") for c in p.props["clips"]) and "перед буквами" not in " ".join(notes)
     table(monkeypatch)
-    p, notes = flown()
+    p, notes = timed()
     c, sc = p.props["clips"], p.props["screens"]
     assert c[0]["front"] and c[1]["front"] and not c[2].get("front")                    # развязка стоит до склейки
-    assert "за чехол" in notes[0] and "за чехол" in notes[1]
+    assert "перед буквами" in notes[0] and "перед буквами" in notes[1]
     for k in (0, 1):
         x = sc[k]["motion"]["exit"]
-        assert x["preset"] == "into_case" and x["to"][1] > sc[k]["top"]                 # вниз
-        assert x["end"] + sc[k]["from"] <= c[k]["from"] + c[k]["durationInFrames"] - flight.smear(c[k], "transitionOut")
-    assert (sc[0]["motion"]["exit"]["start"]) / FPS >= reading_s(sc[0]["text"]) - flight.SEEN_S - 0.05
+        assert x["preset"] == "blur_out" and set(x) == {"preset", "start", "end"}       # гаснет там же, где стоит
+        assert x["end"] + sc[k]["from"] <= c[k]["from"] + c[k]["durationInFrames"] - lines.smear(c[k], "transitionOut")
+    assert (sc[0]["motion"]["exit"]["start"]) / FPS >= reading_s(sc[0]["text"]) - lines.SEEN_S - 0.05
 
 
 def test_fingers_over_the_words_keep_the_caption_in_front(monkeypatch):
     table(monkeypatch, high=lambda t: 0.1)                                              # пальцы у верха кадра весь дубль
-    p, notes = flown()
-    assert not any(c.get("front") for c in p.props["clips"]) and "за чехол" not in " ".join(notes)
-    assert p.props["screens"][0]["motion"]["exit"]["preset"] == "into_case"             # как раньше — перед чехлом
+    p, notes = timed()
+    assert not any(c.get("front") for c in p.props["clips"]) and "перед буквами" not in " ".join(notes)
 
 
 def test_reversed_or_cropped_takes_are_not_matched_with_the_mask(monkeypatch):
     table(monkeypatch)
     c, sc = {"durationInFrames": 60, "pushIn": [1.0, 1.04]}, {"text": "Both of them.", "top": 300, "layout": "L1"}
     sg = dict(name="a.mov", src_start=1.0, slow=None, reverse=False, zoom=None)
-    assert flight.behind(c, NS(**sg), sc, 0, 45, FPS) == 0
-    assert flight.behind(c, NS(**{**sg, "reverse": True}), sc, 0, 45, FPS) is None
-    assert flight.behind(c, NS(**{**sg, "zoom": (1.2, 0, 0)}), sc, 0, 45, FPS) is None
-    assert flight.behind(c, NS(**sg), {**sc, "layout": "L2"}, 0, 45, FPS) is None and flight.behind(c, NS(**sg), sc, 45, 45, FPS) is None
+    assert lines.behind(c, NS(**sg), sc, 0, 45, FPS) == 0
+    assert lines.behind(c, NS(**{**sg, "reverse": True}), sc, 0, 45, FPS) is None
+    assert lines.behind(c, NS(**{**sg, "zoom": (1.2, 0, 0)}), sc, 0, 45, FPS) is None
+    assert lines.behind(c, NS(**sg), {**sc, "layout": "L2"}, 0, 45, FPS) is None and lines.behind(c, NS(**sg), sc, 45, 45, FPS) is None
 
 
 def test_fingers_leaving_the_words_pass_under_the_caption_first(monkeypatch):
@@ -198,13 +197,13 @@ def test_fingers_leaving_the_words_pass_under_the_caption_first(monkeypatch):
     c, sc = {"durationInFrames": 60, "pushIn": [1.0, 1.04]}, {"text": "Both of them.", "top": 300, "layout": "L1"}
     sg = NS(name="a.mov", src_start=1.0, slow=None, reverse=False, zoom=None)
     table(monkeypatch, high=lambda t: 0.15 if t < 1.15 else 0.6)                        # уходят за две десятых
-    assert flight.behind(c, sg, sc, 0, 45, FPS) == 7 and front.since("a.mov", 1.0, 2.5, "Both of them.", 300) == 0.2
+    assert lines.behind(c, sg, sc, 0, 45, FPS) == 7 and front.since("a.mov", 1.0, 2.5, "Both of them.", 300) == 0.2
     table(monkeypatch, high=lambda t: 0.15 if t < 1.65 else 0.6)                        # держат слова дольше — надпись спереди весь план
-    assert flight.behind(c, sg, sc, 0, 45, FPS) is None
+    assert lines.behind(c, sg, sc, 0, 45, FPS) is None
     table(monkeypatch, high=lambda t: 0.15 if t < 1.15 or 1.8 < t < 2.1 else 0.6)       # вернулись, пока читают
-    assert flight.behind(c, sg, sc, 0, 45, FPS) is None
+    assert lines.behind(c, sg, sc, 0, 45, FPS) is None
     table(monkeypatch, high=lambda t: 0.15 if t < 1.15 else 0.6)
-    p, _ = flown()
+    p, _ = timed()
     k = next(i for i, x in enumerate(p.props["clips"]) if x.get("front"))
     assert p.props["clips"][k]["matteFrom"] >= 0
     ui = (mv.ROOT / "remotion" / "src" / "components" / "ClipLayer.tsx").read_text(encoding="utf-8")
@@ -212,25 +211,25 @@ def test_fingers_leaving_the_words_pass_under_the_caption_first(monkeypatch):
 
 
 def test_smear_frames_of_a_cut_belong_to_the_cut():
-    assert flight.smear({"transitionOut": {"type": "whip", "frames": 5}}, "transitionOut") == 5
-    assert flight.smear({"transitionOut": {"type": "punch", "frames": 5}}, "transitionOut") == 0
-    assert flight.smear({}, "transitionOut") == flight.smear({"transitionIn": None}, "transitionIn") == 0
+    assert lines.smear({"transitionOut": {"type": "whip", "frames": 5}}, "transitionOut") == 5
+    assert lines.smear({"transitionOut": {"type": "punch", "frames": 5}}, "transitionOut") == 0
+    assert lines.smear({}, "transitionOut") == lines.smear({"transitionIn": None}, "transitionIn") == 0
 
 
 def test_without_the_mask_the_question_leaves_before_the_flap_comes():
-    x = lambda: {"preset": "into_case", "start": 50, "end": 64, "to": [540, 900]}       # noqa: E731
+    x = lambda: {"preset": "blur_out", "start": 50, "end": 64}                          # noqa: E731
     props = {"clips": [{"from": 0, "durationInFrames": 70, "under": 36}, {"from": 70, "durationInFrames": 60}],
              "screens": [{"from": 0, "durationInFrames": 70, "motion": {"exit": x()}}, {"from": 70, "durationInFrames": 60, "motion": {"exit": x()}}]}
-    flight.apart(props, 0)
+    lines.apart(props, 0)
     a, b = (s["motion"]["exit"] for s in props["screens"])
     assert (a["start"], a["end"]) == (36, 50) and b == x()                              # чужой план не трогаем
-    flight.apart(props, 1)
+    lines.apart(props, 1)
     assert props["screens"][1]["motion"]["exit"] == x()                                 # чехол надпись не закрывает — всё как было
 
 
 # ---------------------------------------------------------------- шаг сборки
 def _plan():
-    x = {"preset": "into_case", "start": 50, "end": 64, "to": [540, 900]}
+    x = {"preset": "blur_out", "start": 50, "end": 64}
     clips = [{"src": "clips/c1.mp4", "from": 0, "durationInFrames": 70, "under": 36, "front": True},
              {"src": "clips/c2.mp4", "from": 70, "durationInFrames": 60, "front": True}, {"src": "clips/c3.mp4", "from": 130, "durationInFrames": 60}]
     return NS(props={"fps": 30, "clips": clips, "screens": [{"from": 0, "durationInFrames": 70, "motion": {"exit": x}}]},
@@ -262,7 +261,7 @@ def test_a_missing_mask_never_stops_the_video(monkeypatch, tmp_path):
 
 def test_background_is_measured_only_while_the_question_is_open(monkeypatch):
     """После створки фон под надписью другой, но букв там уже нет: цвет — по кадрам, где их читают."""
-    p, _ = flown()
+    p, _ = timed()
     monkeypatch.setattr(mv, "told", lambda _: True)
     for under in (None, 36):
         at = []
@@ -275,5 +274,5 @@ def test_background_is_measured_only_while_the_question_is_open(monkeypatch):
 
 
 def test_the_judge_knows_the_case_passes_over_a_read_caption():
-    assert "case passes in front of them" in story.NOTE
+    assert "case may pass in front of it" in " ".join(story.NOTE.split())
     assert random.Random(1) and motion.PRESETS and script()["beats"]

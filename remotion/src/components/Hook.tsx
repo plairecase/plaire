@@ -1,5 +1,5 @@
 import React from 'react';
-import {Easing, interpolate, Sequence, spring, useCurrentFrame, useVideoConfig} from 'remotion';
+import {Easing, interpolate, Sequence, useCurrentFrame, useVideoConfig} from 'remotion';
 import {effects, FONT, motion, palette, TEXT_LEFT, TEXT_RIGHT, type, scrimBackground} from '../brand';
 import {DISPLAY_FAMILY} from '../fonts';
 import type {TextColor, TextScreen} from '../types';
@@ -24,35 +24,20 @@ export const eyebrowStyle = (c: TextColor): React.CSSProperties => ({
 });
 
 /** Премиум-хук: eyebrow + display Light 96, x 120, y ≈ 300. */
-type Fly = {from: number; dur: number};
-
-const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'fade' | 'reveal'; flies?: Fly[]}> = (
-  {s, color, anim, flies}) => {
+const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'fade' | 'reveal'}> = ({s, color, anim}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   // луп: текст держится до последнего кадра (последний кадр = кадр 0 с хуком)
   const fade = anim === 'fade';
-  // анимация текста (просьба владельца 01.12): слова выезжают снизу из-под невидимой линии по очереди,
-  // уходят вверх за ту же линию; хук на кадре 0 стоит целиком (обложка и бесшовный луп)
+  // слова проявляются из расфокуса на своём месте и там же гаснут; надпись не ездит и не растёт (владелец 23.12: «пусть он
+  // будет на одной высоте»); хук на кадре 0 стоит целиком (обложка и бесшовный луп)
   const reveal = anim === 'reveal';
   const STAGGER_MS = 70, IN_MS = 650, OUT_MS = 260;   // Apple-motion; уход ≤ 0.3 с до склейки — кадр не пустеет
-  // «больше motion» (владелец 01.12): фраза, пока стоит, медленно «дышит» — поднимается на 14 px и растёт
-  // до 103 %; у лупа (последний кадр = кадр 0) — без дыхания, чтобы шов был незаметен
-  // глубина (владелец 01.12): пока 3D-чехол плывёт, текст становится крупнее и опускается — чехол проходит
-  // перед ним (текст сзади, но читается: перекрыта только нижняя часть); после склейки — обратно
-  const gf = s.from + frame;
-  const depth = Math.max(0, ...(flies ?? []).map((f) => interpolate((gf - f.from) / Math.max(1, f.dur),
-    [0, 0.22, 0.8, 1], [0, 1, 1, 0], {easing: Easing.inOut(Easing.cubic), extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})));
-  const breathe = reveal && !s.holdEnd
-    ? interpolate(frame, [0, s.durationInFrames], [0, 1], {easing: Easing.inOut(Easing.sin),
-      extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}) : 0;
   // спокойный монтаж: фраза проявляется целиком за 300 мс, без подъёма и пословного каскада
   const whole = fade && s.animateIn ? appear(frame, 0, 300, fps) : 1;
   const out = reveal ? 1 : (s.holdEnd ? 1 : disappear(frame, s.durationInFrames, fade ? 250 : motion.text_out_ms, fps)) * whole;
   const words = s.text.split(' ');
   const eyeIn = s.animateIn && !fade ? appear(frame, 0, motion.text_in_ms, fps) : 1;
-  // хук виден целиком с кадра 0 (обложка), но живой: мягко «оседает» 103 % → 100 %
-  const settle = s.animateIn || s.holdEnd || fade ? 1 : 1.02 - 0.02 * appear(frame, 0, 600, fps);   // fix-01: 1.02 → 1.00
   const wordsStart = s.animateIn && s.eyebrow ? msToFrames(200, fps) : 0;
   const top = s.top ?? 300;
   return (
@@ -62,10 +47,7 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'f
       <div style={{position: 'absolute', left: 0, right: 0, top: Math.max(0, top - 160), height: 560, opacity: out * 0.9,
         background: scrimBackground(s.scrimAlpha)}} />
     ) : null}
-    <div style={{position: 'absolute', left: TEXT_LEFT, top, width: TEXT_RIGHT - TEXT_LEFT, opacity: out,
-      // рост от точки 30 % ширины: строка до 840 px остаётся в кадре и при 115 % (края 82…1048 px)
-      transform: `translateY(${70 * depth}px) scale(${settle * (1 + 0.04 * breathe) * (1 + 0.15 * depth)})`,
-      transformOrigin: '30% top'}}>
+    <div style={{position: 'absolute', left: TEXT_LEFT, top, width: TEXT_RIGHT - TEXT_LEFT, opacity: out}}>
       {s.eyebrow ? (
         <div
           style={{
@@ -155,12 +137,11 @@ const Callout: React.FC<{x: number; y: number; color: TextColor; until?: number}
   );
 };
 
-export const Hook: React.FC<{screens: TextScreen[]; color: TextColor; anim?: 'words' | 'fade' | 'reveal'; flies?: Fly[]}> = (
-  {screens, color, anim, flies}) => (
+export const Hook: React.FC<{screens: TextScreen[]; color: TextColor; anim?: 'words' | 'fade' | 'reveal'}> = ({screens, color, anim}) => (
   <>
     {screens.map((s, i) => (
       <Sequence key={i} from={s.from} durationInFrames={s.durationInFrames} layout="none">
-        <HookScreen s={s} color={s.color ?? color} anim={anim} flies={flies} />
+        <HookScreen s={s} color={s.color ?? color} anim={anim} />
         {s.callout ? <Callout x={s.callout.x} y={s.callout.y} color={s.color ?? color} until={s.callout.until} /> : null}
       </Sequence>
     ))}

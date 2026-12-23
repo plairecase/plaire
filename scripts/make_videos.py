@@ -41,7 +41,7 @@ FADE_T = 3                       # кадров кросс-фейда 3D ↔ р�
 from planner import templates                  # noqa: E402
 from planner import tr3d as tr3d_mod           # noqa: E402
 from planner import cutaway as cutaway_mod     # noqa: E402
-from planner import flight as flight_mod       # noqa: E402
+from planner import lines as lines_mod       # noqa: E402
 from render import front as front_mod           # noqa: E402
 from planner import story as story_mod         # noqa: E402
 from planner.templates import BUILDERS, Ctx    # noqa: E402
@@ -732,9 +732,9 @@ def quality_line(q: dict) -> str:
 
 
 def front_matte(p, public: Path, fetch, lib=None) -> None:
-    """Надпись за чехлом: где её пустил planner/flight (front), руки и чехол плана ложатся поверх букв (render/front). Вырезано
-    заранее, маски на Диске — fetch(файл) → путь, у 3D-сцены — рядом с клипом библиотеки, lib(файл) → путь. Не вышло — буквы
-    уходят перед чехлом, ролик собирается дальше."""
+    """Надпись за чехлом: где её пустил planner/lines (front), руки и чехол плана ложатся поверх букв (render/front). Вырезано
+    заранее, маски на Диске — fetch(файл) → путь, у 3D-сцены — рядом с клипом библиотеки, lib(файл) → путь. Не вышло —
+    надпись остаётся поверх чехла и гаснет до него, ролик собирается дальше."""
     t0, got, fps = time.time(), [], p.props.get("fps", 30)
     for k, c in enumerate(p.props.get("clips") or []):
         if not c.pop("front", None):
@@ -748,7 +748,7 @@ def front_matte(p, public: Path, fetch, lib=None) -> None:
         if r["ok"]:
             c["matte"] = rel
         else:
-            flight_mod.apart(p.props, k)
+            lines_mod.apart(p.props, k)
         got.append(r["ok"])
         print(f"    надпись за чехлом {c['src']}: " + (f"готово, расхождение {r['fit']}, {r['time_s']} с" if r["ok"] else f"нет — {r['why']}"),
               flush=True)
@@ -1594,18 +1594,18 @@ def main(argv=None) -> int:
             # владелец 22.12: щелчок — на каждом закрытии чехла, которое видит зритель
             live_click.place(p.sfx, p.props, p.segments, p.props.get("fps", 30), get_src, shots_by_id.get,
                              log=lambda m: print(m, flush=True))
-        fly_ = []
+        timed_ = []
         if told(p) and getattr(p, "bpm", None):
-            # буквы живут вместе с чехлом (владелец 22.12 «больше motion текста»): камера и щелчок уже посчитаны
+            # надписи истории: ответ — в долю, точка — на щелчок, чехол проходит перед буквами; камера и щелчок уже посчитаны
             try:
-                fly_ = flight_mod.assign(p.props, p.segments, p.sfx, float(p.bpm))
-                p.text_motion = flight_mod.presets(p.props)
-                print("  буквы: " + "; ".join(fly_ or ["без полёта"]), flush=True)
+                timed_ = lines_mod.assign(p.props, p.segments, p.sfx, float(p.bpm))
+                p.text_motion = lines_mod.presets(p.props)
+                print("  надписи: " + "; ".join(timed_ or ["как у ролика по шаблону"]), flush=True)
                 front_matte(p, REMOTION / "public", lambda f: drive.download(
                     f"{dcfg['state']}/{front_mod.FOLDER}", f, WORK / front_mod.FOLDER / f), lambda f: get_src(f"lib3d/{f}"))
-            except Exception as e:                       # noqa: BLE001 — полёт не должен ронять монтаж
-                print(f"  буквы: полёт не вышел ({str(e)[:120]})", flush=True)
-        if not fly_ and any((getattr(p, "script", None) or {}).get(k_) for k_ in ("bank", "story")):
+            except Exception as e:                       # noqa: BLE001 — анимация надписей не должна ронять монтаж
+                print(f"  надписи: времена не посчитаны ({str(e)[:120]})", flush=True)
+        if not timed_ and any((getattr(p, "script", None) or {}).get(k_) for k_ in ("bank", "story")):
             late_ = block2_mod.punch(p.props, p.sfx, 60.0 / float(p.bpm)) if getattr(p, "bpm", None) else 0.0
             if late_:
                 print(f"  развязка: через {late_:.2f} с после склейки, вместе со щелчком", flush=True)

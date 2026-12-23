@@ -393,6 +393,19 @@ def on_case(sc: dict, at: float, box: tuple[float, float], c: dict) -> bool:
     return at < bot + TEXT_GAP and at + _block(sc) + TEXT_GAP > top
 
 
+def level(placed: list[tuple[dict, tuple[float, float], dict]], wanted=()) -> bool:
+    """Одна высота для всех надписей ролика (владелец 23.12: «пусть он будет на одной высоте») — вне истории, где её
+    считает planner/story: первая из высот, на которой ни одна надпись не ложится на свой чехол. placed — [(надпись, верх и
+    низ чехла в кадре, клип)], wanted — высоты, о которых просил режиссёр. Такой высоты нет — каждая стоит, где стояла."""
+    from planner.story import TOPS
+    for top in dict.fromkeys([*wanted, *TOPS, *sorted(s["top"] for s, *_ in placed)]):
+        if all(top + _block(s) <= TEXT_LOW and not on_case(s, top, box, c) for s, box, c in placed):
+            for s, *_ in placed:
+                s["top"] = top
+            return True
+    return False
+
+
 def clear_text(plan, k: int, sg, box) -> str | None:
     """Надпись не на чехле — по кадрам того отрезка, что попал в ролик (visible.case_box: 4 к/с, после сдвига
     «чехол в кадре»). _place_text ставит надпись по замеру всего дубля (5 кадров), а чехол в отрезке поворачивается
@@ -741,7 +754,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     if layout0 not in LAYOUTS or anim not in TEXT_ANIMS:
         raise ScriptError(f"неизвестная раскладка/анимация {layout0}/{anim}")
     calm = pace in ("slow", "medium")
-    clips, segments, screens, sfx, chosen3, zone_notes = [], [], [], [], [], []
+    clips, segments, screens, sfx, chosen3, zone_notes, placed, asked = [], [], [], [], [], [], [], []
     t = 0.0
     for i, ch in enumerate(cast["chosen"]):
         b, s, d = ch["beat"], ch["shot"], ch["dur"]
@@ -902,9 +915,14 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                                       "— там чехол")
                 else:
                     screens[-1]["top"] = want_
+                    asked.append(want_)
             if i == 0 and getattr(ctx, "text_behind", None):
                 _text_behind(screens[-1], s, segments[-1], clips, c_before, d, ctx.text_behind)
+            if not ch.get("frame") and not screens[-1].get("behind"):
+                placed.append((screens[-1], box_, clips[-1]))
         t += d
+    if b2 and placed:
+        level(placed, asked)
 
     # луп: живой разбег дубля бита 1 прямо перед его кадром 0 (последний кадр ролика = первый)
     hard_stop = None

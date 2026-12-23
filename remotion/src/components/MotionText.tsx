@@ -5,12 +5,12 @@ import {VAR_FAMILY} from '../fonts';
 import {appleSpring, ease} from '../motion';
 import type {MotionSpec, TextScreen} from '../types';
 import {colorOf, glowOf, shadowOf} from './Hook';
-import {inFlight, isFlight, Letters, useHomes} from './Letters';
 
 /** Apple-style motion текста сценария (docs/apple-motion.md §3). Слова не меняются — только анимируются.
  *  Времена (вход, посадка на долю, акцент, выход) считает planner/motion.py; здесь только рисуем.
- *  Хук (вход settle) виден целиком на кадре 0: без прозрачности и размытия.
- *  Надпись появляется на своём месте и вверх не едет (владелец 23.12: «Я не хочу чтобы он поднимался»). */
+ *  Хук (вход settle) виден целиком на кадре 0 и стоит.
+ *  Надпись не ездит: появляется на своём месте и там же гаснет (владелец 23.12: «Я не хочу чтобы он поднимался»,
+ *  «Мне не нравится как текст уходит вниз, пусть он будет на одной высоте»). */
 
 const DOT_F = 4;                  // точка развязки встаёт за столько кадров до щелчка
 const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
@@ -106,28 +106,14 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
   const L = look(s);
   const color = colorOf(s.color ?? 'white');
   const dark = (s.color ?? 'white') === 'ink' && !L.plate;
-  const total = s.durationInFrames;
   const lines = s.text.split(' / ');
   const nWords = lines.reduce((k, l) => k + l.split(' ').filter(Boolean).length, 0);
   const e = m.enter;
   const ef = e.frames;
-  // буквы затягивает в чехол (Letters): их места — из этой же вёрстки
-  const flight = isFlight(m);
-  const {ref: homesRef, homes} = useHomes(flight, `${s.text}|${s.layout ?? 'L1'}`);
-  const flying = flight && inFlight(m, frame);
-
   // владелец 17.12 (вечер): «убери тряску текста» — после посадки надпись стоит неподвижно. Толчок в такт (pulse),
   // дрейф и микро-масштаб за показ убраны: сдвиг и масштаб на доли пикселя за кадр перерисовывали буквы каждый кадр
-  // и читались как дрожание. Движение текста — только вход, акцент и выход
-  const driftPx = 0;
-  let blockScale = 1;
+  // и читались как дрожание. Меняются только прозрачность, резкость и цвет — место и размер надписи никогда
   let blockOpacity = 1;
-  let blockBlur = 0;
-
-  if (e.preset === 'settle') {
-    // хук: уже на месте с кадра 0, посадка 1.02 → 1.00 (без прозрачности и размытия)
-    blockScale *= 1.02 - 0.02 * appleSpring({frame, fps, preset: 'smooth'});
-  }
   // разрядка «сходится»: строка растянута по ширине (scaleX, пробелы растут вместе со словами), без letter-spacing —
   // иначе строка на входе шире блока и переносится в 3 строки поверх чехла (ролик 03.12). До входа текста нет.
   let trackX = 1;
@@ -137,22 +123,11 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
     blockOpacity *= frame < e.start ? 0 : 0.6 + 0.4 * q;
   }
 
-  // выход
+  // уход — там же, где стояла: гаснет в расфокус
   const x = m.exit;
-  let split = 0;
-  if (x?.preset) {
-    const r = prog(frame, x.start, x.end, x.preset === 'split_reveal' ? 'move' : 'exit');
-    if (x.preset === 'blur_out') {
-      blockOpacity *= 1 - r;
-      blockBlur = Math.max(blockBlur, 8 * r);
-    } else if (x.preset === 'depth_push') {
-      blockOpacity *= 1 - r;
-      blockScale *= 1 - 0.15 * r;
-      blockBlur = Math.max(blockBlur, 8 * r);
-    } else if (x.preset === 'split_reveal') {
-      split = r;
-    }
-  }
+  const out = x?.preset ? prog(frame, x.start, x.end, 'exit') : 0;
+  blockOpacity *= 1 - out;
+  const blockBlur = 8 * out;
 
   // вход по словам: последнее слово садится ровно на долю (e.land), остальные раньше на stagger
   let k = 0;
@@ -183,7 +158,7 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
         transformOrigin: '50% 60%', filter: p < 0.97 ? `blur(${((1 - p) * 10).toFixed(1)}px)` : undefined};
     } else if (e.preset === 'word_cascade') {
       const p = frame < t0 ? 0 : appleSpring({frame, fps, preset: e.spring ?? 'snappy', delay: t0});
-      st = {...st, opacity: Math.min(1, p * 2), transform: `translateY(${-(1 - p) * 20}px)`};   // сверху вниз
+      st = {...st, opacity: Math.min(1, p)};
     }
     const isAccent = m.accent && m.accent.word === i;
     const inner = isAccent
@@ -226,75 +201,20 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
     );
   });
 
-  // те же строки без анимации: у контурного эха и для замера мест букв
-  let kw = 0;
-  const plain = lines.map((ln, li) => (
-    <div key={li}>
-      <div style={{position: 'relative', display: 'inline-block'}}>
-        {(ln.includes(' · ') ? ln.split(/(?<= ·) /) : [ln]).map((part, gi, parts) => (
-          <span key={gi} style={parts.length > 1 ? {display: 'inline-block', whiteSpace: 'nowrap'} : undefined}>
-            {part.split(' ').filter(Boolean).map((w, wi) => (
-              <span key={wi} data-w={kw++} style={{marginRight: '0.22em', display: 'inline-block'}}>{w}</span>
-            ))}
-          </span>
-        ))}
-      </div>
-    </div>
-  ));
-
-  const block = (clip?: string, dy = 0, over: React.CSSProperties = {}, sc = 1, content: React.ReactNode = body) => (
-    <div style={{position: 'absolute', top: s.top ?? 300, fontFamily: `'${VAR_FAMILY}', sans-serif`, fontWeight: L.weight,
-      color: L.plate ? palette.on_photo : color, textShadow: L.plate ? undefined : s.glow ? glowOf(s.glow) : shadowOf(s.color ?? 'white'),
-      textWrap: 'balance', ...L.style, letterSpacing: L.style.letterSpacing,
-      opacity: blockOpacity * (split ? 1 - split : 1),
-      transform: `translate(${driftPx.toFixed(2)}px, ${dy.toFixed(2)}px) scale(${(blockScale * sc).toFixed(4)})`,
-      transformOrigin: L.style.textAlign === 'center' ? '50% 50%' : '0% 50%',
-      filter: blockBlur > 0.2 ? `blur(${blockBlur.toFixed(1)}px)` : undefined,
-      clipPath: clip, ...over}}>
-      {content}
-    </div>
-  );
-
-  // контурное эхо (кинетическая типографика референсов): два контура той же надписи расходятся от неё и гаснут.
-  // Только контур (без заливки) — чехол под ним виден; слова те же
-  const ec = m.echo;
-  const echoes = ec && frame >= ec.at && frame < ec.at + ec.frames && !L.plate ? [-1, 1].map((dir, j) => {
-    // контуры расходятся вверх и вниз от надписи (стопка контурного текста из референса) и гаснут
-    const q = prog(frame, ec.at + 0.15 * j * ec.frames, ec.at + ec.frames, 'enter');
-    if (q <= 0 || q >= 1) return null;
-    return <React.Fragment key={`echo${j}`}>{block(undefined, dir * (18 + 110 * q), {color: 'transparent', textShadow: 'none',
-      WebkitTextStroke: `3px ${L.plate ? palette.on_photo : color}`, opacity: 0.8 * (1 - q) * blockOpacity}, 1, plain)}</React.Fragment>;
-  }) : null;
-
-  // мягкая тень сверху на пёстром/светлом фоне под белым текстом (как в ScriptText; только apple)
-  const gone = x?.preset === 'into_case' ? prog(frame, x.start, x.end, 'move') : 0;
-  const inP = (e.preset === 'settle' ? 1 : prog(frame, e.start, ready, 'enter')) * (1 - gone);
+  const inP = e.preset === 'settle' ? 1 : prog(frame, e.start, ready, 'enter');
   const top = s.top ?? 300;
-  const scrim = s.scrim && !L.plate && m.style === 'apple' ? (
-    <div style={{position: 'absolute', left: 0, right: 0, top: Math.max(0, top - 160), height: 560,
-      opacity: 0.9 * inP * blockOpacity * (1 - split),
-      background: scrimBackground(s.scrimAlpha)}} />
-  ) : null;
-
-  if (split > 0) {
-    // split_reveal: строка «разрезается» по горизонтали, половины уходят вверх и вниз
-    return <>{scrim}{block('inset(0 0 50% 0)', -60 * split)}{block('inset(50% 0 0 0)', 60 * split)}</>;
-  }
-  if (flight) {
-    const left = Number(L.style.left ?? TEXT_LEFT);
-    const swept = m.accent?.preset === 'color_sweep' && frame >= m.accent.land ? m.accent.word : -1;
-    const tint = dark ? palette.cognac : palette.tan;
-    return (
-      <>
-        {scrim}
-        <div ref={homesRef} aria-hidden style={{position: 'absolute', visibility: 'hidden', top: s.top ?? 300,
-          fontFamily: `'${VAR_FAMILY}', sans-serif`, fontWeight: L.weight, textWrap: 'balance', ...L.style}}>{plain}</div>
-        {flying
-          ? homes && block(undefined, 0, {height: 0}, 1, <Letters homes={homes} m={m} frame={frame} fps={fps} left={left}
-            top={s.top ?? 300} colorOf={(h) => (h.word === swept ? tint : undefined)} />)
-          : block()}
-      </>
-    );
-  }
-  return <>{scrim}{echoes}{block()}</>;
+  return (
+    <>
+      {/* мягкая тень сверху на пёстром/светлом фоне под белым текстом (как в ScriptText; только apple) */}
+      {s.scrim && !L.plate && m.style === 'apple' ? (
+        <div style={{position: 'absolute', left: 0, right: 0, top: Math.max(0, top - 160), height: 560,
+          opacity: 0.9 * inP * blockOpacity, background: scrimBackground(s.scrimAlpha)}} />
+      ) : null}
+      <div style={{position: 'absolute', top, fontFamily: `'${VAR_FAMILY}', sans-serif`, fontWeight: L.weight,
+        color: L.plate ? palette.on_photo : color, textShadow: L.plate ? undefined : s.glow ? glowOf(s.glow) : shadowOf(s.color ?? 'white'),
+        textWrap: 'balance', ...L.style, opacity: blockOpacity, filter: blockBlur > 0.2 ? `blur(${blockBlur.toFixed(1)}px)` : undefined}}>
+        {body}
+      </div>
+    </>
+  );
 };

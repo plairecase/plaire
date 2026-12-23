@@ -155,7 +155,6 @@ def test_motion_presets_hook_and_beats():
         tl = motion.timeline(sc, 30)
         assert all(a["curve"] != "linear" for a in tl)
         assert len(p.text_motion) >= 4
-        assert sum(1 for x in p.text_motion if x in motion.HEAVY) <= 2
         assert all(a["overshoot"] <= (0.08 if a["spring"] == "magnet" else 0.03) for a in tl)
     assert motion.pick_accent("Hidden magnet. / Ultra-slim.", "slim") == 2
 
@@ -502,18 +501,16 @@ def test_sfx_zoom_cuts_also_alternate():
     assert "hit" in by_cut[clips[1]["from"]]
 
 
-def test_split_exit_only_on_big_text():
-    """Ролик 18.12: на L3 (70 px) уход «разрез строки» читался как перечёркнутый / двоящийся текст — только L1/L2."""
+def test_every_caption_fades_where_it_stands():
+    """Владелец 23.12: «пусть он будет на одной высоте» — уход у надписи один, на своём месте, в любой раскладке."""
     from planner import motion
-    seen = {"L1": set(), "L3": set()}
-    for lay in seen:
-        for seed in range(40):
+    for lay in ("L1", "L3"):
+        for seed in range(12):
             sc = [{"from": 70 * k, "durationInFrames": 70, "text": t, "role": r, "layout": lay}
                   for k, (t, r) in enumerate([("Why not just a wallet?", "hook"), ("01 — Holds 2, flat", "answer"),
                                               ("02 — Hidden magnetic closure", "answer"), ("plaire.eu", "cta")])]
             motion.assign(sc, "apple", 60 / 100, 30, random.Random(seed))
-            seen[lay] |= {(s["motion"].get("exit") or {}).get("preset") for s in sc}
-    assert "split_reveal" in seen["L1"] and "split_reveal" not in seen["L3"], seen
+            assert {(s["motion"].get("exit") or {}).get("preset") for s in sc} <= {"blur_out", None}
 
 
 def test_beat_step_does_not_drift_by_the_end_of_the_video():

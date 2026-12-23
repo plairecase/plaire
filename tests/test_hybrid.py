@@ -145,11 +145,11 @@ def test_pro_edit_impact_whoosh_and_dark_text_ends_before_flash():
 
 def test_end_early_moves_motion_exit():
     s = {"durationInFrames": 60, "motion": {"enter": {"land": 12}, "accent": {"land": 58},
-                                            "exit": {"preset": "depth_push", "start": 52, "end": 60},
+                                            "exit": {"preset": "blur_out", "start": 52, "end": 60},
                                             "pulse": {"start": 12, "end": 52}}}
     hybrid._end_early(s, 4)
     m = s["motion"]
-    assert s["durationInFrames"] == 56 and m["exit"] == {"preset": "depth_push", "start": 48, "end": 56}
+    assert s["durationInFrames"] == 56 and m["exit"] == {"preset": "blur_out", "start": 48, "end": 56}
     assert m["accent"] is None and m["pulse"]["end"] == 48
 
 

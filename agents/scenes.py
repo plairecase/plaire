@@ -69,7 +69,7 @@ def chains(script: dict, shots: list[dict], ctx, take: list[str] | None = None) 
         unit, _ = sv.grid_unit([k * 60.0 / bpm for k in range(64)], "medium")
         with contextlib.redirect_stdout(io.StringIO()):                                  # пробные подборы в журнал не пишем
             got = story.pick(sc, shots, ctx, unit, bpm, only=take)
-        if got["ok"] and bool(got["chosen"][1].get("lib3d")) == bool(script.get("act3d")) and all(c["frame"][2] is not None for c in got["chosen"] if c["beat"].get("on_screen")):
+        if got["ok"] and bool(got["chosen"][1].get("lib3d")) == bool(script.get("act3d")) and not any(c.get("crowded") for c in got["chosen"]):
             out.append(got)
     return out
 
