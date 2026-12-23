@@ -96,4 +96,18 @@ def test_library_knows_the_scenes_and_shoots_only_the_needed_colour():
     assert lp.colors_of("sc_mo_rise") == lp.COLORS and lp.colors_of("two_colours") == ("cognac",)
     keys = {s: lp.script_hash(s) for s in hero.SHOTS}
     assert len(set(keys.values())) == 3
-    assert keys["sc_mx_drop"] == "266d115344"                       # эта сцена не менялась: её клип остаётся (library_plan.SAME_LOOK)
+
+
+def test_scenes_are_sunny():
+    """Владелец 23.12: «добавь больше солнечного» света «в 3д клипах»: яркое тёплое солнце с чёткой тенью, а не ровный свет;
+    у воды и ступеней — голубое небо. Полос и узоров на стенах нет (17.12): сетка света — только на дне под водой."""
+    src = open(hero.__file__, encoding="utf-8").read()
+    body = {s: src[src.index(f"def {s}("):src.index("return _act", src.index(f"def {s}("))] for s in hero.SHOTS}
+    suns = {"sc_mx_lake": 7.4, "sc_mx_drop": 6.2, "sc_mx_hall": 8.8}
+    assert all(f", {p}, SUNLIT" in body[s] for s, p in suns.items()) and "kit.shade(" not in "".join(body.values())
+    r, _, b = hero.SUNLIT
+    assert r == 1.0 and 0.7 < b < 0.85                               # тёплое, но не оранжевое
+    assert "kit.sun(az, el, power, warm, 2.6)" in src                # солнце почти точка: край тени чёткий
+    low, high = (hero.kit.rgb(c) for c in hero.SKY)
+    assert high[2] > high[0] + 0.15 and low[0] > low[2]              # вверху голубое, у горизонта светлое тёплое
+    assert "seaside(" in body["sc_mx_lake"] and "water.bed(" in body["sc_mx_lake"] and "shot, SKY," in body["sc_mx_hall"]

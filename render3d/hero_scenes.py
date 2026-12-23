@@ -17,8 +17,9 @@
     sc_mx_hall   чёрный чехол распахивается, и ровный пол вокруг него поднимается полукругом ступеней: зал — для двоих
 
 Движение — как у брошенных вещей: быстро со смазом, долго тормозит, не замирает; камера обходит дугой, поэтому планы
-сдвигаются друг относительно друга. Свет, штукатурка и цвета — как в motion_scenes (фото plaire.eu). Главный удар (HIT)
-монтаж ставит на долю музыки.
+сдвигаются друг относительно друга. Штукатурка и цвета — как в motion_scenes (фото plaire.eu), свет — открытое солнце ясного
+дня: белая стена, голубое небо, чёткие тени (владелец 23.12: «добавь больше солнечного» света «в 3д клипах»). Главный удар
+(HIT) монтаж ставит на долю музыки.
 
 python -m render3d.hero_scenes --shot sc_mx_lake --color cognac --out …   — как у других сцен (зовёт library_plan)
 """
@@ -43,11 +44,11 @@ SHOTS = {
 }
 HIT = {"sc_mx_lake": 0.984, "sc_mx_drop": 2.17, "sc_mx_hall": 0.848}  # секунда главного удара от начала клипа
 SCENES = {
-    "sc_mx_lake": {"set": "тихая вода и круглое окно в стене", "light": "низкое солнце слева, за окном светлое небо", "camera": "обходит дугой",
+    "sc_mx_lake": {"set": "прозрачная вода, белая стена с круглым окном, за ним море", "light": "яркое солнце слева, голубое небо", "camera": "обходит дугой",
                    "action": "чехол раскрывается, по воде расходятся два круга", "end_at": 1.0, "accent": 0.984},
-    "sc_mx_drop": {"set": "стена с круглым окном из колец, за ней круглый стол", "light": "низкое солнце слева", "camera": "ныряет в окно",
+    "sc_mx_drop": {"set": "стена с круглым окном из колец, за ней круглый стол", "light": "яркое солнце слева", "camera": "ныряет в окно",
                    "action": "пролетает кольца и ложится", "end_at": 1.0, "accent": 2.17},
-    "sc_mx_hall": {"set": "полукруг каменных ступеней", "light": "вечернее солнце слева", "camera": "обходит дугой",
+    "sc_mx_hall": {"set": "полукруг каменных ступеней под голубым небом", "light": "яркое солнце слева", "camera": "обходит дугой",
                    "action": "чехол раскрывается, вокруг поднимаются ступени", "end_at": 1.0, "accent": 0.848},
 }
 # поза чехла в кадре у склейки: поворот и место середины закрытой половины в осях камеры (x вправо, y вниз, z вперёд, см),
@@ -65,6 +66,7 @@ END = {
 LENS = 50.0                                                        # мм при кадре 36 мм по высоте
 FSTOP = {"sc_mx_lake": 2.0, "sc_mx_drop": 2.2, "sc_mx_hall": 2.0}
 STONE, CREAM, SAND, DUNE, TABLE = "#E7E2DA", "#DCD2C2", "#CEC4B3", "#BFAE9F", "#CFCBC8"
+SUNLIT = (1.0, 0.90, 0.78)                                         # солнце ясного дня: «больше солнечного освещения» (владелец 23.12)
 TONE = {
     "sc_mx_lake": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 1.2, "value": 4.6}},
     "sc_mx_drop": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 0.8, "value": 4.8}},
@@ -247,10 +249,12 @@ def swing(t: float) -> float:
     return min(FLAP * crit(t + 0.09, 0.070) + 6.0 * knock(t - 0.1, 0.25, 2.2), 180.0)
 
 
-def _light(shot: str, wall: str, sun: tuple, sky: float, glow: float):
+def _light(shot: str, wall: str | tuple, sun: tuple, sky: float, glow: float):
+    """wall — цвет комнаты или небо (у горизонта, выше) у сцены под открытым небом."""
     az, el, power, warm = sun
-    kit.sky(wall, wall, (0.76, 0.83, 0.92), sky)
-    kit.sun(az, el, power, warm, 4.5)
+    low, high = (wall, wall) if isinstance(wall, str) else wall
+    kit.sky(low, high, (0.76, 0.83, 0.92), sky, 24.0)
+    kit.sun(az, el, power, warm, 2.6)
     kit.card((-46, -44, 46), (0, 0, 8), (52, 60), glow, (1.0, 0.97, 0.93))        # окно за камерой: блик на коже и фольге
     return az, el
 
@@ -261,6 +265,7 @@ def _floor(mat, z: float = 0.0):
 
 # ------------------------------------------------------------------ над водой: чехол раскрылся — от каждой половины пошёл круг
 T_LAKE = SHOTS["sc_mx_lake"][1] / FPS
+SEA, SKY = ("#8FA9B0", "#BACBCE"), ("#F7F0E4", "#A9C6DB")           # за окном: море ближе и у горизонта, небо у горизонта и выше
 MOON = (1.5, 15.0, 10.5, 30.0)                                      # круглое окно: x, высота середины, радиус, где стена, см
 DROPS = ((-4.4, -5.0), (4.4, -5.0))                                 # откуда по воде идут круги: под половинами чехла, x и y
 WAVE = (13.0, 3.0, 3.4, 0.16, 1.2)                                  # круг (water.py): ход, см/с; волна; ширина; высота; тает за, с
@@ -298,33 +303,36 @@ def lake(c: float) -> dict:
     return {"at": at, "q": q, "pivot": pivot, "flap": flap}
 
 
-def dusk(low: str, high: str, y: float, z0: float, z1: float):
-    """Небо за окном: у горизонта теплее. Видно в нём самом и в воде, комнату не освещает."""
+def seaside(y: float, z0: float, line: float, z1: float):
+    """Солнечный день за окном: море до горизонта line и небо над ним (z0…z1, см). Видно в окне и в воде, комнату не освещает."""
     from render3d.case_look import _G
-    g = _G("dusk")
-    z, e = g.node("ShaderNodeSeparateXYZ"), g.node("ShaderNodeEmission")
+    g = _G("seaside")
+    z, e, r = g.node("ShaderNodeSeparateXYZ"), g.node("ShaderNodeEmission"), g.node("ShaderNodeValToRGB")
     g.link(g.node("ShaderNodeNewGeometry").outputs["Position"], z.inputs[0])
-    m = g.node("ShaderNodeMix")
-    m.data_type = "RGBA"
-    g.link(g.ramp(z.outputs[2], z0 * CM, z1 * CM), m.inputs["Factor"])
-    m.inputs["A"].default_value, m.inputs["B"].default_value = (*kit.rgb(low), 1), (*kit.rgb(high), 1)
-    g.link(m.outputs["Result"], e.inputs["Color"])
-    e.inputs["Strength"].default_value = 0.95
+    g.link(g.ramp(z.outputs[2], z0 * CM, z1 * CM, smooth=False), r.inputs["Fac"])
+    at = (line - z0) / (z1 - z0)
+    stops = r.color_ramp.elements
+    for x in (at, at + 0.012):
+        stops.new(x)
+    for stop, x, code in zip(stops, (0.0, at, at + 0.012, 1.0), SEA + SKY):
+        stop.position, stop.color = x, (*kit.rgb(code), 1)
+    g.link(r.outputs["Color"], e.inputs["Color"])
+    e.inputs["Strength"].default_value = 1.0
     g.link(e.outputs[0], next(x for x in g.nt.nodes if x.type == "OUTPUT_MATERIAL").inputs["Surface"])
-    ob = kit.mesh("dusk", [(-90, y, -60), (90, y, -60), (90, y, 60), (-90, y, 60)], [(0, 1, 2, 3)], g.m, False)
+    ob = kit.mesh("seaside", [(-90, y, -60), (90, y, -60), (90, y, 60), (-90, y, 60)], [(0, 1, 2, 3)], g.m, False)
     ob.visible_diffuse = ob.visible_shadow = False
     return ob
 
 
 def sc_mx_lake(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
     shot = "sc_mx_lake"
-    az, el = _light(shot, CREAM, (-146.0, 33.0, 5.4, (1.0, 0.87, 0.73)), 0.38, 34.0)
+    _light(shot, STONE, (-150.0, 26.0, 7.4, SUNLIT), 0.34, 34.0)
     x, z, r, y = MOON
-    kit.shade(az, el, (0, y, 30), edge=9.0, tilt=52.0, far=70.0)
-    dusk("#F2D6B4", "#F3ECDF", y + 9, 4.0, 26.0)
-    kit.opening(kit.round_hole(r, z, 160), kit.plaster(CREAM), y, 6.0, edge=0.5, x=x)
-    kit.block(-300, 300, -300, 300, -9, -7, kit.plaster("#4A4239", 0.4), 0)
-    water.surface(frames, HIT[shot], WAVE, tuple(((a - 1.2, a + 1.2, b - 1.2, b + 1.2), 0.05 * k, 1.0) for k, (a, b) in enumerate(DROPS)))
+    seaside(y + 9, 0.0, 15.0, 30.0)
+    kit.opening(kit.round_hole(r, z, 160), kit.plaster(STONE), y, 6.0, edge=0.5, x=x)
+    rings = tuple(((a - 1.2, a + 1.2, b - 1.2, b + 1.2), 0.05 * k, 1.0) for k, (a, b) in enumerate(DROPS))
+    water.bed(frames, HIT[shot], WAVE, rings, -5.0, "#D5DCDD", 0.50)
+    water.surface(frames, HIT[shot], WAVE, rings, 0.0, "#D0E2E8", 0.05, 1.38)
     return _act(shot, color, frames, detail, nodes)
 
 
@@ -384,7 +392,7 @@ def drop(c: float) -> dict:
 def sc_mx_drop(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
     shot = "sc_mx_drop"
     kit.sky(DUNE, DUNE, (0.76, 0.83, 0.92), 0.52)
-    kit.sun(-137.0, 24.0, 4.7, (1.0, 0.88, 0.76), 8.0)
+    kit.sun(-137.0, 24.0, 6.2, SUNLIT, 2.6)
     kit.card((-40, -120, 40), (0, 0, 0), (70, 70), 60.0, (1.0, 0.97, 0.93))
     for radius, deep, code in ((24.0, 0.0, TABLE), (37.0, 5.0, SAND), (55.0, 10.0, DUNE)):      # круглые ступени: вид сверху
         step = kit.puck(radius, 7.0, kit.plaster(code, 0.35), 0.6)
@@ -456,13 +464,11 @@ def tier(r: float, mat, edge: float = 0.5):
 
 def sc_mx_hall(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
     shot = "sc_mx_hall"
-    az, el = _light(shot, DUNE, (-148.0, 27.0, 4.6, (1.0, 0.83, 0.65)), 0.34, 34.0)
-    kit.shade(az, el, (0, 27, 30), edge=9.0, tilt=52.0, far=70.0)
-    _floor(kit.plaster(SAND, 0.4))
-    for k, code in enumerate(("#DFD6C9", "#D8CDBD", "#D1C5B4", "#C9BBA9", "#C3B3A2")[:ROWS["n"]], 1):
+    _light(shot, SKY, (-168.0, 34.0, 8.8, SUNLIT), 0.34, 34.0)
+    _floor(kit.plaster("#D2CABE", 0.4))
+    for k, code in enumerate(("#E0D8CD", "#D9CFC2", "#D2C7B9", "#CABDAE", "#C4B6A7")[:ROWS["n"]], 1):
         moved(tier(ROWS["r"] + ROWS["deep"] * (k - 1), kit.plaster(code, 0.4)), frames,
               lambda c, k=k: ((0.0, 0.0, row(k, c) - 0.05), (0.0, 0.0, 0.0)))
-    kit.block(-120, 120, 52.0, 56.0, -6, 140, kit.plaster(DUNE), 0)
     return _act(shot, color, frames, detail, nodes)
 
 
