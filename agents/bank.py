@@ -99,10 +99,11 @@ def build(cfg: dict, state: dict, day: dt.date, e: dict, places: list[tuple], fo
     # тестовые прогоны зритель не видел: шутка, которую только проверяли, не «похожа на прошлый ролик»
     old = [r for r in state["archive"] if r.get("origin") != "test"]
     for color, world, scene in spots(e, places, found, day):
-        c = raw(e, cfg, color, world, scene)
-        errs, sc = chk.check(c, script(e, c, cfg, day), cfg, state["shots"], places, old)
-        if not errs:
-            return c, sc
+        for line in filter(None, (e["inside"], e.get("inside_short"))):              # над чехлом бывает место только на одну строку
+            c = raw({**e, "inside": line}, cfg, color, world, scene)
+            errs, sc = chk.check(c, script(e, c, cfg, day), cfg, state["shots"], places, old)
+            if not errs:
+                return c, sc
     return None
 
 

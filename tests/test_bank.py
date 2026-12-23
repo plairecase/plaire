@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from agents import bank, checks, evening, fixes, formats as fm, llm, writer
+from agents import bank, checks, evening, fixes, formats as fm, llm, scenes, writer
 from planner import script_video as sv
 from tests.test_agents import CFG, DAY, FakeClient, _msg, _row, _shot, _spend
 
@@ -52,6 +52,23 @@ def test_every_entry_passes_the_same_rules_as_the_writer(e):
     cap = sc["captions"]["tiktok"]
     assert "plaire.eu" in cap and cap.count("#") == 3 and "#fyp" not in cap and len(e["caption"]) <= 60
     assert e["pinned"].endswith("? 👇")
+
+
+def test_long_answer_has_a_one_row_wording():
+    """23.12: у части сцен над чехлом место на одну строку экрана — ответ в две строки туда не встаёт."""
+    for e in ITEMS:
+        assert scenes.rows(e.get("inside_short") or e["inside"]) == 1, e["id"]
+        assert scenes.rows(e["hook"]) <= 2 or e["id"] == "twist", e["id"]
+        if e.get("inside_short"):
+            c = bank.raw({**e, "inside": e["inside_short"]}, CFG, "black", WORLD)
+            assert checks.check(c, writer.to_script(c, CFG, DAY, 0), CFG, None, [("punchline", "black", WORLD)], [])[0] == [], e["id"]
+
+
+def test_short_wording_is_used_where_the_long_one_does_not_fit(monkeypatch):
+    e = next(x for x in ITEMS if x["id"] == "deserve")
+    monkeypatch.setattr(bank.chk, "check", lambda c, sc, *a: (["нет кадров"] if scenes.rows(sc["beats"][1]["on_screen"]) > 1 else [], sc))
+    c, sc = bank.build(CFG, _state(), DAY, e, ALLOWED)
+    assert sc["beats"][1]["on_screen"] == e["inside_short"] and sc["bank"] == "deserve" and sc["hook"]["text"] == [e["hook"]]
 
 
 def test_entries_are_all_different():
