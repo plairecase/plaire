@@ -40,6 +40,7 @@ FADE_T = 3                       # кадров кросс-фейда 3D ↔ р�
 from planner import templates                  # noqa: E402
 from planner import tr3d as tr3d_mod           # noqa: E402
 from planner import cutaway as cutaway_mod     # noqa: E402
+from planner import flight as flight_mod       # noqa: E402
 from planner import story as story_mod         # noqa: E402
 from planner.templates import BUILDERS, Ctx    # noqa: E402
 from render3d import leather as leather_mod    # noqa: E402
@@ -277,22 +278,47 @@ def rows_tone(rows: list) -> dict:
     return max((text_tone(g, ink_ok=False) for g in rows), key=lambda t: t.get("scrimAlpha", 0.0))
 
 
+GLOW_LUM, GLOW_DARK, GLOW_WORD = 0.52, 0.22, 0.45      # фон под словами светлый; тёмного под всеми и под одним — не больше
+
+
+def glow_tone(words: list) -> dict | None:
+    """Светлая сцена, а под строкой — предметы (проба 23.12: хук над часами и флаконом стал белым, и на светлой стене
+    под ним легла тёмная полоса на весь кадр). Здесь надпись остаётся тёмной, а от предметов её отделяет мягкий ореол
+    цвета самой стены: на стене его не видно. words — пиксели BGR под каждым словом. None — сцена не светлая."""
+    import numpy as np
+    px = [np.asarray(w, dtype=float).reshape(-1, 3) for w in words if np.asarray(w).size]
+    if not px:
+        return None
+    lum = [w @ np.array([0.114, 0.587, 0.299]) / 255 for w in px]
+    every = np.concatenate(lum)
+    dark, worst = float((every < 0.35).mean()), max(float((v < 0.35).mean()) for v in lum)
+    if every.mean() < GLOW_LUM or dark > GLOW_DARK or worst > GLOW_WORD:
+        return None
+    wall = np.median(np.concatenate(px)[every >= max(0.55, float(np.median(every)))], axis=0) if (every >= 0.55).any() \
+        else np.array([240.0, 244.0, 245.0])
+    mid = float((every < 0.62).mean())
+    return {"color": "ink", "scrim": False, "glow": [*(int(round(v)) for v in wall[::-1]), round(min(0.9, 0.5 + mid), 2)],
+            "measured": {"lum": round(float(every.mean()), 2), "dark": round(dark, 2), "mid": round(mid, 2)}}
+
+
 ACCENT_MIN, ACCENT_LOST = 2.0, 0.18     # контраст цветного слова с фоном; какой доле фона под словом можно быть ниже
 
 
-def accent_lost(px, top: float, alpha: float) -> float:
-    """Доля фона, на которой слово цвета акцента (palette.tan — на белой надписи) сливается с картинкой.
+def accent_lost(px, top: float, alpha: float, color: str = "tan", glow: float = 0.0) -> float:
+    """Доля фона, на которой слово цвета акцента (palette.tan — на белой надписи, cognac — на тёмной) сливается с картинкой.
     px — пиксели BGR под словом (сверху вниз); top — их верх относительно верха надписи, px; alpha — сила затемнения
-    (градиент — как в MotionText: scrimBackground на 560 px, начиная на 160 px выше надписи)."""
+    (градиент — как в MotionText: scrimBackground на 560 px, начиная на 160 px выше надписи); glow — сила ореола."""
     import numpy as np
     def lum(v):
         v = np.where(v > 0.04045, ((v + 0.055) / 1.055) ** 2.4, v / 12.92)
         return v @ np.array([0.0722, 0.7152, 0.2126])
     px = np.asarray(px, dtype=float) / 255.0
+    if glow:                                                # у самой буквы ореол светлит фон примерно наполовину
+        px = px + (np.percentile(px, 85) - px).clip(0) * 0.5 * glow
     y = (np.arange(px.shape[0]) + top + 160) / 560
     k = 1 - 0.9 * alpha * np.interp(y, [0, 0.35, 0.65, 1], [0, 1, 0.8, 0])
     bg = lum(px * k[:, None, None])
-    tan = json.loads((ROOT / "brand.json").read_text())["palette"]["tan"]
+    tan = json.loads((ROOT / "brand.json").read_text())["palette"][color]
     tan = float(lum(np.array([int(tan[i:i + 2], 16) / 255 for i in (5, 3, 1)])))
     c = (np.maximum(bg, tan) + 0.05) / (np.minimum(bg, tan) + 0.05)
     return float((c < ACCENT_MIN).mean())
@@ -329,6 +355,92 @@ def card_tone(props: dict, read) -> str | None:
     elif ef.get("fixed"):                               # сцена Blender: белый логотип, тень — только на светлом фоне
         ef.update(color="white", scrim=shade)
     return "ink" if ink else "white"
+
+
+def push_scale(clip: dict, f: int) -> float:
+    s0, s1 = clip.get("pushIn") or [1.0, 1.0]
+    return s0 + (s1 - s0) * max(0, min(1, f / max(1, clip["durationInFrames"])))
+
+
+def text_colors(p, read=None) -> None:
+    """Цвет текста — по кадру, который реально будет под текстом (после кадрирования и стабилизации):
+    ink только на светлом спокойном фоне, иначе белый с тенью (fix-01 §3, fix-03)."""
+    import cv2
+    from agents.beats import screen_rows
+    read = read or (lambda c, f: pose3d.read_frame(REMOTION / "public" / c["src"], f))
+    from planner.motion import dur_frames
+    apple3d = {l["from"] for l in p.props.get("threeD") or [] if l.get("type") in ("hero_reveal", "light_line")}
+    size_ids = {c_["shot"] for c_ in getattr(p, "cast", None) or [] if c_.get("size")}
+    for sc in p.props["screens"]:
+        if sc.get("three") or sc["from"] in apple3d:
+            continue                                 # под текстом 3D на светлом фоне — цвет задал план
+        mid = sc["from"] + sc["durationInFrames"] // 2
+        clip = next((c for c in reversed(p.props["clips"]) if c["from"] <= mid < c["from"] + c["durationInFrames"]
+                     and c.get("src")), None)
+        if not clip:
+            continue
+        top = int(sc.get("top") or 300)
+        block = 200 if sc.get("eyebrow") else 140
+        off = clip.get("offsetY", 0)
+        step = {"L1": 104, "L3": 84}.get(sc.get("layout") or "L1")        # высота строки — как в MotionText
+        words = screen_rows(sc["text"], sc.get("layout") or "L1") if step and not sc.get("eyebrow") else []
+        bands, spots, frs = [], [], []
+        # надпись стоит, а чехол и руки под ней ходят: у истории смотрим её начало, середину и конец
+        when = (0.12, 0.5, 0.88) if told(p) and sc.get("motion") else (0.5,)
+        for part in when:
+            f_ = min(max(0, sc["from"] + int(sc["durationInFrames"] * part) - clip["from"]), clip["durationInFrames"] - 1)
+            try:
+                frs.append((read(clip, f_), push_scale(clip, f_)))
+            except Exception:                        # noqa: BLE001
+                continue
+
+        def under(ya, yb, xa=120, xb=960, i=-1):
+            """Кусок кадра под местом на экране (px экрана) — с учётом наезда и сдвига плана."""
+            fr, sc_ = frs[i if i >= 0 else len(frs) // 2]
+            a, b = (960 + (y - 960 - off) / sc_ for y in (ya, yb))
+            return fr[int(max(0, a)):int(min(1920, b)), int(540 + (xa - 540) / sc_):int(540 + (xb - 540) / sc_)]
+
+        for i in range(len(frs)):
+            bands += [under(top + k * step, top + k * step + block, i=i) for k in range(len(words))] \
+                or [under(top, top + block, i=i)]
+            spots += [under(top + k * step + 12, top + k * step + 96, 120 + x_, 120 + x_ + w_, i=i)
+                      for k, row in enumerate(words) for _, x_, w_ in row]
+        bands = [b for b in bands if b.shape[0] >= 10]
+        if not bands:
+            continue
+        for key in ("scrimAlpha", "glow"):
+            sc.pop(key, None)
+        sc.update(rows_tone([cv2.cvtColor(b, cv2.COLOR_BGR2GRAY).astype(float) for b in bands]))
+        if sc["color"] == "white" and sc.get("scrim") and sc.get("motion") and (sc.get("layout") or "L1") == "L1":
+            sc.update(glow_tone(spots) or {})
+            if sc.get("glow"):
+                sc.pop("scrimAlpha", None)
+        # план масштаба владельца (IMG_1951): над чехлами растение и предметы — места без пестроты в безопасной
+        # зоне нет; ролик x21a: «растение перекрывает текст, читаемость падает» → тёмная подложка под надписью
+        k_ = p.props["clips"].index(clip)
+        if sc.get("layout", "L1") == "L1" and sc.get("scrim") and k_ < len(p.segments) \
+                and p.segments[k_].shot_id in size_ids:
+            if getattr(p, "block2", False):
+                # Блок 2: без тёмных плашек («дёшево») — самый плотный мягкий градиент под белым текстом
+                sc.update(color="white", scrim=True, scrimAlpha=0.62)
+            else:
+                sc.update(box=True, color="white", scrim=False)
+                sc.pop("scrimAlpha", None)
+        acc = (sc.get("motion") or {}).get("accent") or {}
+        flat = [(w, k) for k, row in enumerate(words) for w in row]
+        if acc.get("preset") == "color_sweep" and (sc["color"] == "white" or sc.get("glow")) and acc.get("word", 99) < len(flat):
+            (_, x_, w_), k = flat[acc["word"]]
+            if sc.get("layout") == "L3":               # строки по центру
+                x_ += (840 - words[k][-1][1] - words[k][-1][2]) / 2
+            lost = accent_lost(under(top + k * step + 12, top + k * step + 96, 120 + x_, 120 + x_ + w_), k * step + 12,
+                               (sc.get("scrimAlpha") or 0.38) if sc.get("scrim") else 0.0,
+                               *(("cognac", sc["glow"][3]) if sc.get("glow") else ()))
+            if lost > ACCENT_LOST:
+                # цвет акцента сливается с фоном — слово остаётся как все, под ним чертится линия (та же система)
+                acc.update(preset="underline_draw",
+                           land=acc["start"] + dur_frames("underline_draw", p.props.get("fps", 30)))
+                print(f"  акцент «{flat[acc['word']][0][0]}»: на {lost:.0%} фона цвет теряется — слово без цвета, с линией",
+                      flush=True)
 
 
 def text_timeline(props: dict, gaps: bool = True) -> list[str]:
@@ -1079,70 +1191,6 @@ def main(argv=None) -> int:
             except Exception:                            # noqa: BLE001
                 c["fillColor"] = "#e9e6e1"
 
-    def text_colors(p):
-        """Цвет текста — по кадру, который реально будет под текстом (после кадрирования и стабилизации):
-        ink только на светлом спокойном фоне, иначе белый с тенью (fix-01 §3, fix-03)."""
-        import cv2
-        from agents.beats import screen_rows
-        from planner.motion import dur_frames
-        apple3d = {l["from"] for l in p.props.get("threeD") or [] if l.get("type") in ("hero_reveal", "light_line")}
-        size_ids = {c_["shot"] for c_ in getattr(p, "cast", None) or [] if c_.get("size")}
-        for sc in p.props["screens"]:
-            if sc.get("three") or sc["from"] in apple3d:
-                continue                                 # под текстом 3D на светлом фоне — цвет задал план
-            mid = sc["from"] + sc["durationInFrames"] // 2
-            clip = next((c for c in reversed(p.props["clips"]) if c["from"] <= mid < c["from"] + c["durationInFrames"]
-                         and c.get("src")), None)
-            if not clip:
-                continue
-            try:
-                fr = pose3d.read_frame(REMOTION / "public" / clip["src"], mid - clip["from"])
-            except Exception:                            # noqa: BLE001
-                continue
-            top = int(sc.get("top") or 300)
-            block = 200 if sc.get("eyebrow") else 140
-            sc_ = push_scale(clip, mid - clip["from"])
-            off = clip.get("offsetY", 0)
-
-            def under(ya, yb, xa=120, xb=960):
-                """Кусок кадра под местом на экране (px экрана) — с учётом наезда и сдвига плана."""
-                a, b = (960 + (y - 960 - off) / sc_ for y in (ya, yb))
-                return fr[int(max(0, a)):int(min(1920, b)), int(540 + (xa - 540) / sc_):int(540 + (xb - 540) / sc_)]
-
-            step = {"L1": 104, "L3": 84}.get(sc.get("layout") or "L1")        # высота строки — как в MotionText
-            words = screen_rows(sc["text"], sc.get("layout") or "L1") if step and not sc.get("eyebrow") else []
-            bands = [under(top + k * step, top + k * step + block) for k in range(len(words))] or [under(top, top + block)]
-            bands = [b for b in bands if b.shape[0] >= 10]
-            if not bands:
-                continue
-            sc.pop("scrimAlpha", None)
-            sc.update(rows_tone([cv2.cvtColor(b, cv2.COLOR_BGR2GRAY).astype(float) for b in bands]))
-            # план масштаба владельца (IMG_1951): над чехлами растение и предметы — места без пестроты в безопасной
-            # зоне нет; ролик x21a: «растение перекрывает текст, читаемость падает» → тёмная подложка под надписью
-            k_ = p.props["clips"].index(clip)
-            if sc.get("layout", "L1") == "L1" and sc.get("scrim") and k_ < len(p.segments) \
-                    and p.segments[k_].shot_id in size_ids:
-                if getattr(p, "block2", False):
-                    # Блок 2: без тёмных плашек («дёшево») — самый плотный мягкий градиент под белым текстом
-                    sc.update(color="white", scrim=True, scrimAlpha=0.62)
-                else:
-                    sc.update(box=True, color="white", scrim=False)
-                    sc.pop("scrimAlpha", None)
-            acc = (sc.get("motion") or {}).get("accent") or {}
-            flat = [(w, k) for k, row in enumerate(words) for w in row]
-            if acc.get("preset") == "color_sweep" and sc["color"] == "white" and acc.get("word", 99) < len(flat):
-                (_, x_, w_), k = flat[acc["word"]]
-                if sc.get("layout") == "L3":               # строки по центру
-                    x_ += (840 - words[k][-1][1] - words[k][-1][2]) / 2
-                lost = accent_lost(under(top + k * step + 12, top + k * step + 96, 120 + x_, 120 + x_ + w_), k * step + 12,
-                                   (sc.get("scrimAlpha") or 0.38) if sc.get("scrim") else 0.0)
-                if lost > ACCENT_LOST:
-                    # цвет акцента сливается с фоном — слово остаётся белым, под ним чертится линия (та же система)
-                    acc.update(preset="underline_draw",
-                               land=acc["start"] + dur_frames("underline_draw", p.props.get("fps", 30)))
-                    print(f"  акцент «{flat[acc['word']][0][0]}»: на {lost:.0%} фона цвет теряется — слово белое, с линией",
-                          flush=True)
-
     def slow_cut(p, sg, rel: str, stab_: bool, q_, info_: dict) -> bool:
         """Слоумо (Блок 4): середина куска × slow, растянутая на план — настоящими кадрами (≥ 60 fps) или RIFE.
         Не вышло — False, план режется с обычной скоростью."""
@@ -1177,10 +1225,6 @@ def main(argv=None) -> int:
         p.notes.append(msg_)
         print("    " + msg_, flush=True)
         return True
-
-    def push_scale(clip: dict, f: int) -> float:
-        s0, s1 = clip.get("pushIn") or [1.0, 1.0]
-        return s0 + (s1 - s0) * max(0, min(1, f / max(1, clip["durationInFrames"])))
 
     def prep_transitions(p) -> dict:
         """3D-переходы: поза чехла в конце A и в начале B по реальным кадрам, наклон — Claude;
@@ -1500,7 +1544,16 @@ def main(argv=None) -> int:
             # владелец 22.12: щелчок — на каждом закрытии чехла, которое видит зритель
             live_click.place(p.sfx, p.props, p.segments, p.props.get("fps", 30), get_src, shots_by_id.get,
                              log=lambda m: print(m, flush=True))
-        if any((getattr(p, "script", None) or {}).get(k_) for k_ in ("bank", "story")):
+        fly_ = []
+        if told(p) and getattr(p, "bpm", None):
+            # буквы живут вместе с чехлом (владелец 22.12 «больше motion текста»): камера и щелчок уже посчитаны
+            try:
+                fly_ = flight_mod.assign(p.props, p.segments, p.sfx, float(p.bpm))
+                p.text_motion = flight_mod.presets(p.props)
+                print("  буквы: " + "; ".join(fly_ or ["без полёта"]), flush=True)
+            except Exception as e:                       # noqa: BLE001 — полёт не должен ронять монтаж
+                print(f"  буквы: полёт не вышел ({str(e)[:120]})", flush=True)
+        if not fly_ and any((getattr(p, "script", None) or {}).get(k_) for k_ in ("bank", "story")):
             late_ = block2_mod.punch(p.props, p.sfx, 60.0 / float(p.bpm)) if getattr(p, "bpm", None) else 0.0
             if late_:
                 print(f"  развязка: через {late_:.2f} с после склейки, вместе со щелчком", flush=True)

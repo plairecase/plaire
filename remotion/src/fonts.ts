@@ -23,6 +23,12 @@ const DISPLAY_FACES = [
 export const VAR_FAMILY = 'TikTok Sans VF';
 const VAR_FACE = {file: 'fonts/TikTokSans-VF-latin.woff2', weight: '300 900', stretch: '75% 150%'};
 
+let arrived: () => void = () => undefined;
+/** Все шрифты на месте — раньше места букв мерить нельзя (components/Letters.tsx). */
+export const fontsReady = new Promise<void>((r) => {
+  arrived = r;
+});
+
 let started = false;
 export const loadFonts = () => {
   if (started || typeof document === 'undefined') return;
@@ -47,7 +53,10 @@ export const loadFonts = () => {
         .then((ff) => document.fonts.add(ff)),
     ),
   ])
-    .then(() => continueRender(handle))
+    .then(() => {
+      arrived();
+      continueRender(handle);
+    })
     .catch((e) => {
       // без шрифта рендер не продолжаем: другой шрифт запрещён
       throw new Error('Не загрузился TikTok Sans: ' + e);

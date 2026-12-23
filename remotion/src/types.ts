@@ -42,9 +42,12 @@ export type ClipSpec = {
 /** Apple-style motion текста (planner/motion.py → MotionText): кадры относительно начала экрана. */
 export type MotionSpec = {
   style: 'apple' | 'native';
-  enter: {preset: string; start: number; land: number; frames: number; spring?: {duration: number; bounce: number}};
+  // rest — кадр, с которого все буквы стоят; gap — через сколько секунд следующая буква; from / to — середина чехла, px: оттуда буквы вылетают, туда их затягивает
+  // (from_case, click_in, into_case — planner/flight.py, components/Letters.tsx)
+  enter: {preset: string; start: number; land: number; frames: number; spring?: {duration: number; bounce: number};
+    rest?: number; gap?: number; from?: [number, number]};
   accent: {preset: string; word: number; start: number; land: number} | null;
-  exit: {preset: string; start: number; end: number} | null;
+  exit: {preset: string; start: number; end: number; to?: [number, number]} | null;
   drift: {dir: number; pct_per_s: number};
   stagger: number;
   // толчок масштаба на каждую долю — выключен (17.12 вечер «убери тряску текста»), поле оставлено для старых планов
@@ -66,6 +69,7 @@ export type TextScreen = {
   callout?: {x: number; y: number; until?: number};   // выноска к слоту, px; until — кадр, до которого видна
   scrim?: boolean;          // мягкое затемнение сверху под белым текстом на пёстром фоне
   scrimAlpha?: number;      // сила затемнения (по яркости фона под надписью; нет — 0.38)
+  glow?: number[];          // [r, g, b, сила]: светлый ореол тёмной надписи над предметами — цвета самой стены
   box?: boolean;            // тёмная подложка под надписью L1 (план масштаба владельца: сверху пёстро — растение, предметы)
   layout?: 'L1' | 'L2' | 'L3' | 'L4' | 'L5';   // ролики по сценарию: раскладка текста (ScriptText)
   anim?: 'none' | 'slide_up' | 'words' | 'reveal' | 'type_on';

@@ -377,8 +377,8 @@ def clear_text(plan, k: int, sg, box) -> str | None:
     if k >= len(clips):
         return None
     c = clips[k]
-    if c.get("lib3d") or c.get("matteWanted") or c.get("role") in ("loop", "card"):
-        return None
+    if c.get("lib3d") or c.get("matteWanted") or c.get("role") in ("loop", "card") or c.get("level"):
+        return None                                     # level — история: место надписи посчитано по пути чехла (planner/story)
     f0, f1 = c["from"], c["from"] + c["durationInFrames"]
     scs = [x for x in p.get("screens") or [] if f0 <= x["from"] < f1 and x.get("text") and not x.get("stage")
            and not x.get("behind") and x.get("layout") != "L5"]

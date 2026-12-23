@@ -91,6 +91,9 @@ def test_seen_file_is_well_formed():
         if name.startswith("_"):
             continue
         assert name.lower().endswith((".mov", ".mp4")), name
+        if "spans" not in t:                                 # студия крутит открытый чехол: отмечен только карман
+            assert t.get("pocket") and not t.get("cuts"), name
+            continue
         sp = t["spans"]
         assert all(a < b and c in inside.CODE.values() for a, b, c in sp), name
         assert all(abs(x[1] - y[0]) < 1e-6 for x, y in zip(sp, sp[1:])), name

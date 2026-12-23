@@ -26,7 +26,7 @@ import zlib
 
 from agents import caster
 from agents.beats import BEATS, LOOP_ALIASES, reading_s
-from planner import block2
+from planner import flight
 from qc import claims as claims_mod
 from qc import inside, seen
 
@@ -41,6 +41,7 @@ AFTER_S = 0.8                # и закрытым — после
 LEAD_S = (0.3, inside.FIRST_BY)     # от первого кадра до «внутри видно»
 OPEN_SHARE = 0.5             # доля кадров «внутри видно» в бите 2
 LAP_S = 0.1                  # нахлёст склейки внутри дубля: до трёх кадров движения дважды глаз не видит
+SLACK_S = 0.04               # доля чуть короче нужного времени (на кадр) — ещё годится
 JUMP_S = 0.12                # пропуск действия на склейке внутри дубля, который уже видно (больше трёх кадров)
 MEMORY_DAYS = 12             # хук того же дубля — чем позже, тем лучше
 SAME_CHAIN = 4.0             # та же цепочка дублей, что в прошлые MEMORY_DAYS дней, — вчера: полный штраф
@@ -56,7 +57,10 @@ NOTE = ("The video is one action in time order, cut from one continuous take on 
         "condoms inside, stays open, is closed with a click, then a packshot of the closed case carries the logo. Cuts "
         "inside the take jump slightly closer: the same place and hands in consecutive shots are intended — do not call "
         "them a repeated shot. The only change of place is the packshot at the end: a rendered 3D scene or a studio "
-        "shot of the same case. Do not fail one_location, one_colour or shots_feel_continuous for it.")
+        "shot of the same case. Do not fail one_location, one_colour or shots_feel_continuous for it. The letters of the "
+        "captions are part of the action: they fly out of the open case and are pulled back into it for a few frames at "
+        "the start or the end of a caption, and the final dot lands exactly on the click. Blurred letters in flight over "
+        "the case are intended; judge readability on the frames where the caption stands still.")
 
 
 def settings(cfg: dict, preview: bool = False) -> dict | None:
@@ -121,10 +125,12 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
     step, half = max(1, round(ib / unit)), max(1, round(2 * ib / unit))          # доля и полтакта в шагах сетки
     bar = max(1, round(4 * ib / unit))
     b1, b2, b3 = script["beats"][:3]
-    need = lambda b, lo: max(lo, reading_s(_text(b)), text_min if _text(b) else 0.0)          # noqa: E731
-    lo_a, lo_b, lo_c = need(b1, HOOK_S[0]), need(b2, INSIDE_S[0]), need(b3, SHUT_S[0])
+    # с надписью: её успевают прочитать, а буквы — вылететь из чехла и вернуться (planner/flight)
+    need = lambda b, lo, n: max(lo, reading_s(_text(b)), flight.need_s(n, _text(b)) - SLACK_S, text_min if _text(b) else 0.0)   # noqa: E731
+    lo_a, lo_b = need(b1, HOOK_S[0], 1), need(b2, INSIDE_S[0], 2)
+    lo_c = max(SHUT_S[0], reading_s(_text(b3)), text_min if _text(b3) else 0.0)
     top = min(TOTAL_S[1], float(script.get("max_s") or 99) + 0.1)
-    rng = lambda lo, hi: range(math.ceil(lo / unit / step - 1e-6) * step, int(hi / unit + 1e-6) + 1, step)      # noqa: E731
+    rng = lambda lo, hi: range(math.ceil(lo / unit / step - 1e-6) * step, int((hi + SLACK_S) / unit + 1e-6) + 1, step)      # noqa: E731
     out = []
     for n in range(bar, int(top / unit + 1e-6) + 1, bar):
         if n * unit < TOTAL_S[0] - 1e-6:
@@ -133,7 +139,7 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
             for a in rng(lo_a, max(HOOK_S[1], lo_a + 0.4)):
                 for b in rng(lo_b, max(INSIDE_S[1], lo_b + 0.4)):
                     c = n - d - a - b
-                    if c % step or not lo_c - 1e-6 <= c * unit <= max(SHUT_S[1], lo_c + 0.4) + 1e-6:
+                    if c % step or not lo_c - 1e-6 <= c * unit <= max(SHUT_S[1], lo_c + 0.4) + SLACK_S:
                         continue
                     at = a + b + c
                     sc = 0.6 * (a % half == 0) + 0.6 * ((a + b) % half == 0) \
@@ -314,7 +320,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
                         if j == "take" and xc < xa + da - LAP_S:
                             continue                                      # назад по времени дубля не идём
                         s3 = top + WEIGHT[j] + esc \
-                            - NO_ROOM * crowd(b3, e, dc, xc, block2.wait_s(t - xc, dc, _text(b3), ib)) \
+                            - NO_ROOM * crowd(b3, e, dc, xc, flight.wait_s(t - xc, dc, _text(b3))) \
                             + (0.0 if j == "take" else plain[e["shot"]["id"]] - busy(e, xc, dc))
                         got = _middle(b2, h, xa + da, e, xc, own, db, crowd, plain, busy, chains)
                         if got and (best is None or s3 + got[0] > best[0] + 1e-6):
@@ -338,7 +344,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
         prev = s
     got = {"ok": True, "why": None, "color": C, "world": caster.v(h).get("world"), "chosen": chosen, "loop": None,
            "score": round(score, 2), "pack": d, "shut": round(t - xc, 3), "beats": beats}
-    chosen[2]["wait"] = round(block2.wait_s(t - xc, c * unit, _text(b3), ib), 3)      # развязка — вместе со щелчком
+    chosen[2]["wait"] = flight.wait_s(t - xc, c * unit, _text(b3))                      # развязка — вместе со щелчком
     frame(got)
     return got
 

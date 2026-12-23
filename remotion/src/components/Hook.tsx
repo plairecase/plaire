@@ -7,6 +7,9 @@ import {appear, disappear, msToFrames} from './anim';
 
 export const colorOf = (c: TextColor) => (c === 'ink' ? palette.ink : palette.on_photo);
 export const shadowOf = (c: TextColor) => (c === 'white' ? effects.text_on_photo_shadow : 'none');
+/** Ореол цвета стены вокруг тёмной надписи: на стене не виден, от предметов под буквами отделяет. */
+export const glowOf = ([r, g, b, a]: number[]) =>
+  [[8, 1], [20, 1], [38, 0.8]].map(([px, k]) => `0 0 ${px}px rgba(${r},${g},${b},${(a * k).toFixed(2)})`).join(', ');
 
 export const eyebrowStyle = (c: TextColor): React.CSSProperties => ({
   fontFamily: FONT,

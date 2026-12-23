@@ -118,3 +118,44 @@ def test_accent_word_is_recoloured_only_where_the_colour_reads():
     assert accent_lost(px(130), 12, 0.62) < ACCENT_LOST                     # под затемнением снова читается
     half = np.concatenate([px(35), np.full((84, 300, 3), 175, np.uint8)], axis=1)
     assert accent_lost(half, 116, 0.42) > ACCENT_LOST                       # половина слова на светлом песке
+
+
+# ---------------------------------------------------------------- светлая сцена с предметами (проба 23.12)
+WALL, GOLD, BLACK, TREES = (196, 218, 230), (60, 140, 178), (22, 24, 26), (52, 66, 58)     # BGR
+
+
+def _patch(color, n=(84, 200), seed=1):
+    import numpy as np
+    return (np.random.default_rng(seed).normal(0, 4, (*n, 3)) + np.array(color)).clip(0, 255)
+
+
+def test_light_wall_with_things_under_a_word_keeps_dark_text_with_a_glow_of_the_wall():
+    from scripts.make_videos import glow_tone
+    t = glow_tone([_patch(WALL), _patch(WALL), _patch(GOLD)])
+    assert t["color"] == "ink" and t["scrim"] is False
+    assert all(abs(a - b) <= 6 for a, b in zip(t["glow"][:3], WALL[::-1])) and 0.5 <= t["glow"][3] <= 0.9
+    assert glow_tone([_patch(TREES), _patch(TREES), _patch(WALL)]) is None                 # сцена не светлая
+    assert glow_tone([_patch(WALL)] * 4 + [_patch(BLACK)]) is None                         # целое слово легло на чёрное
+    assert glow_tone([]) is None
+
+
+def test_story_text_colour_looks_at_the_start_middle_and_end_of_the_line(monkeypatch):
+    import numpy as np
+    from types import SimpleNamespace as NS
+    from scripts import make_videos as mv
+    monkeypatch.setattr(mv, "told", lambda p: True)
+    seen_frames = []
+
+    def read(c, f):
+        seen_frames.append(f)
+        im = np.zeros((1920, 1080, 3), np.uint8) + np.array(WALL, np.uint8)
+        im[400:620, 60:430] = GOLD                                                        # флакон под второй строкой
+        im[430:600, 520:900] = BLACK                                                      # часы — правее слов, их не меряем
+        return im
+    sc = {"text": "Condoms quit / the wallet.", "from": 0, "durationInFrames": 60, "top": 300, "layout": "L1",
+          "motion": {"accent": {"preset": "color_sweep", "word": 0, "start": 5, "land": 20}}}
+    p = NS(props={"fps": 30, "clips": [{"from": 0, "durationInFrames": 60, "src": "x"}], "screens": [sc]}, segments=[], cast=[])
+    mv.text_colors(p, read)
+    assert sc["color"] == "ink" and not sc["scrim"] and sc["glow"] and "scrimAlpha" not in sc
+    assert sc["motion"]["accent"]["preset"] == "color_sweep"                              # «Condoms» — на стене, цвет виден
+    assert len(set(seen_frames)) == 3

@@ -10,6 +10,8 @@
   o открывают / закрывают, i открыт и внутри видно презерватив, e открыт, внутри не видно;
 - `shut` — секунды, когда створка легла на магнит (до кадра): туда ставится щелчок (audio/live_click);
 - `path` — [секунда, верх, низ чехла в сотых долях высоты кадра] каждые 0,5 с: куда можно ставить надпись и логотип;
+- `pocket` — [секунда, x, y в сотых долях кадра] кармана с презервативами (у закрытого чехла — его середины): оттуда
+  вылетают и туда уходят буквы надписей (planner/flight);
 - `cuts` — планы по действиям (вместо кусков равной длины из индекса): start, end, vision — разметка поверх, frame,
   anchor, no_hook, note — как у кадров владельца (planner/picks.py);
 - `who` — чьи руки и где: дубли с одной меткой в ролике можно ставить рядом (planner/story); `scene` — что в дубле
@@ -91,6 +93,22 @@ def span(name: str, a: float, b: float) -> tuple[float, float] | None:
                 k = (t - p[0]) / (q[0] - p[0])
                 pts.append([t, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k])
     return (round(min(x[1] for x in pts) / 100, 3), round(max(x[2] for x in pts) / 100, 3)) if pts else None
+
+
+def pocket(name: str, t: float, near: float = 0.8) -> tuple[float, float] | None:
+    """Где в кадре карман раскрытого чехла (или середина закрытого), доли кадра 9:16, в момент t исходника: между
+    соседними отметками — по прямой, за крайними — не дальше near с. None — не отмечено."""
+    q = (takes().get(name) or {}).get("pocket") or []
+    if not q or not q[0][0] - near <= t <= q[-1][0] + near:
+        return None
+    t = min(max(t, q[0][0]), q[-1][0])
+    for a, b in zip(q, q[1:]):
+        if a[0] <= t <= b[0]:
+            if b[0] - a[0] > 2 * near + 1.0 and near < min(t - a[0], b[0] - t):
+                return None                              # между далёкими отметками чехол мог уйти куда угодно
+            k = (t - a[0]) / (b[0] - a[0])
+            return round((a[1] + (b[1] - a[1]) * k) / 100, 4), round((a[2] + (b[2] - a[2]) * k) / 100, 4)
+    return round(q[0][1] / 100, 4), round(q[0][2] / 100, 4)
 
 
 def _ts(shot: dict, n: int | None = None) -> list[float]:

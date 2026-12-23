@@ -35,7 +35,12 @@ PRESETS = {
     "blur_out_up":     {"kind": "exit", "ease": "exit", "ms": 300},
     "depth_push":      {"kind": "exit", "ease": "exit", "ms": 400},
     "split_reveal":    {"kind": "exit", "ease": "move", "ms": 450},
+    # буквы живут вместе с чехлом (planner/flight, 22.12): вылет из чехла, точка на щелчок, уход в чехол
+    "from_case":       {"kind": "enter", "ease": "enter", "ms": 370},
+    "click_in":        {"kind": "enter", "ease": "enter", "ms": 300},
+    "into_case":       {"kind": "exit", "ease": "exit", "ms": 500},
 }
+FLIGHT = {"from_case", "click_in"}  # вход сам и есть акцент: слово отдельно не выделяем
 HEAVY = {"morph_to_next", "split_reveal", "word_roll", "kinetic_burst"}
 NATIVE_OK = {"settle", "word_cascade", "scale_punch", "underline_draw", "word_roll", "blur_out_up", "follow_object",
              "pop_in", "highlight_box"}
@@ -484,13 +489,15 @@ def qc(props: dict, fps: int, unit: float, text_motion: list[str], cut_angles: l
             continue
         if k and m["enter"]["preset"] == "settle":
             errs.append(f"motion: settle не у хука (надпись {k + 1})")
-        if not m.get("accent") and sc["durationInFrames"] > 1.5 * fps and sc.get("role") != "loop":
+        how = m["enter"]["preset"]
+        if not m.get("accent") and sc["durationInFrames"] > 1.5 * fps and sc.get("role") != "loop" and how not in FLIGHT:
             errs.append(f"motion: надпись {k + 1} без акцента дольше 1.5 с")
         if not m.get("exit") and not sc.get("holdEnd") and k < len(screens) - 1:
             errs.append(f"motion: надпись {k + 1} без выхода")
-        if k:
+        if k and how != "click_in":                          # точка развязки — на щелчок, а не на долю
             land = sc["from"] + m["enter"]["land"]
-            if abs(land - round(land / beat) * beat) > 1.0 + 1e-6:
+            grid = beat / 2 if how == "from_case" else beat   # ответ из чехла — можно и в полудолю
+            if abs(land - round(land / grid) * grid) > 1.0 + 1e-6:
                 errs.append(f"motion: посадка надписи {k + 1} не на долю ({land} кадр)")
         a = m.get("accent")
         if a and a["preset"] == "scale_punch":
