@@ -46,6 +46,27 @@ def test_only_scenes_that_come_together_are_offered(base):
     assert any("коньячный" in x for x in scenes.wanted(list(got.values())))
 
 
+def test_a_scene_for_short_questions_only_says_so(base, monkeypatch):
+    """Створка поднимется раньше, чем дочитают длинный вопрос: сцену предлагаем, но сценарист знает предел."""
+    real = scenes.chains
+    monkeypatch.setattr(scenes, "chains", lambda sc, sh, ctx, take=None: [] if take == ["park.mov"] and
+                        len(sc["hook"]["text"][0].replace("/", "").split()) > scenes.SHORT_WORDS else real(sc, sh, ctx, take))
+    got = {x["id"]: x for x in scenes.ready(base)}
+    assert got["park"]["words"] == 4 and got["desk"]["words"] is None
+    lines = "\n".join(writer.scene_lines({"scenes": list(got.values()), "allowed": [("question_answer", x["color"], x["world"]) for x in got.values()]}))
+    park, desk = (lines.split(f"### {n}")[1].split("###")[0] for n in ("park", "desk"))
+    assert "at most 4 words" in park and "at most" not in desk
+
+
+def test_lines_that_push_the_click_to_another_place_are_refused(base, monkeypatch):
+    c = writer.expand(_written(), CFG, scenes.ready(base))
+    sc = writer.to_script(c, CFG, DAY, 0)
+    assert scenes.fits(sc, base) is None
+    real = scenes.chains
+    monkeypatch.setattr(scenes, "chains", lambda *a: [{**g, "elsewhere": True} for g in real(*a)])
+    assert "закрывается в другом месте" in scenes.fits(sc, base)
+
+
 def test_a_scene_rests_after_its_day(base):
     yesterday = (DAY - dt.timedelta(days=2)).isoformat()
     days = [{"date": yesterday, "shots": ["park#0"], "segments": [], "first_shots": ["park#0"]}]

@@ -77,6 +77,8 @@ def scene_lines(brief: dict) -> list[str]:
             continue
         out += [f"\n### {x['id']} — {x['color']} case", f"Place: {x['place']}."]
         out += [f"{k}: {t}." for k, t in zip(("OPEN (`hook`)", "INSIDE (`inside`)", "CLICK (`click`)"), x["see"])]
+        if x.get("words"):
+            out.append(f"Here the open flap soon covers the question: `hook` and `hook_backup` have at most {x['words']} words.")
         if x.get("suits"):
             out.append(f"It suggests: {x['suits']}.")
         out.append("Formats: " + ", ".join(dict.fromkeys(fs)) + ".")

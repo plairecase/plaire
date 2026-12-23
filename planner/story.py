@@ -29,6 +29,7 @@ from agents.beats import BEATS, LOOP_ALIASES, reading_s
 from planner import flight
 from qc import claims as claims_mod
 from qc import inside, seen
+from render import front
 
 HOOK_S = (2.0, 3.3)          # хук: открытие и «внутри»; дольше третьей секунды первую склейку не ждём
 INSIDE_S = (1.0, 2.7)        # «внутри»: с надписью — не меньше text_min_s и времени чтения
@@ -45,7 +46,7 @@ SLACK_S = 0.04               # доля чуть короче нужного в�
 JUMP_S = 0.12                # пропуск действия на склейке внутри дубля, который уже видно (больше трёх кадров)
 MEMORY_DAYS = 12             # хук того же дубля — чем позже, тем лучше
 SAME_CHAIN = 4.0             # та же цепочка дублей, что в прошлые MEMORY_DAYS дней, — вчера: полный штраф
-WEIGHT = {"take": 3.5, "hands": 0.5, "studio": -1.0, "other": -6.0}
+WEIGHT = {"take": 3.5, "hands": 0.5, "studio": -1.0, "other": -10.0}
 CLOSER = (1.12, 1.09, 1.06)  # склейка внутри дубля: на сколько ближе кадр (меньше — если мешает чехол или надпись)
 STEP = 0.05                  # меньшую разницу крупности соседних планов глаз принимает за дрожь, а не за склейку
 PAD = 0.012                  # запас между надписью и чехлом сверх зазора, доля высоты: кадр в плане почти стоит
@@ -60,7 +61,8 @@ NOTE = ("The video is one action in time order, cut from one continuous take on 
         "them a repeated shot. The only change of place is the packshot at the end: a rendered 3D scene or a studio "
         "shot of the same case. Do not fail one_location, one_colour or shots_feel_continuous for it. The captions "
         "are part of the action: the words appear in place, one after another; once a caption has been read, its letters "
-        "are pulled down into the open case for a few frames, and the final full stop lands exactly on the click. "
+        "are pulled down into the open case for a few frames or the case passes in front of them, and the final full "
+        "stop lands exactly on the click. "
         "Blurred letters in flight over the case are intended; judge readability on the frames where the caption stands "
         "still.")
 
@@ -217,7 +219,7 @@ def _hooks(b1: dict, s: dict, a: float, ib: float, relaxed: bool) -> list[tuple[
             continue
         # открытие видно с первого кадра, «внутри» — через 0.6–1.3 с; в долю, а не между
         out.append((-0.9 * max(0.0, lead - 1.3) - 0.9 * max(0.0, 0.6 - lead) + 0.3 * (k % 2 == 0), round(x, 3)))
-    return sorted(out, reverse=True)[:4]
+    return sorted(out, reverse=True)[:6]                              # надпись закроет створка — нужно начало пораньше
 
 
 def _closings(b3: dict, s: dict, c: float, ib: float, same: bool) -> list[tuple[float, float, float]]:
@@ -270,8 +272,8 @@ def _worth(s: dict, ctx, first: bool, sid: str) -> float:
 
 
 def _tight(b: dict, s: dict, x: float, d: float, wait: float = 0.0) -> bool:
-    """Надпись бита не помещается рядом с чехлом ни в одном кадрировании."""
-    return bool(_text(b)) and not framings(_text(b), text_box(s, x, d, wait), caster.v(s).get("world"))
+    """Надписи бита нет места ни в одном кадрировании: чехол закрыл бы её раньше, чем её прочтут."""
+    return bool(_text(b)) and not places(b, s, x, d, wait)
 
 
 def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bool = False, only=None) -> dict:
@@ -350,7 +352,9 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
                           {"join": "take" if prev["file"]["id"] == s["file"]["id"] else "cut"})})
         prev = s
     got = {"ok": True, "why": None, "color": C, "world": caster.v(h).get("world"), "chosen": chosen, "loop": None,
-           "score": round(score, 2), "pack": d, "shut": round(t - xc, 3), "beats": beats}
+           "score": round(score, 2), "pack": d, "shut": round(t - xc, 3), "beats": beats,
+           # щелчок снят в другом месте, хотя эти же руки чехол закрывают: на этом темпе или с такими строками не встало
+           "elsewhere": link(h, e) == "other" and any(link(h, x) != "other" for x in ends)}
     chosen[2]["wait"] = flight.wait_s(t - xc, c * unit, _text(b3))                      # развязка — вместе со щелчком
     frame(got)
     return got
@@ -461,7 +465,8 @@ def pack(ctx, script: dict, got: dict, unit: float, bpm: float, real: bool) -> t
 
 def build(ctx, script: dict, unit: float, bpm: float) -> tuple[dict, dict, float, str] | None:
     """Сценарий → (сценарий цепочки, подбор, длина карточки, замечание). None — цепочку не из чего собрать (монтаж как
-    раньше). На этом треке не складывается — ValueError (make_videos берёт другой трек)."""
+    раньше). На этом треке не складывается — ValueError (make_videos берёт другой трек). ctx.story["own_hands"]: пока
+    есть другие треки, закрывать чехол в другом месте не соглашаемся."""
     sc = shape(script)
     if sc is None:
         return None
@@ -471,6 +476,8 @@ def build(ctx, script: dict, unit: float, bpm: float) -> tuple[dict, dict, float
         if got.get("never"):
             return None
         raise ValueError(got["why"])
+    if got["elsewhere"] and (getattr(ctx, "story", None) or {}).get("own_hands"):
+        raise ValueError(f"длина: на {bpm:.0f} BPM закрытие чехла снято в другом месте")
     end, card_s, note = pack(ctx, sc, got, unit, bpm, real)
     if end is None and real:                                 # студии этого цвета и длины нет — сцена Blender
         got = cast(sc, ctx.shots, ctx, unit, bpm, False)
@@ -517,19 +524,41 @@ def text_box(s: dict, x: float, d: float, wait: float = 0.0) -> tuple[float, flo
     return win_box(s, x + wait, x + d)
 
 
+def places(b: dict, s: dict, x: float, d: float, wait: float = 0.0) -> list[tuple[float, int, int | None, bool]]:
+    """Как показать план с надписью бита: [(крупность, сдвиг кадра вниз px, верх надписи px, закроет ли её чехол)].
+    Обычно надпись стоит рядом с чехлом. Вопрос хука может стоять и там, куда придёт раскрытая створка: сначала его
+    читают, потом чехол проходит поверх букв (владелец 22.12: «чтобы он мог быть и сзади чехла») — если руки и чехол в
+    дубле вырезаны (render/front)."""
+    from planner import script_video as sv
+    text, name = _text(b), s["file"]["name"]
+    near = [(*f, False) for f in framings(text, text_box(s, x, d, wait), caster.v(s).get("world"))]
+    if near or not text or b.get("n") != 1 or sv.framing(s)[0] != 1.0 or not front.ready(name, x, x + d):
+        return near
+    out, read = [], min(d, reading_s(text))
+    for k in (1.0, *reversed(CLOSER)):
+        off = round((k - 1) * 960 * 0.96)
+        at = next((t for t in (300, sv.CARD_TOP[0]) if (h := front.covered(name, x, x + read, text, t, k, off)) is not None
+                   and h <= front.HIDE), None)
+        if at is not None:
+            out.append((k, off, at, True))
+    return out
+
+
 def frame(got: dict) -> None:
     """Крупность каждого плана: надписи хватает места, а соседние куски одного дубля отличаются — видно, что это
     склейка, а не дрожь камеры."""
     prev = None
     for c in got["chosen"][:3]:
         s, b = c["shot"], c["beat"]
-        fs = framings(_text(b), text_box(s, c["src_start"], c["dur"], c.get("wait") or 0.0), caster.v(s).get("world"))
+        fs = places(b, s, c["src_start"], c["dur"], c.get("wait") or 0.0)
         if c.get("join") == "take" and prev:
             far = [f for f in fs if abs(f[0] - prev) >= STEP]
             # после обычного кадра — самый крупный, после крупного — обычный
             fs = sorted(far, key=lambda f: -abs(f[0] - prev)) or fs
-        k, off, at = fs[0] if fs else (1.0, 0, None)
+        k, off, at, under = fs[0] if fs else (1.0, 0, None, False)
         c["frame"], prev = (k, off, at), k
+        if under:                                              # сколько вопрос стоит открытым, пока его не закроет чехол
+            c["under"] = round(min(c["dur"], reading_s(_text(b))), 3)
 
 
 def units_ok(script: dict) -> bool:

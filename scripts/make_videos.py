@@ -41,6 +41,7 @@ from planner import templates                  # noqa: E402
 from planner import tr3d as tr3d_mod           # noqa: E402
 from planner import cutaway as cutaway_mod     # noqa: E402
 from planner import flight as flight_mod       # noqa: E402
+from render import front as front_mod           # noqa: E402
 from planner import story as story_mod         # noqa: E402
 from planner.templates import BUILDERS, Ctx    # noqa: E402
 from render3d import leather as leather_mod    # noqa: E402
@@ -387,6 +388,9 @@ def text_colors(p, read=None) -> None:
         bands, spots, frs = [], [], []
         # надпись стоит, а чехол и руки под ней ходят: у истории смотрим её начало, середину и конец
         when = (0.12, 0.5, 0.88) if told(p) and sc.get("motion") else (0.5,)
+        if clip.get("under"):                        # прочитанную надпись закроет чехол: дальше фон под ней не важен
+            seen_ = min(1.0, (clip["from"] + clip["under"] - sc["from"]) / max(1, sc["durationInFrames"]))
+            when = tuple(w * seen_ for w in when)
         for part in when:
             f_ = min(max(0, sc["from"] + int(sc["durationInFrames"] * part) - clip["from"]), clip["durationInFrames"] - 1)
             try:
@@ -708,10 +712,35 @@ def quality_line(q: dict) -> str:
     return "; ".join(parts)
 
 
+def front_matte(p, public: Path, fetch) -> None:
+    """Надпись за чехлом: где её пустил planner/flight (front), руки и чехол плана ложатся поверх букв (render/front). Вырезано
+    заранее, маски на Диске — fetch(файл) → путь. Не вышло — буквы уходят перед чехлом, ролик собирается дальше."""
+    t0, got, fps = time.time(), [], p.props.get("fps", 30)
+    for k, c in enumerate(p.props.get("clips") or []):
+        if not c.pop("front", None):
+            continue
+        sg, rel = p.segments[k], c["src"].rsplit(".", 1)[0].replace("clips/c", "clips/m") + ".webm"
+        try:
+            r = front_mod.make(public / c["src"], public / rel, sg.name, sg.src_start, fps, fetch, float(getattr(sg, "slow", None) or 1.0))
+        except Exception as e:                           # noqa: BLE001 — маски нет на Диске, клип не читается
+            r = {"ok": False, "why": str(e)[:160]}
+        if r["ok"]:
+            c["matte"] = rel
+        else:
+            flight_mod.apart(p.props, k)
+        got.append(r["ok"])
+        print(f"    надпись за чехлом {c['src']}: " + (f"готово, расхождение {r['fit']}, {r['time_s']} с" if r["ok"] else f"нет — {r['why']}"),
+              flush=True)
+    if got:
+        p.text_behind = {"applied": any(got), "story": True, "clips": sum(got), "time_s": round(time.time() - t0, 1),
+                         **({} if any(got) else {"why": "маски не подошли"})}
+
+
 def quality_c_line(q: dict, cover: dict, skip: str | None = None) -> str:
     """Строка отчёта этапа C: «текст за чехлом» (SAM 2.1), апскейл обложки (Real-ESRGAN), проверка маски BiRefNet."""
     tb = q.get("text_behind")
-    parts = [("текст за чехлом: да (IoU ≥ " + str(tb.get("iou_min")) + f", за чехлом до {tb.get('cover') or 0:.0%} строки, "
+    parts = [f"надпись за чехлом: да (планов {tb['clips']}, {tb['time_s']} с)" if tb and tb.get("applied") and tb.get("story") else
+             ("текст за чехлом: да (IoU ≥ " + str(tb.get("iou_min")) + f", за чехлом до {tb.get('cover') or 0:.0%} строки, "
               f"{tb.get('time_s')} с)") if tb and tb.get("applied") else
              f"текст за чехлом: нет ({tb.get('why')})" if tb else
              f"текст за чехлом: нет ({skip})" if skip else "текст за чехлом: не в этом ролике"]
@@ -1551,6 +1580,8 @@ def main(argv=None) -> int:
                 fly_ = flight_mod.assign(p.props, p.segments, p.sfx, float(p.bpm))
                 p.text_motion = flight_mod.presets(p.props)
                 print("  буквы: " + "; ".join(fly_ or ["без полёта"]), flush=True)
+                front_matte(p, REMOTION / "public", lambda f: drive.download(
+                    f"{dcfg['state']}/{front_mod.FOLDER}", f, WORK / front_mod.FOLDER / f))
             except Exception as e:                       # noqa: BLE001 — полёт не должен ронять монтаж
                 print(f"  буквы: полёт не вышел ({str(e)[:120]})", flush=True)
         if not fly_ and any((getattr(p, "script", None) or {}).get(k_) for k_ in ("bank", "story")):
@@ -2580,6 +2611,8 @@ def main(argv=None) -> int:
                     sc_ = xm_.relayout(sc_, script_video.grid_unit(track.beats, vp_.get("pace") or "medium")[0],
                                        shots)
                 ctx.trans3d_last = not (k_ < 5 and k_ + 1 < tries)   # последний подбор — запасной 3D-переход
+                if ctx.story is not None:                # щелчок — в тех же руках: сначала пробуем другие треки
+                    ctx.story["own_hands"] = k_ < 6 and k_ + 1 < tries
                 built = script_video.build(ctx, sc_, track, motion_on=motion_on)
             except script_video.ScriptError as e:
                 # сетка зависит от темпа трека: текст не успевают прочитать / длина вне рамок → другой трек

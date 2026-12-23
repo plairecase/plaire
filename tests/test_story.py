@@ -137,6 +137,22 @@ def test_yesterdays_hook_take_waits_its_turn():
     assert script_video.build(c2, script(), TRACK, motion_on=True).segments[0].file_id != first
 
 
+def test_the_same_hands_shut_the_case_while_other_tracks_are_left():
+    """Щелчок, снятый в другом месте, — «все в кучу»: пока есть другие треки, такой ролик не собираем."""
+    other = take("b", "cc" + "oo" + "i" * 8 + "oo" + "c" * 12, world="gloves")
+    sc = script(hook="Condoms?", end="Nobody will ever know.", take=["a.mov"])
+    c = ctx([take("a", WHOLE, box=(0.22, 0.72)), other, studio()])            # две строки над чехлом не встают
+    assert [s.name for s in real(script_video.build(c, sc, TRACK, motion_on=True))][2] == "b.mov"
+    c.story["own_hands"] = True
+    with pytest.raises(script_video.ScriptError, match="длина: .* в другом месте"):
+        script_video.build(c, sc, TRACK, motion_on=True)
+    assert real(script_video.build(c, {**sc, "beats": script(hook="Condoms?")["beats"]}, TRACK, motion_on=True))[2].name == "a.mov"
+    # эти руки чехол не закрывают ни в одном дубле — ждать нечего
+    c = ctx([take("a", WHOLE[:28], box=(0.22, 0.72)), other, studio()])
+    c.story["own_hands"] = True
+    assert [s.name for s in real(script_video.build(c, sc, TRACK, motion_on=True))][2] == "b.mov"
+
+
 # ---------------------------------------------------------------- склейка внутри дубля
 def test_cut_inside_the_take_is_a_soft_move_without_its_own_whoosh():
     p = build([take("a", WHOLE)])

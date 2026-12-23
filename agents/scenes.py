@@ -23,6 +23,8 @@ from qc import inside, seen
 
 TEMPOS = (92, 104, 116, 128)          # темпы музыки роликов: сцена годится, если встаёт хотя бы на половине
 PROBE = ("Where do condoms / go on dates?", "Two, to be exact.", "Now you know.")
+SHORT = ("Where do condoms / live?", *PROBE[1:])     # длинный вопрос створка закрыла бы раньше, чем его прочтут
+SHORT_WORDS = 4
 FRESH_DAYS = 3                        # хук этого дубля уже был в последние дни — сцена отдыхает
 FEW = 4                               # меньше сцен на цвет — просим владельца снять ещё
 RU = {"cognac": "коньячный", "black": "чёрный"}
@@ -88,10 +90,12 @@ def every(shots: list[dict]) -> list[tuple[str, str, str]]:
 def ready(shots: list[dict], days: list[dict] | None = None, day: dt.date | None = None) -> list[dict]:
     """Сцены, которые завтра соберутся: [{"id", "take", "color", "world", "place", "suits", "see": [что видно под каждой из
     трёх строк], "whole": один дубль на всё действие, "joined": закрывают те же руки, "score", "rest": отдыхает после
-    показа}], лучшие первыми."""
+    показа, "words": больше стольких слов вопрос здесь не встанет, None — обычный предел}], лучшие первыми."""
     ctx, out = context(shots, days, day), []
     for name, color, world in every(shots):
-        got = chains(_script(color), shots, ctx, [name])
+        got, short = chains(_script(color), shots, ctx, [name]), None
+        if len(got) < len(TEMPOS) / 2:
+            got, short = chains(_script(color, SHORT), shots, ctx, [name]), SHORT_WORDS
         if len(got) < len(TEMPOS) / 2:
             continue
         names = [Counter(g["chosen"][k]["shot"]["file"]["name"] for g in got).most_common(1)[0][0] for k in range(3)]
@@ -100,7 +104,7 @@ def ready(shots: list[dict], days: list[dict] | None = None, day: dt.date | None
         st = stage(name)
         out.append({"id": st["id"], "take": [name], "color": color, "world": world, "place": st["place"], "suits": st.get("suits") or "",
                     "see": [stage(n).get(k) or d for n, k, d in zip(names, ("open", "inside", "shut"), DEFAULT)],
-                    "whole": len(set(names)) == 1, "joined": joined, "score": round(max(g["score"] for g in got), 2),
+                    "whole": len(set(names)) == 1, "joined": joined, "score": round(max(g["score"] for g in got), 2), "words": short,
                     "rest": any(age <= FRESH_DAYS and _id(shots, name) in ids for age, ids in (getattr(ctx, "story", None) or {}).get("hooks") or [])})
     return sorted(out, key=lambda x: (x["rest"], not x["joined"], -x["score"], x["id"]))
 
@@ -122,12 +126,14 @@ def _id(shots: list[dict], name: str) -> str | None:
 
 
 def fits(script: dict, shots: list[dict]) -> str | None:
-    """Соберётся ли этот сценарий своими кадрами и текстами (утром трек выбирают по темпу — хватит половины темпов).
-    → причина или None."""
-    if len(chains(script, shots, context(shots), script.get("take"))) >= len(TEMPOS) / 2:
+    """Соберётся ли этот сценарий своими кадрами и текстами (утром трек выбирают по темпу — хватит половины темпов):
+    каждой строке есть место и время, а чехол закрывают те же руки, что открыли. → причина или None."""
+    got = chains(script, shots, context(shots), script.get("take"))
+    if sum(not g["elsewhere"] for g in got) >= len(TEMPOS) / 2:
         return None
     lines = " → ".join(f"«{b['on_screen']}»" for b in script["beats"] if b.get("on_screen"))
-    return f"нет кадров: {('сцена ' + script['scene']) if script.get('scene') else RU.get(script.get('color'), '?') + ' чехол'} не собирается с {lines}"
+    return (f"нет кадров: {('сцена ' + script['scene']) if script.get('scene') else RU.get(script.get('color'), '?') + ' чехол'} "
+            + ("закрывается в другом месте" if len(got) >= len(TEMPOS) / 2 else "не собирается") + f" с {lines}")
 
 
 def wanted(found: list[dict]) -> list[str]:
@@ -151,4 +157,4 @@ def places(found: list[dict], formats: dict, blocked=()) -> list[tuple[str, str,
 def plain(allowed: list[tuple], world_en: dict) -> list[dict]:
     """Дубли глазами не просмотрены: «сцены» из разрешённых цветов и миров — без дубля и подробностей."""
     return [{"id": f"{c}_{w}", "take": None, "color": c, "world": w, "place": world_en.get(w, w), "suits": "", "see": list(DEFAULT),
-             "whole": False, "joined": True, "score": 0.0, "rest": False} for c, w in dict.fromkeys((a[1], a[2]) for a in allowed)]
+             "whole": False, "joined": True, "score": 0.0, "rest": False, "words": None} for c, w in dict.fromkeys((a[1], a[2]) for a in allowed)]

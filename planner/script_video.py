@@ -170,7 +170,7 @@ def energize(clips: list[dict], three: list[dict], unit: float, fps: int, screen
             continue
         s0, s1 = c.get("pushIn") or [1.0, 1.0]
         E = PUSH_END
-        if screens and boxes and k < len(boxes) and boxes[k]:
+        if screens and boxes and k < len(boxes) and boxes[k] and not c.get("under"):
             E = min(E, _push_room({**c, "pushIn": [s0, s0]}, c["durationInFrames"] - 1, boxes[k], screens, 10.0))
         if s0 * E > s1:
             c["pushIn"] = [s0, round(s0 * E, 3)]
@@ -780,6 +780,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             k_in, off_, at_ = ch["frame"]
             clip["pushIn"] = [k_in, k_in]
             clip["level"] = True
+            if ch.get("under"):                             # вопрос прочли — и его закрывает раскрытая створка
+                clip["under"] = frames(ch["under"], fps)
             if off_:
                 clip["offsetY"], clip["roomFor"] = off_, "text"
             if same:
