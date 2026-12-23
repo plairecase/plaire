@@ -21,6 +21,7 @@ import zlib
 
 from planner.script_video import lib3d_segment
 from qc import claims as claims_mod
+from qc import numbers
 from render3d.sets import FIELDS
 
 # поле бренда (brand.json palette) под цвет чехла: (поле, центр поля, текст). Коньячный чехол — на светлом
@@ -67,7 +68,8 @@ def _has(text: str, words) -> bool:
 
 def _fact(facts: list[str], feature: str) -> str | None:
     key = dict(FEATURE_FACT)[feature]
-    return next((f for f in facts if key in f.lower()), None)
+    f = next((f for f in facts if key in f.lower()), None)
+    return f and numbers.spell(f)                          # на экране нет цифр: «Holds two»
 
 
 def _clip(lib: dict, shot: str, color: str) -> tuple[str, dict] | None:

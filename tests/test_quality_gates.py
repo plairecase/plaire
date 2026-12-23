@@ -223,7 +223,7 @@ def test_check_flags_a_claim_on_a_3d_insert():
     ok = script_video.build(gctx(sh), script3d(), TRACK)
     assert claims.check(ok, by, 30) == []                     # «Holds 2.» на плане, где внутри видно
     # 3D-вставка с закрытым чехлом под «Holds 2.» — несоответствие
-    k = next(i for i, sc_ in enumerate(ok.props["screens"]) if sc_.get("text") == "Holds 2.")
+    k = next(i for i, sc_ in enumerate(ok.props["screens"]) if sc_.get("text") == "Holds two.")
     c = ok.props["clips"][k]
     ok.props["stages"] = [{"kind": "feature", "what": "feature_float", "from": c["from"],
                            "durationInFrames": c["durationInFrames"]}]

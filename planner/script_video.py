@@ -20,6 +20,7 @@ from planner.worlds import COMPAT, TRANS3D, _transition, v
 from planner import block2 as block2_mod
 from planner import story as story_mod
 from qc import claims as claims_mod
+from qc import numbers
 
 DUR_S = (6.0, 15.0)
 MUSIC_S = 11.5       # столько музыки ищем под ролик по сценарию: самый длинный — 11.1 с (с 3D-перебивкой)
@@ -676,6 +677,7 @@ def _arrange(ctx, script: dict, unit: float, bpm: float, mode: str, track) -> tu
 
 def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     fps = ctx.fps
+    script = numbers.script(script)                        # владелец 22.12: «Не надо цифры!» — числа словами
     # луп Apple (a_hard_stop_loop) = обычный луп с резкой остановкой
     script = {**script, "beats": [({**b, "role": "loop", **LOOP_ALIASES[b["role"]]} if b.get("role") in LOOP_ALIASES else b)
                                   for b in (script.get("beats") or [])]}

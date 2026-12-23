@@ -20,9 +20,12 @@ from __future__ import annotations
 
 import re
 
+_NOT_COUNT = r"(?:colou?rs?|shades?|sides?|hands?|pockets?|seconds?|minutes?|steps?|ways?|words?|sizes?|dates?|people|cases?)\b"
 _NOT_SCENE = r"(?!\s+(?:any|your|a|the|every)\s+(?:pocket|bag|wallet|jeans|purse))"
 CLAIMS = {
-    "inside": re.compile(r"(?i)\b(holds?\s*(2|two)|two\s+condoms|both\s+condoms|room\s+for|inside" + _NOT_SCENE + r")\b"),
+    # «Two on board.», «Found: two.», «Both of them.» — счёт того, что внутри (цифр на экране нет с 22.12), а не «two colours»
+    "inside": re.compile(r"(?i)\b(holds?\s*2|(?:2|two|both)(?!\s+" + _NOT_COUNT + r")|room\s+for|in\s+here|inside"
+                         + _NOT_SCENE + r")\b"),
     "box": re.compile(r"(?i)\b(box|boxed|packag\w*|wrapped|unbox\w*)\b"),
     "size": re.compile(r"(?i)\b(mini|small|tiny|compact|size|sized)\b"),
     "magnet": re.compile(r"(?i)\b(magnet\w*|closure|clasp)\b"),

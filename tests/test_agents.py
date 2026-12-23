@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from qc import numbers
 from agents import checks, critic, fixes, formats as fm, llm, scout, writer
 from planner import script_video as sv
 
@@ -522,7 +523,8 @@ def test_feasibility_on_the_slowest_track_the_montage_accepts():
     errs, s = _check(c, shots=short)
     lens = [b["beats"][1] - b["beats"][0] + 1 for b in s["beats"]]
     assert errs == [] and sum(lens) == 16 and lens[0] <= 4 and lens != [5, 3, 6, 2]
-    assert [b.get("on_screen") for b in s["beats"]] == [b.get("on_screen") for b in sc0["beats"]]
+    # тексты те же, только числа — словами (владелец 22.12: «Не надо цифры!»)
+    assert [b.get("on_screen") for b in s["beats"]] == [b.get("on_screen") for b in numbers.script(sc0)["beats"]]
     assert any("длины битов" in n for n in s["agent"]["code_notes"])
     # дубли ещё короче — ни одна раскладка не подходит: кандидат выбывает
     tiny = [dict(x, shot={**x["shot"], "dur": 1.2}) for x in SHOTS]

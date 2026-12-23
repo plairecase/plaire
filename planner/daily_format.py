@@ -25,41 +25,41 @@ HOOK_ACCENT = {"Your condoms deserve better.": "better", "Where do you keep your
                "Stop carrying condoms loose.": "loose", "A home for your condoms.": "home",
                "Your condoms need a case.": "case"}
 FACTS = ["Looks like a mini wallet.", "Ultra-slim eco-leather.", "{colour} eco-leather.", "Hidden magnetic closure."]
-PAYOFFS = ["Holds 2.", "Two condoms. One slim case.", "Holds 2. Hidden magnet."]
+PAYOFFS = ["Holds two.", "Two condoms. One slim case.", "Holds two. Hidden magnet."]
 COLOURS = {"cognac": ("Cognac Brown", "🤎", "COGNAC BROWN"), "black": ("Midnight Black", "🖤", "MIDNIGHT BLACK")}
 PACKS = [  # два разных визуальных пакета дня (отличаются в 4 полях)
     {"layout": "L1", "text_anim": "reveal", "pace": "slow"},
     {"layout": "L1", "text_anim": "words", "pace": "medium"},
 ]
-TT = ["{hook_l} {emoji} {colour_l} eco-leather condom case, holds 2. plaire.eu #plaire #condomcase #edc",
+TT = ["{hook_l} {emoji} {colour_l} eco-leather condom case, holds two. plaire.eu #plaire #condomcase #edc",
       "{fact_l} {emoji} a slim condom case in {colour_l} eco-leather. plaire.eu #plaire #condomcase #mensstyle",
       "{payoff_l} {emoji} {colour_l} condom case, looks like a mini wallet. plaire.eu #plaire #condomcase #giftforhim"]
-IG = ["{hook} {colour} eco-leather condom case, holds 2. Free EU shipping. plaire.eu #plaire #condomcase #edc",
+IG = ["{hook} {colour} eco-leather condom case, holds two. Free EU shipping. plaire.eu #plaire #condomcase #edc",
       "{fact} A condom case that looks like a mini wallet. plaire.eu #plaire #condomcase #mensaccessories",
       "{payoff} {colour} eco-leather condom case. Free EU shipping. plaire.eu #plaire #condomcase #giftforhim"]
 PINNED = ["Black or cognac for you? 👇", "Where do yours live right now? 👇", "Wallet, pocket or bag? 👇",
           "Which colour would you carry? 👇", "Be honest: where are yours right now? 👇", "Team black or team cognac? 👇",
-          "Would you gift one? 👇", "Rate the design from 1 to 10 👇", "Tag someone who needs one 👇",
+          "Would you gift one? 👇", "Rate the design from one to ten 👇", "Tag someone who needs one 👇",
           "First thing you noticed? 👇", "Jeans pocket or jacket pocket? 👇", "Which detail sold it? 👇"]
 # 06.12: «исправь все ошибки» — подписи повторялись (≥ 0.8 с последними 10 роликами): вместо 3 шаблонов —
-# сочетания разных частей; только факты бренда (eco-leather, holds 2, ultra-slim, hidden magnetic closure, mini wallet)
-TT_BODY = ["{colour_l} eco-leather condom case, holds 2, hidden magnetic closure",
-           "a slim condom case in {colour_l} eco-leather that holds 2",
+# сочетания разных частей; только факты бренда (eco-leather, holds two, ultra-slim, hidden magnetic closure, mini wallet)
+TT_BODY = ["{colour_l} eco-leather condom case, holds two, hidden magnetic closure",
+           "a slim condom case in {colour_l} eco-leather that holds two",
            "a {colour_l} condom case that looks like a mini wallet",
            "ultra-slim {colour_l} condom case, closes with a hidden magnet",
            "two condoms, one ultra-slim condom case in {colour_l}",
-           "this condom case looks like a mini wallet and holds 2",
-           "{colour_l} eco-leather condom case with room for 2",
+           "this condom case looks like a mini wallet and holds two",
+           "{colour_l} eco-leather condom case with room for two",
            "a hidden magnet keeps this {colour_l} condom case shut"]
 # описания всегда короткие (владелец 18.12): одна строка + plaire.eu + ровно 3 хэштега, первый #plaire
 TT_TAGS = ["#plaire #condomcase #edc", "#plaire #condomcase #mensstyle",
            "#plaire #condomcase #minimalstyle", "#plaire #condomcase #pocketessentials"]
-IG_BODY = ["{colour} eco-leather condom case — ultra-slim, holds 2, hidden magnetic closure.",
-           "A condom case that looks like a mini wallet. Holds 2.",
+IG_BODY = ["{colour} eco-leather condom case — ultra-slim, holds two, hidden magnetic closure.",
+           "A condom case that looks like a mini wallet. Holds two.",
            "{colour} eco-leather condom case with a hidden magnetic closure and room for two.",
-           "An ultra-slim condom case in {colour} eco-leather. Holds 2.",
+           "An ultra-slim condom case in {colour} eco-leather. Holds two.",
            "This condom case looks like a mini wallet and closes with a hidden magnet. {colour}.",
-           "Holds 2. An ultra-slim {colour} eco-leather condom case with a hidden magnet."]
+           "Holds two. An ultra-slim {colour} eco-leather condom case with a hidden magnet."]
 IG_TAIL = ["Free EU shipping. plaire.eu", "Ships free across the EU. plaire.eu",
            "14-day returns. plaire.eu", "plaire.eu"]
 IG_TAGS = ["#plaire #condomcase #everydaycarry", "#plaire #condomcase #mensaccessories",
@@ -76,7 +76,7 @@ COVER_TEXTS = ["Not in your / *wallet* anymore.", "Finally, a / *proper* case.",
                "Ready when / it *matters*.", "Everyday carry, / *upgraded*.", "Small case. / Big *relief*.",
                "*Prepared*, / not obvious.", "Soft / *eco-leather*.", "A *grown-up* / condom case.",
                "Pocket-ready / *protection*.", "Two condoms. / One *case*.", "Forget / the *tin*.",
-               "*Holds 2*.", "*Ultra-slim*.", "*Discreet*.", "*Eco-leather*."]
+               "*Holds two*.", "*Ultra-slim*.", "*Discreet*.", "*Eco-leather*."]
 COVER_FACTS = ["Eco-leather · Holds 2 · Ultra-slim", "Holds 2 · Hidden magnetic closure",
                "Ultra-slim · Eco-leather", "Looks like a mini wallet · Holds 2",
                "Hidden magnetic closure · Ultra-slim · Holds 2", "Eco-leather · Looks like a mini wallet"]
@@ -190,12 +190,12 @@ def scripts_for(day: dt.date, shots=None, history=None, world_of: dict | None = 
             if "magnet" in fact.lower():
                 fact = "Ultra-slim eco-leather."
         if "magnet" in fact.lower() and "magnet" in payoff.lower():
-            payoff = "Holds 2."                                  # один факт — один раз
+            payoff = "Holds two."                                # один факт — один раз
         # открытый чёрный чехол в студии — один короткий дубль (≈ 2.8 с): на медленном треке 6 долей не влезали
         # (06.12 чёрный не собрался ни на одном треке) — у чёрного открытый план 4 доли, луп 4 доли (16 долей)
         short = colour == "black"
         if short and len(payoff.split()) > 4:
-            payoff = "Holds 2."
+            payoff = "Holds two."
         # пять 3D-переходов по кругу: у двух роликов дня разные, назавтра — следующие (владелец 06.12)
         trans = DAILY3D[(2 * n + i) % len(DAILY3D)]
         pack = PACKS[(n + i) % 2]
@@ -203,8 +203,8 @@ def scripts_for(day: dt.date, shots=None, history=None, world_of: dict | None = 
         fmt = dict(hook=hook, hook_l=_low(hook), fact=fact, fact_l=_low(fact), payoff=payoff, payoff_l=_low(payoff),
                    colour=name, colour_l=name.lower(), emoji=emoji)
         story = need3 == "story"
-        if story:                                                # внутри — «Holds 2», закрывают — магнит
-            fact, payoff = "Holds 2.", "Hidden magnetic closure."
+        if story:                                                # внутри — «Holds two», закрывают — магнит
+            fact, payoff = "Holds two.", "Hidden magnetic closure."
             fmt.update(fact=fact, fact_l=_low(fact), payoff=payoff, payoff_l=_low(payoff))
             trans = None
         tag = {"studio_paper": "studio3d", "street_hands": "street3d", "gloves": "gloves3d"}[world]

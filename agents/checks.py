@@ -18,6 +18,7 @@ import random
 
 from agents import formats as fm
 from agents import similarity as sim
+from qc import numbers
 
 UNIT = 0.5          # оценка доли сетки (трек ≈ 120 BPM); монтажёр потом подбирает трек, на котором всё встаёт
 
@@ -48,6 +49,8 @@ def texts_errors(script: dict) -> list[str]:
     screens = [b.get("on_screen") or "" for b in script["beats"] if b.get("on_screen")]
     for i, s in enumerate(screens, 1):
         errs += [f"экран {i} «{s}»: {e}" for e in text_check.check_screen(s.replace(" / ", " "))]
+        if numbers.digits(numbers.spell(s)):              # владелец 22.12: «Не надо цифры!»
+            errs.append(f"экран {i} «{s}»: цифры на экране — только словами")
     cap = script.get("captions") or {}
     errs += [f"TikTok: {e}" for e in text_check.check_caption(cap.get("tiktok", ""), "tiktok", screens)]
     errs += [f"Instagram: {e}" for e in text_check.check_caption(cap.get("instagram", ""), "instagram", screens)]
@@ -206,9 +209,9 @@ def _hook_errs(script: dict) -> list[str]:
     return [e for e in errs if e.startswith("экран 1 ") or e.startswith("монтаж: бит 1:")]
 
 
-CAPTION_BODIES = ["{colour} eco-leather condom case, holds 2.", "A condom case that looks like a mini wallet. Holds 2.",
+CAPTION_BODIES = ["{colour} eco-leather condom case, holds two.", "A condom case that looks like a mini wallet. Holds two.",
                   "Ultra-slim {colour} condom case, hidden magnetic closure.", "Two condoms, one ultra-slim condom case.",
-                  "Eco-leather condom case with a hidden magnet. Holds 2."]
+                  "Eco-leather condom case with a hidden magnet. Holds two."]
 CAPTION_TAGS = ["#plaire #condomcase #edc", "#plaire #condomcase #giftforhim", "#plaire #condomcase #mensaccessories"]
 
 
@@ -301,4 +304,5 @@ def check(c: dict, script: dict, cfg: dict, shots: list[dict] | None, allowed: l
             else:
                 errs.append(why_f)
     script = {**script, "agent": {**(script.get("agent") or {}), "code_notes": notes}}
-    return errs, script
+    # числа — словами (владелец 22.12), но после проверки фактов: «€19» и «50% off» она находит по цифрам
+    return errs, script if errs else numbers.script(script)
