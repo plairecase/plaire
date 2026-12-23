@@ -159,3 +159,11 @@ def test_story_text_colour_looks_at_the_start_middle_and_end_of_the_line(monkeyp
     assert sc["color"] == "ink" and not sc["scrim"] and sc["glow"] and "scrimAlpha" not in sc
     assert sc["motion"]["accent"]["preset"] == "color_sweep"                              # «Condoms» — на стене, цвет виден
     assert len(set(seen_frames)) == 3
+
+
+def test_brown_word_over_a_gold_bottle_stays_black():
+    """Ролик 23.12: «condoms.» цвета cognac стояло на золотом флаконе — слово терялось; на стене цвет остаётся."""
+    word = np.zeros((84, 320, 3)) + np.array([225, 230, 235])
+    assert accent_lost(word, 116, 0.0, "cognac", 0.6) == 0.0
+    word[20:, 30:290] = GOLD
+    assert accent_lost(word, 116, 0.0, "cognac", 0.6) > ACCENT_LOST

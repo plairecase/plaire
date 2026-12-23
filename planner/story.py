@@ -51,6 +51,7 @@ CLOSER = (1.12, 1.09, 1.06)  # склейка внутри дубля: на ск
 STEP = 0.05                  # меньшую разницу крупности соседних планов глаз принимает за дрожь, а не за склейку
 PAD = 0.012                  # запас между надписью и чехлом сверх зазора, доля высоты: кадр в плане почти стоит
 CARD_WAIT = (0.35, 0.6)      # логотип: через сколько после склейки — сцена Blender, студия за 3D-переходом
+CARD_S = 1.2                 # и сколько он стоит: без логотипа и сайта ролик не кончается (ролик 23.12: на 77 BPM не влез)
 NO_ROOM = 20.0               # надпись легла бы на чехол: такой кусок — только когда другого нет
 OWN_SCENE = 12.0             # тексты написаны под эту сцену (agents/scenes): другая — только если в этой нет места
 BEAT_N = 9                   # номер последнего плана для режиссёра: «заменить план 9» меняет только его
@@ -125,9 +126,9 @@ def shape(script: dict) -> dict | None:
     return {**script, "beats": beats, "proof": "hook", "story": True}
 
 
-def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool = False) -> list[tuple[float, tuple]]:
+def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool = False, card: bool = False) -> list[tuple[float, tuple]]:
     """Длины (хук, внутри, щелчок, упаковка) в шагах сетки: ролик — целые такты, склейки на долях, лучше на 1-й и 3-й.
-    → [(оценка, (a, b, c, d))], лучшие — первыми."""
+    card — в упаковке стоит логотип, ему нужно CARD_S. → [(оценка, (a, b, c, d))], лучшие — первыми."""
     ib = 60.0 / bpm
     step, half = max(1, round(ib / unit)), max(1, round(2 * ib / unit))          # доля и полтакта в шагах сетки
     bar = max(1, round(4 * ib / unit))
@@ -142,7 +143,7 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
     for n in range(bar, int(top / unit + 1e-6) + 1, bar):
         if n * unit < TOTAL_S[0] - 1e-6:
             continue
-        for d in rng(PACK_S[0], PACK_REAL_S if real else PACK_S[1]):
+        for d in rng(max(PACK_S[0], CARD_WAIT[real] + CARD_S if card else 0.0), PACK_REAL_S if real else PACK_S[1]):
             for a in rng(lo_a, max(HOOK_S[1], lo_a + 0.4)):
                 for b in rng(lo_b, max(INSIDE_S[1], lo_b + 0.4)):
                     c = n - d - a - b
@@ -295,7 +296,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
         return {**no, "never": True, "why": f"{C}: нет дубля, где видно, как чехол "
                                             + ("открывают и что внутри" if not hooks else "закрывают")}
     text_min = float((getattr(ctx, "block2", None) or {}).get("text_min_s") or 0.0)
-    lay = layouts(script, unit, bpm, text_min, real)
+    lay = layouts(script, unit, bpm, text_min, real, bool(getattr(ctx, "end_card", None)))
     if not lay:
         return {**no, "why": f"длина: на {bpm:.0f} BPM тексты и такты не складываются"}
     world, memo = script.get("world"), {}
@@ -437,7 +438,7 @@ def pack(ctx, script: dict, got: dict, unit: float, bpm: float, real: bool) -> t
     has_card = bool(getattr(ctx, "end_card", None))
 
     def card(wait):
-        return round(min(1.6, 0.2 * total, d - wait), 3) if has_card and d - wait >= 1.0 - 1e-6 else 0.0
+        return round(min(1.6, 0.2 * total, d - wait), 3) if has_card and d - wait >= CARD_S - SLACK_S - 1e-6 else 0.0
     bad = {str(x).split(":", 1)[1].rsplit("_", 1)[0] for x in getattr(ctx, "bad_shots", None) or ()
            if str(x).startswith("lib3d:")}
     scene = cutaway._scene(getattr(ctx, "lib3d", None) or {}, got["color"], d, str(script.get("id") or ""),

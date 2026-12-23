@@ -302,7 +302,8 @@ def glow_tone(words: list) -> dict | None:
             "measured": {"lum": round(float(every.mean()), 2), "dark": round(dark, 2), "mid": round(mid, 2)}}
 
 
-ACCENT_MIN, ACCENT_LOST = 2.0, 0.18     # контраст цветного слова с фоном; какой доле фона под словом можно быть ниже
+# контраст цветного слова с фоном (cognac на золотом флаконе — 3,5: ролик 23.12, слово терялось); какой доле фона можно быть ниже
+ACCENT_MIN, ACCENT_LOST = {"tan": 2.0, "cognac": 4.0}, 0.18
 
 
 def accent_lost(px, top: float, alpha: float, color: str = "tan", glow: float = 0.0) -> float:
@@ -322,7 +323,7 @@ def accent_lost(px, top: float, alpha: float, color: str = "tan", glow: float = 
     tan = json.loads((ROOT / "brand.json").read_text())["palette"][color]
     tan = float(lum(np.array([int(tan[i:i + 2], 16) / 255 for i in (5, 3, 1)])))
     c = (np.maximum(bg, tan) + 0.05) / (np.minimum(bg, tan) + 0.05)
-    return float((c < ACCENT_MIN).mean())
+    return float((c < ACCENT_MIN[color]).mean())
 
 
 def card_tone(props: dict, read) -> str | None:
@@ -2646,6 +2647,12 @@ def main(argv=None) -> int:
                     return make_script_plan(vi)
                 skipped.append(f"{sc_['id']}: {e}")
                 return None
+            # владелец 21.12 «Добавь конец»; ролик 23.12 на медленном треке вышел без логотипа и сайта
+            if getattr(ctx, "end_card", None) and not (built.props.get("endFrame") or {}).get("card") \
+                    and track is not None and k_ < 6 and k_ + 1 < tries:
+                print(f"  сценарий {sc_['id']}: на треке {track.title} ({track.bpm:.0f} BPM) логотипу в конце нет "
+                      f"времени — другой трек", flush=True)
+                continue
             # 3D-переход не встал из-за выбора кадров (случайный подбор дал склейку не «закрыт → закрыт») —
             # пробуем ещё раз: подбор кадров другой (до 6 раз), потом — склейка с замечанием
             if ((sc_.get("visual_pack") or {}).get("transition_3d") and k_ < 5 and k_ + 1 < tries

@@ -160,6 +160,18 @@ def test_the_same_hands_shut_the_case_while_other_tracks_are_left():
     assert [s.name for s in real(script_video.build(c, sc, TRACK, motion_on=True))][2] == "b.mov"
 
 
+@pytest.mark.parametrize("past", [(), (None, None)])
+def test_every_video_ends_with_the_logo(past):
+    """Ролик 23.12: на 77 BPM последнему плану досталось 1,6 с, логотип за 3D-переходом не влез. past — дни без
+    3D-перехода: после двух упаковка — студия."""
+    for bpm in range(72, 166, 4):
+        t = Track("x", "x", 60.0, 0.0, [round(i * 60 / bpm, 3) for i in range(int(bpm))])
+        p = script_video.build(ctx([take("a", WHOLE), studio()], past=past), script(), t, motion_on=True)
+        end = p.props["endFrame"]
+        assert end["card"] and end["durationInFrames"] >= 30 * (story.CARD_S - story.SLACK_S) - 1, bpm
+        assert end["from"] - p.props["clips"][-1]["from"] >= 30 * story.CARD_WAIT[0] - 1
+
+
 # ---------------------------------------------------------------- склейка внутри дубля
 def test_cut_inside_the_take_is_a_soft_move_without_its_own_whoosh():
     p = build([take("a", WHOLE)])
