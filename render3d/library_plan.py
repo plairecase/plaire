@@ -66,8 +66,8 @@ SAME_OUTSIDE = {"ed2602bde2": "510ec23dfa"}
 
 def opening() -> set:
     """Планы, где видно, что внутри чехла."""
-    from render3d import blender_pack as pack, blender_scenes as scenes, hero_scenes as hero, transitions as tr
-    return {"open_reveal", "sc_mo_open", *pack.OPENING, *scenes.OPENING, *tr.OPENING, *hero.OPENING}
+    from render3d import blender_pack as pack, blender_scenes as scenes, day_scenes as day, hero_scenes as hero, transitions as tr
+    return {"open_reveal", "sc_mo_open", *pack.OPENING, *scenes.OPENING, *tr.OPENING, *hero.OPENING, *day.OPENING}
 
 
 def twin_key(shot: str | None = None) -> str:
@@ -101,8 +101,8 @@ def script_hash(shot: str | None = None) -> str:
     своей функции сцены и sets.py (материалы декорации), студийные — только от blender_library.py и лукдева: правка
     пакета или сцен не перерисовывает студийную библиотеку, правка одной сцены — другие сцены и пакет."""
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea, transitions as tr
-    for own in (sea, mo, tr, hero):                              # свой свет и своё движение — ключ считает сам модуль
+    from render3d import blender_scenes as scenes, day_scenes as day, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea, transitions as tr
+    for own in (sea, mo, tr, hero, day):                            # свой свет и своё движение — ключ считает сам модуль
         if shot in own.SHOTS:
             return hashlib.sha1(own.source_key(shot).encode()).hexdigest()[:10]
     h = hashlib.sha1()
@@ -119,15 +119,15 @@ def script_hash(shot: str | None = None) -> str:
 def all_shots() -> dict:
     from render3d import blender_library as bl
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea, transitions as tr
-    return {**bl.SHOTS, **pack.SHOTS, **scenes.SHOTS, **sea.SHOTS, **mo.SHOTS, **tr.SHOTS, **hero.SHOTS}
+    from render3d import blender_scenes as scenes, day_scenes as day, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea, transitions as tr
+    return {**bl.SHOTS, **pack.SHOTS, **scenes.SHOTS, **sea.SHOTS, **mo.SHOTS, **tr.SHOTS, **hero.SHOTS, **day.SHOTS}
 
 
 def module_of(shot: str):
     from render3d import blender_library as bl
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea, transitions as tr
-    return next((m for m in (pack, scenes, sea, mo, tr, hero) if shot in m.SHOTS), bl)
+    from render3d import blender_scenes as scenes, day_scenes as day, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea, transitions as tr
+    return next((m for m in (pack, scenes, sea, mo, tr, hero, day) if shot in m.SHOTS), bl)
 
 
 def colors_of(shot: str) -> tuple:
@@ -370,8 +370,8 @@ def cmd_plan(a) -> int:
         cv2.imwrite(str(WORK / "colour.jpg"), np.vstack([np.hstack(p) for p in swatches]))
 
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea, transitions as tr
-    own = [*tr.SHOTS, *sea.SHOTS, *mo.SHOTS, *hero.SHOTS] if is_twin(lc) else []   # переходы, физика и motion — только с новым чехлом
+    from render3d import blender_scenes as scenes, day_scenes as day, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea, transitions as tr
+    own = [*tr.SHOTS, *sea.SHOTS, *mo.SHOTS, *hero.SHOTS, *day.SHOTS] if is_twin(lc) else []   # переходы, физика и motion — только с новым чехлом
     shots = (lc["shots"] or list(bl.SHOTS)) + (lc.get("pack_shots") or list(pack.SHOTS)) \
         + (lc.get("scene_shots") or [*scenes.SHOTS, *own])
     if a.shots:                                                  # названные вручную — даже если их нет в scene_shots
@@ -533,7 +533,8 @@ def daily_clips(man: dict, twin: bool = False) -> dict:
         motion = [k for k in mine if k in new and k.startswith("sc_mo_")]
         if len(motion) >= MIN_MOTION:                          # «не как ИИ видео, а скорее как 3d motion»
             for k in set(mine) - set(motion):
-                clips.pop(k, None)
+                if not clips.get(k, {}).get("shut"):           # середина истории (planner/story), в очереди упаковок её нет
+                    clips.pop(k, None)
     return {k: v for k, v in clips.items() if v.get("file")}
 
 
@@ -594,7 +595,7 @@ def cmd_finish(a) -> int:
             from render3d import blender_scenes as scenes
             entry["ink"] = scenes.ink_of(pngs[::max(1, len(pngs) // 6)])
             about = module_of(x["shot"]).SCENES[x["shot"]]
-            for what in ("end_at", "accent"):                  # где кончить кусок; секунда удара — на бит музыки
+            for what in ("end_at", "accent", "shut"):          # где кончить кусок; секунда удара — на бит музыки; закрылся
                 if about.get(what):
                     entry[what] = about[what]
         over = sorted(d.glob("m*.png"))

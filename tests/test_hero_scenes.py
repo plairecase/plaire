@@ -37,7 +37,7 @@ def test_motion_never_jumps_and_the_case_stays_in_frame(shot):
     assert 0.5 < hero.HIT[shot] < n / FPS - 0.5 and hero.SCENES[shot]["accent"] == pytest.approx(hero.HIT[shot], abs=0.01)
 
 
-@pytest.mark.parametrize("shot", sorted(hero.OPENING))
+@pytest.mark.parametrize("shot", sorted(hero.OPENING & set(hero.SHOTS)))
 def test_case_opens_on_the_hit_and_stays_open(shot):
     n, hit = hero.SHOTS[shot][1], hero.HIT[shot]
     flap = hero.open_angles(shot, n + 1)

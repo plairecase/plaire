@@ -33,8 +33,8 @@ CLAIMS = {
     "click": re.compile(r"(?i)\b(snaps?|click(?:s|ed|ing)?\b(?!\s+(?:the\s+)?(?:link|here|to|below|bio|in)\b))"),
     "shut": re.compile(r"(?i)\b(shuts?|shutting|closes|closing|close\s+it|(?:snap|click)s?\s+closed)\b"),
 }
-THREE_OK = {"inside": ("feature_open",), "box": (), "size": (), "magnet": ("feature_open",), "click": ("feature_open",),
-            "shut": ()}
+THREE_OK = {"inside": ("feature_open", "sc_mx_arena"), "box": (), "size": (), "magnet": ("feature_open", "sc_mx_arena"),
+            "click": ("feature_open", "sc_mx_arena"), "shut": ("sc_mx_arena",)}
 BY_FRAMES = ("click", "shut", "magnet", "inside")      # видно только в своём куске дубля — отрезок ставим по карте кадров
 SEEN_FRAMES = 2          # щелчок/магнит: до и после смены ≥ 2 кадров карты (4 к/с → 0.5 с)
 RU = {"inside": "что внутри", "box": "коробку", "size": "размер (не с чем сравнить)", "magnet": "магнит",
