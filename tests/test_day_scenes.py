@@ -155,6 +155,18 @@ def test_packshot_comes_to_rest_with_room_for_the_logo(shot):
     assert face @ -look / np.linalg.norm(look) > 0.45 and up @ (0, 0.6, 0.8) > 0.5              # логотип к зрителю, не вверх ногами
 
 
+@LAST
+def test_every_case_of_the_packshot_ends_whole_in_frame_above_the_app_buttons(shot):
+    """Второй чехол «Толчка» подрезал край кадра; «Волна» стояла у самого низа, под подписью приложения."""
+    n = day.SHOTS[shot][1]
+    crowd = range(day.tape(day.TAPES[shot][0])["pos"].shape[1]) if shot in day.TAPES and shot not in day.ALONE else [None]
+    for k in crowd:
+        m = day.MOVES[shot](n / FPS) if k is None else day.recorded(shot, n / FPS, k)
+        xy = np.array(hero.screen(shot, n / FPS, np.array([m["at"] + mb.spin(m["q"], np.array(p) - m["pivot"] + hero.MID) for p in CASE])))
+        assert xy[:, 0].min() > 0.02 and xy[:, 0].max() < 0.98, (k, xy[:, 0].min(), xy[:, 0].max())
+        assert xy[:, 1].min() * 1920 > 580 and xy[:, 1].max() * 1920 < 1640, (k, xy[:, 1].min() * 1920, xy[:, 1].max() * 1920)
+
+
 def test_only_the_main_case_waits_out_of_frame_at_the_depth_of_the_pile():
     """До своего падения верхний чехол стоит за краем кадра: резкость (hero_scenes.build) остаётся на стопке."""
     for c in np.arange(0.0, 0.6, 0.1):

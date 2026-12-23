@@ -463,7 +463,7 @@ def push_case(c: float) -> dict:
 
 
 def push_camera(c: float) -> tuple:
-    return glide(c, 54.0, 49.0, (-1.8, 3.8, 1.0), (-2.9, 3.4, 1.0), (-84.0, -90.0), (49.0, 51.0))
+    return glide(c, 56.0, 52.0, (-2.2, 3.8, 1.0), (-3.4, 3.4, 1.0), (-84.0, -90.0), (49.0, 51.0))
 
 
 def sc_st_push(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
@@ -489,7 +489,7 @@ def wave_case(c: float) -> dict:
 
 
 def wave_camera(c: float) -> tuple:
-    return glide(c, 50.0, 48.0, (3.0, 8.0, 9.0), (1.6, 12.0, 8.6), (-83.0, -86.0), (9.0, 14.0))
+    return glide(c, 50.0, 48.0, (3.0, 8.0, 6.4), (1.6, 12.0, 5.8), (-83.0, -86.0), (9.0, 14.0))
 
 
 def sc_st_wave(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
