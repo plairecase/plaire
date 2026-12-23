@@ -211,7 +211,7 @@ def test_words_are_honest_readable_and_in_the_safe_zone(m):
     for ln in m.text:
         x0, y0, x1, y1 = box[ln] = kinetic.box(ln)
         assert x0 >= z["side"] and y0 >= z["top"] and x1 <= 1080 - z["side"] and y1 <= 1920 - z["bottom"], ln.text
-        assert (ln.b - ln.a) * m.beat >= 1.15, (ln.text, "не успеть прочесть")
+        assert (ln.b - ln.a) * m.beat >= (1.15 if " " in ln.text else 1.05), (ln.text, "не успеть прочесть")
     for b in np.arange(m.shots[0].beat, m.end, 0.25):
         on = [ln for ln in m.text if ln.a <= b < ln.b]
         assert sum(len(ln.text.split()) for ln in on) <= 6

@@ -126,9 +126,9 @@ FILMS = {f.name: f for f in (
         Shot("IMG_1384.MOV", 9, 0.30, "end", base=(1.36, -62.0, 150.0), over=1.5,
              hold=((0, -44), (0.5, -38), (1.0, 2), (1.5, 30), (2.0, 38), (2.5, 60), (3.05, 36))),
     ), 13.5, (("tr_doors", "black", 9),), (
-        Line("Dress code:", -2, 2.9, size=120, ink="flip", enter="stay"),
-        Line("black.", -0.45, 2.9, y=TOP + 130, size=120, ink="flip"),
-        Line("Guest list:", 3.2, 5.75, size=130, ink="ink", steps=(3.2, 3.5)),
+        Line("Dress code:", -2, 3.35, size=120, ink="flip", enter="stay"),
+        Line("black.", 1.75, 3.35, y=TOP + 130, size=120, ink="flip"),               # со склейкой: до неё это место закрывает рука
+        Line("Guest list:", 3.4, 5.75, size=130, ink="ink", steps=(3.4, 3.65)),
         Line("just two.", 4, 5.75, y=TOP + 142, size=130, ink="ink", steps=(4, 4.3)),
         Line("Private", 5.95, 9, size=120, ink="flip", leave="cut"),
         Line("party.", 6.4, 9, y=TOP + 130, size=120, ink="flip", leave="cut", dot=7),
