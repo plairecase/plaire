@@ -1,6 +1,8 @@
-"""Буквы живут вместе с чехлом (planner/flight): вопрос уходит в чехол, ответ вылетает из него в долю, точка — на щелчок.
+"""Надпись живёт вместе с чехлом (planner/flight): слова появляются на своих местах, прочитанное уходит в чехол, точка — на
+щелчок.
 
-Владелец 22.12: «Хочу больше motion текста… Используй прошлый тип текста и пытайся в него внедрить больше motion».
+Владелец 22.12: «Хочу больше motion текста… Используй прошлый тип текста и пытайся в него внедрить больше motion»; 23.12:
+«Мне не нравится, как текст появляется на видео. Раньше было лучше. Я не хочу чтобы он поднимался».
 """
 import copy
 import json
@@ -31,7 +33,7 @@ def flown(sc=None, letters=WHOLE, **k):
     return p, click, notes
 
 
-def test_question_goes_into_the_case_and_the_answer_comes_out_of_it():
+def test_question_goes_into_the_case_and_the_answer_appears_word_by_word():
     p, _, notes = flown()
     hook, answer, _ = p.props["screens"]
     assert len(notes) == 3
@@ -39,21 +41,26 @@ def test_question_goes_into_the_case_and_the_answer_comes_out_of_it():
     assert hook["from"] == 0 and hook["motion"]["enter"]["preset"] == "settle"        # вопрос виден с первого кадра
     assert x["preset"] == "into_case" and x["end"] == hook["durationInFrames"]
     assert x["start"] / FPS >= reading_s(hook["text"]) - flight.SEEN_S - 0.05          # до полёта его успевают прочитать
-    e = answer["motion"]["enter"]
-    assert e["preset"] == "from_case" and answer["motion"]["accent"] is None
+    m = answer["motion"]
+    e = m["enter"]
+    assert e["preset"] == block2.ENTER == "blur_in"                                    # как раньше: слово за словом из расфокуса
     land = answer["from"] + e["land"]
-    assert abs(land / HALF - round(land / HALF)) <= 1.0 / HALF                         # садится в долю или полудолю
-    last = e["start"] / FPS + e["gap"] * (flight.letters(answer["text"]) - 1) + flight.IN_S
-    assert e["start"] >= 0 and last <= e["land"] / FPS + 0.02                          # к посадке долетели все буквы
+    assert abs(land / HALF - round(land / HALF)) <= 1.0 / HALF                         # последнее слово — в долю или полудолю
+    first = e["land"] - e["frames"] - m["stagger"] * (flight.words(answer["text"]) - 1)
+    assert first >= 0 and e["start"] == round(first) and m["stagger"] > 0
+    a, end = m["accent"], (m["exit"] or {}).get("start", answer["durationInFrames"])
+    assert a is None or (e["land"] <= a["start"] < a["land"] <= end)                   # слово докрашивается до ухода
 
 
 @pytest.mark.parametrize("end,dot", [("Now zero drama.", True), ("Now zero drama", False), ("Shut?", True)])
-def test_the_dot_or_the_last_letter_lands_exactly_on_the_click(end, dot):
+def test_the_dot_or_the_last_word_lands_exactly_on_the_click(end, dot):
     p, click, notes = flown(script(end=end))
     sc = p.props["screens"][2]
     e = sc["motion"]["enter"]
-    assert flight.dotted(end) == dot and ("точка" in notes[2]) == dot
+    assert flight.dotted(end) == dot and ("точка" in notes[2]) == dot == e["dot"]
     assert e["preset"] == "click_in" and abs(sc["from"] + e["land"] - click * FPS) <= 1.0
+    first = e["ready"] - e["frames"] - sc["motion"]["stagger"] * (flight.words(end) - 1)
+    assert first >= -0.6 and e["ready"] <= e["land"] - (2 if dot else 0)               # слова стоят, потом — точка
     assert sc["durationInFrames"] / FPS >= max(block2.TEXT_MIN_S, reading_s(end)) - 0.04
     clip = p.props["clips"][2]
     assert sc["from"] >= clip["from"] and sc["from"] + sc["durationInFrames"] <= clip["from"] + clip["durationInFrames"]
@@ -63,22 +70,39 @@ def test_the_dot_or_the_last_letter_lands_exactly_on_the_click(end, dot):
 def test_flights_pass_the_motion_checks_and_letters_stand_still_between_them():
     p, _, _ = flown()
     kinds = flight.presets(p.props)
-    assert {"into_case", "from_case", "click_in"} <= set(kinds)
+    assert {"into_case", "blur_in", "click_in"} <= set(kinds)
     errs, _ = motion.qc(p.props, FPS, 60.0 / BPM, kinds)
     assert not [e for e in errs if "надпис" in e or "пресет" in e], errs
     for sc in p.props["screens"]:
         m = sc["motion"]
         assert m["echo"] is None and m["pulse"] is None                                # дрожи и эха у севшей надписи нет
         if m.get("exit"):
-            assert m["exit"]["start"] >= m["enter"].get("rest", m["enter"]["land"])
+            assert m["exit"]["start"] >= m["enter"]["land"]
 
 
-def test_every_flight_points_inside_the_frame():
+def test_letters_only_go_down_into_the_case(monkeypatch):
     p, _, _ = flown()
     for sc in p.props["screens"]:
-        m = sc["motion"]
-        for at in (m["enter"].get("from"), (m.get("exit") or {}).get("to")):
-            assert at is None or (0 <= at[0] <= 1080 and 300 <= at[1] <= 1920)
+        at = (sc["motion"].get("exit") or {}).get("to")
+        assert at is None or (0 <= at[0] <= 1080 and sc["top"] < at[1] <= 1920)
+    # чехол выше надписи: в него пришлось бы подниматься — надпись гаснет на месте
+    monkeypatch.setattr(flight, "spot", lambda *a: [540, 200])
+    p, _, _ = flown()
+    assert "into_case" not in flight.presets(p.props)
+    assert p.props["screens"][0]["motion"]["exit"]["preset"] == block2.EXIT == "blur_out"
+
+
+def test_no_caption_ever_moves_up():
+    """23.12: «Я не хочу чтобы он поднимался» — ни в пресетах, ни в том, что рисует Remotion."""
+    gone = {"blur_rise", "mask_up", "letter_rise", "from_case", "blur_out_up"}
+    assert not gone & set(motion.PRESETS) and not gone & set(motion.ENTER_APPLE)
+    src = Path(__file__).parents[1] / "remotion/src/components"
+    text = {n: (src / f"{n}.tsx").read_text(encoding="utf-8") for n in ("MotionText", "ScriptText", "NativeText", "Hook", "Letters")}
+    for n, t in text.items():
+        assert not [w for w in gone if f"'{w}'" in t], n
+        ups = [ln.strip() for ln in t.splitlines() if "translateY(" in ln]
+        assert all("-(1 - p) * 20" in ln or "70 * depth" in ln for ln in ups), (n, ups)            # только вниз: сверху на место
+    assert json.loads((src.parents[2] / "brand.json").read_text(encoding="utf-8"))["motion"]["text_rise_px"] == 0
 
 
 def test_without_a_click_the_payoff_keeps_its_old_animation():
@@ -146,11 +170,11 @@ def test_marks_of_the_pocket_lie_on_the_case():
 
 
 def test_remotion_knows_every_flight():
-    src = (Path(__file__).parents[1] / "remotion/src/components/Letters.tsx").read_text()
-    for name in (*flight.ENTERS, *flight.EXITS):
+    src = "".join((Path(__file__).parents[1] / f"remotion/src/components/{n}.tsx").read_text(encoding="utf-8")
+                  for n in ("MotionText", "Letters"))
+    for name in (block2.ENTER, block2.EXIT, *flight.ENTERS, *flight.EXITS):
         assert name in motion.PRESETS and f"'{name}'" in src
-    assert f"const DOT_S = {flight.DOT_S};" in src
 
 
 def test_director_is_told_that_the_letters_fly_on_purpose():
-    assert "fly out of the open case" in story.NOTE and len(json.dumps(story.NOTE)) < 1600
+    assert "pulled down into the open case" in story.NOTE and len(json.dumps(story.NOTE)) < 1600

@@ -35,7 +35,7 @@ const Screen: React.FC<{s: TextScreen}> = ({s}) => {
             style={{
               display: 'inline-block',
               opacity: p,
-              transform: `translateY(${(1 - p) * 18}px) scale(${0.85 + 0.15 * p})`,
+              transform: `scale(${0.85 + 0.15 * p})`,
               marginRight: '0.22em',
             }}
           >

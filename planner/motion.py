@@ -17,10 +17,8 @@ TOKENS = json.loads((Path(__file__).resolve().parent.parent / "brand" / "motion.
 # пресеты: вид (enter / accent / exit), кривая или пружина, длительность, мс
 PRESETS = {
     "settle":          {"kind": "enter", "spring": "smooth"},
-    "blur_rise":       {"kind": "enter", "ease": "enter", "ms": 600},
-    "mask_up":         {"kind": "enter", "ease": "enter", "ms": 550},
+    "blur_in":         {"kind": "enter", "ease": "enter", "ms": 600},
     "word_cascade":    {"kind": "enter", "spring": "snappy"},
-    "letter_rise":     {"kind": "enter", "ease": "enter", "ms": 600},
     "tracking_settle": {"kind": "enter", "ease": "enter", "ms": 700},
     "line_wipe":       {"kind": "enter", "ease": "move", "ms": 500},
     "pop_in":          {"kind": "enter", "spring": "magnet"},      # TikTok: слова выпрыгивают 0.5 → 1 с отскоком
@@ -32,22 +30,23 @@ PRESETS = {
     "color_sweep":     {"kind": "accent", "ease": "move", "ms": 500},
     "weight_pulse":    {"kind": "accent", "spring": "smooth"},
     "width_morph":     {"kind": "accent", "spring": "smooth"},
-    "blur_out_up":     {"kind": "exit", "ease": "exit", "ms": 300},
+    "blur_out":        {"kind": "exit", "ease": "exit", "ms": 300},
     "depth_push":      {"kind": "exit", "ease": "exit", "ms": 400},
     "split_reveal":    {"kind": "exit", "ease": "move", "ms": 450},
-    # буквы живут вместе с чехлом (planner/flight, 22.12): вылет из чехла, точка на щелчок, уход в чехол
-    "from_case":       {"kind": "enter", "ease": "enter", "ms": 370},
+    # надпись живёт вместе с чехлом (planner/flight, 22.12): развязка — на щелчок, прочитанное уходит в чехол
     "click_in":        {"kind": "enter", "ease": "enter", "ms": 300},
     "into_case":       {"kind": "exit", "ease": "exit", "ms": 500},
 }
-FLIGHT = {"from_case", "click_in"}  # вход сам и есть акцент: слово отдельно не выделяем
+# Владелец 23.12: «Мне не нравится, как текст появляется… Раньше было лучше. Я не хочу чтобы он поднимался» — входов и
+# выходов с движением вверх (blur_rise, mask_up, letter_rise, вылет из чехла) больше нет: слова проявляются на месте
+SELF_ACCENT = {"click_in"}          # вход сам и есть акцент: слово отдельно не выделяем
 HEAVY = {"morph_to_next", "split_reveal", "word_roll", "kinetic_burst"}
-NATIVE_OK = {"settle", "word_cascade", "scale_punch", "underline_draw", "word_roll", "blur_out_up", "follow_object",
+NATIVE_OK = {"settle", "word_cascade", "scale_punch", "underline_draw", "word_roll", "blur_out", "follow_object",
              "pop_in", "highlight_box"}
 # владелец 04.12: «на текст больше анимации» (под TikTok) — в пулах pop_in и highlight_box, у хука — плашка-маркер.
 # Владелец 17.12 (вечер): «убери тряску текста» — толчков в такт (pulse) и дрейфа больше нет: после посадки надпись
 # стоит неподвижно (движение — во входе, акценте и выходе)
-ENTER_APPLE = ("slam_in", "pop_in", "blur_rise", "mask_up", "word_cascade", "line_wipe", "letter_rise", "tracking_settle")
+ENTER_APPLE = ("slam_in", "pop_in", "blur_in", "word_cascade", "line_wipe", "tracking_settle")
 ACCENT_APPLE = ("highlight_box", "color_sweep", "scale_punch", "underline_draw", "weight_pulse")
 ECHO = False                        # контурное эхо надписи (см. assign)
 PULSE = 0.0                         # толчок масштаба на долю: выключен (17.12 «тряска текста»; было 2.5 %)
@@ -145,7 +144,7 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
         if i == 0:
             enter = "settle"
         elif loop:
-            lp = ent_pool if uniform else (["blur_rise", "word_cascade"] if style == "apple" else ["word_cascade"])
+            lp = ent_pool if uniform else (["blur_in", "word_cascade"] if style == "apple" else ["word_cascade"])
             enter = next((x for x in lp if not avoid or x not in avoid), lp[0])
         else:
             if not uniform and meta.get("motion") in PRESETS and PRESETS[meta["motion"]]["kind"] == "enter":
@@ -235,14 +234,14 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
             # читались как перечёркнутый / двоящийся текст (ролик 18.12, проверка Claude text_readable)
             big = (sc.get("layout") or "L1") in ("L1", "L2")
             if uniform:
-                exit_ = "blur_out_up"
+                exit_ = "blur_out"
             elif style == "apple" and big and heavy < 2 and not nxt_loop and n >= 1.6 * fps and rng.random() < 0.35:
                 exit_ = "split_reveal"
                 heavy += 1
             elif style == "apple" and i == len(screens) - 2 and rng.random() < 0.3:
                 exit_ = "depth_push"
             else:
-                exit_ = "blur_out_up"
+                exit_ = "blur_out"
         xf = dur_frames(exit_, fps) if exit_ else 0
         x_start = n - xf
         limit = x_start if exit_ else n - 2
@@ -490,13 +489,13 @@ def qc(props: dict, fps: int, unit: float, text_motion: list[str], cut_angles: l
         if k and m["enter"]["preset"] == "settle":
             errs.append(f"motion: settle не у хука (надпись {k + 1})")
         how = m["enter"]["preset"]
-        if not m.get("accent") and sc["durationInFrames"] > 1.5 * fps and sc.get("role") != "loop" and how not in FLIGHT:
+        if not m.get("accent") and sc["durationInFrames"] > 1.5 * fps and sc.get("role") != "loop" and how not in SELF_ACCENT:
             errs.append(f"motion: надпись {k + 1} без акцента дольше 1.5 с")
         if not m.get("exit") and not sc.get("holdEnd") and k < len(screens) - 1:
             errs.append(f"motion: надпись {k + 1} без выхода")
         if k and how != "click_in":                          # точка развязки — на щелчок, а не на долю
             land = sc["from"] + m["enter"]["land"]
-            grid = beat / 2 if how == "from_case" else beat   # ответ из чехла — можно и в полудолю
+            grid = beat / 2 if m["enter"].get("half") else beat   # ответ истории — можно и в полудолю
             if abs(land - round(land / grid) * grid) > 1.0 + 1e-6:
                 errs.append(f"motion: посадка надписи {k + 1} не на долю ({land} кадр)")
         a = m.get("accent")

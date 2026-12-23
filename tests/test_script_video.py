@@ -165,7 +165,7 @@ def test_motion_qc_passes_on_built_plan_and_catches_bad_hook():
     p = script_video.build(ctx(), script(), TRACK, motion_on=True)
     errs, _ = motion.qc(p.props, 30, p.unit, p.text_motion)
     assert errs == [], errs
-    p.props["screens"][0]["motion"]["enter"]["preset"] = "blur_rise"
+    p.props["screens"][0]["motion"]["enter"]["preset"] = "blur_in"
     errs, _ = motion.qc(p.props, 30, p.unit, p.text_motion)
     assert any("хук" in e for e in errs)
 

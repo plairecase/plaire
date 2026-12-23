@@ -146,7 +146,7 @@ def _callouts(e: dict, features: list[str], facts: list[str], text: str, start: 
 
 def _end_early(s: dict, k: int) -> None:
     """Надпись тёмной вставки гаснет за k кадров до склейки: на кадрах вспышки выхода (тёмное + белое = серое)
-    буквы не читаются (QC text_readable, тест x16a 16.12). Выход — тот же пресет, раньше; без выхода — blur_out_up."""
+    буквы не читаются (QC text_readable, тест x16a 16.12). Выход — тот же пресет, раньше; без выхода — blur_out."""
     d = int(s.get("durationInFrames") or 0)
     if d <= k + 15:
         return
@@ -160,7 +160,7 @@ def _end_early(s: dict, k: int) -> None:
         span = max(3, int(x["end"]) - int(x["start"]))
         x["end"], x["start"] = nd, max(0, nd - span)
     else:
-        x = m["exit"] = {"preset": "blur_out_up", "start": nd - 5, "end": nd}
+        x = m["exit"] = {"preset": "blur_out", "start": nd - 5, "end": nd}
     enter = m.get("enter") or {}
     if enter.get("land") is not None and enter["land"] > x["start"]:
         x["start"] = min(nd - 1, int(enter["land"]))

@@ -8,7 +8,7 @@ critic can pick the one most likely to stop the scroll and sell.
 The viewer always sees these four steps, and the cuts follow them:
 1. OPEN, 2–3 s: a hand opens the case and two condoms come into view. Your line `hook` is on screen from the very first
    frame.
-2. INSIDE, 1.5–2.5 s: the case stays open, two condoms inside. Your line `inside` flies out of the case.
+2. INSIDE, 1.5–2.5 s: the case stays open, two condoms inside. Your line `inside` appears word by word above it.
 3. CLICK, 2–3 s: the case is shut. The magnet clicks on the beat of the music and your line `click` lands exactly on that
    click.
 4. PACK, 2 s: the closed case with the logo and plaire.eu. No text from you.

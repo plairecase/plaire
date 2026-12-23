@@ -64,7 +64,7 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'f
     ) : null}
     <div style={{position: 'absolute', left: TEXT_LEFT, top, width: TEXT_RIGHT - TEXT_LEFT, opacity: out,
       // рост от точки 30 % ширины: строка до 840 px остаётся в кадре и при 115 % (края 82…1048 px)
-      transform: `translateY(${-22 * breathe + 70 * depth}px) scale(${settle * (1 + 0.04 * breathe) * (1 + 0.15 * depth)})`,
+      transform: `translateY(${70 * depth}px) scale(${settle * (1 + 0.04 * breathe) * (1 + 0.15 * depth)})`,
       transformOrigin: '30% top'}}>
       {s.eyebrow ? (
         <div
@@ -72,7 +72,6 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'f
             ...eyebrowStyle(color),
             marginBottom: 24,
             opacity: eyeIn,
-            transform: `translateY(${(1 - eyeIn) * motion.text_rise_px}px)`,
           }}
         >
           {s.eyebrow}
@@ -96,21 +95,20 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'f
         }}
       >
         {reveal ? words.map((w, i) => {
-          // как в роликах Apple: слово плавно проявляется — подъём, расфокус → резкость, трекинг «собирается»;
-          // без пружины и наклона (ease-out expo, 650 мс, шаг 70 мс); уход — вся фраза вверх с расфокусом
+          // как в роликах Apple: слово плавно проявляется на месте — расфокус → резкость, трекинг «собирается»;
+          // без пружины, наклона и подъёма (ease-out expo, 650 мс, шаг 70 мс); уход — вся фраза в расфокус
           const t0 = wordsStart + msToFrames(STAGGER_MS * i, fps);
           const p = s.animateIn ? interpolate(frame, [t0, t0 + msToFrames(IN_MS, fps)], [0, 1],
             {easing: Easing.bezier(0.16, 1, 0.3, 1), extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}) : 1;
           const outStart = s.durationInFrames - msToFrames(OUT_MS, fps);
           const q = s.holdEnd ? 0 : interpolate(frame, [outStart, s.durationInFrames], [0, 1],
             {easing: Easing.bezier(0.7, 0, 0.84, 0), extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
-          const y = (1 - p) * 38 - q * 28;                               // % высоты строки
           const blur = (1 - p) * 14 + q * 10;
           const zoom = 1 + (1 - p) * 0.06;
           const track = (1 - p) * 0.06;                                  // em: буквы «собираются» к −0.03em
           return (
             <span key={i} style={{display: 'inline-block', verticalAlign: 'top', marginRight: '0.22em'}}>
-              <span style={{display: 'inline-block', transform: `translateY(${y}%) scale(${zoom})`,
+              <span style={{display: 'inline-block', transform: `scale(${zoom})`,
                 transformOrigin: 'left bottom', letterSpacing: `${(-0.03 + track).toFixed(3)}em`,
                 filter: blur > 0.2 ? `blur(${blur.toFixed(1)}px)` : undefined,
                 opacity: p * (1 - q)}}>{w}</span>
@@ -126,7 +124,6 @@ const HookScreen: React.FC<{s: TextScreen; color: TextColor; anim?: 'words' | 'f
               style={{
                 display: 'inline-block',
                 opacity: p,
-                transform: `translateY(${(1 - p) * motion.text_rise_px}px)`,
                 marginRight: '0.24em',
               }}
             >

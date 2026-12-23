@@ -84,15 +84,14 @@ const BigWords: React.FC<{text: string; frame: number; fps: number; total: numbe
             filter: h < 0.98 ? `blur(${((1 - h) * 10).toFixed(1)}px)` : undefined}}>
             {ln.split(' ').filter(Boolean).map((w, wi) => {
               const i = k++;
-              // слова влетают снизу по очереди (кинетика Lipton / iPhone 13); у хука — построчно (выше)
+              // слова проявляются по очереди на своих местах, без подъёма (владелец 23.12); у хука — построчно (выше)
               const p = animateIn && !hookIn ? lerp(frame, i * unit, i * unit + Math.round(0.42 * fps)) : 1;
-              // уход: слова уезжают вверх с расфокусом перед сменой плана
+              // уход: слова гаснут в расфокусе перед сменой плана
               const q = lerp(frame, exitAt + i * 2, Math.min(total, exitAt + i * 2 + Math.round(0.22 * fps)), 0, 1,
                 ease('exit'));
-              const y = (1 - p) * 70 - q * 60;
               const blur = (1 - p) * 12 + q * 14;
               return (
-                <span key={wi} style={{display: 'inline-block', marginRight: '0.2em', transform: `translateY(${y}%)`,
+                <span key={wi} style={{display: 'inline-block', marginRight: '0.2em',
                   opacity: p * (1 - q), filter: blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : undefined}}>{w}</span>
               );
             })}
@@ -308,7 +307,7 @@ export const Stage: React.FC<{spec: StageSpec}> = ({spec}) => {
       {spec.logoAt != null ? (
         <div style={{position: 'absolute', left: 0, width: W, top: spec.logoTop ?? 300, display: 'flex',
           flexDirection: 'column', alignItems: 'center', opacity: logoIn,
-          transform: `translateY(${(1 - logoIn) * 30}px) scale(${1.06 - 0.06 * logoIn})`}}>
+          transform: `scale(${1.06 - 0.06 * logoIn})`}}>
           {/* логотип проявляется из расфокуса целиком (шторка слева направо в кадре читалась как «PLAIR|» — QC 16.12) */}
           <div style={{filter: logoIn < 0.98 ? `blur(${((1 - logoIn) * 18).toFixed(1)}px)` : undefined}}>
             {spec.logo ? (

@@ -43,9 +43,10 @@ export type ClipSpec = {
 export type MotionSpec = {
   style: 'apple' | 'native';
   // rest — кадр, с которого все буквы стоят; gap — через сколько секунд следующая буква; from / to — середина чехла, px: оттуда буквы вылетают, туда их затягивает
-  // (from_case, click_in, into_case — planner/flight.py, components/Letters.tsx)
+  // (click_in, into_case — planner/flight.py, components/Letters.tsx)
+  // ready — слова стоят, dot — последний знак ждёт щелчка (land)
   enter: {preset: string; start: number; land: number; frames: number; spring?: {duration: number; bounce: number};
-    rest?: number; gap?: number; from?: [number, number]};
+    ready?: number; dot?: boolean};
   accent: {preset: string; word: number; start: number; land: number} | null;
   exit: {preset: string; start: number; end: number; to?: [number, number]} | null;
   drift: {dir: number; pct_per_s: number};

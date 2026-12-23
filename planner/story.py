@@ -58,10 +58,11 @@ NOTE = ("The video is one action in time order, cut from one continuous take on 
         "condoms inside, stays open, is closed with a click, then a packshot of the closed case carries the logo. Cuts "
         "inside the take jump slightly closer: the same place and hands in consecutive shots are intended — do not call "
         "them a repeated shot. The only change of place is the packshot at the end: a rendered 3D scene or a studio "
-        "shot of the same case. Do not fail one_location, one_colour or shots_feel_continuous for it. The letters of the "
-        "captions are part of the action: they fly out of the open case and are pulled back into it for a few frames at "
-        "the start or the end of a caption, and the final dot lands exactly on the click. Blurred letters in flight over "
-        "the case are intended; judge readability on the frames where the caption stands still.")
+        "shot of the same case. Do not fail one_location, one_colour or shots_feel_continuous for it. The captions "
+        "are part of the action: the words appear in place, one after another; once a caption has been read, its letters "
+        "are pulled down into the open case for a few frames, and the final full stop lands exactly on the click. "
+        "Blurred letters in flight over the case are intended; judge readability on the frames where the caption stands "
+        "still.")
 
 
 def settings(cfg: dict, preview: bool = False) -> dict | None:

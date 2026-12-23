@@ -11,8 +11,9 @@ import {MotionText} from './MotionText';
  *  остаётся), меняются раскладка и анимация из визуального пакета сценария:
  *  L1 сверху слева · L2 одно слово крупно по центру · L3 нативная строка в верхней трети с тенью ·
  *  L4 плашка ink 85 % · L5 «субтитры» по 1–3 слова в такт.
- *  Анимации: none · slide_up (фраза поднимается на 8 px) · words (по словам) · reveal (Apple: подъём + расфокус) ·
- *  type_on (по буквам, только L2). Хук (первый экран) всегда целиком с кадра 0. « / » — перенос строки. */
+ *  Анимации: none · slide_up (фраза проявляется целиком) · words (по словам) · reveal (Apple: из расфокуса) ·
+ *  type_on (по буквам, только L2). Хук (первый экран) всегда целиком с кадра 0. « / » — перенос строки.
+ *  Вверх надписи не едут — проявляются на месте (владелец 23.12: «Я не хочу чтобы он поднимался»). */
 
 const FAMILY = `'${DISPLAY_FAMILY}', ${FONT}`;
 const ease = Easing.bezier(0.16, 1, 0.3, 1);
@@ -39,11 +40,10 @@ const Words: React.FC<{lines: string[]; anim: string; frame: number; fps: number
               const t0 = msToFrames((anim === 'reveal' ? 70 : 90) * i, fps);
               p = lerp(frame, t0, t0 + msToFrames(anim === 'reveal' ? 650 : 300, fps));
             }
-            const y = anim === 'reveal' ? (1 - p) * 38 - q * 28 : (1 - p) * 18 - q * 10;
             const blur = anim === 'reveal' ? (1 - p) * 14 + q * 10 : q * 6;
             return (
               <span key={wi} style={{display: 'inline-block', verticalAlign: 'top', marginRight: '0.22em'}}>
-                <span style={{display: 'inline-block', transform: `translateY(${y}%)`, opacity: p * (1 - q),
+                <span style={{display: 'inline-block', opacity: p * (1 - q),
                   filter: blur > 0.2 ? `blur(${blur.toFixed(1)}px)` : undefined}}>{w}</span>
               </span>
             );
@@ -65,7 +65,7 @@ const ScreenView: React.FC<{s: TextScreen}> = ({s}) => {
   const lines = s.text.split(' / ');
   const total = s.durationInFrames;
   // фраза целиком: появление (slide_up / none) и мягкий уход в последние 0.25 с (у лупа — без ухода)
-  // slide_up — фраза целиком поднимается на 8 px; у плашки L4 сама плашка проявляется за 200 мс вместе со словами
+  // slide_up — фраза проявляется целиком; у плашки L4 сама плашка проявляется за 200 мс вместе со словами
   const inP = s.animateIn && anim === 'slide_up' ? lerp(frame, 0, msToFrames(300, fps))
     : s.animateIn && layout === 'L4' ? lerp(frame, 0, msToFrames(200, fps)) : 1;
   const outP = s.holdEnd || anim === 'reveal' || anim === 'words' ? 1 : lerp(frame, total - msToFrames(250, fps), total, 1, 0);
@@ -103,7 +103,7 @@ const ScreenView: React.FC<{s: TextScreen}> = ({s}) => {
       <div style={{position: 'absolute', left: 60, right: 60, top, textAlign: 'center', fontFamily: FAMILY,
         fontWeight: 700, fontSize: txt.length > 9 ? 140 : 190, lineHeight: '190px', letterSpacing: '-0.045em',
         color: colorOf(color), textShadow: shadowOf(color), opacity: outP * p,
-        transform: `translateY(${(1 - p) * 24}px) scale(${1 + (1 - p) * 0.05})`,
+        transform: `scale(${1 + (1 - p) * 0.05})`,
         filter: p < 0.98 ? `blur(${((1 - p) * 10).toFixed(1)}px)` : undefined}}>
         {txt.slice(0, n)}
         {anim === 'type_on' && n < txt.length ? <span style={{opacity: 0}}>{txt.slice(n)}</span> : null}
@@ -138,7 +138,7 @@ const ScreenView: React.FC<{s: TextScreen}> = ({s}) => {
           background: scrimBackground(s.scrimAlpha)}} />
       ) : null}
       <div style={{position: 'absolute', top, fontFamily: FAMILY, textWrap: 'balance', ...style,
-        opacity: outP * inP, transform: `translateY(${(1 - inP) * 8}px)`}}>
+        opacity: outP * inP}}>
         <Words lines={lines} anim={anim} frame={frame} fps={fps} animateIn={s.animateIn} total={total}
           holdEnd={s.holdEnd || !(anim === 'reveal' || anim === 'words')} />
       </div>

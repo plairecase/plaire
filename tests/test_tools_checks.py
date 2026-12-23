@@ -38,9 +38,9 @@ def test_sfx_in_measure_spaced_and_prioritized():
                                                                        "accent": {"preset": "highlight_box", "start": 8, "land": 21}}},
         {"from": 60, "durationInFrames": 60, "text": "Two", "motion": {"enter": {"preset": "pop_in", "land": 20},
                                                                        "accent": {"preset": "scale_punch", "start": 30, "land": 45}}},
-        {"from": 120, "durationInFrames": 60, "text": "Three", "motion": {"enter": {"preset": "blur_rise", "land": 20}}},
+        {"from": 120, "durationInFrames": 60, "text": "Three", "motion": {"enter": {"preset": "blur_in", "land": 20}}},
         {"from": 180, "durationInFrames": 30, "text": "Hook", "role": "loop",
-         "motion": {"enter": {"preset": "blur_rise", "land": 10}}}],
+         "motion": {"enter": {"preset": "blur_in", "land": 10}}}],
         "threeD": [{"type": "spin", "bgSharp": True, "from": 40, "durationInFrames": 23, "fade": 3}]}
     cues = sfx_plan.enrich(props, [{"t": 1.92, "kind": "whoosh"}, {"t": 2.7, "kind": "magnet"}], 30)
     assert [c["t"] for c in cues if c["kind"] == "pop"] == [round(80 / 30 - 0.05, 2)]   # слова выпрыгнули

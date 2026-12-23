@@ -9,8 +9,10 @@ import {inFlight, isFlight, Letters, useHomes} from './Letters';
 
 /** Apple-style motion текста сценария (docs/apple-motion.md §3). Слова не меняются — только анимируются.
  *  Времена (вход, посадка на долю, акцент, выход) считает planner/motion.py; здесь только рисуем.
- *  Хук (вход settle) виден целиком на кадре 0: без прозрачности и размытия. */
+ *  Хук (вход settle) виден целиком на кадре 0: без прозрачности и размытия.
+ *  Надпись появляется на своём месте и вверх не едет (владелец 23.12: «Я не хочу чтобы он поднимался»). */
 
+const DOT_F = 4;                  // точка развязки встаёт за столько кадров до щелчка
 const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 const prog = (f: number, a: number, b: number, curve: 'enter' | 'exit' | 'move' | 'settle') =>
   b <= a ? (f >= b ? 1 : 0) : interpolate(f, [a, b], [0, 1], {...clamp, easing: ease(curve)});
@@ -69,7 +71,7 @@ const Accent: React.FC<{m: MotionSpec; frame: number; fps: number; children: Rea
   }
   if (p === 'color_sweep') {
     // слово перекрашивается слева направо: копия цветом акцента поверх, открывается маской.
-    // (не background-clip: text — он не красит буквы с собственным transform, напр. в letter_rise)
+    // (не background-clip: text — он не красит буквы с собственным transform)
     const q = prog(frame, a.start, a.land, 'move') * 100;
     return (
       <span style={{position: 'relative', display: 'inline-block'}}>
@@ -109,7 +111,7 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
   const nWords = lines.reduce((k, l) => k + l.split(' ').filter(Boolean).length, 0);
   const e = m.enter;
   const ef = e.frames;
-  // буквы вылетают из чехла, уходят в него, точка ложится на щелчок (Letters): места букв — из этой же вёрстки
+  // буквы затягивает в чехол (Letters): их места — из этой же вёрстки
   const flight = isFlight(m);
   const {ref: homesRef, homes} = useHomes(flight, `${s.text}|${s.layout ?? 'L1'}`);
   const flying = flight && inFlight(m, frame);
@@ -121,7 +123,6 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
   let blockScale = 1;
   let blockOpacity = 1;
   let blockBlur = 0;
-  let blockY = 0;
 
   if (e.preset === 'settle') {
     // хук: уже на месте с кадра 0, посадка 1.02 → 1.00 (без прозрачности и размытия)
@@ -141,9 +142,8 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
   let split = 0;
   if (x?.preset) {
     const r = prog(frame, x.start, x.end, x.preset === 'split_reveal' ? 'move' : 'exit');
-    if (x.preset === 'blur_out_up') {
+    if (x.preset === 'blur_out') {
       blockOpacity *= 1 - r;
-      blockY -= 16 * r;
       blockBlur = Math.max(blockBlur, 8 * r);
     } else if (x.preset === 'depth_push') {
       blockOpacity *= 1 - r;
@@ -156,25 +156,26 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
 
   // вход по словам: последнее слово садится ровно на долю (e.land), остальные раньше на stagger
   let k = 0;
-  const wordStart = (i: number) => Math.max(0, e.land - ef - (nWords - 1 - i) * m.stagger);
+  const ready = e.ready ?? e.land;                           // слова стоят; точка развязки ждёт щелчка (e.land)
+  const wordStart = (i: number) => Math.max(0, ready - ef - (nWords - 1 - i) * m.stagger);
   const renderWord = (w: string, i: number) => {
     let node: React.ReactNode = w;
     let st: React.CSSProperties = {display: 'inline-block'};
-    let wrapMask = false;
     const t0 = wordStart(i);
-    if (e.preset === 'blur_rise') {
+    if (e.preset === 'blur_in' || e.preset === 'click_in') {
+      // слово проявляется из расфокуса там, где будет стоять
       const p = prog(frame, t0, t0 + ef, 'enter');
-      st = {...st, opacity: p, transform: `translateY(${(1 - p) * 24}px)`,
-        filter: p < 0.99 ? `blur(${((1 - p) * 12).toFixed(1)}px)` : undefined};
-    } else if (e.preset === 'mask_up') {
-      const p = prog(frame, t0, t0 + ef, 'enter');
-      st = {...st, transform: `translateY(${(1 - p) * 110}%)`};
-      wrapMask = true;
+      st = {...st, opacity: p, filter: p < 0.99 ? `blur(${((1 - p) * 12).toFixed(1)}px)` : undefined};
+      if (e.dot && i === nWords - 1) {
+        // точка развязки — ровно на щелчок: из крупной в обычную, на своём месте
+        const q = prog(frame, e.land - DOT_F, e.land, 'exit');
+        node = <>{w.slice(0, -1)}<span style={{display: 'inline-block', opacity: Math.min(1, q * 3),
+          transform: `scale(${(2.4 - 1.4 * q).toFixed(3)})`, transformOrigin: '50% 80%'}}>{w.slice(-1)}</span></>;
+      }
     } else if (e.preset === 'pop_in') {
-      // слова выпрыгивают по очереди: 0.5 → 1 на пружине magnet (лёгкий перелёт ≤ 3 %) и подъём на 30 px
+      // слова выпрыгивают по очереди: 0.5 → 1 на пружине magnet (лёгкий перелёт ≤ 3 %)
       const p = frame < t0 ? 0 : appleSpring({frame, fps, preset: e.spring ?? 'magnet', delay: t0});
-      st = {...st, opacity: Math.min(1, p * 3), transform: `translateY(${((1 - p) * 30).toFixed(1)}px) scale(${(0.5 + 0.5 * p).toFixed(4)})`,
-        transformOrigin: '50% 80%'};
+      st = {...st, opacity: Math.min(1, p * 3), transform: `scale(${(0.5 + 0.5 * p).toFixed(4)})`, transformOrigin: '50% 60%'};
     } else if (e.preset === 'slam_in') {
       // рекламный «удар»: слово влетает с 1.4× и размытием (1.7× выходил за безопасную зону), садится на долю на пружине snappy
       const p = frame < t0 ? 0 : appleSpring({frame, fps, preset: e.spring ?? 'snappy', delay: t0});
@@ -182,26 +183,13 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
         transformOrigin: '50% 60%', filter: p < 0.97 ? `blur(${((1 - p) * 10).toFixed(1)}px)` : undefined};
     } else if (e.preset === 'word_cascade') {
       const p = frame < t0 ? 0 : appleSpring({frame, fps, preset: e.spring ?? 'snappy', delay: t0});
-      st = {...st, opacity: Math.min(1, p * 2), transform: `translateY(${-(1 - p) * 20}px)`};
-    } else if (e.preset === 'letter_rise') {
-      const step = Math.max(0.5, (18 / 1000) * fps);
-      const base0 = Math.max(0, e.land - ef - (s.text.length - 1) * step);
-      node = w.split('').map((ch, j) => {
-        const c0 = base0 + (i * 4 + j) * step;
-        const p = prog(frame, c0, c0 + ef, 'enter');
-        return <span key={j} style={{display: 'inline-block', transform: `translateY(${(1 - p) * 110}%)`}}>{ch}</span>;
-      });
-      wrapMask = true;
+      st = {...st, opacity: Math.min(1, p * 2), transform: `translateY(${-(1 - p) * 20}px)`};   // сверху вниз
     }
     const isAccent = m.accent && m.accent.word === i;
     const inner = isAccent
       ? <Accent m={m} frame={frame} fps={fps} base={L.weight} dark={dark} color={color} len={w.length}>{node}</Accent>
       : node;
-    const el = <span style={st}>{inner}</span>;
-    return wrapMask
-      ? <span style={{display: 'inline-block', overflow: 'hidden', verticalAlign: 'top', paddingBottom: '0.12em',
-          marginBottom: '-0.12em'}}>{el}</span>
-      : el;
+    return <span style={st}>{inner}</span>;
   };
 
   const body = lines.map((ln, li) => {
@@ -259,7 +247,7 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
       color: L.plate ? palette.on_photo : color, textShadow: L.plate ? undefined : s.glow ? glowOf(s.glow) : shadowOf(s.color ?? 'white'),
       textWrap: 'balance', ...L.style, letterSpacing: L.style.letterSpacing,
       opacity: blockOpacity * (split ? 1 - split : 1),
-      transform: `translate(${driftPx.toFixed(2)}px, ${(blockY + dy).toFixed(2)}px) scale(${(blockScale * sc).toFixed(4)})`,
+      transform: `translate(${driftPx.toFixed(2)}px, ${dy.toFixed(2)}px) scale(${(blockScale * sc).toFixed(4)})`,
       transformOrigin: L.style.textAlign === 'center' ? '50% 50%' : '0% 50%',
       filter: blockBlur > 0.2 ? `blur(${blockBlur.toFixed(1)}px)` : undefined,
       clipPath: clip, ...over}}>
@@ -280,7 +268,7 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
 
   // мягкая тень сверху на пёстром/светлом фоне под белым текстом (как в ScriptText; только apple)
   const gone = x?.preset === 'into_case' ? prog(frame, x.start, x.end, 'move') : 0;
-  const inP = (e.preset === 'settle' ? 1 : prog(frame, e.start, e.land, 'enter')) * (1 - gone);
+  const inP = (e.preset === 'settle' ? 1 : prog(frame, e.start, ready, 'enter')) * (1 - gone);
   const top = s.top ?? 300;
   const scrim = s.scrim && !L.plate && m.style === 'apple' ? (
     <div style={{position: 'absolute', left: 0, right: 0, top: Math.max(0, top - 160), height: 560,
