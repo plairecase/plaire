@@ -1,10 +1,14 @@
 """Сценарист (задание 17.12 §2.1): один вызов Sonnet в пакетном режиме → 3 кандидата на завтра.
 
-Кандидаты отличаются механикой хука, форматом (каркас битов) и визуальным пакетом. У каждого 6 вариантов хука,
-лучший и запасной. Неизменная часть промпта (роль, факты brand.json, правила текста, каталог форматов, битов и
-видов кадра) — с кэшем; меняющаяся — инвентарь кадров, паттерны последних 30 роликов, уроки, тренды, решения
-владельца. Ответ — строгий JSON (structured outputs); в сценарий формата `agents/scripts` его переводит код
-(`to_script`), он же проверяет кандидатов до критика (`agents/checks.py`).
+Владелец 22.12: «Надо придумать логическую цепочку видео для сценариста, чтобы видео имело смысл». Кандидат — одна сцена
+(agents/scenes: что завтра можно показать по порядку) и одна мысль в три строки: вопрос, пока чехол открывают → ответ, пока
+видно, что внутри → развязка на щелчок. Цвет, место, длины и биты даёт код (`expand`): сценарист отвечает только за мысль.
+Кандидаты отличаются механикой хука и тем, как идёт мысль (формат). У каждого 6 вариантов хука, лучший и запасной.
+
+Неизменная часть промпта (роль, факты brand.json, как устроен ролик, правила текста, форматы) — с кэшем; меняющаяся — сцены
+завтрашнего дня, паттерны последних 30 роликов, уроки, тренды, решения владельца. Ответ — строгий JSON (structured
+outputs); в сценарий формата `agents/scripts` его переводит код (`to_script`), он же проверяет кандидатов до критика
+(`agents/checks.py`).
 """
 from __future__ import annotations
 
@@ -14,41 +18,31 @@ from pathlib import Path
 
 from agents import formats as fm
 from agents import llm
-from agents.beats import BEATS, NEEDS
 
 ROOT = Path(__file__).resolve().parent.parent
 MECHANICS = ("question", "pain", "fact", "pov", "comparison", "bold_claim", "objection")
-LAYOUTS = ("L1", "L2", "L3", "L4", "L5")
-ANIMS = ("reveal", "words", "slide_up", "type_on", "none")
 PACES = ("slow", "medium", "fast")
 CUTS = ("zoom_blur", "zoom_spin")
-TRANS = ("none", "t_spin_match", "t_flip_profile", "t_tumble", "t_spiral", "t_toss")
+UNITS = (5, 4, 5, 2)         # хук, внутри, щелчок, луп — 16 долей; настоящие длины считает монтаж (planner/story)
 MAX_S = 10.5                 # длиннее ролик не собираем: медленнее трек — берём другой
 UNITS_TOTAL = (16, 20, 24)
 
 
+def visible(cfg: dict) -> dict:
+    """Форматы, которые предлагаем сценаристу: «writer»: false — нет кадров или это тот же ход мысли."""
+    return {k: f for k, f in fm.catalogue(cfg).items() if f.get("writer", True)}
+
+
 def schema(cfg: dict) -> dict:
-    fids = list(fm.catalogue(cfg))
-    roles = sorted({r for f in fm.catalogue(cfg).values() for r, _ in f["skeleton"]})
-    needs = sorted(set(NEEDS) - {"any"}) + ["none"]
     s = lambda: {"type": "string"}                                             # noqa: E731
     obj = lambda props: {"type": "object", "properties": props, "required": list(props),  # noqa: E731
                          "additionalProperties": False}
-    beat = obj({"role": {"type": "string", "enum": roles}, "need": {"type": "string", "enum": needs},
-                "units": {"type": "integer"}, "on_screen": s()})
-    cand = obj({
-        "format": {"type": "string", "enum": fids},
-        "color": {"type": "string", "enum": ["cognac", "black"]},
-        "world": {"type": "string", "enum": list(fm.WORLDS) + ["mix"]},
-        "hook_mechanic": {"type": "string", "enum": list(MECHANICS)},
+    cand = obj({                                                               # порядок важен: сначала сцена и мысль, потом строки
+        "scene": s(), "format": {"type": "string", "enum": list(visible(cfg))},
+        "hook_mechanic": {"type": "string", "enum": list(MECHANICS)}, "angle": s(), "story": s(),
         "hook_options": {"type": "array", "items": s()},
-        "hook": s(), "hook_backup": s(), "angle": s(),
-        "beats": {"type": "array", "items": beat},
-        "visual_pack": obj({"layout": {"type": "string", "enum": list(LAYOUTS)},
-                            "text_anim": {"type": "string", "enum": list(ANIMS)},
-                            "pace": {"type": "string", "enum": list(PACES)},
-                            "cut_style": {"type": "string", "enum": list(CUTS)},
-                            "transition_3d": {"type": "string", "enum": list(TRANS)}}),
+        "hook": s(), "hook_backup": s(), "inside": s(), "click": s(),
+        "pace": {"type": "string", "enum": list(PACES)},
         "captions": obj({"tiktok": s(), "instagram": s(), "pinned_comment": s()}),
         "why": s(),
     })
@@ -65,58 +59,51 @@ def static_prompt(cfg: dict, brand: dict, n: int = 3) -> str:
                        f"- site: {p['site']}; TikTok {p['tiktok']}; Instagram {p['instagram']}",
                        f"- keyword people search for: {p['keyword']}"])
     lines = []
-    for fid, f in fm.catalogue(cfg).items():
-        sk = " → ".join(f"{r}[{'/'.join(nd) or 'loop'}]" for r, nd in f["skeleton"])
-        ws = ", ".join(f.get("worlds") or ["any"])
-        lines.append(f"- {fid} ({f.get('type')}; worlds: {ws}" + (f"; series #{f['series']}" if f.get("series") else "")
-                     + f"): {sk}")
-    needs = "\n".join(f"- {k}: {fm.NEED_RU.get(k, k)}" for k in sorted(NEEDS) if k != "any")
-    roles_used = sorted({r for f in fm.catalogue(cfg).values() for r, _ in f["skeleton"]})
-    roles = "\n".join(f"- {r}: {BEATS[r]['min_s']} s" for r in roles_used if r in BEATS)
+    for fid, f in visible(cfg).items():
+        ws = "any scene" if "any" in (f.get("worlds") or ["any"]) else "only " + ", ".join(fm.WORLD_EN.get(w, w) for w in f["worlds"])
+        lines.append(f"- {fid} ({ws}): {f.get('how', '')}")
     tmpl = (ROOT / "agents/prompts/writer.md").read_text(encoding="utf-8")
     return tmpl.format(n=n, facts=facts, forbidden=", ".join(brand["forbidden_phrases"]),
                        unverified=", ".join(brand["unverified_claims"]),
-                       forbidden_tags=", ".join(brand["forbidden_hashtags"]), formats="\n".join(lines),
-                       needs=needs, roles=roles)
+                       forbidden_tags=", ".join(brand["forbidden_hashtags"]), formats="\n".join(lines))
+
+
+def scene_lines(brief: dict) -> list[str]:
+    """Сцены завтрашнего дня: место, что видно под каждой из трёх строк, какие форматы можно."""
+    out, al = [], brief.get("allowed") or []
+    for x in brief.get("scenes") or []:
+        fs = [f for f, c, w in al if (c, w) == (x["color"], x["world"])]
+        if not fs:
+            continue
+        out += [f"\n### {x['id']} — {x['color']} case", f"Place: {x['place']}."]
+        out += [f"{k}: {t}." for k, t in zip(("OPEN (`hook`)", "INSIDE (`inside`)", "CLICK (`click`)"), x["see"])]
+        if x.get("suits"):
+            out.append(f"It suggests: {x['suits']}.")
+        out.append("Formats: " + ", ".join(dict.fromkeys(fs)) + ".")
+    return out
 
 
 def dynamic_prompt(brief: dict, n: int = 3) -> str:
     """Меняющаяся часть: данные дня (инвентарь, архив, уроки, тренды, ротация)."""
     L = [f"Tomorrow: {brief['date']} ({brief.get('weekday', '')}). Write {n} candidates."]
-    al = brief.get("allowed") or []
-    L.append("\n## Allowed today (format, colour, world) — shots exist for every beat")
-    L += [f"- {f}, {c}, {w}" for f, c, w in al] or ["- (none)"]
-    if brief.get("need_studio3d"):
-        L.append("studio3d was not used this week: one candidate must be studio3d.")
-    if brief.get("sparse_text"):
-        L.append("\nSparse text (house style now): on-screen text on at most 3 beats — the hook and 1–2 more lines, each on"
-                 " a beat of at least 1.5 s (3 units); every other beat has on_screen null. The editor shows only those"
-                 " 3 and uses one type style for all of them (layout and text_anim are fixed by the editor).")
+    L.append("\n## Scenes that can be shown tomorrow (`scene` is the id)")
+    L += scene_lines(brief) or ["- (none)"]
     if brief.get("blocked"):
-        L.append("Blocked by rotation: " + "; ".join(f"{k} ({v})" for k, v in brief["blocked"].items()))
-    if brief.get("avoid_world"):
-        L.append(f"The last 2 days were in world {brief['avoid_world']}: use other worlds.")
-    inv = brief.get("inventory") or {}
-    if inv:
-        L.append("\n## Shot inventory (fresh takes not used in the last 3 days / all takes, longest usable shot)")
-        L.append("A beat cannot be longer than its longest shot. One unit can be up to 0.66 s on a slow track, so"
-                 " keep units x 0.66 s within the longest shot for that need.")
-        for colour, ws in inv.items():
-            for w, nd in ws.items():
-                L.append(f"- {colour}, {w}: " + ", ".join(
-                    f"{k} {x[0]}/{x[1]}" + (f" ≤{x[2]:.1f} s" if len(x) > 2 else "") for k, x in sorted(nd.items())))
+        L.append("\nFormats resting today (used a lot lately): " + ", ".join(brief["blocked"]) + ".")
     rec = brief.get("recent") or []
     if rec:
-        L.append("\n## Recent videos (newest last): format | hook mechanic | hook pattern | beats | caption pattern"
-                 " | published")
+        L.append("\n## Recent videos (newest last): format | hook mechanic | hook pattern | caption pattern | published")
         for r in rec:
             L.append(f"- {r.get('date')} | {r.get('format') or '-'} | {r.get('mechanic') or '-'} | "
-                     f"{r.get('hook_pattern') or '-'} | {' → '.join(r.get('structure') or [])} | "
-                     f"{r.get('caption_pattern') or '-'} | {'yes' if r.get('published') else 'no'}")
+                     f"{r.get('hook_pattern') or '-'} | {r.get('caption_pattern') or '-'} | "
+                     f"{'yes' if r.get('published') else 'no'}")
     if brief.get("hook_words"):
         L.append("\n## Words already worn out in recent hooks and caption first lines (count) — build the hook and the"
                  " caption around something else; the code rejects hooks similar to recent ones")
         L.append(", ".join(f"{w} ×{n}" for w, n in brief["hook_words"]))
+    if brief.get("closers"):
+        L.append("\n## Last lines of recent videos — `click` must not repeat any of them")
+        L.append(" · ".join(f"“{t}”" for t in brief["closers"]))
     if brief.get("lessons"):
         L.append("\n## Editor lessons (share of recent videos that failed this check)")
         L += [f"- {k}: {v:.0%}" for k, v in brief["lessons"].items()]
@@ -150,9 +137,10 @@ def refine_params(cfg: dict, brand: dict, brief: dict, cand: dict, asks: list[st
     """Одна доработка победителя по замечаниям критика (тот же кэшированный системный промпт)."""
     p = params(cfg, brand, brief)
     p["messages"] = [{"role": "user", "content": dynamic_prompt(brief, 1) + "\n\n## Revise this candidate\n"
-                      + json.dumps(cand, ensure_ascii=False) + "\n\nCritic asks for exactly these changes:\n"
-                      + "\n".join(f"- {a}" for a in asks)
-                      + "\nKeep everything else. Return one candidate in `candidates`."}]
+                      + json.dumps(cand.get("as_written") or cand, ensure_ascii=False)
+                      + "\n\nCritic asks for exactly these changes:\n" + "\n".join(f"- {a}" for a in asks)
+                      + "\nKeep the scene and everything else; the three lines must still be one thought. Return one"
+                        " candidate in `candidates`."}]
     return p
 
 
@@ -174,6 +162,23 @@ def refine(client, spend: llm.Spend, cfg: dict, brand: dict, brief: dict, cand: 
 
 
 # ------------------------------------------------------------ кандидат → сценарий agents/scripts
+def expand(c: dict, cfg: dict, scenes: list[dict]) -> dict:
+    """Сцена и три строки → полная форма кандидата: цвет, мир и дубль сцены, биты формата, визуальный пакет. Сцены нет в
+    списке — цвет пустой, и кандидат выбывает на проверках (agents/checks)."""
+    if "beats" in c:                                                           # уже полная форма (запас, старые записи)
+        return c
+    x = next((s for s in scenes if s["id"] == str(c.get("scene") or "").strip()), None) or {}
+    skel = (fm.catalogue(cfg).get(c.get("format")) or {}).get("skeleton") or []
+    lines = iter((c.get("hook") or "", c.get("inside") or "", c.get("click") or ""))
+    beats = [{"role": r, "need": nds[0] if nds else "none", "units": u, "on_screen": next(lines, "") if nds else ""}
+             for (r, nds), u in zip(skel, UNITS)]
+    pick = sum(map(ord, c.get("hook") or "")) % 2
+    return {**c, "scene": x.get("id"), "color": x.get("color"), "world": x.get("world"), "take": x.get("take"),
+            "place": x.get("place"), "see": x.get("see"), "beats": beats, "as_written": c,
+            "visual_pack": {"layout": "L1", "text_anim": "reveal", "pace": c.get("pace") or "medium", "cut_style": CUTS[pick],
+                            "transition_3d": "none"}}
+
+
 def to_script(c: dict, cfg: dict, day: dt.date, idx: int) -> dict:
     fmt = fm.catalogue(cfg).get(c["format"]) or {}
     beats, k = [], 1
@@ -216,6 +221,10 @@ def to_script(c: dict, cfg: dict, day: dt.date, idx: int) -> dict:
                                               ("tiktok", "instagram", "pinned_comment")}},
         "agent": {"writer_why": c.get("why", "")},
     }
+    # сцена, под которую написаны строки: утром монтаж берёт её дубль (planner/story), критик видит, что в кадре
+    sc.update({k_: c[k_] for k_ in ("scene", "take", "place", "see", "story_line") if c.get(k_)})
+    if c.get("story"):
+        sc["story_line"] = c["story"]
     if beats and beats[0].get("on_screen"):
         beats[0]["on_screen"] = sc["hook"]["text"][0]
     return sc

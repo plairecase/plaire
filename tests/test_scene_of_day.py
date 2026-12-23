@@ -1,0 +1,153 @@
+"""Сцена дня (agents/scenes, владелец 22.12: «Надо придумать логическую цепочку видео для сценариста, чтобы видео имело
+смысл», «И видео должны тоже идти по логике»): сценарист пишет под сцену, которая завтра правда соберётся, а утром
+монтаж берёт её дубль. Без Диска, API и ffmpeg."""
+import datetime as dt
+import json
+from pathlib import Path
+
+import pytest
+
+from agents import bank, checks, critic, formats as fm, scenes, writer
+from planner import daily_format, story
+from qc import inside, seen
+from tests.test_story import WHOLE, studio, take
+
+ROOT = Path(__file__).resolve().parent.parent
+CFG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+DAY = dt.date(2027, 1, 5)
+OPENS = WHOLE[:28]                                      # открыли, внутри два — и дубль кончился
+
+
+@pytest.fixture
+def base(monkeypatch):
+    """Парк и крыша — коньяк (на крыше чехол не закрывают), стол — чёрный. Описания — как stage в qc/seen.json."""
+    own = {f"{n}.mov": {"stage": {"id": n, "place": f"the {n}", "open": f"hands open it, {n}", "inside": f"it is open, {n}",
+                                  "shut": f"it is shut, {n}", "suits": "a walk"}, "who": n, "shut": [] if n == "roof" else [8.0]}
+           for n in ("park", "roof", "desk")}
+    monkeypatch.setattr(seen, "takes", lambda: own)
+    return [take("park", WHOLE, "cognac"), take("roof", OPENS, "cognac"), take("desk", WHOLE, "black", world="lifestyle_other"),
+            studio("st", "c" * 20, color="cognac"), studio("st2", "c" * 20, color="black")]
+
+
+def _state(shots, **k):
+    return {"shots": shots, "archive": [], "used": {"days": []}, "bank": {}, **k}
+
+
+def test_only_scenes_that_come_together_are_offered(base):
+    got = {x["id"]: x for x in scenes.ready(base)}
+    assert set(got) == {"park", "roof", "desk"}
+    park = got["park"]
+    assert park["take"] == ["park.mov"] and park["color"] == "cognac" and park["whole"] and park["joined"]
+    assert park["see"] == ["hands open it, park", "it is open, park", "it is shut, park"]           # что под каждой строкой
+    # на крыше чехол не закрывают: щелчок — чужие руки в другом месте, такая сцена — только когда другой нет
+    assert not got["roof"]["whole"] and not got["roof"]["joined"]
+    cognac = [x for x in got.values() if x["color"] == "cognac"]
+    assert [x["id"] for x in scenes.fresh(cognac)] == ["park"] and [x["id"] for x in scenes.fresh([got["roof"]])] == ["roof"]
+    assert any("коньячный" in x for x in scenes.wanted(list(got.values())))
+
+
+def test_a_scene_rests_after_its_day(base):
+    yesterday = (DAY - dt.timedelta(days=2)).isoformat()
+    days = [{"date": yesterday, "shots": ["park#0"], "segments": [], "first_shots": ["park#0"]}]
+    got = {x["id"]: x for x in scenes.ready(base, days, DAY)}
+    assert got["park"]["rest"] and not got["roof"]["rest"]
+    assert [x["id"] for x in scenes.fresh([got["park"], got["roof"]])] == ["roof"]
+
+
+def test_tomorrow_is_described_by_scenes(base):
+    o = fm.options(CFG, base, [], DAY)
+    assert {x["id"] for x in o["scenes"]} == {"park", "desk"} and not o["need_studio3d"]
+    assert {(c, w) for _, c, w in o["allowed"]} == {("cognac", "street_hands"), ("black", "lifestyle_other")}
+    assert {f for f, _, _ in o["allowed"]} <= set(writer.visible(CFG))
+    # цвет — через день, как раньше
+    days = [{"date": (DAY - dt.timedelta(days=1)).isoformat(), "shots": ["desk#0"], "hooks": ["x_black:hook"]}]
+    assert [x["id"] for x in fm.options(CFG, base, days, DAY)["scenes"]] == ["park"]
+    # карты «внутри видно» нет — по видам кадра, как раньше
+    blind = [{**s, "shot": {k: v for k, v in s["shot"].items() if k != "inside"}} for s in base]
+    assert not scenes.on(CFG, blind) and fm.options(CFG, blind, [], DAY)["scenes"] == []
+
+
+def _written(**k):
+    return {"scene": "park", "format": "question_answer", "hook_mechanic": "question", "angle": "a day date",
+            "story": "Where do condoms go on a walk? Into a case, and the walk goes on.", "hook_options": [], "hook": "Condoms on / a park walk?",
+            "hook_backup": "What do you pack / for a walk?", "inside": "Two, right here.", "click": "Walk on.", "pace": "medium",
+            "captions": {"tiktok": "Walk first, questions later. plaire.eu #plaire #condomcase #edc",
+                         "instagram": "Walk first, questions later. plaire.eu #plaire #condomcase #edc", "pinned_comment": "Park or beach? 👇"},
+            "why": "a real question", **k}
+
+
+def _check(c, shots, archive=()):
+    o = fm.options(CFG, shots, [], DAY)
+    x = writer.expand(c, CFG, o["scenes"])
+    return checks.check(x, writer.to_script(x, CFG, DAY, 0), CFG, shots, o["allowed"], list(archive))
+
+
+def test_written_lines_are_checked_against_the_scene(base):
+    errs, sc = _check(_written(), base)
+    assert errs == [], errs
+    assert sc["take"] == ["park.mov"] and [b.get("on_screen") for b in sc["beats"][:3]] == ["Condoms on / a park walk?", "Two, right here.", "Walk on."]
+    line = critic.brief_line(sc)
+    assert "scene park" in line and "as it clicks shut (it is shut, park): «Walk on.»" in line and "the thought:" in line
+    # строка про закрытие, пока чехол открыт; про содержимое — когда он уже закрыт; пустая развязка; вчерашняя развязка
+    assert any("ещё открыт" in e for e in _check(_written(inside="It clicks shut."), base)[0])
+    assert any("уже закрыт" in e for e in _check(_written(click="Two inside."), base)[0])
+    assert any("пустая" in e for e in _check(_written(click=" "), base)[0])
+    old = [{"id": "o", "date": "2027-01-03", "hook": "Another one entirely.", "caption_tt": "", "on_screen": ["Another one entirely.", "Two.", "Walk on"]}]
+    assert any("уже была" in e for e in _check(_written(), base, old)[0])
+    # сцены нет в списке — кандидат выбывает
+    assert _check(_written(scene="roof"), base)[0] == ["сцены «roof» завтра нет"]
+
+
+def test_the_morning_takes_the_scene_the_lines_were_written_for(base):
+    other = take("beach", WHOLE, "cognac", hero_score=9)
+    ctx = scenes.context(base)
+    sc = story.shape(scenes._script("cognac"))
+    first = lambda s: story.cast(s, base + [other], ctx, 0.5, 120)["chosen"][0]["shot"]["file"]["name"]      # noqa: E731
+    assert first(sc) == "beach.mov" and first({**sc, "take": ["park.mov"]}) == "park.mov"
+    got = story.cast(sc, base + [other], ctx, 0.5, 120, only=["park.mov"])
+    assert got["ok"] and got["chosen"][0]["shot"]["file"]["name"] == "park.mov"
+
+
+def test_lines_written_for_a_scene_do_not_move_to_another_case(base):
+    errs, sc = _check(_written(), base)
+    assert errs == [] and checks.recolour(sc, CFG, base, "black") is None              # «a park walk» — не на столе с часами
+    # шутка из запаса — другое дело: ей ищут сцену с другим чехлом
+    joke = next(s for _, s in bank.offer(CFG, _state(base), DAY, [("punchline", "cognac", "street_hands")], 1))
+    days = [{"date": (DAY - dt.timedelta(days=1)).isoformat(), "shots": ["park#0"], "hooks": ["x_cognac:hook"]}]
+    got = bank.alternate(CFG, _state(base, used={"days": days}), DAY, joke)
+    assert got["bank"] == joke["bank"] and got["color"] == "black" and got["scene"] == "desk"
+
+
+def test_jokes_are_told_where_they_belong(base):
+    o = fm.options(CFG, base, [], DAY)
+    got = dict((s["bank"], s) for _, s in bank.offer(CFG, _state(base), DAY, o["allowed"], 40, o["scenes"]))
+    assert len(got) > 20 and all(s["take"] in (["park.mov"], ["desk.mov"]) and s["scene"] in ("park", "desk") for s in got.values())
+    assert not {"bag", "dinner"} & set(got) and got["keys"]["scene"] == "desk"      # сумки в этих сценах нет, ключи — на столе
+    assert got["tuxedo"]["color"] == "black"
+    # запасной выход: места — из сцен, цвет — не вчерашний
+    places, found = bank.anywhere(CFG, _state(base), "black", DAY)
+    assert {p[1] for p in places} == {"cognac"} and {x["id"] for x in found} == {"park", "desk"}
+
+
+def test_every_scene_named_in_the_bank_is_described():
+    named = {x["stage"]["id"]: x["stage"] for x in seen.takes().values() if x.get("stage")}
+    assert all(i in named for e in bank.items() for i in e.get("scenes") or [])
+    for st in named.values():                                      # текст — для модели: по-английски, без цифр
+        assert all(v.isascii() and not any(ch.isdigit() for ch in v) for v in st.values()), st
+
+
+def test_the_template_of_the_day_answers_its_own_hook():
+    assert set(daily_format.STORY_LINES) == set(daily_format.HOOKS)
+    for sc in (x for k in range(7) for x in daily_format.scripts_for(DAY + dt.timedelta(days=k))):
+        got = story.shape(sc)
+        assert [b["on_screen"] for b in got["beats"]] == [sc["hook"]["text"][0], *daily_format.STORY_LINES[sc["hook"]["text"][0]]]
+        assert not [e for e in checks.texts_errors(got) if e.startswith("экран")], sc["id"]
+
+
+def test_context_carries_the_memory_of_the_morning(base):
+    d = lambda n: (DAY - dt.timedelta(days=n)).isoformat()                                                # noqa: E731
+    days = [{"date": d(3), "shots": ["roof#0"], "first_shots": ["roof#0"]}, {"date": d(1), "shots": ["desk#0"], "segments": ["st#1"], "first_shots": ["desk#0"]}]
+    c = scenes.context(base, days, DAY)
+    assert c.recent_shots == {"desk#0", "st#1"} and c.avoid_first == {"roof#0", "desk#0"}
+    assert c.recent_files == {"desk.mov", "st.mov"} and c.first_files == {"roof.mov", "desk.mov"}
+    assert inside.proof(base[0]["shot"]["inside"])["open"]

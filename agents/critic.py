@@ -1,5 +1,6 @@
 """Критик (задание 17.12 §2.2): один вызов Sonnet в пакетном режиме — оценка кандидатов по 7 пунктам (0–3),
-победитель, ≤ 1 доработка у сценариста. Порог — `config.agents.critic_min_score` (15 из 21): ниже — в этот день
+победитель, ≤ 1 доработка у сценариста. Седьмой пункт — «история» (владелец 22.12: «чтобы видео имело смысл»): три строки —
+одна мысль, развязка отвечает хуку; есть ли под каждую кадр, до критика проверяет код. Порог — `config.agents.critic_min_score` (15 из 21): ниже — в этот день
 обычный `daily_format`, ролик дня выходит всегда.
 """
 from __future__ import annotations
@@ -10,7 +11,7 @@ from pathlib import Path
 from agents import llm
 
 ROOT = Path(__file__).resolve().parent.parent
-CRITERIA = ("hook", "clarity", "novelty", "rhythm", "text", "captions", "feasibility")
+CRITERIA = ("hook", "clarity", "novelty", "rhythm", "text", "captions", "story")
 
 
 def schema() -> dict:
@@ -23,19 +24,30 @@ def schema() -> dict:
             "required": ["scores", "winner", "asks"], "additionalProperties": False}
 
 
+WHEN = ("while the case is being opened", "while it is open, two condoms inside", "as it clicks shut")
+
+
 def brief_line(sc: dict) -> str:
-    """Сценарий одной строкой на бит (для критика и режиссёра)."""
-    vp = sc.get("visual_pack") or {}
-    beats = " | ".join(f"{b['role']} [{(b.get('shot_need') or {}).get('need', 'loop')}, {b['beats'][1] - b['beats'][0] + 1} "
-                       f"units] «{b.get('on_screen', '')}»" for b in sc["beats"])
-    cap = sc.get("captions") or {}
-    return (f"id {sc['id']} · format {sc.get('format')} · {sc.get('color')} · world {sc.get('world') or 'mix'} · "
-            f"hook ({(sc.get('hook') or {}).get('mechanic')}): «{sc['hook']['text'][0]}» · beats: {beats} · "
-            f"pack {vp.get('layout')}/{vp.get('text_anim')}/{vp.get('pace')}/{vp.get('cut_style')}/"
-            f"{vp.get('transition_3d') or 'none'} · angle: {sc.get('angle', '')}\n  TikTok: "
-            + json.dumps(cap.get("tiktok", ""), ensure_ascii=False) + "\n  Instagram: "
-            + json.dumps(cap.get("instagram", ""), ensure_ascii=False) + "\n  Pinned: "
-            + json.dumps(cap.get("pinned_comment", ""), ensure_ascii=False))
+    """Сценарий для критика и режиссёра: одна история — место и три строки, под каждой — что в кадре; остальные сценарии —
+    биты строкой."""
+    from planner import story
+    cap, told = sc.get("captions") or {}, story.units_ok(sc)
+    head = (f"id {sc['id']} · format {sc.get('format')} · {sc.get('color')} case · "
+            + (f"scene {sc['scene']}: {sc.get('place')}" if sc.get("scene") else "any scene" if told else f"world {sc.get('world') or 'mix'}")
+            + f" · hook mechanic {(sc.get('hook') or {}).get('mechanic')} · angle: {sc.get('angle', '')}")
+    if told:
+        see = sc.get("see") or [""] * 3
+        body = [f"  line {k + 1}, {w}" + (f" ({x})" if x else "") + f": «{b.get('on_screen') or ''}»"
+                for k, (w, x, b) in enumerate(zip(WHEN, see, sc["beats"]))]
+        if sc.get("story_line"):
+            body.append(f"  the thought: {sc['story_line']}")
+    else:
+        vp = sc.get("visual_pack") or {}
+        body = [f"  hook: «{sc['hook']['text'][0]}» · beats: " + " | ".join(
+            f"{b['role']} [{(b.get('shot_need') or {}).get('need', 'loop')}, {b['beats'][1] - b['beats'][0] + 1} units] "
+            f"«{b.get('on_screen', '')}»" for b in sc["beats"]) + f" · pack {vp.get('layout')}/{vp.get('text_anim')}/{vp.get('pace')}"]
+    return "\n".join([head, *body, *(f"  {n}: " + json.dumps(cap.get(k, ""), ensure_ascii=False) for n, k in
+                                     (("TikTok", "tiktok"), ("Instagram", "instagram"), ("Pinned", "pinned_comment")))])
 
 
 def params(cfg: dict, scripts: list[dict], recent_lines: list[str]) -> dict:

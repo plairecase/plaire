@@ -19,6 +19,8 @@ import re
 WORLDS = ("studio_paper", "street_hands", "gloves", "lifestyle_other")
 WORLD_RU = {"studio_paper": "студия", "street_hands": "улица, руки", "gloves": "перчатки",
             "lifestyle_other": "жизнь (карман, сумка, вечер)", "mix": "студия → улица"}
+WORLD_EN = {"studio_paper": "a light studio table", "street_hands": "outdoors", "gloves": "white gloves on a grey background",
+            "lifestyle_other": "a table or a bag", "mix": "a studio table, then outdoors"}
 NEED_RU = {"hero_closed": "закрытый чехол крупно (без движения)", "open_inside": "открытый чехол, видно 2 внутри",
            "open_action": "открывают чехол рукой", "close_click": "закрывают на магнит", "hero_turn": "чехол поворачивают",
            "detail_macro": "макро фактуры/строчки", "profile": "ребро, видно, какой тонкий", "in_hand": "чехол в руке",
@@ -188,13 +190,20 @@ def missing_needs(shots: list[dict], fmt: dict, colour: str, world: str) -> list
 def options(cfg: dict, shots: list[dict], days: list[dict], today: dt.date, near: dict | None = None) -> dict:
     """near — соседние дни, у которых сценарий уже написан, но ролика в used.json ещё нет:
     {"formats": {…}, "colors": [цвет дня до, цвет дня после]} — их не повторяем, если есть из чего выбрать.
-    Что сценарист может выбрать завтра. → {"allowed": [(формат, цвет, мир)], "blocked": {...}, "shoot": [...],
+    Что сценарист может выбрать завтра. → {"allowed": [(формат, цвет, мир)], "scenes": сцены (agents/scenes) или пусто —
+    кадры не просмотрены, тогда по видам кадра, как раньше, "blocked": {...}, "shoot": [...],
     "need_studio3d": bool, "avoid_world": ...}"""
     hist = history(days, today)
     rot = rotation(cfg, hist, today)
-    allowed, shoot = [], []
+    from agents import scenes
+    allowed, shoot, found = [], [], []
+    if scenes.on(cfg, shots):
+        # одна история (22.12): что можно завтра, решают сцены — дубли, где действие видно целиком и по порядку
+        found = scenes.ready(shots, days, today)
+        allowed, shoot = scenes.places(found, catalogue(cfg), rot["blocked"]), scenes.wanted(found)
+        found = found if allowed else []
     for fid, fmt in catalogue(cfg).items():
-        if fid in rot["blocked"]:
+        if fid in rot["blocked"] or found or not fmt.get("writer", True):
             continue
         for colour in ("cognac", "black"):
             for world in worlds_of(fmt):
@@ -207,8 +216,9 @@ def options(cfg: dict, shots: list[dict], days: list[dict], today: dt.date, near
                         shoot.append(f"для формата {fid} ({colour}, {WORLD_RU.get(world, world)}) не хватает кадров: "
                                      + ", ".join(miss) + " — снять")
     cat = catalogue(cfg)
-    allowed = [a for a in allowed if evening_ok(cfg, shots, a[0], cat[a[0]], a[1], a[2])] or allowed
-    if rot["avoid_world"] and any(w != rot["avoid_world"] for _, _, w in allowed):
+    if not found:
+        allowed = [a for a in allowed if evening_ok(cfg, shots, a[0], cat[a[0]], a[1], a[2])] or allowed
+    if not found and rot["avoid_world"] and any(w != rot["avoid_world"] for _, _, w in allowed):
         allowed_w = [a for a in allowed if a[2] != rot["avoid_world"]]
     else:
         allowed_w = allowed
@@ -219,6 +229,10 @@ def options(cfg: dict, shots: list[dict], days: list[dict], today: dt.date, near
     for c in avoid_color[:1]:
         allowed_w = [a for a in allowed_w if a[1] != c] or allowed_w
     allowed_w = [a for a in allowed_w if a[0] not in (near.get("formats") or ())] or allowed_w
+    # сцена, чей хук был в последние три дня, отдыхает, а та, где чехол закрывают в другом месте, — запасная
+    left = scenes.fresh([x for x in found if any(a[1:] == (x["color"], x["world"]) for a in allowed_w)])
+    if left:
+        allowed_w = [a for a in allowed_w if any(a[1:] == (x["color"], x["world"]) for x in left)]
     return {"avoid_color": avoid_color[0] if avoid_color else None, "allowed": allowed_w, "blocked": rot["blocked"], "shoot": sorted(set(shoot)),
-            "need_studio3d": rot["need_studio3d"] and any(a[0] == "studio3d" for a in allowed_w),
+            "scenes": left, "need_studio3d": not found and rot["need_studio3d"] and any(a[0] == "studio3d" for a in allowed_w),
             "avoid_world": rot["avoid_world"], "history": hist}

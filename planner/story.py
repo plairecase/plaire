@@ -51,6 +51,7 @@ STEP = 0.05                  # меньшую разницу крупности 
 PAD = 0.012                  # запас между надписью и чехлом сверх зазора, доля высоты: кадр в плане почти стоит
 CARD_WAIT = (0.35, 0.6)      # логотип: через сколько после склейки — сцена Blender, студия за 3D-переходом
 NO_ROOM = 20.0               # надпись легла бы на чехол: такой кусок — только когда другого нет
+OWN_SCENE = 12.0             # тексты написаны под эту сцену (agents/scenes): другая — только если в этой нет места
 BEAT_N = 9                   # номер последнего плана для режиссёра: «заменить план 9» меняет только его
 REAL_EVERY = 3               # студия за 3D-переходом — каждый третий ролик, иначе сцена Blender
 NOTE = ("The video is one action in time order, cut from one continuous take on purpose: the case is opened with two "
@@ -95,7 +96,8 @@ def _loop(b: dict) -> bool:
 
 def shape(script: dict) -> dict | None:
     """Сценарий любого формата → три бита цепочки: хук, внутри, щелчок. Тексты слово в слово: про «внутри» — на открытый
-    чехол, последний из остальных — на щелчок; лишняя надпись (четвёртый бит) не идёт. None — битов меньше двух."""
+    чехол, последний из остальных — на щелчок; лишняя надпись (четвёртый бит) не идёт. У шаблона дня свои ответ и развязка
+    под каждый хук (story_lines). None — битов меньше двух."""
     body = [b for b in script.get("beats") or [] if not _loop(b)]
     if len(body) < 2 or script.get("_xmas") or script.get("locked_text"):
         return None
@@ -113,6 +115,8 @@ def shape(script: dict) -> dict | None:
              {**keep(mid), "n": 2, "role": "open_inside", "on_screen": mid.get("on_screen"),
               "shot_need": {"need": "open_inside"}},
              {**keep(shut), "n": 3, "role": "close_click", "shot_need": {"need": "close_click"}, "shows": ["shut"]}]
+    if script.get("story_lines"):
+        beats[1]["on_screen"], beats[2]["on_screen"] = script["story_lines"]
     if says(beats[2], "inside"):                                      # один бит кроме хука и он про «внутри»
         beats[1]["on_screen"], beats[2]["on_screen"] = beats[2]["on_screen"], None
     return {**script, "beats": beats, "proof": "hook", "story": True}
@@ -269,9 +273,10 @@ def _tight(b: dict, s: dict, x: float, d: float, wait: float = 0.0) -> bool:
     return bool(_text(b)) and not framings(_text(b), text_box(s, x, d, wait), caster.v(s).get("world"))
 
 
-def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bool = False) -> dict:
+def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bool = False, only=None) -> dict:
     """Подобрать цепочку: длины битов, дубль, куски. → как agents/caster.cast: {"ok", "why", "color", "world", "chosen",
-    "loop", "score", "pack": шагов упаковки, "never": цепочки нет ни на каком треке}."""
+    "loop", "score", "pack": шагов упаковки, "never": цепочки нет ни на каком треке}. only — хук только из этих дублей
+    (проба сцены вечером, agents/scenes); сцену, под которую писал сценарист (script["take"]), берём, если она собирается."""
     bad = getattr(ctx, "bad_shots", None) or set()
     C, sid = script.get("color"), str(script.get("id") or "")
     own = [s for s in shots if s["shot"]["id"] not in bad and caster.v(s).get("color") == C and s["shot"].get("inside")
@@ -279,7 +284,8 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
     relaxed = bool((getattr(ctx, "gates", None) or {}).get("relaxed"))
     ib = 60.0 / bpm
     b1, b2, b3 = script["beats"][:3]
-    hooks = [s for s in own if (pr := inside.proof(s["shot"]["inside"])) and pr["open"] and not s["shot"].get("no_hook")]
+    hooks = [s for s in own if (pr := inside.proof(s["shot"]["inside"])) and pr["open"] and not s["shot"].get("no_hook")
+             and (not only or s["file"]["name"] in only)]
     ends = [s for s in own if shuts(s)]
     no = {"ok": False, "chosen": [], "color": C}
     if not hooks or not ends:
@@ -302,7 +308,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
     def busy(s, x, d):
         return 0.7 * caster.overlap(ctx, s, x, x + d)
     first = {s["shot"]["id"]: _worth(s, ctx, True, sid) - 1.5 * bool(world and caster.v(s).get("world") != world)
-             for s in hooks}
+             + OWN_SCENE * (s["file"]["name"] in (script.get("take") or ())) for s in hooks}
     plain = {s["shot"]["id"]: 0.5 * _worth(s, ctx, False, sid) for s in own}
     chains = (getattr(ctx, "story", None) or {}).get("chains") or []
     best = None

@@ -5,9 +5,10 @@
 - в тексте на экране или в подписях есть то, чего нет в brand.json (qc/text_check: цена, числа, скидки, отзывы,
   «leather» без «eco-», запрещённые фразы и хэштеги);
 - не читается: время чтения, ≤ 2 строки, длина роликa, «condom» в первых двух надписях (planner/script_video.validate);
+- три строки — не одна история: под строкой не тот кадр, развязка пустая или уже была (story_errors);
 - хук или первая строка подписи похожи на ролики из архива (agents/similarity, пороги config.agents.similarity);
   тогда сначала пробуем запасной хук;
-- под какой-то бит нет плана (agents/caster, как в монтаже).
+- под какой-то бит нет плана: сцена не собирается с этими строками (agents/scenes, подбор planner/story — как утром).
 Причина каждого выбывания — в отчёт.
 """
 from __future__ import annotations
@@ -63,6 +64,33 @@ def texts_errors(script: dict) -> list[str]:
     return errs
 
 
+def story_errors(script: dict, archive: list[dict]) -> list[str]:
+    """Три строки — одна история (владелец 22.12): каждая — про то, что в кадре в эту секунду, развязка — не вчерашняя."""
+    from planner import story
+    from qc import claims
+    if not story.units_ok(script):
+        return []
+    errs, (one, two, three) = [], [b.get("on_screen") or "" for b in script["beats"][:3]]
+    for name, t in (("вторая", two), ("третья", three)):
+        if not t.strip():
+            errs.append(f"{name} строка пустая — мысль не закончена")
+    if set(claims.claims(two)) & {"shut", "click"}:
+        errs.append(f"экран 2 «{two}»: чехол ещё открыт, а строка про закрытие")
+    if "inside" in claims.claims(three):
+        errs.append(f"экран 3 «{three}»: чехол уже закрыт, а строка про то, что внутри")
+    same = [r.get("date", "?") for r in archive[-CLOSERS:] if three.strip() and _bare(three) == _bare((r.get("on_screen") or [""])[-1])]
+    if same:
+        errs.append(f"экран 3 «{three}»: такая развязка уже была {same[-1]}")
+    return errs
+
+
+CLOSERS = 14        # столько прошлых роликов развязка не повторяется
+
+
+def _bare(t: str) -> str:
+    return "".join(ch for ch in str(t or "").replace("/", " ").lower() if ch.isalnum() or ch == " ").strip()
+
+
 def structure_errors(c: dict, cfg: dict, allowed: list) -> list[str]:
     from agents.writer import UNITS_TOTAL
     cat = fm.catalogue(cfg)
@@ -70,6 +98,8 @@ def structure_errors(c: dict, cfg: dict, allowed: list) -> list[str]:
     if not f:
         return [f"неизвестный формат {c.get('format')}"]
     errs = []
+    if c.get("as_written") and not c.get("scene"):
+        return [f"сцены «{c['as_written'].get('scene')}» завтра нет"]
     if allowed is not None and (c["format"], c["color"], c["world"]) not in {tuple(a) for a in allowed}:
         errs.append(f"{c['format']} / {c['color']} / {c['world']} не из разрешённых на завтра (ротация или кадры)")
     roles = [b["role"] for b in c.get("beats") or []]
@@ -151,20 +181,22 @@ COLOUR_WORDS = ("black", "cognac", "brown", "tan ")
 
 def recolour(script: dict, cfg: dict, shots: list[dict], color: str) -> dict | None:
     """Тот же сценарий с чехлом другого цвета: тексты, биты и формат те же, кадры подбирает код. Цвет назван в
-    текстах или под какой-то бит нет кадра этого цвета — None."""
+    текстах, строки написаны под свою сцену (take: парк, стол с часами — с другим чехлом её не снимали) или под какой-то
+    бит нет кадра этого цвета — None."""
     from agents.writer import MAX_S
     cap = script.get("captions") or {}
     said = " ".join([*(b.get("on_screen") or "" for b in script["beats"]), *((script.get("hook") or {}).get("text") or []),
                      *(str(v or "") for v in cap.values())]).lower() + " "
     fmt = fm.catalogue(cfg).get(script.get("format"))
     old = script.get("color")
-    if not fmt or not old or old == color or any(w in said for w in COLOUR_WORDS):
+    if not fmt or not old or old == color or script.get("take") or any(w in said for w in COLOUR_WORDS):
         return None
     unit = max(UNIT, MAX_S / max(b["beats"][1] for b in script["beats"]))
     card = bool((cfg.get("end_card") or {}).get("enabled"))
     here = script.get("world") or "mix"
     for w in sorted(fm.worlds_of(fmt), key=lambda x: x != here):                     # свой мир — первым
-        sc = {**script, "id": script["id"].replace(f"_{old}", f"_{color}"), "color": color,
+        sc = {**{k: v for k, v in script.items() if k not in ("scene", "place", "see")},
+              "id": script["id"].replace(f"_{old}", f"_{color}"), "color": color,
               "world": None if w == "mix" else w, "mix": w == "mix"}
         with contextlib.redirect_stdout(io.StringIO()):
             ok = feasible(sc, shots, unit, card) is None
@@ -244,7 +276,7 @@ def fresh_captions(script: dict, caps_old: list[tuple[str, str]], sc: dict, corp
 def check(c: dict, script: dict, cfg: dict, shots: list[dict] | None, allowed: list | None,
           archive: list[dict]) -> tuple[list[str], dict]:
     """→ (причины выбывания, сценарий — возможно с запасным хуком). Пустой список — кандидат идёт к критику."""
-    from planner import script_video as sv
+    from planner import script_video as sv, story
     errs = structure_errors(c, cfg, allowed)
     if errs:
         return errs, script
@@ -286,9 +318,13 @@ def check(c: dict, script: dict, cfg: dict, shots: list[dict] | None, allowed: l
             why_c = None
     if why_c:
         errs.append("похожесть подписи TikTok: " + why_c)
-    errs += texts_errors(script)
+    errs += texts_errors(script) + story_errors(script, archive)
     errs += [f"монтаж: {e}" for e in sv.validate({**script, "max_s": None}, UNIT)]
-    if shots is not None and not errs:
+    from agents import scenes
+    if shots is not None and not errs and scenes.on(cfg, shots) and story.units_ok(script):
+        why_f = scenes.fits(script, shots)                # тем же подбором, что утром: сцена, темпы, место для надписей
+        errs += [why_f] if why_f else []
+    elif shots is not None and not errs:
         # утром трек выбирается по темпу: на медленном доля длиннее, бит может не влезть в план —
         # проверяем на самой длинной доле, которую примет монтаж (max_s / число долей), но не короче 0.5 с
         n_units = max(b["beats"][1] for b in script["beats"])

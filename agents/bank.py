@@ -5,8 +5,9 @@
 или критик не дали победителя — ролик дня по сценарию из запаса, а не по одинаковому шаблону daily_format.
 
 Каждый сценарий показывается один раз: память `_autoedit_state/agents/bank.json` {"used": {id: дата}, "offered":
-{id: сколько раз предлагали}} и ролики из used.json (id сценария — `<дата>_bank_<id>_<цвет>`). Выбор не случайный: порядок файла, предложенные и не выбранные — в конец очереди; цвет и
-мир — из разрешённых на день (ротация, цвет через день); проверки кода — те же, что у сценариста (agents/checks).
+{id: сколько раз предлагали}} и ролики из used.json (id сценария — `<дата>_bank_<id>_<цвет>`). Выбор не случайный: порядок
+файла, предложенные и не выбранные — в конец очереди; сцена (agents/scenes), а с ней цвет и мир, — из разрешённых на день
+(ротация, цвет через день); проверки кода — те же, что у сценариста (agents/checks).
 """
 from __future__ import annotations
 
@@ -39,8 +40,9 @@ def items() -> list[dict]:
     return json.loads(FILE.read_text(encoding="utf-8"))["scripts"]
 
 
-def raw(e: dict, cfg: dict, color: str, world: str) -> dict:
-    """Запись запаса → кандидат в той же форме, что отдаёт сценарист (дальше writer.to_script и checks.check)."""
+def raw(e: dict, cfg: dict, color: str, world: str, scene: dict | None = None) -> dict:
+    """Запись запаса → кандидат в той же форме, что отдаёт сценарист (дальше writer.to_script и checks.check).
+    scene — сцена дня (agents/scenes), в которой шутка прозвучит: утром монтаж берёт её дубль."""
     skel = fm.catalogue(cfg)[FORMAT]["skeleton"]
     cap = f"{e['caption']} plaire.eu #plaire #condomcase {e['tag']}"
     return {"format": FORMAT, "color": color, "world": world, "hook_mechanic": e["mechanic"], "hook_options": [],
@@ -48,7 +50,8 @@ def raw(e: dict, cfg: dict, color: str, world: str) -> dict:
             "beats": [{"role": r, "need": nds[0] if nds else "none", "units": u, "on_screen": t}
                       for (r, nds), u, t in zip(skel, UNITS, (e["hook"], e["inside"], e["end"], ""))],
             "visual_pack": {**VISUAL, "cut_style": ("zoom_blur", "zoom_spin")[sum(map(ord, e["id"])) % 2]}, "captions": {"tiktok": cap, "instagram": cap, "pinned_comment": e["pinned"]},
-            "why": f"запас «{e['id']}»"}
+            "why": f"запас «{e['id']}»", "story": e["angle"],
+            **({"scene": scene["id"], "take": scene["take"], "place": scene["place"], "see": scene["see"]} if scene else {})}
 
 
 def script(e: dict, c: dict, cfg: dict, day: dt.date) -> dict:
@@ -77,30 +80,38 @@ def queue(mem: dict, day: dt.date, days: list[dict] | None = None) -> list[dict]
                                      if used.get(e["id"]) in (None, day.isoformat())), key=lambda x: x[:2])]
 
 
-def build(cfg: dict, state: dict, day: dt.date, e: dict, places: list[tuple]) -> tuple[dict, dict] | None:
-    """Одна запись запаса в первом месте (цвет, мир), где она проходит все проверки кода. → (кандидат, сценарий)."""
-    if not places:
-        return None
-    k = day.toordinal() % len(places)                                  # мир — по очереди, без случайности
+def spots(e: dict, places: list[tuple], found: list[dict] | None, day: dt.date) -> list[tuple]:
+    """Где показать шутку: [(цвет, мир, сцена | None)] — по очереди от дня, без случайности. Есть сцены (agents/scenes) —
+    только в них, и шутка про сумку — только там, где сумка (scenes в bank.json)."""
+    ok = {(a[1], a[2]) for a in places}
+    if found:
+        out = [(x["color"], x["world"], x) for x in found if (x["color"], x["world"]) in ok and x["id"] in (e.get("scenes") or [x["id"]])]
+    else:
+        out = [(a[1], a[2], None) for a in places]
+    out = [x for x in out if not e.get("colors") or x[0] in e["colors"]]
+    k = day.toordinal() % len(out) if out else 0
+    return out[k:] + out[:k]
+
+
+def build(cfg: dict, state: dict, day: dt.date, e: dict, places: list[tuple], found: list[dict] | None = None) -> tuple[dict, dict] | None:
+    """Одна запись запаса в первом месте (цвет, мир, сцена), где она проходит все проверки кода. → (кандидат, сценарий)."""
     # тестовые прогоны зритель не видел: шутка, которую только проверяли, не «похожа на прошлый ролик»
     old = [r for r in state["archive"] if r.get("origin") != "test"]
-    for _, color, world in places[k:] + places[:k]:
-        if e.get("colors") and color not in e["colors"]:
-            continue
-        c = raw(e, cfg, color, world)
+    for color, world, scene in spots(e, places, found, day):
+        c = raw(e, cfg, color, world, scene)
         errs, sc = chk.check(c, script(e, c, cfg, day), cfg, state["shots"], places, old)
         if not errs:
             return c, sc
     return None
 
 
-def offer(cfg: dict, state: dict, day: dt.date, allowed: list[tuple], n: int) -> list[tuple[dict, dict]]:
-    """До n сценариев запаса, прошедших все проверки кода на этот день. → [(кандидат, сценарий)]."""
+def offer(cfg: dict, state: dict, day: dt.date, allowed: list[tuple], n: int, found: list[dict] | None = None) -> list[tuple[dict, dict]]:
+    """До n сценариев запаса, прошедших все проверки кода на этот день. found — сцены дня. → [(кандидат, сценарий)]."""
     places, out = [tuple(a) for a in allowed if a[0] == FORMAT], []
     if not places or n <= 0:
         return []
     for e in queue(state.get("bank") or {}, day, (state.get("used") or {}).get("days")):
-        got = build(cfg, state, day, e, places)
+        got = build(cfg, state, day, e, places, found)
         if got:
             out.append(got)
         if len(out) >= n:
@@ -108,12 +119,17 @@ def offer(cfg: dict, state: dict, day: dt.date, allowed: list[tuple], n: int) ->
     return out
 
 
-def anywhere(cfg: dict, state: dict, avoid: str | None) -> list[tuple]:
-    """Где формат запаса вообще собирается — для запасного выхода: без ротации форматов, но цвет — не вчерашний."""
-    fmt = fm.catalogue(cfg)[FORMAT]
-    ok = [(FORMAT, c, w) for c in ("cognac", "black") for w in fm.worlds_of(fmt)
-          if fm.feasible(state["shots"], FORMAT, fmt, c, w)[0]]
-    return [a for a in ok if a[1] != avoid] or ok
+def anywhere(cfg: dict, state: dict, avoid: str | None, day: dt.date) -> tuple[list[tuple], list[dict]]:
+    """Где формат запаса вообще собирается — для запасного выхода: без ротации форматов, но цвет — не вчерашний.
+    → (места (формат, цвет, мир), сцены дня — пусто, если дубли глазами не просмотрены)."""
+    from agents import scenes
+    fmt, found = fm.catalogue(cfg)[FORMAT], []
+    if scenes.on(cfg, state["shots"]):
+        found = scenes.ready(state["shots"], (state.get("used") or {}).get("days") or [], day)
+        found = [x for c in scenes.RU for x in scenes.fresh([y for y in found if y["color"] == c])]
+    ok = scenes.places(found, {FORMAT: fmt}) or [(FORMAT, c, w) for c in ("cognac", "black") for w in fm.worlds_of(fmt)
+                                                 if fm.feasible(state["shots"], FORMAT, fmt, c, w)[0]]
+    return [a for a in ok if a[1] != avoid] or ok, found
 
 
 def fallback(cfg: dict, state: dict, day: dt.date, out: dict, log: list[str]) -> dict:
@@ -127,7 +143,8 @@ def fallback(cfg: dict, state: dict, day: dt.date, out: dict, log: list[str]) ->
     got.sort(key=lambda s: -critic.total(rows.get(s["id"]) or {}))
     if not got:
         opts = fm.options(cfg, state["shots"], state["used"].get("days", []), day, state.get("near"))
-        got = [s for _, s in offer(cfg, state, day, anywhere(cfg, state, opts.get("avoid_color")), 1)]
+        places, found = anywhere(cfg, state, opts.get("avoid_color"), day)
+        got = [s for _, s in offer(cfg, state, day, places, 1, found)]
     if not got:
         log.append("Запас сценариев: ни один не подошёл — утром шаблон daily_format")
         return out
@@ -147,7 +164,8 @@ def alternate(cfg: dict, state: dict, day: dt.date, sc: dict) -> dict:
     e = next((x for x in items() if x["id"] == sc.get("bank")), None)
     if not e:
         return chk.recolour(sc, cfg, state["shots"], "cognac" if prev == "black" else "black") or sc
-    got = build(cfg, state, day, e, [a for a in anywhere(cfg, state, prev) if a[1] != prev])
+    places, found = anywhere(cfg, state, prev, day)
+    got = build(cfg, state, day, e, [a for a in places if a[1] != prev], found)
     return {**got[1], **{k: sc[k] for k in ("critic_scores", "novelty_score") if k in sc}} if got else sc
 
 
@@ -156,8 +174,8 @@ def spare(cfg: dict, state: dict, day: dt.date, sc: dict) -> dict | None:
     b = settings(cfg)
     if not b or not b.get("fallback") or sc.get("bank"):
         return None
-    same = [a for a in anywhere(cfg, state, None) if a[1] == sc.get("color")]
-    return next((s for _, s in offer(cfg, state, day, same, 1)), None)
+    places, found = anywhere(cfg, state, None, day)
+    return next((s for _, s in offer(cfg, state, day, [a for a in places if a[1] == sc.get("color")], 1, found)), None)
 
 
 def remember(mem: dict, offered: list[str] | None, script: dict | None, day: dt.date) -> dict:

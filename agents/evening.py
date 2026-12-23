@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT))
 
 from agents import bank, critic, formats as fm, llm, writer  # noqa: E402
 from agents import checks as chk  # noqa: E402
+from agents import scenes as scenes_mod  # noqa: E402
 from agents import similarity as sim  # noqa: E402
 
 
@@ -161,7 +162,9 @@ def make_brief(cfg: dict, state: dict, day: dt.date) -> tuple[dict, dict]:
     brief = {"date": day.isoformat(), "weekday": day.strftime("%A"), "allowed": opts["allowed"],
              "hook_words": hook_words(state["archive"], last),
              "need_studio3d": opts["need_studio3d"], "blocked": opts["blocked"], "avoid_world": opts["avoid_world"],
-             "inventory": inventory(state["shots"], recent_files),
+             # что показать завтра: сцены (agents/scenes); дубли не просмотрены — места из разрешённых, без дубля
+             "scenes": opts["scenes"] or scenes_mod.plain(opts["allowed"], fm.WORLD_EN),
+             "closers": closers(state["archive"]), "inventory": inventory(state["shots"], recent_files),
              "recent": recent_patterns(state["archive"], last),
              "lessons": lessons_mod.rates((state["lessons"] or {}).get("items") or []),
              "trends": scout.hints(state["trends"], state["ref_notes"]),
@@ -171,6 +174,12 @@ def make_brief(cfg: dict, state: dict, day: dt.date) -> tuple[dict, dict]:
              # Блок 2 (21.12): в ролике дня хук + до 2 надписей — сценарист пишет столько, монтажёр больше не покажет
              "sparse_text": bool((cfg.get("block2") or {}).get("enabled"))}
     return brief, opts
+
+
+def closers(archive: list[dict]) -> list[str]:
+    """Развязки последних роликов: сценарист их не повторяет (это не хуки — их показывать можно)."""
+    got = [(r.get("on_screen") or [""])[-1] for r in archive[-chk.CLOSERS:] if len(r.get("on_screen") or []) >= 3 and not r.get("deleted")]
+    return list(dict.fromkeys(t.replace(" / ", " ").strip() for t in got if t and t.strip()))[-10:]
 
 
 def critic_lines(archive: list[dict], last: int = 12) -> list[str]:
@@ -187,6 +196,8 @@ def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.
     log.append(f"Разрешено на {day}: {len(brief['allowed'])} сочетаний формат/цвет/мир; "
                f"заблокировано ротацией: {', '.join(brief['blocked']) or 'нет'}"
                + ("; нужен studio3d (не было неделю)" if brief["need_studio3d"] else ""))
+    if opts["scenes"]:
+        log.append("Сцены на завтра: " + ", ".join(f"{x['id']} ({x['color']})" for x in opts["scenes"]))
     out = {"date": day.isoformat(), "created": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
            "winner": None, "script": None, "candidates": [], "eliminated": [], "shoot": opts["shoot"],
            "ideas_for_editor": [], "critic": None, "refined": False}
@@ -199,12 +210,13 @@ def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.
     out["ideas_for_editor"] = res.get("ideas_for_editor") or []
     passed = []
     for i, c in enumerate(res.get("candidates") or []):
+        c = writer.expand(c, cfg, brief["scenes"])
         sc = writer.to_script(c, cfg, day, i)
         errs, sc = chk.check(c, sc, cfg, state["shots"], brief["allowed"], state["archive"])
         out["candidates"].append({"id": sc["id"], "format": c.get("format"), "color": c.get("color"),
                                   "world": c.get("world"), "hook": sc["hook"]["text"][0],
                                   "mechanic": c.get("hook_mechanic"), "passed": not errs, "errors": errs[:6],
-                                  "script": sc, "raw": c})
+                                  "script": sc, "raw": c.get("as_written") or c})
         if errs:
             out["eliminated"].append(f"{sc['id']}: " + "; ".join(errs[:4]))
         else:
@@ -212,7 +224,7 @@ def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.
     log.append(f"Проверки кода: прошли {len(passed)} из {len(out['candidates'])}")
     # запас готовых сценариев (agents/bank): до двух — к критику вместе с кандидатами сценариста, в том же вызове
     b_cfg = bank.settings(cfg)
-    stock = bank.offer(cfg, state, day, brief["allowed"], int(b_cfg.get("per_day", 2))) if b_cfg else []
+    stock = bank.offer(cfg, state, day, brief["allowed"], int(b_cfg.get("per_day", 2)), opts["scenes"]) if b_cfg else []
     for c, sc in stock:
         out["candidates"].append({"id": sc["id"], "format": c["format"], "color": c["color"], "world": c["world"],
                                   "hook": sc["hook"]["text"][0], "mechanic": c["hook_mechanic"], "passed": True,
@@ -238,6 +250,7 @@ def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.
         try:
             c2 = writer.refine(client, spend, cfg, brand, brief, c_win, dec["asks"], batch=batch)
             if c2:
+                c2 = writer.expand(c2, cfg, brief["scenes"])
                 s2 = writer.to_script(c2, cfg, day, int(s_win["id"].split("_ai")[1].split("_")[0]) - 1)
                 errs2, s2 = chk.check(c2, s2, cfg, state["shots"], brief["allowed"], state["archive"])
                 if errs2:
@@ -286,7 +299,7 @@ def report(out: dict, spend: llm.Spend, log: list[str], scout_res: dict | None, 
     if out.get("script"):
         sc = out["script"]
         L += ["## Победитель", "", f"**{sc['id']}** · формат {sc.get('format')} · {sc.get('color')} · "
-              f"мир {sc.get('world') or 'студия → улица'} · "
+              + (f"сцена {sc['scene']} · " if sc.get("scene") else f"мир {sc.get('world') or 'студия → улица'} · ")
               + (f"{out['critic']['total']} из 21" if out.get("critic") else "без критика")
               + (f" · из запаса «{sc['bank']}»" if sc.get("bank") else "")
               + (" · после доработки" if out.get("refined") else ""), "",

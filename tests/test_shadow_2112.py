@@ -21,7 +21,7 @@ def _shot(sid, st, en, inside=False, world="studio_paper", colour="black"):
             "file": {"id": sid.split("#")[0], "name": sid.split("#")[0] + ".MOV"}}
 
 
-SHOTS = [_shot("A#1", "closed", "closed"), _shot("B#1", "closed", "closed"), _shot("D#1", "closed", "closed"),
+SHOTS = [_shot("A#1", "closed", "closed"), _shot("B#1", "closed", "closed"), _shot("D#1", "open", "closed"),
          _shot("C#1", "open", "open", True)]
 
 

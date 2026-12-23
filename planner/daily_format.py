@@ -24,6 +24,15 @@ HOOK_ACCENT = {"Your condoms deserve better.": "better", "Where do you keep your
                "Condoms, carried right.": "right", "Your wallet crushes condoms.": "crushes",
                "Stop carrying condoms loose.": "loose", "A home for your condoms.": "home",
                "Your condoms need a case.": "case"}
+# 22.12 «чтобы видео имело смысл»: в ролике одной историей под каждый хук — свой ответ (чехол открыт, внутри два) и своя
+# развязка на щелчок (planner/story.shape); факты и подписи шаблона остаются для описания
+STORY_LINES = {"Your condoms deserve better.": ("Room for two.", "Much better."),
+               "Where do you keep your condoms?": ("In here. Both.", "Shuts by magnet."),
+               "Condoms, carried right.": ("Both of them.", "Closed by a magnet."),
+               "Your wallet crushes condoms.": ("This one doesn't.", "Case closed."),
+               "Stop carrying condoms loose.": ("They live here now.", "Door closed."),
+               "A home for your condoms.": ("Room for two.", "Door closed."),
+               "Your condoms need a case.": ("Here it is. Fits two.", "Case closed.")}
 FACTS = ["Looks like a mini wallet.", "Ultra-slim eco-leather.", "{colour} eco-leather.", "Hidden magnetic closure."]
 PAYOFFS = ["Holds two.", "Two condoms. One slim case.", "Holds two. Hidden magnet."]
 COLOURS = {"cognac": ("Cognac Brown", "🤎", "COGNAC BROWN"), "black": ("Midnight Black", "🖤", "MIDNIGHT BLACK")}
@@ -219,6 +228,7 @@ def scripts_for(day: dt.date, shots=None, history=None, world_of: dict | None = 
                       f"Закреплённый формат ({WORLD_NAMES[world]}): 3D-переход между двумя закрытыми планами, "
                       "открытый чехол."),
             "hook": {"text": [hook], "mechanic": "question" if hook.endswith("?") else "bold_claim"},
+            "story_lines": list(STORY_LINES[hook]),
             "beats": [
                 {"n": 1, "beats": [1, 4], "role": "a_introducing_open",
                  "shot_need": {"need": STORY[0] if story else "hero_closed"}, "on_screen": hook, "layout": pack["layout"]},

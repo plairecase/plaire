@@ -1,0 +1,154 @@
+"""Сцена дня: под какую настоящую сцену сценарист пишет завтрашний ролик.
+
+Владелец 22.12: «у тебя сейчас все в кучу. Надо придумать логическую цепочку видео для сценариста, чтобы видео имело
+смысл», «И видео должны тоже идти по логике». Кадры уже идут по порядку (planner/story), а сценарист писал вслепую:
+«открытый чехол, чёрный, улица», — и строка про сумку вставала на стол с часами. Теперь вечером код сам смотрит, какие
+сцены завтра соберутся целиком — открыли, внутри два, закрыли — тем же подбором, что и утром. Сценарист берёт одну и пишет
+три строки под то, что в ней происходит (описания — qc/seen.json: stage, дубли просмотрены глазами). Сценарий несёт имя
+дубля (take), и утром монтаж берёт именно его.
+
+Нет ни одной описанной сцены (новая база, тесты) — вечер работает по форматам и видам кадра, как раньше.
+"""
+from __future__ import annotations
+
+import contextlib
+import datetime as dt
+import io
+import random
+from collections import Counter
+
+from agents import caster
+from planner import story
+from qc import inside, seen
+
+TEMPOS = (92, 104, 116, 128)          # темпы музыки роликов: сцена годится, если встаёт хотя бы на половине
+PROBE = ("Where do condoms / go on dates?", "Two, to be exact.", "Now you know.")
+FRESH_DAYS = 3                        # хук этого дубля уже был в последние дни — сцена отдыхает
+FEW = 4                               # меньше сцен на цвет — просим владельца снять ещё
+RU = {"cognac": "коньячный", "black": "чёрный"}
+
+
+def on(cfg: dict, shots: list[dict] | None) -> bool:
+    """Ролики собираются одной историей, и кадры просмотрены (есть карта «внутри видно»)."""
+    return bool(story.settings(cfg) and any(s["shot"].get("inside") for s in shots or []))
+
+
+def stage(name: str) -> dict:
+    return (seen.takes().get(name) or {}).get("stage") or {}
+
+
+def context(shots: list[dict], days: list[dict] | None = None, day: dt.date | None = None):
+    """Память монтажа на этот день — как утром (scripts/make_videos): планы двух дней, хуки трёх, цепочки двенадцати."""
+    from planner.templates import Ctx
+    ctx = Ctx(shots=shots, texts=[], rng=random.Random(0), fps=30, dissolve=0)
+    ctx.gates, ctx.block2 = {"relaxed": False}, {"text_min_s": 1.5}
+    if not days or not day:
+        return ctx
+    since = lambda n: [d for d in days if (day - dt.timedelta(days=n)).isoformat() <= str(d.get("date", "")) < day.isoformat()]  # noqa: E731
+    name = {s["file"]["id"]: s["file"]["name"] for s in shots}
+    files = lambda ids: {name[k] for k in (str(x).split("#")[0] for x in ids) if k in name}                                       # noqa: E731
+    ctx.recent_shots = {x for d in since(2) for k in ("shots", "segments") for x in d.get(k) or []}
+    ctx.avoid_first = {x for d in since(3) for x in d.get("first_shots") or []}
+    ctx.recent_files, ctx.first_files = files(ctx.recent_shots), files(ctx.avoid_first)
+    ctx.story = story.memory(days, day)
+    return ctx
+
+
+def chains(script: dict, shots: list[dict], ctx, take: list[str] | None = None) -> list[dict]:
+    """Как сценарий встаёт на кадры на разных темпах: только подборы, где каждой надписи есть место."""
+    from planner import script_video as sv
+    sc, out = story.shape(script), []
+    if sc is None:
+        return out
+    for bpm in TEMPOS:
+        unit, _ = sv.grid_unit([k * 60.0 / bpm for k in range(64)], "medium")
+        with contextlib.redirect_stdout(io.StringIO()):                                  # пробные подборы в журнал не пишем
+            got = story.cast(sc, shots, ctx, unit, bpm, only=take)
+        if got["ok"] and all(c["frame"][2] is not None for c in got["chosen"] if c["beat"].get("on_screen")):
+            out.append(got)
+    return out
+
+
+def _script(color: str, lines=PROBE) -> dict:
+    roles = ("a_introducing_open", "open_inside", "close_click")
+    return {"id": "probe", "color": color, "hook": {"text": [lines[0]]},
+            "beats": [{"n": i + 1, "beats": [4 * i + 1, 4 * i + 4], "role": r, "on_screen": t} for i, (r, t) in enumerate(zip(roles, lines))]}
+
+
+def every(shots: list[dict]) -> list[tuple[str, str, str]]:
+    """Описанные дубли, где видно, как чехол открывают и что внутри: [(дубль, цвет, мир)]."""
+    out = {}
+    for s in shots:
+        n, v, pr = s["file"]["name"], caster.v(s), inside.proof(s["shot"].get("inside"))
+        if stage(n).get("open") and pr and pr["open"] and not s["shot"].get("no_hook") and v.get("color") in RU:
+            out.setdefault(n, (n, v["color"], v.get("world")))
+    return list(out.values())
+
+
+def ready(shots: list[dict], days: list[dict] | None = None, day: dt.date | None = None) -> list[dict]:
+    """Сцены, которые завтра соберутся: [{"id", "take", "color", "world", "place", "suits", "see": [что видно под каждой из
+    трёх строк], "whole": один дубль на всё действие, "joined": закрывают те же руки, "score", "rest": отдыхает после
+    показа}], лучшие первыми."""
+    ctx, out = context(shots, days, day), []
+    for name, color, world in every(shots):
+        got = chains(_script(color), shots, ctx, [name])
+        if len(got) < len(TEMPOS) / 2:
+            continue
+        names = [Counter(g["chosen"][k]["shot"]["file"]["name"] for g in got).most_common(1)[0][0] for k in range(3)]
+        # щелчок — в тех же руках, что открывали; иначе это другое место, и ролик «в куче»
+        joined = sum(story.link(g["chosen"][0]["shot"], g["chosen"][2]["shot"]) != "other" for g in got) >= len(TEMPOS) / 2
+        st = stage(name)
+        out.append({"id": st["id"], "take": [name], "color": color, "world": world, "place": st["place"], "suits": st.get("suits") or "",
+                    "see": [stage(n).get(k) or d for n, k, d in zip(names, ("open", "inside", "shut"), DEFAULT)],
+                    "whole": len(set(names)) == 1, "joined": joined, "score": round(max(g["score"] for g in got), 2),
+                    "rest": any(age <= FRESH_DAYS and _id(shots, name) in ids for age, ids in (getattr(ctx, "story", None) or {}).get("hooks") or [])})
+    return sorted(out, key=lambda x: (x["rest"], not x["joined"], -x["score"], x["id"]))
+
+
+def fresh(found: list[dict]) -> list[dict]:
+    """Из сцен дня — лучшие по смыслу, пока есть из чего выбрать: не отдыхают и закрывают чехол те же руки."""
+    for ok in (lambda x: not x["rest"] and x["joined"], lambda x: not x["rest"]):
+        if any(ok(x) for x in found):
+            return [x for x in found if ok(x)]
+    return found
+
+
+DEFAULT = ("a hand opens the case, two condoms come into view", "the case is open, two condoms under the strap",
+           "the case is shut")
+
+
+def _id(shots: list[dict], name: str) -> str | None:
+    return next((s["file"]["id"] for s in shots if s["file"]["name"] == name), None)
+
+
+def fits(script: dict, shots: list[dict]) -> str | None:
+    """Соберётся ли этот сценарий своими кадрами и текстами (утром трек выбирают по темпу — хватит половины темпов).
+    → причина или None."""
+    if len(chains(script, shots, context(shots), script.get("take"))) >= len(TEMPOS) / 2:
+        return None
+    lines = " → ".join(f"«{b['on_screen']}»" for b in script["beats"] if b.get("on_screen"))
+    return f"нет кадров: {('сцена ' + script['scene']) if script.get('scene') else RU.get(script.get('color'), '?') + ' чехол'} не собирается с {lines}"
+
+
+def wanted(found: list[dict]) -> list[str]:
+    """Что снять: сцен этого цвета мало, и ролики повторяют места."""
+    out = []
+    for color, ru in RU.items():
+        n = sum(x["color"] == color for x in found)
+        if n < FEW:
+            out.append(f"{ru} чехол: сцен, где одним дублем видно «закрыт → открыли, внутри два → закрыли», {n} — снять новое место (бар, "
+                       "такси, спальня, спортзал): 8–10 с без остановки, чехол крупно, сверху место для надписи")
+    return out
+
+
+def places(found: list[dict], formats: dict, blocked=()) -> list[tuple[str, str, str]]:
+    """Сцены → что можно взять завтра, в прежнем виде (формат, цвет, мир)."""
+    from agents import formats as fm
+    return [(f, x["color"], x["world"]) for f, d in formats.items() if f not in blocked and d.get("writer", True)
+            for x in found if x["world"] in fm.worlds_of(d)]
+
+
+def plain(allowed: list[tuple], world_en: dict) -> list[dict]:
+    """Дубли глазами не просмотрены: «сцены» из разрешённых цветов и миров — без дубля и подробностей."""
+    return [{"id": f"{c}_{w}", "take": None, "color": c, "world": w, "place": world_en.get(w, w), "suits": "", "see": list(DEFAULT),
+             "whole": False, "joined": True, "score": 0.0, "rest": False} for c, w in dict.fromkeys((a[1], a[2]) for a in allowed)]

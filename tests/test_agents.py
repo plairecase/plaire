@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from qc import numbers
-from agents import checks, critic, fixes, formats as fm, llm, scout, writer
+from agents import checks, critic, fixes, formats as fm, llm, scenes, scout, writer
 from planner import script_video as sv
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -122,31 +122,47 @@ def test_refusal_and_truncated_answer_are_failures():
 
 
 # ------------------------------------------------------------ сценарист: схема и перевод в сценарий
-GOOD = {
-    "format": "studio3d", "color": "black", "world": "studio_paper", "hook_mechanic": "pain",
+WRITTEN = {                                   # так отвечает сценарист: сцена и одна мысль в три строки
+    "scene": "black_studio_paper", "format": "studio3d", "hook_mechanic": "pain", "angle": "проблема кошелька",
+    "story": "A wallet is the wrong place for condoms, so they get a case and the wallet is free.",
     "hook_options": ["Your wallet crushes condoms."] * 6, "hook": "Wallets crush condoms.",
-    "hook_backup": "Stop bending them in your pocket.", "angle": "проблема кошелька",
-    "beats": [{"role": "a_introducing_open", "need": "hero_closed", "units": 4, "on_screen": "Wallets crush condoms."},
-              {"role": "a_fact_single", "need": "hero_closed", "units": 4, "on_screen": "Slim eco-leather condom case."},
-              {"role": "open_inside", "need": "open_inside", "units": 6, "on_screen": "Holds 2."},
-              {"role": "a_hard_stop_loop", "need": "none", "units": 2, "on_screen": ""}],
-    "visual_pack": {"layout": "L1", "text_anim": "reveal", "pace": "medium", "cut_style": "zoom_spin",
-                    "transition_3d": "t_tumble"},
+    "hook_backup": "Stop bending them in your pocket.", "inside": "This condom case doesn't.", "click": "Wallet off duty.",
+    "pace": "medium",
     "captions": {"tiktok": "A condom case your wallet can't crush. Eco-leather, holds 2. plaire.eu #condomcase #plaire #edc",
                  "instagram": "A slim eco-leather condom case. Holds 2. plaire.eu #condomcase #plaire #edc",
                  "pinned_comment": "Wallet or case?"},
     "why": "боль + ясный продукт",
 }
+PLACES = [("studio3d", "black", "studio_paper")]
+GOOD = writer.expand(WRITTEN, CFG, scenes.plain(PLACES, fm.WORLD_EN))
 DAY = dt.date(2026, 12, 18)
 
 
 def test_writer_schema_is_strict_and_lists_formats():
     s = writer.schema(CFG)
     cand = s["properties"]["candidates"]["items"]
-    assert cand["additionalProperties"] is False and set(cand["required"]) == set(cand["properties"])
-    assert set(cand["properties"]["format"]["enum"]) == set(fm.catalogue(CFG))
-    beat = cand["properties"]["beats"]["items"]
-    assert beat["additionalProperties"] is False and "need" in beat["required"]
+    assert cand["additionalProperties"] is False and set(cand["required"]) == set(cand["properties"]) == set(WRITTEN)
+    # только форматы, под которые есть кадры; все они — одна цепочка: открыли → внутри два → щелчок
+    ids = cand["properties"]["format"]["enum"]
+    assert set(ids) == set(writer.visible(CFG)) < set(fm.catalogue(CFG)) and {"studio3d", "punchline"} <= set(ids)
+    for f in ids:
+        d = fm.catalogue(CFG)[f]
+        assert [r for r, _ in d["skeleton"]][1:3] == ["open_inside", "close_click"] and d["how"].count("→") == 2, f
+    # сначала сцена и мысль, потом строки: модель пишет поля по порядку
+    keys = list(cand["properties"])
+    assert keys.index("scene") < keys.index("story") < keys.index("hook") < keys.index("inside") < keys.index("click")
+
+
+def test_scene_and_three_lines_become_a_full_candidate():
+    assert GOOD["color"] == "black" and GOOD["world"] == "studio_paper" and GOOD["as_written"] is WRITTEN
+    assert [b["on_screen"] for b in GOOD["beats"]] == [WRITTEN["hook"], WRITTEN["inside"], WRITTEN["click"], ""]
+    assert writer.expand(GOOD, CFG, []) is GOOD                                              # полная форма — как есть
+    sc = writer.to_script({**GOOD, "scene": "desk", "take": ["IMG_1955.mov"]}, CFG, DAY, 0)
+    assert sc["take"] == ["IMG_1955.mov"] and sc["scene"] == "desk" and sc["story_line"] == WRITTEN["story"]
+    # сцены нет в списке на завтра — кандидат выбывает
+    lost = writer.expand({**WRITTEN, "scene": "moon"}, CFG, scenes.plain(PLACES, fm.WORLD_EN))
+    errs, _ = checks.check(lost, writer.to_script(lost, CFG, DAY, 0), CFG, None, PLACES, [])
+    assert errs == ["сцены «moon» завтра нет"]
 
 
 def test_text_that_needs_three_lines_gets_a_smaller_layout():
@@ -168,19 +184,25 @@ def test_to_script_matches_agents_scripts_format_and_validates():
     sample = json.loads((ROOT / "agents/scripts/pro_0612.json").read_text())["scripts"][0]
     assert set(sample) - {"cover"} <= set(sc)                         # все поля сценария agents/scripts
     assert sc["beats"][0]["on_screen"] == sc["hook"]["text"][0] == "Wallets crush condoms."
-    assert [b["beats"] for b in sc["beats"]] == [[1, 4], [5, 8], [9, 14], [15, 16]]
+    assert [b["beats"] for b in sc["beats"]] == [[1, 5], [6, 9], [10, 14], [15, 16]]
     assert sc["beats"][-1] == {"n": 4, "beats": [15, 16], "role": "a_hard_stop_loop", "match_to": 1}
-    assert sc["visual_pack"]["transition_3d"] == "t_tumble" and sc["format"] == "studio3d"
+    assert sc["visual_pack"]["transition_3d"] is None and sc["format"] == "studio3d"
     assert sv.validate({**sc, "max_s": None}, 0.5) == []
 
 
-def test_prompts_render_with_brand_facts_and_allowed_list():
+def test_prompts_render_with_brand_facts_and_scenes():
     st = writer.static_prompt(CFG, BRAND)
-    assert "Hidden magnetic closure" in st and "studio3d" in st and "{" not in st.split("## Answer")[0][:50]
-    dyn = writer.dynamic_prompt({"date": "2026-12-18", "allowed": [("studio3d", "black", "studio_paper")],
-                                 "need_studio3d": True, "recent": [{"date": "2026-12-17", "hook_pattern": "your <X> <V>",
-                                                                    "structure": ["a"], "published": True}]})
-    assert "studio3d, black, studio_paper" in dyn and "must be studio3d" in dyn
+    assert "Hidden magnetic closure" in st and "studio3d" in st and "walletcheck" not in st and "{" not in st
+    # одна мысль в три шага, развязка на щелчок, без цифр на экране (владелец 22.12)
+    assert "One thought in three steps" in st and "No digits at all" in st and '"Holds 2' not in st
+    dyn = writer.dynamic_prompt({"date": "2026-12-18", "allowed": PLACES, "scenes": [
+        {"id": "desk", "color": "black", "world": "studio_paper", "place": "a table with a watch", "suits": "going out",
+         "see": ["hands open the case", "a finger touches the condom", "the case is shut"]},
+        {"id": "other", "color": "cognac", "world": "gloves", "place": "x", "see": ["a", "b", "c"]}],
+        "closers": ["Case closed."], "recent": [{"date": "2026-12-17", "hook_pattern": "your <X> <V>", "published": True}]})
+    assert "### desk — black case" in dyn and "Place: a table with a watch." in dyn and "Formats: studio3d." in dyn
+    assert "INSIDE (`inside`): a finger touches the condom." in dyn and "“Case closed.”" in dyn
+    assert "other" not in dyn                                                                 # не из разрешённых сегодня
     p = writer.params(CFG, BRAND, {"date": "2026-12-18"})
     assert p["model"] == "claude-sonnet-5-5" and p["system"][0]["cache_control"]["type"] == "ephemeral"
 
@@ -193,7 +215,7 @@ def _cand(**kw):
 
 
 def _check(c, archive=(), allowed=None, shots=None):
-    allowed = [("studio3d", "black", "studio_paper")] if allowed is None else allowed
+    allowed = PLACES if allowed is None else allowed
     return checks.check(c, writer.to_script(c, CFG, DAY, 0), CFG, shots, allowed, list(archive))
 
 
@@ -229,7 +251,7 @@ def test_wrong_skeleton_units_or_not_allowed_eliminated():
     c["beats"] = c["beats"][1:] + c["beats"][:1]
     assert any("не как у формата" in e for e in _check(c)[0])
     c = _cand()
-    c["beats"][2]["units"] = 9
+    c["beats"][2]["units"] = 8
     assert any("долей" in e for e in _check(c)[0])
     assert any("не из разрешённых" in e for e in _check(_cand(), allowed=[("street_pov", "black", "street_hands")])[0])
 
@@ -241,7 +263,7 @@ def _shot(sid, st, en, inside=False, world="studio_paper", colour="black"):
             "file": {"id": sid.split("#")[0], "name": sid.split("#")[0] + ".MOV"}}
 
 
-SHOTS = [_shot("A#1", "closed", "closed"), _shot("B#1", "closed", "closed"), _shot("D#1", "closed", "closed"),
+SHOTS = [_shot("A#1", "closed", "closed"), _shot("B#1", "closed", "closed"), _shot("D#1", "open", "closed"),
          _shot("C#1", "open", "open", True)]
 
 
@@ -305,7 +327,7 @@ def test_fix_extend_beat_keeps_total_and_minimums():
     sc, _, _ = fixes.apply(SC, [{"op": "extend_beat", "beat": 2, "ms": 800}], CAST)
     units = [b["beats"][1] - b["beats"][0] + 1 for b in sc["beats"]]
     assert units[1] == 6 and sum(units) == 16 and sc["beats"][-1]["beats"] == [15, 16]
-    assert [b["beats"][0] for b in sc["beats"]] == [1, 5, 11, 15]
+    assert [b["beats"][0] for b in sc["beats"]] == [1, 4, 10, 15]
     assert sv.validate({**sc, "max_s": None}, 0.5) == []
 
 
@@ -534,8 +556,6 @@ def test_feasibility_on_the_slowest_track_the_montage_accepts():
     from agents import evening
     inv = evening.inventory(short, set())
     assert inv["black"]["studio_paper"]["hero_closed"][2] == 2.7                             # самый длинный план, с
-    dyn = writer.dynamic_prompt({"date": "2026-12-18", "allowed": [], "inventory": inv})
-    assert "hero_closed 3/3 ≤2.7 s" in dyn
 
 
 def test_agents_test_videos_are_not_counted_as_shown():
