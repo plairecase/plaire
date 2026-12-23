@@ -51,7 +51,8 @@ def raw(e: dict, cfg: dict, color: str, world: str, scene: dict | None = None) -
                       for (r, nds), u, t in zip(skel, UNITS, (e["hook"], e["inside"], e["end"], ""))],
             "visual_pack": {**VISUAL, "cut_style": ("zoom_blur", "zoom_spin")[sum(map(ord, e["id"])) % 2]}, "captions": {"tiktok": cap, "instagram": cap, "pinned_comment": e["pinned"]},
             "why": f"запас «{e['id']}»", "story": e["angle"],
-            **({"scene": scene["id"], "take": scene["take"], "place": scene["place"], "see": scene["see"]} if scene else {})}
+            **({"scene": scene["id"], "take": scene["take"], "place": scene["place"], "see": scene["see"],
+                "act3d": bool(scene.get("act3d"))} if scene else {})}
 
 
 def script(e: dict, c: dict, cfg: dict, day: dt.date) -> dict:

@@ -86,6 +86,34 @@ def lib3d_segment(cid: str, e: dict, dur_s: float, color: str, beat: float = 0.0
                    shake=0.0)
 
 
+def act3d(chosen: list[dict], i: int, t: float, clips: list, segments: list, screens: list, sfx: list, fps: int, unit: float) -> None:
+    """Середина истории в 3D (planner/story: closers): «внутри» и щелчок — один кусок сцены на два бита. Куски стыкуются кадр в
+    кадр, щелчок стоит в долю музыки, надписи — плоские, над чехлом."""
+    ch, c, sg = chosen[i], clips[-1], segments[-1]
+    b, e = ch["beat"], ch["lib3d"][1]
+    if ch["act"] == "open_inside":
+        nx = chosen[i + 1]
+        hit = frames(t + ch["dur"] + float(e["shut"]) - nx["src_start"], fps)            # кадр ролика, на котором щелчок
+        first = round(float(e["shut"]) * fps) - (hit - c["from"])
+    else:
+        first = math.ceil(segments[-2].src_start * fps - 1e-6) + clips[-2]["durationInFrames"]
+    # чуть раньше кадра и чуть длиннее: нарезка берёт ровно эти кадры, ни один на стыке не пропал и не повторился
+    sg.src_start = round((max(0, first) - 0.3) / fps, 4) if first > 0 else 0.0
+    sg.src_dur = round((c["durationInFrames"] + 0.1) / fps, 4)
+    c["act"] = True
+    if e.get("matte"):
+        c["mask"] = e["matte"]
+    click = (round(float(e["shut"]) * fps) - max(0, first)) / fps
+    if ch["act"] == "close_click":
+        c["shut"] = round(click, 3)
+        sfx.append({"t": round(c["from"] / fps + click, 3), "kind": "magnet", "gain_db": -5})
+    if b.get("on_screen"):
+        at = frames(t + (ch.get("wait") or 0.0), fps)
+        screens.append({"from": at, "durationInFrames": c["from"] + c["durationInFrames"] - at, "text": b["on_screen"], "eyebrow": None,
+                        "animateIn": True, "role": b["role"], "shot": ch["shot"]["shot"]["id"], "layout": "L1", "anim": "reveal",
+                        "beatFrames": round(unit * fps), "top": 300})
+
+
 def grid_unit(beats: list | None, pace: str) -> tuple[float, float]:
     """→ (длина бита сценария, BPM трека)."""
     if beats and len(beats) > 4:
@@ -725,8 +753,11 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                           "cutaway": True, **({"pack": True} if ch.get("pack") else {}),
                           "transitionIn": {"type": "cut", "frames": 0}})
             chosen3.append((s, b["role"], round(d / unit)))
-            sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -13,
-                        "prefer": ("soft", "swish", "air", "slide")})
+            if ch.get("act"):
+                act3d(cast["chosen"], i, t, clips, segments, screens, sfx, fps, unit)
+            if ch.get("act") != "close_click":              # второй бит сцены — тот же кусок дальше, склейки нет
+                sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -13,
+                            "prefer": ("soft", "swish", "air", "slide")})
             t += d
             continue
         # владелец 04.12: «переходы профессиональнее, под TikTok» — в спокойном темпе вместо голой склейки

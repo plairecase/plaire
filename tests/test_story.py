@@ -276,7 +276,7 @@ def test_settings_and_memory():
     import datetime as dt
     m = story.memory([{"date": "2026-12-20", "first_shots": ["f1#0.00-3.00"], "segments": ["f1#0-1", "f1#1-2"]},
                       {"date": "2026-11-01", "first_shots": ["f2#0.00-3.00"]}, {"date": "?"}], dt.date(2026, 12, 23))
-    assert m == {"hooks": [(3, {"f1"})], "chains": [(3, ["f1", "f1"])]}
+    assert m == {"hooks": [(3, {"f1"})], "chains": [(3, ["f1", "f1"])], "opens": []}
 
 
 def test_takes_seen_by_eye_know_whose_hands_they_are():

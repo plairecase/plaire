@@ -35,6 +35,7 @@ export type ClipSpec = {
   camera?: {drift?: [number, number]; motionBlur?: number; pan?: [number, number, number, number]; roll?: [number, number]};
   // «текст за чехлом» (движки качества, этап C): альфа-видео чехла того же плана (SAM 2.1), кладётся поверх текста
   matte?: string;
+  matteFrom?: number;       // с какого кадра плана: до него пальцы на словах, и надпись стоит поверх них
   same?: boolean;           // тот же дубль продолжается (planner/story): склейка snap, без смаза и смены места
   pack?: boolean;           // последний план: закрытый чехол с логотипом и сайтом (planner/story)
 };

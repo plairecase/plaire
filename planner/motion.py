@@ -399,8 +399,8 @@ def camera(clips: list[dict], flows: list[dict], fps: int, rng, style: str = "ap
     checks = []
     vel: dict[int, tuple[float, float]] = {}             # движение камеры плана, % кадра/с (для проверки склеек)
     for i, c in enumerate(clips):
-        if c.get("role") == "loop" or c.get("freeze"):
-            continue                                     # луп кончается кадром 0 — его камеру не трогаем
+        if c.get("role") == "loop" or c.get("freeze") or c.get("act"):
+            continue                                     # луп кончается кадром 0 — его камеру не трогаем; у сцены 3D — своя
         s0 = (c.get("pushIn") or [1.0, 1.0])[0]
         cam = {"motionBlur": 6 if any((c.get(k) or {}).get("type") in ("push", "whip")
                                       for k in ("transitionIn", "transitionOut")) else 0}

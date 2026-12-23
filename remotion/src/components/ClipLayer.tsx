@@ -151,7 +151,7 @@ const Clip: React.FC<{clip: ClipSpec; matte?: boolean; prev?: ClipSpec}> = ({cli
   // «текст за чехлом»: тот же план и те же трансформации, только чехол (альфа SAM 2.1) поверх текста.
   // На кадрах перехода (смаз, вспышка, размытие) чехол поверх не кладём — текст просто сверху, как обычно.
   if (matte) {
-    if (!clip.matte || streak > 0.06 || blur > 0.3 || bright > 1.005 || opacity < 0.999) return null;
+    if (!clip.matte || frame < (clip.matteFrom ?? 0) || streak > 0.06 || blur > 0.3 || bright > 1.005 || opacity < 0.999) return null;
     const mv = (
       <OffthreadVideo src={staticFile(clip.matte)} startFrom={clip.startFrom ?? 0} muted transparent
         style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${scale})`}} />

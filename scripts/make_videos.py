@@ -14,6 +14,7 @@ import argparse
 import datetime as dt
 import faulthandler
 import json
+import math
 import os
 import random
 import re
@@ -623,7 +624,7 @@ def moves_place(p) -> bool:
 def shot_notes(p) -> list[str]:
     """Что в ролике задумано — режиссёру и простой проверке: смены места, 3D, карточка конца, мало надписей."""
     if told(p):
-        out = [story_mod.NOTE]
+        out = [story_mod.ACT_NOTE if any(c.get("act") for c in p.props.get("clips") or []) else story_mod.NOTE]
     else:
         out = [n for ok, n in ((proof_jump(p), PROOF_NOTE), (guest_shot(p), PLACE_NOTE), (cut_scene(p), cutaway_mod.NOTE)) if ok]
     if tr3d_mod.busy(p.props):
@@ -713,16 +714,18 @@ def quality_line(q: dict) -> str:
     return "; ".join(parts)
 
 
-def front_matte(p, public: Path, fetch) -> None:
+def front_matte(p, public: Path, fetch, lib=None) -> None:
     """Надпись за чехлом: где её пустил planner/flight (front), руки и чехол плана ложатся поверх букв (render/front). Вырезано
-    заранее, маски на Диске — fetch(файл) → путь. Не вышло — буквы уходят перед чехлом, ролик собирается дальше."""
+    заранее, маски на Диске — fetch(файл) → путь, у 3D-сцены — рядом с клипом библиотеки, lib(файл) → путь. Не вышло — буквы
+    уходят перед чехлом, ролик собирается дальше."""
     t0, got, fps = time.time(), [], p.props.get("fps", 30)
     for k, c in enumerate(p.props.get("clips") or []):
         if not c.pop("front", None):
             continue
         sg, rel = p.segments[k], c["src"].rsplit(".", 1)[0].replace("clips/c", "clips/m") + ".webm"
         try:
-            r = front_mod.make(public / c["src"], public / rel, sg.name, sg.src_start, fps, fetch, float(getattr(sg, "slow", None) or 1.0))
+            r = front_mod.make3d(public / c["src"], public / rel, lib(c["mask"]), math.ceil(sg.src_start * fps - 1e-6), fps) if c.get("mask") else \
+                front_mod.make(public / c["src"], public / rel, sg.name, sg.src_start, fps, fetch, float(getattr(sg, "slow", None) or 1.0))
         except Exception as e:                           # noqa: BLE001 — маски нет на Диске, клип не читается
             r = {"ok": False, "why": str(e)[:160]}
         if r["ok"]:
@@ -1582,7 +1585,7 @@ def main(argv=None) -> int:
                 p.text_motion = flight_mod.presets(p.props)
                 print("  буквы: " + "; ".join(fly_ or ["без полёта"]), flush=True)
                 front_matte(p, REMOTION / "public", lambda f: drive.download(
-                    f"{dcfg['state']}/{front_mod.FOLDER}", f, WORK / front_mod.FOLDER / f))
+                    f"{dcfg['state']}/{front_mod.FOLDER}", f, WORK / front_mod.FOLDER / f), lambda f: get_src(f"lib3d/{f}"))
             except Exception as e:                       # noqa: BLE001 — полёт не должен ронять монтаж
                 print(f"  буквы: полёт не вышел ({str(e)[:120]})", flush=True)
         if not fly_ and any((getattr(p, "script", None) or {}).get(k_) for k_ in ("bank", "story")):
@@ -2167,6 +2170,7 @@ def main(argv=None) -> int:
             bc_ = c3.get("blender", {})
             twin_ = bool(bc_.get("twin") or (preview and bc_.get("twin_preview")))      # в тестовых прогонах — раньше
             ctx.lib3d = daily_clips(man3, twin_)
+            story_mod.use(ctx.lib3d)
             if twin_:
                 print(f"  новый 3D-чехол: {sum(k in (man3.get('twin') or {}) for k in ctx.lib3d)} клипов", flush=True)
         except Exception as e:                           # noqa: BLE001 — без библиотеки — Three.js, как раньше

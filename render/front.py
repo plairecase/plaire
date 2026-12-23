@@ -26,6 +26,7 @@ FOLDER = "mattes"                                        # папка на Ди�
 FPS, STEP = 30, 0.1                                      # кадров в секунду у копии; шаг таблицы top, с
 COLS, W, H, SW, SH = 18, 1080, 1920, 540, 960
 HIDE = 0.10                                              # пока надпись читают, от слова закрыто не больше этой доли
+EARLY_S, OPEN = 0.35, 0.01                               # пальцы ещё сходят со слов: столько надпись стоит поверх них
 PUSH = 1.04                                              # наезд камеры за план (script_video.PUSH_END)
 EDGE_S = 0.034                                           # маска может кончиться на кадр раньше куска
 FIT = 0.30                                               # копия и клип расходятся сильнее (доля контраста) — кадр не тот
@@ -96,6 +97,21 @@ def covered(name: str, a: float, b: float, text: str, at: int, k: float = 1.0, o
                 return None
             worst = max(worst, max(h))
     return round(worst, 3)
+
+
+def since(name: str, a: float, b: float, text: str, at: int, k: float = 1.0, off: float = 0.0, lim: float = HIDE) -> float | None:
+    """Через сколько секунд после a надпись может стоять за руками и чехлом. 0 — сразу; первые мгновения пальцы бывают
+    на словах — до их ухода надпись поверх них (ролик 23.12: в первом кадре рука закрыла начало слова). None — нельзя:
+    руки не уходят или потом закрывают слово, пока его читают."""
+    boxes = words(text, at)
+    for i in range(round(EARLY_S / STEP) + 1):
+        h = [hidden(name, a + i * STEP, boxes, k * push, off) for push in (1.0, PUSH)] if boxes else [[0.0]]
+        if None in h:
+            return None
+        if max(map(max, h)) <= OPEN:
+            late = covered(name, a + i * STEP, max(b, a + i * STEP), text, at, k, off)
+            return round(i * STEP, 3) if late is not None and late <= lim else None
+    return None
 
 
 # ------------------------------------------------------------------ маска клипа
@@ -201,6 +217,21 @@ def read_mask(path: Path, ff: str = "ffmpeg"):
     if r.returncode or not n:
         raise RuntimeError(f"маска {path.name} не читается")
     return np.frombuffer(r.stdout[:n * SW * SH], np.uint8).reshape(n, SH, SW)
+
+
+def make3d(clip: Path, out: Path, mask: Path, first: int, fps: int, ff: str = "ffmpeg") -> dict:
+    """Клип 3D-сцены (с кадра first) → out: только чехол, с прозрачностью. mask — маска чехла всей сцены, снятая вместе с
+    кадрами (render3d/library_plan): кадр в кадр, подгонять нечего."""
+    import cv2
+    import numpy as np
+    from render import matte
+    from render3d.matte import read
+    t0 = time.time()
+    n, m = len(matte._frames(clip, ff)[1]), read(mask)
+    at = [min(len(m) - 1, first + i) for i in range(n)]
+    matte.encode(clip, [np.clip(cv2.resize(m[i], (W, H), interpolation=cv2.INTER_CUBIC).astype(np.float32) / 255, 0, 1) for i in at],
+                 out, fps, ff)
+    return {"ok": True, "why": None, "frames": n, "fit": 0.0, "time_s": round(time.time() - t0, 1)}
 
 
 def make(clip: Path, out: Path, name: str, start: float, fps: int, fetch, slow: float = 1.0,

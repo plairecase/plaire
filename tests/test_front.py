@@ -187,10 +187,28 @@ def test_reversed_or_cropped_takes_are_not_matched_with_the_mask(monkeypatch):
     table(monkeypatch)
     c, sc = {"durationInFrames": 60, "pushIn": [1.0, 1.04]}, {"text": "Both of them.", "top": 300, "layout": "L1"}
     sg = dict(name="a.mov", src_start=1.0, slow=None, reverse=False, zoom=None)
-    assert flight.behind(c, NS(**sg), sc, 0, 45, FPS)
-    assert not flight.behind(c, NS(**{**sg, "reverse": True}), sc, 0, 45, FPS)
-    assert not flight.behind(c, NS(**{**sg, "zoom": (1.2, 0, 0)}), sc, 0, 45, FPS)
-    assert not flight.behind(c, NS(**sg), {**sc, "layout": "L2"}, 0, 45, FPS) and not flight.behind(c, NS(**sg), sc, 45, 45, FPS)
+    assert flight.behind(c, NS(**sg), sc, 0, 45, FPS) == 0
+    assert flight.behind(c, NS(**{**sg, "reverse": True}), sc, 0, 45, FPS) is None
+    assert flight.behind(c, NS(**{**sg, "zoom": (1.2, 0, 0)}), sc, 0, 45, FPS) is None
+    assert flight.behind(c, NS(**sg), {**sc, "layout": "L2"}, 0, 45, FPS) is None and flight.behind(c, NS(**sg), sc, 45, 45, FPS) is None
+
+
+def test_fingers_leaving_the_words_pass_under_the_caption_first(monkeypatch):
+    """Ролик 23.12: в первом кадре рука закрыла начало слова condoms. Пока пальцы сходят со слов, надпись поверх них."""
+    c, sc = {"durationInFrames": 60, "pushIn": [1.0, 1.04]}, {"text": "Both of them.", "top": 300, "layout": "L1"}
+    sg = NS(name="a.mov", src_start=1.0, slow=None, reverse=False, zoom=None)
+    table(monkeypatch, high=lambda t: 0.15 if t < 1.15 else 0.6)                        # уходят за две десятых
+    assert flight.behind(c, sg, sc, 0, 45, FPS) == 7 and front.since("a.mov", 1.0, 2.5, "Both of them.", 300) == 0.2
+    table(monkeypatch, high=lambda t: 0.15 if t < 1.65 else 0.6)                        # держат слова дольше — надпись спереди весь план
+    assert flight.behind(c, sg, sc, 0, 45, FPS) is None
+    table(monkeypatch, high=lambda t: 0.15 if t < 1.15 or 1.8 < t < 2.1 else 0.6)       # вернулись, пока читают
+    assert flight.behind(c, sg, sc, 0, 45, FPS) is None
+    table(monkeypatch, high=lambda t: 0.15 if t < 1.15 else 0.6)
+    p, _ = flown()
+    k = next(i for i, x in enumerate(p.props["clips"]) if x.get("front"))
+    assert p.props["clips"][k]["matteFrom"] >= 0
+    ui = (mv.ROOT / "remotion" / "src" / "components" / "ClipLayer.tsx").read_text(encoding="utf-8")
+    assert "frame < (clip.matteFrom ?? 0)" in ui
 
 
 def test_smear_frames_of_a_cut_belong_to_the_cut():

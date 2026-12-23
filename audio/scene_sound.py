@@ -1,4 +1,4 @@
-"""Звук 3D-сцен (render3d/sea_scenes.py, motion_scenes.py, hero_scenes.py): каждый удар — из того же движения, что и картинка.
+"""Звук 3D-сцен (render3d/sea_scenes.py, motion_scenes.py, hero_scenes.py, day_scenes.py): каждый удар — из того же движения, что и картинка.
 
 Чехлы падают — стук кожи на каждом касании, с его силой и местом в кадре; чехол скользит по столу — шорох, который
 стихает вместе с ним. Файл собирается при запуске под кусок клипа, попавший в ролик; готовых звуков нет,
@@ -16,15 +16,18 @@ KIND = "scene"
 GAIN = {"sc_sea_domino": -5.0, "sc_mo_domino": -5.0, "sc_mo_land": -4.0, "sc_mo_stack": -4.0,   # стук слышно поверх
         "sc_mo_slide": -4.0, "sc_mo_open": -4.0, "sc_mo_air": -8.0,                           # музыки (замер 22.12);
         "sc_sea_slide": -10.0,                                                                # касание и шорох — фоном
-        "sc_mx_two": -4.0, "sc_mx_drop": -5.0, "sc_mx_doors": -4.0}
-OVER = {"sc_mo_air": -6.0, "sc_mx_drop": -3.0}                                    # дБ к удару музыки рядом; остальные — OVER_ALL: главный
+        "sc_mx_two": -4.0, "sc_mx_drop": -5.0, "sc_mx_doors": -4.0, "sc_mx_arena": -4.0}
+OVER = {"sc_mo_air": -6.0, "sc_mx_drop": -3.0, "sc_mx_arena": -3.0}                                  # дБ к удару музыки рядом; остальные — OVER_ALL: главный
 OVER_ALL = -1.0                                               # удар стоит на бите музыки, и трек его глушил (22.12)
 
 
 def _move(shot: str) -> tuple[np.ndarray, np.ndarray | None, float] | None:
     """Движение сцены: удары (секунда, сила 0…1, панорама, тон), скорость скольжения 0…1 по кадрам (или None) и длина
     клипа, с. Нечему звучать — None."""
-    from render3d import hero_scenes as hero, motion_scenes as mo, sea_scenes as sea
+    from render3d import day_scenes as day, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea
+    if shot in day.SHOTS:                                    # створка легла (щелчок магнита — отдельно, настоящий), камни упали
+        steps = [(day.landing(k), 0.62 * 0.88 ** (k - 1), 0.4 * (-1) ** k, 0.52 - 0.025 * k) for k in range(1, 6)]
+        return ((day.HIT[shot], 0.95, 0.0, 0.86), *steps), None, day.SHOTS[shot][1] / 30
     if shot in hero.SHOTS:
         return HERO[shot], None, hero.SHOTS[shot][1] / 30
     if shot in sea.SHOTS:
@@ -58,7 +61,11 @@ def _rumble(v: np.ndarray, total: float, lo: float, hi: float, seed: int) -> np.
 
 def _bed(shot: str, total: float, seed: int) -> np.ndarray | None:
     """Всё, что движется без удара: каменная дверь катится, кольца уходят в стену, створки распахиваются, чехол режет воздух."""
-    from render3d import hero_scenes as hero
+    from render3d import day_scenes as day, hero_scenes as hero
+    if shot in day.SHOTS:                                    # пол поднимается ступенями — низкий гул; створка гонит воздух
+        rise = np.sum([_speed(lambda c, k=k: day.level(k, min(c, day.HIT[shot])), total) * k for k in range(1, 6)], axis=0)
+        flap = np.clip(_speed(lambda c: day.arena(min(c, day.HIT[shot]))["flap"], total), 0, 1)
+        return 0.24 * _rumble(rise / rise.max(), total, 50, 320, seed) + 0.10 * physics.air(flap, total, seed + 4)
     if shot not in hero.SHOTS:
         return None
     fly = physics.air(_speed(lambda c: hero.MOVES[shot](c)["at"] - hero.CAMERA[shot](c)[0], total), total, seed)
@@ -106,13 +113,13 @@ def track(shot: str, start: float, dur: float, seed: int = 3) -> np.ndarray | No
 def main_hit(shot: str, start: float, dur: float) -> float | None:
     """Секунда главного удара от начала куска: удар, который монтаж ставит на бит (accent сцены), иначе — самый сильный
     из попавших в кусок. None — ударов в куске нет."""
-    from render3d import hero_scenes as hero, motion_scenes as mo
+    from render3d import day_scenes as day, hero_scenes as hero, motion_scenes as mo
     got = _move(shot)
     hits = got[0] if got else ()
     inside = [h for h in hits if start + 0.02 <= h[0] <= start + dur - 0.06]
     if not inside:
         return None
-    want = ((mo.SCENES | hero.SCENES).get(shot) or {}).get("accent")
+    want = ((mo.SCENES | hero.SCENES | day.SCENES).get(shot) or {}).get("accent")
     best = min(inside, key=lambda h: abs(h[0] - want)) if want else max(inside, key=lambda h: h[1])
     return round(float(best[0]) - start, 3)
 
@@ -174,7 +181,12 @@ def add(cues: list[dict], clips: list[dict], segments: list, fps: int, sfx_dir: 
         shot = str(cl.get("lib3d") or "").rsplit("_", 1)[0]
         if not shot.startswith(("sc_sea_", "sc_mo_", "sc_mx_")):
             continue
+        after = lambda i: clips[i].get("act") and i > 0 and clips[i - 1].get("act") and clips[i - 1]["lib3d"] == clips[i]["lib3d"]      # noqa: E731
+        if after(k):                                        # второй бит той же сцены: её звук уже стоит одним файлом
+            continue
         dur = cl["durationInFrames"] / fps
+        if k + 1 < len(clips) and after(k + 1):
+            dur += clips[k + 1]["durationInFrames"] / fps
         try:
             x = track(shot, float(sg.src_start), dur)
         except (OSError, KeyError) as e:                    # нет движения сцены — бит без своего звука

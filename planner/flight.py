@@ -72,6 +72,10 @@ def spot(c: dict, sg, f: float, fps: int) -> list[int]:
     """Карман (или середина чехла) на экране, px, в кадре f плана — с наездом, проездом и сдвигом плана (ClipLayer)."""
     from planner.motion import TOKENS, bezier
     t = sg.src_start + f / fps * float(getattr(sg, "slow", None) or 1.0)
+    if c.get("act"):
+        from render3d import day_scenes
+        x, y = day_scenes.pocket(c["lib3d"].rsplit("_", 1)[0], t)
+        return [round(1080 * x), round(1920 * y)]
     at = seen.pocket(sg.name, t)
     if at is None:
         x, y, w, h = getattr(sg, "bbox", None) or (0.3, 0.45, 0.4, 0.25)
@@ -97,17 +101,20 @@ def smear(c: dict, key: str) -> int:
     return int(t.get("frames") or 0) if t.get("type") and t["type"] not in CLEAR else 0
 
 
-def behind(c: dict, sg, sc: dict, a: int, b: int, fps: int) -> bool:
-    """Пустить надпись позади рук и чехла? Да, если план вырезан целиком, а пока надпись стоит (кадры плана a…b), её
-    слова открыты: пальцы у верха кадра закрыли бы буквы, которые надо прочесть."""
+def behind(c: dict, sg, sc: dict, a: int, b: int, fps: int) -> int | None:
+    """С какого кадра плана надпись идёт позади рук и чехла. План вырезан целиком, а пока надпись стоит (кадры a…b), её
+    слова открыты: пальцы у верха кадра закрыли бы буквы, которые надо прочесть (первые мгновения она поверх них). None —
+    надпись остаётся спереди."""
+    if c.get("act"):                                       # в 3D-сцене верх кадра пустой, маска чехла снята вместе с кадрами
+        return 0 if c.get("mask") else None
     if getattr(sg, "reverse", False) or max(1.0, (getattr(sg, "zoom", None) or (1.0,))[0]) != 1.0:
-        return False
+        return None
     at = lambda f: sg.src_start + f / fps * float(getattr(sg, "slow", None) or 1.0)      # noqa: E731
     if b <= a or sc.get("layout", "L1") != "L1" or not front.ready(sg.name, at(0), at(c["durationInFrames"])):
-        return False
-    h = front.covered(sg.name, at(a), at(b), sc["text"], int(sc.get("top") or 300), (c.get("pushIn") or [1.0])[0],
-                      float(c.get("offsetY") or 0))
-    return h is not None and h <= front.HIDE + 0.03
+        return None
+    wait = front.since(sg.name, at(a), at(b), sc["text"], int(sc.get("top") or 300), (c.get("pushIn") or [1.0])[0],
+                       float(c.get("offsetY") or 0), front.HIDE + 0.03)
+    return None if wait is None else a + math.ceil(wait * fps - 1e-6) + 1 if wait else 0
 
 
 def _clip_of(clips: list[dict], sc: dict) -> int | None:
@@ -126,7 +133,7 @@ def assign(props: dict, segments: list, sfx: list[dict], bpm: float) -> list[str
     fps, clips, notes = props["fps"], props["clips"], []
     half = 30.0 * fps / bpm
     scs = [(k, sc) for sc in props.get("screens") or [] if sc.get("text") and sc.get("motion") and not sc.get("stage")
-           and (k := _clip_of(clips, sc)) is not None and k < min(3, len(segments)) and not clips[k].get("lib3d")]
+           and (k := _clip_of(clips, sc)) is not None and k < min(3, len(segments)) and (not clips[k].get("lib3d") or clips[k].get("act"))]
     for k, sc in scs:
         c, sg, m, text = clips[k], segments[k], sc["motion"], sc["text"]
         rel, n, last = sc["from"] - c["from"], sc["durationInFrames"], sc is scs[-1][1]
@@ -134,14 +141,15 @@ def assign(props: dict, segments: list, sfx: list[dict], bpm: float) -> list[str
         read, clear = (reading_s(text) - SEEN_S) * fps, n - smear(c, "transitionOut")
         if k == 0:                                             # вопрос затягивает в чехол
             late = min(clear - 9, int(c.get("under") or clear))                       # с этого кадра его может закрыть створка
-            back = clear - round(read) >= 9 and behind(c, sg, sc, rel, rel + max(round(read), late), fps)
+            since = behind(c, sg, sc, rel, rel + max(round(read), late), fps) if clear - round(read) >= 9 else None
+            back = since is not None
             end = clear if back else n
             to, out = spot(c, sg, rel + end - 2, fps), min(round(OUT_S * fps), end - round(read))
             if out < 9 or not _down(sc, to):
                 continue
             m["exit"] = {"preset": "into_case", "start": end - out, "end": end, "to": to}
             if back:
-                c["front"] = True
+                c.update(front=True, matteFrom=since)
             else:
                 apart(props, k)
             out, a = m["exit"]["start"], m.get("accent")
@@ -156,13 +164,14 @@ def assign(props: dict, segments: list, sfx: list[dict], bpm: float) -> list[str
             m["enter"] = {"preset": block2.ENTER, "start": max(0, round(land - word - m["stagger"] * gaps)), "land": land,
                           "frames": min(word, land), "half": True}
             out = round(BACK_S * fps)
-            back = clear - out - land >= read - 1 and behind(c, sg, sc, rel + m["enter"]["start"], rel + clear - out, fps)
+            since = behind(c, sg, sc, rel + m["enter"]["start"], rel + clear - out, fps) if clear - out - land >= read - 1 else None
+            back = since is not None
             end = clear if back else n
             to = spot(c, sg, rel + end - 2, fps)
             if end - out - land >= read - 1 and _down(sc, to):
                 m["exit"] = {"preset": "into_case", "start": end - out, "end": end, "to": to}
                 if back:
-                    c["front"] = True
+                    c.update(front=True, matteFrom=since)
             home = (m.get("exit") or {}).get("preset") == "into_case"
             end, a = (m["exit"]["start"] if m.get("exit") else n) - 2, m.get("accent")
             if a:                                              # акцент — следом за посадкой и до ухода

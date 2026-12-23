@@ -47,6 +47,8 @@ JUMP_S = 0.12                # пропуск действия на склейк
 MEMORY_DAYS = 12             # хук того же дубля — чем позже, тем лучше
 SAME_CHAIN = 4.0             # та же цепочка дублей, что в прошлые MEMORY_DAYS дней, — вчера: полный штраф
 WEIGHT = {"take": 3.5, "hands": 0.5, "studio": -1.0, "other": -10.0}
+SCENE_DAYS = 5               # раскрытый чехол в 3D — раз в столько дней, не чаще (владелец 19.12: «уже в 12 видео подряд»)
+LONE = 4.0                   # в день 3D-сцены — дубль, где чехол так и не закрывают: в другие дни ему кончиться нечем
 CLOSER = (1.12, 1.09, 1.06)  # склейка внутри дубля: на сколько ближе кадр (меньше — если мешает чехол или надпись)
 STEP = 0.05                  # меньшую разницу крупности соседних планов глаз принимает за дрожь, а не за склейку
 PAD = 0.012                  # запас между надписью и чехлом сверх зазора, доля высоты: кадр в плане почти стоит
@@ -56,16 +58,24 @@ NO_ROOM = 20.0               # надпись легла бы на чехол: �
 OWN_SCENE = 12.0             # тексты написаны под эту сцену (agents/scenes): другая — только если в этой нет места
 BEAT_N = 9                   # номер последнего плана для режиссёра: «заменить план 9» меняет только его
 REAL_EVERY = 3               # студия за 3D-переходом — каждый третий ролик, иначе сцена Blender
-NOTE = ("The video is one action in time order, cut from one continuous take on purpose: the case is opened with two "
-        "condoms inside, stays open, is closed with a click, then a packshot of the closed case carries the logo. Cuts "
-        "inside the take jump slightly closer: the same place and hands in consecutive shots are intended — do not call "
-        "them a repeated shot. The only change of place is the packshot at the end: a rendered 3D scene or a studio "
-        "shot of the same case. Do not fail one_location, one_colour or shots_feel_continuous for it. The captions "
-        "are part of the action: the words appear in place, one after another; once a caption has been read, its letters "
-        "are pulled down into the open case for a few frames or the case passes in front of them, and the final full "
-        "stop lands exactly on the click. "
-        "Blurred letters in flight over the case are intended; judge readability on the frames where the caption stands "
-        "still.")
+LIB: dict = {}               # 3D-библиотека для вечерних проверок (agents/evening): у утреннего монтажа своя, ctx.lib3d
+ONE = ("The video is one action in time order, cut from one continuous take on purpose: the case is opened with two "
+       "condoms inside, stays open, is closed with a click, then a packshot of the closed case carries the logo. Cuts "
+       "inside the take jump slightly closer: the same place and hands in consecutive shots are intended — do not call "
+       "them a repeated shot. The only change of place is the packshot at the end: a rendered 3D scene or a studio "
+       "shot of the same case. Do not fail one_location, one_colour or shots_feel_continuous for it. ")
+ACT = ("The video is one action in time order, real → 3D → real on purpose: in the first shot hands open the case with two "
+       "condoms inside; the middle is one continuous rendered 3D scene of the same case — it stands open on a round stone "
+       "floor, steps rise around it, it shuts by itself with a click and the steps drop back; then a real studio shot of "
+       "the closed case carries the logo. Do not call the scene another location, another product or a mistake, do not fail "
+       "one_location, one_colour or shots_feel_continuous for it, and do not ask to swap it unless the case in it looks "
+       "broken. ")
+WORDS = ("The captions are part of the action: the words appear in place, one after another; once a caption has been read, its "
+         "letters are pulled down into the open case for a few frames or the case passes in front of them, and the final full "
+         "stop lands exactly on the click. "
+         "Blurred letters in flight over the case are intended; judge readability on the frames where the caption stands "
+         "still.")
+NOTE, ACT_NOTE = ONE + WORDS, ACT + WORDS                      # режиссёру: что задумано (scripts/make_videos: shot_notes)
 
 
 def settings(cfg: dict, preview: bool = False) -> dict | None:
@@ -76,9 +86,12 @@ def settings(cfg: dict, preview: bool = False) -> dict | None:
 
 def memory(days: list[dict], today) -> dict:
     """used.json → {"hooks": [(сколько дней назад, id файлов первых планов)], "chains": [(дней назад, id файлов
-    ролика по порядку)]}: чей хук и какая цепочка уже были."""
+    ролика по порядку)], "opens": [сколько дней назад в ролике был раскрытый чехол в 3D]}."""
     import datetime as dt
-    out = {"hooks": [], "chains": []}
+
+    from planner import hybrid
+    from render3d import transitions as tr
+    out = {"hooks": [], "chains": [], "opens": []}
     for d in days or []:
         try:
             age = (today - dt.date.fromisoformat(str(d.get("date", ""))[:10])).days
@@ -87,6 +100,9 @@ def memory(days: list[dict], today) -> dict:
         if 0 < age <= MEMORY_DAYS:
             out["hooks"].append((age, {str(x).split("#")[0] for x in d.get("first_shots") or []}))
             out["chains"].append((age, [str(x).split("#")[0] for x in d.get("segments") or []]))
+            if any(set(d.get(k) or []) & set(opening) for k, opening in
+                   (("scenes3d", hybrid.OPEN_SCENES), ("mid3d", hybrid.OPEN_MID), ("tr3d", tr.OPENING))):
+                out["opens"].append(age)
     return out
 
 
@@ -126,9 +142,11 @@ def shape(script: dict) -> dict | None:
     return {**script, "beats": beats, "proof": "hook", "story": True}
 
 
-def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool = False, card: bool = False) -> list[tuple[float, tuple]]:
+def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool = False, card: bool = False,
+            plain: bool = False) -> list[tuple[float, tuple]]:
     """Длины (хук, внутри, щелчок, упаковка) в шагах сетки: ролик — целые такты, склейки на долях, лучше на 1-й и 3-й.
-    card — в упаковке стоит логотип, ему нужно CARD_S. → [(оценка, (a, b, c, d))], лучшие — первыми."""
+    card — в упаковке стоит логотип, ему нужно CARD_S; plain — перед студией нет 3D-перехода, он встаёт раньше.
+    → [(оценка, (a, b, c, d))], лучшие — первыми."""
     ib = 60.0 / bpm
     step, half = max(1, round(ib / unit)), max(1, round(2 * ib / unit))          # доля и полтакта в шагах сетки
     bar = max(1, round(4 * ib / unit))
@@ -143,7 +161,7 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
     for n in range(bar, int(top / unit + 1e-6) + 1, bar):
         if n * unit < TOTAL_S[0] - 1e-6:
             continue
-        for d in rng(max(PACK_S[0], CARD_WAIT[real] + CARD_S if card else 0.0), PACK_REAL_S if real else PACK_S[1]):
+        for d in rng(max(PACK_S[0], CARD_WAIT[real and not plain] + CARD_S if card else 0.0), PACK_REAL_S if real else PACK_S[1]):
             for a in rng(lo_a, max(HOOK_S[1], lo_a + 0.4)):
                 for b in rng(lo_b, max(INSIDE_S[1], lo_b + 0.4)):
                     c = n - d - a - b
@@ -157,6 +175,47 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
     return sorted(out, key=lambda x: (-x[0], x[1]))
 
 
+# ------------------------------------------------------------------ 3D-сцена вместо середины: раскрыт → закрылся
+def use(lib: dict | None) -> None:
+    """3D-библиотека для вечерних проверок: вечер обещает сценаристу те же кадры, что утром возьмёт монтаж."""
+    LIB.clear()
+    LIB.update(lib or {})
+
+
+def closers(ctx, script: dict) -> list[dict]:
+    """Сцены библиотеки (render3d/day_scenes), где раскрытый чехол этого цвета сам закрывается, — в виде планов. Руки
+    открывают чехол в съёмке, дальше «внутри» и щелчок идут одним куском 3D, в конце — снова съёмка.
+    script["act3d"] — как решил вечер (agents/scenes): строки написаны под эту сцену или под съёмку; не решено — сцена
+    отдыхает, если раскрытый чехол в 3D был в последние SCENE_DAYS дней."""
+    say = script.get("act3d")
+    opens = (getattr(ctx, "story", None) or {}).get("opens") or ()
+    if say is False or (say is None and any(age < SCENE_DAYS for age in opens)):
+        return []
+    C, bad = script.get("color"), {str(x) for x in getattr(ctx, "bad_shots", None) or ()}
+    recent = getattr(ctx, "recent_scenes", None) or {}
+    lib = [(cid, e) for cid, e in (getattr(ctx, "lib3d", None) or LIB).items()
+           if e.get("shut") and e.get("file") and e.get("color") == C and f"lib3d:{cid}" not in bad]
+    return [{"file": {"id": "lib3d", "name": f"lib3d/{e['file']}", "probe": {"hdr": False}}, "lib3d": (cid, e),
+             "shot": {"id": f"lib3d:{cid}", "start": 0.0, "end": e.get("frames", 75) / e.get("fps", 30), "metrics": {"text_luma": 0.7},
+                      "vision": {"color": C, "world": "3d", "setting": "3d", "hands": "none", "case_bbox": [0.0, 0.0, 1.0, 1.0]}}}
+            for cid, e in sorted(lib, key=lambda x: (recent.get(x[1].get("shot"), -1), x[0]))]
+
+
+def _acts(s: dict, b2: dict, b3: dict, db: float, dc: float, ib: float) -> tuple[float, float, float, float] | None:
+    """Кусок сцены на «внутри» (db) и щелчок (dc) подряд, щелчок — в удар музыки (сцена короче на кадр — на кадр позже).
+    → (оценка, начало, где второй бит, щелчок)."""
+    _, e = s["lib3d"]
+    end, t, kind, out = s["shot"]["end"], float(e["shut"]), str(e.get("shot")), []
+    if not all(claims_mod.three_ok(c, kind) for b in (b2, b3) for c in claims_mod.claims(_text(b))):
+        return None
+    for k in range(1, int(2 * BEFORE_S[1] / ib) + 1):
+        lead = k * ib / 2
+        x = max(t - lead, db)
+        if lead >= BEFORE_S[0] and dc - lead >= AFTER_S - 1e-6 and x - (t - lead) <= SLACK_S and x + dc <= end + 1e-6:
+            out.append((-0.7 * abs(lead - 0.75) - 0.6 * max(0.0, 1.3 - (dc - lead)) - 0.5 * (k % 2), round(x - db, 3), round(x, 3), t))
+    return max(out, default=None)
+
+
 # ------------------------------------------------------------------ дубль: где открывают, где закрывают
 def shuts(s: dict) -> list[float]:
     """Моменты исходника, когда в плане чехол закрыли: снятые глазами (qc/seen) или по карте кадров."""
@@ -165,6 +224,11 @@ def shuts(s: dict) -> list[float]:
         got = [t for t, how in claims_mod.moves(sh, sh["start"], sh["end"]) or [] if how == "close"]
     lo, hi = _span(s)
     return [t for t in got if lo + BEFORE_S[0] <= t <= hi - AFTER_S]
+
+
+def closes(h: dict, shots: list[dict]) -> bool:
+    """Закрывают ли чехол в съёмке те же руки, что открыли его в плане h (этот дубль или другой)."""
+    return any(shuts(s) and link(h, s) in ("take", "hands") for s in shots)
 
 
 def _span(s: dict) -> tuple[float, float]:
@@ -184,7 +248,9 @@ def _true(b: dict, s: dict, x: float, d: float) -> bool:
 
 
 def link(a: dict, b: dict) -> str:
-    """Чем план b продолжает план a: тот же дубль, те же руки (или место), студия, другое место."""
+    """Чем план b продолжает план a: тот же дубль, те же руки (или место), студия, 3D-сцена, другое место."""
+    if b.get("lib3d"):
+        return "scene"
     if a["file"]["id"] == b["file"]["id"]:
         return "take"
     who = [seen.who(x["file"]["name"]) for x in (a, b)]
@@ -277,10 +343,11 @@ def _tight(b: dict, s: dict, x: float, d: float, wait: float = 0.0) -> bool:
     return bool(_text(b)) and not places(b, s, x, d, wait)
 
 
-def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bool = False, only=None) -> dict:
+def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bool = False, only=None, acts=None) -> dict:
     """Подобрать цепочку: длины битов, дубль, куски. → как agents/caster.cast: {"ok", "why", "color", "world", "chosen",
     "loop", "score", "pack": шагов упаковки, "never": цепочки нет ни на каком треке}. only — хук только из этих дублей
-    (проба сцены вечером, agents/scenes); сцену, под которую писал сценарист (script["take"]), берём, если она собирается."""
+    (проба сцены вечером, agents/scenes); сцену, под которую писал сценарист (script["take"]), берём, если она собирается.
+    acts — планы closers: «внутри» и щелчок показывает 3D-сцена, а не дубль."""
     bad = getattr(ctx, "bad_shots", None) or set()
     C, sid, take = script.get("color"), str(script.get("id") or ""), script.get("take") or ()
     own = [s for s in shots if s["shot"]["id"] not in bad and caster.v(s).get("color") == C and s["shot"].get("inside")
@@ -292,11 +359,11 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
              and (not only or s["file"]["name"] in only)]
     ends = [s for s in own if shuts(s)]
     no = {"ok": False, "chosen": [], "color": C}
-    if not hooks or not ends:
+    if not hooks or not (acts or ends):
         return {**no, "never": True, "why": f"{C}: нет дубля, где видно, как чехол "
                                             + ("открывают и что внутри" if not hooks else "закрывают")}
     text_min = float((getattr(ctx, "block2", None) or {}).get("text_min_s") or 0.0)
-    lay = layouts(script, unit, bpm, text_min, real, bool(getattr(ctx, "end_card", None)))
+    lay = layouts(script, unit, bpm, text_min, real, bool(getattr(ctx, "end_card", None)), bool(acts))
     if not lay:
         return {**no, "why": f"длина: на {bpm:.0f} BPM тексты и такты не складываются"}
     world, memo = script.get("world"), {}
@@ -312,7 +379,8 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
     def busy(s, x, d):
         return 0.7 * caster.overlap(ctx, s, x, x + d)
     first = {s["shot"]["id"]: _worth(s, ctx, True, sid) - 1.5 * bool(world and caster.v(s).get("world") != world)
-             + OWN_SCENE * (s["file"]["name"] in take) for s in hooks}
+             + OWN_SCENE * (s["file"]["name"] in take)
+             + LONE * bool(acts and not closes(s, ends)) for s in hooks}
     plain = {s["shot"]["id"]: 0.5 * _worth(s, ctx, False, sid) for s in own}
     chains = (getattr(ctx, "story", None) or {}).get("chains") or []
     best = None
@@ -323,7 +391,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
         for h in hooks:
             for hsc, xa in once(("A", h["shot"]["id"], a), lambda: _hooks(b1, h, da, ib, relaxed)):
                 top = lsc + first[h["shot"]["id"]] + hsc - NO_ROOM * crowd(b1, h, da, xa) - busy(h, xa, da)
-                for e in ends:
+                for e in ends if not acts else ():
                     j = link(h, e)
                     for esc, xc, t in once(("C", e["shot"]["id"], c, j == "take"),
                                           lambda: _closings(b3, e, dc, ib, j == "take")):
@@ -335,6 +403,10 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
                         got = _middle(b2, h, xa + da, e, xc, own, db, crowd, plain, busy, chains)
                         if got and (best is None or s3 + got[0] > best[0] + 1e-6):
                             best = (s3 + got[0], (a, b, c, d), (h, xa), got[1:], (e, xc, t))
+                for e in acts or ():
+                    got = once(("S", e["shot"]["id"], b, c), lambda: _acts(e, b2, b3, db, dc, ib))
+                    if got and (best is None or top + got[0] > best[0] + 1e-6):
+                        best = (top + got[0], (a, b, c, d), (h, xa), (e, got[1]), (e, got[2], got[3]))
     if best is None:
         return {**no, "why": f"длина: на {bpm:.0f} BPM ни один дубль {C} не даёт открыли → внутри → закрыли"}
     score, (a, b, c, d), (h, xa), (m, xb), (e, xc, t) = best
@@ -350,6 +422,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
                        "fresh_overlap": round(caster.overlap(ctx, s, x, x + n_s), 2), "locked": True,
                        **({"proof": True} if prev is None else
                           # взгляд внутрь — в студии, потом снова те же руки: это склейка, а не продолжение кадра
+                          {"lib3d": s["lib3d"], "act": bt["role"], "join": "scene"} if s.get("lib3d") else
                           {"join": "take" if prev["file"]["id"] == s["file"]["id"] else "cut"})})
         prev = s
     got = {"ok": True, "why": None, "color": C, "world": caster.v(h).get("world"), "chosen": chosen, "loop": None,
@@ -361,6 +434,17 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
     chosen[2]["wait"] = flight.wait_s(t - xc, c * unit, _text(b3))                      # развязка — вместе со щелчком
     frame(got)
     return got
+
+
+def pick(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bool = False, only=None) -> dict:
+    """Цепочка на сегодня. Раскрытого чехла в 3D давно не было — середину показывает сцена библиотеки, а упаковка тогда
+    настоящая (съёмка → 3D → съёмка); иначе и если сцена не встаёт — всё действие в съёмке."""
+    acts = closers(ctx, script)
+    if acts:
+        got = cast(script, shots, ctx, unit, bpm, True, only, acts)
+        if got["ok"] and not got["elsewhere"] and _pack_real(ctx, shots, got, got["pack"] * unit, CARD_S):
+            return got
+    return cast(script, shots, ctx, unit, bpm, real, only)
 
 
 def _middle(b2: dict, h: dict, end: float, e: dict, xc: float, own: list, db: float, crowd, plain, busy, chains=()):
@@ -432,6 +516,7 @@ def pack(ctx, script: dict, got: dict, unit: float, bpm: float, real: bool) -> t
     """Последний план и его карточка. → (элемент подбора, длина карточки с, замечание в отчёт)."""
     from planner import cutaway, hybrid
     d = got["pack"] * unit
+    wait = CARD_WAIT[not got["chosen"][-1].get("lib3d")]         # после 3D-середины студия встаёт простой склейкой
     total = sum(c["dur"] for c in got["chosen"]) + d
     n = sum(b["beats"][1] - b["beats"][0] + 1 for b in got["beats"])
     beat = {"n": BEAT_N, "role": "endcard", "on_screen": None, "beats": [n + 1, n + got["pack"]]}
@@ -444,9 +529,9 @@ def pack(ctx, script: dict, got: dict, unit: float, bpm: float, real: bool) -> t
     scene = cutaway._scene(getattr(ctx, "lib3d", None) or {}, got["color"], d, str(script.get("id") or ""),
                            getattr(ctx, "recent_scenes", None) or {}, set(hybrid.OPEN_SCENES) | bad) \
         if d <= PACK_S[1] + 0.03 else None
-    room = _pack_real(ctx, ctx.shots, got, d, card(CARD_WAIT[1])) if real or not scene else None
+    room = _pack_real(ctx, ctx.shots, got, d, card(wait)) if real or not scene else None
     if room:
-        cs = card(CARD_WAIT[1])
+        cs = card(wait)
         return {**room, "beat": {**beat, "shot_need": {"need": "hero_closed"}, **({"card_s": cs} if cs else {})},
                 "dur": round(d, 3), "preroll": 0.0, "guest": True, "locked": True, "claim_win": True, "pack": True}, cs, \
             f"упаковка — студия, {room['shot']['file']['name']}"
@@ -474,14 +559,18 @@ def build(ctx, script: dict, unit: float, bpm: float) -> tuple[dict, dict, float
     if sc is None:
         return None
     real = want_real(ctx)
-    got = cast(sc, ctx.shots, ctx, unit, bpm, real)
+    got = pick(sc, ctx.shots, ctx, unit, bpm, real)
+    act = bool(got["ok"] and got["chosen"][1].get("lib3d"))
     if not got["ok"]:
         if got.get("never"):
             return None
         raise ValueError(got["why"])
-    if got["elsewhere"] and (getattr(ctx, "story", None) or {}).get("own_hands"):
-        raise ValueError(f"длина: на {bpm:.0f} BPM сцена не встаёт — действие уходит в другое место")
-    end, card_s, note = pack(ctx, sc, got, unit, bpm, real)
+    if (getattr(ctx, "story", None) or {}).get("own_hands"):
+        if got["elsewhere"]:
+            raise ValueError(f"длина: на {bpm:.0f} BPM сцена не встаёт — действие уходит в другое место")
+        if script.get("act3d") and not act and closers(ctx, script):
+            raise ValueError(f"длина: на {bpm:.0f} BPM не встаёт 3D-сцена, под которую написаны строки")
+    end, card_s, note = pack(ctx, sc, got, unit, bpm, real or act)
     if end is None and real:                                 # студии этого цвета и длины нет — сцена Blender
         got = cast(sc, ctx.shots, ctx, unit, bpm, False)
         if not got["ok"]:
@@ -490,7 +579,7 @@ def build(ctx, script: dict, unit: float, bpm: float) -> tuple[dict, dict, float
     beats = got["beats"]
     if end:
         beats, got["chosen"] = beats + [end["beat"]], got["chosen"] + [end]
-    names = [c["shot"]["file"]["name"] for c in got["chosen"][:3]]
+    names = [f"3D «{c['lib3d'][0]}»" if c.get("lib3d") else c["shot"]["file"]["name"] for c in got["chosen"][:3]]
     one = len(set(names)) == 1
     note = ("одна история: " + (f"{names[0]} одним дублем" if one else " → ".join(dict.fromkeys(names)))
             + f", щелчок через {got['shut']:.1f} с после склейки, в удар музыки; {note}")
@@ -534,14 +623,15 @@ def places(b: dict, s: dict, x: float, d: float, wait: float = 0.0) -> list[tupl
     дубле вырезаны (render/front)."""
     from planner import script_video as sv
     text, name = _text(b), s["file"]["name"]
+    if s.get("lib3d"):                                        # у сцены своя камера, верх кадра пустой нарочно
+        return [(1.0, 0, 300, False)]
     near = [(*f, False) for f in framings(text, text_box(s, x, d, wait), caster.v(s).get("world"))]
     if near or not text or b.get("n") != 1 or sv.framing(s)[0] != 1.0 or not front.ready(name, x, x + d):
         return near
     out, read = [], min(d, reading_s(text))
     for k in (1.0, *reversed(CLOSER)):
         off = round((k - 1) * 960 * 0.96)
-        at = next((t for t in (300, sv.CARD_TOP[0]) if (h := front.covered(name, x, x + read, text, t, k, off)) is not None
-                   and h <= front.HIDE), None)
+        at = next((t for t in (300, sv.CARD_TOP[0]) if front.since(name, x, x + read, text, t, k, off) is not None), None)
         if at is not None:
             out.append((k, off, at, True))
     return out

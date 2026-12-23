@@ -104,7 +104,10 @@ def closings(props: dict, segments: list, fps: int, path_of=None, shot_of=None, 
     found, unknown = [], set()
     for k, cl in enumerate(clips):
         sg = by_file.get(cl.get("src")) or (segments[k] if len(segments) == len(clips) else None)
-        if sg is None or cl.get("lib3d") or cl.get("freeze"):       # в 3D-клипах створку не закрывают; стоп-кадр стоит
+        if cl.get("act") and cl.get("shut") is not None:            # середина истории в 3D: чехол закрывается сам
+            found.append({"t": round(cl["from"] / fps + cl["shut"], 3), "clip": k, "name": cl["lib3d"], "by": "по движению створки в 3D"})
+            continue
+        if sg is None or cl.get("lib3d") or cl.get("freeze"):       # в остальных 3D-клипах створку не закрывают; стоп-кадр стоит
             continue
         t0, t1 = cl["from"] / fps, (cl["from"] + cl["durationInFrames"]) / fps
         back = bool(getattr(sg, "reverse", False))

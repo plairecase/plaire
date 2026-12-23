@@ -95,6 +95,13 @@ def load_state(drive, cfg: dict) -> dict:
     from planner import visible as vis
     index = drive.read_json(f"{st}/clips_index.json", {})
     shots = load_shots(index, cfg) if index else []
+    try:                                                 # 3D-сцены, которые бывают серединой ролика, — те же, что утром
+        from planner import story
+        from render3d.library_plan import daily_clips
+        bc = (cfg.get("3d") or {}).get("blender") or {}
+        story.use(daily_clips(drive.read_json(f"{st}/3d_library/manifest.json", {}) or {}, bool(bc.get("twin"))) if bc.get("use_library", True) else {})
+    except Exception as e:                               # noqa: BLE001 — без библиотеки сцены дня целиком из съёмки
+        print(f"  3D-библиотека вечером недоступна: {type(e).__name__}", flush=True)
     # планы, где утренняя проверка «чехол в кадре» чехла не нашла, — вечером не берём: тень 20–21.12 — вечером
     # кадров «хватало», утром монтаж их отбрасывал, и сценарий агентов не вставал (0 из 3)
     no_case = vis.remembered_bad(drive.read_json(f"{st}/{vis.MEMORY}", {}), dt.datetime.now(dt.timezone.utc).date())

@@ -176,7 +176,7 @@ def expand(c: dict, cfg: dict, scenes: list[dict]) -> dict:
              for (r, nds), u in zip(skel, UNITS)]
     pick = sum(map(ord, c.get("hook") or "")) % 2
     return {**c, "scene": x.get("id"), "color": x.get("color"), "world": x.get("world"), "take": x.get("take"),
-            "place": x.get("place"), "see": x.get("see"), "beats": beats, "as_written": c,
+            "place": x.get("place"), "see": x.get("see"), "act3d": bool(x.get("act3d")), "beats": beats, "as_written": c,
             "visual_pack": {"layout": "L1", "text_anim": "reveal", "pace": c.get("pace") or "medium", "cut_style": CUTS[pick],
                             "transition_3d": "none"}}
 
@@ -225,6 +225,8 @@ def to_script(c: dict, cfg: dict, day: dt.date, idx: int) -> dict:
     }
     # сцена, под которую написаны строки: утром монтаж берёт её дубль (planner/story), критик видит, что в кадре
     sc.update({k_: c[k_] for k_ in ("scene", "take", "place", "see", "story_line") if c.get(k_)})
+    if sc.get("scene"):
+        sc["act3d"] = bool(c.get("act3d"))              # середину показывает 3D — строки 2 и 3 написаны под неё
     if c.get("story"):
         sc["story_line"] = c["story"]
     if beats and beats[0].get("on_screen"):

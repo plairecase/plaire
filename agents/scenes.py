@@ -20,6 +20,7 @@ from collections import Counter
 from agents import caster
 from planner import story
 from qc import inside, seen
+from render3d import day_scenes
 
 TEMPOS = (92, 104, 116, 128)          # темпы музыки роликов: сцена годится, если встаёт хотя бы на половине
 PROBE = ("Where do condoms / go on dates?", "Two, to be exact.", "Now you know.")
@@ -57,7 +58,8 @@ def context(shots: list[dict], days: list[dict] | None = None, day: dt.date | No
 
 
 def chains(script: dict, shots: list[dict], ctx, take: list[str] | None = None) -> list[dict]:
-    """Как сценарий встаёт на кадры на разных темпах: только подборы, где каждой надписи есть место."""
+    """Как сценарий встаёт на кадры на разных темпах: только подборы, где каждой надписи есть место. Строки под 3D-середину
+    (act3d) — только подборы с ней."""
     from planner import script_video as sv
     sc, out = story.shape(script), []
     if sc is None:
@@ -65,15 +67,15 @@ def chains(script: dict, shots: list[dict], ctx, take: list[str] | None = None) 
     for bpm in TEMPOS:
         unit, _ = sv.grid_unit([k * 60.0 / bpm for k in range(64)], "medium")
         with contextlib.redirect_stdout(io.StringIO()):                                  # пробные подборы в журнал не пишем
-            got = story.cast(sc, shots, ctx, unit, bpm, only=take)
-        if got["ok"] and all(c["frame"][2] is not None for c in got["chosen"] if c["beat"].get("on_screen")):
+            got = story.pick(sc, shots, ctx, unit, bpm, only=take)
+        if got["ok"] and bool(got["chosen"][1].get("lib3d")) == bool(script.get("act3d")) and all(c["frame"][2] is not None for c in got["chosen"] if c["beat"].get("on_screen")):
             out.append(got)
     return out
 
 
-def _script(color: str, lines=PROBE) -> dict:
+def _script(color: str, lines=PROBE, act: bool = False) -> dict:
     roles = ("a_introducing_open", "open_inside", "close_click")
-    return {"id": "probe", "color": color, "hook": {"text": [lines[0]]},
+    return {"id": "probe", "color": color, "act3d": act, "hook": {"text": [lines[0]]},
             "beats": [{"n": i + 1, "beats": [4 * i + 1, 4 * i + 4], "role": r, "on_screen": t} for i, (r, t) in enumerate(zip(roles, lines))]}
 
 
@@ -90,28 +92,36 @@ def every(shots: list[dict]) -> list[tuple[str, str, str]]:
 def ready(shots: list[dict], days: list[dict] | None = None, day: dt.date | None = None) -> list[dict]:
     """Сцены, которые завтра соберутся: [{"id", "take", "color", "world", "place", "suits", "see": [что видно под каждой из
     трёх строк], "whole": один дубль на всё действие, "joined": закрывают те же руки, "score", "rest": отдыхает после
-    показа, "words": больше стольких слов вопрос здесь не встанет, None — обычный предел}], лучшие первыми."""
+    показа, "words": больше стольких слов вопрос здесь не встанет, None — обычный предел, "act3d": середину покажет 3D —
+    раз в несколько дней, planner/story: closers, "lone": как этот чехол закрывают, не снято, и дубль давно не
+    показывали — без 3D ему кончиться нечем}], лучшие первыми."""
     ctx, out = context(shots, days, day), []
     for name, color, world in every(shots):
-        got, short = chains(_script(color), shots, ctx, [name]), None
-        if len(got) < len(TEMPOS) / 2:
-            got, short = chains(_script(color, SHORT), shots, ctx, [name]), SHORT_WORDS
-        if len(got) < len(TEMPOS) / 2:
+        for act, lines, short in ((a, x, n) for a in ((True, False) if story.closers(ctx, {"color": color}) else (False,))
+                                  for x, n in ((PROBE, None), (SHORT, SHORT_WORDS))):
+            got = chains(_script(color, lines, act), shots, ctx, [name])
+            if len(got) >= len(TEMPOS) / 2:
+                break
+        else:
             continue
         names = [Counter(g["chosen"][k]["shot"]["file"]["name"] for g in got).most_common(1)[0][0] for k in range(3)]
         # щелчок — в тех же руках, что открывали; иначе это другое место, и ролик «в куче»
         joined = sum(story.link(g["chosen"][0]["shot"], g["chosen"][2]["shot"]) != "other" for g in got) >= len(TEMPOS) / 2
-        st = stage(name)
+        st, see = stage(name), day_scenes.SEE.get(str(got[0]["chosen"][1]["lib3d"][1].get("shot")), {}) if act else {}
+        shown = [age for age, ids in (getattr(ctx, "story", None) or {}).get("hooks") or [] if _id(shots, name) in ids]
+        same = [s for s in shots if caster.v(s).get("color") == color]
         out.append({"id": st["id"], "take": [name], "color": color, "world": world, "place": st["place"], "suits": st.get("suits") or "",
-                    "see": [stage(n).get(k) or d for n, k, d in zip(names, ("open", "inside", "shut"), DEFAULT)],
-                    "whole": len(set(names)) == 1, "joined": joined, "score": round(max(g["score"] for g in got), 2), "words": short,
-                    "rest": any(age <= FRESH_DAYS and _id(shots, name) in ids for age, ids in (getattr(ctx, "story", None) or {}).get("hooks") or [])})
+                    "see": [see.get(k) or stage(n).get(k) or d for n, k, d in zip(names, ("open", "inside", "shut"), DEFAULT)],
+                    "act3d": act, "whole": len(set(names)) == 1, "joined": joined, "score": round(max(g["score"] for g in got), 2), "words": short,
+                    "lone": act and not shown and not story.closes(got[0]["chosen"][0]["shot"], same),
+                    "rest": any(age <= FRESH_DAYS for age in shown)})
     return sorted(out, key=lambda x: (x["rest"], not x["joined"], -x["score"], x["id"]))
 
 
 def fresh(found: list[dict]) -> list[dict]:
-    """Из сцен дня — лучшие по смыслу, пока есть из чего выбрать: не отдыхают и закрывают чехол те же руки."""
-    for ok in (lambda x: not x["rest"] and x["joined"], lambda x: not x["rest"]):
+    """Из сцен дня — лучшие по смыслу, пока есть из чего выбрать: в день 3D-середины — дубль без своего конца, иначе не
+    отдыхают и закрывают чехол те же руки."""
+    for ok in (lambda x: x.get("lone"), lambda x: not x["rest"] and x["joined"], lambda x: not x["rest"]):
         if any(ok(x) for x in found):
             return [x for x in found if ok(x)]
     return found
@@ -127,8 +137,9 @@ def _id(shots: list[dict], name: str) -> str | None:
 
 def fits(script: dict, shots: list[dict]) -> str | None:
     """Соберётся ли этот сценарий своими кадрами и текстами (утром трек выбирают по темпу — хватит половины темпов):
-    каждой строке есть место и время, а чехол закрывают те же руки, что открыли. → причина или None."""
-    got = chains(script, shots, context(shots), script.get("take"))
+    каждой строке есть место и время, а чехол закрывают те же руки, что открыли, — или 3D, если строки написаны под него.
+    → причина или None."""
+    got = chains({**script, "act3d": bool(script.get("act3d"))}, shots, context(shots), script.get("take"))
     if sum(not g["elsewhere"] for g in got) >= len(TEMPOS) / 2:
         return None
     lines = " → ".join(f"«{b['on_screen']}»" for b in script["beats"] if b.get("on_screen"))
@@ -157,4 +168,4 @@ def places(found: list[dict], formats: dict, blocked=()) -> list[tuple[str, str,
 def plain(allowed: list[tuple], world_en: dict) -> list[dict]:
     """Дубли глазами не просмотрены: «сцены» из разрешённых цветов и миров — без дубля и подробностей."""
     return [{"id": f"{c}_{w}", "take": None, "color": c, "world": w, "place": world_en.get(w, w), "suits": "", "see": list(DEFAULT),
-             "whole": False, "joined": True, "score": 0.0, "rest": False, "words": None} for c, w in dict.fromkeys((a[1], a[2]) for a in allowed)]
+             "act3d": False, "lone": False, "whole": False, "joined": True, "score": 0.0, "rest": False, "words": None} for c, w in dict.fromkeys((a[1], a[2]) for a in allowed)]
