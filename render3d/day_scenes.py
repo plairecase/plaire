@@ -18,15 +18,14 @@ python -m render3d.day_scenes --shot sc_mx_arena --color cognac --out …   — 
 """
 from __future__ import annotations
 
-import ast
 import math
-from pathlib import Path
 
 import numpy as np
 
-from render3d import hero_scenes as hero, motion_bake as mb, motion_kit as kit
+from render3d import hero_scenes as hero, motion_bake as mb, motion_kit as kit, water
 from render3d.hero_scenes import CREAM, DUNE, SAND, STONE, X, Z, bump, go, knock, soft, turns
 from render3d.motion_kit import FPS
+from render3d.scene_key import used
 
 SHOTS = {
     "sc_mx_arena": ("вокруг раскрытого чехла поднимается каменный амфитеатр; чехол закрывается, и от щелчка ступени падают", 156, "scene"),
@@ -310,17 +309,14 @@ def sc_mx_ball(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
 # ------------------------------------------------------------------ чехол над водой: от щелчка расходится круг
 ISLE, SEA, BED = (-12.0, 6.6, -2.4, 5.6), -0.9, -4.6               # камень, на котором чехол: x0, x1, y0, y1; уровень воды; дно, см
 GATE = (-1.0, 1.0, 7.0, 26.0)                                      # круглые ворота: x, высота середины, радиус, где стена, см
-RING = (10.5, 2.6, 3.1, 0.11, 1.2)                                 # круг по воде: ход, см/с; волна; ширина; высота, см; тает за, с
+RING = (10.5, 2.6, 3.1, 0.11, 1.2)                                 # круг по воде (water.py): ход, см/с; волна; ширина; высота, см; тает за, с
+ECHO = ((0.0, 1.0), (0.42, 0.45))                                  # второй круг: позже на, с; доля высоты
 STONES = ((9.5, 9.0, 2.9), (4.6, 15.0, 2.6), (0.6, 20.6, 2.3))     # камни дорожкой к воротам: x, y, радиус, см
 
 
 def rings(t: float) -> tuple:
     """Два круга от щелчка — от удара створки и от того, как чехол качнулся: (путь, см; высота, см) каждого."""
-    out = []
-    for late, part in ((0.0, 1.0), (0.42, 0.45)):
-        u = t - late
-        out.append((1.0 + RING[0] * max(u, 0.0), part * RING[3] * soft(u / 0.12) * go(u, RING[4]) if u > 0 else 0.0))
-    return tuple(out)
+    return tuple(water.circle(t, RING, late, part) for late, part in ECHO)
 
 
 def pool_camera(c: float) -> tuple:
@@ -339,50 +335,6 @@ def pool_case(c: float) -> dict:
     yaw = -16.0 + 20.0 * soft((t + 0.30) / 0.62) - 5.0 * bump(t + TAKE, 0.62) * soft(-t / 0.3) + 7.0 * knock(t, 0.20, 1.7) + 1.4 * math.sin(1.1 * t)
     return {"at": np.array([0.0, 0.25 * (1 - go(t, 0.09)), 4.0]), "q": turns((Z, yaw), (X, 3.0 * knock(t, 0.16, 2.0))), "pivot": hero.MID,
             "flap": shut_flap(t)}
-
-
-def water(frames: int):
-    """Тихая глубокая вода: дышит сама, от щелчка по ней идут круги вдоль края камня. Отражает по Френелю, вглубь видно едва:
-    над водой — только тонкая плита. Без преломления — в наших настройках рендера его лучей нет."""
-    from render3d.case_look import _G
-    g = _G("water")
-    n = g.node("ShaderNodeSeparateXYZ")
-    co = g.node("ShaderNodeTexCoord").outputs["Object"]
-    g.link(co, n.inputs[0])
-    x0, x1, y0, y1 = ISLE
-    q = [g.math("MAXIMUM", g.math("SUBTRACT", g.math("ABSOLUTE", g.math("SUBTRACT", g.math("DIVIDE", n.outputs[i], kit.CM), (a + b) / 2)), (b - a) / 2 - 1.0))
-         for i, a, b in ((0, x0, x1), (1, y0, y1))]
-    away = g.math("SUBTRACT", g.math("SQRT", g.math("ADD", g.math("MULTIPLY", q[0], q[0]), g.math("MULTIPLY", q[1], q[1]))), 1.0)
-    calm = g.noise(co, 5.5, 2.0, 0.45)
-    calm.noise_dimensions = "4D"
-    high = g.math("MULTIPLY", calm.outputs["Fac"], 0.055)
-    keys = [(calm.inputs["W"], lambda t: 0.55 * (t + 10))]
-    for i in (0, 1):
-        way_, big = g.node("ShaderNodeValue"), g.node("ShaderNodeValue")
-        off = g.math("SUBTRACT", away, way_.outputs[0])
-        env = g.math("EXPONENT", g.math("MULTIPLY", g.math("MULTIPLY", off, off), -1.0 / RING[2] ** 2))
-        crest = g.math("COSINE", g.math("MULTIPLY", off, 2 * math.pi / RING[1]))
-        high = g.math("ADD", high, g.math("MULTIPLY", g.math("MULTIPLY", env, crest), big.outputs[0]))
-        keys += [(way_.outputs[0], lambda t, i=i: rings(t)[i][0]), (big.outputs[0], lambda t, i=i: rings(t)[i][1])]
-    for f in range(frames + 2):
-        for sock, value in keys:
-            sock.default_value = value((f - 1) / FPS - HIT["sc_mx_pool"])
-            sock.keyframe_insert("default_value", frame=f)
-    b = g.node("ShaderNodeBump")
-    b.inputs["Strength"].default_value, b.inputs["Distance"].default_value = 1.0, kit.CM
-    g.link(high, b.inputs["Height"])
-    clear, shine, mix, edge = (g.node("ShaderNodeBsdfTransparent"), g.node("ShaderNodeBsdfAnisotropic"), g.node("ShaderNodeMixShader"),
-                               g.node("ShaderNodeFresnel"))
-    shine.inputs["Roughness"].default_value, edge.inputs["IOR"].default_value = 0.02, 1.62       # глубокая вода: зеркало плотнее
-    for x in (shine, edge):
-        g.link(b.outputs["Normal"], x.inputs["Normal"])
-    clear.inputs["Color"].default_value = (*kit.rgb("#7C756B"), 1)
-    under = g.node("ShaderNodeNewGeometry").outputs["Backfacing"]                              # снизу вода не зеркало: солнце доходит до дна
-    g.link(g.math("MULTIPLY", edge.outputs[0], g.math("SUBTRACT", 1.0, under)), mix.inputs[0])
-    g.link(clear.outputs[0], mix.inputs[1])
-    g.link(shine.outputs[0], mix.inputs[2])
-    g.link(mix.outputs[0], next(x for x in g.nt.nodes if x.type == "OUTPUT_MATERIAL").inputs["Surface"])
-    return g.m
 
 
 def dawn(code: str):
@@ -408,7 +360,7 @@ def sc_mx_pool(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
         kit.puck(r, 5.0, stone, 0.4).location = (x * kit.CM, y * kit.CM, (SEA + 0.35) * kit.CM)
     kit.block(-300, 300, -300, 300, BED - 2, BED, kit.plaster(pal["bed"], 0.4), 0)
     kit.opening(kit.round_hole(GATE[2], GATE[1], 160), wall, GATE[3], thick=5.0, edge=0.4, x=GATE[0])
-    kit.mesh("water", [(-300, -300, SEA), (300, -300, SEA), (300, 300, SEA), (-300, 300, SEA)], [(0, 1, 2, 3)], water(frames), False)
+    water.surface(frames, HIT[shot], RING, tuple((ISLE, late, part) for late, part in ECHO), SEA)
     return hero._act(shot, color, frames, detail, nodes)
 
 
@@ -432,31 +384,10 @@ def open_angles(shot: str, frames: int) -> list[float]:
 
 
 def source_key(shot: str) -> str:
-    """Что решает вид клипа: своя функция и всё, на что она ссылается здесь, в hero_scenes и motion_kit. Правка чужой
-    сцены эту не перерисовывает."""
-    here, defs = Path(__file__).resolve().parent, {}
-    for name, pre in (("day_scenes.py", ""), ("hero_scenes.py", "hero."), ("motion_kit.py", "kit.")):
-        src = (here / name).read_text(encoding="utf-8")
-        for node in ast.parse(src).body:
-            who = [node.name] if isinstance(node, (ast.FunctionDef, ast.ClassDef)) else \
-                [t.id for a in node.targets for t in ast.walk(a) if isinstance(t, ast.Name)] if isinstance(node, ast.Assign) else []
-            for w in who:
-                defs[pre + w] = (ast.get_source_segment(src, node), node, pre)
-    tables = {"SHOTS", "HIT", "SCENES", "START", "END", "TONE", "PAL", "FSTOP", "COLORS_OF", "OPENING", "BUILD", "MOVES", "CAMERA"}
-    todo, seen = [f.__name__ for f in (BUILD[shot], MOVES[shot], CAMERA[shot])] + ["hero.build", "hero.render", "hero.matte"], set()
-    while todo:
-        k = todo.pop()
-        k = next((x for x in (k, "hero." + k.split(".")[-1], "kit." + k.split(".")[-1]) if x in defs), k)
-        if k in seen or k not in defs or k.split(".")[-1] in tables:
-            continue
-        seen.add(k)
-        _, node, pre = defs[k]
-        for n in ast.walk(node):
-            if isinstance(n, ast.Name):
-                todo.append(pre + n.id)
-            elif isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name):
-                todo.append(f"{n.value.id}.{n.attr}")
-    return "\n".join(defs[k][0] for k in sorted(seen)) + repr((SHOTS[shot][1:], HIT[shot], FSTOP[shot], TONE[shot], PAL[shot]))
+    """Что решает вид клипа: своя функция и всё, на что она ссылается здесь, в hero_scenes, motion_kit и water."""
+    files = (("day_scenes.py", ""), ("hero_scenes.py", "hero."), ("motion_kit.py", "kit."), ("water.py", "water."))
+    return used(files, [f.__name__ for f in (BUILD[shot], MOVES[shot], CAMERA[shot])] + ["hero.build", "hero.render", "hero.matte"]) \
+        + repr((SHOTS[shot][1:], HIT[shot], FSTOP[shot], TONE[shot], PAL[shot]))
 
 
 def main(argv=None) -> int:

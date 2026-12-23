@@ -16,7 +16,7 @@ KIND = "scene"
 GAIN = {"sc_sea_domino": -5.0, "sc_mo_domino": -5.0, "sc_mo_land": -4.0, "sc_mo_stack": -4.0,   # стук слышно поверх
         "sc_mo_slide": -4.0, "sc_mo_open": -4.0, "sc_mo_air": -8.0,                           # музыки (замер 22.12);
         "sc_sea_slide": -10.0,                                                                # касание и шорох — фоном
-        "sc_mx_two": -4.0, "sc_mx_drop": -5.0, "sc_mx_doors": -4.0, "sc_mx_arena": -4.0, "sc_mx_ball": -4.0, "sc_mx_pool": -4.0}
+        "sc_mx_lake": -4.0, "sc_mx_drop": -5.0, "sc_mx_hall": -4.0, "sc_mx_arena": -4.0, "sc_mx_ball": -4.0, "sc_mx_pool": -4.0}
 OVER = {"sc_mo_air": -6.0, "sc_mx_drop": -3.0, "sc_mx_arena": -3.0, "sc_mx_ball": -3.0, "sc_mx_pool": -3.0}   # дБ к удару музыки рядом;
 OVER_ALL = -1.0                                               # остальные — столько: главный удар стоит на бите, и трек его глушил (22.12)
 
@@ -42,10 +42,10 @@ def _move(shot: str) -> tuple[np.ndarray, np.ndarray | None, float] | None:
     return None if hits is None else (hits, mo.glide(shot), mo.SHOTS[shot][1] / 30)
 
 
-# большие сцены гибридов: (секунда, сила, панорама, тон) — чехол раскрылся; кольца стены встали и он лёг; створки дошли до упора
-HERO = {"sc_mx_two": ((0.984, 1.0, 0.0, 1.06),),
+# большие сцены гибридов: (секунда, сила, панорама, тон) — чехол раскрылся; кольца стены встали и он лёг; ступени встали одна за другой
+HERO = {"sc_mx_lake": ((0.984, 1.0, 0.0, 1.06),),
         "sc_mx_drop": ((0.62, 0.16, -0.25, 0.50), (0.72, 0.18, 0.25, 0.46), (0.82, 0.20, 0.0, 0.42), (2.17, 0.85, 0.0, 0.80), (2.255, 0.40, 0.1, 0.66)),
-        "sc_mx_doors": ((0.848, 1.0, 0.0, 1.06), (1.08, 0.26, -0.5, 0.48), (1.11, 0.24, 0.5, 0.46))}
+        "sc_mx_hall": ((0.848, 1.0, 0.0, 1.06), *((0.958 + 0.055 * k, 0.24 * 0.92 ** k, 0.35 * (-1) ** k, 0.52 - 0.02 * k) for k in range(5)))}
 
 
 def _speed(way, total: float, fps: int = 120) -> np.ndarray:
@@ -69,9 +69,20 @@ def _plip(low: float, tau: float) -> np.ndarray:
     return np.sin(2 * np.pi * low * (t + 0.9 * t ** 2 / tau / 8)) * np.exp(-t / tau) * np.clip(t / 0.0015, 0, 1)
 
 
+def _wet(total: float, hit: float, high, plips: tuple, seed: int) -> np.ndarray:
+    """Тихая вода: плещет сама, после удара отвечает, пока по ней идёт круг. high(с после удара) → высота круга 0 … 1;
+    plips — капли: (позже удара на, тон, громкость, панорама)."""
+    at = np.arange(int(total * 120) + 1) / 120
+    calm = 0.5 + 0.3 * np.sin(2 * np.pi * 0.43 * at) + 0.2 * np.sin(2 * np.pi * 0.71 * at + 1.0)
+    out = 0.016 * _rumble(calm, total, 240, 1500, seed) + 0.09 * _rumble(np.array([high(c - hit) for c in at]), total, 200, 1100, seed + 2)
+    for late, low, much, pan in plips:
+        physics._add(out, _plip(low, 0.045), hit + late, much, pan)
+    return out
+
+
 def _bed(shot: str, total: float, seed: int) -> np.ndarray | None:
-    """Всё, что движется без удара: каменная дверь катится, кольца уходят в стену, створки распахиваются, чехол режет воздух."""
-    from render3d import day_scenes as day, hero_scenes as hero
+    """Всё, что движется без удара: вода отвечает кругами, кольца уходят в стену, поднимаются ступени, чехол режет воздух."""
+    from render3d import day_scenes as day, hero_scenes as hero, water
     if shot == "sc_mx_ball":                                 # камень катится по камню: гул и шорох, ближе — громче
         hit = day.HIT[shot]
         far = lambda c: float(np.linalg.norm(day.ball_at(c - hit)[0] - day.ball_camera(c)[0]))                                # noqa: E731
@@ -80,14 +91,10 @@ def _bed(shot: str, total: float, seed: int) -> np.ndarray | None:
         flap = np.clip(_speed(lambda c: day.ball_flap(min(c - hit, 0.0)), total), 0, 1)
         return 0.22 * _rumble(v / v.max(), total, 70, 480, seed) + 0.12 * physics.scrape((v / v.max())[::4], total, seed + 2) + 0.08 * physics.air(flap, total, seed + 4)
     if shot == "sc_mx_pool":                                 # тихо плещет; от щелчка вода отвечает дважды, как и круги в кадре
-        hit, at = day.HIT[shot], np.arange(int(total * 120) + 1) / 120
-        wave = np.array([max(h for _, h in day.rings(c - hit)) for c in at]) / day.RING[3]
-        calm = 0.5 + 0.3 * np.sin(2 * np.pi * 0.43 * at) + 0.2 * np.sin(2 * np.pi * 0.71 * at + 1.0)
+        hit = day.HIT[shot]
         flap = np.clip(_speed(lambda c: day.pool_case(min(c, hit))["flap"], total), 0, 1)
-        out = 0.016 * _rumble(calm, total, 240, 1500, seed) + 0.09 * _rumble(wave, total, 200, 1100, seed + 2) + 0.08 * physics.air(flap, total, seed + 4)
-        for late, low, much, pan in ((0.07, 560.0, 0.20, -0.2), (0.49, 720.0, 0.10, 0.25)):
-            physics._add(out, _plip(low, 0.045), hit + late, much, pan)
-        return physics._room(out, np.random.default_rng(seed + 6))
+        out = _wet(total, hit, lambda t: max(h for _, h in day.rings(t)) / day.RING[3], ((0.07, 560.0, 0.20, -0.2), (0.49, 720.0, 0.10, 0.25)), seed)
+        return physics._room(out + 0.08 * physics.air(flap, total, seed + 4), np.random.default_rng(seed + 6))
     if shot in day.SHOTS:                                    # пол поднимается ступенями — низкий гул; створка гонит воздух
         rise = np.sum([_speed(lambda c, k=k: day.level(k, min(c, day.HIT[shot])), total) * k for k in range(1, 6)], axis=0)
         flap = np.clip(_speed(lambda c: day.arena(min(c, day.HIT[shot]))["flap"], total), 0, 1)
@@ -95,14 +102,14 @@ def _bed(shot: str, total: float, seed: int) -> np.ndarray | None:
     if shot not in hero.SHOTS:
         return None
     fly = physics.air(_speed(lambda c: hero.MOVES[shot](c)["at"] - hero.CAMERA[shot](c)[0], total), total, seed)
-    if shot == "sc_mx_two":
-        v = _speed(lambda c: hero.wheel(c)[0][0], total)
-        return 0.34 * _rumble(v, total, 45, 300, seed) + 0.16 * physics.scrape(v[::4], total, seed + 2) + 0.055 * fly
+    if shot == "sc_mx_lake":                                 # раскрылся — вода отвечает дважды: от каждой половины свой круг
+        out = _wet(total, hero.HIT[shot], lambda t: water.circle(t, hero.WAVE)[1] / hero.WAVE[3], ((0.06, 520.0, 0.24, -0.35), (0.20, 660.0, 0.18, 0.35)), seed)
+        return physics._room(out, np.random.default_rng(seed + 6)) + 0.055 * fly
     if shot == "sc_mx_drop":
         v = np.max([_speed(lambda c, k=k: hero.crit(c - 0.12 - 0.09 * k, 0.17), total) for k in range(3)], axis=0)
         return 0.20 * _rumble(v, total, 55, 340, seed) + 0.10 * physics.scrape(v[::4], total, seed + 2) + 0.085 * fly
-    v = np.clip(_speed(hero.leaf, total), 0, 1)
-    return 0.26 * _rumble(v, total, 60, 420, seed) + 0.09 * physics.air(v, total, seed + 4) + 0.05 * fly
+    v = np.sum([_speed(lambda c, k=k: hero.row(k, c), total) * k for k in range(1, hero.ROWS["n"] + 1)], axis=0)       # камень поднимается
+    return 0.30 * _rumble(v / v.max(), total, 50, 340, seed) + 0.05 * fly
 
 
 def track(shot: str, start: float, dur: float, seed: int = 3) -> np.ndarray | None:

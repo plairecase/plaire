@@ -2,12 +2,13 @@
 
 Владелец 22.12: «Мне нужно соединять их вместе с настоящими», «Надо придумать логическую цепочку видео… чтобы видео имело
 смысл», «И видео должны тоже идти по логике», «Не надо цифры!», «Хочу больше motion текста, чтобы он мог быть и сзади чехла»;
-23.12: «Мне не нравится, как текст появляется на видео… Я не хочу чтобы он поднимался».
+23.12: «Я не хочу чтобы он поднимался», «Мне не нравится как текст уходит вниз, пусть он будет на одной высоте», «открытие двери
+на 3д анимации вообще не подходит» (выбрал: в «Two» — вода, в «Black» — ступени; переход со створками из чехлов — оставить).
 
 Каждый ролик — описание Film: один чехол, одна мысль, планы в том порядке, в каком всё происходит (достали → раскрыли →
 внутри два → закрыли). Основа — один дубль; 3D-сцена начинается в той же позе, в какой чехол в руке, и кончается в позе
-следующего настоящего плана. Надписи — плоские (kinetic): слова проявляются на своих местах по очереди, прочитанный вопрос
-уходит вниз, за чехол, развязка встаёт со щелчком. Главный удар сцены и щелчок — на долях музыки, звук — из движения, щелчок —
+следующего настоящего плана. Надписи — плоские (kinetic), все на одной высоте: слова проявляются на своих местах по очереди и
+там же гаснут, развязка встаёт со щелчком. Главный удар сцены и щелчок — на долях музыки, звук — из движения, щелчок —
 настоящий. Цвет съёмки не меняем (только перевод HDR в обычный). Исходники берутся с Диска при сборке, в репозиторий не
 попадают ни они, ни кадры, ни маски, ни ролик.
 
@@ -30,7 +31,7 @@ import cv2
 import numpy as np
 
 from render3d import film_cut as fc, hero_scenes as hero, kinetic, leather, matte, motion_scenes as mo, transitions as tr
-from render3d.kinetic import Line
+from render3d.kinetic import TOP, Line
 
 ROOT = Path(__file__).resolve().parents[1]
 W, H, FPS = 1080, 1920, 30
@@ -87,20 +88,20 @@ BAG_SHUT = (("hands", 8.713, "0.15,0.35;0.4,0.77;0.65,0.76;0.08,0.82;-0.2,0.6;-0
             ("dark", 8.713, "0.65,0.1;0.8,0.3;0.42,0.2;0.9,0.6;-0.15,0.1;-0.55,0.45;-0.95,0.3"))
 
 FILMS = {f.name: f for f in (
-    # вопрос — на террасе, пока чехол берут со стола; он уходит в чехол, 3D раскрывает его на вступлении бита — «Two.», и
-    # слово остаётся за настоящим; закрыли — «Just in case.», точка на щелчок
+    # вопрос — на террасе, пока чехол берут со стола; 3D раскрывает его над водой на вступлении бита — «Two.», от каждой
+    # половины по воде идёт круг, и слово остаётся за настоящим; закрыли — «Just in case.», точка на щелчок
     Film("two", "ssstik.io_1796312864168.mp3", 44.870, 0.4920, (
         Shot("-6741131299191009673.MP4", -8, 2.848, masks=TERRACE_PICK),
-        Shot("sc_mx_two_cognac", -2),
+        Shot("sc_mx_lake_cognac", -2),
         Shot("-6741131299191009673.MP4", 3, 6.30, masks=TERRACE_OPEN),
         Shot("IMG_2012.MOV", 4.5, 7.233, shut=8.00, masks=TABLE_SHUT),      # щелчок — на долю 6
         Shot("IMG_1438.MOV", 9, 0.30, "end", base=(1.42, 28.0, 150.0), over=1.5, glide=(-57.0, -158.0)),
     ), 13.5, (("tr_slam", "cognac", 9),), (
-        Line("How many condoms", -8, -2, y=300, size=86, enter="stay", leave="case"),
-        Line("for one date?", -7, -2, y=395, size=86, leave="case", steps=(-7, -6.5, -6)),
-        Line("Two.", -0.25, 4.5, y=537, size=275, leave="case"),
-        Line("Just in", 5, 9, y=276, size=100, ink="ink", leave="cut", steps=(5, 5.3)),
-        Line("case.", 5.6, 9, x=451, y=276, size=100, ink="ink", leave="cut", dot=6, go=((6.75, 0), (7.5, 250))),      # уступает место чехлу
+        Line("How many condoms", -8, -2, size=86, enter="stay"),
+        Line("for one date?", -7, -2, y=TOP + 95, size=86, steps=(-7, -6.5, -6)),
+        Line("Two.", -0.25, 4.5, size=220, ink="auto"),
+        Line("Just in", 5, 9, size=100, ink="ink", leave="cut", steps=(5, 5.3)),
+        Line("case.", 5.6, 9, x=451, size=100, ink="ink", leave="cut", dot=6),
     ), 9.7, post=("How many condoms for one date?", "#datenight", "One, two or optimistic? 👇")),
     # клуб: рука в кармане, чехол выходит на вступлении бита, открыт — двое; закрыли и отпустили — 3D-чехол пролетает стену и
     # тихо ложится на стол, где его и снимали
@@ -109,31 +110,29 @@ FILMS = {f.name: f for f in (
         Shot("sc_mx_drop_cognac", 4.5),
         Shot("IMG_1438.MOV", 9, 0.0, melt=5),
     ), 13.5, (), (
-        Line("One pocket.", -3.2, 0.1, y=300, size=120, enter="stay", leave="case"),
-        Line("Two", 1.0, 4.0, y=400, size=208, leave="case"),
-        Line("condoms.", 1.4, 4.0, y=614, size=86, leave="case"),
-        Line("Zero drama.", 8, 10.8, y=330, size=130, ink="ink", steps=(8, 8.5)),
+        Line("One pocket.", -3.2, 0.1, size=120, enter="stay"),
+        Line("Two", 1.0, 4.0, size=208),
+        Line("condoms.", 1.4, 4.0, y=TOP + 196, size=86),
+        Line("Zero drama.", 8, 10.8, size=130, ink="ink", steps=(8, 8.5)),
     ), 10.8, hit=8, post=("One pocket, two condoms, zero drama.", "#edc", "Jeans or jacket? 👇")),
-    # чёрный у дверей: чехол выходит из сумки — «black.», двери и чехол распахиваются разом, и слова расходятся с ними — в
-    # списке двое; закрыли — створки слов сходятся ровно на щелчок
+    # чёрный: чехол выходит из сумки — «black.», распахивается — и вокруг поднимаются ступени, как зал, а в списке гостей
+    # двое; закрыли — вечеринка закрытая, точка ровно на щелчок
     Film("black", "ssstik.io_1795780819059.mp3", 5.455, 0.6785, (
         Shot("IMG_2007.MOV", -2, 0.843, masks=BAG_OUT),
-        Shot("sc_mx_doors_black", 1.75),
+        Shot("sc_mx_hall_black", 1.75),
         Shot("IMG_2007.MOV", 5.75, 8.58, shut=9.43, masks=BAG_SHUT),        # щелчок — на долю 7, с басом
         Shot("IMG_1384.MOV", 9, 0.30, "end", base=(1.36, -62.0, 150.0), over=1.5),
     ), 13.5, (("tr_doors", "black", 9),), (
-        Line("Dress code:", -2, 3.1, y=270, size=104, ink="flip", enter="stay", leave="left"),
-        Line("black.", -0.45, 3.1, x=470, y=372, size=150, ink="flip", leave="right"),
-        Line("Guest list:", 3.2, 5.75, y=290, size=150, ink="ink", leave="case", steps=(3.2, 3.5)),
-        Line("just two.", 4, 5.75, y=450, size=150, ink="ink", leave="case", steps=(4, 4.3)),
-        Line("Doors", 5.95, 9, x=251, y=270, size=104, ink="flip", leave="cut", go=((6.55, -131), (7, 0)), snap=True),
-        Line("close", 5.95, 9, x=570, y=270, size=104, ink="flip", leave="cut", go=((6.55, 131), (7, 0)), snap=True),
-        Line("with a click.", 7.1, 9, x=251, y=384, size=104, ink="flip", leave="cut", steps=(7.1, 7.3, 7.5)),
+        Line("Dress code:", -2, 2.9, size=120, ink="flip", enter="stay"),
+        Line("black.", -0.45, 2.9, y=TOP + 130, size=120, ink="flip"),
+        Line("Guest list:", 3.2, 5.75, size=130, ink="ink", steps=(3.2, 3.5)),
+        Line("just two.", 4, 5.75, y=TOP + 142, size=130, ink="ink", steps=(4, 4.3)),
+        Line("Private", 5.95, 9, size=120, ink="flip", leave="cut"),
+        Line("party.", 6.4, 9, y=TOP + 130, size=120, ink="flip", leave="cut", dot=7),
     ), 9.7, hit=3, color="black", post=("Dress code: black.", "#allblack", "All black or a bit of cognac? 👇")),
 )}
 LOGO_W, LOGO_Y, SITE_SIZE, SITE_AFTER = 520, 300, 58, 0.25         # как карточка конца роликов дня (EndFrame.tsx)
 GLIDE = 0.6                                                        # с
-AIR, AIR_DB, AIR_UNDER = "words_film.wav", -16.0, 9.0               # шорох летящих слов: файл, громкость, на сколько дБ тише музыки
 INK = kinetic.INK
 
 
@@ -327,7 +326,6 @@ class Stage:
             self.mask[k] = {g: matte.read(p)[first:] for g, p in got.items() if p.exists()}
             if set(got) - set(self.mask[k]):
                 print(f"  план {k} ({s.src}): нет масок {sorted(set(got) - set(self.mask[k]))} — надписи поверх", flush=True)
-        self.spot = self._spots()
 
     def _look(self, k: int, j: int, what) -> np.ndarray | None:
         """Маска предметов плана k в его кадре j (кадр исходника, 0 … 255)."""
@@ -349,29 +347,6 @@ class Stage:
 
     def dark(self, f: int) -> np.ndarray | None:
         return self._placed(f, lambda g: g == "dark")
-
-    def _spots(self) -> np.ndarray:
-        """Середина чехла в каждом кадре ролика, px: туда уходят слова."""
-        out = np.full((total(self.m), 2), np.nan)
-        for k, c in enumerate(self.plan):
-            for g in ("case", "hands"):
-                if g not in self.mask[k] or not np.isnan(out[c["from"]:c["from"] + c["n"]]).all():
-                    continue
-                for j in range(c["n"]):
-                    x = self._look(k, j, lambda n, g=g: n == g)
-                    v = cv2.moments(cv2.resize(x, (108, 192), interpolation=cv2.INTER_AREA))
-                    if v["m00"] > 0.004 * 108 * 192 * 255:
-                        z, dx, dy = camera(c["shot"], j / FPS, c["n"] / FPS)
-                        out[c["from"] + j] = (W / 2 + dx + (v["m10"] / v["m00"] / 108 - 0.5) * W * z, H / 2 + dy + (v["m01"] / v["m00"] / 192 - 0.5) * H * z)
-            part = out[c["from"]:c["from"] + c["n"]]
-            ok = ~np.isnan(part[:, 0])
-            if not ok.any():
-                part[:] = (W / 2, 0.60 * H)
-                continue
-            for q in (0, 1):
-                v = np.interp(np.arange(len(part)), np.flatnonzero(ok), part[ok, q])
-                part[:, q] = cv2.GaussianBlur(v.reshape(1, -1), (0, 0), 2.0, borderType=cv2.BORDER_REPLICATE)[0]
-        return out
 
 
 def tones(m: Film, work: Path, stage: Stage) -> tuple[dict, dict]:
@@ -396,9 +371,9 @@ def tones(m: Film, work: Path, stage: Stage) -> tuple[dict, dict]:
     return shots, turns
 
 
-def play(m: Film, stage: Stage) -> list:
-    """Все надписи ролика в движении."""
-    return [kinetic.play(ln, lambda b: frame_of(m, b) / FPS, total(m), stage.spot) for ln in m.text]
+def play(m: Film) -> list:
+    """Все надписи ролика по кадрам."""
+    return [kinetic.play(ln, lambda b: frame_of(m, b) / FPS, total(m)) for ln in m.text]
 
 
 def frames(m: Film, work: Path, size: tuple = (W, H)):
@@ -406,7 +381,7 @@ def frames(m: Film, work: Path, size: tuple = (W, H)):
     ww, hh = size
     sw, stage = sweeps(m), Stage(m, work, size)
     tone, tone_sw = tones(m, work, stage)
-    words, last = play(m, stage), None
+    words, last = play(m), None
     over = [(x["at"] - x["pre"], x, _raw(sweep_file(work, x), "rgba", alpha=True)) for x in sw]
     slams = [x["at"] for x in sw if x["kind"] == "tr_slam"]
     for k, c in enumerate(timing(m)):
@@ -466,8 +441,7 @@ def build(m: Film, work: Path, audio: Path | None, out: Path, sheet: Path | None
 
 # ------------------------------------------------------------------ звук
 def cues(m: Film, sfx: Path) -> list[dict]:
-    """Удары 3D-сцены, «вжух» и свой звук каждого перехода, шорох слов, что уходят в чехол или расходятся (чем быстрее буквы,
-    тем громче), настоящий щелчок на закрытии чехла в руках."""
+    """Удары 3D-сцены, «вжух» и свой звук каждого перехода, настоящий щелчок на закрытии чехла в руках."""
     from audio import live_click, physics, scene_sound as ss
     from planner import tr3d
     out = []
@@ -478,10 +452,6 @@ def cues(m: Film, sfx: Path) -> list[dict]:
             physics.write(ss.track(shot, c["src"], dur), sfx / name)
             out.append({"t": c["from"] / FPS, "kind": ss.KIND, "gain_db": ss.GAIN.get(shot, -8.0), "force": True, "file": name, "len": dur,
                         "accent": round(accent(s) - c["src"], 3) if s.at else ss.main_hit(shot, c["src"], dur), "over": ss.OVER.get(shot, ss.OVER_ALL)})
-    long = total(m) / FPS
-    fly = physics.air(kinetic.speed([kinetic.play(ln, lambda b: frame_of(m, b) / FPS, total(m)) for ln in m.text]), long)
-    physics.write(0.89 * fly / np.abs(fly).max(), sfx / AIR)
-    out.append({"t": 0.0, "kind": ss.KIND, "gain_db": AIR_DB, "force": True, "file": AIR, "len": long})
     for x in sweeps(m):
         tr3d.sfx(out, x, FPS)
     ss.sweeps(out, sweeps(m), FPS, sfx, tag="film", log=lambda t: None)
@@ -490,24 +460,6 @@ def cues(m: Film, sfx: Path) -> list[dict]:
             out.append({"t": round(c["from"] / FPS + moment(c["shot"], c["shot"].shut), 3), "kind": "magnet", "gain_db": live_click.GAIN, "force": True,
                         "live": True, "shut": True})
     return sorted(out, key=lambda c: c["t"])
-
-
-def _level(x: np.ndarray, how) -> float:
-    """Громкость куска по отрезкам 0,1 с, дБ: how — медиана или максимум."""
-    return 20 * math.log10(how([float(np.sqrt((x[i:i + 4800] ** 2).mean())) for i in range(0, max(len(x) - 4800, 1), 4800)]) + 1e-6)
-
-
-def hush(m: Film, got: list[dict], music: Path, sfx: Path) -> None:
-    """Шорох слов — на AIR_UNDER дБ тише этого трека: на тихом вступлении он не лезет вперёд, под громким битом слышен."""
-    from audio import physics
-    x, own = physics.load(music), physics.load(sfx / AIR)
-    if x is None or own is None:
-        return
-    a = int((m.drop + m.shots[0].beat * m.beat) * physics.SR)
-    g = _level(x[a:a + int(total(m) / FPS * physics.SR)], np.median) - AIR_UNDER - _level(own, max)
-    for c in got:
-        if c.get("file") == AIR:
-            c["gain_db"] = round(min(max(g, -24.0), 0.0), 1)
 
 
 def sound(m: Film, music: Path, sfx: Path, out: Path, listing: list[str], fetch=None, seed: int = 22) -> dict:
@@ -523,7 +475,6 @@ def sound(m: Film, music: Path, sfx: Path, out: Path, listing: list[str], fetch=
         if fetch and not (sfx / name).exists():
             fetch(name)
     got = [c for c in got if (sfx / c["file"]).exists()]
-    hush(m, got, music, sfx)
     track = ms.Track(file=music.name, title="", bpm=60 / m.beat, start_s=m.drop + m.shots[0].beat * m.beat)
     r = ms.render(track, music, got, sfx, long, out)
     return {"lufs": r["lufs"], "peak": r["true_peak"], "sfx": [(round(c["t"], 2), c["kind"], c["file"]) for c in got]}

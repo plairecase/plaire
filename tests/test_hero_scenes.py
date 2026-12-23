@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from render3d import hero_scenes as hero, library_plan as lp, motion_bake as mb
+from render3d import hero_scenes as hero, library_plan as lp, motion_bake as mb, water
 
 FPS = 30
 
@@ -47,12 +47,39 @@ def test_case_opens_on_the_hit_and_stays_open(shot):
     assert all(0.3 < x < 0.7 and 0.4 < y < 0.72 for x, y in wide)    # чехол — посередине, верх кадра свободен для надписи
 
 
-def test_scenery_opens_together_with_the_case():
-    """Дверь-колесо и створки арки: в начале закрыты, к удару открыты, катится — значит проворачивается."""
-    (x0, _, _), _ = hero.wheel(0.0)
-    (x1, _, _), (_, turned, _) = hero.wheel(hero.HIT["sc_mx_two"])
-    assert x0 == 0 and x1 > hero.HOLE[0] and np.radians(turned) * hero.WHEEL["r"] == pytest.approx(x1)
-    assert abs(hero.leaf(0.0)) < 1 and hero.leaf(hero.HIT["sc_mx_doors"]) > 60 and hero.leaf(hero.T_DOORS) > 115
+def test_water_answers_the_opening_with_two_rings():
+    """Раскрылся — по воде идут два круга, из-под каждой половины; до удара вода лежит, а чехол её не касается."""
+    hit, n = hero.HIT["sc_mx_lake"], hero.SHOTS["sc_mx_lake"][1]
+    assert water.circle(-0.01, hero.WAVE)[1] == 0 < water.circle(0.2, hero.WAVE)[1] < 0.3
+    assert water.circle(0.6, hero.WAVE)[0] - water.circle(0.2, hero.WAVE)[0] == pytest.approx(0.4 * hero.WAVE[0])
+    (x0, y0), (x1, y1) = hero.DROPS
+    assert 3.0 < x1 == -x0 < 6.0 and y0 == y1
+    for f in range(n + 1):
+        m = hero.MOVES["sc_mx_lake"](f / FPS)
+        a = np.radians(m["flap"])
+        half = [(x, y, z) for x in (-3.8, 3.8) for y in (-0.55, 0.55) for z in (0.0, 8.0)]
+        flap = [(-3.8 + 7.6 * np.cos(a), -7.6 * np.sin(a) + y, z) for y in (-0.55, 0.55) for z in (0.0, 8.0)]
+        low = (m["at"] + mb.spin(m["q"], np.array(half + flap) - m["pivot"]))[:, 2].min()
+        assert low > (0.4 if f < n else 0.35), (f, low)             # вода — на нуле, волна — до 0.16 см
+    assert 0.8 < hit < 1.1
+
+
+def test_steps_rise_one_after_another_around_the_opening_case():
+    """Пол ровный, пока чехол закрыт; ступени встают по очереди, каждая выше ближней, и к концу стоят."""
+    hit, rows = hero.HIT["sc_mx_hall"], range(1, hero.ROWS["n"] + 1)
+    assert all(abs(hero.row(k, 0.0)) < 0.35 for k in rows)
+    half = [next(c for c in np.arange(0, 2.7, 1 / 60) if hero.row(k, c) > hero.ROWS["high"] * k / 2) for k in rows]
+    assert all(a < b for a, b in zip(half, half[1:])) and abs(half[2] - hit) < 0.15
+    last = [hero.row(k, hero.T_HALL) for k in rows]
+    assert last == pytest.approx([hero.ROWS["high"] * k for k in rows], abs=0.12)
+    assert all(hero.row(k + 1, c) > hero.row(k, c) + 2 for k in list(rows)[:-1] for c in np.arange(hit + 0.35, 2.7, 1 / 30))
+
+
+def test_no_doors_in_the_sets():
+    """Владелец 23.12: «открытие двери на 3д анимации вообще не подходит» — выбрал воду и ступени."""
+    src = open(hero.__file__, encoding="utf-8").read()
+    assert not any(f"def {f}(" in src for f in ("leaf", "wheel", "slab", "doors"))
+    assert not any(w in " ".join(map(str, hero.SCENES[s].values())) + hero.SHOTS[s][0] for s in hero.SHOTS for w in ("двер", "створк"))
 
 
 def test_scenes_have_no_letters_digits_or_flying_packs():
@@ -69,3 +96,4 @@ def test_library_knows_the_scenes_and_shoots_only_the_needed_colour():
     assert lp.colors_of("sc_mo_rise") == lp.COLORS and lp.colors_of("two_colours") == ("cognac",)
     keys = {s: lp.script_hash(s) for s in hero.SHOTS}
     assert len(set(keys.values())) == 3
+    assert keys["sc_mx_drop"] == "266d115344"                       # эта сцена не менялась: её клип остаётся (library_plan.SAME_LOOK)

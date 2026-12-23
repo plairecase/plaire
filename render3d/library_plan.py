@@ -62,6 +62,8 @@ def store(lc: dict) -> tuple[str, str, str]:
 # Правки case_v3.py и case_look.py, после которых закрытый чехол снаружи остался прежним (поменялось только нутро):
 # клипы без раскрытия, снятые с прежним ключом, остаются. {новый: прежний}; любая следующая правка — новый ключ.
 SAME_OUTSIDE = {"ed2602bde2": "510ec23dfa"}
+# То же для кода сцен: правка hero_scenes.py, после которой картинка этой сцены осталась прежней. {новый: прежний}
+SAME_LOOK = {"e35bed2b5a": "266d115344"}
 
 
 def opening() -> set:
@@ -104,7 +106,8 @@ def script_hash(shot: str | None = None) -> str:
     from render3d import blender_scenes as scenes, day_scenes as day, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea, transitions as tr
     for own in (sea, mo, tr, hero, day):                            # свой свет и своё движение — ключ считает сам модуль
         if shot in own.SHOTS:
-            return hashlib.sha1(own.source_key(shot).encode()).hexdigest()[:10]
+            h = hashlib.sha1(own.source_key(shot).encode()).hexdigest()[:10]
+            return SAME_LOOK.get(h, h)
     h = hashlib.sha1()
     files = ["render3d/blender_library.py", "render3d/lookdev.py"] + (
         ["render3d/blender_pack.py", "render3d/sets.py"] if shot in pack.SHOTS else

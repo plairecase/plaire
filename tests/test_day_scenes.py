@@ -152,12 +152,12 @@ def test_library_knows_the_scenes_and_each_has_its_own_key():
     keys = {s: lp.script_hash(s) for s in (*hero.SHOTS, *day.SHOTS)}
     assert len(set(keys.values())) == len(keys)
     key = day.source_key(SHOT)
-    assert "def level" in key and "def arena_camera" in key and "def sc_mx_two" not in key and "def wheel" not in key
+    assert "def level" in key and "def arena_camera" in key and "def sc_mx_lake" not in key and "def tier" not in key
     ball = day.source_key(BALL)
     assert all(f"def {f}" in ball and f"def {f}" not in key for f in ("ball_path", "ball_flap", "carved", "marble", "ball_camera"))
     assert "def level" not in ball and "def arena" not in ball                              # правка шара не перерисует амфитеатр
     pool = day.source_key(POOL)
-    assert all(f"def {f}" in pool and f"def {f}" not in key + ball for f in ("rings", "water", "dawn", "pool_camera", "pool_case"))
+    assert all(f"def {f}" in pool and f"def {f}" not in key + ball for f in ("surface", "circle", "dawn", "pool_camera", "pool_case"))
     assert "def ball_path" not in pool and "def level" not in pool
 
 
@@ -167,7 +167,7 @@ def test_scene_is_the_middle_of_the_story_and_never_a_packshot():
     land = {**e, "file": "b.mp4", "shot": "sc_mo_land", "frames": 75, "shut": None}
     assert hybrid.scene_pick({f"{SHOT}_black": e}, "black", 1.8, "", "x") is None and SHOT in hybrid.OPEN_SCENES
     man = {"twin": {f"{SHOT}_black": e, **{f"sc_mo_{n}_black": {**land, "shot": f"sc_mo_{n}"} for n in "abcd"},
-                    "sc_mx_two_black": {**land, "shot": "sc_mx_two"}}}
+                    "sc_mx_hall_black": {**land, "shot": "sc_mx_hall"}}}
     assert set(lp.daily_clips(man, True)) == {f"{SHOT}_black", *(f"sc_mo_{n}_black" for n in "abcd")}
 
 

@@ -77,8 +77,8 @@ def test_inside_of_the_case_redraws_only_the_opening_shots(monkeypatch, tmp_path
     from render3d import blender_scenes, blender_pack, motion_scenes
     shots = lp.all_shots()
     inside = lp.opening()
-    assert {"open_reveal", "cut_open", "dark_macro_open", "sc_table_open", "sc_mo_open", "tr_open", "sc_mx_two",
-            "sc_mx_doors", "sc_mx_arena", "sc_mx_ball", "sc_mx_pool"} == inside <= set(shots)
+    assert {"open_reveal", "cut_open", "dark_macro_open", "sc_table_open", "sc_mo_open", "tr_open", "sc_mx_lake",
+            "sc_mx_hall", "sc_mx_arena", "sc_mx_ball", "sc_mx_pool"} == inside <= set(shots)
     assert {*blender_pack.OPENING, *blender_scenes.OPENING} <= inside and "sc_mo_open" in motion_scenes.SHOTS
     before = {s: lp.twin_key(s) for s in shots}
     assert {before[s] for s in shots if s not in inside} == {lp.twin_key()}          # закрытые — ключ цвета, без нутра
