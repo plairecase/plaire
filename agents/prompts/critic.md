@@ -20,7 +20,8 @@ one short line:
    language, in the brand voice (calm, confident, a little witty, never vulgar).
 6. captions — TikTok/Instagram: as short as possible (owner's rule): ONE short hook phrase (~60 chars) + plaire.eu +
    #plaire #condomcase + one more hashtag; #condomcase carries the product word. Brand facts are allowed even if not
-   on screen. Captions are checked and shortened by code; score only tone and clarity of the hook phrase.
+   on screen. Captions are checked and shortened by code; score only tone and clarity of the hook phrase. A phrase that is
+   unclear without the video (an "it" that points at nothing) = 1 at most.
 7. story — the three lines are ONE thought. Line 1 opens a question, line 2 answers it with what is in the frame, line 3
    closes it. 0 = a list of features or lines that do not need each other; 1 = the topic is shared, but line 3 would fit
    under any hook ("Case closed.", "Magnet shuts it."); 2 = each line needs the one before it; 3 = and the last line pays

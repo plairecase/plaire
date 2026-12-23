@@ -78,6 +78,8 @@ Use the recent-video patterns only to avoid repeating them; never copy a recent 
   first phrase of anything longer.
   Example of the FORM only (write your own words, never reuse it): "Cards go in the wallet. plaire.eu #plaire #condomcase #giftforhim"
   No extra lines, no "Link in bio" line, no hashtag lists. Do not start with "Plaire".
+- The phrase stands on its own: it is read before the video is over, so it is a complete, natural sentence in which every
+  "it", "this" or "they" points to something named in the same phrase.
 - pinned_comment: one short question to the viewer ending with " 👇".
 
 If a trend suggests a technique or a scene the editor does not have yet, do not write it — put it in `ideas_for_editor`.
