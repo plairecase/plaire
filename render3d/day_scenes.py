@@ -27,17 +27,20 @@ from render3d.hero_scenes import DUNE, SAND, STONE, X, Z, bump, go, knock, soft,
 from render3d.motion_kit import FPS
 
 SHOTS = {
-    "sc_mx_arena": ("вокруг раскрытого чехла поднимается каменный амфитеатр; чехол закрывается, и от щелчка ступени падают", 138, "scene"),
+    "sc_mx_arena": ("вокруг раскрытого чехла поднимается каменный амфитеатр; чехол закрывается, и от щелчка ступени падают", 156, "scene"),
 }
-HIT = {"sc_mx_arena": 2.80}                                        # секунда щелчка от начала клипа
+HIT = {"sc_mx_arena": 3.10}                                        # секунда щелчка от начала клипа
 SCENES = {                                                         # shut — чехол закрывается на этой секунде, до неё раскрыт
     "sc_mx_arena": {"set": "круглый каменный амфитеатр", "light": "низкое солнце слева", "camera": "обходит дугой и подъезжает",
-                    "action": "пол поднимается ступенями, чехол закрывается, ступени падают", "accent": 2.80, "shut": 2.80},
+                    "action": "пол поднимается ступенями, чехол закрывается, ступени падают", "accent": 3.10, "shut": 3.10},
 }
 FSTOP = {"sc_mx_arena": 2.0}
 TONE = {"sc_mx_arena": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 1.2, "value": 4.6}}}
 PAL = {"sc_mx_arena": {c: {"arena": STONE, "steps": ("#DFD6C9", "#D8CDBD", "#D1C5B4", "#C9BBA9", "#C3B3A2"), "wall": w}
                        for c, w in (("cognac", DUNE), ("black", SAND))}}
+SEE = {"sc_mx_arena": {                                             # что видно под строками сценария (agents/scenes)
+    "inside": "3D: the same case stands open on a round stone floor, two condoms under the strap, stone steps rise around it like a small theatre",
+    "shut": "3D: the case shuts by itself with a click and the steps drop flat; then a studio shot of the closed case"}}
 OPENING = {"sc_mx_arena"}                                           # видно нутро чехла
 
 
@@ -48,7 +51,8 @@ def kind(shot: str) -> str:
 # ------------------------------------------------------------------ амфитеатр поднимается, чехол закрывается, ступени падают
 ARENA, STEP, RISE, HIGH = 10.2, 3.7, 1.3, 9.0                      # арена: радиус; ступени: ширина, высота; толщина камня, см
 OPEN, TAKE = 146.0, 0.86                                           # угол раскрытия и за сколько секунд створка проходит путь
-FIRST, NEXT, SLOW = 0.10, 0.20, 0.13                               # ступени встают: первая, каждая следующая через, плавность, с
+HEAD = 0.30                                                        # чехол уже стоит, пол ещё ровный — запас на медленную музыку, с
+FIRST, NEXT, SLOW = HEAD + 0.10, 0.20, 0.13                        # ступени встают: первая, каждая следующая через, плавность, с
 RUN, FALL = 0.07, 490.0                                            # толчок доходит до следующей за; камень идёт вниз, см/с²
 
 
@@ -79,7 +83,8 @@ def level(k: int, c: float) -> float:
 def arena_camera(c: float) -> tuple:
     """Кран обходит чехол одной дугой и опускается; пока чехол раскрыт, он целиком в кадре, вслед за створкой камера
     подаётся вперёд и дальше едет не останавливаясь."""
-    t, u = c - HIT["sc_mx_arena"], c / 4.6
+    t, c = c - HIT["sc_mx_arena"], c - HEAD
+    u = c / 4.6
     k = soft((t + 0.80) / 1.15)
     az = math.radians(-120.0 + 46.0 * u * (1.15 - 0.15 * u))
     el = math.radians(29.0 - 14.0 * soft((c - 0.2) / 2.7) - 3.5 * soft((t + 0.1) / 1.7))
@@ -130,6 +135,14 @@ CAMERA = {"sc_mx_arena": arena_camera}
 for mine, theirs in ((BUILD, hero.BUILD), (MOVES, hero.MOVES), (CAMERA, hero.CAMERA), (FSTOP, hero.FSTOP), (TONE, hero.TONE), (HIT, hero.HIT)):
     theirs.update(mine)                                              # сборка, камера и рендер — общие с hero_scenes
 hero.OPENING |= OPENING
+
+
+def pocket(shot: str, t: float) -> tuple[float, float]:
+    """Где на экране карман чехла (у сгиба, чуть выше середины), доли кадра: туда уходят прочитанные буквы (planner/flight)."""
+    from render3d import motion_bake as mb
+    m = MOVES[shot](t)
+    x, y = hero.screen(shot, t, [m["at"] + mb.spin(m["q"], np.array([-3.4, 0.0, 1.0]) + hero.MID - m["pivot"])])[0]
+    return float(x), float(y)
 
 
 def open_angles(shot: str, frames: int) -> list[float]:
