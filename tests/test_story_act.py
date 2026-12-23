@@ -231,6 +231,16 @@ def test_rolling_ball_gets_louder_until_the_click_and_then_rests():
     assert scene_sound.main_hit("sc_mx_ball", 0.0, N / FPS) == HIT
 
 
+def test_water_is_quiet_until_the_click_and_answers_it_twice():
+    x = scene_sound.track("sc_mx_pool", 0.0, N / FPS)
+    lev = lambda a, b: float(np.sqrt((x[int(a * 48000):int(b * 48000)] ** 2).mean()))      # noqa: E731
+    calm = lev(0.2, 2.0)
+    assert 0 < calm < 0.01 and lev(HIT, HIT + 0.1) > 30 * calm
+    assert lev(HIT + 0.49, HIT + 0.56) > 1.3 * lev(HIT + 0.40, HIT + 0.47) > 1.3 * calm     # второй круг слышно отдельно
+    assert lev(N / FPS - 0.4, N / FPS) < 0.15 * lev(HIT, HIT + 0.1)
+    assert scene_sound.main_hit("sc_mx_pool", 0.0, N / FPS) == HIT
+
+
 # ---------------------------------------------------------------- вечер: сценарист знает, что под строками будет 3D
 def test_evening_offers_the_scene_and_the_morning_gets_the_same(monkeypatch):
     from agents import bank, scenes, writer

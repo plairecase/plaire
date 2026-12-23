@@ -6,7 +6,7 @@ from planner import hybrid
 from qc import claims
 from render3d import day_scenes as day, hero_scenes as hero, library_plan as lp, motion_bake as mb
 
-FPS, SHOT, BALL = 30, "sc_mx_arena", "sc_mx_ball"
+FPS, SHOT, BALL, POOL = 30, "sc_mx_arena", "sc_mx_ball", "sc_mx_pool"
 N, HIT = day.SHOTS[SHOT][1], day.HIT[SHOT]
 EACH = pytest.mark.parametrize("shot", sorted(day.SHOTS))
 CASE = [(x, y, z) for x in (-3.8, 3.8) for y in (-0.52, 0.52) for z in (-4.0, 4.0)]
@@ -98,6 +98,31 @@ def test_floor_is_carved_where_the_ball_rolls(monkeypatch):
     assert got["F"].max() < len(V)
 
 
+def test_ring_leaves_the_stone_on_the_click_and_reaches_the_gate_before_it_dies():
+    """Вода до щелчка спокойна; после него от камня идёт круг, за ним второй, слабее; к концу клипа вода снова тихая."""
+    before = [h for f in range(round(HIT * FPS) + 1) for _, h in day.rings(f / FPS - HIT)]
+    assert max(before) == 0.0
+    way = np.array([[r for r, _ in day.rings(k / FPS)] for k in range(1, N + 1 - round(HIT * FPS))])
+    high = np.array([[h for _, h in day.rings(k / FPS)] for k in range(1, N + 1 - round(HIT * FPS))])
+    assert (np.diff(way[:, 0]) > 0).all() and way[0, 0] < 2.0                                # от самого камня
+    back = day.GATE[3] - day.ISLE[3]
+    there = int(np.argmax(way[:, 0] >= back))
+    assert way[-1, 0] >= back and high[there, 0] > 0.1 * high[:, 0].max()                      # дошёл до ворот ещё видимым
+    assert np.argmax(high[:, 0]) / FPS < 0.3 and high[:, 1].max() < 0.7 * high[:, 0].max()
+    assert high[-1].max() < 0.3 * high[:, 0].max()
+
+
+def test_case_stands_on_the_stone_above_the_water():
+    x0, x1, y0, y1 = day.ISLE
+    assert day.BED < day.SEA < 0 and all(day.SEA + 0.35 < 0 for _ in day.STONES)
+    for f in range(0, N + 1, 2):
+        m = day.pool_case(f / FPS)
+        foot = np.array([m["at"] + mb.spin(m["q"], np.array(p) - m["pivot"] + hero.MID) for p in CASE if p[2] < 0])
+        assert foot[:, 0].min() > x0 and foot[:, 0].max() < x1 and foot[:, 1].min() > y0 and foot[:, 1].max() < y1, f
+        eye, _ = day.pool_camera(f / FPS)
+        assert eye[2] > 8 and eye[1] < y0 - 20                                               # камера над водой и перед камнем
+
+
 @EACH
 def test_nothing_jumps_and_the_picture_never_freezes(shot):
     k = range(len(day.PAL[SHOT]["cognac"]["steps"]) + 1)
@@ -131,6 +156,9 @@ def test_library_knows_the_scenes_and_each_has_its_own_key():
     ball = day.source_key(BALL)
     assert all(f"def {f}" in ball and f"def {f}" not in key for f in ("ball_path", "ball_flap", "carved", "marble", "ball_camera"))
     assert "def level" not in ball and "def arena" not in ball                              # правка шара не перерисует амфитеатр
+    pool = day.source_key(POOL)
+    assert all(f"def {f}" in pool and f"def {f}" not in key + ball for f in ("rings", "water", "dawn", "pool_camera", "pool_case"))
+    assert "def ball_path" not in pool and "def level" not in pool
 
 
 def test_scene_is_the_middle_of_the_story_and_never_a_packshot():

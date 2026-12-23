@@ -31,28 +31,38 @@ from render3d.motion_kit import FPS
 SHOTS = {
     "sc_mx_arena": ("вокруг раскрытого чехла поднимается каменный амфитеатр; чехол закрывается, и от щелчка ступени падают", 156, "scene"),
     "sc_mx_ball": ("из арки по жёлобу выкатывается каменный шар, обходит раскрытый чехол и закрывает его", 156, "scene"),
+    "sc_mx_pool": ("раскрытый чехол стоит на камне над тихой водой; закрывается, и от щелчка по воде расходится круг", 156, "scene"),
 }
-HIT = {"sc_mx_arena": 3.10, "sc_mx_ball": 3.10}                    # секунда щелчка от начала клипа
+HIT = {"sc_mx_arena": 3.10, "sc_mx_ball": 3.10, "sc_mx_pool": 3.10}  # секунда щелчка от начала клипа
 SCENES = {                                                         # shut — чехол закрывается на этой секунде, до неё раскрыт
     "sc_mx_arena": {"set": "круглый каменный амфитеатр", "light": "низкое солнце слева", "camera": "обходит дугой и подъезжает",
                     "action": "пол поднимается ступенями, чехол закрывается, ступени падают", "accent": 3.10, "shut": 3.10},
     "sc_mx_ball": {"set": "каменный пол с жёлобом и арка в стене", "light": "солнце справа", "camera": "обходит дугой и подъезжает",
                    "action": "шар катится из арки по жёлобу, толкает створку, чехол закрывается", "accent": 3.10, "shut": 3.10},
+    "sc_mx_pool": {"set": "камень в воде и круглые ворота в стене", "light": "солнце слева, за воротами светлое небо",
+                   "camera": "спускается к воде, обходит дугой и подъезжает", "action": "вода дышит, чехол закрывается, от щелчка идёт круг",
+                   "accent": 3.10, "shut": 3.10},
 }
-FSTOP = {"sc_mx_arena": 2.0, "sc_mx_ball": 2.0}
+FSTOP = {"sc_mx_arena": 2.0, "sc_mx_ball": 2.0, "sc_mx_pool": 2.2}
 TONE = {"sc_mx_arena": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 1.2, "value": 4.6}},
-        "sc_mx_ball": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 1.2, "value": 4.6}}}
+        "sc_mx_ball": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 1.2, "value": 4.6}},
+        "sc_mx_pool": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 1.2, "value": 4.6}}}
 PAL = {"sc_mx_arena": {c: {"arena": STONE, "steps": ("#DFD6C9", "#D8CDBD", "#D1C5B4", "#C9BBA9", "#C3B3A2"), "wall": w}
                        for c, w in (("cognac", DUNE), ("black", SAND))},
        "sc_mx_ball": {"cognac": {"floor": CREAM, "wall": SAND, "ball": "#26282C", "vein": "#D8CDBD"},
-                      "black": {"floor": SAND, "wall": CREAM, "ball": "#663A28", "vein": "#C9A184"}}}
+                      "black": {"floor": SAND, "wall": CREAM, "ball": "#663A28", "vein": "#C9A184"}},
+       "sc_mx_pool": {c: {"stone": SAND, "wall": w, "bed": "#4A4239", "dawn": "#F6EBD9"}
+                      for c, w in (("cognac", CREAM), ("black", CREAM))}}
 SEE = {"sc_mx_arena": {                                             # что видно под строками сценария (agents/scenes)
     "inside": "3D: the same case stands open on a round stone floor, two condoms under the strap, stone steps rise around it like a small theatre",
     "shut": "3D: the case shuts by itself with a click and the steps drop flat; then a studio shot of the closed case"},
        "sc_mx_ball": {
     "inside": "3D: the same case stands open on a stone floor, two condoms under the strap; a stone ball rolls out of a small arch towards it",
-    "shut": "3D: the ball rolls round and nudges the case shut with a click; then a studio shot of the closed case"}}
-OPENING = {"sc_mx_arena", "sc_mx_ball"}                             # видно нутро чехла
+    "shut": "3D: the ball rolls round and nudges the case shut with a click; then a studio shot of the closed case"},
+       "sc_mx_pool": {
+    "inside": "3D: the same case stands open on a flat stone above calm water, two condoms under the strap; a round gate glows behind it",
+    "shut": "3D: the case shuts with a click and one ring spreads across the still water; then a studio shot of the closed case"}}
+OPENING = {"sc_mx_arena", "sc_mx_ball", "sc_mx_pool"}               # видно нутро чехла
 
 
 def kind(shot: str) -> str:
@@ -292,9 +302,114 @@ def sc_mx_ball(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
     return hero._act(shot, color, frames, detail, nodes)
 
 
-BUILD = {"sc_mx_arena": sc_mx_arena, "sc_mx_ball": sc_mx_ball}
-MOVES = {"sc_mx_arena": arena, "sc_mx_ball": ball_case}
-CAMERA = {"sc_mx_arena": arena_camera, "sc_mx_ball": ball_camera}
+# ------------------------------------------------------------------ чехол над водой: от щелчка расходится круг
+ISLE, SEA, BED = (-12.0, 6.6, -2.4, 5.6), -0.9, -4.6               # камень, на котором чехол: x0, x1, y0, y1; уровень воды; дно, см
+GATE = (-1.0, 1.0, 7.0, 26.0)                                      # круглые ворота: x, высота середины, радиус, где стена, см
+RING = (10.5, 2.6, 3.1, 0.11, 1.2)                                 # круг по воде: ход, см/с; волна; ширина; высота, см; тает за, с
+STONES = ((9.5, 9.0, 2.9), (4.6, 15.0, 2.6), (0.6, 20.6, 2.3))     # камни дорожкой к воротам: x, y, радиус, см
+
+
+def rings(t: float) -> tuple:
+    """Два круга от щелчка — от удара створки и от того, как чехол качнулся: (путь, см; высота, см) каждого."""
+    out = []
+    for late, part in ((0.0, 1.0), (0.42, 0.45)):
+        u = t - late
+        out.append((1.0 + RING[0] * max(u, 0.0), part * RING[3] * soft(u / 0.12) * go(u, RING[4]) if u > 0 else 0.0))
+    return tuple(out)
+
+
+def pool_camera(c: float) -> tuple:
+    """Кран опускается почти к воде, обходит камень дугой; за створкой камера подаётся вперёд и дальше едет не останавливаясь."""
+    t, c = c - HIT["sc_mx_pool"], c - HEAD
+    u, k = c / 4.8, soft((t + 0.80) / 1.15)
+    az = math.radians(-118.0 + 39.0 * u * (1.12 - 0.12 * u))
+    el = math.radians(21.0 - 9.5 * soft((c - 0.2) / 2.9) - 2.0 * soft((t + 0.1) / 1.7))
+    d = 54.0 - 10.0 * k - 1.6 * c + 0.7 * knock(t, 0.14, 2.6)
+    aim = np.array([-3.6 + 3.2 * k, 0.0, 6.3 + 0.5 * k])
+    return aim + d * np.array([math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)]), aim
+
+
+def pool_case(c: float) -> dict:
+    t = c - HIT["sc_mx_pool"]
+    yaw = -16.0 + 20.0 * soft((t + 0.30) / 0.62) - 5.0 * bump(t + TAKE, 0.62) * soft(-t / 0.3) + 7.0 * knock(t, 0.20, 1.7) + 1.4 * math.sin(1.1 * t)
+    return {"at": np.array([0.0, 0.25 * (1 - go(t, 0.09)), 4.0]), "q": turns((Z, yaw), (X, 3.0 * knock(t, 0.16, 2.0))), "pivot": hero.MID,
+            "flap": shut_flap(t)}
+
+
+def water(frames: int):
+    """Тихая глубокая вода: дышит сама, от щелчка по ней идут круги вдоль края камня. Отражает по Френелю, вглубь видно едва:
+    над водой — только тонкая плита. Без преломления — в наших настройках рендера его лучей нет."""
+    from render3d.case_look import _G
+    g = _G("water")
+    n = g.node("ShaderNodeSeparateXYZ")
+    co = g.node("ShaderNodeTexCoord").outputs["Object"]
+    g.link(co, n.inputs[0])
+    x0, x1, y0, y1 = ISLE
+    q = [g.math("MAXIMUM", g.math("SUBTRACT", g.math("ABSOLUTE", g.math("SUBTRACT", g.math("DIVIDE", n.outputs[i], kit.CM), (a + b) / 2)), (b - a) / 2 - 1.0))
+         for i, a, b in ((0, x0, x1), (1, y0, y1))]
+    away = g.math("SUBTRACT", g.math("SQRT", g.math("ADD", g.math("MULTIPLY", q[0], q[0]), g.math("MULTIPLY", q[1], q[1]))), 1.0)
+    calm = g.noise(co, 5.5, 2.0, 0.45)
+    calm.noise_dimensions = "4D"
+    high = g.math("MULTIPLY", calm.outputs["Fac"], 0.055)
+    keys = [(calm.inputs["W"], lambda t: 0.55 * (t + 10))]
+    for i in (0, 1):
+        way_, big = g.node("ShaderNodeValue"), g.node("ShaderNodeValue")
+        off = g.math("SUBTRACT", away, way_.outputs[0])
+        env = g.math("EXPONENT", g.math("MULTIPLY", g.math("MULTIPLY", off, off), -1.0 / RING[2] ** 2))
+        crest = g.math("COSINE", g.math("MULTIPLY", off, 2 * math.pi / RING[1]))
+        high = g.math("ADD", high, g.math("MULTIPLY", g.math("MULTIPLY", env, crest), big.outputs[0]))
+        keys += [(way_.outputs[0], lambda t, i=i: rings(t)[i][0]), (big.outputs[0], lambda t, i=i: rings(t)[i][1])]
+    for f in range(frames + 2):
+        for sock, value in keys:
+            sock.default_value = value((f - 1) / FPS - HIT["sc_mx_pool"])
+            sock.keyframe_insert("default_value", frame=f)
+    b = g.node("ShaderNodeBump")
+    b.inputs["Strength"].default_value, b.inputs["Distance"].default_value = 1.0, kit.CM
+    g.link(high, b.inputs["Height"])
+    clear, shine, mix, edge = (g.node("ShaderNodeBsdfTransparent"), g.node("ShaderNodeBsdfAnisotropic"), g.node("ShaderNodeMixShader"),
+                               g.node("ShaderNodeFresnel"))
+    shine.inputs["Roughness"].default_value, edge.inputs["IOR"].default_value = 0.02, 1.62       # глубокая вода: зеркало плотнее
+    for x in (shine, edge):
+        g.link(b.outputs["Normal"], x.inputs["Normal"])
+    clear.inputs["Color"].default_value = (*kit.rgb("#7C756B"), 1)
+    under = g.node("ShaderNodeNewGeometry").outputs["Backfacing"]                              # снизу вода не зеркало: солнце доходит до дна
+    g.link(g.math("MULTIPLY", edge.outputs[0], g.math("SUBTRACT", 1.0, under)), mix.inputs[0])
+    g.link(clear.outputs[0], mix.inputs[1])
+    g.link(shine.outputs[0], mix.inputs[2])
+    g.link(mix.outputs[0], next(x for x in g.nt.nodes if x.type == "OUTPUT_MATERIAL").inputs["Surface"])
+    return g.m
+
+
+def dawn(code: str):
+    """Светлое небо за воротами: видно в них самих и в воде, комнату не освещает."""
+    from render3d.case_look import _G
+    g = _G("dawn")
+    e = g.node("ShaderNodeEmission")
+    e.inputs["Color"].default_value, e.inputs["Strength"].default_value = (*kit.rgb(code), 1), 0.95
+    g.link(e.outputs[0], next(x for x in g.nt.nodes if x.type == "OUTPUT_MATERIAL").inputs["Surface"])
+    y = GATE[3] + 9
+    ob = kit.mesh("dawn", [(-90, y, -60), (90, y, -60), (90, y, 60), (-90, y, 60)], [(0, 1, 2, 3)], g.m, False)
+    ob.visible_diffuse = ob.visible_shadow = False
+    return ob
+
+
+def sc_mx_pool(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
+    shot, pal = "sc_mx_pool", PAL["sc_mx_pool"][color]
+    hero._light(shot, pal["wall"], (-130.0, 32.0, 4.7, (1.0, 0.88, 0.74)), 0.36, 30.0)
+    dawn(pal["dawn"])
+    stone, wall = kit.plaster(pal["stone"], 0.35), kit.plaster(pal["wall"])
+    kit.block(*ISLE, BED, 0.0, stone, 0.5)
+    for k, (x, y, r) in enumerate(STONES):
+        kit.puck(r, 5.0, stone, 0.4).location = (x * kit.CM, y * kit.CM, (SEA + 0.35) * kit.CM)
+    kit.block(-300, 300, -300, 300, BED - 2, BED, kit.plaster(pal["bed"], 0.4), 0)
+    kit.opening(kit.round_hole(GATE[2], GATE[1], 160), wall, GATE[3], thick=5.0, edge=0.4, x=GATE[0])
+    kit.mesh("water", [(-300, -300, SEA), (300, -300, SEA), (300, 300, SEA), (-300, 300, SEA)], [(0, 1, 2, 3)], water(frames), False)
+    return hero._act(shot, color, frames, detail, nodes)
+
+
+BUILD = {"sc_mx_arena": sc_mx_arena, "sc_mx_ball": sc_mx_ball, "sc_mx_pool": sc_mx_pool}
+MOVES = {"sc_mx_arena": arena, "sc_mx_ball": ball_case, "sc_mx_pool": pool_case}
+CAMERA = {"sc_mx_arena": arena_camera, "sc_mx_ball": ball_camera, "sc_mx_pool": pool_camera}
 for mine, theirs in ((BUILD, hero.BUILD), (MOVES, hero.MOVES), (CAMERA, hero.CAMERA), (FSTOP, hero.FSTOP), (TONE, hero.TONE), (HIT, hero.HIT)):
     theirs.update(mine)                                              # сборка, камера и рендер — общие с hero_scenes
 hero.OPENING |= OPENING
