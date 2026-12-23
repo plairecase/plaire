@@ -5,16 +5,12 @@
 буквы подходят к пальцам вплотную. Кадры никуда не уходят: всё считается на той же машине, маски лежат рядом с дублями и
 на Диске владельца.
 
-Ещё здесь — движение камеры по фону (track): надпись «стоит в мире», а не приклеена к экрану. Дрожь рук сглажена
-(владелец 17.12: «убери тряску текста»).
-
 python -m render3d.matte --probe дубль.mp4 --points "front:руки@0=0.4,0.5;-0.1,0.1" --sheet проба.jpg --out маска
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
-import math
 import os
 import subprocess
 import sys
@@ -147,44 +143,6 @@ def read(path: Path) -> np.ndarray:
 def key(src: str, start: float, n: int, size: tuple, prompts: tuple, step: int = 1) -> str:
     """Имя маски на Диске: тот же кусок с теми же точками второй раз не считаем."""
     return hashlib.sha1(repr((VERSION, src, round(start, 3), n, size, prompts, step)).encode()).hexdigest()[:12]
-
-
-# ------------------------------------------------------------------ камера
-def track(frames: list, front: np.ndarray | None = None, calm: float = 7.0) -> np.ndarray:
-    """Движение фона: n × 2 × 3 — куда уходит точка первого кадра в каждом следующем (px кадра). calm — сглаживание, кадров:
-    остаётся ход камеры, дрожь рук уходит."""
-    small = 540 / frames[0].shape[1]
-    gray = [cv2.cvtColor(cv2.resize(f, None, fx=small, fy=small, interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2GRAY) for f in frames]
-    path = [np.zeros(4)]                                           # x, y середины кадра, угол, ln масштаба
-    h, w = gray[0].shape
-    for i in range(1, len(gray)):
-        free = None
-        if front is not None:
-            m = cv2.resize(front[i - 1], (w, h), interpolation=cv2.INTER_AREA)
-            free = ((cv2.dilate(m, np.ones((25, 25), np.uint8)) < 30) * 255).astype(np.uint8)
-        p0 = cv2.goodFeaturesToTrack(gray[i - 1], 400, 0.01, 8, mask=free)
-        step = np.zeros(4)
-        if p0 is not None and len(p0) >= 12:
-            p1, ok, _ = cv2.calcOpticalFlowPyrLK(gray[i - 1], gray[i], p0, None, winSize=(25, 25), maxLevel=4)
-            good = ok[:, 0] == 1
-            if good.sum() >= 12:
-                M, _ = cv2.estimateAffinePartial2D(p0[good] - (w / 2, h / 2), p1[good] - (w / 2, h / 2), ransacReprojThreshold=1.0)
-                if M is not None:
-                    s = math.hypot(M[0, 0], M[1, 0])
-                    step = np.array([M[0, 2] / small, M[1, 2] / small, math.atan2(M[1, 0], M[0, 0]), math.log(max(s, 1e-3))])
-        path.append(path[-1] + step)
-    a = np.array(path)
-    if calm > 0 and len(a) > 3:
-        r = int(3 * calm)
-        g = np.exp(-0.5 * (np.arange(-r, r + 1) / calm) ** 2)
-        pad = np.vstack([2 * a[0] - a[r:0:-1] if len(a) > r else np.repeat(a[:1], r, 0), a, 2 * a[-1] - a[-2:-r - 2:-1] if len(a) > r + 1 else np.repeat(a[-1:], r, 0)])
-        a = np.stack([np.convolve(pad[:, c], g / g.sum(), "valid") for c in range(4)], 1)[:len(a)]
-    a = a - a[0]
-    out, (cx, cy) = [], (frames[0].shape[1] / 2, frames[0].shape[0] / 2)
-    for x, y, r, s in a:
-        c, d = math.exp(s) * math.cos(r), math.exp(s) * math.sin(r)
-        out.append([[c, -d, cx + x - c * cx + d * cy], [d, c, cy + y - d * cx - c * cy]])
-    return np.array(out)
 
 
 def main() -> int:

@@ -11,7 +11,7 @@ import pytest
 
 from audio import scene_sound as ss
 from qc import seen
-from render3d import hero_scenes as hero, hybrid_film as hf, kinetic, leather, matte, motion_scenes as mo
+from render3d import hero_scenes as hero, hybrid_film as hf, kinetic, leather, matte
 
 ROOT = Path(__file__).resolve().parents[1]
 BRAND = json.loads((ROOT / "brand.json").read_text(encoding="utf-8"))
@@ -97,17 +97,29 @@ def test_3d_starts_and_ends_in_the_pose_of_the_real_case(m):
 
 
 @film
-def test_answer_comes_out_of_the_case(m):
-    """Слова живут вместе с чехлом: вылетают из-за него и уходят в него, а не просто проявляются."""
-    out = [ln for ln in m.text if ln.enter in ("case", "calm") and ln.behind]
-    into = [ln for ln in m.text if ln.leave == "case"]
-    assert len(out) >= 2 and into and len({ln.enter for ln in m.text}) >= 3
-    cuts = hf.timing(m)
+def test_words_appear_in_place_and_leave_into_the_case(m):
+    """Владелец 23.12: «Я не хочу чтобы он поднимался»: слова проявляются там, где стоят, а прочитанные уходят вниз, в чехол."""
+    assert m.text[0].enter == "stay" and all(ln.enter == "soft" for ln in m.text[1:])
+    assert any(ln.leave == "case" for ln in m.text)
+    cuts, spot = hf.timing(m), np.tile([540.0, 1150.0], (hf.total(m), 1))
     for ln in m.text:
+        p = kinetic.play(ln, lambda b: hf.frame_of(m, b) / 30, hf.total(m), spot)
+        both = (p.pose[:, 1:, 4] > 0) & (p.pose[:, :-1, 4] > 0)
+        assert (np.diff(p.pose[..., 1], axis=1)[both] >= -1e-9).all(), (ln.text, "поднимается")
+        assert p.leave == ln.leave
         for c in cuts[:-1]:
             a, b = max(hf.frame_of(m, ln.a), c["from"]), min(hf.frame_of(m, ln.b), c["from"] + c["n"])
             if b - a > 2 and ln.behind and not c["shot"].three_d and c["shot"].melt == 0:
                 assert {"case", "hands"} <= set(hf.things(c["shot"])), (ln.text, c["shot"].src, "надпись легла бы на руку")
+
+
+def test_words_meet_the_click():
+    """«Just in case.» — точка, «Doors close» — створки слов: ровно на щелчок чехла."""
+    for m in FILMS:
+        ends = [x for ln in m.text for x in ((ln.dot,) if ln.dot is not None else (ln.go[-1][0],) if ln.snap else ())]
+        clicks = [hf.beat_of(m, c["from"] + hf.moment(c["shot"], c["shot"].shut) * 30) for c in hf.timing(m) if c["shot"].shut is not None]
+        assert all(min(abs(x - c) for c in clicks) * m.beat <= 0.035 for x in ends), (m.name, ends, clicks)
+        assert ends or m.name == "pocket"
 
 
 def test_no_workflow_builds_an_all_3d_film():
@@ -254,8 +266,9 @@ def test_every_transition_has_its_own_sound_and_click_is_real(m, tmp_path):
     words = next(c for c in own if c["file"] == "words_film.wav")                       # шорох слов — по скорости букв и тихий
     v = kinetic.speed([kinetic.play(ln, lambda b: hf.frame_of(m, b) / 30, hf.total(m)) for ln in m.text]) / 30 / kinetic.STEPS
     assert words["t"] == 0 and words["gain_db"] <= -14 and 5 < v.max() < 60
-    assert all(min(abs(np.flatnonzero(v > 0.5 * v.max()) / 30 / kinetic.STEPS - hf.frame_of(m, ln.b) / 30)) < 0.5
-               for ln in m.text if ln.leave == "case")
+    for ln in m.text:                                                                   # слышно, как слова уходят в чехол
+        end = hf.frame_of(m, ln.b) * kinetic.STEPS
+        assert ln.leave != "case" or v[end - 15 * kinetic.STEPS:end].max() > 5, ln.text
     for c in (c for c in hf.timing(m) if c["shot"].shut is not None):
         t = c["from"] / 30 + hf.moment(c["shot"], c["shot"].shut)
         assert any(x["kind"] == "magnet" and x.get("live") and x.get("shut") and abs(x["t"] - t) < 0.01 for x in got)

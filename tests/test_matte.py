@@ -1,7 +1,6 @@
 """Маски предметов в съёмке (render3d/matte.py): по ним надпись встаёт за руками и чехлом. Модель (SAM 2.1) — только в сборке."""
 import shutil
 
-import cv2
 import numpy as np
 import pytest
 
@@ -27,17 +26,6 @@ def test_edge_follows_the_picture_not_the_model():
     logits = np.where(np.arange(270) >= 137, 8.0, -8.0)[None].repeat(480, 0).astype(np.float32)
     m = matte.edge(logits, rgb)
     assert m.dtype == np.uint8 and m[:, :130].max() < 20 and m[:, 150:].min() > 235
-
-
-def test_background_motion_is_found_and_the_hand_shake_is_smoothed():
-    rng = np.random.default_rng(1)
-    big = cv2.GaussianBlur(rng.integers(0, 255, (700, 460, 3), np.uint8), (0, 0), 2)
-    big = cv2.normalize(big, None, 0, 255, cv2.NORM_MINMAX)
-    frames = [big[100 + 2 * k + (3 if k % 2 else 0):][:480, 60:330].copy() for k in range(24)]      # вниз по 2 px и дрожь ±3
-    way = matte.track(frames)
-    y = way[:, 1, :] @ np.array([135.0, 240.0, 1.0])
-    assert y[-1] - y[0] == pytest.approx(-46, abs=6)
-    assert np.abs(np.diff(y, 2)).max() < 0.8
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="нет ffmpeg")
