@@ -640,7 +640,8 @@ def moves_place(p) -> bool:
 def shot_notes(p) -> list[str]:
     """Что в ролике задумано — режиссёру и простой проверке: смены места, 3D, карточка конца, мало надписей."""
     if told(p):
-        out = [story_mod.ACT_NOTE if any(c.get("act") for c in p.props.get("clips") or []) else story_mod.NOTE]
+        act = next((str(c.get("lib3d")) for c in p.props.get("clips") or [] if c.get("act")), None)
+        out = [story_mod.act_note(act.rsplit("_", 1)[0]) if act else story_mod.NOTE]
     else:
         out = [n for ok, n in ((proof_jump(p), PROOF_NOTE), (guest_shot(p), PLACE_NOTE), (cut_scene(p), cutaway_mod.NOTE)) if ok]
     if tr3d_mod.busy(p.props):

@@ -300,7 +300,11 @@ def test_two_scenes_take_turns_and_the_morning_shows_the_one_the_lines_were_writ
 def test_the_judge_knows_the_way_is_on_purpose():
     p = build([take("a", OPENED), studio()])
     note = " ".join(mv.shot_notes(p))
-    assert "real → 3D → real on purpose" in note and "one continuous take" not in note
+    assert "real → 3D → real on purpose" in note and "one continuous take" not in note and "steps rise" in note
+    for shot in day.SHOTS:                                                       # про шар и воду не говорим «ступени»
+        note = story.act_note(shot)
+        assert day.SHOWN[shot] in note and "{" not in note and len(note) < 1700
+        assert (shot == SHOT) == ("steps" in note) and (shot == "sc_mx_ball") == ("ball" in note) and (shot == "sc_mx_pool") == ("water" in note)
     note = " ".join(mv.shot_notes(build([take("a", WHOLE), studio()], opens=[1])))
     assert "one continuous take" in note and "real → 3D" not in note
 

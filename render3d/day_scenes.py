@@ -62,6 +62,11 @@ SEE = {"sc_mx_arena": {                                             # что в�
        "sc_mx_pool": {
     "inside": "3D: the same case stands open on a flat stone above calm water, two condoms under the strap; a round gate glows behind it",
     "shut": "3D: the case shuts with a click and one ring spreads across the still water; then a studio shot of the closed case"}}
+SHOWN = {"sc_mx_arena": "it stands open on a round stone floor, stone steps rise around it, it shuts by itself with a click and the steps drop back",
+         "sc_mx_ball": "it stands open on a stone floor, a polished stone ball rolls out of a small arch along a groove, goes round it and "
+                       "nudges it shut with a click, then comes to rest",
+         "sc_mx_pool": "it stands open on a flat stone above calm dark water in front of a round gate, shuts by itself with a click, and a "
+                       "ring spreads across its reflection"}                   # то же для режиссёра готового ролика (planner/story: act_note)
 OPENING = {"sc_mx_arena", "sc_mx_ball", "sc_mx_pool"}               # видно нутро чехла
 
 

@@ -65,8 +65,7 @@ ONE = ("The video is one action in time order, cut from one continuous take on p
        "them a repeated shot. The only change of place is the packshot at the end: a rendered 3D scene or a studio "
        "shot of the same case. Do not fail one_location, one_colour or shots_feel_continuous for it. ")
 ACT = ("The video is one action in time order, real → 3D → real on purpose: in the first shot hands open the case with two "
-       "condoms inside; the middle is one continuous rendered 3D scene of the same case — it stands open on a round stone "
-       "floor, steps rise around it, it shuts by itself with a click and the steps drop back; then a real studio shot of "
+       "condoms inside; the middle is one continuous rendered 3D scene of the same case: {scene}; then a real studio shot of "
        "the closed case carries the logo. Do not call the scene another location, another product or a mistake, do not fail "
        "one_location, one_colour or shots_feel_continuous for it, and do not ask to swap it unless the case in it looks "
        "broken. ")
@@ -75,7 +74,13 @@ WORDS = ("The captions are part of the action: the words appear in place, one af
          "stop lands exactly on the click. "
          "Blurred letters in flight over the case are intended; judge readability on the frames where the caption stands "
          "still.")
-NOTE, ACT_NOTE = ONE + WORDS, ACT + WORDS                      # режиссёру: что задумано (scripts/make_videos: shot_notes)
+NOTE = ONE + WORDS                                             # режиссёру: что задумано (scripts/make_videos: shot_notes)
+
+
+def act_note(shot: str) -> str:
+    """Режиссёру про ролик с 3D-серединой: что происходит именно в этой сцене."""
+    from render3d import day_scenes
+    return ACT.format(scene=day_scenes.SHOWN[shot]) + WORDS
 
 
 def settings(cfg: dict, preview: bool = False) -> dict | None:

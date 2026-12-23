@@ -64,7 +64,7 @@ const Accent: React.FC<{m: MotionSpec; frame: number; fps: number; children: Rea
     return (
       <span style={{position: 'relative', display: 'inline-block'}}>
         {children}
-        <span style={{position: 'absolute', left: 0, right: 0, bottom: '0.06em', height: effects.hairline_px, borderRadius: 1,
+        <span style={{position: 'absolute', left: 0, right: 0, bottom: '0.06em', height: `max(${effects.hairline_px}px, 0.045em)`, borderRadius: 1,
           background: color, transform: `scaleX(${q})`, transformOrigin: '0 50%'}} />
       </span>
     );
