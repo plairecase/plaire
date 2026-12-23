@@ -2611,7 +2611,7 @@ def main(argv=None) -> int:
                     sc_ = xm_.relayout(sc_, script_video.grid_unit(track.beats, vp_.get("pace") or "medium")[0],
                                        shots)
                 ctx.trans3d_last = not (k_ < 5 and k_ + 1 < tries)   # последний подбор — запасной 3D-переход
-                if ctx.story is not None:                # щелчок — в тех же руках: сначала пробуем другие треки
+                if ctx.story is not None:                # своя сцена и те же руки: сначала пробуем другие треки
                     ctx.story["own_hands"] = k_ < 6 and k_ + 1 < tries
                 built = script_video.build(ctx, sc_, track, motion_on=motion_on)
             except script_video.ScriptError as e:

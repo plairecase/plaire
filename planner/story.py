@@ -281,7 +281,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
     "loop", "score", "pack": шагов упаковки, "never": цепочки нет ни на каком треке}. only — хук только из этих дублей
     (проба сцены вечером, agents/scenes); сцену, под которую писал сценарист (script["take"]), берём, если она собирается."""
     bad = getattr(ctx, "bad_shots", None) or set()
-    C, sid = script.get("color"), str(script.get("id") or "")
+    C, sid, take = script.get("color"), str(script.get("id") or ""), script.get("take") or ()
     own = [s for s in shots if s["shot"]["id"] not in bad and caster.v(s).get("color") == C and s["shot"].get("inside")
            and caster.v(s).get("focus_ok") is not False and caster.case_big(s)]
     relaxed = bool((getattr(ctx, "gates", None) or {}).get("relaxed"))
@@ -311,7 +311,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
     def busy(s, x, d):
         return 0.7 * caster.overlap(ctx, s, x, x + d)
     first = {s["shot"]["id"]: _worth(s, ctx, True, sid) - 1.5 * bool(world and caster.v(s).get("world") != world)
-             + OWN_SCENE * (s["file"]["name"] in (script.get("take") or ())) for s in hooks}
+             + OWN_SCENE * (s["file"]["name"] in take) for s in hooks}
     plain = {s["shot"]["id"]: 0.5 * _worth(s, ctx, False, sid) for s in own}
     chains = (getattr(ctx, "story", None) or {}).get("chains") or []
     best = None
@@ -353,8 +353,10 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
         prev = s
     got = {"ok": True, "why": None, "color": C, "world": caster.v(h).get("world"), "chosen": chosen, "loop": None,
            "score": round(score, 2), "pack": d, "shut": round(t - xc, 3), "beats": beats,
-           # щелчок снят в другом месте, хотя эти же руки чехол закрывают: на этом темпе или с такими строками не встало
-           "elsewhere": link(h, e) == "other" and any(link(h, x) != "other" for x in ends)}
+           # на этом темпе или с такими строками не встало: сцена не та, под которую они написаны, или щелчок снят в
+           # другом месте, хотя эти же руки чехол закрывают
+           "elsewhere": (h["file"]["name"] not in take and any(s["file"]["name"] in take for s in hooks) if take else False)
+           or (link(h, e) == "other" and any(link(h, x) != "other" for x in ends))}
     chosen[2]["wait"] = flight.wait_s(t - xc, c * unit, _text(b3))                      # развязка — вместе со щелчком
     frame(got)
     return got
@@ -466,7 +468,7 @@ def pack(ctx, script: dict, got: dict, unit: float, bpm: float, real: bool) -> t
 def build(ctx, script: dict, unit: float, bpm: float) -> tuple[dict, dict, float, str] | None:
     """Сценарий → (сценарий цепочки, подбор, длина карточки, замечание). None — цепочку не из чего собрать (монтаж как
     раньше). На этом треке не складывается — ValueError (make_videos берёт другой трек). ctx.story["own_hands"]: пока
-    есть другие треки, закрывать чехол в другом месте не соглашаемся."""
+    есть другие треки, не соглашаемся ни на чужую сцену, ни на щелчок в другом месте."""
     sc = shape(script)
     if sc is None:
         return None
@@ -477,7 +479,7 @@ def build(ctx, script: dict, unit: float, bpm: float) -> tuple[dict, dict, float
             return None
         raise ValueError(got["why"])
     if got["elsewhere"] and (getattr(ctx, "story", None) or {}).get("own_hands"):
-        raise ValueError(f"длина: на {bpm:.0f} BPM закрытие чехла снято в другом месте")
+        raise ValueError(f"длина: на {bpm:.0f} BPM сцена не встаёт — действие уходит в другое место")
     end, card_s, note = pack(ctx, sc, got, unit, bpm, real)
     if end is None and real:                                 # студии этого цвета и длины нет — сцена Blender
         got = cast(sc, ctx.shots, ctx, unit, bpm, False)

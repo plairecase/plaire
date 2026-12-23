@@ -144,9 +144,16 @@ def test_the_same_hands_shut_the_case_while_other_tracks_are_left():
     c = ctx([take("a", WHOLE, box=(0.22, 0.72)), other, studio()])            # две строки над чехлом не встают
     assert [s.name for s in real(script_video.build(c, sc, TRACK, motion_on=True))][2] == "b.mov"
     c.story["own_hands"] = True
-    with pytest.raises(script_video.ScriptError, match="длина: .* в другом месте"):
+    with pytest.raises(script_video.ScriptError, match="длина: .* в другое место"):
         script_video.build(c, sc, TRACK, motion_on=True)
     assert real(script_video.build(c, {**sc, "beats": script(hook="Condoms?")["beats"]}, TRACK, motion_on=True))[2].name == "a.mov"
+    # строки написаны под дубль a, а вопрос над ним не встаёт: на другую сцену — только когда треки кончились
+    tall, own = [take("a", WHOLE, box=(0.05, 0.72)), take("b", WHOLE, world="gloves"), studio()], script(take=["a.mov"])
+    assert real(script_video.build(ctx(tall), own, TRACK, motion_on=True))[0].name == "b.mov"
+    c = ctx(tall)
+    c.story["own_hands"] = True
+    with pytest.raises(script_video.ScriptError, match="длина: .* в другое место"):
+        script_video.build(c, own, TRACK, motion_on=True)
     # эти руки чехол не закрывают ни в одном дубле — ждать нечего
     c = ctx([take("a", WHOLE[:28], box=(0.22, 0.72)), other, studio()])
     c.story["own_hands"] = True
