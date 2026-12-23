@@ -74,6 +74,11 @@ def near(names, color: str = "cognac") -> tuple | None:
     return tuple(float(x) for x in np.mean(got, axis=0)) if got else None
 
 
+def studio(color: str) -> list[str]:
+    """Студийный дубль этого цвета (каким чехол видят на сайте) — или пусто."""
+    return [n for n in [(_json().get("studio") or {}).get(color)] if n]
+
+
 def _lab(img: np.ndarray) -> np.ndarray:
     return cv2.cvtColor(img[..., :3].astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
 
@@ -315,8 +320,8 @@ def montage(props: dict, segments: list, public: Path, color: str, name_of=lambd
     for k, c in enumerate(clips[:len(real)]):
         if str(c.get("lib3d") or "").startswith(("sc_st_", "sc_mo_")):
             open_ = str(c["lib3d"]).rsplit("_", 1)[0] in shows
-            fit(c, [real[j] for j in (k - 1, k + 1) if 0 <= j < len(real) and real[j]],
-                lambda a, b, n, i=open_: adapt(a, b, n, color, i), open_)
+            names = [real[j] for j in (k - 1, k + 1) if 0 <= j < len(real) and real[j]]
+            fit(c, list(dict.fromkeys(names + studio(color))), lambda a, b, n, i=open_: adapt(a, b, n, color, i), open_)
     for x in props.get("sweeps") or []:
         k = next((i for i, c in enumerate(clips[:len(real)]) if c["from"] == x["at"]), None)
         if k:

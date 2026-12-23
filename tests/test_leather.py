@@ -94,12 +94,23 @@ def test_daily_montage_touches_only_our_clips(monkeypatch, tmp_path):
     memo, of = {}, lambda n: "IMG_1440.MOV" if "задом" in n else n
     done = le.montage(props, segs, tmp_path, "cognac", of, memo, log=lambda m: None)
     assert [g[0] for g in got] == ["c1.mp4", "tr_hover_cognac_v3.webm"] and len(done) == 2
-    assert got[0][2] == ("IMG_2012.MOV", "IMG_1440.MOV") and got[1][2:] == ((None, "IMG_1440.MOV"), 16)     # до склейки — 3D-сцена
+    assert got[0][2] == ("IMG_2012.MOV", "IMG_1440.MOV", *le.studio("cognac")) and got[1][2:] == ((None, "IMG_1440.MOV"), 16)  # до склейки — 3D
     assert [c["src"] for c in props["clips"]][0::2] == ["clips/c0.mp4", "clips/c2.mp4"]   # съёмка владельца — как была
     assert props["clips"][1]["src"] == "clips/" + got[0][1] and props["sweeps"][0]["src"] == "lib3d/" + got[1][1]
     got.clear()                                                                    # вторая сборка: из исходного клипа, не из крашеного
     le.montage(props, segs, tmp_path, "cognac", of, memo, log=lambda m: None)
     assert [g[0] for g in got] == ["c1.mp4", "tr_hover_cognac_v3.webm"]
+
+
+def test_last_scene_after_a_shady_street_keeps_the_studio_tone(monkeypatch, tmp_path):
+    street, home = le.near(["IMG_8801.MOV"]), le.near(le.studio("cognac"))
+    assert home[0] > street[0] + 8 and le.studio("black") == []                    # чёрный в сценах — как в рендере
+    got = []
+    monkeypatch.setattr(le, "adapt", lambda src, out, names, color, inside: got.append(names))
+    props = {"clips": [{"from": 0, "src": "clips/c0.mp4"}, {"from": 60, "src": "clips/c1.mp4", "lib3d": "sc_st_toss_cognac"}]}
+    le.montage(props, [NS(name="IMG_8801.MOV"), NS(name="lib3d/sc_st_toss_cognac_v3.mp4")], tmp_path, "cognac", log=lambda m: None)
+    L, a, b = le.near(got[0])
+    assert street[0] + 4 < L < home[0] and a < street[1] and b > street[2]
 
 
 def test_daily_montage_survives_a_failure_and_needs_a_measured_take(monkeypatch, tmp_path):
