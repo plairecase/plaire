@@ -204,11 +204,12 @@ def _write_f32(x, path: Path) -> None:
     raw.unlink(missing_ok=True)
 
 
-def master(src: Path, out: Path, target: float = -14.0, ceil: float = -1.0) -> dict:
+def master(src: Path, out: Path, target: float = -14.0, ceil: float = -2.0) -> dict:
     """Готовый звук ролика: ровное усиление до target LUFS, пики щелчков снимает лимитер (миллисекунды).
 
     Раньше, если щелчок торчал над потолком, loudnorm уходил в динамический режим и менял громкость музыки по ходу
-    ролика (владелец 04.12: «музыка волнами»). → замеры {"input_i", "input_tp"} готового файла."""
+    ролика (владелец 04.12: «музыка волнами»). Потолок −2 dBTP: площадка сжимает звук ещё раз, и щелчок с пиком −1.4 после
+    этого вылезал на +1 — хрип (замер 23.12). → замеры {"input_i", "input_tp"} готового файла."""
     from audio import mix
     m = mix._measure(src)
     gain, top, after = target - float(m["input_i"]), 10 ** ((ceil - 0.4) / 20), {}
@@ -228,7 +229,7 @@ def master(src: Path, out: Path, target: float = -14.0, ceil: float = -1.0) -> d
 
 def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], sfx_dir: Path,
            duration: float, out: Path, duck: list[tuple[float, float]] | None = None) -> dict:
-    """Музыка (fade in 0.3 с / out 0.8 с, дальше ровно) + SFX (громкость из плана), затем −14 LUFS / −1 dBTP.
+    """Музыка (fade in 0.3 с / out 0.8 с, дальше ровно) + SFX (громкость из плана), затем −14 LUFS / −2 dBTP.
     duck — окна «резкой остановки» (Apple motion §4.3): музыка на −6 дБ."""
     from audio import live_click, mix, physics
 

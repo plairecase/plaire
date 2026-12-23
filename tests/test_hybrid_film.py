@@ -250,6 +250,43 @@ def test_no_ghost_of_the_old_words_on_the_new_shot(m):
         assert (img == 128).all(), ln.text
 
 
+# где середина чехла в финальном дубле, px кадра 1080 (замер 23.12): каждые 0.2 с от начала куска
+PATH = {"two": (514, 506, 513, 526, 536, 550, 555, 562, 559, 566, 584, 590), "black": (619, 621, 621, 613, 588, 584, 580, 561, 562, 565, 561, 550, 541, 538, 551, 565)}
+
+
+@pytest.mark.parametrize("name", sorted(PATH))
+def test_the_case_stays_under_the_logo(name):
+    """Чехол в руке уплывал от логотипа на 90 px вправо: кадр едет за ним — плавно, без рывков."""
+    m = hf.FILMS[name]
+    c = hf.timing(m)[-1]
+    d, logo = c["n"] / 30, (hf.frame_of(m, m.logo) - c["from"]) / 30
+    t = np.arange(0, d, 1 / 30)
+    cam = np.array([hf.camera(c["shot"], x, d) for x in t])
+    x = 540 + (np.interp(t, 0.2 * np.arange(len(PATH[name])), PATH[name]) - 540) * cam[:, 0] + cam[:, 1]
+    assert np.abs(x[t >= logo + 0.3] - 540).max() <= 30, name
+    move = np.diff(cam[:, 1])[t[1:] > hf.GLIDE]
+    assert np.abs(move).max() <= 6 and np.abs(np.diff(move)).max() <= 1.2             # px за кадр и как резко меняется
+
+
+@pytest.mark.skipif(not __import__("shutil").which("ffmpeg"), reason="нет ffmpeg")
+def test_quiet_intro_is_lifted_to_the_beat_and_the_beat_is_not_touched(tmp_path):
+    """15.12: «Не было музыки» — тихое вступление хука поднято; удар и всё после него — как в треке."""
+    from audio import music as ms, physics
+    m, sr = hf.FILMS["black"], 48000
+    k, n = round(m.drop * sr), round((m.drop + 6) * sr)
+    x = np.random.default_rng(3).normal(0, 0.12, (n, 2))
+    quiet, near = x.copy(), x.copy()
+    quiet[:k] *= 0.1
+    near[:k] *= 0.6
+    for name, y, lo, hi in (("тихое", quiet, 8.5, 9.01), ("обычное", near, 0.0, 0.0)):
+        ms._write_f32(y, tmp_path / "a.wav")
+        got, up = hf.lift(m, tmp_path / "a.wav", tmp_path / "b.wav")
+        z, start = physics.load(got), round(-m.shots[0].beat * m.beat * sr)
+        assert lo <= up <= hi, (name, up)
+        assert np.abs(z[start:start + sr] - y[k:k + sr]).max() < 1e-3
+        assert physics.lufs(z[:start - sr // 5]) - physics.lufs(y[k - start:k - sr // 5]) == pytest.approx(up, abs=0.2)
+
+
 @film
 def test_camera_never_shows_the_edge_of_a_take(m):
     for c in hf.timing(m):

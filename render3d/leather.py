@@ -2,13 +2,17 @@
 
 Один и тот же коньячный чехол в дублях владельца разный: в студии темнее, на солнце рыжее, в клубе почти оранжевый — и 3D
 одного тона рядом смотрелся вклеенным. Перед монтажом кожа НАШЕГО рендера сдвигается к тону соседних планов. Съёмка не
-меняется никогда («никаких фильтров, LUT и цветокоррекции»), стена, фольга и магниты рендера — тоже.
+меняется никогда («никаких фильтров, LUT и цветокоррекции»), стена и магниты рендера — тоже.
 
 Замеры — `qc/leather.json`: медиана Lab кожи чехла по имени дубля, сделаны глазами по кадру (рамка на коже, без рук и бликов).
 Дубля нет в таблице или тон и так близок — клип идёт как есть. Чёрная кожа в дублях тоже разная; у переходов без фона 3D-чехол
 темнеет до настоящего, если тот темнее (на бумаге он почти чёрный), светлее не становится; в сценах чёрный меняем только по
 маске чехла (hero_scenes): без неё тени на стене от него не отличить.
 Чехол перехода летит из одного плана в другой — и тон его меняется вместе с миром за ним: на склейке он уже как во втором.
+
+Фольга упаковок — так же (разбор 23.12): в дублях она светлая, лимонная или кремовая, а в рендере — тёмная оливковая, над
+водой и вовсе зелёная: металл отражает сцену. Её тон — не одна точка, а пять, от складки до блика: рендер отдаёт рисунок
+складок, съёмка — чем они светят. Чья фольга не замерена — берётся обычная лимонная.
 """
 from __future__ import annotations
 
@@ -30,6 +34,11 @@ LIMIT = {"cognac": ((0.75, 1.12), (-6.0, 9.0), (-4.0, 14.0)),       # светл
 SCENE = {**LIMIT, "black": ((0.80, 1.0), (-2.5, 1.5), (-6.0, 0.0))}  # в сцене тёплый свет желтит и чёрную кожу — вернуть нейтральный
 NEAR = 4.0                                                         # ΔE: ближе — глаз разницы не видит
 STAY = (1.0, 0.0, 0.0)                                             # сдвиг, который ничего не меняет
+STEPS = (5, 25, 50, 75, 95)                                        # фольга: на каких процентилях светлоты замерен её тон
+GOLD = (72.0, 112.0)                                               # угол цвета фольги: у коньячного ремешка меньше, у зелени больше
+FOIL_C = (14.0, 20.0)                                              # цветность: у стен (до 13), магнитов и чёрной кожи меньше
+FOIL_PX = 150                                                      # точек фольги на кадр: меньше — её в клипе не видно
+RISE = 2.2                                                         # во сколько раз контраст складок может вырасти: дальше видно зерно
 
 
 class Shift(NamedTuple):
@@ -40,12 +49,23 @@ class Shift(NamedTuple):
     color: str = "cognac"
 
 
+class Foil(NamedTuple):
+    """Фольга: угол цвета, с которого начинается, и тон (L, a, b) на STEPS — в рендере и в съёмке."""
+    cut: float
+    have: tuple
+    want: tuple
+
+
 @lru_cache(maxsize=1)
-def table() -> dict:
+def _json() -> dict:
     try:
-        return json.loads(TABLE.read_text(encoding="utf-8"))["takes"]
+        return json.loads(TABLE.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
+
+
+def table() -> dict:
+    return _json().get("takes") or {}
 
 
 def near(names, color: str = "cognac") -> tuple | None:
@@ -117,15 +137,88 @@ def at(ends: dict, k: int, cut: int) -> list[Shift]:
     return [Shift(*(p + (q - p) * t for p, q in zip(a[:4], b[:4])), c) for c, (a, b) in ends.items()]
 
 
-def paint(img: np.ndarray, shift: Shift | list[Shift] | None, wall: bool = False, mask: np.ndarray | None = None) -> np.ndarray:
-    """Кадр рендера RGB(A) → он же с кожей в нужном тоне. wall — и тёплую стену сделать нейтральнее, как фон студийных
-    дублей (только на стыке, где кадры сравнивают в упор); mask (0–1) — где чехол: вне её не меняется ничего."""
+# ------------------------------------------------------------------ фольга упаковок
+def _hue(lab: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    return np.degrees(np.arctan2(lab[..., 2], lab[..., 1])), np.hypot(lab[..., 1], lab[..., 2])
+
+
+def _is_foil(lab: np.ndarray, cut: float, mask: np.ndarray | None = None) -> np.ndarray:
+    """Где фольга, 0…1: золотой угол цвета и цветность выше, чем у стены. Край мягкий, одиночные точки сжатия сглажены."""
+    hue, c = _hue(lab)
+    w = _step(hue, cut - 2.0, cut + 2.5) * (1 - _step(hue, GOLD[1], GOLD[1] + 8)) * _step(c, *FOIL_C) * _step(lab[..., 0], 4.0, 12.0)
+    w = w if mask is None else w * mask
+    return cv2.blur(w.astype(np.float32), (3, 3)) if w.ndim == 2 else w
+
+
+def foil_like(names) -> tuple:
+    """Тон настоящей фольги: из первого замеренного дубля по порядку, иначе — обычная лимонная."""
+    t = _json().get("foil") or {}
+    return tuple(tuple(x) for x in next((t[n] for n in names if n in t), t.get("") or ()))
+
+
+def foil_of(frames, color: str = "cognac") -> tuple[float, tuple] | None:
+    """Фольга рендера по кадрам RGB или RGBA (альфа — где чехол): (угол, с которого она начинается; тон на STEPS). Коньячный
+    ремешок тоже желтоватый: граница — самое пустое место между ним и фольгой. None — внутри чехла не видно."""
+    got, n = [], 0
+    for f in frames:
+        lab, n = _lab(f), n + 1
+        hue, c = _hue(lab)
+        keep = (hue > 60) & (hue < GOLD[1]) & (c > FOIL_C[1]) & (lab[..., 0] > 12)
+        if f.shape[2] == 4:
+            keep &= f[..., 3] > 250
+        got.append(lab[keep])
+    lab = np.vstack(got) if got else np.zeros((0, 3), np.float32)
+    if len(lab) < FOIL_PX * max(n, 1):
+        return None
+    hue, cut = _hue(lab)[0], 62.0
+    if color != "black":                                           # у чёрного ремешок чёрный — делить не с чем
+        h = np.convolve(np.histogram(hue, bins=np.arange(60, 113))[0], (1, 2, 3, 2, 1), "same")
+        cut = 60.5 + GOLD[0] - 62 + int(np.argmin(h[int(GOLD[0]) - 62:81 - 60]))    # между 70° и 81°
+    lab = lab[hue > cut]
+    if len(lab) < FOIL_PX * n:
+        return None
+    rows = []
+    for v in np.percentile(lab[:, 0], STEPS):
+        w = np.exp(-((lab[:, 0] - v) / 4.0) ** 2 / 2)
+        rows.append(tuple(float((lab[:, j] * w).sum() / w.sum()) for j in range(3)))
+    return cut, tuple(rows)
+
+
+def foil(frames, names, color: str = "cognac") -> Foil | None:
+    """Как перевести фольгу этого рендера в фольгу соседних дублей; None — её не видно или она и так такая."""
+    have, want = foil_of(frames, color), foil_like(names)
+    if not have or not want or float(np.linalg.norm(np.subtract(have[1][2], want[2]))) < 2 * NEAR:
+        return None
+    mid, light = have[1][2][0], np.array([w[0] for w in want])     # от середины к краям контраст растёт не больше чем в RISE раз
+    room = RISE * (np.array([h[0] for h in have[1]]) - mid)
+    light = np.where(room < 0, np.maximum(light, light[2] + room), np.minimum(light, light[2] + np.maximum(room, 1e-3)))
+    return Foil(have[0], have[1], tuple((float(v), *w[1:]) for v, w in zip(light, want)))
+
+
+def _shine(lab: np.ndarray, x: Foil) -> np.ndarray:
+    """Те же складки, но светят как настоящие: светлота — с кривой рендера на кривую съёмки, цвет — тот, что у съёмки на ней."""
+    h, w = np.array(x.have), np.array(x.want)
+    low, high = np.r_[0.0, h[:, 0], 100.0], np.r_[0.0, w[:, 0], 100.0]
+    low, high = np.maximum.accumulate(low + np.arange(7) * 1e-3), np.maximum.accumulate(high + np.arange(7) * 1e-3)
+    L = np.interp(lab[..., 0], low, high)
+    ab = [np.interp(L, w[:, 0], w[:, j]) + 0.4 * (lab[..., j] - np.interp(lab[..., 0], h[:, 0], h[:, j])) for j in (1, 2)]
+    dim = np.clip(L / max(w[0, 0], 1.0), 0, 1)                     # темнее самой тёмной складки — и цвета меньше
+    return np.stack([L, ab[0] * dim, ab[1] * dim], -1)
+
+
+def paint(img: np.ndarray, shift: Shift | list[Shift] | None, wall: bool = False, mask: np.ndarray | None = None,
+          shine: Foil | None = None) -> np.ndarray:
+    """Кадр рендера RGB(A) → он же с кожей в нужном тоне и фольгой shine. wall — и тёплую стену сделать нейтральнее, как фон
+    студийных дублей (только на стыке, где кадры сравнивают в упор); mask (0–1) — где чехол: вне её не меняется ничего."""
     some = shift if isinstance(shift, list) else [shift] if shift else []
-    if not some and not wall:
+    if not some and not wall and not shine:
         return img
     lab = _lab(img)
+    if shine:
+        gold = _is_foil(lab, shine.cut, mask)[..., None]
+        lab = lab + (_shine(lab, shine).astype(np.float32) - lab) * gold
     L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]
-    w = _step(a, *SKIN)
+    w = _step(a, *SKIN) * (1 - gold[..., 0] if shine else 1.0)
     bg = (1 - w) * (1 - _step(b, 18.0, 28.0)) if wall else 0.0
     out = [L, a - 0.5 * a * bg, b - 0.42 * b * bg]
     for x in some:
@@ -169,41 +262,44 @@ def write(frames: list, rate: str, out: Path) -> None:
         raise RuntimeError(f"{out.name}: клип в новом тоне не собрался")
 
 
-def adapt(src: Path, out: Path, names, color: str = "cognac") -> Shift | None:
-    """Сцена рендера → out в тоне соседних планов. None — менять нечего, берётся src."""
+def adapt(src: Path, out: Path, names, color: str = "cognac", inside: bool = False) -> Shift | Foil | None:
+    """Сцена рендера → out в тоне соседних планов; inside — чехол в ней раскрыт, видна фольга. None — менять нечего, берётся src."""
     want = near(names, color)
-    if want is None:
+    if want is None and not inside:
         return None
     frames, rate = read(src)
     shift = by(own(frames[:: max(1, len(frames) // 6)], color), want, color)
-    if shift is None:
+    shine = foil(frames[:: max(1, len(frames) // 12)], names, color) if inside else None
+    if shift is None and shine is None:
         return None
-    write([paint(f, shift) for f in frames], rate, out)
-    return shift
+    write([paint(f, shift, shine=shine) for f in frames], rate, out)
+    return shift or shine
 
 
-def adapt_turn(src: Path, out: Path, before: str | None, after: str | None, cut: int) -> dict | None:
+def adapt_turn(src: Path, out: Path, before: str | None, after: str | None, cut: int, inside: bool = False) -> dict | Foil | None:
     """Клип перехода → out: тон идёт от плана before к плану after, склейка — на кадре cut. None — менять нечего, берётся src."""
-    if not any(near([n], c) for n in (before, after) if n for c in LIMIT):
+    if not inside and not any(near([n], c) for n in (before, after) if n for c in LIMIT):
         return None
     frames, rate = read(src)
     ends = turn(frames[:: max(1, len(frames) // 6)], before, after)
-    if not ends:
+    shine = foil(frames[:: max(1, len(frames) // 12)], [n for n in (after, before) if n]) if inside else None
+    if not ends and shine is None:
         return None
-    write([paint(f, at(ends, k, cut)) for k, f in enumerate(frames)], rate, out)
-    return ends
+    write([paint(f, at(ends, k, cut), shine=shine) for k, f in enumerate(frames)], rate, out)
+    return ends or shine
 
 
 def montage(props: dict, segments: list, public: Path, color: str, name_of=lambda n: n, memo: dict | None = None, log=print) -> list[str]:
     """Ролик дня: 3D-планы (sc_st_*, sc_mo_*) и 3D-переходы — в тоне настоящих планов рядом. Меняет только src наших клипов; memo —
     {новый файл: исходный клип}: вторая сборка того же ролика красит исходный клип, а не уже покрашенный. → что подогнано."""
-    memo = {} if memo is None else memo
+    from render3d.library_plan import opening
+    memo, shows = {} if memo is None else memo, opening()          # shows — клипы, где чехол раскрыт: в них ещё и фольга
     clips, done = props.get("clips") or [], []
     real = [None if str(sg.name).startswith("lib3d/") else name_of(sg.name) for sg in segments]
 
-    def fit(it: dict, names: list, how) -> None:
+    def fit(it: dict, names: list, how, inside: bool) -> None:
         src = memo.get(it["src"], it["src"])
-        tones = [near([n], c) for n in names if n for c in LIMIT]
+        tones = [near([n], c) for n in names if n for c in LIMIT] + ([foil_like([n for n in names if n])] if inside else [])
         if not any(tones):
             return
         out = f"{src.rsplit('.', 1)[0]}_t{zlib.crc32(repr((names, tones)).encode()):08x}.{src.rsplit('.', 1)[1]}"
@@ -218,16 +314,21 @@ def montage(props: dict, segments: list, public: Path, color: str, name_of=lambd
             log(f"  тон 3D-чехла: {Path(src).name} — как в {done[-1]} ({say(got)})")
     for k, c in enumerate(clips[:len(real)]):
         if str(c.get("lib3d") or "").startswith(("sc_st_", "sc_mo_")):
-            fit(c, [real[j] for j in (k - 1, k + 1) if 0 <= j < len(real) and real[j]], lambda a, b, n: adapt(a, b, n, color))
+            open_ = str(c["lib3d"]).rsplit("_", 1)[0] in shows
+            fit(c, [real[j] for j in (k - 1, k + 1) if 0 <= j < len(real) and real[j]],
+                lambda a, b, n, i=open_: adapt(a, b, n, color, i), open_)
     for x in props.get("sweeps") or []:
         k = next((i for i, c in enumerate(clips[:len(real)]) if c["from"] == x["at"]), None)
         if k:
-            fit(x, [real[k - 1], real[k]], lambda a, b, n, cut=x["pre"]: adapt_turn(a, b, *n, cut))
+            open_ = str(x.get("kind") or Path(x["src"]).name.rsplit("_", 2)[0]) in shows
+            fit(x, [real[k - 1], real[k]], lambda a, b, n, cut=x["pre"], i=open_: adapt_turn(a, b, *n, cut, i), open_)
     return done
 
 
 def say(got) -> str:
     """Сдвиг тона словами — в лог."""
+    if isinstance(got, Foil):
+        return f"фольга: светлота {got.have[2][0]:.0f} → {got.want[2][0]:.0f}"
     if isinstance(got, dict):
         return "; ".join(f"{c}: светлота ×{p[0]:.2f} → ×{q[0]:.2f}" for c, (p, q) in got.items())
     return f"светлота ×{got[0]:.2f}, a {got[1]:+.0f}, b {got[2]:+.0f}"

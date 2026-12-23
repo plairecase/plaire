@@ -8,6 +8,7 @@ config.json → releases: {дата: фильм из render3d/hybrid_film.FILMS}
 
 python -m planner.release            # положить фильм сегодняшнего дня, если он назначен и ещё не вышел
 python -m planner.release --check    # заранее: проверить назначенные фильмы, сохранить копии, пробный выпуск мимо Done
+Фильм пересобран, когда прежний уже лежит в папке дня, — файл там меняется на новый, если ролик ещё не публиковали.
 """
 from __future__ import annotations
 
@@ -157,6 +158,40 @@ def _number(drive, day: str, size: int) -> int:
     return next(mine, nums[-1] + 1 if nums else 1)
 
 
+def published(drive, folder: str) -> bool:
+    """Ролик из этой папки Done уже публикуют: вкладка пишет задание и ответ под номером папки на Диске (`_publish`, только
+    читаем). Не узнали — считаем, что да."""
+    try:
+        day, n = folder.rsplit("/", 1)
+        jid = drive.folder_ids(day).get(n)
+        return not jid or any(f["Name"] == f"{jid}.json" for q in ("queue", "done") for f in drive.list_files(f"_publish/{q}"))
+    except Exception:                                              # noqa: BLE001
+        return True
+
+
+def _out(drive, cfg: dict, date: str, name: str) -> dict | None:
+    """Этот фильм в манифесте дня; None — ещё не вышел."""
+    man = drive.read_json(f"{cfg['drive']['state']}/manifests/{date}.json", None) or {}
+    return next((i for i in man.get("items") or [] if i.get("film") == name), None)
+
+
+def refresh(drive, cfg: dict, date: str, name: str, log=print) -> bool:
+    """Фильм уже лежит в папке дня, а в запасе — новая проверенная сборка: меняется только файл видео, номер тот же. Лишь пока
+    ролик не публиковали: потом в папке должно лежать то, что увидели люди."""
+    d, it = cfg["drive"], _out(drive, cfg, date, name)
+    if not it:
+        return False
+    folder, file = f"{d['done']}/{it['files']['music']}".rsplit("/", 1)
+    here, size = _size(drive, folder, file), _size(drive, f"{d['state']}/{KEPT}", f"{name}.mp4")
+    if not here or not size or here == size or published(drive, folder):
+        return False
+    drive.copy(f"{d['state']}/{KEPT}/{name}.mp4", f"{folder}/{file}")
+    if not _arrived(drive, folder, file, size):
+        raise RuntimeError(f"{file} скопировался не целиком")
+    log(f"«{name}» → {folder}: новая сборка, {here / 1e6:.1f} → {size / 1e6:.1f} МБ")
+    return True
+
+
 def put(drive, cfg: dict, day: dt.date, log=print) -> str | None:
     """Фильм этого дня → Done. → «дата/номер»; None — фильма на этот день нет или он уже вышел. Прерванный запуск повторить
     безопасно: манифест пишется последним, до него всё ложится на те же места."""
@@ -168,7 +203,8 @@ def put(drive, cfg: dict, day: dt.date, log=print) -> str | None:
     at, mem = f"{d['state']}/manifests/{date}.json", f"{d['state']}/used.json"
     man = drive.read_json(at, None) or {}
     if any(i.get("film") == name for i in man.get("items") or []):
-        log(f"«{name}» на {date} уже в Done")
+        if not refresh(drive, cfg, date, name, log):
+            log(f"«{name}» на {date} уже в Done")
         return None
     src, size = master(drive, cfg, name)
     folder = f"{date}/{_number(drive, f'{d['done']}/{date}', size)}"
@@ -244,6 +280,9 @@ class Trial:
     def list_dirs(self, folder: str) -> list[str]:
         return self.d.list_dirs(self._at(folder))
 
+    def folder_ids(self, folder: str) -> dict:
+        return self.d.folder_ids(self._at(folder))
+
     def verify_remote(self, local: Path, path: str) -> bool:
         return self.d.verify_remote(local, self._at(path))
 
@@ -285,8 +324,9 @@ def bad_captions(caps: dict, m: hf.Film, others: list[dict]) -> list[str]:
 
 
 def check(drive, cfg: dict, today: dt.date, work: Path) -> list[str]:
-    """До срока: каждый назначенный фильм цел и годится, описания не повторяются → проверенная копия в запас. В конце —
-    пробный выпуск ближайшего мимо Done: те же шаги, что в сам день."""
+    """До срока: каждый назначенный фильм цел и годится, описания не повторяются → проверенная копия в запас (и в папку дня,
+    если там прежняя сборка, которую ещё не публиковали). В конце — пробный выпуск ближайшего мимо Done: те же шаги, что в сам
+    день."""
     d, errs = cfg["drive"], []
     left = {date: name for date, name in planned(cfg).items() if date >= today.isoformat()}
     if not left:
@@ -305,12 +345,14 @@ def check(drive, cfg: dict, today: dt.date, work: Path) -> list[str]:
             got = [_why(e)]
         if not got and size:
             drive.copy(new, f"{d['state']}/{KEPT}/{name}.mp4")
+            if _arrived(drive, f"{d['state']}/{KEPT}", f"{name}.mp4", size):
+                refresh(drive, cfg, date, name)                    # ночной запуск успел положить прежнюю сборку
         said.append(caps)
         print(f"{date} «{name}»: " + ("; ".join(got) or f"годится; «{caps['tiktok']}» · {caps['pinned_comment']}"), flush=True)
         errs += [f"{name}: {e}" for e in got]
-    if left and not errs:
-        date, trial = next(iter(left)), Trial(drive, f"{d['state']}/{TRIAL}")
-        day = dt.date.fromisoformat(date)
+    date = next((x for x, name in left.items() if not _out(drive, cfg, x, name)), None)
+    if date and not errs:
+        day, trial = dt.date.fromisoformat(date), Trial(drive, f"{d['state']}/{TRIAL}")
         folder = put(trial, cfg, day)
         names = sorted(f["Name"] for f in trial.list_files(f"{d['done']}/{folder}"))
         if names != sorted([VIDEO, *TEXTS.values()]) or put(trial, cfg, day) is not None:

@@ -44,6 +44,9 @@ class Disk:
     def list_dirs(self, folder):
         return sorted({p[len(folder) + 1:].split("/")[0] for p in self.f if p.startswith(folder + "/") and "/" in p[len(folder) + 1:]})
 
+    def folder_ids(self, folder):
+        return {n: f"папка {folder}/{n}" for n in self.list_dirs(folder)}
+
     def copy(self, src, path):
         self.f[path] = self.f[src]
 
@@ -111,6 +114,32 @@ def test_second_run_changes_nothing(disk):
     was = dict(disk.f)
     assert release.put(disk, CFG, DAY) is None and disk.f == was
     assert release.put(disk, CFG, dt.date(2026, 12, 23)) is None and disk.f == was
+
+
+@pytest.mark.parametrize("where", [None, "queue", "done"])
+def test_better_cut_replaces_the_unpublished_file_only(disk, monkeypatch, tmp_path, where):
+    """Проверка 23.12: ночной запуск кладёт фильм раньше, чем готова новая сборка. Номер папки владелец уже знает — меняется
+    только файл; ролик в очереди или опубликован — не трогаем."""
+    monkeypatch.setattr(release.time, "sleep", lambda s: None)
+    monkeypatch.setattr(release, "bad_file", lambda p, m: [])
+    release.put(disk, CFG, DAY)
+    was, film = dict(disk.f), "Done/2026-12-24/1/video_music.mp4"
+    disk.f["Done/_film_TEST/hybrid_two.mp4"] = b"new" * 9
+    if where:
+        monkeypatch.setattr(disk, "folder_ids", lambda folder: {"1": "ID-ПАПКИ"})
+        disk.put(f"_publish/{where}/ID-ПАПКИ.json", {})
+    assert release.check(disk, CFG, DAY, tmp_path) == []
+    assert disk.f["_autoedit_state/film/release/two.mp4"] == b"new" * 9
+    assert disk.f[film] == (was[film] if where else b"new" * 9)
+    assert {k: v for k, v in disk.f.items() if k in was and k not in (film, "Done/_film_TEST/hybrid_two.mp4")} == \
+        {k: v for k, v in was.items() if k not in (film, "Done/_film_TEST/hybrid_two.mp4")}
+    assert release.put(disk, CFG, DAY) is None                                       # и утренний запуск ничего не добавит
+    assert disk.list_dirs("Done/2026-12-24") == ["1"]
+
+
+def test_unknown_publication_state_means_hands_off(disk, monkeypatch):
+    monkeypatch.setattr(disk, "folder_ids", lambda folder: 1 / 0)
+    assert release.published(disk, "Done/2026-12-24/1") and release.published(Disk(), "Done/2026-12-24/1")
 
 
 @pytest.mark.parametrize("step", ["copy", "upload_dir", "verify_remote", "write_json"])

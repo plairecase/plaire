@@ -87,8 +87,8 @@ def _plan():
 
 def test_daily_montage_touches_only_our_clips(monkeypatch, tmp_path):
     got = []
-    monkeypatch.setattr(le, "adapt", lambda src, out, names, color: got.append((src.name, out.name, tuple(names))) or (0.8, 2.0, 9.0, 45.0))
-    monkeypatch.setattr(le, "adapt_turn", lambda src, out, a, b, cut: got.append((src.name, out.name, (a, b), cut)) or
+    monkeypatch.setattr(le, "adapt", lambda src, out, names, color, inside: got.append((src.name, out.name, tuple(names))) or (0.8, 2.0, 9.0, 45.0))
+    monkeypatch.setattr(le, "adapt_turn", lambda src, out, a, b, cut, inside: got.append((src.name, out.name, (a, b), cut)) or
                         {"cognac": (le.Shift(1, 0, 0, 45), le.Shift(0.8, 2, 9, 45))})
     props, segs = _plan()
     memo, of = {}, lambda n: "IMG_1440.MOV" if "задом" in n else n
@@ -113,6 +113,61 @@ def test_daily_montage_survives_a_failure_and_needs_a_measured_take(monkeypatch,
     for f in ("adapt", "adapt_turn"):
         monkeypatch.setattr(le, f, lambda *a: pytest.fail("замера нет — клип как есть"))
     assert le.montage(props, [NS(name=f"новый{k}.mov") for k in range(4)], tmp_path, "black", log=lambda m: None) == []
+
+
+# ------------------------------------------------------------------ фольга упаковок
+def _inside(foil=(36, 2.6, 38), strap=(60, 14, 38)):
+    """Раскрытый чехол: кожа, ремешок, фольга в складках, магнит и стена — полосами; складки — светлота ±10 вдоль полосы."""
+    rows = {n: np.tile(np.float32(LAB[n]), (60, 160, 1)) for n in ("кожа", "магнит", "стена", "чёрная кожа")}
+    rows["ремешок"], rows["фольга"] = (np.tile(np.float32(x), (60, 160, 1)) for x in (strap, foil))
+    rows["фольга"][..., 0] += 10 * np.sin(np.linspace(0, 8 * np.pi, 160))
+    img = np.clip(cv2.cvtColor(np.vstack(list(rows.values())), cv2.COLOR_LAB2RGB) * 255 + 0.5, 0, 255).astype(np.uint8)
+    return img, {n: slice(60 * k + 6, 60 * k + 54) for k, n in enumerate(rows)}
+
+
+@pytest.mark.parametrize("take", ["-6741131299191009673.MP4", "IMG_1440.MOV", "ещё не замерен"])
+def test_foil_shines_like_the_real_one_and_nothing_else_moves(take):
+    """Разбор 23.12: в «Two» фантики над водой были болотными, а в следующем настоящем кадре — кремовые."""
+    img, at = _inside()
+    x = le.foil([img], [take])
+    out = le.paint(img, None, shine=x)
+    lab, new = le._lab(img), le._lab(out)
+    want = le.foil_like([take])
+    assert np.linalg.norm(np.median(new[at["фольга"]].reshape(-1, 3), axis=0) - want[2]) < 6, take
+    for n in ("кожа", "ремешок", "магнит", "стена", "чёрная кожа"):
+        assert np.abs(new[at[n]] - lab[at[n]]).max() < 1.5, n
+    a, b = (v[at["фольга"]][10, :, 0] for v in (lab, new))
+    assert np.corrcoef(a, b)[0, 1] > 0.97 and 1.0 <= (b.max() - b.min()) / (a.max() - a.min()) <= le.RISE + 0.1   # складки те же
+
+
+def test_foil_of_the_black_case_and_only_inside_the_mask():
+    img, at = _inside(foil=(52, 10.4, 49), strap=(12, 0.5, 0.5))
+    x = le.foil([img], ["IMG_2007.MOV"], "black")
+    half = np.zeros(img.shape[:2], np.float32)
+    half[:, :80] = 1
+    out = le._lab(le.paint(img, None, mask=half, shine=x))[at["фольга"]]
+    assert np.median(out[:, :70, 0]) > 70 and np.abs(out[:, 90:] - le._lab(img)[at["фольга"]][:, 90:]).max() < 1.0
+    assert le.foil([img[at["кожа"]]], ["IMG_2007.MOV"]) is None                     # чехол закрыт — фольги нет
+    good, at = _inside(foil=le.foil_like(["IMG_1278.mov"])[2])
+    assert le.foil([good], ["IMG_1278.mov"]) is None                                # уже такая
+
+
+def test_foil_table_goes_from_fold_to_glare():
+    t = le._json()["foil"]
+    assert t[""] and set(t) - {""} <= set(le.table())
+    for name, rows in t.items():
+        assert len(rows) == len(le.STEPS) and [r[0] for r in rows] == sorted(r[0] for r in rows), name
+        assert all(15 < L < 95 and np.hypot(a, b) <= 58 for L, a, b in rows), name      # «Слишком яркие цвета» — кислотного нет
+
+
+def test_open_scenes_get_their_foil_even_from_a_new_take(monkeypatch, tmp_path):
+    got = []
+    monkeypatch.setattr(le, "adapt", lambda src, out, names, color, inside: got.append(inside) or le.Foil(76.0, ((40, 3, 38),) * 5, ((70, 7, 20),) * 5))
+    props, segs = _plan()
+    props["clips"][1]["lib3d"], props["sweeps"] = "sc_st_lid_cognac", []
+    said = []
+    assert le.montage(props, [NS(name="новый.mov"), *segs[1:2], NS(name="новый 2.mov"), segs[3]], tmp_path, "cognac", log=said.append)
+    assert got == [True] and "фольга: светлота 40 → 70" in said[0]
 
 
 def _alpha(names=tuple(LAB)):

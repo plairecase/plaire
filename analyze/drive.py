@@ -74,6 +74,11 @@ def list_dirs(folder: str) -> list[str]:
     return [d["Name"] for d in json.loads(out or "[]")]
 
 
+def folder_ids(folder: str) -> dict[str, str]:
+    """{имя подпапки: её ID на Диске}. В журнал запуска не печатать: он открыт всем."""
+    return {d["Name"]: d["ID"] for d in json.loads(_run("lsjson", f"{REMOTE}{folder}", "--dirs-only") or "[]")}
+
+
 def download(folder: str, name: str, dest: Path, size: int | None = None, file_id: str | None = None) -> Path:
     """Скачать файл; если в кеше уже лежит файл того же размера — не качать.
     Сначала по пути, при ошибке — по ID файла на Диске (не зависит от пробелов и спецсимволов в имени)."""

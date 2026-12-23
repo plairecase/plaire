@@ -51,6 +51,7 @@ class Shot:
     slow: tuple = ()                                               # секунды исходника, между которыми время идёт вдвое медленнее
     melt: int = 0                                                  # кадров наплыва: поза та же, а свет 3D и съёмки чуть разный
     masks: tuple = ()                                              # что перед надписью: (предмет, секунда исходника, точки — matte)
+    hold: tuple = ()                                               # (секунда после склейки, px): кадр плавно едет за чехлом — он под логотипом
 
     @property
     def three_d(self) -> bool:
@@ -95,7 +96,8 @@ FILMS = {f.name: f for f in (
         Shot("sc_mx_lake_cognac", -2),
         Shot("-6741131299191009673.MP4", 3, 6.30, masks=TERRACE_OPEN),
         Shot("IMG_2012.MOV", 4.5, 7.233, shut=8.00, masks=TABLE_SHUT),      # щелчок — на долю 6
-        Shot("IMG_1438.MOV", 9, 0.30, "end", base=(1.42, 28.0, 150.0), over=1.5, glide=(-57.0, -158.0)),
+        Shot("IMG_1438.MOV", 9, 0.30, "end", base=(1.42, 28.0, 150.0), over=1.5, glide=(-57.0, -158.0),
+             hold=((0, 0), (0.6, -8), (1.0, -38), (1.4, -57), (1.8, -66), (2.2, -103))),
     ), 13.5, (("tr_slam", "cognac", 9),), (
         Line("How many condoms", -8, -2, size=86, enter="stay"),
         Line("for one date?", -7, -2, y=TOP + 95, size=86, steps=(-7, -6.5, -6)),
@@ -121,7 +123,8 @@ FILMS = {f.name: f for f in (
         Shot("IMG_2007.MOV", -2, 0.843, masks=BAG_OUT),
         Shot("sc_mx_hall_black", 1.75),
         Shot("IMG_2007.MOV", 5.75, 8.58, shut=9.43, masks=BAG_SHUT),        # щелчок — на долю 7, с басом
-        Shot("IMG_1384.MOV", 9, 0.30, "end", base=(1.36, -62.0, 150.0), over=1.5),
+        Shot("IMG_1384.MOV", 9, 0.30, "end", base=(1.36, -62.0, 150.0), over=1.5,
+             hold=((0, -44), (0.5, -38), (1.0, 2), (1.5, 30), (2.0, 38), (2.5, 60), (3.05, 36))),
     ), 13.5, (("tr_doors", "black", 9),), (
         Line("Dress code:", -2, 2.9, size=120, ink="flip", enter="stay"),
         Line("black.", -0.45, 2.9, y=TOP + 130, size=120, ink="flip"),
@@ -210,6 +213,8 @@ def camera(s: Shot, t: float, d: float) -> tuple[float, float, float]:
     k *= {"drift": 1 + 0.035 * t / d}.get(s.move, 1.0)
     k -= 0.05 * _smooth(t / d) if s.move == "end" else 0.0         # конец чуть отъезжает
     g = 1 - _smooth(t / GLIDE)
+    if s.hold:
+        x += float(np.interp(np.linspace(t - 0.2, t + 0.2, 9), *zip(*s.hold)).mean())
     return k, x + s.glide[0] * g, y + s.glide[1] * g
 
 
@@ -350,19 +355,20 @@ class Stage:
 
 
 def tones(m: Film, work: Path, stage: Stage) -> tuple[dict, dict]:
-    """Тон 3D-чехла — по настоящему в соседних планах (leather): {номер плана: сдвиг}, {кадр склейки перехода: сдвиги от плана
-    до склейки к плану после}. Сцену ведём к плану после неё: на этой склейке поза та же и чехлы сравнивают в упор."""
+    """Тон 3D-чехла — по настоящему в соседних планах (leather): {номер плана: (сдвиг кожи, фольга)}, {кадр склейки перехода:
+    сдвиги от плана до склейки к плану после}. Сцену ведём к плану после неё: на этой склейке поза та же и чехлы сравнивают в упор."""
     t = timing(m)
     src = [None if c["shot"].three_d else c["shot"].src for c in t]
 
-    def shift(k: int, c: dict) -> leather.Shift | None:
-        want, mask = leather.near([n for n in src[k + 1:k + 2] if n], m.color), stage.mask[k].get("case")
-        if want is None or (mask is None and m.color == "black"):
-            return None
+    def shift(k: int, c: dict) -> tuple[leather.Shift | None, leather.Foil | None]:
+        after, mask = [n for n in src[k + 1:k + 2] if n], stage.mask[k].get("case")
+        want = leather.near(after, m.color)
         got = [x.copy() for x in _raw(take_file(work, k, c["shot"]), "rgb24", round(c["src"] * FPS), c["n"])][::8]
         if mask is not None:                                       # с маской меряем и меняем только сам чехол
             got = [np.dstack([x, cv2.resize(v, (x.shape[1], x.shape[0]))]) for x, v in zip(got, mask[::8])]
-        return leather.by(leather.own(got, m.color), want, m.color, leather.SCENE)
+        skin = None if want is None or (mask is None and m.color == "black") else \
+            leather.by(leather.own(got, m.color), want, m.color, leather.SCENE)
+        return skin, leather.foil(got, after, m.color) if mask is not None and scene(c["shot"]) in hero.OPENING else None
     shots = {k: shift(k, c) for k, c in enumerate(t) if c["shot"].three_d}
     turns = {}
     for x in sweeps(m):
@@ -393,7 +399,7 @@ def frames(m: Film, work: Path, size: tuple = (W, H)):
             if hit is not None:                                    # чехол шлёпнулся на кадр — план вздрагивает
                 cam = (cam[0] * (1 + 0.10 * (1 - fc.ease(hit / 7))), cam[1], cam[2])
             im = _place(im, cam, size)
-            img = (leather.paint(im, tone[k], mask=stage.front(f)) if s.three_d and tone[k] else im).astype(np.float32)
+            img = (leather.paint(im, tone[k][0], mask=stage.front(f), shine=tone[k][1]) if s.three_d and any(tone[k]) else im).astype(np.float32)
             if j < s.melt:
                 img = last + (img - last) * _smooth((j + 1) / (s.melt + 1))
             clean = img.copy() if j == c["n"] - 1 else None
@@ -462,6 +468,28 @@ def cues(m: Film, sfx: Path) -> list[dict]:
     return sorted(out, key=lambda c: c["t"])
 
 
+LIFT = (6.0, 9.0)                                                  # дБ: насколько вступление тише бита и насколько его можно поднять
+
+
+def lift(m: Film, music: Path, out: Path) -> tuple[Path, float]:
+    """Трек с начала ролика, где тихое вступление поднято. Хук звучал на 10–18 дБ тише бита — в ленте первые секунды казались
+    немыми (владелец 15.12: «Не было музыки»). Усиление одно на всё вступление и спадает за миг до удара: громкость по ходу не
+    гуляет («музыка волнами», 04.12), а вступление бита остаётся ударом. → (файл, на сколько дБ поднято)"""
+    from audio import music as ms, physics
+    x = physics.load(music)[round((m.drop + m.shots[0].beat * m.beat) * physics.SR):]
+    k = round(-m.shots[0].beat * m.beat * physics.SR)
+    quiet, loud = physics.lufs(x[:k]), physics.lufs(x[k:k + 6 * physics.SR])
+    up = min(max(loud - LIFT[0] - quiet, 0.0), LIFT[1])
+    if up >= 0.5:
+        n = round(0.12 * physics.SR)
+        g = np.ones(len(x))
+        g[:k - n] = 10 ** (up / 20)
+        g[k - n:k] = 1 + (10 ** (up / 20) - 1) * (0.5 + 0.5 * np.cos(np.linspace(0, np.pi, n)))
+        x = x * g[:, None]
+    ms._write_f32(x[:round((total(m) / FPS + 1) * physics.SR)], out)
+    return out, up
+
+
 def sound(m: Film, music: Path, sfx: Path, out: Path, listing: list[str], fetch=None, seed: int = 22) -> dict:
     """Звук ролика. listing — имена файлов папки SFX; fetch(имя) — принести файл в sfx (в CI — с Диска)."""
     from audio import live_click, mix, music as ms
@@ -475,8 +503,9 @@ def sound(m: Film, music: Path, sfx: Path, out: Path, listing: list[str], fetch=
         if fetch and not (sfx / name).exists():
             fetch(name)
     got = [c for c in got if (sfx / c["file"]).exists()]
-    track = ms.Track(file=music.name, title="", bpm=60 / m.beat, start_s=m.drop + m.shots[0].beat * m.beat)
-    r = ms.render(track, music, got, sfx, long, out)
+    tune, up = lift(m, music, out.with_name("music_lift.wav"))
+    print(f"  вступление музыки: +{up:.1f} дБ", flush=True)
+    r = ms.render(ms.Track(file=music.name, title="", bpm=60 / m.beat, start_s=0.0), tune, got, sfx, long, out)
     return {"lufs": r["lufs"], "peak": r["true_peak"], "sfx": [(round(c["t"], 2), c["kind"], c["file"]) for c in got]}
 
 
