@@ -488,16 +488,21 @@ def want_real(ctx) -> bool:
     return len(past) >= n - 1 and not any(past[-(n - 1):] if n > 1 else [])
 
 
+def _closed(ctx, s: dict, color: str | None) -> bool:
+    """Студийный план закрытого чехла этого цвета (годится под логотип)."""
+    vis = caster.v(s)
+    return s["shot"]["id"] not in (getattr(ctx, "bad_shots", None) or ()) and vis.get("color") == color \
+        and vis.get("world") == "studio_paper" and vis.get("start_state") == vis.get("end_state") == "closed"
+
+
 def _pack_real(ctx, shots: list[dict], got: dict, dur: float, card_s: float) -> dict | None:
     """Студийный план закрытого чехла того же цвета: чехол целиком, логотипу есть место."""
     from planner import script_video as sv
-    bad = getattr(ctx, "bad_shots", None) or set()
     used = {c["shot"]["shot"]["id"] for c in got["chosen"]}
     best = None
     for s in shots:
         vis = caster.v(s)
-        if s["shot"]["id"] in bad | used or vis.get("color") != got["color"] or vis.get("world") != "studio_paper" \
-                or not (vis.get("start_state") == vis.get("end_state") == "closed"):
+        if s["shot"]["id"] in used or not _closed(ctx, s, got["color"]):
             continue
         lo, hi = s["shot"]["start"] + caster.EDGE, s["shot"]["end"] - caster.EDGE - dur
         for k in range(int(max(-1.0, hi - lo) / 0.25) + 1 if hi >= lo else 0):
@@ -568,7 +573,8 @@ def build(ctx, script: dict, unit: float, bpm: float) -> tuple[dict, dict, float
     if (getattr(ctx, "story", None) or {}).get("own_hands"):
         if got["elsewhere"]:
             raise ValueError(f"длина: на {bpm:.0f} BPM сцена не встаёт — действие уходит в другое место")
-        if script.get("act3d") and not act and closers(ctx, script):
+        # на другом треке встанет — если есть и сцена, и студия под логотип (режиссёр мог забраковать любую из них)
+        if script.get("act3d") and not act and closers(ctx, script) and any(_closed(ctx, s, sc.get("color")) for s in ctx.shots):
             raise ValueError(f"длина: на {bpm:.0f} BPM не встаёт 3D-сцена, под которую написаны строки")
     end, card_s, note = pack(ctx, sc, got, unit, bpm, real or act)
     if end is None and real:                                 # студии этого цвета и длины нет — сцена Blender

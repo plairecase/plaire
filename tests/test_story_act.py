@@ -181,6 +181,21 @@ def test_lines_written_for_the_scene_wait_for_a_track_where_it_fits():
     assert not acts(script_video.build(c, script(act3d=True), track(92), motion_on=True))
 
 
+def test_director_turns_down_the_scene_or_the_studio_and_the_video_is_cut_from_footage():
+    """Режиссёр просит другой план вместо 3D (бит 2 или 3) или вместо студии: ролик собирается сразу, а не после шести
+    треков, на которых «3D-сцена не встаёт»."""
+    from agents import fixes
+    shots, sc = [take("a", WHOLE), studio()], script(act3d=True)
+    p = build(shots, sc)
+    for n, gone in ((2, f"lib3d:{CID}"), (3, f"lib3d:{CID}"), (story.BEAT_N, "st#0.00-5.00")):
+        new, bad, notes = fixes.apply(sc, [{"op": "swap_shot", "beat": n}], p.cast)
+        assert bad == {gone}, (n, bad, notes)
+        c = world(shots)
+        c.bad_shots, c.story["own_hands"] = set(bad), True
+        q = script_video.build(c, new, track(120), motion_on=True)
+        assert not acts(q) and [s.name for s in real(q)][:3] == ["a.mov"] * 3
+
+
 def test_memory_knows_the_days_with_an_open_case_in_3d():
     days = [{"date": "2026-12-20", "scenes3d": [SHOT]}, {"date": "2026-12-22", "tr3d": ["tr_open"]},
             {"date": "2026-12-23", "scenes3d": ["sc_mo_table"], "tr3d": ["tr_doors"]}]
