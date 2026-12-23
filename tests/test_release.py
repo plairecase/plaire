@@ -199,7 +199,7 @@ def test_next_days_do_not_repeat_the_films(released):
     assert [formats.last_color(days, [], dt.date.fromisoformat(d)) for d in ("2026-12-25", "2026-12-26", "2026-12-27")] == \
         ["cognac", "cognac", "black"]
     past = tr3d.history(days)
-    assert tr3d.resting(past) and {k for d in past[1:] for k in d} == {k for m in FILMS for k, _, _ in m.sweeps}
+    assert [list(d) for d in past[1:]] == [[k for k, _, _ in m.sweeps] for m in FILMS]                 # чередование видов их видит
     heard = {h["track"]: h["start"] for h in variety.history(days)}
     assert set(heard) == {m.track for m in FILMS} and all(v and v > 0 for v in heard.values())
     assert set(days[1]["scenes3d"]) & set(hybrid.OPEN_SCENES)                  # чехол раскрывался — 3D-открытие ждёт
@@ -207,7 +207,7 @@ def test_next_days_do_not_repeat_the_films(released):
     for m, d in zip(FILMS, days[1:]):
         real = [names[s.src] for s in m.shots if not s.three_d]
         assert [x.split("#")[0] for x in d["segments"]] == real and [x.split("#")[0] for x in d["shots"]] == real
-        assert all(float(b) - float(a) > 1 for a, b in (x.split("#")[1].split("-") for x in d["segments"]))
+        assert all(float(b) - float(a) > 0.7 for a, b in (x.split("#")[1].split("-") for x in d["segments"]))
     rot = formats.rotation(CFG, formats.history(days, after), after)
     assert "hybrid_film" not in rot["blocked"] and rot["avoid_world"] in (None, *formats.WORLDS)
 

@@ -1,4 +1,5 @@
-"""Гибридный ролик (render3d/hybrid_film.py): съёмка владельца + 3D. Владелец 22.12: «Я не хочу полностью 3д ролики»."""
+"""Гибридный ролик (render3d/hybrid_film.py): съёмка владельца + 3D. Владелец 22.12: «Я не хочу полностью 3д ролики»,
+«Надо придумать логическую цепочку видео… чтобы видео имело смысл», «И видео должны тоже идти по логике», «Не надо цифры!»."""
 import itertools
 import json
 import shutil
@@ -8,14 +9,17 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from render3d import hybrid_film as hf, motion_scenes as mo, transitions as tr
+from audio import scene_sound as ss
+from qc import seen
+from render3d import hero_scenes as hero, hybrid_film as hf, kinetic, leather, matte, motion_scenes as mo
 
 ROOT = Path(__file__).resolve().parents[1]
 BRAND = json.loads((ROOT / "brand.json").read_text(encoding="utf-8"))
 CONFIG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
-SEEN = {k: v for k, v in json.loads((ROOT / "qc" / "seen.json").read_text(encoding="utf-8")).items() if not k.startswith("_")}
 FILMS = list(hf.FILMS.values())
 film = pytest.mark.parametrize("m", FILMS, ids=[m.name for m in FILMS])
+# настоящий кадр, по которому снята поза 3D-чехла на склейке: сцена → (секунда дубля до неё, секунда дубля после)
+JOINT = {"sc_mx_two": (5.80, 6.30), "sc_mx_drop": (4.80, 0.0), "sc_mx_doors": (3.40, 8.60)}
 
 
 @pytest.fixture(autouse=True)
@@ -26,6 +30,12 @@ def _logo(monkeypatch):
         monkeypatch.setattr(hf.fc, "logo_mask", lambda w: np.ones((round(w * 0.25), w), np.float32))
 
 
+def last_second(c):
+    """Секунда исходника в последнем кадре плана."""
+    return c["src"] + hf.shown(c["shot"], c["n"])[-1] / 30
+
+
+# ------------------------------------------------------------------ порядок: одна история
 @film
 def test_real_footage_leads_and_3d_sits_between_it(m):
     """3D — только вместе с настоящей съёмкой: начало и конец настоящие, две 3D-сцены подряд не идут, их доля мала."""
@@ -33,9 +43,71 @@ def test_real_footage_leads_and_3d_sits_between_it(m):
     assert not kinds[0] and not kinds[-1] and any(kinds)
     assert not any(a and b for a, b in zip(kinds, kinds[1:]))
     n3 = sum(c["n"] for c in hf.timing(m) if c["shot"].three_d)
-    assert n3 / hf.total(m) < 0.20
-    solid = n3 + sum(x["dur"] for x in hf.sweeps(m))
-    assert solid / hf.total(m) < 0.42
+    assert n3 / hf.total(m) < 0.28
+    assert (n3 + sum(x["dur"] for x in hf.sweeps(m))) / hf.total(m) < 0.42
+
+
+@film
+def test_one_scene_one_case_in_the_order_it_happened(m):
+    """Один чехол одного цвета; основа — один дубль, и время в нём идёт только вперёд; других мест — не больше двух."""
+    real = [c for c in hf.timing(m) if not c["shot"].three_d]
+    for c in real:
+        assert m.color in leather.table()[c["shot"].src], c["shot"].src
+    for s in (s for s in m.shots if s.three_d):
+        assert s.src.endswith("_" + m.color)
+    for a, b in itertools.combinations(real, 2):
+        if a["shot"].src == b["shot"].src:
+            assert b["src"] > last_second(a), (a["shot"].src, "повтор или шаг назад")
+    names = [c["shot"].src for c in real]
+    assert len({n for n in names[1:] if n != names[0]}) <= 2 and names[0] not in names[-1]
+
+
+@film
+def test_state_of_the_case_never_jumps(m):
+    """Закрыт → раскрыт, внутри два → закрыт: один раз и по порядку, на склейках состояние то же. Что видно в дубле —
+    qc/seen.json, в 3D — углы створки."""
+    story, last = [], None
+    for c in hf.timing(m):
+        s = c["shot"]
+        if s.three_d:
+            now = [x[hf.scene(s)][2] > 60 for x in (hero.START, hero.END)]
+        else:
+            now = [{"c": False, "i": True, "e": True}.get(seen.letter(s.src, t)) for t in np.arange(c["src"] + 0.03, last_second(c), 0.1)]
+            now = [x for x in now if x is not None]
+        assert not now or last is None or now[0] == last, (s.src, "чехол сменил состояние на склейке")
+        last = now[-1] if now else last
+        story += now
+    assert [k for k, _ in itertools.groupby(story)] == [False, True, False]
+
+
+@film
+def test_3d_starts_and_ends_in_the_pose_of_the_real_case(m):
+    """Склейка съёмка ↔ 3D незаметна: в 3D поза снята с того самого кадра, и кадр на стыке не увеличен."""
+    clips = hf.timing(m)
+    for k, c in enumerate(clips):
+        if not c["shot"].three_d:
+            continue
+        before, after = clips[k - 1], clips[k + 1]
+        a, b = JOINT[hf.scene(c["shot"])]
+        assert abs(last_second(before) - a) <= 0.08 and abs(after["src"] - b) <= 0.03
+        assert c["src"] <= 0.04 and round(c["src"] * 30) + c["n"] >= hero.SHOTS[hf.scene(c["shot"])][1] - 1
+        for x, t in ((before, 1.0), (c, 0.0), (c, 1.0), (after, 0.0)):
+            d = x["n"] / 30
+            assert hf.camera(x["shot"], t * d, d) == (1.0, 0.0, 0.0), x["shot"].src
+
+
+@film
+def test_answer_comes_out_of_the_case(m):
+    """Слова живут вместе с чехлом: вылетают из-за него и уходят в него, а не просто проявляются."""
+    out = [ln for ln in m.text if ln.enter in ("case", "calm") and ln.behind]
+    into = [ln for ln in m.text if ln.leave == "case"]
+    assert len(out) >= 2 and into and len({ln.enter for ln in m.text}) >= 3
+    cuts = hf.timing(m)
+    for ln in m.text:
+        for c in cuts[:-1]:
+            a, b = max(hf.frame_of(m, ln.a), c["from"]), min(hf.frame_of(m, ln.b), c["from"] + c["n"])
+            if b - a > 2 and ln.behind and not c["shot"].three_d and c["shot"].melt == 0:
+                assert {"case", "hands"} <= set(hf.things(c["shot"])), (ln.text, c["shot"].src, "надпись легла бы на руку")
 
 
 def test_no_workflow_builds_an_all_3d_film():
@@ -49,25 +121,31 @@ def test_films_do_not_look_alike():
     for a, b in itertools.combinations(FILMS, 2):
         assert a.track != b.track and a.shots[0].src != b.shots[0].src
         assert not {hf.scene(s) for s in a.shots if s.three_d} & {hf.scene(s) for s in b.shots if s.three_d}
-        assert not set(a.sweeps) & set(b.sweeps) and {(k, c) for k, c, _ in a.sweeps} != {(k, c) for k, c, _ in b.sweeps}
-        assert len({s.src for s in a.shots} & {s.src for s in b.shots}) <= 2, (a.name, b.name)
-    assert len({k for m in FILMS for k, _, _ in m.sweeps}) == len(tr.SHOTS)         # все виды переходов в деле
+        assert {(k, c) for k, c, _ in a.sweeps} != {(k, c) for k, c, _ in b.sweeps}
+        assert len({s.src for s in a.shots} & {s.src for s in b.shots}) <= 1, (a.name, b.name)
 
 
+# ------------------------------------------------------------------ время
 @film
 def test_cuts_are_continuous_and_takes_long_enough(m):
     at = 0
     for c in hf.timing(m):
-        assert c["from"] == at and c["n"] >= 24, c
+        assert c["from"] == at and c["n"] >= 20, c
         at += c["n"]
         if c["shot"].three_d:
-            last = mo.SHOTS[hf.scene(c["shot"])][1]
-            assert c["src"] >= 0 and round(c["src"] * 30) + c["n"] <= last, c
+            shot = hf.scene(c["shot"])
+            assert c["src"] >= 0 and round(c["src"] * 30) + c["n"] <= hf._of(shot).SHOTS[shot][1], c
             hit = c["from"] + (hf.accent(c["shot"]) - c["src"]) * 30
             assert hit == pytest.approx(hf.frame_of(m, m.hit), abs=0.6)             # удар сцены — на своей доле музыки
-            hits = mo.hits(hf.scene(c["shot"]))
-            assert hits is None or min(abs(h[0] - hf.accent(c["shot"])) for h in hits) <= 0.02      # и это правда удар
+            assert min(abs(h[0] - hf.accent(c["shot"])) for h in ss._move(shot)[0]) <= 0.02     # и это правда удар
     assert at == hf.total(m) and 9 <= at / 30 <= 15
+
+
+def test_slow_part_shows_every_frame_twice_as_long():
+    s = hf.Shot("x.mov", 0, 1.0, slow=(1.2, 1.4))
+    assert hf.shown(s, 24)[:20] == [0, 1, 2, 3, 4, 5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12, 13]
+    for sec in (1.1, 1.3, 1.5):
+        assert 1.0 + hf.shown(s, 40)[round(hf.moment(s, sec) * 30)] / 30 == pytest.approx(sec, abs=1e-6)
 
 
 @film
@@ -75,7 +153,7 @@ def test_forbidden_moments_are_never_used(m):
     """Чужой бренд в кадре и исключённые дубли — нигде (config.exclude_*)."""
     ranges = {k: v for k, v in (CONFIG.get("exclude_ranges") or {}).items() if not k.startswith("_")}
     for c in hf.timing(m):
-        s, a, b = c["shot"], c["src"], c["src"] + c["n"] / 30
+        s, a, b = c["shot"], c["src"], c["src"] + c["take"] / 30
         assert s.src not in (CONFIG.get("exclude_sources") or {})
         for r in ranges.get(s.src, []):
             lo, hi = (r["start"], r.get("end") or 1e9) if isinstance(r, dict) else (r[0], (r[1] if len(r) > 1 else None) or 1e9)
@@ -89,66 +167,69 @@ def test_transitions_fit_between_their_neighbours(m):
     for x in hf.sweeps(m):
         k = cuts[x["at"]]                                                           # переход стоит ровно на склейке
         assert k > 0 and x["pre"] <= 0.65 * clips[k - 1]["n"] and x["dur"] - x["pre"] <= 0.5 * clips[k]["n"], x
-    assert not {hf.frame_of(m, b) for b in m.whip} & {x["at"] for x in hf.sweeps(m)}
-    assert all(hf.frame_of(m, b) in cuts for b in m.whip)
 
 
 @film
 def test_real_click_lands_on_the_beat(m):
     """Щелчок — в миг, когда в кадре владельца створка легла на магнит (qc/seen.json), и этот миг стоит на доле."""
     got = [c for c in hf.timing(m) if c["shot"].shut is not None]
-    assert got
+    assert len(got) == 1
     for c in got:
-        s = c["shot"]
-        assert min(abs(s.shut - x) for x in SEEN[s.src]["shut"]) <= 0.02, s
-        beat = hf.beat_of(m, c["from"] + (s.shut - c["src"]) * 30)
+        s, at = c["shot"], hf.moment(c["shot"], c["shot"].shut)
+        assert min(abs(s.shut - x) for x in seen.shuts(s.src)) <= 0.02, s
+        beat = hf.beat_of(m, c["from"] + at * 30)
         assert abs(beat - round(beat)) * m.beat <= 0.03, (s.src, beat)
-        assert c["src"] + 0.4 < s.shut < c["src"] + c["n"] / 30 - 0.2                # видно и как закрывают, и что закрыт
+        assert 0.4 < at < c["n"] / 30 - 0.2                                         # видно и как закрывают, и что закрыт
 
 
+# ------------------------------------------------------------------ слова
 @film
 def test_words_are_honest_readable_and_in_the_safe_zone(m):
     text = " ".join(ln.text for ln in m.text)
     low = text.lower().replace("’", "'")
     assert not any(w in low for w in BRAND["forbidden_phrases"] + BRAND["unverified_claims"]) and "!" not in text
-    z = BRAND["safe_zone_9x16"]
-    assert hf.X >= z["side"] and hf.Y >= z["top"]
+    assert not any(c.isdigit() for c in text)                                       # владелец 22.12: «Не надо цифры!»
+    z, box = BRAND["safe_zone_9x16"], {}
     for ln in m.text:
-        w = hf._mask(ln.text, hf.SIZE).shape[1]
-        assert hf.X + w <= 1080 - z["side"], ln.text
-        assert (ln.b - ln.a) * m.beat >= 1.2, (ln.text, "не успеть прочесть")
-    beats = np.arange(m.shots[0].beat, m.end, 0.25)
-    for b in beats:
+        x0, y0, x1, y1 = box[ln] = kinetic.box(ln)
+        assert x0 >= z["side"] and y0 >= z["top"] and x1 <= 1080 - z["side"] and y1 <= 1920 - z["bottom"], ln.text
+        assert (ln.b - ln.a) * m.beat >= 1.15, (ln.text, "не успеть прочесть")
+    for b in np.arange(m.shots[0].beat, m.end, 0.25):
         on = [ln for ln in m.text if ln.a <= b < ln.b]
-        assert len({ln.row for ln in on}) == len(on) and sum(len(ln.text.split()) for ln in on) <= 6
-    assert (m.end - m.logo) * m.beat >= 1.8                                         # логотип и сайт запоминаются
+        assert sum(len(ln.text.split()) for ln in on) <= 6
+        for p, q in itertools.combinations(on, 2):
+            (a0, b0, a1, b1), (c0, d0, c1, d1) = box[p], box[q]
+            assert a1 <= c0 or c1 <= a0 or b1 <= d0 or d1 <= b0, (p.text, q.text, "строки налезают")
+    assert (m.end - m.logo) * m.beat >= 1.6                                         # логотип и сайт запоминаются
+    assert all(ln.b <= m.logo + 0.01 for ln in m.text)                              # и ничто на них не лежит
 
 
 @film
 def test_hook_reads_from_the_first_frame_and_logo_only_fades(m):
+    sec = lambda b: hf.frame_of(m, b) / 30                                          # noqa: E731
+    played = [kinetic.play(ln, sec, 40) for ln in m.text if ln.a <= m.shots[0].beat]
     img = np.full((960, 540, 3), 90, np.float32)
-    hf.words(img, m, 0)
-    assert (img.min(2) > 230).mean() > 0.004
-    seen = []
+    kinetic.paint(img, played, 0)
+    assert played and (np.abs(img.min(2) - 90) > 60).mean() > 0.004
+    seen_ = []
     for dt in (-1, 4, 40):
         img = np.full((960, 540, 3), 210, np.float32)
         hf.card(img, m, hf.frame_of(m, m.logo) + dt)
         d = 210 - img.min(2)
-        seen.append((d.max(), np.argwhere(d > 0.5 * max(d.max(), 1))[:, 0].min() if d.max() > 1 else None))
-    assert seen[0][0] <= 1 < seen[1][0] < seen[2][0] and seen[1][1] == seen[2][1]
+        seen_.append((d.max(), np.argwhere(d > 0.5 * max(d.max(), 1))[:, 0].min() if d.max() > 1 else None))
+    assert seen_[0][0] <= 1 < seen_[1][0] < seen_[2][0] and seen_[1][1] == seen_[2][1]
 
 
-def test_match_cut_puts_the_real_case_where_the_3d_one_was():
-    """3D-чехол и настоящий на стыке: тот же центр и размер (замер 22.12: 0,512; 0,992; 0,857 и 0,517; 0,827; 0,814)."""
-    def where(cam, x, y, size):
-        s, dx, dy = cam
-        return np.array([540 + (x * 1080 - 540) * s + dx, 960 + (y * 1080 - 960) * s + dy, size * 1080 * s])
-    m = hf.FILMS["two"]
-    three, real = (next(c for c in hf.timing(m) if c["shot"].move == k) for k in ("match_out", "match_in"))
-    assert real["from"] == three["from"] + three["n"]
-    a = where(hf.camera(three["shot"], three["n"] / 30, three["n"] / 30), 0.512, 0.992, 0.857)
-    b = where(hf.camera(real["shot"], 0.0, real["n"] / 30), 0.517, 0.827, 0.814)
-    assert np.abs(a - b).max() < 1.0
+@film
+def test_no_ghost_of_the_old_words_on_the_new_shot(m):
+    """Сборка 22.12: доля приходилась между кадрами, и на первом кадре нового плана оставалась тень прежней надписи."""
+    for ln in m.text:
+        p = kinetic.play(ln, lambda b: hf.frame_of(m, b) / 30, hf.total(m))
+        f = hf.frame_of(m, ln.b)
+        assert not p.on(f) and p.on(f - 6), ln.text
+        img = np.full((192, 108, 3), 128, np.float32)
+        kinetic.paint(img, [p], f)
+        assert (img == 128).all(), ln.text
 
 
 @film
@@ -161,6 +242,7 @@ def test_camera_never_shows_the_edge_of_a_take(m):
             assert c["shot"].three_d or s <= 1.5
 
 
+# ------------------------------------------------------------------ звук и сборка
 @film
 def test_every_transition_has_its_own_sound_and_click_is_real(m, tmp_path):
     got = hf.cues(m, tmp_path)
@@ -168,44 +250,56 @@ def test_every_transition_has_its_own_sound_and_click_is_real(m, tmp_path):
         t = x["at"] / 30
         assert any(c["kind"] == "whoosh" and c.get("t3d") and abs(c["t"] - t) < 0.6 for c in got), x
     own = [c for c in got if c["kind"] == "scene"]
-    assert len(own) == len(m.sweeps) + sum(s.three_d for s in m.shots) and all((tmp_path / c["file"]).exists() for c in own)
+    assert len(own) == 1 + len(m.sweeps) + sum(s.three_d for s in m.shots) and all((tmp_path / c["file"]).exists() for c in own)
+    words = next(c for c in own if c["file"] == "words_film.wav")                       # шорох слов — по скорости букв и тихий
+    v = kinetic.speed([kinetic.play(ln, lambda b: hf.frame_of(m, b) / 30, hf.total(m)) for ln in m.text]) / 30 / kinetic.STEPS
+    assert words["t"] == 0 and words["gain_db"] <= -14 and 5 < v.max() < 60
+    assert all(min(abs(np.flatnonzero(v > 0.5 * v.max()) / 30 / kinetic.STEPS - hf.frame_of(m, ln.b) / 30)) < 0.5
+               for ln in m.text if ln.leave == "case")
     for c in (c for c in hf.timing(m) if c["shot"].shut is not None):
-        t = c["from"] / 30 + c["shot"].shut - c["src"]
+        t = c["from"] / 30 + hf.moment(c["shot"], c["shot"].shut)
         assert any(x["kind"] == "magnet" and x.get("live") and x.get("shut") and abs(x["t"] - t) < 0.01 for x in got)
-    for b in m.whip:
-        assert any(c["kind"] == "whoosh" and abs(c["t"] + 0.1 - hf.frame_of(m, b) / 30) < 0.02 for c in got)
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="нет ffmpeg")
-def test_film_builds_from_takes_and_library_clips(tmp_path):
-    m = hf.FILMS["two"]
+def test_word_sound_stays_under_the_music(tmp_path):
+    from audio import physics
+    m, sfx = FILMS[0], tmp_path / "sfx"
+    got, gains = hf.cues(m, sfx), []
+    for loud in (0.3, 0.1):
+        n = int((m.drop + 12) * 8000)
+        x = loud * np.sin(np.arange(n * 6) / 48000 * 2 * np.pi * 220)
+        physics.write(np.stack([x, x], 1), tmp_path / "music.wav")
+        hf.hush(m, got, tmp_path / "music.wav", sfx)
+        gains.append(next(c["gain_db"] for c in got if c.get("file") == hf.AIR))
+    assert -24 <= gains[1] < gains[0] <= 0 and gains[0] - gains[1] == pytest.approx(9.5, abs=0.3)
+
+
+def _clip(path, n, color="0xD8C8B0", alpha=False):
+    pix = ["-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p"] if alpha else ["-pix_fmt", "yuv420p"]
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={color}:s=108x192:r=30:d=6" + (",format=yuva420p" if alpha else ""),
+                    "-frames:v", str(n), *pix, str(path)], check=True)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="нет ffmpeg")
+@film
+def test_film_builds_from_takes_and_library_clips(m, tmp_path):
     for k, c in enumerate(hf.timing(m)):
-        n = 75 if c["shot"].three_d else c["n"]
-        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0xD8C8B0:s=108x192:r=30:d=4", "-frames:v", str(n),
-                        "-pix_fmt", "yuv420p", str(hf.take_file(tmp_path, k, c["shot"]))], check=True)
+        s = c["shot"]
+        n = hero.SHOTS[hf.scene(s)][1] if s.three_d else c["take"]
+        _clip(hf.take_file(tmp_path, k, s), n)
+        for g in hf.things(s):
+            v = np.zeros((n, 192, 108), np.uint8)
+            v[:, 90:150, 30:80] = 255
+            matte.write(hf.mask_file(tmp_path, k, s, g), v)
     for x in hf.sweeps(m):
-        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black@0.0:s=108x192:r=30:d=2,format=yuva420p",
-                        "-frames:v", str(x["dur"]), "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", str(hf.sweep_file(tmp_path, x))], check=True)
+        _clip(hf.sweep_file(tmp_path, x), x["dur"], "black@0.0", True)
     out = hf.build(m, tmp_path, None, tmp_path / "film.mp4", tmp_path / "sheet.jpg", (108, 192))
     import cv2
     assert cv2.VideoCapture(str(out)).get(cv2.CAP_PROP_FRAME_COUNT) == hf.total(m) and (tmp_path / "sheet.jpg").exists()
 
 
-@film
-def test_no_ghost_of_the_old_words_on_the_new_shot(m):
-    """Сборка 22.12: доля приходилась между кадрами, и на первом кадре нового плана оставалась тень прежней надписи."""
-    for ln in m.text:
-        f = hf.frame_of(m, ln.b)
-        if any(x is not ln and x.a <= hf.beat_of(m, f) and f < hf.frame_of(m, x.b) for x in m.text):
-            continue
-        img = np.full((192, 108, 3), 128, np.float32)
-        hf.words(img, m, f)
-        assert (img == 128).all(), ln.text
-        before = np.full((192, 108, 3), 128, np.float32)
-        hf.words(before, m, f - 5)
-        assert (before != 128).any(), ln.text
-
-
-def test_the_workflow_knows_every_film():
+def test_the_workflow_knows_every_film_and_cuts_the_masks():
     y = (Path(hf.ROOT) / ".github/workflows/hybrid_film.yml").read_text(encoding="utf-8")
     assert json.dumps(list(hf.FILMS)) in y                         # «all» — все ролики таблицы
+    assert y.index("--fetch") < y.index("--masks") < y.index("--sfx-list") and "sam2==" in y

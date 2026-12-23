@@ -58,7 +58,7 @@ def takes(m: hf.Film, index: dict, shots: list[dict]) -> list[dict]:
     for c in hf.timing(m):
         if c["shot"].three_d:
             continue
-        name, a, b = c["shot"].src, c["src"], c["src"] + c["n"] / hf.FPS
+        name, a, b = c["shot"].src, c["src"], c["src"] + c["take"] / hf.FPS
 
         def both(s: dict) -> float:
             return min(b, s["end"]) - max(a, s["start"])
@@ -89,13 +89,13 @@ def memory(m: hf.Film, date: str, got: list[dict], caps: dict) -> dict:
             "scenarios": [f"film|{m.name}"], "first_shots": [got[0]["shot"]], "shots": [x["shot"] for x in got],
             "templates": ["film"], "formats": [FORMAT], "worlds": [got[0]["world"]], "tracks": [m.track],
             "music": [{"track": m.track, "start": _start(m)}], "framings": [], "segments": [x["segment"] for x in got],
-            "text_behind": [False], "sfx": [], "mid3d": ["scene"], "scenes3d": _scenes(m), "tr3d": [k for k, _, _ in m.sweeps]}
+            "text_behind": [any(ln.behind for ln in m.text)], "sfx": [], "mid3d": ["scene"], "scenes3d": _scenes(m), "tr3d": [k for k, _, _ in m.sweeps]}
 
 
 def item(m: hf.Film, date: str, folder: str, got: list[dict], caps: dict) -> dict:
     """Ролик в манифесте дня: его читают архив, статистика и вечерние агенты."""
     cuts = hf.timing(m)
-    role = ["scene_3d" if c["shot"].three_d else "close_click" if c["shot"].shut else "hook" if not k else
+    role = ["scene_3d" if c["shot"].three_d else "hook" if not k else "close_click" if c["shot"].shut else
             "logo_end" if k == len(cuts) - 1 else "real_shot" for k, c in enumerate(cuts)]
     return {"id": f"{date}_{int(folder.rsplit('/', 1)[1]):02d}", "film": m.name, "type": "premium_product", "agent_type": "premium_product",
             "style": "premium", "template": "film", "purpose": "organic", "format": FORMAT, "script_id": _id(m, date),

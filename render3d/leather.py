@@ -6,8 +6,8 @@
 
 Замеры — `qc/leather.json`: медиана Lab кожи чехла по имени дубля, сделаны глазами по кадру (рамка на коже, без рук и бликов).
 Дубля нет в таблице или тон и так близок — клип идёт как есть. Чёрная кожа в дублях тоже разная; у переходов без фона 3D-чехол
-темнеет до настоящего, если тот темнее (на бумаге он почти чёрный), светлее не становится; в сценах чёрный не меняем — тени
-на стене от него не отличить.
+темнеет до настоящего, если тот темнее (на бумаге он почти чёрный), светлее не становится; в сценах чёрный меняем только по
+маске чехла (hero_scenes): без неё тени на стене от него не отличить.
 Чехол перехода летит из одного плана в другой — и тон его меняется вместе с миром за ним: на склейке он уже как во втором.
 """
 from __future__ import annotations
@@ -27,6 +27,7 @@ SKIN = (8.0, 12.0)                                                  # a* кож�
 DARK = ((8.0, 14.0), (36.0, 56.0))                                  # чёрная кожа: цветность и светлота ниже — фольга и магниты мимо
 LIMIT = {"cognac": ((0.75, 1.12), (-6.0, 9.0), (-4.0, 14.0)),       # светлота (доля), a*, b*: дальше рендер теряет объём
          "black": ((0.55, 1.0), (0.0, 1.5), (-2.5, 0.0))}           # чёрный — только темнее и нейтральнее: осветлённый серо-зелёный
+SCENE = {**LIMIT, "black": ((0.80, 1.0), (-2.5, 1.5), (-6.0, 0.0))}  # в сцене тёплый свет желтит и чёрную кожу — вернуть нейтральный
 NEAR = 4.0                                                         # ΔE: ближе — глаз разницы не видит
 STAY = (1.0, 0.0, 0.0)                                             # сдвиг, который ничего не меняет
 
@@ -87,12 +88,12 @@ def own(frames, color: str = "cognac") -> tuple | None:
     return tuple(float(x) for x in np.median(lab[(lab[:, 0] >= lo) & (lab[:, 0] <= hi)], axis=0))
 
 
-def by(have: tuple | None, want: tuple | None, color: str = "cognac") -> Shift | None:
-    """Сдвиг от тона рендера к нужному (в пределах LIMIT); None — менять нечего."""
+def by(have: tuple | None, want: tuple | None, color: str = "cognac", limit: dict = LIMIT) -> Shift | None:
+    """Сдвиг от тона рендера к нужному (в пределах limit); None — менять нечего."""
     if not have or not want or float(np.linalg.norm(np.subtract(want, have))) < NEAR:
         return None
     raw = want[0] / have[0], want[1] - have[1], want[2] - have[2]
-    s = Shift(*(float(np.clip(x, *lim)) for x, lim in zip(raw, LIMIT[color])), float(have[0]), color)
+    s = Shift(*(float(np.clip(x, *lim)) for x, lim in zip(raw, limit[color])), float(have[0]), color)
     return None if s[:3] == STAY else s
 
 
@@ -116,9 +117,9 @@ def at(ends: dict, k: int, cut: int) -> list[Shift]:
     return [Shift(*(p + (q - p) * t for p, q in zip(a[:4], b[:4])), c) for c, (a, b) in ends.items()]
 
 
-def paint(img: np.ndarray, shift: Shift | list[Shift] | None, wall: bool = False) -> np.ndarray:
+def paint(img: np.ndarray, shift: Shift | list[Shift] | None, wall: bool = False, mask: np.ndarray | None = None) -> np.ndarray:
     """Кадр рендера RGB(A) → он же с кожей в нужном тоне. wall — и тёплую стену сделать нейтральнее, как фон студийных
-    дублей (только на стыке, где кадры сравнивают в упор)."""
+    дублей (только на стыке, где кадры сравнивают в упор); mask (0–1) — где чехол: вне её не меняется ничего."""
     some = shift if isinstance(shift, list) else [shift] if shift else []
     if not some and not wall:
         return img
@@ -128,7 +129,7 @@ def paint(img: np.ndarray, shift: Shift | list[Shift] | None, wall: bool = False
     bg = (1 - w) * (1 - _step(b, 18.0, 28.0)) if wall else 0.0
     out = [L, a - 0.5 * a * bg, b - 0.42 * b * bg]
     for x in some:
-        skin = w if x.color == "cognac" else _dark(lab)
+        skin = (w if x.color == "cognac" else _dark(lab)) * (1.0 if mask is None else mask)
         lit = skin * np.clip(L / x.base, 0, 1)                      # в тени цвета меньше, чем на свету
         out = [out[0] - L * (1 - x.light) * skin, out[1] + x.a * lit, out[2] + x.b * lit]
     rgb = np.clip(cv2.cvtColor(np.dstack(out).astype(np.float32), cv2.COLOR_LAB2RGB) * 255 + 0.5, 0, 255).astype(np.uint8)
