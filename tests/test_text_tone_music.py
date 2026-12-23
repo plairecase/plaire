@@ -86,6 +86,20 @@ def test_end_card_logo_is_dark_on_a_light_wall_and_white_elsewhere():
     assert card_tone({**_card(), "endFrame": {"card": False}}, lambda c, f: _frame()) is None
 
 
+def test_a_light_scene_is_not_darkened_for_the_logo():
+    """Ролик 23.12: сцена с круглым столом — под белым логотипом тускнела вся светлая ниша. Тёмный виден и без тени."""
+    niche = lambda c, f: np.concatenate([_frame(wall=138)[:, :540], _frame(wall=205)[:, 540:]], 1)      # noqa: E731
+    p = _card(fixed=True)
+    assert card_tone(p, niche) == "ink" and p["endFrame"]["color"] == "ink" and p["endFrame"]["scrim"] is False
+    p = _card()                                                                      # живая съёмка — прежнее правило
+    assert card_tone(p, niche) == "white" and p["endFrame"]["scrim"] is True
+    p = _card(fixed=True)                                                            # полутон темнее: белый виден сам
+    assert card_tone(p, lambda c, f: _frame(wall=112)) == "white" and p["endFrame"]["scrim"] is False
+    both = lambda c, f: np.concatenate([_frame(wall=70)[:, :540], _frame(wall=215)[:, 540:]], 1)        # noqa: E731
+    p = _card(fixed=True)                                                            # и свет, и темнота — белый с тенью
+    assert card_tone(p, both) == "white" and p["endFrame"]["scrim"] is True
+
+
 def test_rows_break_like_the_browser_does():
     rows = screen_rows("Now you see condoms.")
     assert [[w for w, *_ in r] for r in rows] == [["Now", "you", "see"], ["condoms."]]

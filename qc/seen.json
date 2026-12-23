@@ -112,17 +112,18 @@
  },
  "IMG_2007.MOV": {
   "who": "nails",
-  "scene": "a white table with a black handbag: hands with long nails open a black case, pull a condom halfway out, push it back, close it",
-  "stage": {"id": "handbag", "place": "a white table with a black handbag on it", "open": "hands with long nails open the black case", "inside": "one condom is pulled halfway out and pushed back in", "shut": "the case is shut", "suits": "changing your mind, being ready anyway, what lives in a handbag"},
+  "scene": "a white table with a black handbag: hands with long nails open a black case, two condoms inside, close it and put it into the bag",
+  "stage": {"id": "handbag", "place": "a white table with a black handbag on it", "open": "hands with long nails open the black case", "inside": "the case is held open, two condoms under the strap, fingers touch one of them", "shut": "the case is shut and goes back into the handbag", "suits": "being ready anyway, what lives in a handbag, a small secret"},
+  "note": "6,9–8,2 с — презерватив вытянут, на нём читается чужой бренд: запрещено в config.exclude_ranges",
   "spans": [[0, 1.2, "n"], [1.2, 3.4, "c"], [3.4, 4.65, "o"], [4.65, 8.15, "i"], [8.15, 8.4, "e"], [8.4, 8.95, "i"], [8.95, 9.4, "o"], [9.4, 10.55, "c"], [10.55, 11.478, "n"]],
   "shut": [9.43],
   "path": [[1.5,30,54],[2.0,33,53],[2.5,33,55],[3.0,33,56],[3.5,33,55],[4.0,34,52],[4.5,30,53],[5.0,25,68],[5.5,33,66],[6.0,33,64],[6.5,33,64],[7.0,33,75],[7.5,34,74],[8.0,33,71],[8.5,27,75],[9.0,33,70],[9.5,37,66],[10.0,20,44],[10.5,20,44]],
   "pocket": [[4.7,55,47],[5.6,55,51],[7,56,54],[8.6,58,50],[9.5,55,51]],
   "cuts": [
    {"start": 1.1, "end": 4.5, "note": "достаёт чехол из сумки, логотип", "vision": {"case_bbox": [0.2, 0.29, 0.56, 0.3], "setting": "pocket_bag", "action": "carry", "hero_score": 6}, "anchor": "start"},
-   {"start": 2.4, "end": 6.4, "note": "открывает, внутри видно презерватив", "vision": {"case_bbox": [0.2, 0.23, 0.76, 0.48], "setting": "hands", "hero_score": 6}},
-   {"start": 5.0, "end": 8.2, "note": "достаёт презерватив из-под ремешка", "vision": {"case_bbox": [0.24, 0.3, 0.74, 0.52], "setting": "hands", "action": "rotate", "hero_score": 6}},
-   {"start": 6.5, "end": 10.5, "note": "открыт → закрывает и убирает в сумку", "vision": {"case_bbox": [0.22, 0.25, 0.65, 0.5], "setting": "hands", "hero_score": 7}}
+   {"start": 2.4, "end": 6.9, "note": "открывает, внутри видно презерватив", "vision": {"case_bbox": [0.2, 0.23, 0.76, 0.48], "setting": "hands", "hero_score": 6}},
+   {"start": 4.7, "end": 6.9, "note": "раскрыт, пальцы трогают упаковку", "vision": {"case_bbox": [0.24, 0.3, 0.74, 0.52], "setting": "hands", "action": "rotate", "hero_score": 6}},
+   {"start": 8.2, "end": 10.55, "note": "открыт → закрывает и убирает в сумку", "vision": {"case_bbox": [0.22, 0.25, 0.65, 0.5], "setting": "hands", "hero_score": 7}}
   ]
  },
  "IMG_2012.MOV": {

@@ -327,9 +327,22 @@ def accent_lost(px, top: float, alpha: float, color: str = "tan", glow: float = 
     return float((c < ACCENT_MIN[color]).mean())
 
 
+LOGO_MIN = 3.0                          # контраст крупного логотипа с фоном (WCAG, крупный текст); меньше — нужна тень
+
+
+def logo_contrast(g) -> dict:
+    """Контраст тёмного и белого логотипа с фоном g (яркость 0…255) в самом невыгодном месте: 3 % фона может быть хуже."""
+    import numpy as np
+    v = np.asarray(g, dtype=float) / 255.0
+    v = np.where(v > 0.04045, ((v + 0.055) / 1.055) ** 2.4, v / 12.92)
+    return {"ink": float((np.percentile(v, 3) + 0.05) / 0.056), "white": float(1.05 / (np.percentile(v, 97) + 0.05))}
+
+
 def card_tone(props: dict, read) -> str | None:
     """Цвет логотипа и сайта на карточке конца. На светлом ровном фоне (студия) — тёмные и без затемнения: белый
     логотип требовал серой тени на полкадра, светлый фон от неё грязнел (проба 22.12). Иначе — белые с тенью, как было.
+    Сцена Blender: тот цвет, который виднее в худшем месте, и без тени, если контраста хватает, — от тени тускнела вся
+    светлая сцена (ролик 23.12, круглый стол).
     Смотрим полосу под логотипом и сайтом в трёх кадрах; выше края съехавшей картинки — поле цвета её верхних строк.
     read(клип, кадр) → кадр BGR. → "ink" / "white" или None (карточки нет)."""
     import cv2
@@ -343,7 +356,7 @@ def card_tone(props: dict, read) -> str | None:
     f0, last = ef["from"] - c["from"], c["durationInFrames"] - 1
     s0, s1 = c.get("pushIn") or [1.0, 1.0]
     off = float(c.get("offsetY") or 0) + float((c.get("slide") or {}).get("px") or 0)
-    ink, shade = True, False
+    ink, shade, worst = True, False, {"ink": 99.0, "white": 99.0}
     for f in {min(max(0, f_), last) for f_ in (f0 + round(0.4 * fps), f0 + ef["durationInFrames"] // 2, last - 1)}:
         k = s0 + (s1 - s0) * f / max(1, c["durationInFrames"])
         a, b = (960 + (y - 960 - off) / k for y in (y0, y1))
@@ -352,12 +365,15 @@ def card_tone(props: dict, read) -> str | None:
         g = cv2.cvtColor(fr[max(0, int(a)):max(16, int(b)), x0:x1], cv2.COLOR_BGR2GRAY)
         tone = text_tone(g)
         ink, shade = ink and tone["color"] == "ink", shade or bool(tone.get("scrim"))
-    if ink:
+        worst = {k_: min(v, worst[k_]) for k_, v in logo_contrast(g).items()}
+    best = max(worst, key=worst.get)
+    if ink or ef.get("fixed") and best == "ink" and worst[best] >= LOGO_MIN:
         ef.update(color="ink", scrim=False)
         ef.pop("deep", None)
-    elif ef.get("fixed"):                               # сцена Blender: белый логотип, тень — только на светлом фоне
-        ef.update(color="white", scrim=shade)
-    return "ink" if ink else "white"
+        return "ink"
+    if ef.get("fixed"):
+        ef.update(color="white", scrim=shade and not (best == "white" and worst[best] >= LOGO_MIN))
+    return "white"
 
 
 def push_scale(clip: dict, f: int) -> float:

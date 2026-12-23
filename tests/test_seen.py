@@ -167,3 +167,15 @@ def test_recent_takes_are_known_after_a_new_cut():
     shots = [_pool_shot("x", 2.0, 5.0, "c" * 12), _pool_shot("y", 0.0, 4.0, "c" * 16), _pool_shot("z~rev", 0.0, 4.0, "c" * 16)]
     assert take_names(["x#0.00-3.00", "z~rev#1.00-2.00", "gone#0.00-1.00", "lib3d#0.00-2.00"], shots) == {"x", "z~rev"}
     assert take_names(["y"], shots) == {"y"}
+
+
+def test_cuts_stay_clear_of_the_forbidden_seconds():
+    """Ролик 23.12: у вытянутого презерватива читалась чужая марка. Запретили секунды — планы дубля их обходят (кусок,
+    который их задевает, qc/seen.cuts выбросил бы целиком и без слов)."""
+    cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+    assert [6.9, 8.2] in cfg["exclude_ranges"]["IMG_2007.MOV"]
+    for name, bad in cfg["exclude_ranges"].items():
+        if name.startswith("_"):
+            continue
+        for c in (seen.takes().get(name) or {}).get("cuts") or []:
+            assert not any(c["start"] < b and a < c["end"] for a, b in bad), (name, c["start"], c["end"])
