@@ -50,6 +50,8 @@ Forbidden hashtags: {forbidden_tags}
 - No digits at all: numbers are words ("Two", "just two", never "2").
 - HARD LIMIT checked by code: at most 6 words per line. Best: `hook` 3–6 words (" / " marks one line break), `inside` 2–4
   words, `click` 1–4 words. A longer line cannot be read in time, and the candidate is dropped.
+- Natural spoken English in every line. When a row holds few characters, find a shorter thought instead of dropping an
+  article or a small word: "Keys on the table." is a line, "Keys on table" is a telegram.
 - The word "condom" (e.g. "condom case", "condoms") must appear in `hook` or `inside`, so a viewer knows what the product
   is within 3 seconds.
 - `hook` must stop the scroll without sound: a benefit, a problem or a situation, not a mood. It plays while the case is
