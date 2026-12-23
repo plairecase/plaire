@@ -59,3 +59,12 @@ def test_any_preview_goes_to_test_folder_not_day_folder():
     assert mv.run_folder(d19, d20, [], False) == "_xmas_TEST"
     assert mv.run_folder(d19, None, ["2026-12-19"], False) == "2026-12-19"
     assert mv.run_folder(d19, None, ["2026-12-19", "2026-12-20"], False) == "_xmas_TEST"
+
+
+def test_script_file_of_agents_is_not_the_script_of_the_day():
+    """23.12: «preview:agents/scripts/trial_studio.json» искал сценарий на сегодня и падал."""
+    from scripts import make_videos as mv
+    path, preview = mv.split_preview("preview:agents/scripts/trial_studio.json")
+    assert preview and mv.agents_source(path) == "file" and mv.agents_source(path + ":trial_studio_handbag_black") == "file"
+    assert mv.agents_source("agents") == mv.agents_source("agents:2026-12-27") == "day"
+    assert [mv.agents_source(x) for x in (None, "", "daily:black", "xmas:2026-12-19:x19a", "work/x.json")] == [None] * 5

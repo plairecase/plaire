@@ -90,6 +90,13 @@ def format_colours(scripts_arg) -> list[str]:
     return [c for c in rest.split(",") if c] if head == "daily" else []
 
 
+def agents_source(scripts_arg) -> str | None:
+    """Откуда сценарий ИИ-агентов: «agents» и «agents:2026-12-18» → "day" (chosen/<дата>.json), «agents/scripts/x.json[:id]» →
+    "file". 23.12: файл из папки agents/ понимался как «agents:» без даты, и проба падала — «нет сценария на сегодня»."""
+    s = str(scripts_arg or "")
+    return "day" if s.partition(":")[0] == "agents" else "file" if s.startswith("agents/") else None
+
+
 def agents_fallback(sc: dict, day_scripts: list[dict]) -> dict:
     """Запасные ролики под сценарий агентов: не встал на кадрах/треках — закреплённый формат того же цвета, потом
     ролик дня другого цвета (как у обычного дня, xmas.with_day_alternates). Тень 20.12: не собрались ни сценарий
@@ -854,11 +861,12 @@ def main(argv=None) -> int:
     # ИИ-агенты (задание 17.12): «--scripts agents:2026-12-18» — ролик по сценарию агентов (chosen/<дата>.json);
     # пока агенты не включены владельцем (этапы 1–2) — тест в Done/_agents_TEST, не в папку дня
     agents_cfg = cfg.get("agents") or {}
-    agents_arg = str(args.scripts or "").startswith("agents")
-    if agents_arg and not (daily and agents_cfg.get("enabled")):
+    agents_src = agents_source(args.scripts)
+    agents_arg = agents_src == "day"
+    if agents_src and not (daily and agents_cfg.get("enabled")):
         folder = "_agents_TEST"
     # режиссёр: ежедневный запуск со включёнными агентами, ручной «agents:<дата>» с vision=true или --director
-    use_director = bool(args.director or (daily and agents_cfg.get("enabled")) or (agents_arg and not args.no_vision))
+    use_director = bool(args.director or (daily and agents_cfg.get("enabled")) or (agents_src and not args.no_vision))
     manifest_name = folder if daily else f"{folder}_{now:%H%M}_manual"
     if daily and not args.local and not args.force:
         if drive.read_json(f"{dcfg['state']}/manifests/{folder}.json", None):
@@ -2484,6 +2492,7 @@ def main(argv=None) -> int:
         scripts = json.loads(Path(sp_).read_text(encoding="utf-8"))["scripts"]
         if ids_:
             scripts = [x for x in scripts if x["id"] in ids_.split(",")]
+        motion_on = motion_on or any(x.get("agent") for x in scripts)     # проба сценария агентов — движение как в ролике дня
     daily_cfg = cfg.get("daily") or {}
     if fmt_manual or (not scripts and args.mode == "daily" and daily_cfg.get("format") == "studio3d"
                       and args.only == "all" and not args.force3d):
