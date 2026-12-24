@@ -1,4 +1,4 @@
-"""Звук из физики: удары чехлов друг о друга синтезируются по событиям симуляции (render3d/domino.py).
+"""Звук из физики: удары чехлов друг о друга синтезируются по событиям симуляции (render3d/motion_bake.py).
 
 Время, сила и место каждого удара — из движка, поэтому звук совпадает с картинкой до кадра и ни один удар не повторяет
 другой (владелец 16.12: «SFX … повторяются»). Щелчок магнита — настоящий, вырезан из видео владельца, где чехол
@@ -146,40 +146,6 @@ def load(path: Path) -> np.ndarray | None:
     return x if len(x) else None
 
 
-def chain(events: list[dict], click: float, total: float, beat: float, half_w: float = 30.0, seed: int = 11,
-          real: np.ndarray | None = None, speed: np.ndarray | None = None) -> np.ndarray:
-    """Дорожка фильма: удары (events: t, imp, x), щелчок в click (real — записанный магнит владельца, под ним — вес
-    закрывшейся створки), воздух по скорости камеры speed.
-
-    Удары к дропу чуть выше тоном (волна набирает), сильные доли громче, панорама — по месту чехла в сердце."""
-    rng = np.random.default_rng(seed)
-    buf = np.zeros((int(round(total * SR)) + SR, 2))
-    imp = np.array([e["imp"] for e in events])
-    ref = np.median(imp)
-    t0, t1 = events[0]["t"], events[-1]["t"]
-    for k, e in enumerate(events):
-        u = (e["t"] - t0) / max(t1 - t0, 1e-6)
-        pos = e["t"] / beat
-        near = lambda q: abs(pos / q - round(pos / q)) * q * beat < 0.012           # noqa: E731
-        accent = 1.0 if near(1.0) else 0.80 if near(0.5) else 0.66 if near(0.25) else 0.52
-        hard = float(np.clip((e["imp"] / ref) ** 0.35, 0.8, 1.25))
-        g = 0.62 * accent * hard * rng.uniform(0.93, 1.07)
-        x = tap(rng, 0.90 + 0.42 * u ** 1.4, hard)
-        _add(buf, x, e["t"] - 0.001, g, float(np.clip(e["x"] / half_w, -1, 1)) * 0.62)
-        if e["t"] < 3.2 * beat:                                     # медленное начало: слышно, как чехол доложился
-            _add(buf, tap(rng, 0.62, 0.7), e["t"] + 0.115, 0.16 * accent, float(np.clip(e["x"] / half_w, -1, 1)) * 0.5)
-    buf = _room(buf, rng)
-    if real is not None:
-        _add(buf, real, click - 0.0022, 0.95)
-        _add(buf, snap(rng, metal=0.22), click - 0.0005, 0.62)
-    else:
-        _add(buf, snap(rng), click - 0.0005, 0.95)
-    if speed is not None:
-        w = air(speed, total)
-        buf[:len(w)] += 0.14 * w                                    # «вжух» отъезда: на 8–9 дБ тише музыки после дропа
-    return buf[:int(round(total * SR))]
-
-
 def lufs(x: np.ndarray) -> float:
     """Громкость по BS.1770 (K-фильтр во частотной области, ворота −70 и −10)."""
     n = len(x)
@@ -201,52 +167,6 @@ def lufs(x: np.ndarray) -> float:
         return -99.0
     r = -0.691 + 10 * np.log10(g.mean()) - 10
     return float(-0.691 + 10 * np.log10(p[(ld > -70) & (ld > r)].mean()))
-
-
-def limit(x: np.ndarray, ceil_db: float = -1.5) -> np.ndarray:
-    """Лимитер с упреждением 4 мс: пики не выше ceil_db, без щелчков и «дыхания»."""
-    c = 10 ** (ceil_db / 20)
-    pk = np.abs(x).max(1)
-    need = np.minimum(1.0, c / np.maximum(pk, 1e-9))
-    q = int(0.004 * SR)
-    pad = np.pad(need, (q, q), mode="edge")
-    m = np.lib.stride_tricks.sliding_window_view(pad, 2 * q + 1).min(1)
-    k = np.hanning(2 * q + 1)
-    g = np.convolve(np.pad(m, (q, q), mode="edge"), k / k.sum(), mode="valid")
-    rel = math.exp(-1 / (0.06 * SR))
-    out = np.empty_like(g)
-    v = 1.0
-    for i, a in enumerate(g):                                       # отпускание 60 мс
-        v = a if a < v else 1 - (1 - v) * rel if 1 - (1 - v) * rel < a else a
-        out[i] = v
-    return x * out[:, None]
-
-
-def mix(music: np.ndarray | None, fx: np.ndarray, start: float, total: float, drop: float, snap: float | None = None,
-        lead_gain_db: float = 3.0, target: float = -14.0) -> np.ndarray:
-    """Музыка (с секунды start) + удары. Тихое вступление (до дропа) чуть громче; щелчку магнита (snap — чуть раньше
-    дропа) музыка уступает 40 мс."""
-    n = int(round(total * SR))
-    out = fx[:n].copy()
-    if music is not None:
-        i = int(round(start * SR))
-        m = music[i:i + n]
-        m = np.pad(m, ((0, n - len(m)), (0, 0)))
-        t = np.arange(n) / SR
-        g = np.where(t < drop - 0.25, 10 ** (lead_gain_db / 20), 1.0)
-        k = np.hanning(int(0.2 * SR))
-        g = np.convolve(np.pad(g, len(k) // 2, mode="edge"), k / k.sum(), "same")[len(k) // 2:len(k) // 2 + n]
-        snap = drop if snap is None else snap
-        duck = 1 - 0.5 * np.exp(-np.maximum(t - snap, 0) / 0.016) * (t >= snap - 0.002)
-        m = m * (g * duck)[:, None]
-        ref = np.sqrt((m[int(drop * SR):] ** 2).mean()) + 1e-9
-        out = out * 1.0 + m * (0.155 / ref)
-    fade = int(0.05 * SR)
-    out[-fade:] *= np.linspace(1, 0, fade)[:, None]
-    out[:96] *= np.linspace(0, 1, 96)[:, None]
-    for _ in range(3):
-        out = limit(out * 10 ** ((target - lufs(out)) / 20))
-    return out
 
 
 def write(x: np.ndarray, path: Path) -> Path:

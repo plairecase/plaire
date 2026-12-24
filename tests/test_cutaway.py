@@ -10,7 +10,7 @@ from tests.test_script_video import SHOTS, TRACK, script, shot
 
 LIB = {f"{s}_black": {"shot": s, "file": f"{s}_black.mp4", "frames": n, "fps": 30, "kind": k, "points": {}, "desc": s}
        for s, n, k in (("cut_float", 90, "pack"), ("cut_drop", 60, "pack"), ("sc_table_open", 90, "scene"),
-                       ("sc_wall_lean", 90, "scene"), ("sc_ring_float", 90, "scene"), ("sc_sea_domino", 75, "scene"))}
+                       ("sc_wall_lean", 90, "scene"), ("sc_ring_float", 90, "scene"), ("sc_mo_domino", 75, "scene"))}
 BRAND = {"product": {"facts": ["Hidden magnet"], "site": "plaire.eu"}}
 
 
@@ -68,8 +68,8 @@ def test_which_scene():
             setattr(ctx, k, v)
         return ctx
     # открытие чехла в 3D — никогда; давно не бывшая — первой; режиссёр попросил заменить — другая
-    assert pick(recent_scenes={"sc_wall_lean": 5, "sc_ring_float": 4, "sc_sea_domino": 3}) == "sc_sea_domino_black"
-    assert pick(bad_shots={"lib3d:sc_wall_lean_black", "lib3d:sc_ring_float_black"}) == "sc_sea_domino_black"
+    assert pick(recent_scenes={"sc_wall_lean": 5, "sc_ring_float": 4, "sc_mo_domino": 3}) == "sc_mo_domino_black"
+    assert pick(bad_shots={"lib3d:sc_wall_lean_black", "lib3d:sc_ring_float_black"}) == "sc_mo_domino_black"
     # новый чехол (…_v3) — раньше прежних, но не два ролика подряд
     lib = {**LIB, "sc_ring_float_black": {**LIB["sc_ring_float_black"], "file": "sc_ring_float_black_v3.mp4"}}
     assert pick(lib3d=lib, recent_scenes={"sc_ring_float": 1, "sc_wall_lean": 5}) == "sc_ring_float_black"

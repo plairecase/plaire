@@ -95,7 +95,7 @@ TONE = {k: {"cognac": {"hue": 1, "sat": 0.90, "value": c}, "black": {"sat": s, "
     ("sc_mo_table", 1.25, 1.4, 5.1), ("sc_mo_slide", 1.25, 0.6, 4.8), ("sc_mo_domino", 1.25, 1.3, 4.9),
     ("sc_mo_open", 1.25, 0.6, 4.8))}
 MOVES = {"sc_mo_land": "sc_mo_land", "sc_mo_stack": "sc_mo_stack", "sc_mo_air": "sc_mo_air", "sc_mo_slide": "sc_mo_slide",
-         "sc_mo_domino": "sc_sea_domino", "sc_mo_open": "sc_mo_open"}   # записи движения; у остальных — формула с инерцией
+         "sc_mo_domino": "sc_mo_domino", "sc_mo_open": "sc_mo_open"}   # записи движения; у остальных — формула с инерцией
 
 
 def kind(shot: str) -> str:

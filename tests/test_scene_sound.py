@@ -6,7 +6,7 @@ import numpy as np
 
 from audio import mix, physics, scene_sound
 from planner import block2
-from render3d import motion_scenes as mo, sea_scenes as sea
+from render3d import motion_scenes as mo
 
 
 def _seg(start):
@@ -14,20 +14,14 @@ def _seg(start):
 
 
 def test_every_hit_is_on_its_frame():
-    hits = sea.motion("sc_sea_domino")["hits"]
+    hits = mo.motion("sc_mo_domino")["hits"]
     assert len(hits) == 11 and (np.diff(hits[:, 0]) > 0.05).all()
-    x = scene_sound.track("sc_sea_domino", 0.2, 1.6)
+    x = scene_sound.track("sc_mo_domino", 0.2, 1.6)
     assert abs(len(x) / physics.SR - 1.6) < 0.001 and 0.85 < np.abs(x).max() <= 0.9
     e = np.abs(physics._band(x.mean(1), 500, 5000))
     for at in hits[(hits[:, 0] > 0.25) & (hits[:, 0] < 1.75), 0] - 0.2:
         i = int(at * physics.SR)
         assert e[i:i + 480].max() > 4 * e[max(i - 960, 0):i - 200].mean()                # удар слышен на своём месте
-
-
-def test_slide_fades_with_the_motion():
-    x = scene_sound.track("sc_sea_slide", 0.0, 2.4)
-    r = lambda a, b: np.sqrt((x[int(a * physics.SR):int(b * physics.SR)] ** 2).mean())   # noqa: E731
-    assert r(0.05, 0.3) > 3 * r(0.7, 0.9) and r(1.6, 2.3) < 0.02 * r(0.05, 0.3)          # остановился — тихо
 
 
 def test_motion_scenes_sound_like_their_own_motion():
@@ -47,7 +41,7 @@ def test_motion_scenes_sound_like_their_own_motion():
 
 
 def test_only_physics_scenes_get_it(tmp_path):
-    clips = [{"from": 0, "durationInFrames": 45}, {"from": 45, "durationInFrames": 48, "lib3d": "sc_sea_domino_black"},
+    clips = [{"from": 0, "durationInFrames": 45}, {"from": 45, "durationInFrames": 48, "lib3d": "sc_mo_domino_black"},
              {"from": 93, "durationInFrames": 40, "lib3d": "sc_ring_float_black"}]
     cues = [{"t": 1.4, "kind": "whoosh", "force": True, "cut": 1, "gain_db": -9},      # склейка в сцену: звучит сцена
             {"t": 3.1, "kind": "whoosh", "force": True, "cut": 2, "gain_db": -9}, {"t": 1.8, "kind": "magnet"}]

@@ -12,8 +12,9 @@ _autoedit_state). В лог и в отчёт — имена файлов, без
 Планы трёх модулей: студийные blender_library.SHOTS (mp4), пакет под reference blender_pack.SHOTS — чехол без фона
 (WebM VP9 с альфа-каналом + точки деталей для выносок в manifest) и тёмное кино (mp4), и 10 сцен Plaire
 blender_scenes.SHOTS (владелец 18.12) — полный кадр в декорации (mp4) с цветом надписи (`ink`) в manifest,
-sea_scenes.SHOTS (22.12) — то же, но с настоящей физикой (MuJoCo) на камне у моря, motion_scenes.SHOTS (22.12) —
-сцены 3D motion: физика, штукатурка в цветах сайта, низкое солнце; когда их хватает, ролик дня берёт только их.
+motion_scenes.SHOTS (22.12) — сцены 3D motion: физика, штукатурка в цветах сайта, низкое солнце, day_scenes.SHOTS (23.12) —
+чистая студия; когда их хватает, ролик дня берёт только их. Воды и моря в 3D нет (владелец 24.12: «Убери 3д motion с водой.
+Не добавляй ее никогда»): клип сцены, которой нет в коде, в ролик не попадает, даже если лежит на Диске (daily_clips).
 """
 from __future__ import annotations
 
@@ -62,6 +63,8 @@ def store(lc: dict) -> tuple[str, str, str]:
 # Правки case_v3.py и case_look.py, после которых закрытый чехол снаружи остался прежним (поменялось только нутро):
 # клипы без раскрытия, снятые с прежним ключом, остаются. {новый: прежний}; любая следующая правка — новый ключ.
 SAME_OUTSIDE = {"ed2602bde2": "510ec23dfa"}
+# То же для сцен: из hero_scenes ушла вода, у сцен фильмов поменялся только текст общих функций, картинка прежняя.
+SAME_LOOK = {"e4dbc53b2f": "7e9e9b7501", "f469d1441c": "770577e614"}
 
 
 def opening() -> set:
@@ -101,10 +104,11 @@ def script_hash(shot: str | None = None) -> str:
     своей функции сцены и sets.py (материалы декорации), студийные — только от blender_library.py и лукдева: правка
     пакета или сцен не перерисовывает студийную библиотеку, правка одной сцены — другие сцены и пакет."""
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, day_scenes as day, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea, transitions as tr
-    for own in (sea, mo, tr, hero, day):                            # свой свет и своё движение — ключ считает сам модуль
+    from render3d import blender_scenes as scenes, day_scenes as day, hero_scenes as hero, motion_scenes as mo, transitions as tr
+    for own in (mo, tr, hero, day):                                 # свой свет и своё движение — ключ считает сам модуль
         if shot in own.SHOTS:
-            return hashlib.sha1(own.source_key(shot).encode()).hexdigest()[:10]
+            h = hashlib.sha1(own.source_key(shot).encode()).hexdigest()[:10]
+            return SAME_LOOK.get(h, h)
     h = hashlib.sha1()
     files = ["render3d/blender_library.py", "render3d/lookdev.py"] + (
         ["render3d/blender_pack.py", "render3d/sets.py"] if shot in pack.SHOTS else
@@ -119,15 +123,15 @@ def script_hash(shot: str | None = None) -> str:
 def all_shots() -> dict:
     from render3d import blender_library as bl
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, day_scenes as day, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea, transitions as tr
-    return {**bl.SHOTS, **pack.SHOTS, **scenes.SHOTS, **sea.SHOTS, **mo.SHOTS, **tr.SHOTS, **hero.SHOTS, **day.SHOTS}
+    from render3d import blender_scenes as scenes, day_scenes as day, hero_scenes as hero, motion_scenes as mo, transitions as tr
+    return {**bl.SHOTS, **pack.SHOTS, **scenes.SHOTS, **mo.SHOTS, **tr.SHOTS, **hero.SHOTS, **day.SHOTS}
 
 
 def module_of(shot: str):
     from render3d import blender_library as bl
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, day_scenes as day, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea, transitions as tr
-    return next((m for m in (pack, scenes, sea, mo, tr, hero, day) if shot in m.SHOTS), bl)
+    from render3d import blender_scenes as scenes, day_scenes as day, hero_scenes as hero, motion_scenes as mo, transitions as tr
+    return next((m for m in (pack, scenes, mo, tr, hero, day) if shot in m.SHOTS), bl)
 
 
 def colors_of(shot: str) -> tuple:
@@ -303,7 +307,7 @@ def stills(shots, models: dict, tunes: dict, out: Path, lc: dict | None = None) 
                     sc, info = bl.build(shot, model_arg(lc, col), col, bl.SHOTS[shot][1],
                                         model_arg(lc, other) if shot == "two_colours" else None,
                                         tunes.get(col, {}).get("tune"), tunes.get(other, {}).get("tune"))
-                draw = getattr(module_of(shot), "render", bl.render)          # у сцен у моря — свет и цвет фильма
+                draw = getattr(module_of(shot), "render", bl.render)          # у сцен с движением свой свет и цвет
                 p = draw(sc, out / f"{shot}_{col}_{int(at * 100)}", 16, (540, 960), still=at)[0]
                 im = cv2.resize(on_plate(p, plate) if plate else flat(p), (270, 480))
                 ink = f" text {scenes.ink_of([p])}" if shot_kind(shot) == "scene" else ""
@@ -370,8 +374,8 @@ def cmd_plan(a) -> int:
         cv2.imwrite(str(WORK / "colour.jpg"), np.vstack([np.hstack(p) for p in swatches]))
 
     from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, day_scenes as day, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea, transitions as tr
-    own = [*tr.SHOTS, *sea.SHOTS, *mo.SHOTS, *hero.SHOTS, *day.SHOTS] if is_twin(lc) else []   # переходы, физика и motion — только с новым чехлом
+    from render3d import blender_scenes as scenes, day_scenes as day, hero_scenes as hero, motion_scenes as mo, transitions as tr
+    own = [*tr.SHOTS, *mo.SHOTS, *hero.SHOTS, *day.SHOTS] if is_twin(lc) else []   # переходы, физика и motion — только с новым чехлом
     shots = (lc["shots"] or list(bl.SHOTS)) + (lc.get("pack_shots") or list(pack.SHOTS)) \
         + (lc.get("scene_shots") or [*scenes.SHOTS, *own])
     if a.shots:                                                  # названные вручную — даже если их нет в scene_shots
@@ -524,9 +528,13 @@ def daily_clips(man: dict, twin: bool = False) -> dict:
     """Клипы для ролика дня; twin (config 3d.blender.twin) — где готов новый чехол, берём его, где нет — прежний.
     Когда сцен с новым чехлом уже хватает, прежние сцены того же цвета не берём: чехол в роликах один и тот же."""
     from render3d import day_scenes as day
-    new = {k: v for k, v in ((man.get("twin") or {}) if twin else {}).items()
-           if v.get("file") and (not v.get("shut") or v.get("shot") in day.SHOTS)}         # прежние середины (шар, ступени, вода) не берём
-    clips = {**(man.get("clips") or {}), **new}
+    alive = all_shots()                                        # сцены нет в коде (вода, море) — её клип с Диска в ролик не попадёт
+
+    def live(at: str) -> dict:
+        return {k: v for k, v in (man.get(at) or {}).items() if v.get("file") and (v.get("shot") or k.rpartition("_")[0]) in alive}
+    new = {k: v for k, v in (live("twin") if twin else {}).items()
+           if not v.get("shut") or v.get("shot") in day.SHOTS}                             # прежние середины (шар, ступени) не берём
+    clips = {**live("clips"), **new}
     for col in COLORS:
         mine = [k for k in clips if k.startswith("sc_") and k.endswith(f"_{col}")]
         if sum(k in new for k in mine) >= MIN_TWIN_SCENES:
@@ -539,7 +547,7 @@ def daily_clips(man: dict, twin: bool = False) -> dict:
             for k in set(mine) - set(motion):
                 if not clips.get(k, {}).get("shut"):           # середина истории (planner/story), в очереди упаковок её нет
                     clips.pop(k, None)
-    return {k: v for k, v in clips.items() if v.get("file")}
+    return clips
 
 
 def cmd_finish(a) -> int:

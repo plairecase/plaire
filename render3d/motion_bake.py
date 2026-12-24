@@ -392,7 +392,67 @@ def toss(seed: int | None = None) -> dict:
     return {"pos": P, "quat": Q, "hits": _heard([h for h in sim["hits"] if h[0] > 0.2], lambda t: t * TOSS_SLOW, P, 0.12)}
 
 
-SCENES = {"sc_mo_land": land, "sc_mo_stack": stack, "sc_mo_air": air, "sc_mo_slide": slide, "sc_mo_open": open_book, "sc_st_toss": toss}
+# ------------------------------------------------------------------ волна: ряд стоящих чехлов падает, как домино
+WAVE_SLOW = 4.2                                                    # во сколько раз замедлена съёмка
+
+
+def _row(n: int = 12, step: float = 3.05, x: float = 1.6, y: float = -1.0, bend: float = 34.0) -> list[tuple]:
+    """Ряд чехлов дугой от камеры вглубь: (x, y, угол хода)."""
+    out = []
+    for k in range(n):
+        a = math.radians(90 - bend * (k / (n - 1) - 0.35))
+        out.append((x, y, a))
+        x, y = x + step * math.cos(a), y + step * math.sin(a)
+    return out
+
+
+def _row_world(row: list[tuple]):
+    import mujoco
+    b = "".join(f'<body pos="{x / 100:.5f} {y / 100:.5f} 0.00020" quat="{math.cos((a - math.pi / 2) / 2):.6f} 0.000000 0.000000 '
+                f'{math.sin((a - math.pi / 2) / 2):.6f}"><freejoint/><geom type="mesh" mesh="case" mass="{domino.MASS}" '
+                f'friction="0.55 0.004 0.0001"/></body>' for x, y, a in row)
+    m = mujoco.MjModel.from_xml_string(f"""<mujoco><compiler angle="radian"/><option timestep="{domino.DT}" gravity="0 0 -9.81"
+ integrator="implicitfast" cone="elliptic" impratio="3"/><default><geom condim="4" solref="0.0022 0.62"
+ solimp="0.92 0.98 0.0006"/></default><asset><mesh name="case" vertex="{domino._hull()}"/></asset>
+ <worldbody><geom name="floor" type="plane" size="3 3 0.1" friction="0.6 0.004 0.0001"/>{b}</worldbody></mujoco>""")
+    return m, mujoco.MjData(m)
+
+
+def wave() -> dict:
+    """Первый толкнули пальцем — волна дошла до последнего. Запись для sc_mo_domino и sc_st_wave."""
+    import mujoco
+    row = _row()
+    m, d = _row_world(row)
+    way, n = row[0][2], len(row)
+    T, P, Q, first, force = [], [], [], {}, np.zeros(6)
+    for i in range(int(1.2 / domino.DT)):
+        t = i * domino.DT
+        d.xfrc_applied[:] = 0
+        if t < 0.05:
+            push = np.array([math.cos(way), math.sin(way), 0]) * 1.05 * math.sin(math.pi * t / 0.05)
+            d.xfrc_applied[1, :3], d.xfrc_applied[1, 3:] = push, np.cross(np.array([0, 0, 0.074]) - (d.xipos[1] - d.xpos[1]), push)
+        mujoco.mj_step(m, d)
+        for c in range(d.ncon):
+            a, b = sorted((int(m.geom_bodyid[d.contact[c].geom1]), int(m.geom_bodyid[d.contact[c].geom2])))
+            if a and t - first.setdefault(b, [t, 0.0])[0] < 0.006:       # первый удар по каждому чехлу; о стол — не удар: ряд уже стоит
+                mujoco.mj_contactForce(m, d, c, force)
+                first[b][1] += abs(force[0]) * domino.DT
+        if i % 4 == 0:
+            T.append(t)
+            P.append(d.xpos[1:] * 100)
+            Q.append(d.xquat[1:].copy())
+    if len(first) < n - 1:
+        raise RuntimeError(f"волна не дошла: {len(first)} из {n - 1}")
+    sim, t0 = {"t": np.array(T), "pos": np.array(P), "quat": np.array(Q)}, 0.45 * first[2][0]
+    P, Q = _at(sim, np.maximum(t0 + CLIP / WAVE_SLOW, 0.0))
+    top = max(v for t, v in first.values() if (t - t0) * WAVE_SLOW < N / FPS)
+    hits = [((t - t0) * WAVE_SLOW, v / top, float(np.clip(P[min(int((t - t0) * WAVE_SLOW * FPS) + 1, N), k - 1, 0] / 14.0, -1, 1)))
+            for k, (t, v) in sorted(first.items()) if 0 <= (t - t0) * WAVE_SLOW < N / FPS]
+    return {"pos": P, "quat": Q, "hits": np.array(hits)}
+
+
+SCENES = {"sc_mo_land": land, "sc_mo_stack": stack, "sc_mo_air": air, "sc_mo_slide": slide, "sc_mo_open": open_book, "sc_mo_domino": wave,
+          "sc_st_toss": toss}
 
 
 def main() -> int:

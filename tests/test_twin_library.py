@@ -4,9 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from render3d import blender_library as bl, case_look, library_plan as lp
+from render3d import blender_library as bl, blender_scenes, case_look, library_plan as lp
 
 ROOT = Path(__file__).resolve().parents[1]
+OLD = list(blender_scenes.SHOTS)[:6]                              # прежние сцены с декорацией
 
 
 def test_twin_clips_live_next_to_the_old_ones():
@@ -25,19 +26,19 @@ def test_daily_video_takes_the_new_case_only_with_the_flag():
 
 
 def test_old_scenes_leave_when_there_are_enough_new_ones():
-    old = {f"sc_{k}_{c}": {"file": f"{k}_{c}.mp4"} for k in "abcdef" for c in ("cognac", "black")}
-    new = {f"sc_{k}_black": {"file": f"{k}_black_v3.mp4"} for k in "abcd"} | {"sc_a_cognac": {"file": "a_v3.mp4"}}
+    old = {f"{k}_{c}": {"file": f"{k}_{c}.mp4"} for k in OLD for c in ("cognac", "black")}
+    new = {f"{k}_black": {"file": f"{k}_black_v3.mp4"} for k in OLD[:4]} | {f"{OLD[0]}_cognac": {"file": "a_v3.mp4"}}
     got = lp.daily_clips({"clips": {**old, "cut_float_black": {"file": "f.webm"}}, "twin": new}, True)
-    assert sorted(k for k in got if k.endswith("_black")) == ["cut_float_black"] + [f"sc_{k}_black" for k in "abcd"]
+    assert sorted(k for k in got if k.endswith("_black")) == sorted(["cut_float_black"] + [f"{k}_black" for k in OLD[:4]])
     assert sum(k.endswith("_cognac") for k in got) == 6                          # коньячных новых мало — все на месте
     assert len(lp.daily_clips({"clips": old, "twin": new})) == 12               # флаг выключен — как раньше
 
 
 def test_motion_scenes_push_out_the_rest_of_their_colour():
     """Владелец 22.12: «чтобы 3д видео не выглядели как ИИ видео, а скорее как 3d motion»."""
-    old = {f"sc_{k}_{c}": {"file": f"{k}_{c}.mp4"} for k in "abcdef" for c in ("cognac", "black")}
+    old = {f"{k}_{c}": {"file": f"{k}_{c}.mp4"} for k in OLD for c in ("cognac", "black")}
     new = {f"sc_mo_{k}_black": {"file": f"mo_{k}_black_v3.mp4"} for k in ("land", "stack", "air", "rise")}
-    new |= {"sc_sea_domino_black": {"file": "sea_v3.mp4"}, "sc_mo_land_cognac": {"file": "mo_land_v3.mp4"},
+    new |= {f"{OLD[0]}_black": {"file": "a_v3.mp4"}, "sc_mo_land_cognac": {"file": "mo_land_v3.mp4"},
             "cut_drop_black": {"file": "drop_v3.webm"}}
     got = lp.daily_clips({"clips": old, "twin": new}, True)
     assert sorted(k for k in got if k.endswith("_black")) == ["cut_drop_black"] + sorted(k for k in new if k.startswith("sc_mo_") and k.endswith("_black"))
@@ -77,8 +78,8 @@ def test_inside_of_the_case_redraws_only_the_opening_shots(monkeypatch, tmp_path
     from render3d import blender_scenes, blender_pack, day_scenes, motion_scenes
     shots = lp.all_shots()
     inside = lp.opening()
-    assert {"open_reveal", "cut_open", "dark_macro_open", "sc_table_open", "sc_mo_open", "tr_open", "sc_mx_lake",
-            "sc_mx_hall", *day_scenes.OPENING} == inside <= set(shots)
+    assert {"open_reveal", "cut_open", "dark_macro_open", "sc_table_open", "sc_mo_open", "tr_open", "sc_mx_hall",
+            *day_scenes.OPENING} == inside <= set(shots)
     assert {*blender_pack.OPENING, *blender_scenes.OPENING} <= inside and "sc_mo_open" in motion_scenes.SHOTS
     before = {s: lp.twin_key(s) for s in shots}
     assert {before[s] for s in shots if s not in inside} == {lp.twin_key()}          # закрытые — ключ цвета, без нутра

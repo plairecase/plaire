@@ -208,7 +208,7 @@ def test_library_knows_the_scenes_and_each_has_its_own_key(monkeypatch):
     keys = {s: lp.script_hash(s) for s in (*hero.SHOTS, *day.SHOTS)}
     assert len(set(keys.values())) == len(keys)
     spin, walk, pile = (day.source_key(f"sc_st_{n}") for n in ("spin", "walk", "pile"))
-    assert all("def studio" in k and "def paper" in k and "def matte" in k and "def sc_mx_lake" not in k for k in (spin, walk, pile))
+    assert all("def studio" in k and "def paper" in k and "def matte" in k and "def sc_mx_hall" not in k for k in (spin, walk, pile))
     assert "def stride" in walk and "def stride" not in spin + pile and "def spin_yaw" in spin and "def spin_yaw" not in walk + pile
     assert "def crew" in pile and "def crew" not in spin + walk                                    # правка одной сцены другие не перерисует
     monkeypatch.setitem(day.LIGHT, "sc_st_walk", {**day.LIGHT["sc_st_walk"], "reach": 1.0})

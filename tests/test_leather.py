@@ -193,7 +193,7 @@ def _inside(foil=(36, 2.6, 38), strap=(60, 14, 38)):
 
 @pytest.mark.parametrize("take", ["-6741131299191009673.MP4", "IMG_1440.MOV", "ещё не замерен"])
 def test_foil_shines_like_the_real_one_and_nothing_else_moves(take):
-    """Разбор 23.12: в «Two» фантики над водой были болотными, а в следующем настоящем кадре — кремовые."""
+    """Разбор 23.12: в «Two» фантики в 3D были болотными, а в следующем настоящем кадре — кремовые."""
     img, at = _inside()
     x = le.foil([img], [take])
     out = le.paint(img, None, shine=x)

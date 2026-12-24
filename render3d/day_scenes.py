@@ -451,7 +451,7 @@ def sc_st_walk(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
 
 # ------------------------------------------------------------------ упаковки: записи физики в той же студии
 TAPES = {"sc_st_stand": ("sc_mo_land", 0), "sc_st_toss": ("sc_st_toss", 0), "sc_st_push": ("sc_mo_slide", 0), "sc_st_pile": ("sc_mo_stack", -1),
-         "sc_st_wave": ("sc_sea_domino", 0)}                        # запись и кто в ней главный
+         "sc_st_wave": ("sc_mo_domino", 0)}                        # запись и кто в ней главный
 ALONE = {"sc_st_stand", "sc_st_toss"}                              # в кадре только он
 
 

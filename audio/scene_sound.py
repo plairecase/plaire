@@ -1,4 +1,4 @@
-"""Звук 3D-сцен (render3d/sea_scenes.py, motion_scenes.py, hero_scenes.py, day_scenes.py): каждый удар — из того же движения, что и картинка.
+"""Звук 3D-сцен (render3d/motion_scenes.py, hero_scenes.py, day_scenes.py): каждый удар — из того же движения, что и картинка.
 
 Чехлы падают — стук кожи на каждом касании, с его силой и местом в кадре; чехол скользит по столу — шорох, который
 стихает вместе с ним. Файл собирается при запуске под кусок клипа, попавший в ролик; готовых звуков нет,
@@ -13,10 +13,9 @@ import numpy as np
 from audio import physics
 
 KIND = "scene"
-GAIN = {"sc_sea_domino": -5.0, "sc_mo_domino": -5.0, "sc_mo_land": -4.0, "sc_mo_stack": -4.0,   # стук слышно поверх
+GAIN = {"sc_mo_domino": -5.0, "sc_mo_land": -4.0, "sc_mo_stack": -4.0,   # стук слышно поверх
         "sc_mo_slide": -4.0, "sc_mo_open": -4.0, "sc_mo_air": -8.0,                           # музыки (замер 22.12);
-        "sc_sea_slide": -10.0,                                                                # касание и шорох — фоном
-        "sc_mx_lake": -4.0, "sc_mx_drop": -5.0, "sc_mx_hall": -4.0,
+        "sc_mx_drop": -5.0, "sc_mx_hall": -4.0,
         **dict.fromkeys(("sc_st_spin", "sc_st_float", "sc_st_sun", "sc_st_rock", "sc_st_lid", "sc_st_walk", "sc_st_stand", "sc_st_toss",
                          "sc_st_push", "sc_st_pile"), -4.0), "sc_st_wave": -5.0, "sc_st_jump": -8.0}
 OVER = {"sc_mo_air": -6.0, "sc_mx_drop": -3.0, "sc_st_jump": -6.0,                             # дБ к удару музыки рядом;
@@ -27,7 +26,7 @@ OVER_ALL = -1.0                                               # остальны
 def _move(shot: str) -> tuple[np.ndarray, np.ndarray | None, float] | None:
     """Движение сцены: удары (секунда, сила 0…1, панорама, тон), скорость скольжения 0…1 по кадрам (или None) и длина
     клипа, с. Нечему звучать — None."""
-    from render3d import day_scenes as day, hero_scenes as hero, motion_scenes as mo, sea_scenes as sea
+    from render3d import day_scenes as day, hero_scenes as hero, motion_scenes as mo
     if shot in day.OPENING:                                  # створка легла (щелчок магнита — отдельно, настоящий) и то, что было до неё
         return ((day.CLICK, 0.95, 0.0, 0.86), *_before(shot)), None, day.SHOTS[shot][1] / 30
     if shot in day.SHOTS:
@@ -35,10 +34,6 @@ def _move(shot: str) -> tuple[np.ndarray, np.ndarray | None, float] | None:
         return got, mo.glide("sc_mo_slide") if shot == "sc_st_push" else None, day.SHOTS[shot][1] / 30
     if shot in hero.SHOTS:
         return HERO[shot], None, hero.SHOTS[shot][1] / 30
-    if shot in sea.SHOTS:
-        mv = sea.motion(shot)
-        v = None if len(mv["hits"]) else np.linalg.norm(np.diff(mv["front"][1:], axis=0), axis=1)
-        return mv["hits"], None if v is None else v / v.max(), sea.SHOTS[shot][1] / 30
     hits = mo.hits(shot) if shot in mo.SHOTS else None
     return None if hits is None else (hits, mo.glide(shot), mo.SHOTS[shot][1] / 30)
 
@@ -56,8 +51,7 @@ def _before(shot: str) -> tuple:
 
 
 # большие сцены гибридов: (секунда, сила, панорама, тон) — чехол раскрылся; кольца стены встали и он лёг; ступени встали одна за другой
-HERO = {"sc_mx_lake": ((0.984, 1.0, 0.0, 1.06),),
-        "sc_mx_drop": ((0.62, 0.16, -0.25, 0.50), (0.72, 0.18, 0.25, 0.46), (0.82, 0.20, 0.0, 0.42), (2.17, 0.85, 0.0, 0.80), (2.255, 0.40, 0.1, 0.66)),
+HERO = {"sc_mx_drop": ((0.62, 0.16, -0.25, 0.50), (0.72, 0.18, 0.25, 0.46), (0.82, 0.20, 0.0, 0.42), (2.17, 0.85, 0.0, 0.80), (2.255, 0.40, 0.1, 0.66)),
         "sc_mx_hall": ((0.848, 1.0, 0.0, 1.06), *((0.958 + 0.055 * k, 0.24 * 0.92 ** k, 0.35 * (-1) ** k, 0.52 - 0.02 * k) for k in range(5)))}
 
 
@@ -76,26 +70,9 @@ def _rumble(v: np.ndarray, total: float, lo: float, hi: float, seed: int) -> np.
     return x / np.abs(x).max()
 
 
-def _plip(low: float, tau: float) -> np.ndarray:
-    """Вода булькнула: чистый тон, который чуть поднимается и быстро гаснет. Моно, пик ≈ 1."""
-    t = np.arange(int(8 * tau * physics.SR)) / physics.SR
-    return np.sin(2 * np.pi * low * (t + 0.9 * t ** 2 / tau / 8)) * np.exp(-t / tau) * np.clip(t / 0.0015, 0, 1)
-
-
-def _wet(total: float, hit: float, high, plips: tuple, seed: int) -> np.ndarray:
-    """Тихая вода: плещет сама, после удара отвечает, пока по ней идёт круг. high(с после удара) → высота круга 0 … 1;
-    plips — капли: (позже удара на, тон, громкость, панорама)."""
-    at = np.arange(int(total * 120) + 1) / 120
-    calm = 0.5 + 0.3 * np.sin(2 * np.pi * 0.43 * at) + 0.2 * np.sin(2 * np.pi * 0.71 * at + 1.0)
-    out = 0.016 * _rumble(calm, total, 240, 1500, seed) + 0.09 * _rumble(np.array([high(c - hit) for c in at]), total, 200, 1100, seed + 2)
-    for late, low, much, pan in plips:
-        physics._add(out, _plip(low, 0.045), hit + late, much, pan)
-    return out
-
-
 def _bed(shot: str, total: float, seed: int) -> np.ndarray | None:
-    """Всё, что движется без удара: вода отвечает кругами, кольца уходят в стену, поднимаются ступени, чехол режет воздух."""
-    from render3d import day_scenes as day, hero_scenes as hero, water
+    """Всё, что движется без удара: кольца уходят в стену, поднимаются ступени, чехол режет воздух."""
+    from render3d import day_scenes as day, hero_scenes as hero
     if shot in day.SHOTS:                                    # створка гонит воздух; крутится и шагает по бумаге — шорох; падает — свист
         way = {"sc_st_spin": day.spin_yaw, "sc_st_sun": lambda c: day.day_sun(c)[0]}.get(shot, lambda c: day.MOVES[shot](c)["at"])
         if shot in day.TAPES:
@@ -109,9 +86,6 @@ def _bed(shot: str, total: float, seed: int) -> np.ndarray | None:
     if shot not in hero.SHOTS:
         return None
     fly = physics.air(_speed(lambda c: hero.MOVES[shot](c)["at"] - hero.CAMERA[shot](c)[0], total), total, seed)
-    if shot == "sc_mx_lake":                                 # раскрылся — вода отвечает дважды: от каждой половины свой круг
-        out = _wet(total, hero.HIT[shot], lambda t: water.circle(t, hero.WAVE)[1] / hero.WAVE[3], ((0.06, 520.0, 0.24, -0.35), (0.20, 660.0, 0.18, 0.35)), seed)
-        return physics._room(out, np.random.default_rng(seed + 6)) + 0.055 * fly
     if shot == "sc_mx_drop":
         v = np.max([_speed(lambda c, k=k: hero.crit(c - 0.12 - 0.09 * k, 0.17), total) for k in range(3)], axis=0)
         return 0.20 * _rumble(v, total, 55, 340, seed) + 0.10 * physics.scrape(v[::4], total, seed + 2) + 0.085 * fly
@@ -224,7 +198,7 @@ def add(cues: list[dict], clips: list[dict], segments: list, fps: int, sfx_dir: 
     names = []
     for k, (sg, cl) in enumerate(zip(segments, clips)):
         shot = str(cl.get("lib3d") or "").rsplit("_", 1)[0]
-        if not shot.startswith(("sc_sea_", "sc_mo_", "sc_mx_", "sc_st_")):
+        if not shot.startswith(("sc_mo_", "sc_mx_", "sc_st_")):
             continue
         if goes_on(clips, k):                               # второй бит той же сцены: её звук уже стоит одним файлом
             continue

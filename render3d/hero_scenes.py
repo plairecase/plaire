@@ -6,13 +6,12 @@
 Упаковки лежат внутри на своих местах. Надписи — обычный плоский текст монтажа; чтобы он мог встать за чехол, рядом с каждым
 кадром пишется маска чехла (m0001.png).
 
-Дверей в декорациях нет (владелец 23.12: «открытие двери на 3д анимации вообще не подходит»; выбрал воду и ступени).
+Дверей и воды в декорациях нет (владелец 23.12: «открытие двери на 3д анимации вообще не подходит»; 24.12: «Убери 3д motion с
+водой. Не добавляй ее никогда»).
 
 В первом кадре чехол там же и так же повёрнут, как в руке за кадр до склейки, в последнем — в позе следующего настоящего
 плана (START, END — замер по углам чехла в кадре).
 
-    sc_mx_lake   рука начала раскрывать чехол: он делает оборот над тихой водой и раскрывается, внутри два — от каждой
-                 половины по воде расходится круг
     sc_mx_drop   чехол закрыли и отпустили: стена уходит в глубину кольцами, он пролетает сквозь них и тихо ложится на стол
     sc_mx_hall   чёрный чехол распахивается, и ровный пол вокруг него поднимается полукругом ступеней: зал — для двоих
 
@@ -21,7 +20,7 @@
 дня: белая стена, голубое небо, чёткие тени (владелец 23.12: «добавь больше солнечного» света «в 3д клипах»). Главный удар
 (HIT) монтаж ставит на долю музыки.
 
-python -m render3d.hero_scenes --shot sc_mx_lake --color cognac --out …   — как у других сцен (зовёт library_plan)
+python -m render3d.hero_scenes --shot sc_mx_drop --color cognac --out …   — как у других сцен (зовёт library_plan)
 """
 from __future__ import annotations
 
@@ -31,21 +30,18 @@ from pathlib import Path
 
 import numpy as np
 
-from render3d import motion_bake as mb, motion_kit as kit, water
+from render3d import motion_bake as mb, motion_kit as kit
 from render3d.motion_kit import CM, FPS
 from render3d.scene_key import used
 
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 # id: (описание, кадров при 30 к/с, вид)
 SHOTS = {
-    "sc_mx_lake": ("чехол делает оборот над тихой водой и раскрывается, по воде расходятся два круга; внутри две упаковки", 74, "scene"),
     "sc_mx_drop": ("чехол в замедлении пролетает сквозь круглые кольца стены и тихо ложится на стол, камера — за ним", 84, "scene"),
     "sc_mx_hall": ("чехол распахивается, и пол вокруг него поднимается полукругом каменных ступеней; внутри две упаковки", 82, "scene"),
 }
-HIT = {"sc_mx_lake": 0.984, "sc_mx_drop": 2.17, "sc_mx_hall": 0.848}  # секунда главного удара от начала клипа
+HIT = {"sc_mx_drop": 2.17, "sc_mx_hall": 0.848}  # секунда главного удара от начала клипа
 SCENES = {
-    "sc_mx_lake": {"set": "прозрачная вода, белая стена с круглым окном, за ним море", "light": "яркое солнце слева, голубое небо", "camera": "обходит дугой",
-                   "action": "чехол раскрывается, по воде расходятся два круга", "end_at": 1.0, "accent": 0.984},
     "sc_mx_drop": {"set": "стена с круглым окном из колец, за ней круглый стол", "light": "яркое солнце слева", "camera": "ныряет в окно",
                    "action": "пролетает кольца и ложится", "end_at": 1.0, "accent": 2.17},
     "sc_mx_hall": {"set": "полукруг каменных ступеней под голубым небом", "light": "яркое солнце слева", "camera": "обходит дугой",
@@ -54,29 +50,26 @@ SCENES = {
 # поза чехла в кадре у склейки: поворот и место середины закрытой половины в осях камеры (x вправо, y вниз, z вперёд, см),
 # угол створки. Замер по углам чехла и кнопкам в настоящих кадрах (при объективе LENS)
 START = {
-    "sc_mx_lake": ((0.694, 0.694, 0.135, 0.135), (0.45, 6.6, 53.0), 0.0),
     "sc_mx_drop": ((-0.1403, 0.0100, 0.4822, -0.8647), (-2.89, 10.48, 56.61), 0.0),
     "sc_mx_hall": ((0.8137, 0.4536, 0.3608, 0.0442), (0.17, -1.87, 47.16), 0.0),
 }
 END = {
-    "sc_mx_lake": ((0.8360, 0.3805, 0.3252, 0.2250), (1.56, 6.37, 55.36), 148.0),
     "sc_mx_drop": ((0.8186, 0.5663, 0.0708, 0.0652), (-0.41, -0.26, 44.78), 0.0),
     "sc_mx_hall": ((0.5167, 0.6868, 0.4769, 0.1841), (3.15, 3.12, 42.96), 176.0),
 }
 LENS = 50.0                                                        # мм при кадре 36 мм по высоте
-FSTOP = {"sc_mx_lake": 2.0, "sc_mx_drop": 2.2, "sc_mx_hall": 2.0}
+FSTOP = {"sc_mx_drop": 2.2, "sc_mx_hall": 2.0}
 STONE, CREAM, SAND, DUNE, TABLE = "#E7E2DA", "#DCD2C2", "#CEC4B3", "#BFAE9F", "#CFCBC8"
+SKY = ("#F7F0E4", "#A9C6DB")                                       # небо ясного дня: у горизонта и выше
 SUNLIT = (1.0, 0.90, 0.78)                                         # солнце ясного дня: «больше солнечного освещения» (владелец 23.12)
 TONE = {
-    "sc_mx_lake": {"cognac": {"hue": 1, "sat": 1.0, "value": 1.0}, "black": {"sat": 1.2, "value": 4.6}},
     "sc_mx_drop": {"cognac": {"hue": 1, "sat": 0.97, "value": 1.25}, "black": {"sat": 0.8, "value": 4.8}},
     "sc_mx_hall": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 0.3, "value": 1.6}},
 }
-LAMP = {"sc_mx_lake": (1.50, 0.25, 0.10, 6.0), "sc_mx_drop": (2.80, 0.25, 0.10, 6.0), "sc_mx_hall": (1.67, 0.25, -0.35, 18.0)}
+LAMP = {"sc_mx_drop": (2.80, 0.25, 0.10, 6.0), "sc_mx_hall": (1.67, 0.25, -0.35, 18.0)}
 # лампа в отражениях (dress): по чехлу какой секунды стоит, на сколько выше и правее зеркала, сила
-WEAR = {"sc_mx_lake": {"tone": (1.52, 1.63, 1.60), "strap": (1.9, 1.7, 3.2)}}        # раскрыт к солнцу спиной: подклад светлее; ремешок — как на террасе
-COLORS_OF = {"sc_mx_lake": ("cognac",), "sc_mx_drop": ("cognac",), "sc_mx_hall": ("black",)}      # цвет чехла в соседней съёмке
-OPENING = {"sc_mx_lake", "sc_mx_hall"}                              # видно нутро чехла
+COLORS_OF = {"sc_mx_drop": ("cognac",), "sc_mx_hall": ("black",)}      # цвет чехла в соседней съёмке
+OPENING = {"sc_mx_hall"}                                            # видно нутро чехла
 
 
 def kind(shot: str) -> str:
@@ -85,7 +78,7 @@ def kind(shot: str) -> str:
 
 def source_key(shot: str) -> str:
     """Что решает вид клипа: своя функция, всё, на что она ссылается, и свои числа (фольгу внутри чехла считает twin_key)."""
-    files = (("hero_scenes.py", ""), ("motion_kit.py", "kit."), ("water.py", "water."))
+    files = (("hero_scenes.py", ""), ("motion_kit.py", "kit."))
     return used(files, [f.__name__ for f in (BUILD[shot], MOVES[shot], CAMERA[shot])] + ["build", "render", "matte"]) \
         + repr((SHOTS[shot][1:], HIT[shot], START[shot], END[shot], FSTOP[shot], TONE[shot]))
 
@@ -231,7 +224,7 @@ def moved(ob, frames: int, pose) -> None:
 
 def dress(ob, shot: str, color: str):
     """Живая кожа, как в студийных сценах (day_scenes.skin), и лампа, которую видно только в отражениях: блик бежит по коже, а на
-    стены, воду и тени она не светит. Владелец 24.12: «Подтяни те вещи, которые надо, сделай все красиво» — рядом с настоящим
+    стены и тени она не светит. Владелец 24.12: «Подтяни те вещи, которые надо, сделай все красиво» — рядом с настоящим
     чехлом 3D смотрелся гладким."""
     from render3d import day_scenes as day
     c, up, side, glow = LAMP[shot]
@@ -242,7 +235,7 @@ def dress(ob, shot: str, color: str):
     w = 2 * float(n @ v) * n - v + up * u + side * r                 # туда кожа отражает камеру; чуть выше и в сторону
     lamp = kit.card(tuple(at + 36 * w / np.linalg.norm(w)), tuple(at), (15.6, 15.6), glow * math.pi * (15.6 * CM) ** 2, day.GLOW[color][1])
     lamp.visible_diffuse = False
-    return day.skin(ob, color, **WEAR.get(shot, {}))
+    return day.skin(ob, color)
 
 
 def _act(shot: str, color: str, frames: int, detail: float, nodes: int):
@@ -280,79 +273,6 @@ def _light(shot: str, wall: str | tuple, sun: tuple, sky: float, glow: float):
 
 def _floor(mat, z: float = 0.0):
     return kit.block(-300, 300, -260, 300, z - 5, z, mat, 0)
-
-
-# ------------------------------------------------------------------ над водой: чехол раскрылся — от каждой половины пошёл круг
-T_LAKE = SHOTS["sc_mx_lake"][1] / FPS
-SEA, SKY = ("#8FA9B0", "#BACBCE"), ("#F7F0E4", "#A9C6DB")           # за окном: море ближе и у горизонта, небо у горизонта и выше
-MOON = (1.5, 15.0, 10.5, 30.0)                                      # круглое окно: x, высота середины, радиус, где стена, см
-DROPS = ((-4.4, -5.0), (4.4, -5.0))                                 # откуда по воде идут круги: под половинами чехла, x и y
-WAVE = (13.0, 3.0, 3.4, 0.16, 1.2)                                  # круг (water.py): ход, см/с; волна; ширина; высота; тает за, с
-
-
-def lake_camera(c: float) -> tuple:
-    t = c - HIT["sc_mx_lake"]
-    az = math.radians(-90 + 6.0 + 33.0 * go(c, 0.42) - 9.5 * soft(c / 1.6) * max(t, 0.0))
-    d = 57.5 + 12.0 * go(c, 0.42) + 1.5 * knock(t, 0.16, 2.4) - 2.0 * max(t, 0.0)
-    aim = np.array([0.0, 5.0, 12.2])
-    return aim + d * np.array([math.cos(az), math.sin(az), 0.045]), aim
-
-
-def lake(c: float) -> dict:
-    """Всё движение чехла в секунду клипа c."""
-    t = c - HIT["sc_mx_lake"]
-    P, T = lake_camera(c)
-    face = facing(P, T)
-    _, u, d = axes(P, T)
-    a0, q0 = seen(*lake_camera(0.0), START["sc_mx_lake"])
-    live = soft((t + 0.1) / 0.5)
-    hold = np.array([0.0, -5.0, 8.2]) + np.array([0.4 * math.sin(1.1 * t), 0.0, 0.5 * math.sin(1.6 * t + 0.4)]) * live
-    at = hold + (a0 - hold) * go(c, 0.24) + u * 6.5 * bump(c, 0.50) - d * 7.0 * bump(c, 0.30) + d * 1.6 * knock(t, 0.2, 1.7)
-    yaw = -360.0 * (1 - crit(c + 0.03, 0.150)) + (13.0 * math.sin(1.7 * t + 0.3) - 8.0) * live
-    roll = 26.0 * (1 - crit(c, 0.18)) + 4.0 * math.sin(1.5 * t + 0.6) * live
-    q = mb.mul(face, turns((Z, yaw), (X, -9.0 + 9.0 * knock(t, 0.25, 1.5) + 6.0 * math.sin(1.4 * t + 1.0) * live), (Y, roll)))
-    q = slerp(q, q0, go(c, 0.05))
-    flap, pivot = swing(t), MID + (SPINE - MID) * soft((t + 0.06) / 0.28)
-    end = soft((t - 0.90) / 0.56)
-    if end > 0:
-        a1, q1 = seen(*lake_camera(T_LAKE), END["sc_mx_lake"])
-        q = slerp(q, q1, end)
-        at = at + (a1 + mb.spin(q, pivot - MID) - at) * end
-        flap += (END["sc_mx_lake"][2] - flap) * end
-    return {"at": at, "q": q, "pivot": pivot, "flap": flap}
-
-
-def seaside(y: float, z0: float, line: float, z1: float):
-    """Солнечный день за окном: море до горизонта line и небо над ним (z0…z1, см). Видно в окне и в воде, комнату не освещает."""
-    from render3d.case_look import _G
-    g = _G("seaside")
-    z, e, r = g.node("ShaderNodeSeparateXYZ"), g.node("ShaderNodeEmission"), g.node("ShaderNodeValToRGB")
-    g.link(g.node("ShaderNodeNewGeometry").outputs["Position"], z.inputs[0])
-    g.link(g.ramp(z.outputs[2], z0 * CM, z1 * CM, smooth=False), r.inputs["Fac"])
-    at = (line - z0) / (z1 - z0)
-    stops = r.color_ramp.elements
-    for x in (at, at + 0.012):
-        stops.new(x)
-    for stop, x, code in zip(stops, (0.0, at, at + 0.012, 1.0), SEA + SKY):
-        stop.position, stop.color = x, (*kit.rgb(code), 1)
-    g.link(r.outputs["Color"], e.inputs["Color"])
-    e.inputs["Strength"].default_value = 1.0
-    g.link(e.outputs[0], next(x for x in g.nt.nodes if x.type == "OUTPUT_MATERIAL").inputs["Surface"])
-    ob = kit.mesh("seaside", [(-90, y, -60), (90, y, -60), (90, y, 60), (-90, y, 60)], [(0, 1, 2, 3)], g.m, False)
-    ob.visible_diffuse = ob.visible_shadow = False
-    return ob
-
-
-def sc_mx_lake(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
-    shot = "sc_mx_lake"
-    _light(shot, STONE, (-150.0, 26.0, 7.4, SUNLIT), 0.34, 34.0)
-    x, z, r, y = MOON
-    seaside(y + 9, 0.0, 15.0, 30.0)
-    kit.opening(kit.round_hole(r, z, 160), kit.plaster(STONE), y, 6.0, edge=0.5, x=x)
-    rings = tuple(((a - 1.2, a + 1.2, b - 1.2, b + 1.2), 0.05 * k, 1.0) for k, (a, b) in enumerate(DROPS))
-    water.bed(frames, HIT[shot], WAVE, rings, -5.0, "#D5DCDD", 0.50)
-    water.surface(frames, HIT[shot], WAVE, rings, 0.0, "#D0E2E8", 0.05, 1.38)
-    return dress(_act(shot, color, frames, detail, nodes), shot, color)
 
 
 # ------------------------------------------------------------------ сквозь кольца стены на стол
@@ -491,9 +411,9 @@ def sc_mx_hall(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
     return dress(_act(shot, color, frames, detail, nodes), shot, color)
 
 
-BUILD = {"sc_mx_lake": sc_mx_lake, "sc_mx_drop": sc_mx_drop, "sc_mx_hall": sc_mx_hall}
-MOVES = {"sc_mx_lake": lake, "sc_mx_drop": drop, "sc_mx_hall": hall}
-CAMERA = {"sc_mx_lake": lake_camera, "sc_mx_drop": drop_camera, "sc_mx_hall": hall_camera}
+BUILD = {"sc_mx_drop": sc_mx_drop, "sc_mx_hall": sc_mx_hall}
+MOVES = {"sc_mx_drop": drop, "sc_mx_hall": hall}
+CAMERA = {"sc_mx_drop": drop_camera, "sc_mx_hall": hall_camera}
 
 
 def open_angles(shot: str, frames: int) -> list[float]:
