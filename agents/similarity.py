@@ -59,6 +59,19 @@ class Tfidf:
         return round(sum(x * vb.get(k, 0.0) for k, x in va.items()), 4)
 
 
+SHORT_FORMS = {"what's", "who's", "where's", "how's", "there's", "here's", "let's", "isn't", "aren't", "wasn't", "they're",
+               "we're", "i'm", "you've", "i've"}
+
+
+def shared(a: str, b: str) -> bool:
+    """Есть ли у двух строк общее по смыслу: слово не служебное, а если строка из одного-двух слов — ещё хотя бы одно
+    общее. На размеченных парах (agents/calibration/pairs.json) ни один повтор из-за этого не потерян."""
+    wa, wb = (set(norm(x, False).split()) for x in (a, b))
+    both = wa & wb
+    short = min(len(norm(x).split()) for x in (a, b)) <= 2
+    return wa == wb or (bool(both - FUNC - SHORT_FORMS) and (len(both) >= 2 or not short))
+
+
 # ------------------------------------------------------------ эмбеддинги (если есть sentence-transformers)
 @lru_cache(maxsize=1)
 def _model():

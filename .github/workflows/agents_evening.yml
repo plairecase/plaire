@@ -26,6 +26,10 @@ on:
         description: "Переписать, даже если сценарий на этот день уже есть (≈ $0.03–0.06)"
         type: boolean
         default: false
+      pick:
+        description: "Поставить сценарии из запаса руками, бесплатно: 2026-12-27=nice@fountain 2026-12-28=dressed (mode и day не важны)"
+        required: false
+        default: ""
 
 concurrency:
   # style и calibrate только читают Диск и пишут свои файлы в _autoedit_state/agents — своя очередь
@@ -52,6 +56,7 @@ jobs:
         id: gate
         env:
           IN_MODE: ${{ inputs.mode || 'evening' }}
+          IN_PICK: ${{ inputs.pick }}
         run: |
           # тень (этап 2) — до agents.shadow_until включительно (UTC); дальше сама выключается
           on=$(python -c "import json,datetime as d;a=json.load(open('config.json')).get('agents',{});t=d.datetime.now(d.timezone.utc).date().isoformat();s=a.get('shadow') and (not a.get('shadow_until') or t<=a['shadow_until']);print('1' if a.get('enabled') or s else '0')")
@@ -61,8 +66,8 @@ jobs:
           else
             echo "run=1" >> "$GITHUB_OUTPUT"
           fi
-          # style / calibrate — только числа: без эмбеддингов, spaCy и архива
-          case "$IN_MODE" in style|calibrate) echo "light=1" >> "$GITHUB_OUTPUT" ;; *) echo "light=0" >> "$GITHUB_OUTPUT" ;; esac
+          # style / calibrate — только числа, pick — готовые сценарии: без эмбеддингов, spaCy и архива
+          case "${IN_PICK:+style}$IN_MODE" in style*|calibrate) echo "light=1" >> "$GITHUB_OUTPUT" ;; *) echo "light=0" >> "$GITHUB_OUTPUT" ;; esac
 
       - name: Установить ffmpeg и rclone
         if: steps.gate.outputs.run == '1'
@@ -100,7 +105,7 @@ jobs:
       # владелец 22.12 «Да, выпусти их 24, 25 и 26 декабря»: ночью по Таллину уже этот день — готовый гибрид сразу в Done,
       # утреннего запуска (GitHub задерживает его до 16:00) не ждём. Не вышло — положит утренний
       - name: Готовый ролик дня (config.releases)
-        if: steps.gate.outputs.run == '1' && (inputs.mode || 'evening') == 'evening'
+        if: steps.gate.outputs.run == '1' && (inputs.mode || 'evening') == 'evening' && !inputs.pick
         continue-on-error: true
         timeout-minutes: 15
         run: python -m planner.release
@@ -121,7 +126,9 @@ jobs:
           IN_MODE: ${{ inputs.mode || 'evening' }}
           IN_DAY: ${{ inputs.day }}
           IN_FORCE: ${{ inputs.force }}
+          IN_PICK: ${{ inputs.pick }}
         run: |
+          [ -n "$IN_PICK" ] && { python -m agents.evening --pick "$IN_PICK"; exit; }
           args=(--mode "$IN_MODE")
           [ -n "$IN_DAY" ] && [ "$IN_MODE" != "style" ] && [ "$IN_MODE" != "calibrate" ] && args+=(--day "$IN_DAY")
           [ "$IN_FORCE" = "true" ] && args+=(--force)

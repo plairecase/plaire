@@ -121,6 +121,27 @@ def offer(cfg: dict, state: dict, day: dt.date, allowed: list[tuple], n: int, fo
     return out
 
 
+def choose(cfg: dict, state: dict, day: dt.date, name: str, scene: str | None = None) -> dict:
+    """Сценарий, выбранный руками на этот день (agents/evening --pick), в названной сцене или в лучшей из неотдохнувших.
+    Похожесть на прошлые ролики не проверяем — выбирал человек; остальные проверки кода те же. ValueError — почему нельзя."""
+    from agents import scenes
+    e = next((x for x in items() if x["id"] == name), None)
+    if not e:
+        raise ValueError(f"в запасе нет «{name}»")
+    if scene:
+        found = [x for x in scenes.ready(state["shots"], (state.get("used") or {}).get("days") or [], day) if x["id"] == scene]
+        if not found:
+            raise ValueError(f"сцена {scene} не собирается")
+        e, places = {**e, "scenes": [scene]}, [(FORMAT, x["color"], x["world"]) for x in found]
+    else:
+        places, found = anywhere(cfg, state, fm.last_color((state.get("used") or {}).get("days") or [], state["shots"], day), day)
+    seen = [{**r, "hook": "", "caption_tt": ""} for r in state["archive"]]                     # развязка — всё равно не вчерашняя
+    got = build(cfg, {**state, "archive": seen}, day, e, places, found)
+    if not got:
+        raise ValueError(f"«{name}» не встаёт на кадры" + (f" сцены {scene}" if scene else ""))
+    return got[1]
+
+
 def anywhere(cfg: dict, state: dict, avoid: str | None, day: dt.date) -> tuple[list[tuple], list[dict]]:
     """Где формат запаса вообще собирается — для запасного выхода: без ротации форматов, но цвет — не вчерашний.
     → (места (формат, цвет, мир), сцены дня — пусто, если дубли глазами не просмотрены)."""
@@ -172,12 +193,13 @@ def alternate(cfg: dict, state: dict, day: dt.date, sc: dict) -> dict:
 
 
 def spare(cfg: dict, state: dict, day: dt.date, sc: dict) -> dict | None:
-    """Утром: сценарий дня может не встать на кадры или треки — запасной из запаса того же цвета (до шаблона)."""
+    """Утром: сценарий дня может не встать на кадры или треки — другой из запаса того же цвета (до шаблона)."""
     b = settings(cfg)
-    if not b or not b.get("fallback") or sc.get("bank"):
+    if not b or not b.get("fallback"):
         return None
     places, found = anywhere(cfg, state, None, day)
-    return next((s for _, s in offer(cfg, state, day, [a for a in places if a[1] == sc.get("color")], 1, found)), None)
+    two = offer(cfg, state, day, [a for a in places if a[1] == sc.get("color")], 1 + bool(sc.get("bank")), found)
+    return next((s for _, s in two if s["bank"] != sc.get("bank")), None)
 
 
 def remember(mem: dict, offered: list[str] | None, script: dict | None, day: dt.date) -> dict:

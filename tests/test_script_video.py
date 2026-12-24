@@ -232,7 +232,7 @@ def test_drift_of_the_camera_never_opens_the_edge():
     for seed in range(6):
         clips = [{"from": 60 * i, "durationInFrames": 60, "pushIn": [1.0, 1.0]} for i in range(5)]
         clips[2].update(pushIn=[1.45, 1.0], detailPull=True)
-        clips[4].update(lib3d="sc_st_stand_cognac", pack=True, cutaway=True)
+        clips[4].update(lib3d="sc_st_toss_cognac", pack=True, cutaway=True)
         motion.camera(clips, flows, 30, random.Random(seed))
         assert all(edge(c) < 1e-3 for c in clips), [round(edge(c), 4) for c in clips]
         assert clips[4]["pushIn"] == [1.0, 1.0] and not clips[4].get("camera")  # у 3D-сцены своя камера: кадр ровно по экрану

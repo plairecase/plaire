@@ -86,17 +86,6 @@ def test_motion_is_the_simulation(shot):
     assert np.abs(h[:, 0] - accent).min() < 0.04                                  # главный удар — там, где картинка
 
 
-def test_cases_land_on_the_edge_rock_and_stand():
-    mv = mo.motion("sc_mo_land")
-    up = mb.spin(mv["quat"], (0, 0, 1))[..., 2]
-    lean = np.degrees(np.arccos(np.clip(up, -1, 1)))
-    for k, (_, to, yaw, at) in enumerate(mb.LAND):
-        f = round(at * mo.FPS) + 1
-        assert lean[f + 1:f + 24, k].max() > 15 and lean[-1, k] < 3.0             # качнулся и почти замер стоя
-        mid = mv["pos"][-1, k] + mb.spin(mv["quat"][-1, k], mb.MID)
-        assert np.allclose(mid[:2], to, atol=0.05)
-
-
 def test_stack_ends_with_the_hero_on_top():
     P, Q = _poses("sc_mo_stack")
     z = (P[-1] + mb.spin(Q[-1], mb.MID))[:, 2]
@@ -155,10 +144,10 @@ def test_scenes_are_in_the_library():
 
 def test_key_changes_only_with_its_own_scene(monkeypatch):
     before = {s: mo.source_key(s) for s in mo.SHOTS}
-    assert "def sc_mo_land" in before["sc_mo_land"] and "def sc_mo_stack" not in before["sc_mo_land"]
-    assert "def opening" in before["sc_mo_land"] and "def puck" not in before["sc_mo_land"]
-    monkeypatch.setitem(mo.PAL["sc_mo_land"]["cognac"], "wall", mo.STONE)
-    assert mo.source_key("sc_mo_land") != before["sc_mo_land"] and mo.source_key("sc_mo_air") == before["sc_mo_air"]
+    assert "def sc_mo_stack" in before["sc_mo_stack"] and "def sc_mo_slide" not in before["sc_mo_stack"]
+    assert "def light_window" in before["sc_mo_stack"] and "def puck" not in before["sc_mo_stack"]
+    monkeypatch.setitem(mo.PAL["sc_mo_stack"]["cognac"], "wall", mo.STONE)
+    assert mo.source_key("sc_mo_stack") != before["sc_mo_stack"] and mo.source_key("sc_mo_air") == before["sc_mo_air"]
 
 
 def test_the_hit_falls_on_the_beat():

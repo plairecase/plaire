@@ -2,7 +2,7 @@
 модели»; «чтобы 3д видео не выглядели как ИИ видео, а скорее как 3d motion»).
 
 Что взято из его роликов-образцов с 3D: чистый фон и один герой; предмет влетает быстро, со смазом, и долго тормозит,
-не замирая до конца; у него есть вес — падает, качается, толкает соседа; камера почти стоит, только медленно
+не замирая до конца; у него есть вес — падает, толкает соседа; камера почти стоит, только медленно
 подъезжает. Движение — из симуляции (motion_bake.py), а не пружины и прыгающие кубики. Декорация — как фото на
 plaire.eu: песочная штукатурка, ниша или арка, низкое тёплое солнце, одна мягкая граница света (полос нет — владелец
 17.12), цвета только с сайта («слишком яркие цвета, нужны больше подходящие по стилю сайта»). Чехол — точный двойник
@@ -25,7 +25,6 @@ MOTION = Path(__file__).resolve().parent / "motion"
 N = 75
 # id: (описание, кадров при 30 к/с, вид)
 SHOTS = {
-    "sc_mo_land": ("три чехла падают на ребро, подпрыгивают, качаются и остаются стоять перед нишей (физика)", N, "scene"),
     "sc_mo_stack": ("чехлы ложатся стопкой один на другой, последним — главный, логотипом к зрителю (физика)", N, "scene"),
     "sc_mo_air": ("замедленно: чехол плывёт в воздухе, два других подлетают и мягко толкают его, тени на стене (физика)", N, "scene"),
     "sc_mo_rise": ("чехол взлетает с оборотом, долго тормозит и зависает перед круглой нишей", N, "scene"),
@@ -36,8 +35,6 @@ SHOTS = {
 }
 # end_at — где по клипу заканчивается кусок для ролика; accent — секунда главного удара: монтаж ставит её на бит музыки
 SCENES = {
-    "sc_mo_land": {"set": "штукатурка, арочная ниша", "light": "низкое солнце слева", "camera": "прямо, медленный наезд",
-                   "action": "падают на ребро, качаются и встают", "end_at": 0.80, "accent": 0.66},
     "sc_mo_stack": {"set": "тумба, пятно солнца из окна", "light": "низкое солнце слева", "camera": "сверху в 3/4, медленный наезд",
                     "action": "ложатся стопкой", "end_at": 0.82, "accent": 1.28},
     "sc_mo_air": {"set": "стена с диагональю света", "light": "солнце слева спереди", "camera": "прямо, медленно обходит",
@@ -55,7 +52,6 @@ SCENES = {
 }
 # камера: место и цель в начале и в конце, см; объектив, мм (кадр 36 мм по высоте), f — резкость фона
 CAMS = {
-    "sc_mo_land": {"path": [((2.4, -60.0, 13.8), (0.1, 0.0, 8.2)), ((0.8, -54.0, 12.6), (0.1, 0.0, 7.8))], "lens": 58, "f": 1.0},
     "sc_mo_stack": {"path": [((5.0, -45.0, 44.0), (0.0, 0.6, 7.2)), ((2.4, -41.5, 41.0), (0.0, 0.4, 7.4))], "lens": 58, "f": 1.6},
     "sc_mo_air": {"path": [((-5.0, -56.0, 9.0), (0.0, 0.0, 9.4)), ((3.0, -52.0, 8.4), (0.0, 0.0, 9.2))], "lens": 56, "f": 1.4},
     "sc_mo_rise": {"path": [((2.0, -57.0, 9.6), (0.0, 0.0, 9.6)), ((0.0, -50.0, 9.0), (0.0, 0.0, 9.2))], "lens": 58, "f": 1.4},
@@ -69,7 +65,6 @@ STONE, CREAM, SAND, DUNE, SAGE = "#E7E2DA", "#DCD2C2", "#CEC4B3", "#BFAE9F", "#C
 SKYLIGHT, SUNNY = (0.76, 0.83, 0.92), (1.0, 0.88, 0.75)            # тень выходит серо-оливковой, как на фото; свет — тёплый
 COLOURS = ("STONE", "CREAM", "SAND", "DUNE", "SAGE")
 PAL = {
-    "sc_mo_land": {"cognac": {"wall": SAND, "deep": DUNE}, "black": {"wall": CREAM, "deep": DUNE}},
     "sc_mo_stack": {"cognac": {"wall": DUNE, "deep": CREAM}, "black": {"wall": SAND, "deep": STONE}},
     "sc_mo_air": {"cognac": {"wall": SAGE}, "black": {"wall": SAND}},
     "sc_mo_rise": {"cognac": {"wall": CREAM, "deep": DUNE}, "black": {"wall": SAND, "deep": STONE}},
@@ -80,7 +75,6 @@ PAL = {
 }
 # солнце: азимут от +X против часовой (−90 — от камеры), высота, сила; sky — ровный свет неба, card — окно за камерой
 SUN = {
-    "sc_mo_land": {"sun": (-150.0, 30.0, 4.9), "sky": 0.42, "card": 26.0},
     "sc_mo_stack": {"sun": (-152.0, 34.0, 4.9), "sky": 0.60, "card": 22.0},
     "sc_mo_air": {"sun": (-128.0, 34.0, 4.3), "sky": 0.54, "card": 18.0},
     "sc_mo_rise": {"sun": (-134.0, 33.0, 4.5), "sky": 0.44, "card": 20.0},
@@ -91,10 +85,10 @@ SUN = {
 }
 # тон кожи под свет каждой сцены: коньяк и чёрный — как у настоящих чехлов
 TONE = {k: {"cognac": {"hue": 1, "sat": 0.90, "value": c}, "black": {"sat": s, "value": v}} for k, c, s, v in (
-    ("sc_mo_land", 1.25, 1.5, 4.0), ("sc_mo_stack", 1.25, 0.6, 4.7), ("sc_mo_air", 1.25, 1.1, 4.8), ("sc_mo_rise", 1.25, 1.5, 4.0),
+    ("sc_mo_stack", 1.25, 0.6, 4.7), ("sc_mo_air", 1.25, 1.1, 4.8), ("sc_mo_rise", 1.25, 1.5, 4.0),
     ("sc_mo_table", 1.25, 1.4, 5.1), ("sc_mo_slide", 1.25, 0.6, 4.8), ("sc_mo_domino", 1.25, 1.3, 4.9),
     ("sc_mo_open", 1.25, 0.6, 4.8))}
-MOVES = {"sc_mo_land": "sc_mo_land", "sc_mo_stack": "sc_mo_stack", "sc_mo_air": "sc_mo_air", "sc_mo_slide": "sc_mo_slide",
+MOVES = {"sc_mo_stack": "sc_mo_stack", "sc_mo_air": "sc_mo_air", "sc_mo_slide": "sc_mo_slide",
          "sc_mo_domino": "sc_mo_domino", "sc_mo_open": "sc_mo_open"}   # записи движения; у остальных — формула с инерцией
 
 
@@ -153,7 +147,7 @@ def hits(shot: str) -> np.ndarray | None:
     h = motion(shot)["hits"]
     if shot == "sc_mo_domino":
         return np.array([(t, 0.55 + 0.45 * f ** 0.5, x, 0.92 + 0.022 * k) for k, (t, f, x) in enumerate(h)])
-    tone = {"sc_mo_land": 0.92, "sc_mo_slide": 0.84, "sc_mo_stack": 0.74, "sc_mo_air": 0.66, "sc_mo_open": 0.78}[shot]
+    tone = {"sc_mo_slide": 0.84, "sc_mo_stack": 0.74, "sc_mo_air": 0.66, "sc_mo_open": 0.78}[shot]
     return np.array([(t, f, x, tone + 0.05 * (k % 4)) for t, f, x, k in h])
 
 
@@ -210,16 +204,6 @@ def _light(shot: str, color: str):
 
 def _floor(mat, z: float = 0.0):
     return kit.block(-300, 300, -220, 300, z - 5, z, mat, 0)
-
-
-def sc_mo_land(color: str, frames: int):
-    p, *_ = _light("sc_mo_land", color)
-    wall = kit.plaster(p["wall"])
-    _floor(wall)
-    kit.opening(kit.arched(31.0, 17.0), wall, 26.0, 10.0)
-    kit.block(-60, 60, 36.0, 40.0, -4, 120, kit.plaster(p["deep"]), 0)
-    mv = motion("sc_mo_land")
-    return _play("sc_mo_land", [color, other(color), other(color)], mv["pos"], mv["quat"])
 
 
 def sc_mo_stack(color: str, frames: int):
@@ -347,7 +331,7 @@ def sc_mo_open(color: str, frames: int):
     return ob
 
 
-BUILD = {"sc_mo_land": sc_mo_land, "sc_mo_stack": sc_mo_stack, "sc_mo_air": sc_mo_air, "sc_mo_rise": sc_mo_rise,
+BUILD = {"sc_mo_stack": sc_mo_stack, "sc_mo_air": sc_mo_air, "sc_mo_rise": sc_mo_rise,
          "sc_mo_table": sc_mo_table, "sc_mo_slide": sc_mo_slide, "sc_mo_domino": sc_mo_domino, "sc_mo_open": sc_mo_open}
 
 

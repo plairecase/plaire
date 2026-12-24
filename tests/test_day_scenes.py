@@ -57,7 +57,7 @@ def test_sun_shines_from_the_front_and_above_the_paper(shot):
 def test_every_case_wears_the_studio_skin_and_a_highlight_only_in_reflections():
     """24.12: рядом с настоящим чехлом 3D-кожа была плоской, чёрная — серой. Свет и тени сцены софтбокс не меняет."""
     src = open(day.__file__, encoding="utf-8").read()
-    assert src.count("hero._act(") == src.count("skin(hero._act(") == 8 and src.count("hero.rig(") == src.count("skin(hero.rig(") == 1
+    assert src.count("hero._act(") == src.count("skin(hero._act(") == 6 and src.count("hero.rig(") == src.count("skin(hero.rig(") == 1
     assert src.count("visible_diffuse = False") == 1 and all("def skin" in day.source_key(s) and "def gloss" in day.source_key(s) for s in day.SHOTS)
     assert all(t["black"]["value"] == 1.0 for t in day.TONE.values())                      # чёрная кожа — чёрная, серой её делает только блик
     assert day.SKIN["cognac"].keys() - day.SKIN["black"].keys() == {"strap", "tone"}
@@ -129,30 +129,6 @@ def test_sun_goes_round_the_case_and_stops_at_the_click():
     assert np.diff(az[2:k]).max() < 3 * np.diff(az[2:k]).mean()                             # тень ползёт, а не прыгает
 
 
-def test_rocking_case_touches_the_paper_with_each_half_in_turn():
-    for k in range(4):
-        z = body("sc_st_rock", HIT - day.OVER - k * day.BEAT / 2)[:, 2]
-        half, leaf = z[4:8].mean(), z[8:].mean()                                             # дальние от корешка края обеих половин
-        assert (half < 0.7 and leaf > 3) if k % 2 == 0 else (leaf < 1.5 and half > 3), k
-
-
-def test_walking_case_never_slides_and_comes_to_the_viewer():
-    """Каждый шаг — вокруг ноги, которая стоит: она не едет. Все шаги — ближе к зрителю."""
-    a = np.radians(day.LEGS)
-    feet = np.array([(3.8, 0.0, 0.0), (-3.8 + 7.6 * np.cos(a), -7.6 * np.sin(a), 0.0)])
-
-    def on(c):
-        m = day.walking(c)
-        return np.array([m["at"] + mb.spin(m["q"], p - m["pivot"]) for p in feet])
-    for i in range(day.STEPS):
-        t0 = day.FIRST + i * (day.STEP + day.REST)
-        got = np.array([on(t0 + u * day.STEP) for u in (0.0, 0.25, 0.5, 0.75, 1.0)])
-        assert np.abs(got[:, i % 2] - got[0, i % 2]).max() < 1e-6                           # стоит
-        assert got[2, 1 - i % 2, 2] > 0.4 and np.linalg.norm(got[-1, 1 - i % 2] - got[0, 1 - i % 2]) > 4     # другая — в воздухе и шагнула
-    assert day.walking(0.0)["at"][1] - day.walking(HIT)["at"][1] > 5
-    assert day.FIRST + day.STEPS * (day.STEP + day.REST) < HIT - 0.5                        # дошёл — и закрывается
-
-
 def test_lid_goes_over_the_top_and_the_base_lies_still():
     base = [body("sc_st_lid", f / FPS)[:8, 2].mean() for f in range(round(HIT * FPS))]
     assert np.ptp(base) < 0.01 and 95 < min(day.open_angles("sc_st_lid", 70)) and day.lid(HIT - 0.13)["flap"] < 90
@@ -207,12 +183,12 @@ def test_library_knows_the_scenes_and_each_has_its_own_key(monkeypatch):
     assert all(set(x) == {"inside", "shut"} for x in day.SEE.values())
     keys = {s: lp.script_hash(s) for s in (*hero.SHOTS, *day.SHOTS)}
     assert len(set(keys.values())) == len(keys)
-    spin, walk, pile = (day.source_key(f"sc_st_{n}") for n in ("spin", "walk", "pile"))
-    assert all("def studio" in k and "def paper" in k and "def matte" in k and "def sc_mx_hall" not in k for k in (spin, walk, pile))
-    assert "def stride" in walk and "def stride" not in spin + pile and "def spin_yaw" in spin and "def spin_yaw" not in walk + pile
-    assert "def crew" in pile and "def crew" not in spin + walk                                    # правка одной сцены другие не перерисует
-    monkeypatch.setitem(day.LIGHT, "sc_st_walk", {**day.LIGHT["sc_st_walk"], "reach": 1.0})
-    assert {s for s in day.SHOTS if lp.script_hash(s) != keys[s]} == {"sc_st_walk"}
+    spin, lid, pile = (day.source_key(f"sc_st_{n}") for n in ("spin", "lid", "pile"))
+    assert all("def studio" in k and "def paper" in k and "def matte" in k and "def sc_mx_hall" not in k for k in (spin, lid, pile))
+    assert "def lid" in lid and "def lid" not in spin + pile and "def spin_yaw" in spin and "def spin_yaw" not in lid + pile
+    assert "def crew" in pile and "def crew" not in spin + lid                                    # правка одной сцены другие не перерисует
+    monkeypatch.setitem(day.LIGHT, "sc_st_lid", {**day.LIGHT["sc_st_lid"], "reach": 1.0})
+    assert {s for s in day.SHOTS if lp.script_hash(s) != keys[s]} == {"sc_st_lid"}
 
 
 def test_scene_is_the_middle_of_the_story_and_never_a_packshot():
@@ -223,9 +199,9 @@ def test_scene_is_the_middle_of_the_story_and_never_a_packshot():
 
 def test_daily_video_takes_the_studio_and_forgets_the_scenes_with_decor():
     clip = lambda shot, **k: (f"{shot}_black", {"file": f"{shot}.mp4", "shot": shot, "kind": "scene", "color": "black", **k})       # noqa: E731
-    old = dict([clip(f"sc_mo_{n}") for n in ("land", "stack", "air", "rise")] + [clip("sc_mx_hall"), clip("sc_mx_arena", shut=HIT),
+    old = dict([clip(f"sc_mo_{n}") for n in ("table", "stack", "air", "rise")] + [clip("sc_mx_hall"), clip("sc_mx_arena", shut=HIT),
                                                                                 clip("sc_mx_ball", shut=HIT)])
-    middle, ends = dict([clip("sc_st_spin", shut=HIT), clip("sc_st_walk", shut=HIT)]), dict(clip(s) for s in ENDS)
+    middle, ends = dict([clip("sc_st_spin", shut=HIT), clip("sc_st_lid", shut=HIT)]), dict(clip(s) for s in ENDS)
     few = dict(list(ends.items())[:lp.MIN_MOTION - 1])
     assert set(lp.daily_clips({"twin": {**old, **middle}}, True)) == {k for k in old if "_mo_" in k} | set(middle)
     assert set(lp.daily_clips({"twin": {**old, **middle, **few}}, True)) == {k for k in old if "_mo_" in k} | set(middle)

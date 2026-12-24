@@ -13,13 +13,12 @@ import numpy as np
 from audio import physics
 
 KIND = "scene"
-GAIN = {"sc_mo_domino": -5.0, "sc_mo_land": -4.0, "sc_mo_stack": -4.0,   # стук слышно поверх
+GAIN = {"sc_mo_domino": -5.0, "sc_mo_stack": -4.0,   # стук слышно поверх
         "sc_mo_slide": -4.0, "sc_mo_open": -4.0, "sc_mo_air": -8.0,                           # музыки (замер 22.12);
         "sc_mx_drop": -5.0, "sc_mx_hall": -4.0,
-        **dict.fromkeys(("sc_st_spin", "sc_st_float", "sc_st_sun", "sc_st_rock", "sc_st_lid", "sc_st_walk", "sc_st_stand", "sc_st_toss",
-                         "sc_st_push", "sc_st_pile"), -4.0), "sc_st_wave": -5.0, "sc_st_jump": -8.0}
+        **dict.fromkeys(("sc_st_spin", "sc_st_float", "sc_st_sun", "sc_st_lid", "sc_st_toss", "sc_st_push", "sc_st_pile"), -4.0), "sc_st_wave": -5.0, "sc_st_jump": -8.0}
 OVER = {"sc_mo_air": -6.0, "sc_mx_drop": -3.0, "sc_st_jump": -6.0,                             # дБ к удару музыки рядом;
-        **dict.fromkeys(("sc_st_spin", "sc_st_float", "sc_st_sun", "sc_st_rock", "sc_st_lid", "sc_st_walk"), -3.0)}
+        **dict.fromkeys(("sc_st_spin", "sc_st_float", "sc_st_sun", "sc_st_lid"), -3.0)}
 OVER_ALL = -1.0                                               # остальные — столько: главный удар стоит на бите, и трек его глушил (22.12)
 
 
@@ -39,15 +38,9 @@ def _move(shot: str) -> tuple[np.ndarray, np.ndarray | None, float] | None:
 
 
 def _before(shot: str) -> tuple:
-    """Чем чехол касается бумаги до щелчка (render3d/day_scenes): лёг после падения, половинки качелей, шаги."""
+    """Чем чехол касается бумаги до щелчка (render3d/day_scenes): лёг после падения."""
     from render3d import day_scenes as day
-    if shot == "sc_st_float":
-        return ((day.CLICK + day.LANDS, 0.80, 0.0, 0.62),)
-    if shot == "sc_st_rock":
-        return tuple((day.CLICK - day.OVER - k * day.BEAT / 2, 0.20, 0.3 * (-1) ** k, 0.56) for k in range(4))
-    if shot == "sc_st_walk":
-        return tuple((day.FIRST + i * (day.STEP + day.REST) + day.STEP, 0.17 + 0.03 * i, 0.22 * (-1) ** i, 0.66) for i in range(day.STEPS))
-    return ()
+    return ((day.CLICK + day.LANDS, 0.80, 0.0, 0.62),) if shot == "sc_st_float" else ()
 
 
 # большие сцены гибридов: (секунда, сила, панорама, тон) — чехол раскрылся; кольца стены встали и он лёг; ступени встали одна за другой
@@ -73,12 +66,12 @@ def _rumble(v: np.ndarray, total: float, lo: float, hi: float, seed: int) -> np.
 def _bed(shot: str, total: float, seed: int) -> np.ndarray | None:
     """Всё, что движется без удара: кольца уходят в стену, поднимаются ступени, чехол режет воздух."""
     from render3d import day_scenes as day, hero_scenes as hero
-    if shot in day.SHOTS:                                    # створка гонит воздух; крутится и шагает по бумаге — шорох; падает — свист
+    if shot in day.SHOTS:                                    # створка гонит воздух; крутится по бумаге — шорох; падает — свист
         way = {"sc_st_spin": day.spin_yaw, "sc_st_sun": lambda c: day.day_sun(c)[0]}.get(shot, lambda c: day.MOVES[shot](c)["at"])
         if shot in day.TAPES:
             return None
         v = _speed(way, total)
-        out = {"sc_st_spin": 0.17, "sc_st_walk": 0.09, "sc_st_rock": 0.05}.get(shot, 0.0) * physics.scrape(v[::4], total, seed + 2)
+        out = {"sc_st_spin": 0.17}.get(shot, 0.0) * physics.scrape(v[::4], total, seed + 2)
         out = out + {"sc_st_float": 0.12, "sc_st_jump": 0.60, "sc_st_sun": 0.03}.get(shot, 0.0) * physics.air(v, total, seed)
         if shot in day.OPENING:
             out = out + 0.10 * physics.air(np.clip(_speed(lambda c: day.MOVES[shot](min(c, day.CLICK))["flap"], total), 0, 1), total, seed + 4)

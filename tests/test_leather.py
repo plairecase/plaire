@@ -132,14 +132,14 @@ def test_last_scene_after_a_shady_street_keeps_the_studio_tone(monkeypatch, tmp_
     assert street[0] + 4 < L < home[0] and a < street[1] and b > street[2] and not studio
     for color in ("cognac", "black"):                                              # чистая студия — одна во всех роликах
         assert not _names(monkeypatch, tmp_path, [None, f"sc_st_toss_{color}"], segs, color)           # закрытый — как отрендерен
-        (names, _, studio), = _names(monkeypatch, tmp_path, [None, f"sc_st_walk_{color}"], segs, color)
+        (names, _, studio), = _names(monkeypatch, tmp_path, [None, f"sc_st_lid_{color}"], segs, color)
         assert names == le.studio(color, True) and studio and le.foil_like(names) != le.foil_like([])
 
 
 def test_a_scene_cut_between_two_captions_has_one_tone(monkeypatch, tmp_path):
     """Проба 24.12: тон мерился по кускам — на невидимой склейке чехол светлел рывком."""
     segs = ["IMG_8801.MOV", "lib3d/a.mp4", "lib3d/a.mp4", "IMG_1438.MOV"]
-    for scene in ("sc_st_walk_cognac", "sc_mo_air_cognac"):
+    for scene in ("sc_st_lid_cognac", "sc_mo_air_cognac"):
         got = _names(monkeypatch, tmp_path, [None, scene, scene, None], segs, "cognac")
         assert len(got) == 2 and got[0] == got[1] and got[0][1] == ["c1.mp4", "c2.mp4"]
     got = _names(monkeypatch, tmp_path, ["sc_mo_air_cognac", None, "sc_mo_air_cognac"], ["lib3d/a.mp4", "IMG_8801.MOV", "lib3d/a.mp4"], "cognac")

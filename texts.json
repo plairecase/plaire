@@ -207,14 +207,6 @@
       ]
     },
     {
-      "id": "n_hook_06",
-      "style": "native",
-      "kind": "hook",
-      "screens": [
-        "Nobody knows it's a condom case"
-      ]
-    },
-    {
       "id": "n_hook_07",
       "style": "native",
       "kind": "hook",
@@ -1064,16 +1056,6 @@
       "benefit": true
     },
     {
-      "id": "p_hook_b038",
-      "style": "premium",
-      "kind": "hook",
-      "screens": [
-        "Where do you keep your condoms?"
-      ],
-      "shot": "any",
-      "benefit": true
-    },
-    {
       "id": "p_hook_b039",
       "style": "premium",
       "kind": "hook",
@@ -1520,15 +1502,6 @@
       "kind": "second",
       "screens": [
         "Low-key by design."
-      ],
-      "action": "palm"
-    },
-    {
-      "id": "p_sec_b011",
-      "style": "premium",
-      "kind": "second",
-      "screens": [
-        "Nobody will know."
       ],
       "action": "palm"
     },

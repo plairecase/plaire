@@ -69,6 +69,32 @@
     "100%",
     "any pocket"
   ],
+  "banned_meanings": [
+    {
+      "why": "презерватив ищут, теряют или просят",
+      "said": "владелец 24.12 про «Park date: where is the condom?»: «убери такой смысл, это очень плохой текст»",
+      "patterns": [
+        "\\bwhere\\b.{0,45}\\bcondoms?\\b|\\bcondoms?\\b.{0,30}\\bwhere\\b",
+        "\\b(?:find|finds|finding(?! out)|found|lost|lose|losing|missing|forgot|forget|forgotten|search(?:es|ing)?|look(?:s|ing)? for|left behind|r[au]n out|f[ae]ll(?:s|ing)? out|drop(?:s|ped)?)\\b.{0,45}\\bcondoms?\\b",
+        "\\bcondoms?\\b.{0,30}\\b(?:lost|missing|forgotten|found|left behind|r[au]n out|f[ae]ll(?:s|ing)? out|drop(?:s|ped)?)\\b",
+        "\\b(?:got|have|has|had|bring|brought|need|needs)\\b(?: (?:a|any|the|your|my|some))*\\s+condoms?\\s*\\?"
+      ]
+    },
+    {
+      "why": "свидание в парке, презерватив вдруг понадобился",
+      "patterns": [
+        "(?<!car )(?<!car-)\\bpark\\b|\\bfountain\\b|\\bpicnic\\b|\\bbench\\b|\\bbushes\\b|\\b(?:sunday|evening|night) walk\\b",
+        "\\bdate\\b.{0,20}\\b(?:going|goes|went|gets?|getting)\\b"
+      ]
+    },
+    {
+      "why": "«никто не узнает», стыд и секреты",
+      "patterns": [
+        "\\b(?:nobody|no[ -]?one|none|(?:any|every)(?:body|one))\\b.{0,25}\\b(?:know|knows|knew|find|finds|notices?|noticed|sees?|saw|suspects?|suspected|guess(?:es|ed)?)\\b",
+        "\\bwithout any(?:one|body)\\b|\\b(?:dirty|little|small|our|your|my) secret\\b|\\bkeep (?:it|this)(?: a)? secret\\b|\\bs+h+h\\b"
+      ]
+    }
+  ],
   "forbidden_hashtags": [
     "#fyp",
     "#foryou",

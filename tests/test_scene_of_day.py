@@ -142,11 +142,11 @@ def test_tomorrow_is_described_by_scenes(base):
 
 
 def _written(**k):
-    return {"scene": "park", "format": "question_answer", "hook_mechanic": "question", "angle": "a day date",
-            "story": "Where do condoms go on a walk? Into a case, and the walk goes on.", "hook_options": [], "hook": "Condoms on / a park walk?",
-            "hook_backup": "What do you pack / for a walk?", "inside": "Two, right here.", "click": "Walk on.", "pace": "medium",
-            "captions": {"tiktok": "Walk first, questions later. plaire.eu #plaire #condomcase #edc",
-                         "instagram": "Walk first, questions later. plaire.eu #plaire #condomcase #edc", "pinned_comment": "Park or beach? 👇"},
+    return {"scene": "park", "format": "question_answer", "hook_mechanic": "question", "angle": "a compliment",
+            "story": "Somebody likes the wallet, and the truth is even better.", "hook_options": [], "hook": "Is that / a condom wallet?",
+            "hook_backup": "Where did you / buy that wallet?", "inside": "Two, right here.", "click": "Good eye.", "pace": "medium",
+            "captions": {"tiktok": "Compliments are always welcome. plaire.eu #plaire #condomcase #edc",
+                         "instagram": "Compliments are always welcome. plaire.eu #plaire #condomcase #edc", "pinned_comment": "City or beach? 👇"},
             "why": "a real question", **k}
 
 
@@ -159,14 +159,14 @@ def _check(c, shots, archive=()):
 def test_written_lines_are_checked_against_the_scene(base):
     errs, sc = _check(_written(), base)
     assert errs == [], errs
-    assert sc["take"] == ["park.mov"] and [b.get("on_screen") for b in sc["beats"][:3]] == ["Condoms / on a park walk?", "Two, right here.", "Walk on."]
+    assert sc["take"] == ["park.mov"] and [b.get("on_screen") for b in sc["beats"][:3]] == ["Is that a condom / wallet?", "Two, right here.", "Good eye."]
     line = critic.brief_line(sc)
-    assert "scene park" in line and "as it clicks shut (it is shut, park): «Walk on.»" in line and "the thought:" in line
+    assert "scene park" in line and "as it clicks shut (it is shut, park): «Good eye.»" in line and "the thought:" in line
     # строка про закрытие, пока чехол открыт; про содержимое — когда он уже закрыт; пустая развязка; вчерашняя развязка
     assert any("ещё открыт" in e for e in _check(_written(inside="It clicks shut."), base)[0])
     assert any("уже закрыт" in e for e in _check(_written(click="Two inside."), base)[0])
     assert any("пустая" in e for e in _check(_written(click=" "), base)[0])
-    old = [{"id": "o", "date": "2027-01-03", "hook": "Another one entirely.", "caption_tt": "", "on_screen": ["Another one entirely.", "Two.", "Walk on"]}]
+    old = [{"id": "o", "date": "2027-01-03", "hook": "Another one entirely.", "caption_tt": "", "on_screen": ["Another one entirely.", "Two.", "Good eye"]}]
     assert any("уже была" in e for e in _check(_written(), base, old)[0])
     # сцены нет в списке — кандидат выбывает
     assert _check(_written(scene="roof"), base)[0] == ["сцены «roof» завтра нет"]
@@ -184,7 +184,7 @@ def test_the_morning_takes_the_scene_the_lines_were_written_for(base):
 
 def test_lines_written_for_a_scene_do_not_move_to_another_case(base):
     errs, sc = _check(_written(), base)
-    assert errs == [] and checks.recolour(sc, CFG, base, "black") is None              # «a park walk» — не на столе с часами
+    assert errs == [] and checks.recolour(sc, CFG, base, "black") is None              # строки написаны под свою сцену
     # шутка из запаса — другое дело: ей ищут сцену с другим чехлом
     joke = next(s for _, s in bank.offer(CFG, _state(base), DAY, [("punchline", "cognac", "street_hands")], 1))
     days = [{"date": (DAY - dt.timedelta(days=1)).isoformat(), "shots": ["park#0"], "hooks": ["x_cognac:hook"]}]
@@ -196,7 +196,7 @@ def test_jokes_are_told_where_they_belong(base):
     o = fm.options(CFG, base, [], DAY)
     got = dict((s["bank"], s) for _, s in bank.offer(CFG, _state(base), DAY, o["allowed"], 40, o["scenes"]))
     assert len(got) > 20 and all(s["take"] in (["park.mov"], ["desk.mov"]) and s["scene"] in ("park", "desk") for s in got.values())
-    assert not {"bag", "dinner"} & set(got) and got["keys"]["scene"] == "desk"      # сумки в этих сценах нет, ключи — на столе
+    assert not {"bigplans", "ring", "office"} & set(got) and got["dressed"]["scene"] == "desk"      # сумки и перчаток здесь нет, часы — на столе
     assert got["tuxedo"]["color"] == "black"
     # запасной выход: места — из сцен, цвет — не вчерашний
     places, found = bank.anywhere(CFG, _state(base), "black", DAY)

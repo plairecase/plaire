@@ -44,7 +44,7 @@ def transitions(props: dict, cues: list[dict], fps: int, hard_stop: tuple[float,
             continue
         if goes_on(clips, i):                             # 3D-сцена идёт дальше — склейки не видно, и звука нет
             continue
-        # звук самой сцены (чехол шагает, качается) начинается на склейке, но её не заменяет: мир сменился — «вжух»
+        # звук самой сцены (чехол крутится, падает) начинается на склейке, но её не заменяет: мир сменился — «вжух»
         near = [c for c in out if t - 0.35 <= c["t"] <= t + 0.15 and c["kind"] != "scene"]
         forced = [c for c in near if c.get("force") and c["kind"] not in ("pop", "tick")]
         if clips[i].get("same"):

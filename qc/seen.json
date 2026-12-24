@@ -58,7 +58,7 @@
  "-6741131299191009673.MP4": {
   "who": "nails",
   "scene": "a sunny terrace with palm trees and towers, a tan handbag on the table: hands with long white nails open a cognac case, two condoms inside",
-  "stage": {"id": "terrace", "place": "a sunny terrace with palm trees and towers, a tan handbag on the table", "open": "a hand with long white nails holds the cognac case next to the handbag and lifts the flap", "inside": "the case lies open in the hand, two condoms under the strap", "suits": "a warm evening out, a trip, what lives in a handbag"},
+  "stage": {"id": "terrace", "place": "a sunny terrace with palm trees and towers, a tan handbag on the table", "open": "a hand with long white nails holds the cognac case next to the handbag and lifts the flap", "inside": "the case lies open in the hand, two condoms under the strap", "suits": "out of office, a weekend away, what lives in a handbag"},
   "note": "с 8,4 с в кадре чужой бренд — запрещено в config.exclude_ranges",
   "spans": [[0, 3.4, "n"], [3.4, 5.4, "c"], [5.4, 6.05, "o"], [6.05, 7.65, "i"], [7.65, 8.4, "e"]],
   "shut": [],
@@ -114,7 +114,7 @@
  "IMG_2007.MOV": {
   "who": "nails",
   "scene": "a white table with a black handbag: hands with long nails open a black case, two condoms inside, close it and put it into the bag",
-  "stage": {"id": "handbag", "place": "a white table with a black handbag on it", "open": "hands with long nails open the black case", "inside": "the case is held open, two condoms under the strap, fingers touch one of them", "shut": "the case is shut and goes back into the handbag", "suits": "being ready anyway, what lives in a handbag, a small secret"},
+  "stage": {"id": "handbag", "place": "a white table with a black handbag on it", "open": "hands with long nails open the black case", "inside": "the case is held open, two condoms under the strap, fingers touch one of them", "shut": "the case is shut and goes back into the handbag", "suits": "what lives in a handbag, being prepared, a calm answer to a nosy question"},
   "note": "6,9–8,2 с — презерватив вытянут, на нём читается чужой бренд: запрещено в config.exclude_ranges",
   "spans": [[0, 1.2, "n"], [1.2, 3.4, "c"], [3.4, 4.65, "o"], [4.65, 8.15, "i"], [8.15, 8.4, "e"], [8.4, 8.95, "i"], [8.95, 9.4, "o"], [9.4, 10.55, "c"], [10.55, 11.478, "n"]],
   "shut": [9.43],
@@ -143,7 +143,7 @@
  "IMG_8801.MOV": {
   "who": "bracelet",
   "scene": "a park with a fountain: hands with a leather bracelet open a cognac case over a stone railing, condoms inside, close it and turn the logo to the camera",
-  "stage": {"id": "fountain", "place": "a park with a big fountain, a stone railing, blue sky", "open": "two hands with leather bracelets open the cognac case above the railing", "inside": "the case is held open, two condoms under the strap", "shut": "the case is shut and its logo turns to the camera", "suits": "a day date, a walk, sightseeing"},
+  "stage": {"id": "fountain", "place": "a sunny city view: a stone railing, a big fountain, blue sky", "open": "two hands with leather bracelets open the cognac case above the railing", "inside": "the case is held open, two condoms under the strap", "shut": "the case is shut and its logo turns to the camera", "suits": "a compliment from a stranger, sightseeing, a good-looking thing in good light"},
   "spans": [[0, 1.1, "c"], [1.1, 1.65, "o"], [1.65, 4.35, "i"], [4.35, 4.8, "o"], [4.8, 9.05, "c"], [9.05, 9.677, "n"]],
   "shut": [4.72],
   "path": [[0.0,52,63],[0.5,53,64],[1.0,53,66],[1.5,53,67],[2.0,53,68],[2.5,53,69],[3.0,53,70],[3.5,53,71],[4.0,54,69],[4.5,53,69],[5.0,52,69],[5.5,49,66],[6.0,48,64],[6.5,46,62],[7.0,46,62],[7.5,47,62],[8.0,48,63],[8.5,51,67],[9.0,57,70]],

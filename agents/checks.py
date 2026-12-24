@@ -3,7 +3,7 @@
 Кандидат выбывает, если:
 - (формат, цвет, мир) не из разрешённых на завтра (ротация, кадры) или каркас битов не как у формата;
 - в тексте на экране или в подписях есть то, чего нет в brand.json (qc/text_check: цена, числа, скидки, отзывы,
-  «leather» без «eco-», запрещённые фразы и хэштеги);
+  «leather» без «eco-», запрещённые фразы и хэштеги) или смысл, который владелец убрал (brand.json: banned_meanings);
 - не читается: время чтения, ≤ 2 строки, длина роликa, «condom» в первых двух надписях (planner/script_video.validate);
 - три строки — не одна история: под строкой не тот кадр, развязка пустая или уже была (story_errors);
 - хук или первая строка подписи похожи на ролики из архива (agents/similarity, пороги config.agents.similarity);
@@ -30,7 +30,8 @@ def _recent(archive: list[dict], last: int) -> list[dict]:
 
 def similar(text: str, others: list[tuple[str, str]], th_tfidf: float, th_emb: float | None,
             corpus: list[str]) -> str | None:
-    """Похож ли текст на один из прошлых (дата, текст). → причина или None."""
+    """Похож ли текст на один из прошлых (дата, текст). → причина или None. У коротких строк много общих буквосочетаний
+    («What's your sign?» и «What's in my bag?» — TF-IDF 0.3), поэтому нужно и общее слово по смыслу (sim.shared)."""
     if not text.strip():
         return None
     tf = sim.Tfidf(corpus + [text])
@@ -39,7 +40,7 @@ def similar(text: str, others: list[tuple[str, str]], th_tfidf: float, th_emb: f
             continue
         t = tf.sim(text, o)
         e = sim.emb_sim(text, o) if th_emb is not None else None
-        if t >= th_tfidf or (e is not None and e >= th_emb):
+        if (t >= th_tfidf and sim.shared(text, o)) or (e is not None and e >= th_emb):
             return f"«{text}» похож на ролик {day} «{o}» (TF-IDF {t:.2f}" + (f", эмб {e:.2f}" if e is not None else "") + ")"
     return None
 
@@ -52,6 +53,8 @@ def texts_errors(script: dict) -> list[str]:
         errs += [f"экран {i} «{s}»: {e}" for e in text_check.check_screen(s.replace(" / ", " "))]
         if numbers.digits(numbers.spell(s)):              # владелец 22.12: «Не надо цифры!»
             errs.append(f"экран {i} «{s}»: цифры на экране — только словами")
+    if not any("владелец убрал" in e for e in errs):      # вопрос в первой строке, ответ во второй — смысл один на троих
+        errs += [f"экраны вместе: {e}" for e in text_check.meaning(" | ".join(screens))]
     cap = script.get("captions") or {}
     errs += [f"TikTok: {e}" for e in text_check.check_caption(cap.get("tiktok", ""), "tiktok", screens)]
     errs += [f"Instagram: {e}" for e in text_check.check_caption(cap.get("instagram", ""), "instagram", screens)]
@@ -78,13 +81,18 @@ def story_errors(script: dict, archive: list[dict]) -> list[str]:
         errs.append(f"экран 2 «{two}»: чехол ещё открыт, а строка про закрытие")
     if "inside" in claims.claims(three):
         errs.append(f"экран 3 «{three}»: чехол уже закрыт, а строка про то, что внутри")
-    same = [r.get("date", "?") for r in archive[-CLOSERS:] if three.strip() and _bare(three) == _bare((r.get("on_screen") or [""])[-1])]
+    real = [r for r in archive if r.get("origin") != "test"]                             # пробы зритель не видел
+    same = [r.get("date", "?") for r in real[-CLOSERS:] if three.strip() and _bare(three) == _bare((r.get("on_screen") or [""])[-1])]
     if same:
         errs.append(f"экран 3 «{three}»: такая развязка уже была {same[-1]}")
+    same = [r.get("date", "?") for r in real[-MIDDLES:] if two.strip() and len(r.get("on_screen") or []) >= 3 and _bare(two) == _bare(r["on_screen"][1])]
+    if same:
+        errs.append(f"экран 2 «{two}»: такая строка уже была {same[-1]}")
     return errs
 
 
 CLOSERS = 14        # столько прошлых роликов развязка не повторяется
+MIDDLES = 3         # и столько — вторая строка: «Two condoms.» три дня подряд — на вид один ролик
 
 
 def _bare(t: str) -> str:

@@ -1,5 +1,5 @@
 {
- "_note": "23.12: проба — середина ролика в чистой 3D-студии (планы sc_st_*), только preview: → Done/_agents_TEST",
+ "_note": "23.12: проба — середина ролика в чистой 3D-студии (планы sc_st_*), только preview: → Done/_agents_TEST; тексты — из запаса (24.12)",
  "scripts": [
   {
    "id": "trial_studio_fountain_cognac",
@@ -13,128 +13,10 @@
    "color": "cognac",
    "max_s": 10.5,
    "structure": "a_introducing_open → open_inside → close_click → loop",
-   "angle": "A date that is going well needs a plan; the plan is two, and the magnet accepts it.",
+   "angle": "the question every relative asks, answered calmly",
    "hook": {
     "text": [
-     "POV: the date is going well"
-    ],
-    "mechanic": "pov"
-   },
-   "hook_options": [],
-   "hook_backup": "",
-   "beats": [
-    {
-     "n": 1,
-     "beats": [
-      1,
-      5
-     ],
-     "role": "a_introducing_open",
-     "shot_need": {
-      "need": "open_action",
-      "alt": [
-       "in_hand",
-       "hero_closed"
-      ]
-     },
-     "on_screen": "POV: the date is going well",
-     "layout": "L1"
-    },
-    {
-     "n": 2,
-     "beats": [
-      6,
-      9
-     ],
-     "role": "open_inside",
-     "shot_need": {
-      "need": "open_inside",
-      "alt": []
-     },
-     "on_screen": "Condoms: two, just in case"
-    },
-    {
-     "n": 3,
-     "beats": [
-      10,
-      14
-     ],
-     "role": "close_click",
-     "shot_need": {
-      "need": "close_click",
-      "alt": []
-     },
-     "on_screen": "Plan accepted.",
-     "shows": [
-      "shut"
-     ]
-    },
-    {
-     "n": 4,
-     "beats": [
-      15,
-      16
-     ],
-     "role": "loop",
-     "match_to": 1
-    }
-   ],
-   "audio": {
-    "mode": "music"
-   },
-   "visual_pack": {
-    "layout": "L1",
-    "text_anim": "reveal",
-    "pace": "medium",
-    "transition_3d": null,
-    "audio_mode": "music",
-    "motion_style": "apple",
-    "cut_style": "zoom_spin"
-   },
-   "facts_used": [
-    "Eco-leather",
-    "Holds 2",
-    "Ultra-slim",
-    "Hidden magnetic closure"
-   ],
-   "captions": {
-    "structure": "agent",
-    "tiktok": "POV: the date is going well. plaire.eu #plaire #condomcase #datenight",
-    "instagram": "POV: the date is going well. plaire.eu #plaire #condomcase #datenight",
-    "pinned_comment": "Best first date spot? 👇"
-   },
-   "agent": {
-    "writer_why": "запас «trialwalk»"
-   },
-   "scene": "fountain",
-   "take": [
-    "IMG_8801.MOV"
-   ],
-   "place": "a park with a big fountain, a stone railing, blue sky",
-   "see": [
-    "two hands with leather bracelets open the cognac case above the railing",
-    "3D, plain sunny studio: the same case stands open and walks towards the viewer corner by corner, two condoms under the strap",
-    "3D: with the last step it shuts with a click; then a studio shot of the closed case"
-   ],
-   "act3d": "sc_st_walk",
-   "story_line": "A date that is going well needs a plan; the plan is two, and the magnet accepts it."
-  },
-  {
-   "id": "trial_studio_handbag_black",
-   "type": "premium_product",
-   "purpose": "organic",
-   "series": null,
-   "brief_id": "agents_writer",
-   "format": "punchline",
-   "world": "lifestyle_other",
-   "mix": false,
-   "color": "black",
-   "max_s": 10.5,
-   "structure": "a_introducing_open → open_inside → close_click → loop",
-   "angle": "What goes into the smallest bag: two condoms in a case, and the click means packed.",
-   "hook": {
-    "text": [
-     "Packing: phone, / keys, condoms."
+     "Family plans?"
     ],
     "mechanic": "question"
    },
@@ -155,7 +37,7 @@
        "hero_closed"
       ]
      },
-     "on_screen": "Packing: phone, / keys, condoms.",
+     "on_screen": "Family plans?",
      "layout": "L1"
     },
     {
@@ -169,7 +51,7 @@
       "need": "open_inside",
       "alt": []
      },
-     "on_screen": "Two, to be exact."
+     "on_screen": "Two condoms."
     },
     {
      "n": 3,
@@ -182,7 +64,126 @@
       "need": "close_click",
       "alt": []
      },
-     "on_screen": "Packed.",
+     "on_screen": "Not yet.",
+     "shows": [
+      "shut"
+     ]
+    },
+    {
+     "n": 4,
+     "beats": [
+      15,
+      16
+     ],
+     "role": "loop",
+     "match_to": 1
+    }
+   ],
+   "audio": {
+    "mode": "music"
+   },
+   "visual_pack": {
+    "layout": "L1",
+    "text_anim": "reveal",
+    "pace": "medium",
+    "transition_3d": null,
+    "audio_mode": "music",
+    "motion_style": "apple",
+    "cut_style": "zoom_blur"
+   },
+   "facts_used": [
+    "Eco-leather",
+    "Holds 2",
+    "Ultra-slim",
+    "Hidden magnetic closure"
+   ],
+   "captions": {
+    "structure": "agent",
+    "tiktok": "An honest answer for the family dinner. plaire.eu #plaire #condomcase #giftforhim",
+    "instagram": "An honest answer for the family dinner. plaire.eu #plaire #condomcase #giftforhim",
+    "pinned_comment": "Most awkward family question? 👇"
+   },
+   "agent": {
+    "writer_why": "запас «family»"
+   },
+   "scene": "fountain",
+   "take": [
+    "IMG_8801.MOV"
+   ],
+   "place": "a sunny city view: a stone railing, a big fountain, blue sky",
+   "see": [
+    "two hands with leather bracelets open the cognac case above the railing",
+    "3D, plain sunny studio: the same case hangs open in the air above its own shadow, two condoms under the strap",
+    "3D: it drops onto the paper and snaps shut with a click; then a studio shot of the closed case"
+   ],
+   "act3d": "sc_st_float",
+   "story_line": "the question every relative asks, answered calmly",
+   "bank": "family"
+  },
+  {
+   "id": "trial_studio_handbag_black",
+   "type": "premium_product",
+   "purpose": "organic",
+   "series": null,
+   "brief_id": "agents_writer",
+   "format": "punchline",
+   "world": "lifestyle_other",
+   "mix": false,
+   "color": "black",
+   "max_s": 10.5,
+   "structure": "a_introducing_open → open_inside → close_click → loop",
+   "angle": "calm confidence: the first move is already made",
+   "hook": {
+    "text": [
+     "I brought / my own."
+    ],
+    "mechanic": "bold_claim"
+   },
+   "hook_options": [],
+   "hook_backup": "",
+   "beats": [
+    {
+     "n": 1,
+     "beats": [
+      1,
+      5
+     ],
+     "role": "a_introducing_open",
+     "shot_need": {
+      "need": "open_action",
+      "alt": [
+       "in_hand",
+       "hero_closed"
+      ]
+     },
+     "on_screen": "I brought / my own.",
+     "layout": "L1"
+    },
+    {
+     "n": 2,
+     "beats": [
+      6,
+      9
+     ],
+     "role": "open_inside",
+     "shot_need": {
+      "need": "open_inside",
+      "alt": []
+     },
+     "on_screen": "Condoms. Both."
+    },
+    {
+     "n": 3,
+     "beats": [
+      10,
+      14
+     ],
+     "role": "close_click",
+     "shot_need": {
+      "need": "close_click",
+      "alt": []
+     },
+     "on_screen": "Your move.",
      "shows": [
       "shut"
      ]
@@ -217,12 +218,12 @@
    ],
    "captions": {
     "structure": "agent",
-    "tiktok": "Packing: phone, keys, condoms. plaire.eu #plaire #condomcase #edc",
-    "instagram": "Packing: phone, keys, condoms. plaire.eu #plaire #condomcase #edc",
-    "pinned_comment": "What is always in your bag? 👇"
+    "tiktok": "Always bring something to the party. plaire.eu #plaire #condomcase #datenight",
+    "instagram": "Always bring something to the party. plaire.eu #plaire #condomcase #datenight",
+    "pinned_comment": "What do you bring to a party? 👇"
    },
    "agent": {
-    "writer_why": "запас «trialrock»"
+    "writer_why": "запас «ownmove»"
    },
    "scene": "handbag",
    "take": [
@@ -231,11 +232,250 @@
    "place": "a white table with a black handbag on it",
    "see": [
     "hands with long nails open the black case",
-    "3D, plain sunny studio: the same case lies open on its spine and rocks from half to half like a seesaw, two condoms under the strap",
-    "3D: it rocks over and shuts with a click; then a studio shot of the closed case"
+    "3D, plain sunny studio: the same case lies open like a tiny laptop, two condoms under the strap",
+    "3D: the lid rises, tips over and drops shut with a click; then a studio shot of the closed case"
    ],
-   "act3d": "sc_st_rock",
-   "story_line": "What goes into the smallest bag: two condoms in a case, and the click means packed."
+   "act3d": "sc_st_lid",
+   "story_line": "calm confidence: the first move is already made",
+   "bank": "ownmove"
+  },
+  {
+   "id": "trial_studio_terrace_cognac",
+   "type": "premium_product",
+   "purpose": "organic",
+   "series": null,
+   "brief_id": "agents_writer",
+   "format": "punchline",
+   "world": "street_hands",
+   "mix": false,
+   "color": "cognac",
+   "max_s": 10.5,
+   "structure": "a_introducing_open → open_inside → close_click → loop",
+   "angle": "it opens like a lighter, and the answer is healthier",
+   "hook": {
+    "text": [
+     "Got a light?"
+    ],
+    "mechanic": "question"
+   },
+   "hook_options": [],
+   "hook_backup": "",
+   "beats": [
+    {
+     "n": 1,
+     "beats": [
+      1,
+      5
+     ],
+     "role": "a_introducing_open",
+     "shot_need": {
+      "need": "open_action",
+      "alt": [
+       "in_hand",
+       "hero_closed"
+      ]
+     },
+     "on_screen": "Got a light?",
+     "layout": "L1"
+    },
+    {
+     "n": 2,
+     "beats": [
+      6,
+      9
+     ],
+     "role": "open_inside",
+     "shot_need": {
+      "need": "open_inside",
+      "alt": []
+     },
+     "on_screen": "Just condoms."
+    },
+    {
+     "n": 3,
+     "beats": [
+      10,
+      14
+     ],
+     "role": "close_click",
+     "shot_need": {
+      "need": "close_click",
+      "alt": []
+     },
+     "on_screen": "I don't smoke.",
+     "shows": [
+      "shut"
+     ]
+    },
+    {
+     "n": 4,
+     "beats": [
+      15,
+      16
+     ],
+     "role": "loop",
+     "match_to": 1
+    }
+   ],
+   "audio": {
+    "mode": "music"
+   },
+   "visual_pack": {
+    "layout": "L1",
+    "text_anim": "reveal",
+    "pace": "medium",
+    "transition_3d": null,
+    "audio_mode": "music",
+    "motion_style": "apple",
+    "cut_style": "zoom_blur"
+   },
+   "facts_used": [
+    "Eco-leather",
+    "Holds 2",
+    "Ultra-slim",
+    "Hidden magnetic closure"
+   ],
+   "captions": {
+    "structure": "agent",
+    "tiktok": "Not that kind of case. plaire.eu #plaire #condomcase #edc",
+    "instagram": "Not that kind of case. plaire.eu #plaire #condomcase #edc",
+    "pinned_comment": "What do people always ask you for? 👇"
+   },
+   "agent": {
+    "writer_why": "запас «light»"
+   },
+   "scene": "terrace",
+   "take": [
+    "-6741131299191009673.MP4"
+   ],
+   "place": "a sunny terrace with palm trees and towers, a tan handbag on the table",
+   "see": [
+    "a hand with long white nails holds the cognac case next to the handbag and lifts the flap",
+    "3D, plain sunny studio, seen from above: the same case spins wide open on white paper like a spinning top, two condoms under the strap",
+    "3D: the spin slows down and the case shuts by itself with a click; then a studio shot of the closed case"
+   ],
+   "act3d": "sc_st_spin",
+   "story_line": "it opens like a lighter, and the answer is healthier",
+   "bank": "light"
+  },
+  {
+   "id": "trial_studio_desk_black",
+   "type": "premium_product",
+   "purpose": "organic",
+   "series": null,
+   "brief_id": "agents_writer",
+   "format": "punchline",
+   "world": "lifestyle_other",
+   "mix": false,
+   "color": "black",
+   "max_s": 10.5,
+   "structure": "a_introducing_open → open_inside → close_click → loop",
+   "angle": "the click is the button under the terms",
+   "hook": {
+    "text": [
+     "Terms and / conditions:"
+    ],
+    "mechanic": "fact"
+   },
+   "hook_options": [],
+   "hook_backup": "",
+   "beats": [
+    {
+     "n": 1,
+     "beats": [
+      1,
+      5
+     ],
+     "role": "a_introducing_open",
+     "shot_need": {
+      "need": "open_action",
+      "alt": [
+       "in_hand",
+       "hero_closed"
+      ]
+     },
+     "on_screen": "Terms and / conditions:",
+     "layout": "L1"
+    },
+    {
+     "n": 2,
+     "beats": [
+      6,
+      9
+     ],
+     "role": "open_inside",
+     "shot_need": {
+      "need": "open_inside",
+      "alt": []
+     },
+     "on_screen": "Two condoms."
+    },
+    {
+     "n": 3,
+     "beats": [
+      10,
+      14
+     ],
+     "role": "close_click",
+     "shot_need": {
+      "need": "close_click",
+      "alt": []
+     },
+     "on_screen": "Accepted.",
+     "shows": [
+      "shut"
+     ]
+    },
+    {
+     "n": 4,
+     "beats": [
+      15,
+      16
+     ],
+     "role": "loop",
+     "match_to": 1
+    }
+   ],
+   "audio": {
+    "mode": "music"
+   },
+   "visual_pack": {
+    "layout": "L1",
+    "text_anim": "reveal",
+    "pace": "medium",
+    "transition_3d": null,
+    "audio_mode": "music",
+    "motion_style": "apple",
+    "cut_style": "zoom_spin"
+   },
+   "facts_used": [
+    "Eco-leather",
+    "Holds 2",
+    "Ultra-slim",
+    "Hidden magnetic closure"
+   ],
+   "captions": {
+    "structure": "agent",
+    "tiktok": "The only terms worth reading. plaire.eu #plaire #condomcase #datenight",
+    "instagram": "The only terms worth reading. plaire.eu #plaire #condomcase #datenight",
+    "pinned_comment": "Do you read the terms? 👇"
+   },
+   "agent": {
+    "writer_why": "запас «terms»"
+   },
+   "scene": "desk",
+   "take": [
+    "IMG_1955.mov"
+   ],
+   "place": "a white table where a watch, a car key, a corkscrew and a gold perfume lie in a row",
+   "see": [
+    "hands hold the black case above these things and open it",
+    "3D, plain sunny studio: the same case stands open while the sun moves round it and its shadow turns like a clock hand, two condoms under the strap",
+    "3D: the shadow stops and the case shuts with a click; then a studio shot of the closed case"
+   ],
+   "act3d": "sc_st_sun",
+   "story_line": "the click is the button under the terms",
+   "bank": "terms"
   }
  ]
 }

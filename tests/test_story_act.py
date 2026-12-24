@@ -19,7 +19,7 @@ from render3d import day_scenes as day
 from scripts import make_videos as mv
 from tests.test_story import WHOLE, ctx, real, script, studio, take
 
-SHOT, OTHER, FPS = "sc_st_spin", "sc_st_walk", 30
+SHOT, OTHER, FPS = "sc_st_spin", "sc_st_lid", 30
 HIT, N = day.HIT[SHOT], day.SHOTS[SHOT][1]
 CID = f"{SHOT}_black"
 SCENE = {"shot": SHOT, "file": f"{CID}_v3.mp4", "matte": f"{CID}_v3_matte.mkv", "color": "black", "frames": N, "fps": FPS,
@@ -257,13 +257,6 @@ def test_sound_of_the_scene_follows_its_motion():
     spin, sun, lid = loud("sc_st_spin"), loud("sc_st_sun"), loud("sc_st_lid")
     assert spin(0.1, 0.4) > 2 * spin(1.0, 1.3) > 4 * spin(2.2, 2.3)                         # волчок тормозит — шорох гаснет
     assert sun(0.0, 0.1) < sun(1.0, 1.6) and lid(2.55, 2.75) < lid(2.95, 3.05)              # крышка падает — свистит у самого магнита
-    steps, rock = loud("sc_st_walk"), loud("sc_st_rock")
-    for i in range(day.STEPS):                                                              # каждый шаг слышно, между шагами тихо
-        t = day.FIRST + i * (day.STEP + day.REST) + day.STEP
-        assert steps(t, t + 0.05) > 2 * steps(t - 0.12, t - 0.04), i
-    for k in range(4):                                                                      # качели стукают по бумаге в свой такт
-        t = HIT - day.OVER - k * day.BEAT / 2
-        assert rock(t, t + 0.05) > 3 * rock(t - 0.15, t - 0.05), k
     assert loud("sc_st_float")(HIT + day.LANDS, HIT + day.LANDS + 0.05) > 8 * loud("sc_st_float")(1.0, 2.0)      # лёг — и захлопнулся
 
 
@@ -327,10 +320,9 @@ def test_the_judge_knows_the_way_is_on_purpose():
     p = build([take("a", OPENED), studio()])
     note = " ".join(mv.shot_notes(p))
     assert "real → 3D → real on purpose" in note and "one continuous take" not in note and "like a top" in note
-    own = {"sc_st_spin": "like a top", "sc_st_float": "hangs open in the air", "sc_st_sun": "clock hand", "sc_st_rock": "seesaw",
-           "sc_st_lid": "laptop", "sc_st_walk": "walks towards"}
+    own = {"sc_st_spin": "like a top", "sc_st_float": "hangs open in the air", "sc_st_sun": "clock hand", "sc_st_lid": "laptop"}
     assert set(own) == day.OPENING
-    for shot in day.OPENING:                                                     # про шаги не говорим «волчок»
+    for shot in day.OPENING:                                                     # про крышку не говорим «волчок»
         note = story.act_note(shot)
         assert day.SHOWN[shot] in note and "{" not in note and len(note) < 1700
         assert [s for s, w in own.items() if w in note] == [shot]

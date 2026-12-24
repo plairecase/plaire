@@ -1,9 +1,9 @@
 """Движение чехла для сцен 3D motion (motion_scenes.py) — настоящая физика, MuJoCo.
 
 Владелец 22.12: «Сделай более естественный 3д motion. Посмотри на мои reference где 3д модели». В его образцах предмет
-весит: падает, бьётся ребром, качается и встаёт, толкает соседа, долго тормозит. Поэтому поза в каждом кадре — не
+весит: падает, толкает соседа, долго тормозит (качаться на ребре он не должен — владелец 24.12: «не нравится»). Поэтому поза в каждом кадре — не
 пружина и не кривая от руки, а симуляция чехла настоящего размера и веса. Броски ниже найдены перебором (десятки
-тысяч попыток): в них чехол сам встаёт на ребро, стопка сама ложится ровно, а логотип остаётся к зрителю.
+тысяч попыток): в них стопка сама ложится ровно, а логотип остаётся к зрителю.
 
 python -m render3d.motion_bake            — пересчитать render3d/motion/sc_mo_*.npz (нужен mujoco, ~10 с)
 """
@@ -128,44 +128,6 @@ def _heard(hits, clock, P, floor: float = 0.05) -> np.ndarray:
 
 
 # ------------------------------------------------------------------ сцены
-# бросок: высота нижнего ребра, наклоны, вращение (рад/с), скорость вниз (м/с); куда встаёт, поворот, секунда удара
-LAND = (
-    ((10.5253, -0.2837, -0.2440, -1.4330, 0.2912, -13.5850, -0.8693), (0.0, 0.0), -13.0, 0.66),
-    ((12.4166, 0.0184, 0.5721, -2.3085, -2.3947, 6.1059, -0.7295), (-7.9, 9.6), 17.0, 0.26),
-    ((13.1338, 0.2435, 0.5395, 0.4613, -1.3398, -8.1154, -2.3377), (8.0, 13.0), -24.0, 1.06),
-)
-LAND_SLOW = 2.6                                                    # во сколько раз замедлена съёмка
-
-
-def land() -> dict:
-    """Три чехла падают на ребро, подпрыгивают, качаются и сами остаются стоять; первый — главный, он в центре."""
-    poses, turns, hits = [], [], []
-    for k, ((h, pitch, roll, wx, wy, wz, vz), to, yaw, at) in enumerate(LAND):
-        m, d = _world(1, 0.55, "0.004 0.62")
-        q = mul(axis((1, 0, 0), math.degrees(pitch)), axis((0, 1, 0), math.degrees(roll)))
-        d.qpos[:], d.qvel[:] = [0, 0, h / 100, *q], [0, 0, vz, wx, wy, wz]
-        sim = _run(m, d, 0.95)
-        up = spin(sim["quat"][-1, 0], (0, 0, 1))[2]
-        if up < 0.9998 or np.abs(sim["pos"][-1] - sim["pos"][-200]).max() > 0.02:
-            raise RuntimeError(f"чехол {k} не встал: {up:.4f}")
-        first = sim["hits"][0][0]
-        tau = first + (CLIP - at) / LAND_SLOW
-        P, Q = _at(sim, tau)
-        w = spin(sim["quat"][0, 0], (wx, wy, wz))
-        for f in np.where(tau < 0)[0]:                              # до начала записи — свободный полёт назад
-            P[f, 0, 2] = h + 100 * vz * tau[f] - 490.5 * tau[f] ** 2
-            Q[f, 0] = mul(axis(w, math.degrees(np.linalg.norm(w) * tau[f])), sim["quat"][0, 0])
-        P, Q = _turned(P, Q, yaw, to)
-        poses.append(P[:, 0])
-        turns.append(Q[:, 0])
-        hits += [(t, k, -1, v, first, at) for t, _, _, v in sim["hits"]]
-    P, Q = np.stack(poses, 1), np.stack(turns, 1)
-    heard = [_heard([h[:4]], lambda t, h=h: h[5] + (t - h[4]) * LAND_SLOW, P) for h in hits]
-    top = max(h[3] for h in hits)
-    return {"pos": P, "quat": Q, "hits": np.array(sorted((g[0, 0], (h[3] / top) ** 0.6, g[0, 2], g[0, 3]) for g, h in zip(heard, hits)
-                                                         if len(g) and (h[3] / top) ** 0.6 > 0.12))}
-
-
 STACK_SEED, STACK_SLOW, STACK_HIGH = 31, 2.2, 24.0
 STACK_LANDS = (None, 0.20, 0.46, 0.72, 0.98, 1.28)                 # секунды клипа, когда ложится каждый; первый уже лежит
 
@@ -451,7 +413,7 @@ def wave() -> dict:
     return {"pos": P, "quat": Q, "hits": np.array(hits)}
 
 
-SCENES = {"sc_mo_land": land, "sc_mo_stack": stack, "sc_mo_air": air, "sc_mo_slide": slide, "sc_mo_open": open_book, "sc_mo_domino": wave,
+SCENES = {"sc_mo_stack": stack, "sc_mo_air": air, "sc_mo_slide": slide, "sc_mo_open": open_book, "sc_mo_domino": wave,
           "sc_st_toss": toss}
 
 

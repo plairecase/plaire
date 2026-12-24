@@ -6,6 +6,7 @@
     python -m agents.evening --mode scout      # только разведчик (+ профиль стиля референсов)
     python -m agents.evening --mode style      # только профиль стиля референсов (без Claude, бесплатно)
     python -m agents.evening --mode calibrate  # подбор порога склеек на наших роликах (без Claude)
+    python -m agents.evening --pick "2026-12-27=nice@fountain 2026-12-28=dressed"   # сценарии из запаса, выбранные руками
 
 Любой сбой агента не роняет утренний ролик: нет файла chosen — утром работает шаблон daily_format.
 Отчёт — work/agents_report.md (без ID файлов Диска и без ключей: репозиторий публичный).
@@ -179,7 +180,7 @@ def make_brief(cfg: dict, state: dict, day: dt.date) -> tuple[dict, dict]:
              "need_studio3d": opts["need_studio3d"], "blocked": opts["blocked"], "avoid_world": opts["avoid_world"],
              # что показать завтра: сцены (agents/scenes); дубли не просмотрены — места из разрешённых, без дубля
              "scenes": opts["scenes"] or scenes_mod.plain(opts["allowed"], fm.WORLD_EN),
-             "closers": closers(state["archive"]), "inventory": inventory(state["shots"], recent_files),
+             "closers": closers(state["archive"]), "middles": middles(state["archive"]), "inventory": inventory(state["shots"], recent_files),
              "recent": recent_patterns(state["archive"], last),
              "lessons": lessons_mod.rates((state["lessons"] or {}).get("items") or []),
              "trends": scout.hints(state["trends"], state["ref_notes"]),
@@ -193,8 +194,15 @@ def make_brief(cfg: dict, state: dict, day: dt.date) -> tuple[dict, dict]:
 
 def closers(archive: list[dict]) -> list[str]:
     """Развязки последних роликов: сценарист их не повторяет (это не хуки — их показывать можно)."""
-    got = [(r.get("on_screen") or [""])[-1] for r in archive[-chk.CLOSERS:] if len(r.get("on_screen") or []) >= 3 and not r.get("deleted")]
+    real = [r for r in archive if r.get("origin") != "test"]
+    got = [(r.get("on_screen") or [""])[-1] for r in real[-chk.CLOSERS:] if len(r.get("on_screen") or []) >= 3 and not r.get("deleted")]
     return list(dict.fromkeys(t.replace(" / ", " ").strip() for t in got if t and t.strip()))[-10:]
+
+
+def middles(archive: list[dict]) -> list[str]:
+    """Вторые строки последних роликов — сценарист не повторяет и их."""
+    real = [r for r in archive if r.get("origin") != "test"]
+    return [r["on_screen"][1].replace(" / ", " ").strip() for r in real[-chk.MIDDLES:] if len(r.get("on_screen") or []) >= 3 and r["on_screen"][1]]
 
 
 def critic_lines(archive: list[dict], last: int = 12) -> list[str]:
@@ -494,6 +502,53 @@ def morning_stock(drive, cfg: dict, day: dt.date) -> dict | None:
     return out
 
 
+def picks(text: str) -> list[tuple[dt.date, str, str | None]]:
+    """«2026-12-27=nice@fountain 2026-12-28=dressed» → [(день, сценарий запаса, сцена | None)] по датам."""
+    out = []
+    for part in text.replace(",", " ").split():
+        day, _, what = part.partition("=")
+        name, _, scene = what.partition("@")
+        if not name:
+            raise ValueError(f"«{part}»: нужно ДАТА=сценарий или ДАТА=сценарий@сцена")
+        out.append((dt.date.fromisoformat(day), name, scene or None))
+    return sorted(out)
+
+
+def as_shown(sc: dict, shots: list[dict], day: dt.date) -> dict:
+    """Ролика ещё нет, но его дубль и 3D-середина уже заняты: запись дня для памяти, чтобы следующий день их не повторил."""
+    ids = [s["shot"]["id"] for s in shots if s["file"]["name"] in (sc.get("take") or [])][:1]
+    return {"date": day.isoformat(), "shots": ids, "segments": ids, "first_shots": ids, "hooks": [f"{sc['id']}:hook"],
+            "scenes3d": [sc["act3d"]] if sc.get("act3d") else []}
+
+
+def pick(drive, cfg: dict, wanted: list[tuple[dt.date, str, str | None]]) -> list[str]:
+    """Сценарии из запаса, выбранные руками, — на названные дни: без критика и без API. Вечерний запуск такой день уже не
+    переписывает (победитель есть). Одно не встало — остальные всё равно ставим. → строки отчёта."""
+    from planner import release
+    st, log = cfg["drive"]["state"], []
+    state = load_state(drive, cfg, max(d for d, _, _ in wanted))
+    mem, days = state.get("bank") or {}, list(state["used"].get("days") or [])
+    for day, name, scene in wanted:
+        try:
+            if release.due(cfg, day):
+                raise ValueError(f"в этот день выходит готовый гибрид «{release.due(cfg, day)}»")
+            sc = bank.choose(cfg, {**state, "bank": mem, "used": {"days": days}}, day, name, scene)
+        except ValueError as e:
+            log.append(f"❌ {day}: {e}")
+            continue
+        path = f"{st}/agents/chosen/{day.isoformat()}.json"
+        was = ((drive.read_json(path, None) or {}).get("script") or {}).get("hook") or {}
+        drive.write_json(path, {"date": day.isoformat(), "created": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+                                "winner": sc["id"], "script": sc, "candidates": [], "eliminated": [], "critic": None,
+                                "refined": False, "from_bank": sc["bank"], "picked": True, "attempts": 1})
+        mem, days = bank.remember(mem, None, sc, day), [*days, as_shown(sc, state["shots"], day)]
+        drive.write_json(f"{st}/{bank.MEMORY}", mem)
+        log.append(f"✅ {day}: {sc['color']}, сцена {sc.get('scene') or '—'}{', середина в 3D' if sc.get('act3d') else ''}: "
+                   + " → ".join(f"«{b['on_screen']}»" for b in sc["beats"][:3])
+                   + (f" (было «{was['text'][0]}»)" if was.get("text") else ""))
+    return log
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["evening", "measure", "scout", "style", "calibrate"], default="evening")
@@ -501,8 +556,17 @@ def main(argv=None) -> int:
     ap.add_argument("--day", help="дата сценария (по умолчанию завтра по UTC)")
     ap.add_argument("--no-batch", action="store_true", help="без пакетного режима (дороже вдвое)")
     ap.add_argument("--force", action="store_true", help="писать сценарий, даже если на этот день он уже есть")
+    ap.add_argument("--pick", default="", help="сценарии из запаса руками: «ДАТА=id@сцена ДАТА=id» — без API")
     a = ap.parse_args(argv)
     cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+    if a.pick.strip():
+        from analyze import drive
+        WORK.mkdir(exist_ok=True)
+        log = pick(drive, cfg, picks(a.pick))
+        md = "# ИИ-агенты: сценарии из запаса, выбранные руками\n\n" + "".join(f"- {x}\n" for x in log)
+        (WORK / "agents_report.md").write_text(md, encoding="utf-8")
+        print(md, flush=True)
+        return int(any(x.startswith("❌") for x in log))
     ac = cfg.get("agents") or {}
     if a.mode in ("style", "calibrate"):
         return style_mode(a.mode, cfg, a.days)

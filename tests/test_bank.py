@@ -133,7 +133,7 @@ def test_bank_goes_to_the_same_critic_call_and_is_not_rewritten():
     out = evening.run_writer_critic(c, _spend(), CFG, _state(), DAY, False, log)
     assert c.created == 2                                                   # сценарист и критик, доработки нет
     assert out["winner"] == sid and out["script"]["bank"] == ITEMS[0]["id"] and not out["refined"]
-    assert out["bank_offered"] == [ITEMS[0]["id"], ITEMS[1]["id"]] and "Из запаса" in " ".join(log)
+    assert out["bank_offered"] == [e["id"] for e in ITEMS[:CFG["agents"]["bank"]["per_day"]]] and "Из запаса" in " ".join(log)
     assert ITEMS[0]["end"].split(" / ")[0] in json.dumps(c.last["messages"], ensure_ascii=False)
     md = evening.report(out, _spend(), [], None, "evening")
     assert f"из запаса «{ITEMS[0]['id']}»" in md
@@ -205,7 +205,8 @@ def test_spare_for_the_morning_has_the_same_colour():
     sp = bank.spare(CFG, _state(), DAY, {"id": "x", "color": "black"})
     assert sp["color"] == "black" and sp["bank"] == ITEMS[0]["id"]
     assert bank.spare(CFG, _state(), DAY, {"id": "x", "color": "cognac"}) is None        # коньячных кадров нет
-    assert bank.spare(CFG, _state(), DAY, {"id": "x", "color": "black", "bank": "magic"}) is None
+    # сценарий дня сам из запаса — запасным будет другой, а не одинаковый шаблон
+    assert bank.spare(CFG, _state(), DAY, {"id": "x", "color": "black", "bank": ITEMS[0]["id"]})["bank"] == ITEMS[1]["id"]
 
 
 def test_director_cannot_shorten_a_finished_joke():

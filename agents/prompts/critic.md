@@ -9,6 +9,14 @@ get candidate scripts for tomorrow's single video, each with the place and what 
 already checked facts, reading time, similarity with the archive and that the shots exist — do not re-check those, judge
 the craft.
 
+The owner's taste comes before cleverness. A script about a date in a park, somebody asking where the condom is, and
+"nobody will know" once got nineteen points out of twenty-one here, and the owner's verdict was "very bad text, remove this
+meaning". So `text` and `story` are 0, whatever the wit, when a condom is searched for, missing, forgotten, asked for or
+suddenly needed, when a couple is in a park or on a date that is "going well", or when the joke is that nobody knows or sees.
+What the owner approved has the same shape every time: a phrase everybody knows from another world is said calmly, the open
+case answers it, the last line stays in that world; the hero is a beautiful thing and a prepared, relaxed person. A line a
+grown-up would not say aloud, or one that has to be read twice, is 1 at most in `text`.
+
 Score every candidate on each criterion from 0 to 3 (0 = fails, 1 = weak, 2 = good, 3 = excellent), with a reason of
 one short line:
 1. hook — the first 1–2 seconds: would it stop a silent scroll? (frame 0 shows the hook text in full)

@@ -72,11 +72,18 @@ def split_phrase(text: str, max_words: int | None = None) -> list[str]:
 
 
 # ---------------------------------------------------------------- правила
+def meaning(text: str) -> list[str]:
+    """Смысл, который владелец из роликов убрал (brand.json: banned_meanings), какими бы словами он ни был сказан."""
+    low = re.sub(r"\s+", " ", text.lower().replace("’", "'").replace(" / ", " "))
+    return [f"смысл, который владелец убрал: {m['why']}" for m in brand()["banned_meanings"]
+            if any(re.search(p, low) for p in m["patterns"])]
+
+
 def _common_errors(text: str) -> list[str]:
     """Правила для любого текста: экран, подпись, слайд."""
     b, p = brand(), brand()["product"]
     low = text.lower()
-    errs: list[str] = []
+    errs: list[str] = meaning(text)
 
     for ph in b["forbidden_phrases"]:
         if _phrase_re(ph).search(low):

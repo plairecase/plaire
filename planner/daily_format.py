@@ -17,17 +17,17 @@ import datetime as dt
 
 from planner.worlds import DAILY3D
 
-HOOKS = ["Your condoms deserve better.", "Where do you keep your condoms?", "Condoms, carried right.",
+HOOKS = ["Your condoms deserve better.", "Condoms, well dressed.", "Condoms, carried right.",
          "Your wallet crushes condoms.", "Stop carrying condoms loose.", "A home for your condoms.",
          "Your condoms need a case."]
-HOOK_ACCENT = {"Your condoms deserve better.": "better", "Where do you keep your condoms?": "condoms",
+HOOK_ACCENT = {"Your condoms deserve better.": "better", "Condoms, well dressed.": "dressed",
                "Condoms, carried right.": "right", "Your wallet crushes condoms.": "crushes",
                "Stop carrying condoms loose.": "loose", "A home for your condoms.": "home",
                "Your condoms need a case.": "case"}
 # 22.12 «чтобы видео имело смысл»: в ролике одной историей под каждый хук — свой ответ (чехол открыт, внутри два) и своя
 # развязка на щелчок (planner/story.shape); факты и подписи шаблона остаются для описания
 STORY_LINES = {"Your condoms deserve better.": ("Room for two.", "Much better."),
-               "Where do you keep your condoms?": ("In here. Both.", "Shuts by magnet."),
+               "Condoms, well dressed.": ("Eco-leather for two.", "All buttoned up."),
                "Condoms, carried right.": ("Both of them.", "Closed by a magnet."),
                "Your wallet crushes condoms.": ("This one doesn't.", "Case closed."),
                "Stop carrying condoms loose.": ("They live here now.", "Door closed."),
@@ -46,8 +46,8 @@ TT = ["{hook_l} {emoji} {colour_l} eco-leather condom case, holds two. plaire.eu
 IG = ["{hook} {colour} eco-leather condom case, holds two. Free EU shipping. plaire.eu #plaire #condomcase #edc",
       "{fact} A condom case that looks like a mini wallet. plaire.eu #plaire #condomcase #mensaccessories",
       "{payoff} {colour} eco-leather condom case. Free EU shipping. plaire.eu #plaire #condomcase #giftforhim"]
-PINNED = ["Black or cognac for you? 👇", "Where do yours live right now? 👇", "Wallet, pocket or bag? 👇",
-          "Which colour would you carry? 👇", "Be honest: where are yours right now? 👇", "Team black or team cognac? 👇",
+PINNED = ["Black or cognac for you? 👇", "Quiet click or loud click? 👇", "Wallet, pocket or bag? 👇",
+          "Which colour would you carry? 👇", "Work bag or weekend bag? 👇", "Team black or team cognac? 👇",
           "Would you gift one? 👇", "Rate the design from one to ten 👇", "Tag someone who needs one 👇",
           "First thing you noticed? 👇", "Jeans pocket or jacket pocket? 👇", "Which detail sold it? 👇"]
 # 06.12: «исправь все ошибки» — подписи повторялись (≥ 0.8 с последними 10 роликами): вместо 3 шаблонов —

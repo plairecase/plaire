@@ -114,6 +114,9 @@ def dynamic_prompt(brief: dict, n: int = 3) -> str:
     if brief.get("closers"):
         L.append("\n## Last lines of recent videos — `click` must not repeat any of them")
         L.append(" · ".join(f"“{t}”" for t in brief["closers"]))
+    if brief.get("middles"):
+        L.append("\n## Second lines of the last videos — `inside` must not repeat them")
+        L.append(" · ".join(f"“{t}”" for t in brief["middles"]))
     if brief.get("lessons"):
         L.append("\n## Editor lessons (share of recent videos that failed this check)")
         L += [f"- {k}: {v:.0%}" for k, v in brief["lessons"].items()]

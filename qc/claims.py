@@ -34,7 +34,7 @@ CLAIMS = {
     "shut": re.compile(r"(?i)\b(shuts?|shutting|closes|closing|close\s+it|(?:snap|click)s?\s+closed)\b"),
 }
 # render3d/day_scenes: чехол раскрыт, внутри два, закрывается на глазах
-DAY_3D = ("sc_st_spin", "sc_st_float", "sc_st_sun", "sc_st_rock", "sc_st_lid", "sc_st_walk")
+DAY_3D = ("sc_st_spin", "sc_st_float", "sc_st_sun", "sc_st_lid")
 THREE_OK = {"inside": ("feature_open", *DAY_3D), "box": (), "size": (), "magnet": ("feature_open", *DAY_3D),
             "click": ("feature_open", *DAY_3D), "shut": DAY_3D}
 BY_FRAMES = ("click", "shut", "magnet", "inside")      # видно только в своём куске дубля — отрезок ставим по карте кадров

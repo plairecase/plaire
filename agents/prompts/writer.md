@@ -33,6 +33,19 @@ A good shape (never reuse these words): "Dress code: black." → "Guest list: ju
 picture, a party, runs through all three lines, and the last one is the click itself.
 A bad shape: "A slim condom case." → "Holds two." → "Made of eco-leather." Three facts, no thought.
 
+## The owner's taste (it outranks everything else in this brief)
+The owner watches every video. A script about a date in a park, somebody asking where the condom is, and "nobody will know"
+came back with the words "very bad text, remove this meaning". The code now drops every candidate that means it, in any
+words. Never write about:
+- a condom that is searched for, missing, forgotten, dropped, asked for or suddenly needed;
+- a couple in a park, on a walk or on a date that is "going well" and what happens next;
+- a secret: nobody knows, nobody sees, nobody finds out, hush. There is nothing to hide.
+What works instead: a phrase everybody knows from another world (a waiter, a magician, a job interview, small talk, a parcel,
+good manners) is said calmly, the open case gives an answer nobody expected, and the last line stays in that world. The
+hero is a beautiful, well-made thing and a person who is prepared, relaxed and has taste. Nobody is embarrassed, nobody is
+in a hurry. Read the three lines aloud as a short dialogue between two adults with a sense of humour: if a grown-up would
+not say them, or if they need explaining, rewrite them.
+
 ### How the thought can move (`format`)
 {formats}
 
@@ -59,6 +72,7 @@ Forbidden hashtags: {forbidden_tags}
 - `hook` must stop the scroll without sound: a benefit, a problem or a situation, not a mood. It plays while the case is
   being opened, so it cannot describe a closed case, a box or a 3D render.
 - Do not repeat the key word of one line in the next, unless the repetition is the joke.
+- "Two condoms." is the plainest `inside`: use it when the number is the surprise, otherwise answer in the voice of the hook.
 - Sizes, prices and "eco-leather" are allowed only when the thought needs them.
 
 ## Hooks
