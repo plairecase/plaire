@@ -18,7 +18,7 @@ from agents.beats import BEATS, LOOP_ALIASES, TYPES, LAYOUTS, PACES, SFX, TEXT_A
 from planner.templates import Plan, Segment, bbox, beat_step, brand, framing, frames, seg
 from planner.worlds import COMPAT, TRANS3D, _transition, v
 from planner import block2 as block2_mod
-from planner import rows
+from planner import media, rows
 from planner import story as story_mod
 from qc import claims as claims_mod
 from qc import numbers
@@ -97,7 +97,7 @@ def act3d(chosen: list[dict], i: int, t: float, clips: list, segments: list, scr
         hit = frames(t + ch["dur"] + float(e["shut"]) - nx["src_start"], fps)            # кадр ролика, на котором щелчок
         first = round(float(e["shut"]) * fps) - (hit - c["from"])
     else:
-        first = math.ceil(segments[-2].src_start * fps - 1e-6) + clips[-2]["durationInFrames"]
+        first = media.first_frame(segments[-2].src_start, fps) + clips[-2]["durationInFrames"]
     # чуть раньше кадра и чуть длиннее: нарезка берёт ровно эти кадры, ни один на стыке не пропал и не повторился
     sg.src_start = round((max(0, first) - 0.3) / fps, 4) if first > 0 else 0.0
     sg.src_dur = round((c["durationInFrames"] + 0.1) / fps, 4)

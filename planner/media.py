@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import math
 import subprocess
 from pathlib import Path
 
@@ -79,6 +80,24 @@ def crop_zoom_filter(bbox: list, zoom) -> str:
             f"crop={W}:{H}:{int(round(zw * x0))}:{int(round(zh * y0))}")
 
 
+LEAD_S, TIE = 0.06, 0.05             # сколько исходника берём до начала, с; насколько граница кадров сдвинута от половины шага
+
+
+def seek(start: float, fps: int, speed: float = 1.0) -> tuple[float, str, str]:
+    """Куда перемотать исходник и как разложить кадры, чтобы на кадре k клипа стоял кадр исходника, ближайший к
+    start + k / fps → (секунда для -ss, фильтр в начало цепочки, фильтр частоты кадров). Перемотка прямо на start теряла
+    кадр чуть раньше него: первое место в клипе пустовало, и план начинался с одного кадра, показанного дважды."""
+    if speed < 0.999:                                    # слоумо само ставит первый кадр в ноль
+        return start, "", f"fps={fps}"
+    at = round(max(0.0, start - LEAD_S), 3)
+    return at, f"setpts=PTS-({start - at - TIE / fps:.5f})/TB,", f"fps={fps}:start_time=0"
+
+
+def first_frame(start: float, fps: int) -> int:
+    """Номер кадра исходника (той же частоты), с которого начинается клип, нарезанный от start."""
+    return max(0, math.ceil(start * fps + 0.5 - TIE - 1e-6) - 1)
+
+
 def cut(src: Path, start: float, dur: float, out: Path, fps: int, crf: int, hdr: bool,
         bbox: list, tonemap: str = "mobius", stabilize: bool = False, reverse: bool = False,
         zoom=None, quality: dict | None = None, info: dict | None = None, exposure: float | None = None,
@@ -96,12 +115,13 @@ def cut(src: Path, start: float, dur: float, out: Path, fps: int, crf: int, hdr:
     if hdr:
         tms.append("")                                   # запасной путь без zscale
     err = ""
+    at, lead, rate = seek(start, fps, speed)
     for tm in tms:
-        base = f"{_slow(speed)}{tm}{band_crop(src, start + dur * speed / 2)}{crop_zoom_filter(bbox, zoom)},fps={fps}"
+        base = f"{_slow(speed)}{lead}{tm}{band_crop(src, start + dur * speed / 2)}{crop_zoom_filter(bbox, zoom)},{rate}"
         stab = ""
         if stabilize:
             trf = out.with_suffix(".trf")
-            det = subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{start:.3f}", "-i", str(src),
+            det = subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{at:.3f}", "-i", str(src),
                                   "-t", f"{dur:.3f}", "-vf", f"{base},vidstabdetect=shakiness=6:accuracy=12:result={trf}",
                                   "-f", "null", "-"], capture_output=True, text=True, timeout=300)
             if det.returncode == 0 and trf.exists():
@@ -111,7 +131,7 @@ def cut(src: Path, start: float, dur: float, out: Path, fps: int, crf: int, hdr:
                 stab = ",deshake=rx=48:ry=48"            # запасной встроенный стабилизатор
         # tpad: если исходник кончился раньше плана — держим последний кадр (никаких чёрных кадров)
         vf = f"{base}{stab}{',reverse' if reverse else ''},tpad=stop_mode=clone:stop_duration=1,format=yuv420p,setsar=1"
-        cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{start:.3f}", "-i", str(src), "-t", f"{dur:.3f}",
+        cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{at:.3f}", "-i", str(src), "-t", f"{dur:.3f}",
                "-vf", vf, "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf),
                "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709",
                "-colorspace", "bt709", "-movflags", "+faststart", str(out)]
@@ -141,13 +161,14 @@ def _cut_q(src: Path, start: float, dur: float, out: Path, fps: int, crf: int, h
     if hdr:
         tms.append("")                                   # запасной путь без zscale
     err = ""
+    at, lead, rate = seek(start, fps, speed)
     for tm in tms:
-        base = f"{_slow(speed)}{tm}{band_crop(src, start + dur * speed / 2)}{crop_zoom_filter(bbox, zoom)},fps={fps}"
+        base = f"{_slow(speed)}{lead}{tm}{band_crop(src, start + dur * speed / 2)}{crop_zoom_filter(bbox, zoom)},{rate}"
         stab, dn = "", ""
         info.clear()
         info.update(stabilized=False, denoised=False)
         if stabilize:
-            stab, si = clean.stabilize(src, start, dur, base, out.parent, bbox=bbox, zoom=zoom,
+            stab, si = clean.stabilize(src, at, dur, base, out.parent, bbox=bbox, zoom=zoom,
                                        max_crop=float(q.get("stabilize_max_crop", 0.08)))
             info["stabilized"] = bool(stab)
             info.update({k: v for k, v in si.items() if k in ("crop", "why", "cache")})
@@ -159,7 +180,7 @@ def _cut_q(src: Path, start: float, dur: float, out: Path, fps: int, crf: int, h
         sharpen = f",{clean.SHARPEN}" if stab and not dn else ""   # после шумоподавления резкость не добавляем
         vf = (f"{base}{dn}{stab}{sharpen}{',reverse' if reverse else ''},"
               f"tpad=stop_mode=clone:stop_duration=1,format=yuv420p,setsar=1")
-        cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{start:.3f}", "-i", str(src), "-t", f"{dur:.3f}",
+        cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{at:.3f}", "-i", str(src), "-t", f"{dur:.3f}",
                "-vf", vf, "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf),
                "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709",
                "-colorspace", "bt709", "-movflags", "+faststart", str(out)]

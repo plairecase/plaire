@@ -366,6 +366,6 @@ def test_real_cut_keeps_every_frame_and_the_mask_lies_on_the_same_ones(tmp_path)
         clip = media.cut(src, start, round((n + 0.1) / 30, 4), tmp_path / f"c{a}.mp4", 30, 20, False, [0, 0, 1, 1])
         got.append(numbers(clip)[:n])
         out = tmp_path / f"m{a}.webm"
-        front.make3d(clip, out, tmp_path / "m.mkv", math.ceil(start * 30 - 1e-6), 30)
+        front.make3d(clip, out, tmp_path / "m.mkv", media.first_frame(start, 30), 30)
         assert numbers(out, dec=("-c:v", "libvpx-vp9"))[:n] == got[-1]             # маска — тех же кадров
     assert got[0] + got[1] == list(range(first, first + n1 + n2))

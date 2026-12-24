@@ -14,7 +14,6 @@ import argparse
 import datetime as dt
 import faulthandler
 import json
-import math
 import os
 import random
 import re
@@ -768,7 +767,7 @@ def front_matte(p, public: Path, fetch, lib=None) -> None:
             continue
         sg, rel = p.segments[k], c["src"].rsplit(".", 1)[0].replace("clips/c", "clips/m") + ".webm"
         try:
-            r = front_mod.make3d(public / c["src"], public / rel, lib(c["mask"]), math.ceil(sg.src_start * fps - 1e-6), fps) if c.get("mask") else \
+            r = front_mod.make3d(public / c["src"], public / rel, lib(c["mask"]), media.first_frame(sg.src_start, fps), fps) if c.get("mask") else \
                 front_mod.make(public / c["src"], public / rel, sg.name, sg.src_start, fps, fetch, float(getattr(sg, "slow", None) or 1.0))
         except Exception as e:                           # noqa: BLE001 — маски нет на Диске, клип не читается
             r = {"ok": False, "why": str(e)[:160]}
