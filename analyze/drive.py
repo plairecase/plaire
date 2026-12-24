@@ -1,6 +1,6 @@
 """Работа с Google Диском через rclone (remote `gdrive:`, корень = папка Plaire).
 
-Пишем только в папку состояния (_autoedit_state) и Done. Исходники, 3D, SFX и
+Пишем только в папку состояния (_autoedit_state), Done и Pinterest (пины). Исходники, 3D, SFX и
 Music только читаем; единственное исключение — новые звуки earshot в SFX/_earshot_preview (`upload_sfx_preview`,
 ручной workflow «Библиотека звуков (earshot)», без перезаписи и удаления).
 """
@@ -11,7 +11,7 @@ import subprocess
 from pathlib import Path
 
 REMOTE = "gdrive:"
-WRITABLE = ("_autoedit_state", "Done")
+WRITABLE = ("_autoedit_state", "Done", "Pinterest")      # Pinterest — пины (pins/), владелец 24.12
 # бриф 20.12, часть C: новые звуки earshot — только сюда (не в саму папку SFX), без удаления и перезаписи
 SFX_PREVIEW = "SFX/_earshot_preview"
 

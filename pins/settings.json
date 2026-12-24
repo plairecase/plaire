@@ -1,0 +1,17 @@
+{
+  "_note": "Пороги отбора кадров и адреса. sharp_min — дисперсия лапласиана кадра, приведённого к ширине 1080.",
+  "folder": "Pinterest",
+  "cdn": "https://cdn.shopify.com/s/files/1/0921/9650/3895/files/",
+  "utm": "?utm_source=pinterest&utm_medium=organic&utm_campaign=pins_2412",
+  "fps": 2,
+  "sharp_min": 40,
+  "sharp_top": 0.30,
+  "clip_max": 0.02,
+  "luma": [60, 200],
+  "ssim_min": 0.6,
+  "phash_max": 8,
+  "per_run": 60,
+  "per_video": 6,
+  "budget_min": 20,
+  "max_upscale": 1.25
+}

@@ -1,0 +1,57 @@
+# Пины для Pinterest из настоящих кадров (pins/, владелец 24.12): только ручной запуск.
+# frames — новые видео → лучшие стоп-кадры и листы-превью; pins — фото с сайта и выбранные кадры → пины и pins.csv.
+# Всё кладётся на Google Диск, Plaire/Pinterest. Репозиторий публичный: кадры сюда и в артефакты не попадают.
+# Без Claude API и платных сервисов.
+name: Пины для Pinterest
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "frames — отобрать кадры из видео, pins — собрать пины"
+        type: choice
+        options: [frames, pins]
+        required: true
+      selected:
+        description: "pins: номера кадров с листов-превью (3, 7, 12-14); пусто — прежний выбор"
+        required: false
+        default: ""
+      start_date:
+        description: "pins: первый день публикаций, ГГГГ-ММ-ДД (пусто — без дат)"
+        required: false
+        default: ""
+
+concurrency:
+  group: plaire-pinterest       # своя очередь: ежедневный монтаж не ждёт
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pinterest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Зависимости
+        run: pip install -q $(grep -E '^(opencv-python-headless|numpy|pillow|cairosvg)==' requirements.txt)
+      - name: ffmpeg и rclone
+        run: bash scripts/install_tools.sh
+      - name: Подключить Google Диск
+        env:
+          GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
+          GDRIVE_OAUTH_TOKEN: ${{ secrets.GDRIVE_OAUTH_TOKEN }}
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: bash scripts/setup_rclone.sh
+      - name: Кадры или пины → Диск
+        env:
+          STAGE: ${{ inputs.stage }}
+          SELECTED: ${{ inputs.selected }}
+          START_DATE: ${{ inputs.start_date }}
+        run: python -m pins.run --stage "$STAGE" --selected="$SELECTED" --start-date="$START_DATE"
