@@ -69,7 +69,7 @@ def verdict(ms: list[dict], i: int, s: dict, sharp_cut: float) -> str | None:
         return "резкость"
     if m["clip"] >= s["clip_max"] or not s["luma"][0] <= m["luma"] <= s["luma"][1]:
         return "экспозиция"
-    if any(ssim(m["_small"], ms[j]["_small"]) < s["ssim_min"] for j in (i - 1, i + 1) if 0 <= j < len(ms)):
+    if s["ssim_min"] and any(ssim(m["_small"], ms[j]["_small"]) < s["ssim_min"] for j in (i - 1, i + 1) if 0 <= j < len(ms)):
         return "смаз"
     return None
 
@@ -133,8 +133,11 @@ def from_video(src: Path, name: str, banned: list, s: dict, tmp: Path) -> tuple[
     times = [round(i * step, 3) for i in range(int(max(0.0, info["duration"] - 0.05) / step) + 1)]
     tmp.mkdir(parents=True, exist_ok=True)
 
+    # только секунды, где чехол в кадре и нет чужой марки (запас 0,1 с: марка могла появиться чуть раньше отметки)
+    use = lambda t: state(name, t) != "n" and not any(a - 0.1 <= t <= b + 0.1 for a, b in banned)          # noqa: E731
+
     def one(t):
-        fr = grab(src, t, info)
+        fr = grab(src, t, info) if use(t) else None
         if fr is None:
             return None
         f = tmp / f"{src.stem}_{t:.1f}.png"
@@ -150,8 +153,7 @@ def from_video(src: Path, name: str, banned: list, s: dict, tmp: Path) -> tuple[
            "резкость_порог_видео": round(cut, 1)}
     good = []
     for i, m in enumerate(ms):
-        # запас 0,1 с: чужая марка могла появиться чуть раньше отметки
-        no = "запрет (чужая марка)" if any(a - 0.1 <= m["t"] <= b + 0.1 for a, b in banned) else verdict(ms, i, s, cut)
+        no = verdict(ms, i, s, cut)
         if no:
             why[no] = why.get(no, 0) + 1
         else:

@@ -1,6 +1,7 @@
-"""Пины для Pinterest: python -m pins.run --stage frames|pins (workflow «Пины для Pinterest»).
+"""Пины для Pinterest: python -m pins.run --stage frames|photos|pins (workflow «Пины для Pinterest»).
 
-frames — новые видео из Videos → лучшие стоп-кадры, листы-превью и log.jsonl в Pinterest/ на Диске.
+frames — новые видео из Videos → листы-превью и log.jsonl в Pinterest/ на Диске.
+photos — выбранные кадры без текста и фото с сайта → Pinterest/photos.
 pins   — фото с сайта и кадры, которые владелец назвал номерами (--selected), → Pinterest/pins + pins.csv.
 Исходники только читаются. ID файлов Диска не пишутся ни в лог запуска, ни в log.jsonl.
 """
@@ -59,7 +60,7 @@ def numbers(text: str) -> list[int]:
 
 def rules() -> str:
     """Отпечаток правил отбора: сменили порог — видео проверяются заново."""
-    keys = ("fps", "sharp_min", "sharp_top", "clip_max", "luma", "ssim_min", "ssim_px", "phash_max")
+    keys = ("fps", "sharp_min", "sharp_top", "clip_max", "luma", "ssim_min", "phash_max")
     return hashlib.sha256(json.dumps([S[k] for k in keys]).encode()).hexdigest()[:8]
 
 
@@ -113,9 +114,7 @@ def stage_frames(limit: int, work: Path) -> int:
     entries = []
     for i, c in enumerate(best, n0 + 1):
         c["n"] = i
-        name = f"{i:04d}_{re.sub(r'[^A-Za-z0-9_-]+', '_', Path(c['source']).stem)}_{c['t']:.1f}s.png"
-        drive.upload(c["file"], f"{S['folder']}/frames/{name}")
-        entries.append({"type": "frame", "n": i, "file": f"frames/{name}", "source": c["source"], "t": c["t"],
+        entries.append({"type": "frame", "n": i, "source": c["source"], "t": c["t"],
                         "size": c["size"], "sharp": round(c["sharp"], 1), "clip": round(c["clip"], 4), "luma": c["luma"],
                         "phash": c["phash"], "state": c["state"], "case": c["case"], "has_face": c["has_face"]})
     out = work / "contact"
@@ -128,6 +127,37 @@ def stage_frames(limit: int, work: Path) -> int:
         f"Кадров прошло проверки: {len(cands)}, без повторов: {len(fresh)}, на листах: {len(best)} (листов {len(pages)}). "
         f"С лицами: {sum(c['has_face'] for c in best)}. Порог резкости: {S['sharp_min']}.")
     return 1 if failed and not videos else 0
+
+
+def stage_photos(selected: str, work: Path) -> int:
+    """Чистые фото без текста (владелец 24.12): выбранные кадры в полном размере и 8 фото с сайта → Pinterest/photos."""
+    import cv2
+    from analyze import drive
+    from pins import frames as fr
+    cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+    log = read_log()
+    known = {x["n"]: x for x in log if x["type"] == "frame"}
+    nums = numbers(selected)
+    if bad := [n for n in nums if n not in known]:
+        raise SystemExit(f"нет таких кадров: {bad}")
+    out = work / "photos"
+    out.mkdir(parents=True, exist_ok=True)
+    for i, key in enumerate(PLAN["photos"], 1):
+        (out / f"site_{i}_{key}.jpg").write_bytes(photo(key, work).read_bytes())
+    videos = {f["name"]: f for f in sources(cfg)}
+    for name in dict.fromkeys(known[n]["source"] for n in nums):
+        v = videos[name]
+        src = drive.download(cfg["drive"]["sources"], v["path"], work / "src" / f"one{Path(name).suffix}", None, v["id"])
+        info = fr.probe(src)
+        for x in (known[n] for n in nums if known[n]["source"] == name):
+            f = out / f"video_{x['n']:03d}_{re.sub(r'[^A-Za-z0-9_-]+', '_', Path(name).stem)}_{x['t']:.1f}s.jpg"
+            cv2.imwrite(str(f), fr.grab(src, x["t"], info), [cv2.IMWRITE_JPEG_QUALITY, 95])
+            x["file"] = f"photos/{f.name}"
+        src.unlink(missing_ok=True)
+    drive.upload_dir(out, f"{S['folder']}/photos")
+    write_log(log)
+    say(f"Чистых фото: {len(list(out.iterdir()))} (с сайта {len(PLAN['photos'])}, из видео {len(nums)}).")
+    return 0
 
 
 def assign(pins: list[dict], frames: list[dict]) -> dict[str, dict]:
@@ -200,6 +230,8 @@ def stage_pins(selected: str, start: str, work: Path, local: bool = False) -> in
     nums = numbers(selected) or next((x["numbers"] for x in reversed(log) if x["type"] == "choice"), [])
     if bad := [n for n in nums if n not in known]:
         raise SystemExit(f"нет таких кадров: {bad}")
+    if bad := [n for n in nums if "file" not in known[n]]:
+        raise SystemExit(f"сначала выгрузите эти кадры: --stage photos --selected {bad}")
     faces = [n for n in nums if known[n]["has_face"]]          # лица — только с отдельного «ок» владельца
     slots = assign(PLAN["pins"], [known[n] for n in nums if n not in faces])
     out = work / "pins"
@@ -214,7 +246,7 @@ def stage_pins(selected: str, start: str, work: Path, local: bool = False) -> in
                     continue
                 src = work / "chosen" / Path(f["file"]).name
                 if not src.exists():
-                    drive.download(f"{S['folder']}/frames", src.name, src)
+                    drive.download(f"{S['folder']}/photos", src.name, src)
                 im, kind = layout.video(src, (f["case"] or {}).get("bbox"), p["head"], p["sub"], S["max_upscale"])
                 origin = {"frame": f["n"], "source": f["source"], "t": f["t"]}
                 if not f["case"]:
@@ -248,7 +280,7 @@ def stage_pins(selected: str, start: str, work: Path, local: bool = False) -> in
 
 def main(argv=None) -> int:
     a = argparse.ArgumentParser()
-    a.add_argument("--stage", choices=["frames", "pins"], required=True)
+    a.add_argument("--stage", choices=["frames", "photos", "pins"], required=True)
     a.add_argument("--selected", default="")
     a.add_argument("--start-date", default="")
     a.add_argument("--limit", type=int, default=0, help="frames: сколько видео взять (0 — все, что успеем)")
@@ -257,6 +289,8 @@ def main(argv=None) -> int:
     work = ROOT / "work" / "pins"
     if a.stage == "frames":
         return stage_frames(a.limit, work)
+    if a.stage == "photos":
+        return stage_photos(a.selected, work)
     return stage_pins(a.selected, a.start_date.strip(), work, a.local)
 
 

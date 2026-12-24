@@ -65,12 +65,13 @@ def _m(sharp=100.0, clip=0.0, luma=120, small=None):
 
 
 def test_verdict():
-    s = {**run.S, "sharp_min": 50}
+    s = {**run.S, "sharp_min": 50, "ssim_min": 0.6}
     assert frames.verdict([_m()], 0, s, 80) is None
     assert frames.verdict([_m(sharp=70)], 0, s, 80) == "резкость" and frames.verdict([_m(sharp=40)], 0, s, 10) == "резкость"
     assert frames.verdict([_m(clip=0.03)], 0, s, 80) == frames.verdict([_m(luma=30)], 0, s, 80) == "экспозиция"
     noise = np.random.default_rng(1).integers(0, 255, (60, 60), np.uint8)
     assert frames.verdict([_m(), _m(small=noise)], 0, s, 80) == "смаз"
+    assert frames.verdict([_m(), _m(small=noise)], 0, {**s, "ssim_min": None}, 80) is None
 
 
 def test_unique_keeps_sharpest():
