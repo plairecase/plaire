@@ -1840,7 +1840,10 @@ def main(argv=None) -> int:
             unit_m = getattr(p, "unit", None) or 0.5
             m_errs, m_warns = motion_mod.qc(p.props, fps_m, unit_m, p.text_motion, getattr(p, "cut_angles", None))
             errs += m_errs + motion_mod.static_runs(final, fps_m)
-            p.notes = list(getattr(p, "notes", []) or []) + m_warns
+            still_ = motion_mod.held_frames(final, p.props["clips"], fps_m)
+            for n_ in still_:
+                print(f"  ⚠ {n_}", flush=True)
+            p.notes = list(getattr(p, "notes", []) or []) + m_warns + still_
             (WORK / f"timeline_{name}.json").write_text(json.dumps({
                 "motion_style": p.motion_style, "text_motion": p.text_motion,
                 "text": motion_mod.timeline(p.props["screens"], fps_m),

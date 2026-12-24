@@ -586,6 +586,40 @@ def static_runs(video: Path, fps: int = 30, limit_s: float = 1.0) -> list[str]:
     return [f"статичный отрезок {worst:.1f} с > {limit_s} с"] if worst > limit_s else []
 
 
+def held(diffs: list[float], clips: list[dict]) -> list[tuple[int, int]]:
+    """Съёмка встала перед склейкой: куску не хватило кадров, и последний показали ещё раз (превью на 30 декабря).
+    diffs — разница кадра с прошлым; → [(номер плана с 1, первый стоящий кадр)]. План, где и так ничего не движется, не
+    считается; у 3D-сцен покой перед склейкой нарочно."""
+    out = []
+    for k, c in enumerate(clips):
+        a, z = c["from"], c["from"] + c["durationInFrames"]
+        if c.get("lib3d") or c.get("freeze") or z - a < 10 or z >= len(diffs):         # после последнего плана склейки нет
+            continue
+        lead = min(3, z - a - 7)
+        usual = sorted(diffs[z - lead - 5:z - lead])[2]
+        still = [i for i in range(z - lead, z + 1) if diffs[i] < 0.2 * usual]          # z — первый кадр нового плана в прежней крупности
+        if usual > 0.8 and still:
+            out.append((k + 1, still[0]))
+    return out
+
+
+def held_frames(video: Path, clips: list[dict], fps: int = 30) -> list[str]:
+    """То же по готовому файлу — словами для отчёта."""
+    import cv2
+    import numpy as np
+
+    cap, prev, diffs = cv2.VideoCapture(str(video)), None, []
+    while True:
+        ok, f = cap.read()
+        if not ok:
+            break
+        g = cv2.cvtColor(cv2.resize(f, (270, 480), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY).astype(np.float32)
+        diffs.append(0.0 if prev is None else float(np.abs(g - prev).mean()))
+        prev = g
+    cap.release()
+    return [f"план {k}: картинка стоит перед склейкой на {i / fps:.2f} с" for k, i in held(diffs, clips)]
+
+
 # ── график кривых для владельца (§8.8): время → значение, текст и камера ───────────────────────────────
 
 def bezier(p: list[float], x: float) -> float:
