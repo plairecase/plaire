@@ -229,7 +229,7 @@ def options(cfg: dict, shots: list[dict], days: list[dict], today: dt.date, near
     for c in avoid_color[:1]:
         allowed_w = [a for a in allowed_w if a[1] != c] or allowed_w
     allowed_w = [a for a in allowed_w if a[0] not in (near.get("formats") or ())] or allowed_w
-    # сцена, чей хук был в последние три дня, отдыхает, а та, где чехол закрывают в другом месте, — запасная
+    # сцена, чей хук был в последние дни, отдыхает (scenes.FRESH_DAYS), а та, где чехол закрывают в другом месте, — запасная
     left = scenes.fresh([x for x in found if any(a[1:] == (x["color"], x["world"]) for a in allowed_w)])
     if left:
         allowed_w = [a for a in allowed_w if any(a[1:] == (x["color"], x["world"]) for x in left)]

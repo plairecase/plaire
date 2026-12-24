@@ -29,7 +29,9 @@ SHORT_WORDS = 4
 ROW, ROWS, WIDE = 16, 32, 17           # знаков с пробелами: в одну строку экрана с запасом, в две, самая длинная строка (92 px, TikTok Sans)
 TRY = ((3, "Condoms, but / tidy?"), (4, SHORT[0]), (5, "Where do condoms / go tonight?"), (6, PROBE[0])), \
       ((ROW, PROBE[1]), (ROWS, "Always ready for two.")), ((ROW, "Viewing is over."), (ROWS, "And nobody ever knows."))      # вопрос — по словам
-FRESH_DAYS = 3                        # хук этого дубля уже был в последние дни — сцена отдыхает
+FRESH_DAYS = 5                        # хук этого дубля уже был в последние дни — сцена отдыхает: цвет меняется через день, сцен на
+#                                       цвет по три — каждая возвращается не раньше чем через шесть дней
+PLACE_DAYS = 2                        # и место: белые перчатки вчера с коньячным, сегодня с чёрным — на вид тот же ролик
 FEW = 4                               # меньше сцен на цвет — просим владельца снять ещё
 RU = {"cognac": "коньячный", "black": "чёрный"}
 
@@ -96,10 +98,12 @@ def every(shots: list[dict]) -> list[tuple[str, str, str]]:
 def ready(shots: list[dict], days: list[dict] | None = None, day: dt.date | None = None) -> list[dict]:
     """Сцены, которые завтра соберутся: [{"id", "take", "color", "world", "place", "suits", "see": [что видно под каждой из
     трёх строк], "whole": один дубль на всё действие, "joined": закрывают те же руки, "score", "rest": отдыхает после
-    показа, "words": больше стольких слов вопрос здесь не встанет, None — обычный предел, "act3d": имя 3D-сцены, которая
+    показа (своего или такого же места), "age": сколько дней назад был её хук, None — давно или никогда, "words": больше стольких слов вопрос здесь не встанет, None — обычный предел, "act3d": имя 3D-сцены, которая
     покажет середину, — раз в несколько дней, planner/story: closers, "lone": как этот чехол закрывают, не снято, и дубль давно не
     показывали — без 3D ему кончиться нечем}], лучшие первыми."""
     ctx, out = context(shots, days, day), []
+    hooks = (getattr(ctx, "story", None) or {}).get("hooks") or []
+    where = {s["file"]["id"]: stage(s["file"]["name"]).get("place") for s in shots}
     for name, color, world in every(shots):
         three = dict.fromkeys(str(c["lib3d"][1].get("shot")) for c in story.closers(ctx, {"color": color}))
         for act, lines, short in ((a, x, n) for a in (*three, False) for x, n in ((PROBE, None), (SHORT, SHORT_WORDS))):
@@ -112,13 +116,15 @@ def ready(shots: list[dict], days: list[dict] | None = None, day: dt.date | None
         # щелчок — в тех же руках, что открывали; иначе это другое место, и ролик «в куче»
         joined = sum(story.link(g["chosen"][0]["shot"], g["chosen"][2]["shot"]) != "other" for g in got) >= len(TEMPOS) / 2
         st, see = stage(name), day_scenes.SEE.get(act, {}) if act else {}
-        shown = [age for age, ids in (getattr(ctx, "story", None) or {}).get("hooks") or [] if _id(shots, name) in ids]
+        shown = [age for age, ids in hooks if _id(shots, name) in ids]
+        near = [age for age, ids in hooks if any(where.get(k) == st["place"] for k in ids)]
         same = [s for s in shots if caster.v(s).get("color") == color]
         out.append({"id": st["id"], "take": [name], "color": color, "world": world, "place": st["place"], "suits": st.get("suits") or "",
                     "see": [see.get(k) or stage(n).get(k) or d for n, k, d in zip(names, ("open", "inside", "shut"), DEFAULT)],
-                    "act3d": act, "whole": len(set(names)) == 1, "joined": joined, "score": round(max(g["score"] for g in got), 2), "words": short,
+                    "act3d": act, "whole": len({seen.base(n) for n in names}) == 1, "joined": joined, "score": round(max(g["score"] for g in got), 2), "words": short,
                     "lone": bool(act) and not shown and not story.closes(got[0]["chosen"][0]["shot"], same),
-                    "rest": any(age <= FRESH_DAYS for age in shown)})
+                    "age": min(shown, default=None),
+                    "rest": any(age <= FRESH_DAYS for age in shown) or any(age <= PLACE_DAYS for age in near)})
     return sorted(out, key=lambda x: (x["rest"], not x["joined"], -x["score"], x["id"]))
 
 
@@ -157,11 +163,12 @@ def over(limits: tuple[int, int, int] | None, hook: str, *ends: str) -> int:
 
 def fresh(found: list[dict]) -> list[dict]:
     """Из сцен дня — лучшие по смыслу, пока есть из чего выбрать: в день 3D-середины — дубль без своего конца, иначе не
-    отдыхают и закрывают чехол те же руки."""
+    отдыхают и закрывают чехол те же руки. Отдыхают все — та, что была раньше других."""
     for ok in (lambda x: x.get("lone"), lambda x: not x["rest"] and x["joined"], lambda x: not x["rest"]):
         if any(ok(x) for x in found):
             return [x for x in found if ok(x)]
-    return found
+    ago = lambda x: FRESH_DAYS + 1 if x.get("age") is None else x["age"]                                  # noqa: E731
+    return [x for x in found if ago(x) == max(map(ago, found))]
 
 
 DEFAULT = ("a hand opens the case, two condoms come into view", "the case is open, two condoms under the strap",

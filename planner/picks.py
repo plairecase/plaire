@@ -11,11 +11,14 @@
 """
 from __future__ import annotations
 
+import json
+import math
 import subprocess
 from pathlib import Path
 
 REV = "~rev"
 EDGE = 0.15                       # край дубля, который подбор кадров не берёт (agents.caster.EDGE)
+CHUNK = 1.5e9                     # байт кадров, которые reverse держит в памяти за раз
 VIRTUAL: dict[str, dict] = {}     # имя виртуального дубля → {"of": имя исходника, "lo", "hi", "hdr"}
 
 
@@ -70,22 +73,52 @@ def is_virtual(name: str) -> bool:
     return name in VIRTUAL
 
 
+def _parts(src: Path, lo: float, hi: float) -> list[tuple[float, float]]:
+    """[lo, hi] исходника — кусками с конца к началу: фильтр reverse держит свои кадры в памяти целиком, и пять секунд
+    4K 10 бит 60 к/с (IMG_1393) заняли бы 7 ГБ."""
+    q = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,avg_frame_rate",
+                        "-of", "json", str(src)], capture_output=True, text=True, timeout=60).stdout
+    v = (json.loads(q or "{}").get("streams") or [{}])[0]
+    a, b = (float(x) for x in (str(v.get("avg_frame_rate") or "30/1") + "/1").split("/")[:2])
+    fps = a / b if a and b else 30.0
+    n = max(1, math.ceil(v.get("width", 0) * v.get("height", 0) * 3 * fps * (hi - lo) / CHUNK))           # до 3 байт на точку
+    # стык — посередине между кадрами: ни один не идёт дважды и не пропадает
+    at = [lo, *((round((lo + k * (hi - lo) / n) * fps) + 0.5) / fps for k in range(1, n)), hi]
+    return [(x, y - x) for x, y in reversed(list(zip(at, at[1:])))]
+
+
 def prepare(name: str, src: Path, out: Path) -> Path:
-    """Виртуальный дубль: кусок [lo, hi] исходника задом наперёд (видео и звук), цвет не трогаем.
-    Кусок короткий (несколько секунд) — фильтр reverse держит его в памяти целиком."""
+    """Виртуальный дубль: кусок [lo, hi] исходника задом наперёд (видео и звук), цвет не трогаем."""
     vd = VIRTUAL[name]
     if out.exists() and out.stat().st_size > 0:
         return out
     out.parent.mkdir(parents=True, exist_ok=True)
     venc = (["-c:v", "libx265", "-crf", "10", "-preset", "fast", "-pix_fmt", "yuv420p10le", "-tag:v", "hvc1"]
             if vd["hdr"] else ["-c:v", "libx264", "-crf", "8", "-preset", "fast", "-pix_fmt", "yuv420p"])
+
+    def run(*cmd):
+        r = subprocess.run(["ffmpeg", "-v", "error", "-y", *cmd], capture_output=True, text=True, timeout=600)
+        if r.returncode != 0:
+            raise RuntimeError(f"кадр задом наперёд ({vd['of']}): {(r.stderr or '')[-400:]}")
+    parts = []
+    todo = _parts(src, vd["lo"], vd["hi"])
+    if len(todo) > 1:                                          # большой исходник: файл рабочий, важнее скорость
+        venc[venc.index("fast")] = "ultrafast"
+    for k, (a, d) in enumerate(todo):
+        parts.append(out.with_name(f"{out.stem}.part{k}.mp4"))
+        # конец — по времени кадра (trim), а не «длина от первого кадра» (-t): иначе кадр на стыке кусков идёт дважды
+        run("-ss", f"{a:.5f}", "-t", f"{d + 0.5:.5f}", "-i", str(src), "-vf", f"trim=end={d:.5f},reverse", "-fps_mode", "passthrough",
+            "-an", *venc, str(parts[-1]))
+    line = out.with_suffix(".txt")
+    line.write_text("".join(f"file '{p.name}'\n" for p in parts), encoding="utf-8")
     has_a = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
                             "-of", "csv=p=0", str(src)], capture_output=True, text=True).stdout.strip()
-    cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{vd['lo']:.3f}", "-t", f"{vd['hi'] - vd['lo']:.3f}",
-           "-i", str(src), "-vf", "reverse", *venc]
-    cmd += ["-af", "areverse", "-c:a", "aac", "-b:a", "256k"] if has_a else ["-an"]
-    cmd += ["-movflags", "+faststart", str(out)]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
-    if r.returncode != 0 or not out.exists():
-        raise RuntimeError(f"кадр владельца задом наперёд ({vd['of']}): {(r.stderr or '')[-400:]}")
+    sound = ["-ss", f"{vd['lo']:.3f}", "-t", f"{vd['hi'] - vd['lo']:.3f}", "-i", str(src)] if has_a else []
+    tmp = out.with_name(f"{out.stem}.tmp.mp4")
+    run("-f", "concat", "-safe", "0", "-i", str(line), *sound, "-map", "0:v",
+        *(["-map", "1:a:0", "-af", "areverse", "-c:a", "aac", "-b:a", "256k"] if has_a else []),
+        "-c:v", "copy", "-movflags", "+faststart", str(tmp))
+    tmp.replace(out)
+    for p in (*parts, line):
+        p.unlink(missing_ok=True)
     return out

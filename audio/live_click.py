@@ -133,7 +133,7 @@ def closings(props: dict, segments: list, fps: int, path_of=None, shot_of=None, 
             if not lo <= x <= hi:
                 continue
             how, at = by, None
-            if path_of and not back:
+            if path_of and not back and seen.base(sg.name) == sg.name:     # в звуке задом наперёд щелчок слышен до удара
                 try:
                     at = find(path_of(sg.name), x - NEAR, x + NEAR)
                 except Exception as e:                    # noqa: BLE001 — без звука исходника хватает кадра

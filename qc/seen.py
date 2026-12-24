@@ -14,6 +14,10 @@
   anchor, no_hook, note — как у кадров владельца (planner/picks.py);
 - `who` — чьи руки и где: дубли с одной меткой в ролике можно ставить рядом (planner/story); `scene` — что в дубле
   происходит, по-английски: сценарист пишет надписи под настоящее действие (agents/writer).
+- `back` — кусок [from, to] дубля, который можно пустить задом наперёд («сделай reverse и будет самое то», владелец 21.12):
+  закрытие становится открытием, открытие — закрытием. Для монтажа это ещё один дубль, `<имя>~rev.mp4`, со своим
+  временем (от конца куска); shut — секунды исходника, когда створка отходит от магнита (задом наперёд — ложится на него).
+  24.12: чёрный чехол открывают только в двух дублях, и каждый возвращался через четыре дня; на террасе чехол не закрывают.
 
 Главнее автоматики, но не владельца: его кадры (config.owner_picks) и запреты (exclude_sources / exclude_ranges) — как были.
 """
@@ -24,6 +28,25 @@ from functools import lru_cache
 from pathlib import Path
 
 FILE = Path(__file__).with_name("seen.json")
+REV = "~rev"                 # хвост имени и id дубля задом наперёд, как у кадров владельца (planner/picks.REV)
+PAD = 0.1                    # запас файла задом наперёд по краям куска, с
+
+
+def base(name: str) -> str:
+    """Имя (или id) исходника, из которого сделан дубль задом наперёд; у обычного дубля — оно же."""
+    return str(name).split(REV)[0]
+
+
+def _backwards(t: dict) -> dict:
+    """Описание куска `back` дубля t задом наперёд: время — от его конца, соседние состояния меняются местами."""
+    b = t["back"]
+    lo, hi = max(0.0, float(b["from"]) - PAD), float(b["to"]) + PAD
+    at = lambda x: round(hi - x, 3)                                                                       # noqa: E731
+    return {"of": [lo, hi], "who": t.get("who"), "scene": b["scene"], "stage": b.get("stage") or {},
+            "spans": [[at(min(z, hi)), at(max(a, lo)), c] for a, z, c in reversed(t["spans"]) if a < hi and lo < z],
+            "shut": [at(x) for x in reversed(b.get("shut") or [])],
+            "path": [[at(x), y0, y1] for x, y0, y1 in reversed(t.get("path") or []) if lo <= x <= hi],
+            "cuts": [{"start": at(b["to"]), "end": at(b["from"]), "note": b.get("note"), "vision": b.get("vision") or {}}]}
 
 
 @lru_cache(maxsize=1)
@@ -32,7 +55,8 @@ def takes() -> dict:
         d = json.loads(FILE.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
-    return {k: x for k, x in d.items() if not k.startswith("_")}
+    out = {k: x for k, x in d.items() if not k.startswith("_")}
+    return {**out, **{f"{k}{REV}.mp4": _backwards(x) for k, x in out.items() if x.get("back")}}
 
 
 def who(name: str) -> str | None:
@@ -165,26 +189,44 @@ def relabel(shots: list[dict]) -> int:
 
 
 def cuts(f: dict, ok=lambda base: True, banned=()) -> list[dict] | None:
-    """Планы по действиям для дубля f (запись индекса) в формате load_shots; None — для дубля их нет.
-    ok(base) — годность по резкости и пересвету у ближайшего плана индекса; banned — запрещённые куски [(с, по)]."""
+    """Планы по действиям для дубля f (запись индекса) в формате load_shots — и для его куска задом наперёд, если он описан;
+    None — для дубля их нет. ok(base) — годность по резкости и пересвету у ближайшего плана индекса; banned — запрещённые
+    куски [(с, по)]."""
+    from planner import picks
+    if not (takes().get(f["name"]) or {}).get("cuts"):
+        return None
+    pr, name = f.get("probe") or {}, f"{f['name']}{REV}.mp4"
+    D = float(pr.get("duration") or 0)
+    out = _cuts(f, D, f, lambda x: x, ok, banned)
+    back = takes().get(name)
+    if back and (not D or back["of"][1] <= D + 1e-6):
+        lo, hi = back["of"]
+        vf = {"id": f"{f['id']}{REV}", "name": name, "size": None, "path": None, "reverse_of": f["name"], "back_at": hi,
+              "probe": {**pr, "duration": round(hi - lo, 3), "rotation": 0}}                       # ffmpeg уже повернул
+        got = _cuts(vf, hi - lo, f, lambda x: hi - x, ok, banned)
+        if got:
+            picks.VIRTUAL[name] = {"of": f["name"], "lo": round(lo, 3), "hi": round(hi, 3), "hdr": bool(pr.get("hdr"))}
+            out += got
+    return out
+
+
+def _cuts(f: dict, D: float, whole: dict, src, ok, banned) -> list[dict]:
+    """Планы дубля f длиной D. src(t) — секунда исходника whole для момента t дубля (задом наперёд — от конца куска)."""
     from planner.picks import base_shot
     from qc import inside
-    rows = (takes().get(f["name"]) or {}).get("cuts")
-    if not rows:
-        return None
-    D = float((f.get("probe") or {}).get("duration") or 0)
     out = []
-    for p in rows:
+    for p in takes()[f["name"]]["cuts"]:
         a, b = max(0.0, float(p["start"])), min(D, float(p["end"])) if D else float(p["end"])
-        if b - a < 1.0 or any(a < y and x < b for x, y in banned):
+        lo, hi = sorted((src(a), src(b)))
+        if b - a < 1.0 or any(lo < y and x < hi for x, y in banned):
             continue
-        base = base_shot(f, a, b)
-        if not base or not ok(base):
+        near = base_shot(whole, lo, hi)
+        if not near or not ok(near):
             continue
         shot = {"id": f"{f['id']}#{a:.2f}-{b:.2f}", "start": round(a, 3), "end": round(b, 3), "dur": round(b - a, 3),
-                "metrics": dict(base.get("metrics") or {}), "eye": True, "anchor": p.get("anchor"),
+                "metrics": dict(near.get("metrics") or {}), "eye": True, "anchor": p.get("anchor"),
                 "frame": p.get("frame"), "no_hook": bool(p.get("no_hook"))}
-        was = {**(base.get("vision") or {}), "focus_ok": True, "vision_error": None}
+        was = {**(near.get("vision") or {}), "focus_ok": True, "vision_error": None}
         st = states(f["name"], _ts(shot))
         shot["vision"] = {**was, **(labels(st, inside.FPS, was) if st else {}), **(p.get("vision") or {})}
         out.append({"shot": shot, "file": f})

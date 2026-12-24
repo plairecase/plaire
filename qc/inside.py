@@ -198,12 +198,27 @@ FLOW_MIN = 4.0
 HOOK_FLOW_S = 1.5
 
 
+def _backwards(s: dict, mp: dict | None) -> dict | None:
+    """Карта дубля задом наперёд (qc/seen: back): движение — из карты исходника, время — от конца куска; буквы — глазами."""
+    from qc import seen
+    hi = (s.get("file") or {}).get("back_at")
+    pts = [] if hi is None else sorted(
+        (hi - t, v) for k, e in (mp or {}).items() if k.split("#")[0] == seen.base(s["file"]["id"]) and e.get("v") == VERSION
+        for t, v in zip(times(e), e.get("flow") or []))
+    if not pts:
+        return None
+    import numpy as np
+    ts = seen._ts(s["shot"])
+    return {"v": VERSION, "fps": FPS, "a": round(float(s["shot"]["start"]), 3), "st": "n" * len(ts), "full": [0.0] * len(ts),
+            "crop": [None] * len(ts), "flow": [round(float(x), 2) for x in np.interp(ts, *zip(*pts))]}
+
+
 def merge(shots: list[dict], mp: dict | None) -> int:
     """Карту — к планам в памяти: s["shot"]["inside"] (только своей версии). → сколько планов с картой."""
     from qc import seen
     n = 0
     for s in shots:
-        e = (mp or {}).get(s["shot"]["id"])
+        e = (mp or {}).get(s["shot"]["id"]) or _backwards(s, mp)
         # дубль просмотрен глазами (qc/seen.json) — буквы оттуда: модель разметки путала открытый чехол с закрытым
         e = seen.entry((s.get("file") or {}).get("name") or "", s["shot"], e if e and e.get("v") == VERSION else None)
         if e and e.get("v") == VERSION:

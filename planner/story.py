@@ -46,7 +46,7 @@ SLACK_S = 0.04               # доля чуть короче нужного в�
 JUMP_S = 0.12                # пропуск действия на склейке внутри дубля, который уже видно (больше трёх кадров)
 MEMORY_DAYS = 12             # хук того же дубля — чем позже, тем лучше
 SAME_CHAIN = 4.0             # та же цепочка дублей, что в прошлые MEMORY_DAYS дней, — вчера: полный штраф
-WEIGHT = {"take": 3.5, "hands": 0.5, "studio": -1.0, "other": -10.0}
+WEIGHT = {"take": 3.5, "back": 3.0, "hands": 0.5, "studio": -1.0, "other": -10.0}
 SCENE_DAYS = 5               # раскрытый чехол в 3D — раз в столько дней, не чаще (владелец 19.12: «уже в 12 видео подряд»)
 LONE = 4.0                   # в день 3D-сцены — дубль, где чехол так и не закрывают: в другие дни ему кончиться нечем
 CLOSER = (1.12, 1.09, 1.06)  # склейка внутри дубля: на сколько ближе кадр (меньше — если мешает чехол или надпись)
@@ -233,7 +233,7 @@ def shuts(s: dict) -> list[float]:
 
 def closes(h: dict, shots: list[dict]) -> bool:
     """Закрывают ли чехол в съёмке те же руки, что открыли его в плане h (этот дубль или другой)."""
-    return any(shuts(s) and link(h, s) in ("take", "hands") for s in shots)
+    return any(shuts(s) and link(h, s) in ("take", "back", "hands") for s in shots)
 
 
 def _span(s: dict) -> tuple[float, float]:
@@ -252,12 +252,20 @@ def _true(b: dict, s: dict, x: float, d: float) -> bool:
     return all(claims_mod.shot_ok(c, s["shot"], x, x + d) for c in claims_mod.claims(_text(b)))
 
 
+def _twins(a: dict, b: dict) -> bool:
+    """Планы одного исходника, в том числе один из них — задом наперёд (qc/seen: back): место и руки те же."""
+    return seen.base(a["file"]["id"]) == seen.base(b["file"]["id"])
+
+
 def link(a: dict, b: dict) -> str:
-    """Чем план b продолжает план a: тот же дубль, те же руки (или место), студия, 3D-сцена, другое место."""
+    """Чем план b продолжает план a: тот же дубль, он же задом наперёд, те же руки (или место), студия, 3D-сцена, другое
+    место."""
     if b.get("lib3d"):
         return "scene"
     if a["file"]["id"] == b["file"]["id"]:
         return "take"
+    if _twins(a, b):
+        return "back"
     who = [seen.who(x["file"]["name"]) for x in (a, b)]
     va, vb = caster.v(a), caster.v(b)
     if who[0] and who[1]:
@@ -398,8 +406,8 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
                 top = lsc + first[h["shot"]["id"]] + hsc - NO_ROOM * crowd(b1, h, da, xa) - busy(h, xa, da)
                 for e in ends if not acts else ():
                     j = link(h, e)
-                    for esc, xc, t in once(("C", e["shot"]["id"], c, j == "take"),
-                                          lambda: _closings(b3, e, dc, ib, j == "take")):
+                    for esc, xc, t in once(("C", e["shot"]["id"], c, j in ("take", "back")),
+                                          lambda: _closings(b3, e, dc, ib, j in ("take", "back"))):
                         if j == "take" and xc < xa + da - LAP_S:
                             continue                                      # назад по времени дубля не идём
                         s3 = top + WEIGHT[j] + esc \
@@ -428,7 +436,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
                        **({"proof": True} if prev is None else
                           # взгляд внутрь — в студии, потом снова те же руки: это склейка, а не продолжение кадра
                           {"lib3d": s["lib3d"], "act": bt["role"], "join": "scene"} if s.get("lib3d") else
-                          {"join": "take" if prev["file"]["id"] == s["file"]["id"] else "cut"})})
+                          {"join": "take" if _twins(prev, s) else "cut"})})
         prev = s
     got = {"ok": True, "why": None, "color": C, "world": caster.v(h).get("world"), "chosen": chosen, "loop": None,
            "score": round(score, 2), "pack": d, "shut": round(t - xc, 3), "beats": beats,
