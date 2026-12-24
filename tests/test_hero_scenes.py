@@ -102,8 +102,8 @@ def test_scenes_are_sunny():
     """Владелец 23.12: «добавь больше солнечного» света «в 3д клипах»: яркое тёплое солнце с чёткой тенью, а не ровный свет;
     у воды и ступеней — голубое небо. Полос и узоров на стенах нет (17.12): сетка света — только на дне под водой."""
     src = open(hero.__file__, encoding="utf-8").read()
-    body = {s: src[src.index(f"def {s}("):src.index("return _act", src.index(f"def {s}("))] for s in hero.SHOTS}
-    suns = {"sc_mx_lake": 7.4, "sc_mx_drop": 6.2, "sc_mx_hall": 8.8}
+    body = {s: src[src.index(f"def {s}("):src.index("return dress(_act(", src.index(f"def {s}("))] for s in hero.SHOTS}
+    suns = {"sc_mx_lake": 7.4, "sc_mx_drop": 8.0, "sc_mx_hall": 8.8}
     assert all(f", {p}, SUNLIT" in body[s] for s, p in suns.items()) and "kit.shade(" not in "".join(body.values())
     r, _, b = hero.SUNLIT
     assert r == 1.0 and 0.7 < b < 0.85                               # тёплое, но не оранжевое
@@ -111,3 +111,20 @@ def test_scenes_are_sunny():
     low, high = (hero.kit.rgb(c) for c in hero.SKY)
     assert high[2] > high[0] + 0.15 and low[0] > low[2]              # вверху голубое, у горизонта светлое тёплое
     assert "seaside(" in body["sc_mx_lake"] and "water.bed(" in body["sc_mx_lake"] and "shot, SKY," in body["sc_mx_hall"]
+
+
+def test_film_leather_is_as_alive_as_in_the_studio_scenes():
+    """24.12: рядом с настоящим чехлом 3D был гладким и плоским. Зерно и блик — как у студийных сцен; лампу видно только в коже, и
+    стоит она перед чехлом, а не за стеной."""
+    src = open(hero.__file__, encoding="utf-8").read()
+    dress = src[src.index("def dress("):src.index("def coarse(")]
+    assert set(hero.LAMP) == set(hero.SHOTS) and src.count("return dress(_act(") == len(hero.SHOTS)
+    assert "day.skin(" in dress and "lamp.visible_diffuse = False" in dress
+    for shot, (c, up, side, glow, deep) in hero.LAMP.items():
+        assert hero.HIT[shot] < c <= hero.SHOTS[shot][1] / FPS + 0.01 and 3 < glow < 25 and 1.0 <= deep <= 2.0 and up > 0
+        m, (P, _) = hero.MOVES[shot](c), hero.CAMERA[shot](c)
+        n = mb.spin(m["q"], np.array([0.0, -1.0, 0.0]))
+        v = (P - m["at"]) / np.linalg.norm(P - m["at"])
+        assert abs(float(n @ v)) > 0.6                              # чехол к нам лицом: отражению есть где лечь
+    tone = hero.TONE["sc_mx_hall"]["black"]
+    assert tone["value"] < 2 and hero.TONE["sc_mx_lake"]["cognac"]["sat"] >= 0.97      # чёрный — чёрный, коньяк — не розовый

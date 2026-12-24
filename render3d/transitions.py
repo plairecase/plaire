@@ -41,7 +41,7 @@ HALF_W = HALF_H * 9 / 16
 SIDE = {"cognac": 1, "black": -1}                                  # коньячный летит справа налево, чёрный — слева направо
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 # тон кожи под этот свет: как у настоящих чехлов рядом в ролике
-TONE = {"cognac": {"hue": 1, "sat": 0.95, "value": 1.35}, "black": {"sat": 0.35, "value": 6.0}}
+TONE = {"cognac": {"hue": 1, "sat": 1.0, "value": 1.15, "shine": 0.5}, "black": {"sat": 0.3, "value": 1.6, "shine": 0.6}}
 
 
 def kind(shot: str) -> str:
@@ -277,16 +277,18 @@ def source_key(shot: str) -> str:
 
 
 def _light() -> None:
-    """Дневной свет без цвета: чехол ложится на любую съёмку. Солнце слева сверху, как в сценах, — тени чехлов друг на
-    друге, мягкое окно — блик на коже."""
-    kit.sky("#D8D6D2", "#D8D6D2", (0.94, 0.97, 1.0), 0.50)
-    kit.sun(-140.0, 40.0, 5.0, (1.0, 0.92, 0.82), 5.0)
+    """Дневной свет без цвета: чехол ложится на любую съёмку. Низкое солнце слева — видно зерно кожи и тени чехлов друг на
+    друге; лампа сверху слева видна только в отражениях: блик бежит по коже."""
+    kit.sky("#D8D6D2", "#D8D6D2", (0.94, 0.97, 1.0), 0.38)
+    kit.sun(-155.0, 33.0, 7.0, (1.0, 0.92, 0.82), 5.0)
     kit.card((-46, -40, 42), (0, 0, 0), (40, 50), 13.0, (1.0, 0.98, 0.95))
+    lamp = kit.card((-13, -35, 19), (0, 0, 0), (26, 20), 7.0 * math.pi * 26 * 20 * CM ** 2, (1.0, 0.92, 0.82))
+    lamp.visible_diffuse = False
 
 
 def build(shot: str, color: str):
     import bpy
-    from render3d import case_look as cl
+    from render3d import case_look as cl, day_scenes as day, hero_scenes as hero
     cl.brand_logo()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
@@ -294,13 +296,13 @@ def build(shot: str, color: str):
     p = poses(shot, color)
     if p["flap"] is not None:
         top = float(p["flap"].max()) + 0.5
-        obs = [cl.opening(color, np.linspace(0.0, top, 40).tolist(), tune=TONE[color])]
+        obs = [hero.coarse(day.skin(cl.opening(color, np.linspace(0.0, top, 40).tolist(), tune=TONE[color]), color), 1.4)]
         kit.card((-7.0, -60.0, 44.0), (0, 0, 0), (16, 10), 22.0, (1.0, 0.95, 0.86))   # видно только бликом на фольге
     else:
         base = {}
         for c in dict.fromkeys(p["colors"]):
             v, q, m, st = cl.case_mesh(0.0, False, 1.0)
-            base[c] = cl.mesh(f"case_{c}", v, q, cl.materials(c, False, TONE[c]), m, st)
+            base[c] = hero.coarse(day.skin(cl.mesh(f"case_{c}", v, q, cl.materials(c, False, TONE[c]), m, st), c), 1.4)
             base[c].hide_render = True
         obs = []
         for k, c in enumerate(p["colors"]):

@@ -203,3 +203,10 @@ def test_frames_under_a_transition_are_known():
     want = [(s["at"] - s["pre"], s["at"] - s["pre"] + s["dur"])] if s.get("full") else []
     assert tr3d.busy(p.props) == want and tr3d.busy({"sweeps": [{"at": 5}]}) == [] and tr3d.busy({}) == []
 
+
+def test_flying_cases_wear_the_same_living_leather():
+    """24.12: чехол, упавший на настоящий, был гладким пластиком. Кожа — как в студийных сценах, лампу видно только бликом на ней."""
+    src = open(tr.__file__, encoding="utf-8").read()
+    build, light = src[src.index("def build("):src.index("def render(")], src[src.index("def _light("):src.index("def build(")]
+    assert build.count("hero.coarse(day.skin(") == 2 and "lamp.visible_diffuse = False" in light
+    assert tr.TONE["black"]["value"] < 2 and tr.TONE["cognac"]["sat"] >= 0.97

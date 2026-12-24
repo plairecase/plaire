@@ -68,10 +68,12 @@ FSTOP = {"sc_mx_lake": 2.0, "sc_mx_drop": 2.2, "sc_mx_hall": 2.0}
 STONE, CREAM, SAND, DUNE, TABLE = "#E7E2DA", "#DCD2C2", "#CEC4B3", "#BFAE9F", "#CFCBC8"
 SUNLIT = (1.0, 0.90, 0.78)                                         # солнце ясного дня: «больше солнечного освещения» (владелец 23.12)
 TONE = {
-    "sc_mx_lake": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 1.2, "value": 4.6}},
-    "sc_mx_drop": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 0.8, "value": 4.8}},
-    "sc_mx_hall": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 1.2, "value": 4.6}},
+    "sc_mx_lake": {"cognac": {"hue": 1, "sat": 1.0, "value": 1.0}, "black": {"sat": 1.2, "value": 4.6}},
+    "sc_mx_drop": {"cognac": {"hue": 1, "sat": 0.97, "value": 1.25}, "black": {"sat": 0.8, "value": 4.8}},
+    "sc_mx_hall": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 0.3, "value": 1.6}},
 }
+LAMP = {"sc_mx_lake": (1.50, 0.25, 0.10, 6.0, 1.3), "sc_mx_drop": (2.80, 0.25, 0.10, 6.0, 1.5), "sc_mx_hall": (1.67, 0.25, -0.35, 18.0, 1.3)}
+# лампа в отражениях (dress): по чехлу какой секунды стоит, на сколько выше и правее зеркала, сила; глубина зерна
 COLORS_OF = {"sc_mx_lake": ("cognac",), "sc_mx_drop": ("cognac",), "sc_mx_hall": ("black",)}      # цвет чехла в соседней съёмке
 OPENING = {"sc_mx_lake", "sc_mx_hall"}                              # видно нутро чехла
 
@@ -226,6 +228,31 @@ def moved(ob, frames: int, pose) -> None:
         ob.keyframe_insert("rotation_euler", frame=f)
 
 
+def dress(ob, shot: str, color: str):
+    """Живая кожа, как в студийных сценах (day_scenes.skin), и лампа, которую видно только в отражениях: блик бежит по коже, а на
+    стены, воду и тени она не светит. Владелец 24.12: «Подтяни те вещи, которые надо, сделай все красиво» — рядом с настоящим
+    чехлом 3D смотрелся гладким."""
+    from render3d import day_scenes as day
+    c, up, side, glow, deep = LAMP[shot]
+    m, (P, T) = MOVES[shot](c), CAMERA[shot](c)
+    at, (r, u, _) = np.asarray(m["at"], float), axes(P, T)
+    n, v = mb.spin(m["q"], np.array([0.0, -1.0, 0.0])), (P - at) / np.linalg.norm(P - at)
+    n = n if n @ v > 0 else -n
+    w = 2 * float(n @ v) * n - v + up * u + side * r                 # туда кожа отражает камеру; чуть выше и в сторону
+    lamp = kit.card(tuple(at + 36 * w / np.linalg.norm(w)), tuple(at), (15.6, 15.6), glow * math.pi * (15.6 * CM) ** 2, day.GLOW[color][1])
+    lamp.visible_diffuse = False
+    return coarse(day.skin(ob, color), deep)
+
+
+def coarse(ob, k: float):
+    """Зерно кожи глубже в k раз: чем крупнее чехол в кадре, тем оно виднее."""
+    for m in ob.data.materials:
+        for x in m.node_tree.nodes if m.name.split("_")[0] in ("leather", "lining") else ():
+            if x.type == "BUMP":
+                x.inputs["Distance"].default_value *= k
+    return ob
+
+
 def _act(shot: str, color: str, frames: int, detail: float, nodes: int):
     """Чехол по описанию движения MOVES[shot](секунда клипа)."""
     from render3d import case_look as cl
@@ -333,7 +360,7 @@ def sc_mx_lake(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
     rings = tuple(((a - 1.2, a + 1.2, b - 1.2, b + 1.2), 0.05 * k, 1.0) for k, (a, b) in enumerate(DROPS))
     water.bed(frames, HIT[shot], WAVE, rings, -5.0, "#D5DCDD", 0.50)
     water.surface(frames, HIT[shot], WAVE, rings, 0.0, "#D0E2E8", 0.05, 1.38)
-    return _act(shot, color, frames, detail, nodes)
+    return dress(_act(shot, color, frames, detail, nodes), shot, color)
 
 
 # ------------------------------------------------------------------ сквозь кольца стены на стол
@@ -392,7 +419,7 @@ def drop(c: float) -> dict:
 def sc_mx_drop(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
     shot = "sc_mx_drop"
     kit.sky(DUNE, DUNE, (0.76, 0.83, 0.92), 0.52)
-    kit.sun(-137.0, 24.0, 6.2, SUNLIT, 2.6)
+    kit.sun(-146.0, 31.0, 8.0, SUNLIT, 2.6)
     kit.card((-40, -120, 40), (0, 0, 0), (70, 70), 60.0, (1.0, 0.97, 0.93))
     for radius, deep, code in ((24.0, 0.0, TABLE), (37.0, 5.0, SAND), (55.0, 10.0, DUNE)):      # круглые ступени: вид сверху
         step = kit.puck(radius, 7.0, kit.plaster(code, 0.35), 0.6)
@@ -405,7 +432,7 @@ def sc_mx_drop(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
         wall = kit.opening(kit.round_hole(radius, 0.0), kit.plaster(code), -WINDOW["thick"], WINDOW["thick"], edge=0.6, big=big)
         wall.parent = root
         moved(wall, frames, lambda c, deep=deep, k=k: ((0.0, 0.05 * k + deep * crit(c - 0.12 - 0.09 * k, 0.17), 0.0), (0.0, 0.0, 0.0)))
-    return _act(shot, color, frames, detail, nodes)
+    return dress(_act(shot, color, frames, detail, nodes), shot, color)
 
 
 # ------------------------------------------------------------------ чехол распахнулся — вокруг поднимается зал
@@ -469,7 +496,7 @@ def sc_mx_hall(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
     for k, code in enumerate(("#E0D8CD", "#D9CFC2", "#D2C7B9", "#CABDAE", "#C4B6A7")[:ROWS["n"]], 1):
         moved(tier(ROWS["r"] + ROWS["deep"] * (k - 1), kit.plaster(code, 0.4)), frames,
               lambda c, k=k: ((0.0, 0.0, row(k, c) - 0.05), (0.0, 0.0, 0.0)))
-    return _act(shot, color, frames, detail, nodes)
+    return dress(_act(shot, color, frames, detail, nodes), shot, color)
 
 
 BUILD = {"sc_mx_lake": sc_mx_lake, "sc_mx_drop": sc_mx_drop, "sc_mx_hall": sc_mx_hall}
