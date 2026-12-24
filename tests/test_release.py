@@ -15,8 +15,9 @@ from render3d import hybrid_film as hf
 from scripts import make_videos as mv
 
 ROOT = Path(__file__).resolve().parents[1]
-CFG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+LIVE = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
 DATES = {"2026-12-24": "two", "2026-12-25": "pocket", "2026-12-26": "black"}
+CFG = {**LIVE, "releases": DATES}                                      # превью, назначенные позже, проверки фильмов не меняют
 DAY = dt.date(2026, 12, 24)
 FILMS = list(hf.FILMS.values())
 
@@ -72,11 +73,11 @@ def disk():
 
 # ------------------------------------------------------------------ что и когда
 def test_owner_dates():
-    plan = release.planned(CFG)
+    plan = release.planned(LIVE)
     assert {k: v for k, v in plan.items() if v in hf.FILMS} == DATES
-    assert [k for k in CFG["releases"] if not k.startswith("_")] == list(plan)                  # опечатка в имени не пройдёт
+    assert [k for k in LIVE["releases"] if not k.startswith("_")] == list(plan)                  # опечатка в имени не пройдёт
     assert all(dt.date.fromisoformat(k) for k in plan) and len(set(plan.values())) == len(plan)  # один ролик — один день
-    assert release.due(CFG, dt.date(2026, 12, 23)) is None and release.due(CFG, dt.date(2027, 2, 1)) is None
+    assert release.due(LIVE, dt.date(2026, 12, 23)) is None and release.due(LIVE, dt.date(2027, 2, 1)) is None
 
 
 @pytest.mark.parametrize("m", FILMS, ids=[m.name for m in FILMS])
@@ -395,7 +396,7 @@ def test_evening_agents_do_not_pay_for_a_release_day(monkeypatch, capsys):
     for d, name in DATES.items():
         assert evening.main(["--day", d]) == 0 and name in capsys.readouterr().out
     with pytest.raises(Reached):
-        evening.main(["--day", "2026-12-27"])
+        evening.main(["--day", "2027-02-01"])
     with pytest.raises(Reached):
         evening.main(["--day", "2026-12-24", "--force"])
 

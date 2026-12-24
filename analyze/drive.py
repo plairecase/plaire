@@ -66,9 +66,13 @@ def list_files_recursive(folder: str) -> list[dict]:
 
 
 def list_dirs(folder: str) -> list[str]:
-    """Имена подпапок; если папки нет — пустой список."""
+    """Имена подпапок; если папки нет — пустой список. Её правда нет или Диск ответил так, потому что занят, — видно по
+    папке выше: новый день в Done ждали повторами по 3–5 минут каждую ночь."""
+    above, _, name = folder.rpartition("/")
     try:
-        out = _run("lsjson", f"{REMOTE}{folder}", "--dirs-only")
+        out = _run("lsjson", f"{REMOTE}{folder}", "--dirs-only", missing_ok=True)
+        if not out and (not above or name in list_dirs(above)):
+            out = _run("lsjson", f"{REMOTE}{folder}", "--dirs-only")
     except DriveError:
         return []
     return [d["Name"] for d in json.loads(out or "[]")]
