@@ -74,11 +74,13 @@ SCENES = {                                                         # shut — ч
 FSTOP = {**dict.fromkeys(SHOTS, 2.8), "sc_st_wave": 2.0}
 # кожа — как в студийных дублях владельца (закрытый чехол, Lab: IMG_1438 — L 31/40/48, a 22, b 31; IMG_1384 — L 1/9/21). Чёрная — чёрная:
 # серой её делает только блик (gloss), а не краска
-TONE = dict.fromkeys(SHOTS, {"cognac": {"hue": 1, "sat": 0.97, "value": 1.25, "shine": 0.5}, "black": {"sat": 0.3, "value": 1.0, "shine": 0.6}})
-# отражение кожи снаружи и внутри; множители цвета: ремешок — золотисто-коричневый, как в IMG_1440, фольга — лимонная, а не рыжая
-SKIN = {"cognac": {"leather": 0.34, "lining": 0.12, "strap": (0.65, 0.56, 0.28), "foil": (1.04, 1.24, 1.12)},
-        "black": {"leather": 0.32, "lining": 0.11, "foil": (1.04, 1.24, 1.12)}}
-GLOW = {"cognac": (5.0, (1.0, 0.84, 0.64)), "black": (5.5, (0.96, 0.98, 1.0))}      # софтбокс: сила и цвет
+TONE = dict.fromkeys(SHOTS, {"cognac": {"hue": 1, "sat": 0.97, "value": 1.22, "shine": 0.5}, "black": {"sat": 0.3, "value": 1.0, "shine": 0.6}})
+# grain — высота бугорков зерна, мм, dark — насколько темнее складки между ними; leather и lining — отражение кожи снаружи и внутри;
+# soft — глубина пологих волн подклада, мм; thread — нить; tone, strap и foil — множители цвета подклада, ремешка (золотисто-коричневый, IMG_1440) и фольги (лимонная)
+SKIN = {"cognac": {"grain": 0.125, "dark": 0.35, "soft": 1.3, "leather": 0.22, "lining": 0.12, "tone": (0.80, 0.86, 0.84), "thread": (0.050, 0.013, 0.008),
+                   "strap": (0.65, 0.56, 0.28), "foil": (1.04, 1.24, 1.12)},
+        "black": {"grain": 0.10, "dark": 0.35, "soft": 0.9, "leather": 0.30, "lining": 0.11, "thread": (0.006, 0.006, 0.007), "foil": (1.04, 1.24, 1.12)}}
+GLOW = {"cognac": (5.5, (1.0, 0.84, 0.64)), "black": (5.5, (0.96, 0.98, 1.0))}      # софтбокс: сила и цвет
 WHITE, SAND, STONE = "#ECE6DE", "#E4DACD", "#E1DDD5"               # бумага: как в настоящей студии владельца, песочнее, серее
 PAL = {s: {"cognac": a, "black": b} for s, a, b in (
     ("sc_st_spin", WHITE, SAND), ("sc_st_float", SAND, STONE), ("sc_st_sun", WHITE, WHITE), ("sc_st_rock", STONE, SAND),
@@ -188,24 +190,55 @@ def gloss(shot: str, color: str) -> None:
     lamp.visible_diffuse = False
 
 
-def skin(ob, color: str):
-    """Кожа для камеры вплотную, как в студийных дублях: зерно чуть крупнее и глубже, блик собраннее; ремешок и фольга — по SKIN."""
+def pebbles(nt, grain: float, dark: float) -> None:
+    """Зерно настоящего чехла (IMG_1438 в тройном увеличении): плотные округлые бугорки ~0.7 мм, между ними тёмные складки. Раньше
+    высоту задавали границы ячеек — прямые рёбра бликовали белыми чёрточками, и кожа была похожа на мятую фольгу."""
+    big, small = sorted((n for n in nt.nodes if n.type == "TEX_VORONOI"), key=lambda n: n.inputs["Scale"].default_value)
+    big.feature, big.voronoi_dimensions = "SMOOTH_F1", "2D"
+    big.inputs["Scale"].default_value, big.inputs["Smoothness"].default_value = 1.42, 0.3
+    top, low = (n.outputs["Distance"].links[0].to_node for n in (big, small))
+    for name, v in (("From Min", 0.0), ("From Max", 0.65), ("To Min", 1.0), ("To Max", 0.0)):            # центр ячейки — вершина
+        top.inputs[name].default_value = v
+    pore = next(n for n in nt.nodes if n.type == "TEX_NOISE" and n.inputs["Scale"].default_value > 5)
+    for of, part, to in ((top, 1.0, grain), (low, 1.0, 0.0), (pore, 1.0, 0.006)):
+        for link in of.outputs[0].links:
+            n = link.to_node
+            if n.type == "MATH" and n.operation == "MULTIPLY" and 0 < n.inputs[1].default_value < 0.1:
+                n.inputs[1].default_value = to * part
+            elif of is top and n.operation == "MULTIPLY" and n.inputs[1].default_value > 0.1:           # складки: цвет темнее
+                n.inputs[1].default_value = dark
+                n.outputs[0].links[0].to_node.inputs[0].default_value = 1.0 - 0.75 * dark
+
+
+def skin(ob, color: str, **own):
+    """Кожа для камеры вплотную, как в студийных дублях владельца: зерно — pebbles, блик собраннее, подклад мягкий (пологие волны, как у
+    раскрытого IMG_1440), нить тёмная, торец без лака, кнопки светлые; остальное — по SKIN, own — поправки сцены к нему."""
+    k = {**SKIN[color], **own}
     for m in ob.data.materials:
         part, nt = m.name.split("_")[0], m.node_tree
-        b, step = nt.nodes["Principled BSDF"], None
+        b, mul, add = nt.nodes["Principled BSDF"], k.get("tone" if part == "lining" else part), (0.0, 0.0, 0.0)
         if part in ("leather", "lining"):
-            for n in nt.nodes:
-                if n.type == "TEX_VORONOI":
-                    n.inputs["Scale"].default_value *= 0.88
-                elif n.type == "BUMP":
-                    n.inputs["Distance"].default_value *= 1.1
-            b.inputs["Specular IOR Level"].default_value = SKIN[color][part]
-            step, to = nt.nodes.new("ShaderNodeMath"), b.inputs["Roughness"]
-            step.operation, step.inputs[1].default_value = "ADD", -0.07
-        elif part in SKIN[color]:
+            pebbles(nt, k["grain"], k["dark"])
+            b.inputs["Specular IOR Level"].default_value = k[part]
+        if part == "lining":
+            bump, wave, soft = next(n for n in nt.nodes if n.type == "BUMP"), nt.nodes.new("ShaderNodeTexNoise"), nt.nodes.new("ShaderNodeBump")
+            wave.inputs["Scale"].default_value, wave.inputs["Detail"].default_value = 0.045, 1.0
+            soft.inputs["Strength"].default_value, soft.inputs["Distance"].default_value = 1.0, k["soft"] * bump.inputs["Distance"].default_value
+            nt.links.new(next(n for n in nt.nodes if n.type == "ATTRIBUTE").outputs["Vector"], wave.inputs["Vector"])
+            nt.links.new(wave.outputs[0], soft.inputs["Height"])
+            nt.links.new(soft.outputs["Normal"], bump.inputs["Normal"])
+        elif part == "thread":
+            b.inputs["Base Color"].default_value = (*mul, 1)
+            b.inputs["Roughness"].default_value, b.inputs["Specular IOR Level"].default_value, b.inputs["Sheen Weight"].default_value = 0.85, 0.15, 0.0
+            mul = None
+        elif part == "edge":
+            b.inputs["Roughness"].default_value, b.inputs["Coat Weight"].default_value, b.inputs["Specular IOR Level"].default_value = 0.55, 0.0, 0.25
+        elif part == "nickel":                                            # была тёмной «пластинкой» с бороздками
+            next(n for n in nt.nodes if n.type == "BUMP").inputs["Strength"].default_value, b.inputs["Roughness"].default_value = 0.25, 0.34
+            mul, add = (0.55, 0.55, 0.55), (0.30, 0.285, 0.255)
+        if mul and part != "leather":
             step, to = nt.nodes.new("ShaderNodeVectorMath"), b.inputs["Base Color"]
-            step.operation, step.inputs[1].default_value = "MULTIPLY", SKIN[color][part]
-        if step:
+            step.operation, step.inputs[1].default_value, step.inputs[2].default_value = "MULTIPLY_ADD", mul, add
             nt.links.new(to.links[0].from_socket, step.inputs[0])
             nt.links.new(step.outputs[0], to)
     return ob

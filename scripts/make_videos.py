@@ -528,26 +528,30 @@ def tail_black(video: Path) -> list[str]:
 
 
 def edge_bands(video: Path, fps: int = 30, skip: list[tuple[float, float]] | None = None) -> list[str]:
-    """Нет чёрных полос у верхнего / нижнего края (сдвинутый план без поля открывает чёрное), кадр каждые 0.5 с.
-    skip — отрезки (с), где чёрное поле задумано: тёмные 3D-вставки гибрида."""
+    """Нет чёрных полос ни у одного края — даже в одну точку: каждый кадр, все четыре стороны. Полоса — ровные чёрные линии от
+    самого края, за которыми сразу светлая картинка (сдвинутый план открывает чёрное; проба 27.12 — 12 точек под концовкой);
+    тень или чёрная кожа у края темнеет постепенно. skip — отрезки (с), где чёрное поле задумано: тёмные 3D-вставки гибрида."""
     import cv2
 
-    cap = cv2.VideoCapture(str(video))
-    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    cap.release()
-    fr, _ = _frames(video, list(range(0, max(1, n), max(1, fps // 2))))
-    bad = []
-    for k, f in enumerate(fr):
-        g = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY)
-        h = g.shape[0]
-        e = max(8, h // 60)
-        body = g[h // 5: 4 * h // 5].mean()
-        t = k * 0.5
+    cap, k, bad = cv2.VideoCapture(str(video)), -1, []
+    while True:
+        ok, f = cap.read()
+        if not ok:
+            break
+        k += 1
+        t = k / fps
         if any(a - 0.1 <= t <= b + 0.1 for a, b in (skip or [])):
             continue
-        if body > 35 and any(b.mean() < 6 and b.std() < 3 for b in (g[:e], g[-e:])):   # ровный чёрный, не тень
-            bad.append(round(k * 0.5, 1))
-    return [f"чёрная полоса у края кадра на {', '.join(map(str, bad[:5]))} с"] if bad else []
+        g = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY)
+        for side in (g, g[::-1], g.T, g.T[::-1]):
+            n = 0
+            while n < len(side) // 4 and side[n].max() < 16 and side[n].std() < 3:
+                n += 1
+            if n and side[n + 1: n + 4].mean() > 35:
+                bad.append(round(t, 1))
+                break
+    cap.release()
+    return [f"чёрная полоса у края кадра на {', '.join(map(str, sorted(set(bad))[:5]))} с"] if bad else []
 
 
 def loop_ssim(video: Path) -> float:

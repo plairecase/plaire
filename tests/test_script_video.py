@@ -117,22 +117,28 @@ def test_loop_repeats_first_clip_framing():
 
 
 def test_edge_bands_detects_black_strip(tmp_path):
+    """Проба 27.12: полоса в 12 точек под концовкой прошла мимо проверки — та смотрела кадр раз в полсекунды и только широкие полосы."""
     import cv2
     import numpy as np
     from scripts.make_videos import edge_bands
 
-    def write(path, band):
-        vw = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), 30, (108, 192))
-        for _ in range(30):
-            f = np.full((192, 108, 3), 200, np.uint8)
-            if band:
-                f[:28] = 0
+    def write(name, side=None, px=0, at=range(30), shade=False):
+        vw = cv2.VideoWriter(str(tmp_path / name), cv2.VideoWriter_fourcc(*"mp4v"), 30, (216, 384))
+        for k in range(30):
+            f = np.full((384, 216, 3), 200, np.uint8)
+            if shade:                                                           # тень и чёрная кожа у края — не полоса
+                f[:] = np.clip(np.arange(384) * 2, 0, 200).astype(np.uint8)[:, None, None]
+                f[300:, 40:] = 6
+            v = {"верх": f, "низ": f[::-1], "лево": f.transpose(1, 0, 2), "право": f.transpose(1, 0, 2)[::-1]}.get(side)
+            if v is not None and k in at:
+                v[:px] = 0
             vw.write(f)
         vw.release()
-    write(tmp_path / "ok.mp4", False)
-    write(tmp_path / "bad.mp4", True)
-    assert edge_bands(tmp_path / "ok.mp4") == []
-    assert edge_bands(tmp_path / "bad.mp4")
+        return tmp_path / name
+    assert edge_bands(write("ok.mp4")) == [] and edge_bands(write("shade.mp4", shade=True)) == []
+    assert edge_bands(write("bad.mp4", "верх", 56)) and edge_bands(write("low.mp4", "низ", 4, range(7, 12))) == ["чёрная полоса у края кадра на 0.2, 0.3, 0.4 с"]
+    assert edge_bands(write("left.mp4", "лево", 3)) and edge_bands(write("right.mp4", "право", 3))
+    assert edge_bands(tmp_path / "bad.mp4", 30, [(0, 1)]) == []                 # тёмная 3D-вставка: чёрное поле задумано
 
 
 def test_motion_presets_hook_and_beats():
@@ -197,6 +203,39 @@ def test_camera_moves_every_real_shot_without_edges():
         assert abs(p[2]) + abs(p[3]) >= 1.0 or abs(roll) >= 1.0                 # кадр заметно едет
         assert motion.cover(p[2], p[3], roll) <= c["pushIn"][1] + 1e-9 and c["pushIn"][1] <= 1.075 + 1e-9
     assert any(c["camera"].get("roll") for c in moved)                          # палитра: есть и поворот
+
+
+def test_the_accent_word_carries_the_meaning():
+    """Проба 27.12: в «Right here, two.» цветом горело «Right»."""
+    from planner import motion
+    for text, word in (("Park date: where / is the condom?", "condom?"), ("Right here, two.", "two."), ("Nobody will / know.", "Nobody"),
+                       ("New office. Fits two.", "two."), ("Both of them.", "Both"), ("That's a plan.", "plan."), ("That’s the look.", "look."),
+                       ("Now you don't.", "don't."), ("Shuts by magnet.", "magnet."), ("Not from here.", "here.")):
+        assert motion.words_of(text)[motion.pick_accent(text, None)] == word, text
+    assert motion.pick_accent("", None) is None
+
+
+def test_drift_of_the_camera_never_opens_the_edge():
+    """Проба 27.12: дрейф монтажа сдвинул 3D-концовку, и снизу открылась чёрная полоса в 12 точек."""
+    from planner import motion
+
+    def edge(c):                                                                # сколько % кадра не хватает у края (как в ClipLayer.tsx)
+        cam, n, (s0, s1), out = c.get("camera") or {}, c["durationInFrames"], c["pushIn"], 0.0
+        for f in range(n + 1):
+            m = motion.bezier(motion.TOKENS["ease"]["move"], f / n)
+            sc = s0 + (s1 - s0) * (m if cam else f / n)
+            dr, pan, roll = cam.get("drift") or [0, 0], cam.get("pan") or [0] * 4, cam.get("roll") or [0, 0]
+            x, y = (dr[k] * f / 30 + pan[k + 2] * m for k in (0, 1))
+            out = max(out, motion.cover(x, y, roll[1] * m) - sc)
+        return out
+    flows = [{"start": (0.0, 0.0), "end": e} for e in ((0.0, -3.0), (2.0, 1.0), (-1.0, 2.0), (0.4, -0.4))]
+    for seed in range(6):
+        clips = [{"from": 60 * i, "durationInFrames": 60, "pushIn": [1.0, 1.0]} for i in range(5)]
+        clips[2].update(pushIn=[1.45, 1.0], detailPull=True)
+        clips[4].update(lib3d="sc_st_stand_cognac", pack=True, cutaway=True)
+        motion.camera(clips, flows, 30, random.Random(seed))
+        assert all(edge(c) < 1e-3 for c in clips), [round(edge(c), 4) for c in clips]
+        assert clips[4]["pushIn"] == [1.0, 1.0] and not clips[4].get("camera")  # у 3D-сцены своя камера: кадр ровно по экрану
 
 
 def test_apple_beats_3d_detail_pull_and_hard_stop():

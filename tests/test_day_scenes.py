@@ -60,7 +60,18 @@ def test_every_case_wears_the_studio_skin_and_a_highlight_only_in_reflections():
     assert src.count("hero._act(") == src.count("skin(hero._act(") == 8 and src.count("hero.rig(") == src.count("skin(hero.rig(") == 1
     assert src.count("visible_diffuse = False") == 1 and all("def skin" in day.source_key(s) and "def gloss" in day.source_key(s) for s in day.SHOTS)
     assert all(t["black"]["value"] == 1.0 for t in day.TONE.values())                      # чёрная кожа — чёрная, серой её делает только блик
-    assert day.SKIN["cognac"].keys() - day.SKIN["black"].keys() == {"strap"}
+    assert day.SKIN["cognac"].keys() - day.SKIN["black"].keys() == {"strap", "tone"}
+
+
+def test_grain_is_round_pebbles_and_not_crumpled_foil():
+    """24.12, IMG_1438 в тройном увеличении: у настоящей кожи плотные округлые бугорки и тёмные складки, а у 3D белыми чёрточками
+    бликовали прямые границы ячеек. Высота зерна — доли миллиметра, нить темнее кожи."""
+    src = open(day.__file__, encoding="utf-8").read()
+    grain = src[src.index("def pebbles("):src.index("def skin(")]
+    assert '"SMOOTH_F1", "2D"' in grain and all("def pebbles" in day.source_key(s) for s in day.SHOTS)
+    for k in day.SKIN.values():
+        assert 0.08 <= k["grain"] <= 0.15 and 0.2 <= k["dark"] <= 0.5 and max(k["thread"]) <= 0.06
+    assert day.SKIN["black"]["grain"] < day.SKIN["cognac"]["grain"]                        # на чёрной блик и так резче
 
 
 # ---------------------------------------------------------------- раскрыт → закрылся

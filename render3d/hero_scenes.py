@@ -72,8 +72,9 @@ TONE = {
     "sc_mx_drop": {"cognac": {"hue": 1, "sat": 0.97, "value": 1.25}, "black": {"sat": 0.8, "value": 4.8}},
     "sc_mx_hall": {"cognac": {"hue": 1, "sat": 0.90, "value": 1.25}, "black": {"sat": 0.3, "value": 1.6}},
 }
-LAMP = {"sc_mx_lake": (1.50, 0.25, 0.10, 6.0, 1.3), "sc_mx_drop": (2.80, 0.25, 0.10, 6.0, 1.5), "sc_mx_hall": (1.67, 0.25, -0.35, 18.0, 1.3)}
-# лампа в отражениях (dress): по чехлу какой секунды стоит, на сколько выше и правее зеркала, сила; глубина зерна
+LAMP = {"sc_mx_lake": (1.50, 0.25, 0.10, 6.0), "sc_mx_drop": (2.80, 0.25, 0.10, 6.0), "sc_mx_hall": (1.67, 0.25, -0.35, 18.0)}
+# лампа в отражениях (dress): по чехлу какой секунды стоит, на сколько выше и правее зеркала, сила
+WEAR = {"sc_mx_lake": {"tone": (1.52, 1.63, 1.60), "strap": (1.9, 1.7, 3.2)}}        # раскрыт к солнцу спиной: подклад светлее; ремешок — как на террасе
 COLORS_OF = {"sc_mx_lake": ("cognac",), "sc_mx_drop": ("cognac",), "sc_mx_hall": ("black",)}      # цвет чехла в соседней съёмке
 OPENING = {"sc_mx_lake", "sc_mx_hall"}                              # видно нутро чехла
 
@@ -233,7 +234,7 @@ def dress(ob, shot: str, color: str):
     стены, воду и тени она не светит. Владелец 24.12: «Подтяни те вещи, которые надо, сделай все красиво» — рядом с настоящим
     чехлом 3D смотрелся гладким."""
     from render3d import day_scenes as day
-    c, up, side, glow, deep = LAMP[shot]
+    c, up, side, glow = LAMP[shot]
     m, (P, T) = MOVES[shot](c), CAMERA[shot](c)
     at, (r, u, _) = np.asarray(m["at"], float), axes(P, T)
     n, v = mb.spin(m["q"], np.array([0.0, -1.0, 0.0])), (P - at) / np.linalg.norm(P - at)
@@ -241,16 +242,7 @@ def dress(ob, shot: str, color: str):
     w = 2 * float(n @ v) * n - v + up * u + side * r                 # туда кожа отражает камеру; чуть выше и в сторону
     lamp = kit.card(tuple(at + 36 * w / np.linalg.norm(w)), tuple(at), (15.6, 15.6), glow * math.pi * (15.6 * CM) ** 2, day.GLOW[color][1])
     lamp.visible_diffuse = False
-    return coarse(day.skin(ob, color), deep)
-
-
-def coarse(ob, k: float):
-    """Зерно кожи глубже в k раз: чем крупнее чехол в кадре, тем оно виднее."""
-    for m in ob.data.materials:
-        for x in m.node_tree.nodes if m.name.split("_")[0] in ("leather", "lining") else ():
-            if x.type == "BUMP":
-                x.inputs["Distance"].default_value *= k
-    return ob
+    return day.skin(ob, color, **WEAR.get(shot, {}))
 
 
 def _act(shot: str, color: str, frames: int, detail: float, nodes: int):

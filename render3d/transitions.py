@@ -288,7 +288,7 @@ def _light() -> None:
 
 def build(shot: str, color: str):
     import bpy
-    from render3d import case_look as cl, day_scenes as day, hero_scenes as hero
+    from render3d import case_look as cl, day_scenes as day
     cl.brand_logo()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
@@ -296,13 +296,13 @@ def build(shot: str, color: str):
     p = poses(shot, color)
     if p["flap"] is not None:
         top = float(p["flap"].max()) + 0.5
-        obs = [hero.coarse(day.skin(cl.opening(color, np.linspace(0.0, top, 40).tolist(), tune=TONE[color]), color), 1.4)]
+        obs = [day.skin(cl.opening(color, np.linspace(0.0, top, 40).tolist(), tune=TONE[color]), color)]
         kit.card((-7.0, -60.0, 44.0), (0, 0, 0), (16, 10), 22.0, (1.0, 0.95, 0.86))   # видно только бликом на фольге
     else:
         base = {}
         for c in dict.fromkeys(p["colors"]):
             v, q, m, st = cl.case_mesh(0.0, False, 1.0)
-            base[c] = hero.coarse(day.skin(cl.mesh(f"case_{c}", v, q, cl.materials(c, False, TONE[c]), m, st), c), 1.4)
+            base[c] = day.skin(cl.mesh(f"case_{c}", v, q, cl.materials(c, False, TONE[c]), m, st), c)
             base[c].hide_render = True
         obs = []
         for k, c in enumerate(p["colors"]):

@@ -80,9 +80,18 @@ def words_of(text: str) -> list[str]:
     return [w for w in text.replace(" / ", " ").split(" ") if w]
 
 
+# слова без смысла сами по себе: цветом не выделяем (проба 27.12: в «Right here, two.» горело «Right»)
+PLAIN = set("a an the it its this that these those your you my me we our us he she his her they them their i is are am was were be been do does "
+            "did has have had will would can could should may might in of to on at by for from with into out up as and or but if so not why how "
+            "what when where who which than then now here there right just only even still also too very about any some all get got".split())
+NUMBERS = {"one", "two", "both", "three", "zero", "pair", "double"}
+
+
 def pick_accent(text: str, wanted: str | None) -> int | None:
-    """Индекс слова-акцента: из сценария (`on_screen.accent`), иначе — самое длинное значимое слово."""
+    """Индекс слова-акцента: из сценария (`on_screen.accent`), иначе — по смыслу: презерватив, потом число словом, потом самое
+    длинное значимое слово."""
     ws = [_STRIP.sub("", w).lower() for w in words_of(text)]
+    root = [_STRIP.sub("", re.split("['’]", w)[0]).lower() for w in words_of(text)]                      # «That's» — то же «that»
     if wanted:
         key = _STRIP.sub("", wanted).lower()
         for i, w in enumerate(ws):
@@ -90,9 +99,7 @@ def pick_accent(text: str, wanted: str | None) -> int | None:
                 return i
     if not ws:
         return None
-    stop = {"a", "an", "the", "it", "this", "that", "your", "you", "is", "in", "of", "to", "and", "or", "not", "why"}
-    best = max(range(len(ws)), key=lambda i: (ws[i] not in stop, len(ws[i]), i))
-    return best
+    return max(range(len(ws)), key=lambda i: (ws[i] in ("condom", "condoms"), ws[i] in NUMBERS, root[i] not in PLAIN, len(ws[i]), i))
 
 
 def _next_beat(f: float, beat: float) -> int:
@@ -360,11 +367,22 @@ def cover(px: float, py: float, roll_deg: float) -> float:
     return max(c + 16 / 9 * sn + 2 * abs(px) / 100, c + 9 / 16 * sn + 2 * abs(py) / 100)
 
 
+def holds(c: dict, drift: tuple[float, float], fps: int) -> bool:
+    """Дрейф не открывает край: в любой момент плана кадр крупнее сдвига (вниз на поле под надписью — можно, поле на то и есть)."""
+    s0, s1 = c.get("pushIn") or [1.0, 1.0]
+    n, field = max(1, c["durationInFrames"]), bool(c.get("offsetY") or c.get("fill") or c.get("fillColor"))
+    for f in range(n + 1):
+        room = (s0 + (s1 - s0) * bezier(TOKENS["ease"]["move"], f / n) - 1.0) * 50 + 1e-6
+        if abs(drift[0]) * f / fps > room or not field and abs(drift[1]) * f / fps > room:
+            return False
+    return True
+
+
 def camera(clips: list[dict], flows: list[dict], fps: int, rng, style: str = "apple") -> list[dict]:
     """Виртуальная камера на реальных планах: наезд 1.00 → 1.06–1.075 (кривая move) и движение за план — проезд
     ≤ 3 % кадра и/или поворот ≤ 1.2° (camera.pan / camera.roll), в сторону движения конца прошлого плана, если оно
     было; иначе — по палитре MOVES. Кадр к концу плана крупнее ровно настолько, чтобы края не открылись.
-    Не трогает луп, стоп-кадр, медленный показ детали, кадр на поле (offsetY / fill) и тёмные 3D-вставки.
+    Не трогает луп, стоп-кадр, медленный показ детали, кадр на поле (offsetY / fill) и 3D-сцены: у них своя камера.
     flows[i] = {"start": (dx, dy), "end": (dx, dy)} в % кадра/с. → проверки склеек: [{"cut": i, "angle": град | None}]."""
     tm = TOKENS["timing"]
     lo, hi = tm["camera_push"]
@@ -373,8 +391,10 @@ def camera(clips: list[dict], flows: list[dict], fps: int, rng, style: str = "ap
     checks = []
     vel: dict[int, tuple[float, float]] = {}             # движение камеры плана, % кадра/с (для проверки склеек)
     for i, c in enumerate(clips):
-        if c.get("role") == "loop" or c.get("freeze") or c.get("act"):
-            continue                                     # луп кончается кадром 0 — его камеру не трогаем; у сцены 3D — своя
+        if c.get("role") == "loop" or c.get("freeze") or c.get("act") or c.get("lib3d"):
+            # луп кончается кадром 0 — его камеру не трогаем; у сцены 3D камера своя, кадр ровно по экрану (проба 27.12:
+            # дрейф монтажа открыл под концовкой чёрную полосу в 12 точек)
+            continue
         s0 = (c.get("pushIn") or [1.0, 1.0])[0]
         cam = {"motionBlur": 6 if any((c.get(k) or {}).get("type") in ("push", "whip")
                                       for k in ("transitionIn", "transitionOut")) else 0}
@@ -394,7 +414,7 @@ def camera(clips: list[dict], flows: list[dict], fps: int, rng, style: str = "ap
             # наезд не у плана 0: его масштаб на кадре 0 = кадр лупа; у «детали → целого» свой отъезд
             c["pushIn"] = [round(s0, 3), round(s0 * rng.uniform(lo + 0.04, hi), 3)]
         moving = not (c.get("detailPull") or c.get("offsetY") or c.get("fill") or c.get("fillColor")
-                      or c.get("lib3d") or s0 < 1.0 or (i == 0 and has_loop))
+                      or s0 < 1.0 or (i == 0 and has_loop))
         T = max(1, c["durationInFrames"]) / fps
         if moving:
             mv = MOVES[i % len(MOVES)]
@@ -420,7 +440,7 @@ def camera(clips: list[dict], flows: list[dict], fps: int, rng, style: str = "ap
             if roll:
                 cam["roll"] = [0.0, round(roll, 2)]
             vel[i] = (a * dx / T, a * dy / T)
-        elif drift:
+        elif drift and holds(c, drift, fps):
             cam["drift"] = list(drift)
             vel[i] = drift
         if not cam["motionBlur"]:

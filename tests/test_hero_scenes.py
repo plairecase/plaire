@@ -117,11 +117,12 @@ def test_film_leather_is_as_alive_as_in_the_studio_scenes():
     """24.12: рядом с настоящим чехлом 3D был гладким и плоским. Зерно и блик — как у студийных сцен; лампу видно только в коже, и
     стоит она перед чехлом, а не за стеной."""
     src = open(hero.__file__, encoding="utf-8").read()
-    dress = src[src.index("def dress("):src.index("def coarse(")]
+    dress = src[src.index("def dress("):src.index("def _act(")]
     assert set(hero.LAMP) == set(hero.SHOTS) and src.count("return dress(_act(") == len(hero.SHOTS)
     assert "day.skin(" in dress and "lamp.visible_diffuse = False" in dress
-    for shot, (c, up, side, glow, deep) in hero.LAMP.items():
-        assert hero.HIT[shot] < c <= hero.SHOTS[shot][1] / FPS + 0.01 and 3 < glow < 25 and 1.0 <= deep <= 2.0 and up > 0
+    assert set(hero.WEAR) <= hero.OPENING                            # поправки подклада — только там, где он виден
+    for shot, (c, up, side, glow) in hero.LAMP.items():
+        assert hero.HIT[shot] < c <= hero.SHOTS[shot][1] / FPS + 0.01 and 3 < glow < 25 and up > 0
         m, (P, _) = hero.MOVES[shot](c), hero.CAMERA[shot](c)
         n = mb.spin(m["q"], np.array([0.0, -1.0, 0.0]))
         v = (P - m["at"]) / np.linalg.norm(P - m["at"])
