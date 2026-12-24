@@ -24,11 +24,12 @@ BACK = "cccc" + "ooo" + "i" * 9                          # 4 с: закрыт, �
 
 def test_states_and_places_run_from_the_end():
     t = {"who": "gloves", "spans": [[0, 1, "c"], [1, 2, "o"], [2, 6, "i"], [6, 7, "o"], [7, 9, "c"]], "shut": [7.05],
-         "path": [[1.0, 10, 20], [4.0, 30, 60], [8.0, 40, 70]],
+         "path": [[1.0, 10, 20], [4.0, 30, 60], [8.0, 40, 70]], "hand": [[0.2, 0.9], [1.0, 3.0], [4.1, 5.0]],
          "back": {"from": 1.5, "to": 8.0, "shut": [1.9], "scene": "hands open it", "vision": {"hero_score": 8}}}
     b = seen._backwards(t)
     assert b["of"] == [1.4, 8.1] and b["who"] == "gloves"
     assert b["spans"] == [[0.0, 1.1, "c"], [1.1, 2.1, "o"], [2.1, 6.1, "i"], [6.1, 6.7, "o"]]
+    assert b["hand"] == [[3.1, 4.0], [5.1, 6.7]]                                      # пальцы — тоже от конца куска
     assert b["shut"] == [6.2] and b["path"] == [[0.1, 40, 70], [4.1, 30, 60]]        # щелчок самого дубля сюда не переходит
     assert [(c["start"], c["end"]) for c in b["cuts"]] == [(0.1, 6.6)] and b["cuts"][0]["vision"] == {"hero_score": 8}
 
@@ -105,6 +106,26 @@ def test_the_video_opens_with_the_reversed_piece_and_closes_with_the_take():
         (c.get("transitionIn") or {}).get("type") in ("cut", "snap") for c in clips[1:])            # место не меняется — без вжуха
     k = [c["pushIn"][0] for c in clips]
     assert abs(k[0] - k[1]) >= story.STEP and abs(k[1] - k[2]) >= story.STEP                          # видно, что это склейка
+
+
+def test_the_same_gesture_is_not_shown_twice_in_a_row(monkeypatch):
+    """Превью на 28.12: в конце хука (дубль задом наперёд) пальцы легли на резинку — и ещё раз в следующем кадре."""
+    hook, same, room = ({"file": {"name": n}} for n in ("IMG_1393.mov~rev.mp4", "IMG_1393.mov", "IMG_1386.MOV"))
+    assert story._again(hook, (1.48, 2.24), same, (0.0, 2.24)) > 1                 # так стояло в превью
+    assert story._again(hook, (1.63, 2.9), same, (0.0, 1.94)) == 2                 # и ещё 0,7 с тех же кадров, но вперёд
+    assert story._again(hook, (0.64, 2.24), same, (0.0, 2.24)) == 0                # хук кончился раньше, чем пришли пальцы
+    assert story._again(hook, (1.48, 2.24), room, (0.15, 2.24)) == 0               # внутри — студия: рук там нет
+    fwd, back = take("x", "i" * 12 + "ooo" + "c" * 12), take("x~rev", BACK)
+
+    def twice(touch):
+        """Пальцы ложатся на резинку и в хуке, и в следующем кадре. touch — секунда этого жеста в каждом дубле."""
+        a, b = real(build([fwd, back, studio()]))[:2]
+        assert (a.name, b.name) == ("x~rev.mov", "x.mov")
+        return all(x.src_start + story.LAP_S < touch[x.name] < x.src_start + x.src_dur - story.LAP_S for x in (a, b))
+    touch = {"x.mov": 0.8, "x~rev.mov": 2.35}
+    assert twice(touch)
+    monkeypatch.setattr(seen, "hands", lambda name: [(touch[name], touch[name] + 1.6)] if name in touch else [])
+    assert not twice(touch)
 
 
 def test_a_take_that_is_never_closed_closes_backwards():

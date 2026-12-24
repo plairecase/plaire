@@ -56,6 +56,7 @@ PAD = 0.012                  # запас между надписью и чех�
 CARD_WAIT = (0.35, 0.6)      # логотип: через сколько после склейки — сцена Blender, студия за 3D-переходом
 CARD_S = 1.2                 # и сколько он стоит: без логотипа и сайта ролик не кончается (ролик 23.12: на 77 BPM не влез)
 NO_ROOM = 20.0               # надпись легла бы на чехол: такой кусок — только когда другого нет
+AGAIN = 4.0                  # в хуке и сразу за ним один и тот же жест или те же секунды (вперёд и задом наперёд)
 OWN_SCENE = 12.0             # тексты написаны под эту сцену (agents/scenes): другая — только если в этой нет места
 BEAT_N = 9                   # номер последнего плана для режиссёра: «заменить план 9» меняет только его
 REAL_EVERY = 3               # студия за 3D-переходом — каждый третий ролик, иначе сцена Blender
@@ -413,7 +414,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
                         s3 = top + WEIGHT[j] + esc \
                             - NO_ROOM * crowd(b3, e, dc, xc, lines.wait_s(t - xc, dc, _text(b3))) \
                             + (0.0 if j == "take" else plain[e["shot"]["id"]] - busy(e, xc, dc))
-                        got = _middle(b2, h, xa + da, e, xc, own, db, crowd, plain, busy, chains)
+                        got = _middle(b2, h, (xa, da), e, xc, own, db, crowd, plain, busy, chains)
                         if got and (best is None or s3 + got[0] > best[0] + 1e-6):
                             best = (s3 + got[0], (a, b, c, d), (h, xa), got[1:], (e, xc, t))
                 for e in acts or ():
@@ -460,10 +461,21 @@ def pick(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
     return cast(script, shots, ctx, unit, bpm, real, only)
 
 
-def _middle(b2: dict, h: dict, end: float, e: dict, xc: float, own: list, db: float, crowd, plain, busy, chains=()):
+def _again(h: dict, a: tuple[float, float], s: dict, b: tuple[float, float]) -> float:
+    """Повтор на склейке хук → «внутри», 0…2: пальцы второй раз подряд ложатся на резинку; те же секунды съёмки, что
+    зритель только что видел в хуке (дубль и он же задом наперёд). a, b — (начало, длина) кусков."""
+    comes = lambda x, cut: any(cut[0] + LAP_S < t < sum(cut) - LAP_S for t, _ in seen.hands(x["file"]["name"]))  # noqa: E731
+    (n1, a0, a1), (n2, b0, b1) = (seen.as_shot(x["file"]["name"], cut[0], sum(cut)) for x, cut in ((h, a), (s, b)))
+    twice = max(0.0, min(a1, b1) - max(a0, b0) - LAP_S) if n1 == n2 else 0.0
+    return (comes(h, a) and comes(s, b)) + min(1.0, 2 * twice)
+
+
+def _middle(b2: dict, h: dict, a: tuple[float, float], e: dict, xc: float, own: list, db: float, crowd, plain, busy,
+            chains=()):
     """Бит «внутри»: тот же дубль сразу за хуком (и до закрытия), те же руки или студия. → (оценка, план, начало).
-    chains — цепочки прошлых дней: тот же набор дублей по порядку ещё раз — хуже (руки те же, а кадр «внутри» другой)."""
-    best, fid = None, lambda s: s["file"]["id"]                      # noqa: E731
+    a — (начало, длина) хука; chains — цепочки прошлых дней: тот же набор дублей по порядку ещё раз — хуже (руки те же, а
+    кадр «внутри» другой)."""
+    best, fid, end = None, lambda s: s["file"]["id"], sum(a)
     for s in own:
         j = link(h, s)
         if j == "other":
@@ -483,7 +495,7 @@ def _middle(b2: dict, h: dict, end: float, e: dict, xc: float, own: list, db: fl
             if share is None or (fid(e) == fid(s) and x + db > xc + LAP_S / 2 + 1e-3):
                 continue
             sc = WEIGHT[j] + 0.6 * share - NO_ROOM * crowd(b2, s, db, x) - busy(s, x, db) - old \
-                + (0.0 if j == "take" else plain[s["shot"]["id"]])
+                + (0.0 if j == "take" else plain[s["shot"]["id"]]) - AGAIN * _again(h, a, s, (x, db))
             if best is None or sc > best[0] + 1e-6:
                 best = (sc, s, x)
     return best

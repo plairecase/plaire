@@ -31,6 +31,7 @@
   "stage": {"id": "gloves_black", "place": "a plain grey background, white gloves, like a museum piece", "inside": "white gloves hold the black case open, two condoms under the strap", "shut": "white gloves shut the black case", "suits": "a small thing treated like a treasure"},
   "spans": [[0, 3.2, "i"], [3.2, 4.15, "o"], [4.15, 6.41, "c"]],
   "shut": [4.22],
+  "hand": [[0.85, 2.7]],
   "path": [[0.0,33,66],[0.5,33,66],[1.0,33,66],[1.5,33,66],[2.0,33,66],[2.5,33,66],[3.0,33,66],[3.5,31,64],[4.0,33,68],[4.5,32,67],[5.0,31,68],[5.5,33,69],[6.0,32,67],[6.4,32,66]],
   "back": {"from": 1.0, "to": 5.6, "note": "закрытие задом наперёд — открытие: в самом дубле чёрный чехол уже раскрыт, а открывают его только в двух других",
    "scene": "white gloves on grey, like a museum piece: a closed black case is opened, two condoms under the strap",

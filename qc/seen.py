@@ -9,6 +9,8 @@
 - `spans` — [[с, по, буква], …] во времени исходника; буквы — qc/inside.CODE: n нет чехла, c закрыт,
   o открывают / закрывают, i открыт и внутри видно презерватив, e открыт, внутри не видно;
 - `shut` — секунды, когда створка легла на магнит (до кадра): туда ставится щелчок (audio/live_click);
+- `hand` — [[с, по], …]: пальцы лежат на резинке поверх презервативов; один и тот же жест дважды подряд не показываем
+  (planner/story): нужно дублям, которые идут и вперёд, и задом наперёд;
 - `path` — [секунда, верх, низ чехла в сотых долях высоты кадра] каждые 0,5 с: куда можно ставить надпись и логотип;
 - `cuts` — планы по действиям (вместо кусков равной длины из индекса): start, end, vision — разметка поверх, frame,
   anchor, no_hook, note — как у кадров владельца (planner/picks.py);
@@ -45,6 +47,7 @@ def _backwards(t: dict) -> dict:
     return {"of": [lo, hi], "who": t.get("who"), "scene": b["scene"], "stage": b.get("stage") or {},
             "spans": [[at(min(z, hi)), at(max(a, lo)), c] for a, z, c in reversed(t["spans"]) if a < hi and lo < z],
             "shut": [at(x) for x in reversed(b.get("shut") or [])],
+            "hand": [[at(min(z, hi)), at(max(a, lo))] for a, z in reversed(t.get("hand") or []) if a < hi and lo < z],
             "path": [[at(x), y0, y1] for x, y0, y1 in reversed(t.get("path") or []) if lo <= x <= hi],
             "cuts": [{"start": at(b["to"]), "end": at(b["from"]), "note": b.get("note"), "vision": b.get("vision") or {}}]}
 
@@ -62,6 +65,17 @@ def takes() -> dict:
 def who(name: str) -> str | None:
     """Чьи руки и какое место в дубле; None — глазами не размечен."""
     return (takes().get(name) or {}).get("who")
+
+
+def hands(name: str) -> list[tuple[float, float]]:
+    """Секунды дубля, когда пальцы лежат поверх презервативов."""
+    return [(float(a), float(b)) for a, b in (takes().get(name) or {}).get("hand") or []]
+
+
+def as_shot(name: str, a: float, b: float) -> tuple[str, float, float]:
+    """Кусок [a, b] дубля → имя исходника и секунды в нём: у дубля задом наперёд время идёт от конца."""
+    of = (takes().get(name) or {}).get("of")
+    return (f"{base(name)}", round(of[1] - b, 3), round(of[1] - a, 3)) if of else (base(name), a, b)
 
 
 def letter(name: str, t: float) -> str | None:
