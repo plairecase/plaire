@@ -23,6 +23,13 @@ import {easeIn} from './anim';
 // кадр, опущенный под текст: только верхний край растворяется в поле (по бокам кадр не уменьшен — без краёв)
 const fillMask = (k: number) => (k > 0.001 ? `linear-gradient(to bottom, transparent 0%, black ${(9 * k).toFixed(2)}%)` : undefined);
 
+/** Насколько кадр опущен при крупности scale, px. Обычно наезд идёт от центра, и чехол, который ниже надписи, едет вверх —
+ *  на неё. С pivot кадр растёт от строки под надписью: всё, что ниже, от неё отъезжает (planner/motion.drop — то же). */
+const drop = (c: ClipSpec, scale: number) => {
+  const r = c.pivot ? scale / (c.pushIn ?? [1, 1])[0] : 1;
+  return (c.offsetY ?? 0) * r + (960 - (c.pivot ?? 960)) * (r - 1);
+};
+
 /** Где кадр плана стоит в самом конце: с этого места начинает склейка snap следующего плана. */
 const endPose = (c: ClipSpec, fps: number) => {
   const cam = c.camera;
@@ -32,7 +39,7 @@ const endPose = (c: ClipSpec, fps: number) => {
     tx: (cam?.drift ? cam.drift[0] * T : 0) + (cam?.pan ? cam.pan[2] : 0),
     ty: (cam?.drift ? cam.drift[1] * T : 0) + (cam?.pan ? cam.pan[3] : 0),
     rot: cam?.roll ? cam.roll[1] : 0,
-    off: (c.offsetY ?? 0) + (c.slide?.px ?? 0),
+    off: drop(c, (c.pushIn ?? [1, 1])[1]) + (c.slide?.px ?? 0),
   };
 };
 
@@ -62,14 +69,15 @@ const Clip: React.FC<{clip: ClipSpec; matte?: boolean; prev?: ClipSpec}> = ({cli
   // карточка конца: картинка съезжает вниз, верх — под логотип; край растворяется в поле по мере сдвига
   const sl = clip.slide ? interpolate(frame, [clip.slide.at, clip.slide.at + clip.slide.frames], [0, 1],
     {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: ease('move')}) : 0;
-  let offY = (clip.offsetY ?? 0) + (clip.slide ? clip.slide.px * sl : 0);
+  const place = (k: number) => drop(clip, k) + (clip.slide ? clip.slide.px * sl : 0);
+  let offY = place(scale);
   const mask = clip.fillColor ? fillMask(clip.slide && !clip.offsetY ? sl : 1) : undefined;
 
   const tin = clip.transitionIn;
   if (tin && tin.type === 'snap' && frame < tin.frames) {
     const p = interpolate(frame, [0, tin.frames], [0, 1], {easing: ease('enter'), extrapolateRight: 'clamp'});
     // действие идёт дальше без пропуска — от того места, где стоял кадр; с пропуском — новая крупность сразу, посадка 4 %
-    const a = prev && !tin.jump ? endPose(prev, fps) : {scale: scale * 1.04, tx, ty, rot, off: offY};
+    const a = prev && !tin.jump ? endPose(prev, fps) : {scale: scale * 1.04, tx, ty, rot, off: place(scale * 1.04)};
     scale = a.scale + (scale - a.scale) * p;
     tx = a.tx + (tx - a.tx) * p;
     ty = a.ty + (ty - a.ty) * p;
@@ -148,6 +156,7 @@ const Clip: React.FC<{clip: ClipSpec; matte?: boolean; prev?: ClipSpec}> = ({cli
     streakX = -d;
     blur = Math.max(blur, 5 * q);
   }
+  if (!(tin && tin.type === 'snap' && frame < tin.frames)) offY = place(scale);   // толчок и смаз — от той же строки
   // «текст за чехлом»: тот же план и те же трансформации, только чехол (альфа SAM 2.1) поверх текста.
   // На кадрах перехода (смаз, вспышка, размытие) чехол поверх не кладём — текст просто сверху, как обычно.
   if (matte) {

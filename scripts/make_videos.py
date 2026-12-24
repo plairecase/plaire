@@ -400,7 +400,7 @@ def text_colors(p, read=None) -> None:
     import cv2
     from agents.beats import screen_rows
     read = read or (lambda c, f: pose3d.read_frame(REMOTION / "public" / c["src"], f))
-    from planner.motion import dur_frames
+    from planner.motion import drop, dur_frames
     apple3d = {l["from"] for l in p.props.get("threeD") or [] if l.get("type") in ("hero_reveal", "light_line")}
     size_ids = {c_["shot"] for c_ in getattr(p, "cast", None) or [] if c_.get("size")}
     for sc in p.props["screens"]:
@@ -413,7 +413,6 @@ def text_colors(p, read=None) -> None:
             continue
         top = int(sc.get("top") or 300)
         block = 200 if sc.get("eyebrow") else 140
-        off = clip.get("offsetY", 0)
         step = {"L1": round(104 * (sc.get("size") or 92) / 92), "L3": 84}.get(sc.get("layout") or "L1")      # высота строки — как в MotionText
         words = screen_rows(sc["text"], sc.get("layout") or "L1", sc.get("size")) if step and not sc.get("eyebrow") else []
         bands, spots, frs = [], [], []
@@ -432,7 +431,7 @@ def text_colors(p, read=None) -> None:
         def under(ya, yb, xa=120, xb=960, i=-1):
             """Кусок кадра под местом на экране (px экрана) — с учётом наезда и сдвига плана."""
             fr, sc_ = frs[i if i >= 0 else len(frs) // 2]
-            a, b = (960 + (y - 960 - off) / sc_ for y in (ya, yb))
+            a, b = (960 + (y - 960 - drop(clip, sc_)) / sc_ for y in (ya, yb))
             return fr[int(max(0, a)):int(min(1920, b)), int(540 + (xa - 540) / sc_):int(540 + (xb - 540) / sc_)]
 
         for i in range(len(frs)):
@@ -1533,7 +1532,7 @@ def main(argv=None) -> int:
             q_, ta_, whole_info = qual_now(), time.time(), {}
             media.cut(local_src[fs.name], pre_sg.src_start, pre_sg.src_dur + fs.src_dur, whole, fps_,
                       cfg["render"]["crf"], fs.hdr, fs.bbox, cfg["render"]["hdr_tonemap"],
-                      stabilize=(clean_mod.want_stab(fs.shake, p.style, q_) if q_ else fs.stabilize), zoom=fs.zoom,
+                      stabilize=(clean_mod.want_stab(fs.shake, p.style, q_, fs.world) if q_ else fs.stabilize), zoom=fs.zoom,
                       quality=q_, info=whole_info, exposure=fs.exposure)
             qa_add(time.time() - ta_) if q_ else None
             n_pre = round(pre_sg.src_dur * fps_)
@@ -1541,7 +1540,7 @@ def main(argv=None) -> int:
             rel = f"clips/c{clip_no[0]}.mp4"
             clip_no[0] += 1
             q_ = qual_now()
-            stab_ = clean_mod.want_stab(sg.shake, p.style, q_) if q_ else sg.stabilize
+            stab_ = clean_mod.want_stab(sg.shake, p.style, q_, sg.world) if q_ else sg.stabilize
             print(f"  нарезка {rel}: {sg.name} {sg.src_start:.1f}+{sg.src_dur:.1f}"
                   f"{' +стабилизация' if stab_ else ''}{' (луп)' if sg.reverse else ''}", flush=True)
             info_ = {}
@@ -1568,7 +1567,7 @@ def main(argv=None) -> int:
                                         "shake": sg.shake, **{k: v for k, v in info_.items() if k != "trf"}})
                 if info_.get("stabilized") or info_.get("denoised") or info_.get("why") or info_.get("why_denoise"):
                     print("    качество: " + ", ".join(
-                        x for x in (f"стабилизация, кроп {info_.get('crop', 0):.1%}" if info_.get("stabilized") else "",
+                        x for x in (f"стабилизация, кроп {info_.get('crop', 0):.1%}, сглаживание {info_.get('smooth')}" if info_.get("stabilized") else "",
                                     f"без стабилизации ({info_['why']})" if info_.get("why") else "",
                                     f"шумоподавление (шум {info_.get('noise')}, ΔE {info_.get('de')})"
                                     if info_.get("denoised") else "",

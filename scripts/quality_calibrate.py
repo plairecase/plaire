@@ -63,10 +63,9 @@ def main(argv=None) -> int:
         except Exception as e:                           # noqa: BLE001
             noise = f"ошибка {str(e)[:40]}"
         crop, why = "—", ""
-        if (m.get("shake") or 0) > float(q["stabilize_shake_min"]):
+        if clean.want_stab(m.get("shake"), "premium", q, v.get("world")):
             try:
-                fl, info = clean.stabilize(src, start, dur, base, WORK, bbox=v.get("case_bbox"), zoom=framing(shot),
-                                           max_crop=float(q["stabilize_max_crop"]))
+                fl, info = clean.stabilize(src, start, dur, base, float(q["stabilize_max_crop"]))
                 crop = f"{info.get('crop', 0):.1%}" if "crop" in info else "—"
                 why = "стабилизировать" if fl else f"оригинал ({info.get('why', '')})"
             except Exception as e:                       # noqa: BLE001

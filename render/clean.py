@@ -1,7 +1,12 @@
 """Чистка исходников при нарезке (движки качества, этап A — docs/engines-quality.md §2.2, §2.3).
 
-Стабилизация vid.stab: два прохода по брифу; перед финальным — пробный проход с чёрными краями: сколько кадра
-съест кроп. Больше `stabilize_max_crop` (8 %) или чехол уйдёт из кадра → план берётся без стабилизации.
+Стабилизация vid.stab: два прохода. Она следит за всем, что движется, — и на съёмке со штатива принимала за дрожь
+руки с чехлом: кадр ездил на ±100 px, крутился на 6° и становился крупнее на 11–15 % (проба 24.12, перчатки), а
+надпись, посчитанная по дублю, ложилась на чехол. Проверка этого не видела: искала чёрные края целыми строками, а у
+повёрнутого кадра край косой. Теперь: миры со штатива (TRIPOD) не стабилизируем; у остальных тот же файл движений
+сначала применяется к нарисованной сетке точек (moves) — видно, на сколько он сдвинет и повернёт каждый кадр. Берём самое
+сильное сглаживание, которому хватает наезда `stabilize_max_crop` (3 %) и поворота MAX_TURN; наезд ставим ровно
+такой, чтобы края закрылись на каждом кадре. Не вышло — план идёт как снят.
 Файл движений (.trf) кэшируется по файлу, отрезку и кадрированию (`PLAIRE_CACHE`, в Actions — actions/cache).
 
 Шумоподавление: оценка шума по тёмным местам кадра (метод Иммеркера), только у тёмных планов (exposure ниже
@@ -11,16 +16,18 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 import subprocess
 from pathlib import Path
 
-from render.export import FF, FFPROBE
+from render.export import FF
 
 CACHE = Path(os.environ.get("PLAIRE_CACHE") or Path.home() / ".cache" / "plaire") / "stab"
 DETECT = "vidstabdetect=shakiness=6:accuracy=15"
-TRANSFORM = "vidstabtransform=input={trf}:smoothing=20:zoom=0:optzoom=1:interpol=bicubic"
+TRANSFORM = "vidstabtransform=input={trf}:smoothing={smooth}:zoom={zoom:.2f}:optzoom=0:interpol=bicubic"
+SMOOTH = (20, 10, 5)        # сглаживание пути камеры, кадров в каждую сторону: от сильного к слабому
+MAX_TURN = 1.0              # поворот кадра, градусы: у дрожи рук он меньше, больше — vid.stab пошла за руками
+TRIPOD = ("studio_paper", "gloves")     # миры, снятые со штатива: движутся только руки и чехол
 SHARPEN = "unsharp=5:5:0.4"
 HQDN3D = "hqdn3d=2:1.5:3:3"
 NLMEANS = "nlmeans=s=2"
@@ -32,7 +39,7 @@ def defaults(q: dict | None) -> dict:
     q.setdefault("stabilize", True)
     q.setdefault("stabilize_shake_min", 0.0025)
     q.setdefault("stabilize_native_mult", 1.5)
-    q.setdefault("stabilize_max_crop", 0.08)
+    q.setdefault("stabilize_max_crop", 0.03)
     q.setdefault("denoise", True)
     q.setdefault("denoise_noise_min", 3.0)
     q.setdefault("denoise_exposure_max", 0.42)
@@ -40,9 +47,9 @@ def defaults(q: dict | None) -> dict:
     return q
 
 
-def want_stab(shake: float | None, style: str, q: dict) -> bool:
-    """Премиум — выше порога; нативный — только сильная тряска (порог × 1.5): ручная камера там уместна."""
-    if not q.get("stabilize") or shake is None:
+def want_stab(shake: float | None, style: str, q: dict, world: str | None = None) -> bool:
+    """Премиум — выше порога; нативный — только сильная тряска (порог × 1.5): ручная камера там уместна. Штатив — никогда."""
+    if not q.get("stabilize") or shake is None or world in TRIPOD:
         return False
     thr = float(q["stabilize_shake_min"]) * (float(q["stabilize_native_mult"]) if style == "native" else 1.0)
     return shake > thr
@@ -52,36 +59,6 @@ def _key(src: Path, start: float, dur: float, base: str) -> str:
     st = src.stat()
     raw = f"{src.name}|{st.st_size}|{int(st.st_mtime)}|{start:.3f}|{dur:.3f}|{base}|{DETECT}"
     return hashlib.sha1(raw.encode()).hexdigest()[:20]
-
-
-def _src_wh(src: Path) -> tuple[int, int, int]:
-    d = json.loads(subprocess.run([FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries",
-                                   "stream=width,height:stream_side_data=rotation", "-of", "json", str(src)],
-                                  capture_output=True, text=True, timeout=60).stdout or "{}")
-    s = (d.get("streams") or [{}])[0]
-    rot = 0
-    for sd in s.get("side_data_list") or []:
-        rot = int(sd.get("rotation") or rot)
-    w, h = int(s.get("width") or 0), int(s.get("height") or 0)
-    return (h, w, rot) if abs(rot) in (90, 270) else (w, h, rot)
-
-
-def bbox_out(bbox: list, sw: int, sh: int, zoom) -> list | None:
-    """case_bbox исходника (x, y, w, h в долях) → в кадре 1080×1920 после заполнения 9:16 и кадрирования
-    (та же математика, что planner.media.crop_zoom_filter)."""
-    if not bbox or not sw or not sh or bbox[2] <= 0:
-        return None
-    z, x0, y0 = zoom or (1.0, 0.0, 0.0)
-    z = max(1.0, float(z))
-    zw, zh = W * z, H * z
-    s = max(zw / sw, zh / sh)
-    cx = bbox[0] + bbox[2] / 2
-    xoff = max(0.0, min(sw * s - zw, sw * s * cx - zw / 2))
-    yoff = (sh * s - zh) / 2
-    ox, oy = xoff + zw * x0, yoff + zh * y0
-    x = (bbox[0] * sw * s - ox) / W
-    y = (bbox[1] * sh * s - oy) / H
-    return [x, y, bbox[2] * sw * s / W, bbox[3] * sh * s / H]
 
 
 def _gray_frames(src: Path, start: float, dur: float, vf: str, w: int, h: int, n: int | None = None) -> list:
@@ -97,29 +74,71 @@ def _gray_frames(src: Path, start: float, dur: float, vf: str, w: int, h: int, n
     return [buf[i * w * h:(i + 1) * w * h].reshape(h, w) for i in range(k)]
 
 
-def border_frac(frames: list) -> float:
-    """Наибольшая доля кадра с одной стороны, залитая чёрным после пробной стабилизации (crop=black)."""
+STEP, DOT = 200, 16         # сетка точек: шаг и радиус, px
+DOTS = [(x, y) for y in range(STEP * 4 // 5, H, STEP) for x in range(STEP * 7 // 10, W, STEP)]
+
+
+def pose(g) -> tuple[float, float, float] | None:
+    """Кадр с сеткой точек (вдвое меньше ролика, серый) → (сдвиг x, сдвиг y, поворот): px ролика и градусы. None — сетка не
+    узнаётся: сдвиг больше полушага."""
+    import cv2
     import numpy as np
-    worst = 0.0
-    for g in frames:
-        h, w = g.shape
-        dark_r = (g.max(axis=1) <= 6)
-        dark_c = (g.max(axis=0) <= 6)
-        def run(v):
-            n = 0
-            for x in v:
-                if not x:
-                    break
-                n += 1
-            return n
-        worst = max(worst, run(dark_c) / w, run(dark_c[::-1]) / w, run(dark_r) / h, run(dark_r[::-1]) / h)
-    return float(worst)
+    n, _, st, mid = cv2.connectedComponentsWithStats((g < 130).astype(np.uint8))
+    got = np.float32([mid[i] * 2 + 0.5 for i in range(1, n) if 60 < st[i, 4] < 600])      # у края точка срезана — её не берём
+    want, m = np.float32(DOTS), np.float32([[1, 0, 0], [0, 1, 0]])
+    for near in (STEP * 0.45, STEP * 0.2, STEP * 0.06):
+        if len(got) < 12:
+            return None
+        d = np.linalg.norm(got[:, None] - (want @ m[:, :2].T + m[:, 2])[None], axis=2)
+        ok = d.min(1) < near
+        if ok.sum() < 12:
+            return None
+        m, _ = cv2.estimateAffinePartial2D(want[d.argmin(1)[ok]], got[ok], method=cv2.LMEDS)
+        if m is None:
+            return None
+    x, y = m @ np.array([W / 2, H / 2, 1.0]) - (W / 2, H / 2)
+    return float(x), float(y), float(np.degrees(np.arctan2(m[1, 0], m[0, 0])))
 
 
-def stabilize(src: Path, start: float, dur: float, base: str, work: Path, bbox: list | None = None,
-              zoom=None, max_crop: float = 0.08) -> tuple[str, dict]:
-    """→ (фильтр для финального прохода или "", сведения). "" — без стабилизации (кроп велик, чехол уходит,
-    vid.stab нет или упал)."""
+def cover(x: float, y: float, turn: float) -> float:
+    """Во сколько раз увеличить кадр, чтобы сдвиг (px) и поворот (градусы) не открыли края."""
+    import math
+    c, s = math.cos(math.radians(turn)), abs(math.sin(math.radians(turn)))
+    return max((c + H / W * s) / max(1e-6, 1 - 2 * abs(x) / W), (c + W / H * s) / max(1e-6, 1 - 2 * abs(y) / H))
+
+
+def moves(trf: Path, n: int, smooth: int) -> list:
+    """Что стабилизация сделает с кадрами плана: pose каждого из n кадров без наезда."""
+    import cv2
+    import numpy as np
+    grid = np.full((H, W), 235, np.uint8)
+    for x, y in DOTS:
+        cv2.circle(grid, (x, y), DOT, 30, -1, cv2.LINE_AA)
+    vf = f"format=yuv420p,{TRANSFORM.format(trf=trf, smooth=smooth, zoom=0)},scale={W // 2}:{H // 2}:flags=area,format=gray"
+    res = subprocess.run([FF, "-v", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{W}x{H}", "-r", "30", "-i", "-",
+                          "-vf", vf, "-f", "rawvideo", "-"], input=grid.tobytes() * n, capture_output=True, timeout=300)
+    if res.returncode != 0:
+        raise RuntimeError(res.stderr.decode(errors="ignore")[-160:])
+    return [pose(g) for g in np.frombuffer(res.stdout, np.uint8).reshape(-1, H // 2, W // 2)]
+
+
+def settle(trf: Path, n: int, max_crop: float, moves=moves) -> dict:
+    """Самое сильное сглаживание, которое почти не меняет кадр: {"smooth", "zoom", "turn"}; {"why"} — ни одно."""
+    for smooth in SMOOTH:
+        ps = moves(trf, n, smooth)
+        if not ps or None in ps:
+            why = "кадр ушёл бы больше чем на 90 px"
+            continue
+        turn, zoom = max(abs(p[2]) for p in ps), max(cover(*p) for p in ps)
+        if turn <= MAX_TURN and 1 - 1 / zoom <= max_crop:
+            return {"smooth": smooth, "zoom": round(zoom, 4), "turn": round(turn, 2)}
+        why = f"кроп {1 - 1 / zoom:.1%}, поворот {turn:.1f}°"
+    return {"why": f"похоже на движение рук, а не камеры: {why}"}
+
+
+def stabilize(src: Path, start: float, dur: float, base: str, max_crop: float = 0.03, fps: int = 30) -> tuple[str, dict]:
+    """→ (фильтр для финального прохода или "", сведения). "" — план идёт как снят (кадр ушёл бы заметно, vid.stab нет
+    или упал)."""
     info: dict = {"stabilized": False}
     CACHE.mkdir(parents=True, exist_ok=True)
     trf = CACHE / f"{_key(src, start, dur, base)}.trf"
@@ -132,37 +151,15 @@ def stabilize(src: Path, start: float, dur: float, base: str, work: Path, bbox: 
             info["why"] = "vid.stab: " + (det.stderr.strip()[-160:] or "нет файла движений")
             return "", info
     info["cache"] = cached
-    meta = trf.with_suffix(".json")
-    frac = (json.loads(meta.read_text()).get("frac") if cached and meta.exists() else None)
-    if frac is None:
-        probe_vf = f"{base},{TRANSFORM.format(trf=trf).replace('optzoom=1', 'optzoom=0')}:crop=black"
-        try:
-            frac = border_frac(_gray_frames(src, start, dur, probe_vf, 216, 384, n=3))
-        except Exception as e:                           # noqa: BLE001
-            info["why"] = f"пробный проход: {str(e)[:120]}"
-            return "", info
-        meta.write_text(json.dumps({"frac": frac}))
-    s = 1 + 2 * frac                                     # статичный зум, чтобы скрыть края
-    crop = 1 - 1 / s
-    info["crop"] = round(crop, 4)
-    if crop > max_crop:
-        info["why"] = f"кроп {crop:.1%} > {max_crop:.0%}"
+    try:
+        got = settle(trf, max(2, round(dur * fps)), max_crop)
+    except Exception as e:                               # noqa: BLE001
+        got = {"why": f"пробный проход: {str(e)[:120]}"}
+    if "why" in got:
+        info["why"] = got["why"]
         return "", info
-    sw, sh, _ = _src_wh(src)
-    b = bbox_out(bbox or [], sw, sh, zoom)
-    if b:
-        # после зума s от центра и сдвига на ≤ frac чехол должен остаться в кадре
-        x0 = (b[0] - frac - 0.5) * s + 0.5
-        x1 = (b[0] + b[2] + frac - 0.5) * s + 0.5
-        y0 = (b[1] - frac - 0.5) * s + 0.5
-        y1 = (b[1] + b[3] + frac - 0.5) * s + 0.5
-        in_x = (min(x1, 1) - max(x0, 0)) / max(x1 - x0, 1e-6)
-        in_y = (min(y1, 1) - max(y0, 0)) / max(y1 - y0, 1e-6)
-        if min(in_x, in_y) < 0.9:                        # больше 10 % чехла за краем
-            info["why"] = "чехол уходит из кадра после стабилизации"
-            return "", info
-    info.update(stabilized=True, trf=str(trf))
-    return f",{TRANSFORM.format(trf=trf)}", info
+    info.update(stabilized=True, trf=str(trf), crop=round(1 - 1 / got["zoom"], 4), smooth=got["smooth"], turn=got["turn"])
+    return f",{TRANSFORM.format(trf=trf, smooth=got['smooth'], zoom=(got['zoom'] - 1) * 100 + 0.1)}", info
 
 
 def noise_level(src: Path, start: float, dur: float, base: str) -> float | None:

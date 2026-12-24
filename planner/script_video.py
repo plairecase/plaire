@@ -906,7 +906,9 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             # чехол — там, где он в этом куске, пока видна надпись (до карточки конца)
             box_ = win_box(s, src0, src0 + d - (b.get("card_s") or 0.0))
             if ch.get("frame") and ch["frame"][2] is not None:
-                screens[-1]["top"] = ch["frame"][2]
+                screens[-1]["top"] = at_ = ch["frame"][2]
+                # наезд — от края надписи, который смотрит на чехол: чехол от неё отъезжает, а не поднимается к ней
+                clips[-1]["pivot"] = at_ + (_block(screens[-1]) if at_ in story_mod.TOPS else 0)
             else:
                 _place_text(screens[-1], s, clips, len(clips) - 1, W, box_)
             # правка режиссёра (задание 17.12 §2.3, move_text): надпись бита — в указанную зону безопасной области

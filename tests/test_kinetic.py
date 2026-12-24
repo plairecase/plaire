@@ -1,5 +1,7 @@
 """Плоский текст гибрида (render3d/kinetic.py). Владелец 23.12: «Я не хочу чтобы он поднимался», «Мне не нравится как текст
 уходит вниз, пусть он будет на одной высоте»; 22.12: «чтобы он мог быть и сзади чехла»; 17.12: «убери тряску текста»."""
+from pathlib import Path
+
 import cv2
 import numpy as np
 import pytest
@@ -86,6 +88,21 @@ def test_full_stop_lands_right_on_the_click():
     ys, _ = np.nonzero((a[1] - a[0]) > 0.1)
     low = np.nonzero(full.max(1) > 0.5)[0].max()
     assert low - 12 < ys.min() and ys.max() < low + 12              # и на своём месте, у базовой линии
+
+
+def test_question_mark_never_shows_bigger_than_it_is():
+    """Проба 24.12: крупный серый «?» рядом с готовыми словами читался как ошибка. Он проступает на месте, к щелчку стоит."""
+    ln = kn.Line("all?", 0, 6, y=300, dot=3, leave="cut")
+    p, full = kn.play(ln, sec, 90), rest(ln)
+    mark = np.abs(full - rest(kn.Line("all", 0, 6, y=300))) > 0.2
+    ys = np.nonzero(mark.any(1))[0]
+    a = [kn.layer(p, f, SIZE) for f in (38, 43, 44, 45)]
+    assert a[0][mark].max() < 0.01 < a[2][mark].max() and np.abs(a[3] - full).max() < 0.02
+    for one in a[1:]:                                                # ни в одном кадре не выше и не ниже себя (размытие — 12 px)
+        rows = np.nonzero((np.abs(one - a[0]) > 0.3).any(1))[0]
+        assert not len(rows) or (rows.min() > ys.min() - 7 and rows.max() < ys.max() + 7)
+    tsx = (Path(__file__).resolve().parent.parent / "remotion/src/components/MotionText.tsx").read_text(encoding="utf-8")
+    assert "last === '.'" in tsx                                      # в роликах дня — то же правило
 
 
 def test_a_word_behind_things_never_covers_them():

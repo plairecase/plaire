@@ -443,7 +443,7 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
             scene = what.startswith("sc_")
             plan.segments[ci] = lib3d_segment(cid_d, e_d, plan.segments[ci].src_dur, C, 60.0 / plan.bpm if plan.bpm else 0.0)
             c = clips[ci]
-            for key in ("offsetY", "zoom", "fill", "fillColor", "fillGradient", "roomFor", "detailPull", "slide"):
+            for key in ("offsetY", "pivot", "zoom", "fill", "fillColor", "fillGradient", "roomFor", "detailPull", "slide"):
                 c.pop(key, None)
             # проезд/поворот камеры реального плана (motion.camera) к 3D-вставке не относится: без наезда он открыл
             # бы край кадра; у клипа Blender своя камера

@@ -144,10 +144,14 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
       const p = prog(frame, t0, t0 + ef, 'enter');
       st = {...st, opacity: p, filter: p < 0.99 ? `blur(${((1 - p) * 12).toFixed(1)}px)` : undefined};
       if (e.dot && i === nWords - 1) {
-        // точка развязки — ровно на щелчок: из крупной в обычную, на своём месте
+        // последний знак развязки — ровно на щелчок, на своём месте. Точка садится из крупной в обычную; крупный «?» выше
+        // всей строки и выглядел ошибкой (превью на 28.12) — он, как и слова, проявляется из расфокуса
         const q = prog(frame, e.land - DOT_F, e.land, 'exit');
-        node = <>{w.slice(0, -1)}<span style={{display: 'inline-block', opacity: Math.min(1, q * 3),
-          transform: `scale(${(2.4 - 1.4 * q).toFixed(3)})`, transformOrigin: '50% 80%'}}>{w.slice(-1)}</span></>;
+        const last = w.slice(-1);
+        const come: React.CSSProperties = last === '.'
+          ? {opacity: Math.min(1, q * 3), transform: `scale(${(2.4 - 1.4 * q).toFixed(3)})`, transformOrigin: '50% 80%'}
+          : {opacity: q, filter: q < 0.99 ? `blur(${((1 - q) * 12).toFixed(1)}px)` : undefined};
+        node = <>{w.slice(0, -1)}<span style={{display: 'inline-block', ...come}}>{last}</span></>;
       }
     } else if (e.preset === 'pop_in') {
       // слова выпрыгивают по очереди: 0.5 → 1 на пружине magnet (лёгкий перелёт ≤ 3 %)

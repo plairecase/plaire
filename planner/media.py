@@ -168,10 +168,9 @@ def _cut_q(src: Path, start: float, dur: float, out: Path, fps: int, crf: int, h
         info.clear()
         info.update(stabilized=False, denoised=False)
         if stabilize:
-            stab, si = clean.stabilize(src, at, dur, base, out.parent, bbox=bbox, zoom=zoom,
-                                       max_crop=float(q.get("stabilize_max_crop", 0.08)))
+            stab, si = clean.stabilize(src, at, dur, base, float(q.get("stabilize_max_crop", 0.03)), fps)
             info["stabilized"] = bool(stab)
-            info.update({k: v for k, v in si.items() if k in ("crop", "why", "cache")})
+            info.update({k: v for k, v in si.items() if k in ("crop", "why", "cache", "smooth", "turn")})
         if q.get("denoise"):
             info["noise"] = clean.noise_level(src, start, dur, base)
             info["exposure"] = exposure

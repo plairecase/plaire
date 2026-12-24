@@ -18,6 +18,7 @@ export type ClipSpec = {
   transitionIn?: Transition;
   transitionOut?: Transition;
   offsetY?: number;         // сдвиг кадра вниз, px (финал promote: чехол не под текстом)
+  pivot?: number;           // высота на экране, px, от которой растёт кадр: строка под надписью (нет — центр кадра)
   // карточка конца: чехол на весь кадр, фон ровный — с кадра at за frames кадров картинка плавно съезжает вниз на px и
   // освобождает верх под логотип (planner/script_video.card_spot)
   slide?: {at: number; frames: number; px: number};

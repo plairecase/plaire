@@ -212,6 +212,23 @@ def test_text_is_never_on_the_case():
             assert y1 <= top or y0 >= bot, (box, sc["text"], y0, y1, top, bot)
 
 
+def test_picture_grows_away_from_the_caption():
+    """Проба 24.12: наезд от центра поднял чехол на вторую строку в первом же кадре. Кадр растёт от строки под надписью."""
+    p = build([take("a", WHOLE)])
+    for sc, c in zip(p.props["screens"], p.props["clips"]):
+        k, line = c["pushIn"][0], sc["top"] + script_video._block(sc)
+        assert c["pivot"] == line
+        at = lambda y, s: 960 + (y - 960) * s + motion.drop(c, s)      # noqa: E731, B023 — где точка кадра на экране
+        same = 960 + (line - 960 - motion.drop(c, k)) / k              # что в кадре лежит на этой строке
+        for s in (k, 1.04 * k, 1.12 * k):                              # толчок первых кадров, наезд к концу плана
+            assert abs(at(same, s) - line) < 1e-6
+            assert at(same + 90, s) >= at(same + 90, k) and at(0, s) <= 0 and at(1920, s) >= 1920      # ниже — только вниз; без краёв
+    old = {"pushIn": [1.0, 1.05], "offsetY": 40}
+    assert motion.drop(old, 1.05) == 40                                # без надписи у чехла — от центра, как раньше
+    tsx = (Path(__file__).resolve().parent.parent / "remotion/src/components/ClipLayer.tsx").read_text(encoding="utf-8")
+    assert "(c.offsetY ?? 0) * r + (960 - (c.pivot ?? 960)) * (r - 1)" in tsx            # на экране — та же формула
+
+
 def test_director_cannot_put_the_text_on_the_case():
     sc = script()
     for b in sc["beats"]:

@@ -5,7 +5,7 @@
 движение — как у надписей роликов дня (TikTok Sans 600, белый на съёмке, чернила на светлом; MotionText.tsx):
 
     приходит  soft — слово за словом из расфокуса, на своём месте; stay — стоит с первого кадра (хук читается сразу);
-              точка (dot) встаёт ровно на щелчок, из крупной в обычную
+              последний знак (dot) встаёт ровно на щелчок: точка — из крупной в обычную, «?» — из расфокуса
     стоит     неподвижно; верх букв первой строки — TOP
     уходит    soft — гаснет на месте; cut — со склейкой
 
@@ -121,7 +121,10 @@ def play(ln: Line, sec, n: int) -> Played:
         look[..., 0], look[..., 1] = p, np.where(p < 0.99, SOFT_IN * soft * (1 - p), 0.0)
     if ln.dot is not None:
         q = _curve("exit", np.clip((t - frame(ln.dot)) / DOT_F + 1, 0, 1))
-        look[-1] = np.stack([np.minimum(1.0, 3 * q), np.zeros(n), 2.4 - 1.4 * q], -1)
+        if chars[-1] == ".":
+            look[-1] = np.stack([np.minimum(1.0, 3 * q), np.zeros(n), 2.4 - 1.4 * q], -1)
+        else:                                                      # крупный «?» выше всей строки: он — из расфокуса, как слова
+            look[-1] = np.stack([q, np.where(q < 0.99, SOFT_IN * soft * (1 - q), 0.0), np.ones(n)], -1)
     if ln.leave == "soft":
         r = _curve("exit", np.clip((t - end + 1) / long + 1, 0, 1))
         look[..., 0], look[..., 1] = look[..., 0] * (1 - r), np.maximum(look[..., 1], SOFT_OUT * soft * r)
