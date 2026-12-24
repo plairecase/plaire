@@ -120,8 +120,9 @@ def test_last_scene_after_a_shady_street_keeps_the_studio_tone(monkeypatch, tmp_
     L, a, b = le.near(names)
     assert street[0] + 4 < L < home[0] and a < street[1] and b > street[2] and not studio
     for color in ("cognac", "black"):                                              # чистая студия — одна во всех роликах
-        (names, _, studio), = _names(monkeypatch, tmp_path, [None, f"sc_st_toss_{color}"], segs, color)
-        assert names == le.studio(color) and studio and le.near(names, color)
+        assert not _names(monkeypatch, tmp_path, [None, f"sc_st_toss_{color}"], segs, color)           # закрытый — как отрендерен
+        (names, _, studio), = _names(monkeypatch, tmp_path, [None, f"sc_st_walk_{color}"], segs, color)
+        assert names == le.studio(color, True) and studio and le.foil_like(names) != le.foil_like([])
 
 
 def test_a_scene_cut_between_two_captions_has_one_tone(monkeypatch, tmp_path):
@@ -143,28 +144,17 @@ def _row(img: np.ndarray, k: int, n: int = 80) -> np.ndarray:
     return np.median(le._lab(img)[n * k + 25:n * k + 55, 40:160].reshape(-1, 3), axis=0)
 
 
-def test_black_case_in_the_studio_is_deep_black_and_the_shadow_stays():
-    rows = {"стена": (88, 1.5, 9), "тень": (50, 1, 5), "кожа": (20, 0.2, 0), "блик": (42, 0, 0.5), "фольга": (60, 0, 46)}
-    img = _flat(rows)
-    case, shine = le.at_home([img] * 4, "black", False)
-    assert shine is None and case.color == "black" and le.DEEP <= case.deep < 0.75
-    out = le.paint(img, None, home=case)
-    new = [_row(out, k) for k in range(5)]
-    assert abs(new[2][0] - le.near(le.studio("black"), "black")[0]) < 1.5           # кожа — как у настоящего чехла в студии
-    for k in (0, 1, 3, 4):
-        assert np.linalg.norm(new[k] - _row(img, k)) < 1.2                         # стена, тень на ней, блик и фольга — на месте
-    assert le.at_home([out] * 4, "black", False) == (None, None)                    # уже такая — второй раз не темнеет
-
-
-def test_cognac_strap_is_darker_than_the_foil_and_the_leather_stays():
-    rows = {"стена": (88, 1.5, 9), "кожа": (45, 25, 37), "ремешок": (70, 18, 51), "фольга": (62, 2, 46)}
-    img = _flat(rows)
-    out = le.paint(img, None, home=le.Home("cognac"))
-    new = [_row(out, k) for k in range(4)]
-    assert abs(new[2][0] - 70 * le.STRAP_L) < 1.0 and new[2][0] < new[3][0]
-    for k in (0, 1, 3):
-        assert np.linalg.norm(new[k] - _row(img, k)) < 1.0
-    assert le.at_home([img] * 4, "cognac", False) == (None, None)                   # закрытый коньячный — как отрендерен
+def test_studio_case_keeps_the_tone_it_was_rendered_in(monkeypatch, tmp_path):
+    """Кожа студийных сцен отрендерена в тоне студийных дублей: в монтаже её не трогают (подгонка гасила блик), только фольгу."""
+    img, wrote = _flat({"стена": (88, 1.5, 9), "кожа": (20, 0.2, 0), "блик": (30, 0, 0.5)}), []
+    monkeypatch.setattr(le, "read", lambda p: ([img] * 8, "30/1"))
+    monkeypatch.setattr(le, "write", lambda frames, rate, out: wrote.append(frames))
+    names = le.studio("black", True)
+    assert le.adapt(tmp_path / "a.mp4", tmp_path / "b.mp4", names, "black", True, (), True) is None and not wrote
+    monkeypatch.setattr(le, "foil", lambda *a: le.Foil(70.0, ((40, 5, 40),) * 5, ((60, -3, 45),) * 5))
+    assert isinstance(le.adapt(tmp_path / "a.mp4", tmp_path / "b.mp4", names, "black", True, (), True), le.Foil)
+    for k in range(3):
+        assert np.linalg.norm(_row(wrote[0][0], k) - _row(img, k)) < 0.6
 
 
 def test_daily_montage_survives_a_failure_and_needs_a_measured_take(monkeypatch, tmp_path):

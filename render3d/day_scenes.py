@@ -61,8 +61,8 @@ SCENES = {                                                         # shut — ч
     for s, light, cam, act, end in (
         ("sc_st_spin", "солнце слева, длинная тень", "сверху, подъезжает", "крутится, замедляется, закрывается", 0),
         ("sc_st_float", "солнце слева сверху", "сбоку, поднимается над чехлом", "парит, падает, захлопывается", 0),
-        ("sc_st_sun", "солнце идёт слева направо", "чуть сверху, обходит дугой", "тень ползёт, чехол закрывается", 0),
-        ("sc_st_rock", "солнце справа сзади", "сверху в 3/4", "качается, закрывается", 0),
+        ("sc_st_sun", "солнце идёт слева направо", "сверху, обходит дугой, опускается", "тень ползёт, чехол закрывается", 0),
+        ("sc_st_rock", "солнце слева", "сверху в 3/4", "качается, закрывается", 0),
         ("sc_st_lid", "солнце слева", "низкая, поднимается", "крышка поднимается и падает", 0),
         ("sc_st_walk", "низкое солнце слева", "чуть сверху, навстречу", "шагает с угла на угол, закрывается", 0),
         ("sc_st_stand", "солнце слева", "прямо, медленный наезд", "падает на ребро и встаёт", 0.80),
@@ -72,20 +72,29 @@ SCENES = {                                                         # shut — ч
         ("sc_st_pile", "солнце слева", "сверху в 3/4, наезд", "ложатся стопкой", 0.82),
         ("sc_st_wave", "солнце слева", "низкая, едет за волной", "падают волной", 0.66))}
 FSTOP = {**dict.fromkeys(SHOTS, 2.8), "sc_st_wave": 2.0}
-# кожа на солнце, как в съёмке: насыщенная, без розового отлива (Lab освещённой створки 56/24/32; IMG_2012 — 55/29/42, IMG_1440 — 43/21/31)
-TONE = dict.fromkeys(SHOTS, {"cognac": {"hue": 1, "sat": 0.97, "value": 1.32, "shine": 0.5}, "black": {"sat": 0.3, "value": 6.0, "shine": 0.6}})
+# кожа — как в студийных дублях владельца (закрытый чехол, Lab: IMG_1438 — L 31/40/48, a 22, b 31; IMG_1384 — L 1/9/21). Чёрная — чёрная:
+# серой её делает только блик (gloss), а не краска
+TONE = dict.fromkeys(SHOTS, {"cognac": {"hue": 1, "sat": 0.97, "value": 1.25, "shine": 0.5}, "black": {"sat": 0.3, "value": 1.0, "shine": 0.6}})
+# отражение кожи снаружи и внутри; множители цвета: ремешок — золотисто-коричневый, как в IMG_1440, фольга — лимонная, а не рыжая
+SKIN = {"cognac": {"leather": 0.34, "lining": 0.22, "strap": (0.65, 0.56, 0.28), "foil": (1.04, 1.24, 1.12)},
+        "black": {"leather": 0.32, "lining": 0.15, "foil": (1.04, 1.24, 1.12)}}
+GLOW = {"cognac": (9.0, (1.0, 0.84, 0.64)), "black": (5.5, (0.96, 0.98, 1.0))}      # софтбокс: сила и цвет
 WHITE, SAND, STONE = "#ECE6DE", "#E4DACD", "#E1DDD5"               # бумага: как в настоящей студии владельца, песочнее, серее
 PAL = {s: {"cognac": a, "black": b} for s, a, b in (
     ("sc_st_spin", WHITE, SAND), ("sc_st_float", SAND, STONE), ("sc_st_sun", WHITE, WHITE), ("sc_st_rock", STONE, SAND),
     ("sc_st_lid", WHITE, STONE), ("sc_st_walk", SAND, WHITE), ("sc_st_stand", WHITE, SAND), ("sc_st_toss", STONE, WHITE),
     ("sc_st_jump", SAND, WHITE), ("sc_st_push", WHITE, SAND), ("sc_st_pile", SAND, STONE), ("sc_st_wave", WHITE, WHITE))}
 # солнце: азимут от +X против часовой (−90 — от камеры) и высота, °; reach — радиус светлого круга, см: дальше свет мягко гаснет
-LIGHT = {"sc_st_spin": {"sun": (-158.0, 32.0), "reach": 58.0}, "sc_st_float": {"sun": (-138.0, 47.0), "reach": 80.0},
-         "sc_st_sun": {"aim": (0.0, 1.0, 3.0), "reach": 84.0}, "sc_st_rock": {"sun": (-32.0, 33.0), "reach": 78.0},
-         "sc_st_lid": {"sun": (-160.0, 38.0), "aim": (0.0, 12.0, 2.0), "reach": 86.0}, "sc_st_walk": {"sun": (-146.0, 30.0), "reach": 90.0},
-         "sc_st_stand": {"sun": (-150.0, 33.0), "aim": (0.0, 12.0, 4.0), "reach": 84.0}, "sc_st_toss": {"sun": (-142.0, 42.0), "reach": 74.0},
-         "sc_st_jump": {"sun": (-140.0, 58.0), "aim": (0.0, 12.0, 4.0), "reach": 90.0}, "sc_st_push": {"sun": (-150.0, 35.0), "reach": 70.0},
-         "sc_st_pile": {"sun": (-150.0, 36.0), "reach": 74.0}, "sc_st_wave": {"sun": (-148.0, 31.0), "aim": (2.0, 14.0, 4.0), "reach": 96.0}}
+# Солнце сбоку и невысоко: рельеф кожи, строчка и тиснение читаются, тень длинная (проба 24.12: свет в лоб — чехол плоский)
+LIGHT = {"sc_st_spin": {"sun": (-156.0, 28.0), "reach": 58.0, "power": 1.15}, "sc_st_float": {"sun": (-148.0, 40.0), "reach": 80.0, "power": 1.08},
+         "sc_st_sun": {"aim": (0.0, 1.0, 3.0), "reach": 84.0, "gloss": (20.0, None, 1.0)}, "sc_st_rock": {"sun": (-150.0, 28.0), "reach": 78.0, "power": 1.2},
+         "sc_st_lid": {"sun": (-162.0, 30.0), "aim": (0.0, 12.0, 2.0), "reach": 86.0, "power": 1.15},
+         "sc_st_walk": {"sun": (-166.0, 28.0), "reach": 90.0, "power": 1.25},
+         "sc_st_stand": {"sun": (-164.0, 29.0), "aim": (0.0, 12.0, 4.0), "reach": 84.0, "power": 1.2},
+         "sc_st_toss": {"sun": (-150.0, 30.0), "reach": 74.0, "power": 1.2},
+         "sc_st_jump": {"sun": (-142.0, 55.0), "aim": (0.0, 12.0, 4.0), "reach": 90.0, "power": 1.0},
+         "sc_st_push": {"sun": (-154.0, 28.0), "reach": 70.0, "power": 1.2}, "sc_st_pile": {"sun": (-154.0, 29.0), "reach": 74.0, "power": 1.2},
+         "sc_st_wave": {"sun": (-160.0, 29.0), "aim": (2.0, 14.0, 4.0), "reach": 96.0, "power": 1.15, "gloss": (6.0, -26.0, 0.5)}}
 SEE = {                                                             # что видно под строками сценария (agents/scenes)
     "sc_st_spin": {"inside": "3D, plain sunny studio, seen from above: the same case spins wide open on white paper like a spinning top, two condoms under the strap",
                    "shut": "3D: the spin slows down and the case shuts by itself with a click; then a studio shot of the closed case"},
@@ -146,7 +155,7 @@ def studio(shot: str, color: str, sun: tuple | None = None, power: float = 5.5):
     aim = light.get("aim", (0.0, 4.0, 2.0))
     kit.sky(code, code, COOL, 0.32, 24.0)
     d = bpy.data.lights.new("lamp", "SPOT")
-    d.energy, d.color = power * 4 * math.pi * (FAR * CM) ** 2, SUNRAY
+    d.energy, d.color = power * light.get("power", 1.0) * 4 * math.pi * (FAR * CM) ** 2, SUNRAY
     d.spot_size, d.spot_blend = 2 * math.atan(light["reach"] / FAR), 1.0
     d.shadow_soft_size = FAR * CM * math.tan(math.radians(0.75))
     ob = bpy.data.objects.new("lamp", d)
@@ -158,7 +167,48 @@ def studio(shot: str, color: str, sun: tuple | None = None, power: float = 5.5):
     line = [(-260.0, 0.0), (BACK - ROLL, 0.0), *((BACK - ROLL + ROLL * math.sin(u), ROLL - ROLL * math.cos(u)) for u in a), (BACK, 220.0)]
     kit.mesh("paper", [(x, y, z) for y, z in line for x in (-260.0, 260.0)],
              [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(len(line) - 1)], paper(code), True)
+    gloss(shot, color)
     return ob, aim
+
+
+def gloss(shot: str, color: str) -> None:
+    """Софтбокс, который виден только в отражениях: ни на бумаге, ни в тенях его нет. Стоит там, куда закрытый чехол в конце сцены
+    отражает камеру, чуть в стороне: блик ложится на дальний край и гаснет к ближнему, а пока чехол движется — бежит по коже."""
+    c = min(HIT[shot] + 1.2, SHOTS[shot][1] / FPS)
+    m = MOVES[shot](c)
+    at, n = np.asarray(m["at"], float), mb.spin(m["q"], np.array([0.0, -1.0, 0.0]))
+    v = np.asarray(CAMERA[shot](c)[0], float) - at
+    v /= np.linalg.norm(v)
+    r = 2 * float(n @ v) * n - v
+    az, el = math.degrees(math.atan2(r[1], r[0])), math.degrees(math.asin(r[2]))
+    side, up, k = LIGHT[shot].get("gloss", (6.0, -14.0, 1.0) if el > 34 else (-20.0, None, 1.0))
+    el = el + up if el > 34 else 24.0                                     # стоит — в коже отражается пол, лампа поднята над ним
+    glow, tint = GLOW[color]
+    lamp = kit.card(tuple(at + 36 * kit.direction(az + side, el)), tuple(at), (15.6, 15.6), k * glow * math.pi * (15.6 * CM) ** 2, tint)
+    lamp.visible_diffuse = False
+
+
+def skin(ob, color: str):
+    """Кожа для камеры вплотную, как в студийных дублях: зерно чуть крупнее и глубже, блик собраннее; ремешок и фольга — по SKIN."""
+    for m in ob.data.materials:
+        part, nt = m.name.split("_")[0], m.node_tree
+        b, step = nt.nodes["Principled BSDF"], None
+        if part in ("leather", "lining"):
+            for n in nt.nodes:
+                if n.type == "TEX_VORONOI":
+                    n.inputs["Scale"].default_value *= 0.88
+                elif n.type == "BUMP":
+                    n.inputs["Distance"].default_value *= 1.1
+            b.inputs["Specular IOR Level"].default_value = SKIN[color][part]
+            step, to = nt.nodes.new("ShaderNodeMath"), b.inputs["Roughness"]
+            step.operation, step.inputs[1].default_value = "ADD", -0.07
+        elif part in SKIN[color]:
+            step, to = nt.nodes.new("ShaderNodeVectorMath"), b.inputs["Base Color"]
+            step.operation, step.inputs[1].default_value = "MULTIPLY", SKIN[color][part]
+        if step:
+            nt.links.new(to.links[0].from_socket, step.inputs[0])
+            nt.links.new(step.outputs[0], to)
+    return ob
 
 
 def orbit(aim, d: float, az: float, el: float) -> tuple:
@@ -200,12 +250,13 @@ def spinning(c: float) -> dict:
 
 def spin_camera(c: float) -> tuple:
     t = c - CLICK
-    return orbit([0.0, 2.6, 0.8], 58.5 - 8.0 * soft((t + 0.8) / 1.2) - 1.0 * c + 0.3 * knock(t, 0.14, 2.6), -90.0, 79.0)
+    k = soft((t + 0.74) / 1.35)                                      # раскрытый — во весь кадр; закрывается — камера подходит за ним
+    return orbit([0.0, 2.6 - 1.3 * k, 0.8], 58.5 - 19.0 * k - 0.9 * c + 0.3 * knock(t, 0.14, 2.6), -90.0, 79.0)
 
 
 def sc_st_spin(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
     studio("sc_st_spin", color)
-    return hero._act("sc_st_spin", color, frames, detail, nodes)
+    return skin(hero._act("sc_st_spin", color, frames, detail, nodes), color)
 
 
 # ------------------------------------------------------------------ парит и падает
@@ -229,12 +280,12 @@ def floating(c: float) -> dict:
 def float_camera(c: float) -> tuple:
     t = c - CLICK
     k, low = soft((t + 0.75) / 1.15), soft((t + 0.35) / 0.80)
-    return orbit([0.0, 1.6 + 0.9 * low, 10.2 - 8.0 * low], 61.0 - 16.0 * k - 0.9 * c + 0.7 * knock(t, 0.14, 2.6), -101.0 + 2.5 * c, 25.0 + 22.0 * low)
+    return orbit([-0.4 * (1 - low), 1.6 + 0.2 * low, 10.2 - 8.6 * low], 60.0 - 23.5 * k - 0.9 * c + 0.7 * knock(t, 0.14, 2.6), -101.0 + 2.5 * c, 25.0 + 22.0 * low)
 
 
 def sc_st_float(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
     studio("sc_st_float", color)
-    return hero._act("sc_st_float", color, frames, detail, nodes)
+    return skin(hero._act("sc_st_float", color, frames, detail, nodes), color)
 
 
 # ------------------------------------------------------------------ солнце обходит чехол
@@ -242,7 +293,7 @@ def day_sun(c: float) -> tuple:
     """Где солнце: (азимут, высота). Идёт ровно, замедляется и встаёт со щелчком."""
     u = min(max((c - 0.05) / (CLICK - 0.05), 0.0), 1.0)
     p = 0.5 * u * u * (3 - 2 * u) + 0.5 * u + (0.012 * knock(c - CLICK, 0.16, 2.6) if c > CLICK else 0.0)
-    return -182.0 + 146.0 * p, 29.0 + 18.0 * math.sin(math.pi * min(p, 1.0) * 0.86)
+    return -182.0 + 156.0 * p, 29.0 + 18.0 * math.sin(math.pi * min(p, 1.0) * 0.86)
 
 
 def standing(c: float) -> dict:
@@ -256,7 +307,7 @@ def standing(c: float) -> dict:
 def sun_camera(c: float) -> tuple:
     t = c - CLICK
     k = soft((t + 0.80) / 1.25)
-    return orbit([-2.8 * (1 - k), 2.6, 5.4 - 0.2 * k], 58.0 - 13.5 * k - 1.0 * c + 0.6 * knock(t, 0.14, 2.6), -98.0 + 2.7 * c, 38.0 - 0.8 * c - 4.0 * k)
+    return orbit([-2.8 * (1 - k), 2.6 - 2.0 * k, 5.4 - 0.6 * k], 55.0 - 18.0 * k - 0.9 * c + 0.6 * knock(t, 0.14, 2.6), -98.0 + 2.7 * c, 38.0 - 0.8 * c - 13.0 * k)
 
 
 def sc_st_sun(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
@@ -271,7 +322,7 @@ def sc_st_sun(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
             ob.keyframe_insert(ch, frame=f)
         for ch in ("color", "energy"):
             ob.data.keyframe_insert(ch, frame=f)
-    return hero._act("sc_st_sun", color, frames, detail, nodes)
+    return skin(hero._act("sc_st_sun", color, frames, detail, nodes), color)
 
 
 # ------------------------------------------------------------------ качели
@@ -288,13 +339,13 @@ def rocking(c: float) -> dict:
 
 def rock_camera(c: float) -> tuple:
     t = c - CLICK
-    k = soft((t + 0.70) / 1.15)
-    return orbit([-2.6 + 4.5 * k, 3.6 - 1.0 * k, 1.6], 59.0 - 12.5 * k - 0.9 * c + 0.6 * knock(t, 0.14, 2.6), -95.0 + 1.7 * c, 44.0 + 1.35 * c)
+    k = soft((t + 0.36) / 1.20)                                      # створка прошла верх — теперь можно ближе: над ней надпись
+    return orbit([-2.6 + 4.2 * k, 3.6 - 2.0 * k, 1.6], 59.0 - 19.5 * k - 0.9 * c + 0.6 * knock(t, 0.14, 2.6), -95.0 + 1.7 * c, 44.0 + 1.35 * c)
 
 
 def sc_st_rock(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
     studio("sc_st_rock", color)
-    return hero._act("sc_st_rock", color, frames, detail, nodes)
+    return skin(hero._act("sc_st_rock", color, frames, detail, nodes), color)
 
 
 # ------------------------------------------------------------------ крышка, как у ноутбука
@@ -311,12 +362,12 @@ def lid(c: float) -> dict:
 def lid_camera(c: float) -> tuple:
     t = c - CLICK
     k = soft((t + 0.55) / 1.05)
-    return orbit([0.0, 1.8 - 0.4 * k, 4.0 - 2.4 * k], 56.0 - 9.0 * k - 0.9 * c + 0.6 * knock(t, 0.14, 2.6), -100.0 + 3.1 * c, 27.0 + 24.0 * k)
+    return orbit([0.0, 1.8 - 1.0 * k, 4.0 - 2.6 * k], 50.0 - 9.0 * k - 0.9 * c + 0.6 * knock(t, 0.14, 2.6), -100.0 + 3.1 * c, 27.0 + 24.0 * k)
 
 
 def sc_st_lid(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
     studio("sc_st_lid", color)
-    return hero._act("sc_st_lid", color, frames, detail, nodes)
+    return skin(hero._act("sc_st_lid", color, frames, detail, nodes), color)
 
 
 # ------------------------------------------------------------------ шаги
@@ -357,12 +408,12 @@ def walking(c: float) -> dict:
 def walk_camera(c: float) -> tuple:
     t = c - CLICK
     k = soft((t + 0.70) / 1.15)
-    return orbit([-2.2 * (1 - k), 1.6 - 1.0 * k, 5.8 - 0.3 * k], 59.0 - 13.0 * k - 0.9 * c + 0.6 * knock(t, 0.14, 2.6), -94.0 + 1.9 * c, 25.0 - 0.6 * c)
+    return orbit([-2.2 * (1 - k), 1.6 - 1.0 * k, 5.8 - 0.8 * k], 54.0 - 15.5 * k - 0.9 * c + 0.6 * knock(t, 0.14, 2.6), -94.0 + 1.9 * c, 25.0 - 0.6 * c)
 
 
 def sc_st_walk(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
     studio("sc_st_walk", color)
-    return hero._act("sc_st_walk", color, frames, detail, nodes)
+    return skin(hero._act("sc_st_walk", color, frames, detail, nodes), color)
 
 
 # ------------------------------------------------------------------ упаковки: записи физики в той же студии
@@ -391,7 +442,7 @@ def crew(shot: str, color: str, frames: int, detail: float) -> None:
     import bpy
     name, main = TAPES[shot]
     n = tape(name)["pos"].shape[1]
-    base = hero.rig(color, [0.0], TONE[shot][color], False, detail)
+    base = skin(hero.rig(color, [0.0], TONE[shot][color], False, detail), color)
     base.hide_render = True
     for k in set(range(n)) - {main % n}:
         ob, prev = bpy.data.objects.new(f"case{k}", base.data), None
@@ -405,7 +456,7 @@ def played(shot: str, color: str, frames: int, detail: float, nodes: int):
     studio(shot, color)
     if shot not in ALONE:
         crew(shot, color, frames, detail)
-    return hero._act(shot, color, frames, detail, nodes)
+    return skin(hero._act(shot, color, frames, detail, nodes), color)
 
 
 def glide(c: float, d0: float, d1: float, aim0, aim1, az: tuple, el: tuple) -> tuple:
@@ -420,7 +471,7 @@ def stand_case(c: float) -> dict:
 
 
 def stand_camera(c: float) -> tuple:
-    return glide(c, 46.0, 40.0, (0.0, 0.0, 6.2), (0.0, 0.0, 5.8), (-86.0, -91.0), (15.0, 13.0))
+    return glide(c, 44.0, 33.5, (1.3, 0.0, 6.2), (0.0, 0.0, 5.3), (-86.0, -91.0), (15.0, 13.0))
 
 
 def sc_st_stand(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
@@ -432,7 +483,7 @@ def toss_case(c: float) -> dict:
 
 
 def toss_camera(c: float) -> tuple:
-    return glide(c, 52.0, 42.0, (0.0, 2.6, 3.0), (0.0, 2.6, 1.0), (-94.0, -88.0), (42.0, 52.0))
+    return glide(c, 49.0, 38.5, (0.0, 2.6, 3.0), (0.0, 1.8, 1.0), (-94.0, -88.0), (42.0, 52.0))
 
 
 def sc_st_toss(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
@@ -450,12 +501,12 @@ def jump_case(c: float) -> dict:
 
 
 def jump_camera(c: float) -> tuple:
-    return glide(c, 49.0, 41.0, (0.0, 0.0, 10.0), (0.0, 0.0, 12.0), (-96.0, -86.0), (16.0, 12.0))
+    return glide(c, 44.0, 34.5, (0.0, 0.0, 10.2), (0.0, 0.0, 12.4), (-96.0, -86.0), (16.0, 12.0))
 
 
 def sc_st_jump(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
     studio("sc_st_jump", color)
-    return hero._act("sc_st_jump", color, frames, detail, nodes)
+    return skin(hero._act("sc_st_jump", color, frames, detail, nodes), color)
 
 
 def push_case(c: float) -> dict:
@@ -477,7 +528,7 @@ def pile_case(c: float) -> dict:
 
 
 def pile_camera(c: float) -> tuple:
-    return glide(c, 51.0, 45.0, (0.0, 1.4, 6.6), (0.0, 1.2, 6.8), (-84.0, -88.0), (39.0, 41.0))
+    return glide(c, 48.0, 41.0, (0.0, 1.2, 6.2), (0.0, 0.8, 6.0), (-84.0, -88.0), (39.0, 41.0))
 
 
 def sc_st_pile(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
@@ -489,7 +540,7 @@ def wave_case(c: float) -> dict:
 
 
 def wave_camera(c: float) -> tuple:
-    return glide(c, 50.0, 48.0, (3.0, 8.0, 6.4), (1.6, 12.0, 5.8), (-83.0, -86.0), (9.0, 14.0))
+    return glide(c, 50.0, 46.0, (3.0, 8.0, 6.4), (1.6, 10.6, 5.0), (-83.0, -86.0), (10.0, 23.0))
 
 
 def sc_st_wave(color: str, frames: int, detail: float = 1.0, nodes: int = 36):

@@ -51,6 +51,16 @@ def test_sun_shines_from_the_front_and_above_the_paper(shot):
         az, el = day.day_sun(c) if shot == "sc_st_sun" else day.LIGHT[shot]["sun"]
         y = day.LIGHT[shot].get("aim", (0, 4, 2))[1] + day.FAR * np.sin(np.radians(az)) * np.cos(np.radians(el))
         assert y < day.BACK - 10 and 28 <= el <= 60                                        # солнечно: ни сумерек, ни зенита
+    assert 50 <= abs(az + 90) <= 85                                                        # закрытый чехол — в боковом свете: зерно, строчка, тиснение
+
+
+def test_every_case_wears_the_studio_skin_and_a_highlight_only_in_reflections():
+    """24.12: рядом с настоящим чехлом 3D-кожа была плоской, чёрная — серой. Свет и тени сцены софтбокс не меняет."""
+    src = open(day.__file__, encoding="utf-8").read()
+    assert src.count("hero._act(") == src.count("skin(hero._act(") == 8 and src.count("hero.rig(") == src.count("skin(hero.rig(") == 1
+    assert src.count("visible_diffuse = False") == 1 and all("def skin" in day.source_key(s) and "def gloss" in day.source_key(s) for s in day.SHOTS)
+    assert all(t["black"]["value"] == 1.0 for t in day.TONE.values())                      # чёрная кожа — чёрная, серой её делает только блик
+    assert day.SKIN["cognac"].keys() - day.SKIN["black"].keys() == {"strap"}
 
 
 # ---------------------------------------------------------------- раскрыт → закрылся
@@ -72,7 +82,7 @@ def test_open_case_is_whole_in_frame_and_the_top_is_free_for_the_caption(shot):
         assert xy[:, 0].min() > 0.03 and xy[:, 0].max() < 0.95 and xy[:, 1].max() < 0.85, f
         assert xy[:, 1].min() * 1920 > 620, f                                        # три строки надписи (300 … 612) — выше чехла
     wide = np.ptp(corners(shot, N / FPS)[:, 0])
-    assert 0.46 < wide < 0.62                                                        # закрытый чехол в конце — крупно
+    assert 0.56 < wide < 0.67                                                        # закрытый чехол в конце — крупно
 
 
 @EACH
@@ -153,6 +163,7 @@ def test_packshot_comes_to_rest_with_room_for_the_logo(shot):
     face, up = mb.spin(m["q"], (0, -1.0, 0)), mb.spin(m["q"], (0, 0, 1.0))
     look = np.subtract(*day.CAMERA[shot](n / FPS)[::-1])
     assert face @ -look / np.linalg.norm(look) > 0.45 and up @ (0, 0.6, 0.8) > 0.5              # логотип к зрителю, не вверх ногами
+    assert np.ptp(corners(shot, n / FPS)[:, 0]) > (0.42 if shot in ("sc_st_push", "sc_st_wave") else 0.55)       # крупно; где чехлов много — вместе
 
 
 @LAST
