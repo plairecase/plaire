@@ -1,6 +1,9 @@
-"""Готовый гибрид вместо ролика дня (владелец 22.12 о трёх фильмах: «Да, выпусти их 24, 25 и 26 декабря»).
+"""Готовый ролик вместо сборки дня: фильм (владелец 22.12: «Да, выпусти их 24, 25 и 26 декабря») или проверенное превью.
 
-config.json → releases: {дата: фильм из render3d/hybrid_film.FILMS}. В этот день фильм кладёт в Done/<дата>/<номер>
+config.json → releases: {дата: фильм из render3d/hybrid_film.FILMS или папка превью «_agents_TEST/44»}. Превью — сам ролик
+этого дня, собранный заранее (videos.yml, preview:agents:<дата>): его посмотрели по кадрам, и выходит тот же файл. 24.12
+автоматические проверки пропустили надпись на краю чехла — её увидел только глаз. Что записать о превью в память и
+манифест, лежит рядом с памятью: _autoedit_state/previews (keep). В этот день ролик кладёт в Done/<дата>/<номер>
 запуск, который придёт первым: ночной (agents_evening.yml — по Таллину это уже тот самый день) или утренний (daily.yml).
 Рендера и Claude нет: мастер копируется внутри Диска, рядом — описания. Память — как у обычного ролика: соседние дни не
 повторяют его дубли, цвет, музыку, 3D-сцену и переходы. Сценарист на такой день не пишет (agents/evening). Фильма нет
@@ -14,13 +17,16 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import functools
 import json
 import os
 import re
 import sys
 import tempfile
 import time
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 from qc import captions as capqc, text_check
 from render3d import hybrid_film as hf
@@ -28,6 +34,8 @@ from render3d import hybrid_film as hf
 ROOT = Path(__file__).resolve().parents[1]
 MADE = "_film_TEST"                  # в Done: сюда фильм кладёт сборка (hybrid_film.yml)
 KEPT = "film/release"                # в _autoedit_state: проверенная копия — папку MADE владелец может убрать
+PREVIEW = re.compile(r"_agents_TEST/(\d+)")                       # в Done: папка превью
+SEEN = "previews"                    # в _autoedit_state: <дата>_<номер>.json — что записать о превью в день выхода
 TRIAL = "film/trial"                 # в _autoedit_state: пробный выпуск
 FORMAT, VIDEO = "hybrid_film", "video_music.mp4"
 TEXTS = {"tiktok": "caption_tiktok.txt", "instagram": "caption_instagram.txt", "pinned_comment": "pinned_comment.txt"}
@@ -36,11 +44,11 @@ LUFS = (-15.0, -13.0)                # громкость роликов дня 
 
 
 def planned(cfg: dict) -> dict[str, str]:
-    return {k: v for k, v in sorted((cfg.get("releases") or {}).items()) if v in hf.FILMS}
+    return {k: v for k, v in sorted((cfg.get("releases") or {}).items()) if v in hf.FILMS or PREVIEW.fullmatch(str(v))}
 
 
 def due(cfg: dict, day: dt.date) -> str | None:
-    """Какой фильм назначен роликом этого дня."""
+    """Какой готовый ролик назначен на этот день."""
     return planned(cfg).get(day.isoformat())
 
 
@@ -115,12 +123,95 @@ def item(m: hf.Film, date: str, folder: str, got: list[dict], caps: dict) -> dic
                                 "cut_s": round(c["from"] / hf.FPS, 2)} for r, c in zip(role, cuts)]}
 
 
-def ahead(cfg: dict, days: list[dict], index: dict, shots: list[dict], day: dt.date) -> list[dict]:
-    """Фильмы, которые выйдут до этого дня, но в памяти их ещё нет: сценарий, написанный заранее, уже знает, что покажут
-    накануне, — и не повторит дубли, цвет и 3D-сцену."""
-    have = {str(d.get("date")) for d in days}
-    films = [(date, hf.FILMS[n]) for date, n in planned(cfg).items() if date < day.isoformat() and date not in have]
-    return [memory(m, date, takes(m, index, shots), captions(m)) for date, m in films]
+def ahead(cfg: dict, days: list[dict], index: dict, shots: list[dict], day: dt.date, drive=None) -> list[dict]:
+    """Готовые ролики, которые выйдут до этого дня, но в памяти их ещё нет: сценарий, написанный заранее, уже знает о них,
+    как узнал бы накануне, — и не повторит дубли, цвет и 3D-сцену. Запись о превью лежит на Диске (drive)."""
+    have, out = {str(d.get("date")) for d in days}, []
+    for date, name in planned(cfg).items():
+        if date >= day.isoformat() or date in have:
+            continue
+        if name in hf.FILMS:
+            m = hf.FILMS[name]
+            out.append(memory(m, date, takes(m, index, shots), captions(m)))
+        elif drive:
+            try:
+                out.append(ready(drive, cfg, date).memory())
+            except Exception as e:                                 # noqa: BLE001 — без этой записи запуск идёт дальше
+                print(f"  превью на {date} в памяти не учтено: {_why(e)}", flush=True)
+    return out
+
+
+# ------------------------------------------------------------------ готовый ролик: фильм или превью
+@dataclass
+class Ready:
+    """Всё о готовом ролике: файл сборки, длина, надписи, описания и две записи о нём — в память и в манифест дня."""
+    name: str
+    made: str
+    long: float
+    screens: list[str]
+    caps: dict
+    memory: Callable[[], dict]
+    item: Callable[[str], dict]
+
+    @property
+    def kept(self) -> str:
+        """Имя проверенной копии в KEPT: two.mp4, test44.mp4."""
+        n = PREVIEW.fullmatch(self.name)
+        return f"test{n[1]}.mp4" if n else f"{self.name}.mp4"
+
+
+def ready(drive, cfg: dict, date: str) -> Ready:
+    """Ролик, назначенный на этот день."""
+    d, name = cfg["drive"], planned(cfg)[date]
+    if name in hf.FILMS:
+        m, caps = hf.FILMS[name], captions(hf.FILMS[name])
+
+        @functools.cache
+        def got() -> list[dict]:
+            from scripts.make_videos import load_shots
+            index = drive.read_json(f"{d['state']}/clips_index.json", {"files": {}})
+            return takes(m, index, load_shots(index, cfg))
+        return Ready(name, f"{d['done']}/{MADE}/hybrid_{name}.mp4", hf.total(m) / hf.FPS, [ln.text for ln in m.text], caps,
+                     lambda: memory(m, date, got(), caps), lambda folder: item(m, date, folder, got(), caps))
+    p = drive.read_json(f"{d['state']}/{SEEN}/{date}_{PREVIEW.fullmatch(name)[1]}.json", None)
+    if not p:
+        raise RuntimeError(f"записи о превью {name} на {date} нет")
+    it = p["item"]
+    if not it.get("publish"):
+        raise RuntimeError(f"превью {name} не прошло ворота качества")
+
+    def row(folder: str) -> dict:
+        return {**it, "id": f"{date}_{int(folder.rsplit('/', 1)[1]):02d}", "film": name,
+                "files": {k: f"{folder}/{v.rsplit('/', 1)[1]}" for k, v in it["files"].items()}}
+    return Ready(name, f"{d['done']}/{name}/{VIDEO}", it["duration_s"], list(it.get("on_screen") or []),
+                 p["memory"]["caption_texts"][0], lambda: {**p["memory"], "date": date, "film": name}, row)
+
+
+def keep(drive, cfg: dict, day: dt.date, folder: str, it: dict, mem: dict) -> None:
+    """Превью будущего дня собрано: что записать о нём, когда оно выйдет роликом дня."""
+    drive.write_json(f"{cfg['drive']['state']}/{SEEN}/{day}_{folder.rsplit('/', 1)[1]}.json",
+                     {"made": folder, "item": it, "memory": {**mem, "date": day.isoformat()}})
+
+
+def seen(drive, cfg: dict) -> Callable[[dt.date, str], dict | None]:
+    """(день, сценарий) → что записало бы последнее превью этого дня. Так превью соседних дней не берут одну музыку, один
+    3D-переход и одну сцену: у проб на 28 и 29 декабря была одна песня, у 29 и 30 — один переход."""
+    at = f"{cfg['drive']['state']}/{SEEN}"
+
+    @functools.cache
+    def names() -> list[str]:
+        return [f["Name"] for f in drive.list_files(at, missing_ok=True)]
+
+    def last(day: dt.date, script_id: str) -> dict | None:
+        try:
+            for n in sorted((int(x[11:-5]) for x in names() if re.fullmatch(rf"{day}_\d+\.json", x)), reverse=True):
+                p = drive.read_json(f"{at}/{day}_{n}.json", None) or {}
+                if (p.get("item") or {}).get("script_id") == script_id:
+                    return p["memory"]
+        except Exception as e:                                     # noqa: BLE001 — без этой записи запуск идёт дальше
+            print(f"  превью на {day} не прочиталось: {_why(e)}", flush=True)
+        return None
+    return last
 
 
 # ------------------------------------------------------------------ выпуск
@@ -133,14 +224,13 @@ def _size(drive, folder: str, name: str) -> int | None:
     return next((int(f.get("Size") or 0) for f in drive.list_files(folder, missing_ok=True) if f["Name"] == name), None)
 
 
-def master(drive, cfg: dict, name: str) -> tuple[str, int]:
-    """Файл фильма на Диске и его размер: проверенная копия, а без неё — сборка в Done."""
-    d = cfg["drive"]
-    for folder, file in ((f"{d['state']}/{KEPT}", f"{name}.mp4"), (f"{d['done']}/{MADE}", f"hybrid_{name}.mp4")):
-        size = _size(drive, folder, file)
+def master(drive, cfg: dict, one: Ready) -> tuple[str, int]:
+    """Файл ролика на Диске и его размер: проверенная копия, а без неё — сборка в Done."""
+    for path in (f"{cfg['drive']['state']}/{KEPT}/{one.kept}", one.made):
+        size = _size(drive, *path.rsplit("/", 1))
         if size:
-            return f"{folder}/{file}", size
-    raise RuntimeError(f"фильма «{name}» нет ни в запасе, ни в {d['done']}/{MADE}")
+            return path, size
+    raise RuntimeError(f"ролика «{one.name}» нет ни в запасе, ни в {one.made.rsplit('/', 1)[0]}")
 
 
 def _arrived(drive, folder: str, name: str, size: int) -> bool:
@@ -171,44 +261,42 @@ def published(drive, folder: str) -> bool:
 
 
 def _out(drive, cfg: dict, date: str, name: str) -> dict | None:
-    """Этот фильм в манифесте дня; None — ещё не вышел."""
+    """Этот ролик в манифесте дня; None — ещё не вышел."""
     man = drive.read_json(f"{cfg['drive']['state']}/manifests/{date}.json", None) or {}
     return next((i for i in man.get("items") or [] if i.get("film") == name), None)
 
 
-def refresh(drive, cfg: dict, date: str, name: str, log=print) -> bool:
+def refresh(drive, cfg: dict, date: str, one: Ready, log=print) -> bool:
     """Фильм уже лежит в папке дня, а в запасе — новая проверенная сборка: меняется только файл видео, номер тот же. Лишь пока
     ролик не публиковали: потом в папке должно лежать то, что увидели люди."""
-    d, it = cfg["drive"], _out(drive, cfg, date, name)
+    d, it = cfg["drive"], _out(drive, cfg, date, one.name)
     if not it:
         return False
     folder, file = f"{d['done']}/{it['files']['music']}".rsplit("/", 1)
-    here, size = _size(drive, folder, file), _size(drive, f"{d['state']}/{KEPT}", f"{name}.mp4")
+    here, size = _size(drive, folder, file), _size(drive, f"{d['state']}/{KEPT}", one.kept)
     if not here or not size or here == size or published(drive, folder):
         return False
-    drive.copy(f"{d['state']}/{KEPT}/{name}.mp4", f"{folder}/{file}")
+    drive.copy(f"{d['state']}/{KEPT}/{one.kept}", f"{folder}/{file}")
     if not _arrived(drive, folder, file, size):
         raise RuntimeError(f"{file} скопировался не целиком")
-    log(f"«{name}» → {folder}: новая сборка, {here / 1e6:.1f} → {size / 1e6:.1f} МБ")
+    log(f"«{one.name}» → {folder}: новая сборка, {here / 1e6:.1f} → {size / 1e6:.1f} МБ")
     return True
 
 
-def recall(drive, cfg: dict, date: str, name: str, log=print) -> bool:
+def recall(drive, cfg: dict, date: str, one: Ready, log=print) -> bool:
     """В папке дня лежит новая сборка фильма → память и манифест дня рассказывают о ней: по ним соседние дни выбирают дубли
     и 3D-сцены. Прежнюю сборку уже публиковали — в папке осталась она, и запись о ней верна. Запись — не ролик: не
     далась — скажем и пойдём дальше."""
+    d, name = cfg["drive"], one.name
     try:
-        from scripts.make_videos import load_shots
-        d, m, it = cfg["drive"], hf.FILMS[name], _out(drive, cfg, date, name)
-        folder, file = it["files"]["music"].rsplit("/", 1)
-        kept = _size(drive, f"{d['state']}/{KEPT}", f"{name}.mp4")
+        folder, file = _out(drive, cfg, date, name)["files"]["music"].rsplit("/", 1)
+        kept = _size(drive, f"{d['state']}/{KEPT}", one.kept)
         if not kept or _size(drive, f"{d['done']}/{folder}", file) != kept:
             return False
         at, mem = f"{d['state']}/manifests/{date}.json", f"{d['state']}/used.json"
-        index, man, caps = drive.read_json(f"{d['state']}/clips_index.json", {"files": {}}), drive.read_json(at, {}), captions(m)
-        got = takes(m, index, load_shots(index, cfg))
-        new, items = memory(m, date, got, caps), man.get("items") or []
-        said = [{**x, **item(m, date, folder, got, caps), "metrics": x.get("metrics")} if x.get("film") == name else x for x in items]
+        man, new = drive.read_json(at, {}), one.memory()
+        items = man.get("items") or []
+        said = [{**x, **one.item(folder), "metrics": x.get("metrics")} if x.get("film") == name else x for x in items]
         if said != items:
             drive.write_json(at, {**man, "items": said})
         used = drive.read_json(mem, {"days": []})                  # перед самой записью: рядом может идти сборка ролика дня
@@ -225,20 +313,23 @@ def recall(drive, cfg: dict, date: str, name: str, log=print) -> bool:
 
 
 def put(drive, cfg: dict, day: dt.date, log=print) -> str | None:
-    """Фильм этого дня → Done. → «дата/номер»; None — фильма на этот день нет или он уже вышел. Прерванный запуск повторить
-    безопасно: манифест пишется последним, до него всё ложится на те же места."""
+    """Готовый ролик этого дня → Done. → «дата/номер»; None — на этот день его нет или он уже вышел. Прерванный запуск
+    повторить безопасно: манифест пишется последним, до него всё ложится на те же места."""
     name = due(cfg, day)
     if not name:
         return None
-    from scripts.make_videos import load_shots
-    m, d, date = hf.FILMS[name], cfg["drive"], day.isoformat()
+    d, date = cfg["drive"], day.isoformat()
     at, mem = f"{d['state']}/manifests/{date}.json", f"{d['state']}/used.json"
     man = drive.read_json(at, None) or {}
+    if name not in hf.FILMS and man.get("items"):                  # превью выходит вместо сборки дня, а не вдобавок к ней
+        log(f"ролик на {date} уже в Done")
+        return None
+    one = ready(drive, cfg, date)
     if any(i.get("film") == name for i in man.get("items") or []):
-        if not any([refresh(drive, cfg, date, name, log), recall(drive, cfg, date, name, log)]):
+        if not any([refresh(drive, cfg, date, one, log), recall(drive, cfg, date, one, log)]):
             log(f"«{name}» на {date} уже в Done")
         return None
-    src, size = master(drive, cfg, name)
+    src, size = master(drive, cfg, one)
     folder = f"{date}/{_number(drive, f'{d['done']}/{date}', size)}"
     out = f"{d['done']}/{folder}"
     if _size(drive, out, VIDEO) not in (None, size):
@@ -246,7 +337,7 @@ def put(drive, cfg: dict, day: dt.date, log=print) -> str | None:
     drive.copy(src, f"{out}/{VIDEO}")
     if not _arrived(drive, out, VIDEO, size):
         raise RuntimeError(f"{VIDEO} скопировался не целиком")
-    caps = captions(m)
+    caps = one.caps
     with tempfile.TemporaryDirectory() as td:
         for k, text in caps.items():
             (Path(td) / TEXTS[k]).write_text(text + "\n", encoding="utf-8")
@@ -254,20 +345,19 @@ def put(drive, cfg: dict, day: dt.date, log=print) -> str | None:
         for f in sorted(Path(td).iterdir()):
             if not drive.verify_remote(f, f"{out}/{f.name}"):
                 raise RuntimeError(f"{f.name} на Диске не совпал")
-    index = drive.read_json(f"{d['state']}/clips_index.json", {"files": {}})
-    got = takes(m, index, load_shots(index, cfg))
+    new, row = one.memory(), one.item(folder)
     used = drive.read_json(mem, {"days": []})
     used["days"] = ([x for x in used.get("days") or [] if (x.get("date"), x.get("film")) != (date, name)]
-                    + [memory(m, date, got, caps)])[-400:]
+                    + [new])[-400:]
     drive.write_json(mem, used)
     drive.write_json(at, {"date": date, "mode": "daily", "run_id": os.environ.get("GITHUB_RUN_ID"),
-                          "items": (man.get("items") or []) + [item(m, date, folder, got, caps)]})
+                          "items": (man.get("items") or []) + [row]})
     log(f"«{name}» → {out}: {size / 1e6:.1f} МБ; «{caps['tiktok']}»")
     return folder
 
 
 def morning(drive, cfg: dict, day: dt.date, report: Path) -> bool:
-    """Утренний запуск: на сегодня назначен фильм — он и есть ролик дня. False — собирать обычный."""
+    """Утренний запуск: на сегодня назначен готовый ролик — он и есть ролик дня. False — собирать обычный."""
     name = due(cfg, day)
     if not name:
         return False
@@ -275,15 +365,15 @@ def morning(drive, cfg: dict, day: dt.date, report: Path) -> bool:
         try:
             folder = put(drive, cfg, day)
             break
-        except Exception as e:                                     # noqa: BLE001 — день без ролика хуже, чем день без фильма
+        except Exception as e:                                     # noqa: BLE001 — день без ролика хуже, чем день без готового
             print(f"  готовый ролик «{name}»: {_why(e)} — " + ("ещё раз" if left else "собираю обычный ролик дня"), flush=True)
             if not left:
                 return False
     if folder is None:
         return False
     report.parent.mkdir(parents=True, exist_ok=True)
-    report.write_text(f"# Ролик дня {day} — готовый гибрид «{name}»\n\n- Done/{folder}: ролик и описания; монтажа и Claude нет\n"
-                      f"- описание: {captions(hf.FILMS[name])['tiktok']}\n", encoding="utf-8")
+    report.write_text(f"# Ролик дня {day} — готовый ролик «{name}»\n\n- Done/{folder}: ролик и описания; монтажа и Claude нет\n"
+                      f"- описание: {ready(drive, cfg, day.isoformat()).caps['tiktok']}\n", encoding="utf-8")
     return True
 
 
@@ -331,12 +421,12 @@ class Trial:
         self.wrote.add(path)
 
 
-def bad_file(path: Path, m: hf.Film) -> list[str]:
-    """Файл фильма годится площадкам и не отличается по громкости от роликов дня."""
+def bad_file(path: Path, long: float) -> list[str]:
+    """Файл годится площадкам и не отличается по громкости от роликов дня."""
     from analyze import style_metrics
     from render import export
     from scripts.make_videos import audio_ok
-    p, long = export.probe(path), hf.total(m) / hf.FPS
+    p = export.probe(path)
     errs = [] if (p["w"], p["h"], p["fps"], p["pix_fmt"], p["matrix"]) == (hf.W, hf.H, 30.0, "yuv420p", "bt709") else [f"не тот формат: {p}"]
     if abs(p["duration"] - long) > 0.1:
         errs.append(f"длина {p['duration']:.2f} с вместо {long:.2f}")
@@ -349,14 +439,13 @@ def bad_file(path: Path, m: hf.Film) -> list[str]:
     return errs + audio_ok(path)
 
 
-def bad_captions(caps: dict, m: hf.Film, others: list[dict]) -> list[str]:
-    screens = [ln.text for ln in m.text]
+def bad_captions(caps: dict, screens: list[str], others: list[dict]) -> list[str]:
     return [e for k in ("tiktok", "instagram") for e in text_check.check_caption(caps[k], k, screens)] \
         + capqc.too_long(caps) + capqc.repeats(caps, others)
 
 
 def check(drive, cfg: dict, today: dt.date, work: Path) -> list[str]:
-    """До срока: каждый назначенный фильм цел и годится, описания не повторяются → проверенная копия в запас (и в папку дня,
+    """До срока: каждый назначенный ролик цел и годится, описания не повторяются → проверенная копия в запас (и в папку дня,
     если там прежняя сборка, которую ещё не публиковали). В конце — пробный выпуск ближайшего мимо Done: те же шаги, что в сам
     день."""
     d, errs = cfg["drive"], []
@@ -366,23 +455,23 @@ def check(drive, cfg: dict, today: dt.date, work: Path) -> list[str]:
     used = drive.read_json(f"{d['state']}/used.json", {"days": []})
     said = [c for x in (used.get("days") or [])[-10:] if x.get("film") not in left.values() for c in x.get("caption_texts") or []]
     for date, name in left.items():
-        m, caps = hf.FILMS[name], captions(hf.FILMS[name])
-        new = f"{d['done']}/{MADE}/hybrid_{name}.mp4"
         try:
-            size = _size(drive, *new.rsplit("/", 1))
-            src = new if size else master(drive, cfg, name)[0]
-            got = bad_file(drive.download(*src.rsplit("/", 1), work / f"{name}.mp4"), m)
-            got += bad_captions(caps, m, said)
-        except Exception as e:                                     # noqa: BLE001 — остальные фильмы проверяем всё равно
-            got = [_why(e)]
+            one = ready(drive, cfg, date)
+            size = _size(drive, *one.made.rsplit("/", 1))
+            src = one.made if size else master(drive, cfg, one)[0]
+            got = bad_file(drive.download(*src.rsplit("/", 1), work / one.kept), one.long) + bad_captions(one.caps, one.screens, said)
+        except Exception as e:                                     # noqa: BLE001 — остальные ролики проверяем всё равно
+            print(f"{date} «{name}»: {_why(e)}", flush=True)
+            errs.append(f"{name}: {_why(e)}")
+            continue
         if not got and size:
-            drive.copy(new, f"{d['state']}/{KEPT}/{name}.mp4")
-            if _arrived(drive, f"{d['state']}/{KEPT}", f"{name}.mp4", size):
-                refresh(drive, cfg, date, name)                    # ночной запуск успел положить прежнюю сборку
+            drive.copy(one.made, f"{d['state']}/{KEPT}/{one.kept}")
+            if _arrived(drive, f"{d['state']}/{KEPT}", one.kept, size):
+                refresh(drive, cfg, date, one)                     # ночной запуск успел положить прежнюю сборку
         if _out(drive, cfg, date, name):
-            recall(drive, cfg, date, name)
-        said.append(caps)
-        print(f"{date} «{name}»: " + ("; ".join(got) or f"годится; «{caps['tiktok']}» · {caps['pinned_comment']}"), flush=True)
+            recall(drive, cfg, date, one)
+        said.append(one.caps)
+        print(f"{date} «{name}»: " + ("; ".join(got) or f"годится; «{one.caps['tiktok']}» · {one.caps['pinned_comment']}"), flush=True)
         errs += [f"{name}: {e}" for e in got]
     date = next((x for x, name in left.items() if not _out(drive, cfg, x, name)), None)
     if date and not errs:

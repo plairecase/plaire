@@ -3182,42 +3182,50 @@ def main(argv=None) -> int:
         drive.write_json(f"{dcfg['state']}/covers_index.json", cov_index_new)
         if cov_claude:
             drive.write_json(f"{dcfg['state']}/agents_budget.json", cov_budget_new)
-        # ручные запуски — тоже настоящие ролики: в used.json; тесты ИИ-агентов (_agents_TEST) и предпросмотр — нет
-        if folder != "_agents_TEST" and not preview:
-            used_all.setdefault("days", []).append({
-                "date": f"{now:%Y-%m-%d}", "hooks": [r["plan"].hook_id for r in results],
-                "texts": [x for r in results for x in getattr(r["plan"], "text_ids", [])],
-                "captions": [r.get("caption_key") for r in results if r.get("caption_key")],
+        def day_record(rs: list[dict]) -> dict:
+            """Что показали зрителю: по этой записи соседние дни не повторяют дубли, музыку, 3D-сцену и переход."""
+            return {
+                "date": f"{now:%Y-%m-%d}", "hooks": [r["plan"].hook_id for r in rs],
+                "texts": [x for r in rs for x in getattr(r["plan"], "text_ids", [])],
+                "captions": [r.get("caption_key") for r in rs if r.get("caption_key")],
                 "caption_texts": [{k_: (r.get("captions") or {}).get(k_) for k_ in ("tiktok", "instagram", "pinned_comment")}
-                                  for r in results if r.get("captions")],
-                "scenarios": [getattr(r["plan"], "signature", "") for r in results],
-                "first_shots": [r["plan"].first_shot for r in results],
-                "shots": [x["shot"] for r in results for x in r["plan"].shots if x.get("shot")],
-                "templates": [r["plan"].template for r in results],
+                                  for r in rs if r.get("captions")],
+                "scenarios": [getattr(r["plan"], "signature", "") for r in rs],
+                "first_shots": [r["plan"].first_shot for r in rs],
+                "shots": [x["shot"] for r in rs for x in r["plan"].shots if x.get("shot")],
+                "templates": [r["plan"].template for r in rs],
                 # ИИ-агенты (задание 17.12 §2.5): ротация форматов и миров
                 "formats": [(getattr(r["plan"], "script", None) or {}).get("format")
                             or ("xmas" if (getattr(r["plan"], "script", None) or {}).get("season") else "studio3d")
-                            for r in results],
-                "worlds": [getattr(r["plan"], "world", None) for r in results],
-                "tracks": [Path(str(getattr(r["plan"], "track_path", None))).name for r in results
+                            for r in rs],
+                "worlds": [getattr(r["plan"], "world", None) for r in rs],
+                "tracks": [Path(str(getattr(r["plan"], "track_path", None))).name for r in rs
                            if getattr(r["plan"], "track_path", None)],
                 # с какой секунды звучал трек: в другой раз — другой его кусок (audio/variety, владелец 22.12)
-                "music": [{"track": Path(str(r["plan"].track_path)).name, "start": r["plan"].track.start_s} for r in results
+                "music": [{"track": Path(str(r["plan"].track_path)).name, "start": r["plan"].track.start_s} for r in rs
                           if getattr(r["plan"], "track_path", None) and getattr(r["plan"], "track", None)],
-                "framings": [x for r in results for x in r.get("framings", [])],
+                "framings": [x for r in rs for x in r.get("framings", [])],
                 "segments": [f"{sg.file_id}#{sg.src_start:.2f}-{sg.src_start + sg.src_dur:.2f}"
-                             for r in results for sg in r["plan"].segments],
+                             for r in rs for sg in r["plan"].segments],
                 "text_behind": [bool((getattr(r["plan"], "text_behind", None) or {}).get("applied"))
-                                and folder != "_xmas_TEST" for r in results],
-                "sfx": sorted({c_["file"] for r in results for c_ in (getattr(r["plan"], "sfx", None) or [])
+                                and folder != "_xmas_TEST" for r in rs],
+                "sfx": sorted({c_["file"] for r in rs for c_ in (getattr(r["plan"], "sfx", None) or [])
                                if c_.get("file")}),
                 # гибрид: приёмы середины и сцены Plaire — чередование по дням и очередь сцен (владелец 18.12)
-                "mid3d": [m_ for r in results for m_ in (getattr(r["plan"], "hybrid_mid", None) or [])],
-                "scenes3d": [c_["lib3d"].rsplit("_", 1)[0] for r in results for c_ in r["plan"].props.get("clips", [])
+                "mid3d": [m_ for r in rs for m_ in (getattr(r["plan"], "hybrid_mid", None) or [])],
+                "scenes3d": [c_["lib3d"].rsplit("_", 1)[0] for r in rs for c_ in r["plan"].props.get("clips", [])
                              if str(c_.get("lib3d") or "").startswith("sc_")],
-                "tr3d": [k_ for r in results for k_ in [(getattr(r["plan"], "hybrid", None) or {}).get("tr3d")] if k_]})
+                "tr3d": [k_ for r in rs for k_ in [(getattr(r["plan"], "hybrid", None) or {}).get("tr3d")] if k_]}
+
+        # ручные запуски — тоже настоящие ролики: в used.json; тесты ИИ-агентов (_agents_TEST) и предпросмотр — нет
+        if folder != "_agents_TEST" and not preview:
+            used_all.setdefault("days", []).append(day_record(results))
             used_all["days"] = used_all["days"][-400:]           # история на год: тексты не повторяются
             drive.write_json(f"{dcfg['state']}/used.json", used_all)
+        elif pv_day and folder == "_agents_TEST":        # превью будущего дня: проверенное может выйти в свой день само (planner/release)
+            from planner import release as release_mod
+            for i_, r in enumerate(results):
+                release_mod.keep(drive, cfg, pv_day, f"{folder}/{first_no + i_}", manifest["items"][i_], day_record([r]))
         if any(r.get("style") for r in results):
             # стиль против профиля референсов: 2–4 строки в отчёт; дрейф за 14 дней — только настоящие ролики дня
             try:

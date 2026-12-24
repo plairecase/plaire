@@ -109,7 +109,7 @@ def load_state(drive, cfg: dict, day: dt.date | None = None) -> dict:
     if day:                                              # сценарий пишем заранее — готовые фильмы до этого дня ещё не вышли
         try:
             from planner import release
-            used = {**used, "days": sorted([*(used.get("days") or []), *release.ahead(cfg, used.get("days") or [], index, shots, day)],
+            used = {**used, "days": sorted([*(used.get("days") or []), *release.ahead(cfg, used.get("days") or [], index, shots, day, drive)],
                                            key=lambda d: str(d.get("date", "")))}
         except Exception as e:                           # noqa: BLE001 — без них вечер работает как раньше
             print(f"  готовые ролики до {day} не учтены: {type(e).__name__}", flush=True)
@@ -528,7 +528,7 @@ def by_morning(drive, cfg: dict, days: list[dict], index: dict, shots: list[dict
     24.12 превью на 29-е посмотрело сегодняшнюю память и взяло чужой дубль — свой «отдыхал» после фильма, а к 29-му отдохнул бы.
     skip — дни, сценарий которых сейчас меняют."""
     from planner import release
-    out = [*days, *release.ahead(cfg, days, index, shots, day)]
+    out, last = [*days, *release.ahead(cfg, days, index, shots, day, drive)], release.seen(drive, cfg)
     have = {str(d.get("date")) for d in out} | {d.isoformat() for d in skip}
     for k in range((day - today).days):
         dd = today + dt.timedelta(days=k)
@@ -536,7 +536,7 @@ def by_morning(drive, cfg: dict, days: list[dict], index: dict, shots: list[dict
             continue
         sc = (drive.read_json(f"{cfg['drive']['state']}/agents/chosen/{dd.isoformat()}.json", None) or {}).get("script")
         if sc:
-            out.append(as_shown(sc, shots, dd))
+            out.append(last(dd, sc.get("id")) or as_shown(sc, shots, dd))
     return sorted(out, key=lambda d: str(d.get("date", "")))
 
 
@@ -555,7 +555,7 @@ def pick(drive, cfg: dict, wanted: list[tuple[dt.date, str, str | None]]) -> lis
     for day, name, scene in wanted:
         try:
             if release.due(cfg, day):
-                raise ValueError(f"в этот день выходит готовый гибрид «{release.due(cfg, day)}»")
+                raise ValueError(f"в этот день выходит готовый ролик «{release.due(cfg, day)}»")
             sc = bank.choose(cfg, {**state, "bank": mem, "used": {"days": days}}, day, name, scene)
         except ValueError as e:
             log.append(f"❌ {day}: {e}")
@@ -606,7 +606,7 @@ def main(argv=None) -> int:
     if a.mode == "evening" and not a.force:
         from planner import release
         if release.due(cfg, day):
-            print(f"{day}: ролик дня — готовый гибрид «{release.due(cfg, day)}» (config.releases) — сценарий не пишем, не платим")
+            print(f"{day}: ролик дня — готовый «{release.due(cfg, day)}» (config.releases) — сценарий не пишем, не платим")
             return 0
         # сценарий на этот день уже написан (запуск вручную раньше расписания) — второй раз не платим
         have = drive.read_json(f"{st}/agents/chosen/{day.isoformat()}.json", None)

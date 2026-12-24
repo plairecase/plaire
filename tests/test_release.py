@@ -72,16 +72,18 @@ def disk():
 
 # ------------------------------------------------------------------ что и когда
 def test_owner_dates():
-    assert release.planned(CFG) == DATES
-    assert [k for k in CFG["releases"] if not k.startswith("_")] == list(DATES)                 # опечатка в имени фильма не пройдёт
-    assert release.due(CFG, dt.date(2026, 12, 23)) is None and release.due(CFG, dt.date(2026, 12, 27)) is None
+    plan = release.planned(CFG)
+    assert {k: v for k, v in plan.items() if v in hf.FILMS} == DATES
+    assert [k for k in CFG["releases"] if not k.startswith("_")] == list(plan)                  # опечатка в имени не пройдёт
+    assert all(dt.date.fromisoformat(k) for k in plan) and len(set(plan.values())) == len(plan)  # один ролик — один день
+    assert release.due(CFG, dt.date(2026, 12, 23)) is None and release.due(CFG, dt.date(2027, 2, 1)) is None
 
 
 @pytest.mark.parametrize("m", FILMS, ids=[m.name for m in FILMS])
 def test_captions_like_daily_videos(m):
     """Описание — хук + сайт + 3 хэштега (владелец 21.12); проверки те же, что у роликов дня."""
     caps, screens = release.captions(m), [ln.text for ln in m.text]
-    assert release.bad_captions(caps, m, []) == []
+    assert release.bad_captions(caps, screens, []) == []
     assert caps["tiktok"] == text_check.short_caption(caps["tiktok"]) and len(caps["tiktok"]) <= 90
     said = " ".join(screens).lower().replace(".", "").replace(",", "")
     assert set(m.post[0].lower().replace(".", "").replace(",", "").replace("?", "").split()) <= set(said.replace("?", "").split())
@@ -157,8 +159,8 @@ def test_memory_tells_about_the_new_cut(disk, monkeypatch, tmp_path, out):
         disk.put("_publish/done/ID-ПАПКИ.json", {})
     was = dict(disk.f)
     with monkeypatch.context() as mp:                                                       # запись не далась — фильму это не мешает
-        real = release.takes
-        mp.setattr(release, "takes", lambda m, *a: real(m, *a) if m.name != "two" else 1 / 0)
+        real = release.memory
+        mp.setattr(release, "memory", lambda m, *a: real(m, *a) if m.name != "two" else 1 / 0)
         assert release.check(disk, CFG, DAY, tmp_path) == []
         assert disk.f[mem] == was[mem] and disk.f[at] == was[at]
     assert release.check(disk, CFG, DAY, tmp_path) == []
@@ -242,13 +244,88 @@ def test_no_film_means_usual_video(disk, tmp_path, capsys, monkeypatch):
     assert release.morning(disk, CFG, dt.date(2026, 12, 25), tmp_path / "r.md") is False
     said = capsys.readouterr().out
     assert "обычный ролик дня" in said and "1AbCdEf" not in said            # журнал открыт всем: номеров файлов в нём нет
-    assert release.morning(disk, CFG, dt.date(2026, 12, 27), tmp_path / "r.md") is False
+    assert release.morning(disk, CFG, dt.date(2027, 2, 1), tmp_path / "r.md") is False
 
 
 def test_morning_report_is_text_only(disk, tmp_path):
     assert release.morning(disk, CFG, DAY, tmp_path / "work" / "videos_report.md") is True
     text = (tmp_path / "work" / "videos_report.md").read_text(encoding="utf-8")
     assert "2026-12-24/1" in text and "ID" not in text and [p.name for p in (tmp_path / "work").iterdir()] == ["videos_report.md"]
+
+
+# ------------------------------------------------------------------ проверенное превью
+PV = "_agents_TEST/44"
+PV_CFG = {**CFG, "releases": {**DATES, "2026-12-28": PV}}
+PV_DAY = dt.date(2026, 12, 28)
+SAID = {"tiktok": "Good help is hard to find. plaire.eu #plaire #condomcase #datenight", "pinned_comment": "What would you ask a butler for?"}
+
+
+@pytest.fixture
+def shown(disk):
+    """Превью на 28 декабря лежит в Done/_agents_TEST/44, запись о нём — рядом с памятью (scripts/make_videos → keep)."""
+    caps = {**SAID, "instagram": SAID["tiktok"]}
+    disk.f[f"Done/{PV}/video_music.mp4"] = b"v" * 50
+    files = {k: f"{PV}/{n}" for k, n in (("music", "video_music.mp4"), ("caption_tiktok", "caption_tiktok.txt"), ("caption_instagram", "caption_instagram.txt"))}
+    it = {"id": "2026-12-24_01", "style": "premium", "script_id": "2026-12-28_bank_butler_black", "color": "black", "duration_s": 8.8, "files": files,
+          "publish": True, "on_screen": ["Your condoms are served.", "Two, as usual.", "Will that be all?"], "format": "punchline",
+          "captions": {"tiktok": caps["tiktok"], "instagram": caps["instagram"]}, "hook_text": "Your condoms are served.", "beats_timeline": []}
+    release.keep(disk, CFG, PV_DAY, PV, it, {"date": "2026-12-24", "hooks": ["2026-12-28_bank_butler_black:hook"], "caption_texts": [caps],
+                                             "first_shots": ["ID1#0"], "tr3d": [], "scenes3d": ["sc_st_toss"], "music": [{"track": "a.mp3", "start": 3.0}]})
+    return disk
+
+
+def test_checked_preview_becomes_video_of_its_day(shown):
+    """Владелец видел превью — в свой день выходит тот же файл, с теми же описаниями."""
+    assert release.put(shown, PV_CFG, PV_DAY) == "2026-12-28/1"
+    out = "Done/2026-12-28/1"
+    assert shown.f[f"{out}/video_music.mp4"] == b"v" * 50 and shown.f[f"{out}/caption_tiktok.txt"].decode() == SAID["tiktok"] + "\n"
+    assert shown.f[f"{out}/pinned_comment.txt"].decode() == SAID["pinned_comment"] + "\n"
+    man = shown.read_json("_autoedit_state/manifests/2026-12-28.json", None)
+    assert man["mode"] == "daily" and [(i["id"], i["film"], i["publish"]) for i in man["items"]] == [("2026-12-28_01", PV, True)]
+    assert set(man["items"][0]["files"].values()) == {f"2026-12-28/1/{n}" for n in ("video_music.mp4", "caption_tiktok.txt", "caption_instagram.txt")}
+    last = shown.days()[-1]
+    assert last["date"] == "2026-12-28" and last["scenes3d"] == ["sc_st_toss"] and last["music"] == [{"track": "a.mp3", "start": 3.0}]
+    assert formats.last_color(shown.days(), [], dt.date(2026, 12, 29)) == "black"
+    was = dict(shown.f)
+    assert release.put(shown, PV_CFG, PV_DAY) is None and shown.f == was
+    # архив видит обычный ролик дня
+    rec, = archivist.from_manifest(man, "_autoedit_state/manifests/2026-12-28.json", {}, {}, {})
+    assert (rec["date"], rec["origin"], rec["color"]) == ("2026-12-28", "daily", "black") and rec["hook"]
+
+
+def test_preview_never_comes_on_top_of_a_built_video(shown):
+    shown.put("_autoedit_state/manifests/2026-12-28.json", {"date": "2026-12-28", "items": [{"id": "2026-12-28_01"}]})
+    was = dict(shown.f)
+    assert release.put(shown, PV_CFG, PV_DAY) is None and shown.f == was
+
+
+def test_unfit_preview_means_usual_video(shown, tmp_path):
+    """Нет записи, превью другого дня или ворота качества против — собирается обычный ролик дня."""
+    at = "_autoedit_state/previews/2026-12-28_44.json"
+    p = shown.read_json(at, None)
+    assert release.morning(shown, {**CFG, "releases": {"2026-12-29": PV}}, dt.date(2026, 12, 29), tmp_path / "r.md") is False
+    shown.put(at, {**p, "item": {**p["item"], "publish": False}})
+    assert release.morning(shown, PV_CFG, PV_DAY, tmp_path / "r.md") is False
+    del shown.f[at]
+    assert release.morning(shown, PV_CFG, PV_DAY, tmp_path / "r.md") is False and not shown.list_dirs("Done/2026-12-28")
+    shown.put(at, p)
+    assert release.morning(shown, PV_CFG, PV_DAY, tmp_path / "r.md") is True and SAID["tiktok"] in (tmp_path / "r.md").read_text(encoding="utf-8")
+
+
+def test_check_keeps_a_copy_of_the_preview(shown, monkeypatch, tmp_path):
+    """Тестовую папку владелец может убрать — проверенная копия лежит в запасе."""
+    asked = {}
+    monkeypatch.setattr(release, "bad_file", lambda path, long: asked.update({path.name: long}) or [])
+    assert release.check(shown, PV_CFG, dt.date(2026, 12, 27), tmp_path) == [] and asked == {"test44.mp4": 8.8}
+    assert shown.f["_autoedit_state/film/release/test44.mp4"] == b"v" * 50 and not shown.list_dirs("Done/2026-12-28")
+    del shown.f[f"Done/{PV}/video_music.mp4"]
+    assert release.put(shown, PV_CFG, PV_DAY) == "2026-12-28/1" and shown.f["Done/2026-12-28/1/video_music.mp4"] == b"v" * 50
+
+
+def test_script_written_ahead_knows_the_preview(shown):
+    got = release.ahead(PV_CFG, [{"date": d} for d in DATES], {}, [], dt.date(2026, 12, 30), shown)
+    assert [(d["date"], d["film"], d["scenes3d"]) for d in got] == [("2026-12-28", PV, ["sc_st_toss"])]
+    assert release.ahead(PV_CFG, [{"date": d} for d in DATES], {}, [], dt.date(2026, 12, 30)) == []
 
 
 # ------------------------------------------------------------------ соседние дни и агенты
@@ -350,14 +427,15 @@ def test_check_keeps_copies_and_leaves_done_alone(disk, monkeypatch, tmp_path):
 
 
 def test_check_does_not_keep_a_bad_file(disk, monkeypatch, tmp_path):
-    monkeypatch.setattr(release, "bad_file", lambda path, m: ["тишина"] if m.name == "pocket" else [])
+    monkeypatch.setattr(release, "bad_file", lambda path, long: ["тишина"] if path.stem == "pocket" else [])
     assert release.check(disk, CFG, dt.date(2026, 12, 23), tmp_path) == ["pocket: тишина"]
     assert "_autoedit_state/film/release/pocket.mp4" not in disk.f and "_autoedit_state/film/release/black.mp4" in disk.f
 
 
 def test_check_after_the_release_does_not_blame_its_own_caption(released, monkeypatch, tmp_path):
     monkeypatch.setattr(release, "bad_file", lambda path, m: [])
-    assert release.bad_captions(release.captions(hf.FILMS["two"]), hf.FILMS["two"], released.days()[1]["caption_texts"])
+    two = hf.FILMS["two"]
+    assert release.bad_captions(release.captions(two), [ln.text for ln in two.text], released.days()[1]["caption_texts"])
     assert not [e for e in release.check(released, CFG, DAY, tmp_path) if "повтор" in e or "похож" in e]
 
 

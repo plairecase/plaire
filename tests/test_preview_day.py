@@ -22,6 +22,9 @@ class Disk:
         self.asked.append(p)
         return self.files.get(p, default)
 
+    def list_files(self, folder, missing_ok=False):
+        return [{"Name": p.rsplit("/", 1)[1]} for p in self.files if p.rsplit("/", 1)[0] == folder]
+
     def write_json(self, p, d):
         self.files[p] = json.loads(json.dumps(d))
 
@@ -46,6 +49,27 @@ def test_memory_has_what_comes_out_before_that_day():
     # сценарий, который сейчас меняют, прежним в память не идёт
     assert [d["date"] for d in evening.by_morning(disk, CFG, was, {}, SHOTS, D(2026, 12, 24), D(2026, 12, 29), skip=[D(2026, 12, 28)])] \
         == ["2026-12-24", "2026-12-27"]
+
+
+def test_previews_of_neighbour_days_do_not_look_alike():
+    """Превью на 28 и 29 декабря взяли одну песню, на 29 и 30 — один 3D-переход: о соседнем дне был известен только дубль."""
+    disk = Disk(**{"2026-12-28": _sc("B.MOV", "b_black"), "2026-12-29": _sc("A.MOV", "o_cognac")})
+    seen = {"first_shots": ["B#1"], "tr3d": ["tr_cards"], "music": [{"track": "x.mp3", "start": 9.0}]}
+    for n, sid, one in ((9, "b_black", seen), (41, "b_black", {**seen, "tr3d": ["tr_slam"]}), (42, "other_black", {"tr3d": ["tr_fly"]})):
+        release.keep(disk, CFG, D(2026, 12, 28), f"_agents_TEST/{n}", {"script_id": sid}, one)
+    got = evening.by_morning(disk, CFG, [], {}, SHOTS, D(2026, 12, 24), D(2026, 12, 30))
+    assert [d["date"] for d in got] == ["2026-12-28", "2026-12-29"]
+    assert got[0]["tr3d"] == ["tr_slam"] and got[0]["music"] == seen["music"]                   # последнее превью этого сценария
+    assert got[1]["tr3d"] == [] and got[1]["first_shots"] == ["A#1"]                            # превью нет — известен только дубль
+    disk.list_files = lambda *a, **k: 1 / 0
+    assert len(evening.by_morning(disk, CFG, [], {}, SHOTS, D(2026, 12, 24), D(2026, 12, 30))) == 2
+
+
+def test_a_preview_leaves_the_same_record_as_a_real_video():
+    """Превью в общую память не пишет, но кладёт рядом ту же запись, что и ролик дня, — с неё оно и выйдет в свой день."""
+    text = (Path(__file__).resolve().parent.parent / "scripts" / "make_videos.py").read_text(encoding="utf-8")
+    at = text.index('elif pv_day and folder == "_agents_TEST":')
+    assert "day_record(results)" in text[at - 400:at] and "release_mod.keep(" in text[at:at + 500] and "day_record([r])" in text[at:at + 500]
 
 
 def test_the_real_video_of_a_day_wins_over_its_plan():
