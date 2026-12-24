@@ -5,6 +5,9 @@
 name: Пины для Pinterest
 
 on:
+  push:                          # ВРЕМЕННО: сухой прогон до слияния
+    branches: [claude/funny-euler-5z9wf8]
+    paths: [.github/workflows/pinterest.yml]
   workflow_dispatch:
     inputs:
       stage:
@@ -50,8 +53,4 @@ jobs:
           GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
         run: bash scripts/setup_rclone.sh
       - name: Кадры или пины → Диск
-        env:
-          STAGE: ${{ inputs.stage }}
-          SELECTED: ${{ inputs.selected }}
-          START_DATE: ${{ inputs.start_date }}
-        run: python -m pins.run --stage "$STAGE" --selected="$SELECTED" --start-date="$START_DATE"
+        run: python -m pins.run --stage frames --limit 3 && python -m pins.run --stage pins
