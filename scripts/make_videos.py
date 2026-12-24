@@ -96,6 +96,15 @@ def agents_source(scripts_arg) -> str | None:
     return "day" if s.partition(":")[0] == "agents" else "file" if s.startswith("agents/") else None
 
 
+def preview_day(scripts_arg) -> dt.date | None:
+    """День, чей ролик показывает превью: «agents:2026-12-29» → 29.12; без даты и для файлов сценариев — None."""
+    head, _, day = str(scripts_arg or "").partition(":")
+    try:
+        return dt.date.fromisoformat(day) if head == "agents" else None
+    except ValueError:
+        return None
+
+
 def agents_fallback(sc: dict, day_scripts: list[dict]) -> dict:
     """Запасные ролики под сценарий агентов: не встал на кадрах/треках — закреплённый формат того же цвета, потом
     ролик дня другого цвета (как у обычного дня, xmas.with_day_alternates). Тень 20.12: не собрались ни сценарий
@@ -902,7 +911,6 @@ def main(argv=None) -> int:
     used_all = {"days": []} if args.local else drive.read_json(f"{dcfg['state']}/used.json", {"days": []})
     # каждая запись — ролик, который видел зритель: тестовые прогоны сюда не пишут (с 18.12). Поэтому дни не отсеиваем:
     # 22.12 настоящий ролик, собранный по сценарию из репетиции, считался «тестом» и пропадал из памяти
-    recent = [d for d in used_all.get("days", []) if d.get("date", "") >= f"{now - dt.timedelta(days=3):%Y-%m-%d}"]
     out_root = WORK / "out" / folder
     clips_dir = REMOTION / "public" / "clips"
     shutil.rmtree(clips_dir, ignore_errors=True)
@@ -913,6 +921,17 @@ def main(argv=None) -> int:
     index = json.loads((WORK / "clips_index.json").read_text()) if args.local else \
         drive.read_json(f"{dcfg['state']}/clips_index.json", {})
     shots = load_shots(index, cfg)
+    seen_on = now.date()                                  # каким днём меряем память роликов
+    pv_day = preview_day(args.scripts) if preview and not args.local else None
+    if pv_day and pv_day > seen_on:                       # превью будущего дня: память — какой она будет в его утро
+        try:
+            from agents import evening as evening_p
+            used_all = {**used_all, "days": evening_p.by_morning(drive, cfg, used_all.get("days", []), index, shots, seen_on, pv_day)}
+            seen_on = pv_day
+            print(f"  превью на {pv_day}: память роликов — на его утро, вместе с тем, что выйдет до него", flush=True)
+        except Exception as e:                           # noqa: BLE001 — превью соберётся и на сегодняшней памяти
+            print(f"  память на {pv_day} не посчиталась ({type(e).__name__}) — превью на сегодняшней", flush=True)
+    recent = [d for d in used_all.get("days", []) if d.get("date", "") >= f"{seen_on - dt.timedelta(days=3)}"]
     from planner import xmas as xmas_mod
     xmas_state: dict = {}
     xmas_cal = xmas_mod.DEFAULT_CALENDAR
@@ -2122,7 +2141,7 @@ def main(argv=None) -> int:
     models = {c: m for c, m in models.items() if c in c3.get("enabled_colors", ["black", "cognac"])}
     # хуки, надписи, обложки, подписи и сценарии не повторяются за всю историю (владелец 02.12); когда банк
     # кончается — берутся самые давние (LRU): свободными остаются ~30 % самых старых
-    week = [d for d in used_all.get("days", []) if d.get("date", "") >= f"{now - dt.timedelta(days=7):%Y-%m-%d}"]
+    week = [d for d in used_all.get("days", []) if d.get("date", "") >= f"{seen_on - dt.timedelta(days=7)}"]
     hist = used_all.get("days", [])
 
     def lru_avoid(key: str, pool: list[str], keep: float = 0.3) -> set:
@@ -2138,7 +2157,7 @@ def main(argv=None) -> int:
     ctx_avoid_hooks = lru_avoid("hooks", hook_pool)
     ctx_avoid_texts = lru_avoid("texts", text_pool, keep=0.4)
     used_captions = {x for d_ in hist for x in d_.get("captions", [])}
-    two_days = [d for d in hist if d.get("date", "") >= f"{now - dt.timedelta(days=2):%Y-%m-%d}"]
+    two_days = [d for d in hist if d.get("date", "") >= f"{seen_on - dt.timedelta(days=2)}"]
     ctx_recent_shots = {x for d_ in two_days for x in d_.get("shots", [])}
     for d_ in two_days:                                   # старые записи без «shots»: план = файл#отрезок
         for sg_ in d_.get("segments", []):
@@ -2170,7 +2189,7 @@ def main(argv=None) -> int:
     # владелец 19.12: «ролик очень сильно похож на прошлый» — хук не из того же мира, что хук вчерашнего ролика
     # (оба предпросмотра открывались чехлом на белой бумаге); штраф тот же, что между роликами одного запуска
     world_of_take = {s_["file"]["id"]: (s_["shot"].get("vision") or {}).get("world") for s_ in shots}
-    last_day = hist[-1] if hist and hist[-1].get("date", "") < f"{now:%Y-%m-%d}" else {}
+    last_day = hist[-1] if hist and hist[-1].get("date", "") < f"{seen_on}" else {}
     ctx.run_hook_worlds |= {w_ for x in last_day.get("first_shots", []) if (w_ := world_of_take.get(x.split("#")[0]))}
     # «обучение монтажёра» (владелец 16.12): что проверка Claude находила в последних роликах — журнал
     # _autoedit_state/editor_lessons.json; доля ошибки за 14 последних роликов сдвигает выбор кадров (agents/caster)
@@ -2288,7 +2307,7 @@ def main(argv=None) -> int:
     tb_why = ("выключен" if not (quality_on and mst["on"]) else
               "нет SAM 2.1/torch" if not matte_mod.available() else
               "нет VP9 в ffmpeg" if not matte_mod.has_vp9_alpha() else
-              "" if folder == "_xmas_TEST" or matte_mod.due(tb_hist, f"{now:%Y-%m-%d}", mst["every"]) else
+              "" if folder == "_xmas_TEST" or matte_mod.due(tb_hist, f"{seen_on}", mst["every"]) else
               f"был {max(tb_hist)} — не чаще 1 ролика из {mst['every']}")
     ctx.text_behind = None if tb_why else mst
     if quality_on and mst["on"]:
@@ -2802,7 +2821,7 @@ def main(argv=None) -> int:
     ctx.story = story_mod.settings(cfg, preview)
     if ctx.story is not None:
         ctx.story.update(tr3d=tr_past if tr_cfg["enabled"] and hybrid_on else None,
-                         **story_mod.memory(used_all.get("days", []), now.date()))
+                         **story_mod.memory(used_all.get("days", []), seen_on))
         print("  одна история: включена — открывают → внутри → щелчок → упаковка с логотипом", flush=True)
 
     def tr3d_day(built) -> dict | None:
@@ -2822,7 +2841,7 @@ def main(argv=None) -> int:
         не было в последние 6 дней и в роликах этого запуска."""
         from planner import hybrid as hm_
         pause_ = str((cfg.get("hybrid") or {}).get("open_pause_until") or "")
-        if pause_ and now.date().isoformat() < pause_:      # used.json пишет приём середины только с 18.12 вечера
+        if pause_ and seen_on.isoformat() < pause_:      # used.json пишет приём середины только с 18.12 вечера
             return False
         n_ = len(used_all.get("days", []))
         run_scenes = [s_ for s_, i_ in scene_age.items() if i_ > n_]          # сцены роликов этого запуска

@@ -518,7 +518,26 @@ def as_shown(sc: dict, shots: list[dict], day: dt.date) -> dict:
     """Ролика ещё нет, но его дубль и 3D-середина уже заняты: запись дня для памяти, чтобы следующий день их не повторил."""
     ids = [s["shot"]["id"] for s in shots if s["file"]["name"] in (sc.get("take") or [])][:1]
     return {"date": day.isoformat(), "shots": ids, "segments": ids, "first_shots": ids, "hooks": [f"{sc['id']}:hook"],
-            "scenes3d": [sc["act3d"]] if sc.get("act3d") else []}
+            "scenes3d": [sc["act3d"]] if sc.get("act3d") else [], "tr3d": []}
+
+
+def by_morning(drive, cfg: dict, days: list[dict], index: dict, shots: list[dict], today: dt.date, day: dt.date,
+               skip=()) -> list[dict]:
+    """Память роликов (used.json → days), какой она будет утром этого дня, если всё выйдет по плану: вышедшее, назначенные
+    фильмы (config.releases) и сценарии, что уже ждут своей даты (chosen/<дата>.json). Для превью будущего дня и выбора руками:
+    24.12 превью на 29-е посмотрело сегодняшнюю память и взяло чужой дубль — свой «отдыхал» после фильма, а к 29-му отдохнул бы.
+    skip — дни, сценарий которых сейчас меняют."""
+    from planner import release
+    out = [*days, *release.ahead(cfg, days, index, shots, day)]
+    have = {str(d.get("date")) for d in out} | {d.isoformat() for d in skip}
+    for k in range((day - today).days):
+        dd = today + dt.timedelta(days=k)
+        if dd.isoformat() in have:
+            continue
+        sc = (drive.read_json(f"{cfg['drive']['state']}/agents/chosen/{dd.isoformat()}.json", None) or {}).get("script")
+        if sc:
+            out.append(as_shown(sc, shots, dd))
+    return sorted(out, key=lambda d: str(d.get("date", "")))
 
 
 def pick(drive, cfg: dict, wanted: list[tuple[dt.date, str, str | None]]) -> list[str]:
@@ -528,6 +547,11 @@ def pick(drive, cfg: dict, wanted: list[tuple[dt.date, str, str | None]]) -> lis
     st, log = cfg["drive"]["state"], []
     state = load_state(drive, cfg, max(d for d, _, _ in wanted))
     mem, days = state.get("bank") or {}, list(state["used"].get("days") or [])
+    try:                                                 # и сценарии соседних дней, выбранные раньше: их дубли уже заняты
+        days = by_morning(drive, cfg, days, {}, state["shots"], dt.datetime.now(dt.timezone.utc).date(),
+                          max(d for d, _, _ in wanted), skip=[d for d, _, _ in wanted])
+    except Exception as e:                               # noqa: BLE001 — без них выбор работает как раньше
+        print(f"  сценарии соседних дней не учтены: {type(e).__name__}", flush=True)
     for day, name, scene in wanted:
         try:
             if release.due(cfg, day):

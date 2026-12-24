@@ -1,0 +1,92 @@
+"""Превью будущего дня собирается с той памятью, что будет в его утро (24.12: превью на 29-е взяло чужой дубль — свой «отдыхал»
+после фильма того же дня, а к 29-му отдохнул бы; владелец увидел бы одно, а вышло бы другое)."""
+import datetime as dt
+import json
+from pathlib import Path
+
+from agents import bank, evening
+from planner import release
+from scripts import make_videos as mv
+
+CFG = {"drive": {"state": "st"}, "releases": {}}
+SHOTS = [{"file": {"id": n[0], "name": n}, "shot": {"id": f"{n[0]}#1", "vision": {"color": c, "world": "w"}}, "start": 0.0, "end": 9.0}
+         for n, c in (("A.MOV", "cognac"), ("B.MOV", "black"))]
+D = dt.date
+
+
+class Disk:
+    def __init__(self, **chosen):
+        self.files, self.asked = {f"st/agents/chosen/{k}.json": {"script": v} for k, v in chosen.items()}, []
+
+    def read_json(self, p, default=None):
+        self.asked.append(p)
+        return self.files.get(p, default)
+
+    def write_json(self, p, d):
+        self.files[p] = json.loads(json.dumps(d))
+
+
+def _sc(take, name, act=False):
+    return {"id": name, "take": [take], "act3d": act}
+
+
+def test_the_day_is_read_from_the_command():
+    assert mv.preview_day("agents:2026-12-29") == D(2026, 12, 29)
+    for x in ("agents", "agents:", "agents:завтра", "agents/scripts/trial.json", "xmas:2026-12-19:x19a", None):
+        assert mv.preview_day(x) is None
+
+
+def test_memory_has_what_comes_out_before_that_day():
+    disk = Disk(**{"2026-12-27": _sc("A.MOV", "n_cognac"), "2026-12-28": _sc("B.MOV", "b_black", "sc_st_lid"), "2026-12-29": _sc("A.MOV", "o_cognac")})
+    was = [{"date": "2026-12-24", "first_shots": ["A#1"]}]
+    got = evening.by_morning(disk, CFG, was, {}, SHOTS, D(2026, 12, 24), D(2026, 12, 29))
+    assert [d["date"] for d in got] == ["2026-12-24", "2026-12-27", "2026-12-28"]                # сам день — не память
+    assert got[0] == was[0] and got[2]["first_shots"] == ["B#1"] and got[2]["scenes3d"] == ["sc_st_lid"]
+    assert was == [{"date": "2026-12-24", "first_shots": ["A#1"]}]                              # прежний список не тронут
+    # сценарий, который сейчас меняют, прежним в память не идёт
+    assert [d["date"] for d in evening.by_morning(disk, CFG, was, {}, SHOTS, D(2026, 12, 24), D(2026, 12, 29), skip=[D(2026, 12, 28)])] \
+        == ["2026-12-24", "2026-12-27"]
+
+
+def test_the_real_video_of_a_day_wins_over_its_plan():
+    disk = Disk(**{"2026-12-27": _sc("A.MOV", "n_cognac")})
+    real = [{"date": "2026-12-27", "first_shots": ["B#1"], "tr3d": ["tr_fly"]}]
+    assert evening.by_morning(disk, CFG, real, {}, SHOTS, D(2026, 12, 27), D(2026, 12, 28)) == real
+
+
+def test_planned_films_are_in_the_memory_too():
+    cfg = {**CFG, "releases": {"2026-12-25": "pocket"}}
+    got = evening.by_morning(Disk(), cfg, [], {}, [], D(2026, 12, 24), D(2026, 12, 27))
+    assert [d["date"] for d in got] == ["2026-12-25"] and got[0]["film"] == "pocket"
+    assert release.ahead(cfg, got, {}, [], D(2026, 12, 27)) == []                                 # второй раз фильм не добавится
+
+
+def test_a_planned_day_does_not_count_as_a_transition():
+    """Каким будет 3D-переход запланированного дня, неизвестно: не «пролёт» и не «три дня подряд»."""
+    from planner import tr3d
+    days = [evening.as_shown(_sc("A.MOV", "n_cognac"), SHOTS, D(2026, 12, 25 + k)) for k in range(3)]
+    assert tr3d.history(days) == [[], [], []] and not tr3d.resting(tr3d.history(days))
+
+
+def test_a_hand_pick_knows_the_scripts_picked_before(monkeypatch):
+    """Сценарии выбраны в два захода: второй видит дубли первого."""
+    today = dt.datetime.now(dt.timezone.utc).date()
+    a, b = today + dt.timedelta(days=2), today + dt.timedelta(days=3)
+    disk, seen = Disk(**{a.isoformat(): _sc("A.MOV", "n_cognac"), b.isoformat(): _sc("B.MOV", "old_black")}), {}
+    monkeypatch.setattr(evening, "load_state", lambda *_: {"shots": SHOTS, "used": {"days": []}, "archive": [], "bank": {}})
+
+    def choose(cfg, state, day, name, scene=None):
+        seen["days"] = state["used"]["days"]
+        return {"id": f"{day}_bank_{name}_black", "bank": name, "color": "black", "beats": [{"on_screen": "One."}], "take": ["B.MOV"]}
+    monkeypatch.setattr(bank, "choose", choose)
+    log = evening.pick(disk, CFG, [(b, "nice", None)])
+    assert log[0].startswith("✅") and [d["date"] for d in seen["days"]] == [a.isoformat()] and seen["days"][0]["first_shots"] == ["A#1"]
+
+
+def test_every_memory_window_of_the_edit_uses_that_day():
+    """Окна памяти («3 дня», «2 дня», «неделя», одна история) считаются от дня превью, а не от даты запуска."""
+    code = Path(mv.__file__).read_text(encoding="utf-8")
+    head = code.index("seen_on = now.date()")
+    rest = code[head + 30:]
+    assert "now - dt.timedelta(days=" not in rest and rest.count("seen_on - dt.timedelta(days=") == 3
+    assert "seen_on))" in rest[rest.index("story_mod.memory("):][:80]
