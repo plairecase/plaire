@@ -53,4 +53,37 @@ jobs:
           GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
         run: bash scripts/setup_rclone.sh
       - name: Кадры или пины → Диск
-        run: python -m pins.run --stage frames --limit 3 && python -m pins.run --stage pins
+        run: |
+          cat > diag.py <<'P'
+          import json, cv2
+          from concurrent.futures import ThreadPoolExecutor
+          from pathlib import Path
+          from analyze import drive
+          from pins import frames as f, run
+          cfg = json.load(open("config.json"))
+          def job(v):
+              src = Path("work/d") / (v["hash"] + Path(v["name"]).suffix)
+              try:
+                  drive.download(cfg["drive"]["sources"], v["path"], src, v["size"], v["id"])
+                  i = f.probe(src)
+                  ms = []
+                  for k in range(int((i["duration"] - .05) * 2) + 1):
+                      fr = f.grab(src, k / 2, i)
+                      if fr is not None:
+                          ms.append({**f.measure(fr), "t": k / 2, "wh": fr.shape[1::-1]})
+                  o = []
+                  for n, m in enumerate(ms):
+                      r = []
+                      for px in (270, 135, 68):
+                          g = lambda a: cv2.resize(a, (px, round(a.shape[0] * px / a.shape[1])), interpolation=cv2.INTER_AREA)
+                          r.append(round(min([f.ssim(g(m["_small"]), g(ms[j]["_small"])) for j in (n-1, n+1) if 0 <= j < len(ms)] or [1]), 2))
+                      o.append([m["t"], round(m["sharp"]), round(m["clip"], 3), round(m["luma"]), *r, m["phash"]])
+                  print("DIAG " + json.dumps({"v": v["name"], "hdr": i["hdr"], "wh": ms[0]["wh"], "m": o}), flush=True)
+              except Exception as e:
+                  print("DIAG-ERR", v["name"], type(e).__name__, flush=True)
+              finally:
+                  src.unlink(missing_ok=True)
+          with ThreadPoolExecutor(4) as ex:
+              list(ex.map(job, run.sources(cfg)))
+          P
+          PYTHONPATH=. python diag.py

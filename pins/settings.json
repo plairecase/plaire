@@ -9,6 +9,7 @@
   "clip_max": 0.02,
   "luma": [60, 200],
   "ssim_min": 0.6,
+  "ssim_px": 270,
   "phash_max": 8,
   "per_run": 60,
   "per_video": 6,

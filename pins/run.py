@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
+import hashlib
 import io
 import json
 import os
@@ -56,6 +57,12 @@ def numbers(text: str) -> list[int]:
     return out
 
 
+def rules() -> str:
+    """Отпечаток правил отбора: сменили порог — видео проверяются заново."""
+    keys = ("fps", "sharp_min", "sharp_top", "clip_max", "luma", "ssim_min", "ssim_px", "phash_max")
+    return hashlib.sha256(json.dumps([S[k] for k in keys]).encode()).hexdigest()[:8]
+
+
 def sources(cfg: dict) -> list[dict]:
     """Видео из папки исходников с md5; запрещённые владельцем и копии одного файла — без них."""
     from analyze import drive
@@ -75,7 +82,7 @@ def stage_frames(limit: int, work: Path) -> int:
     from pins import frames as fr
     cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
     log = read_log()
-    done = {x["hash"] for x in log if x["type"] == "video"}
+    done = {x["hash"] for x in log if x["type"] == "video" and x.get("rules") == rules()}
     todo = [f for f in sources(cfg) if f["hash"] not in done]
     waiting = len(todo)
     if limit:
@@ -96,7 +103,7 @@ def stage_frames(limit: int, work: Path) -> int:
         finally:
             src.unlink(missing_ok=True)
         print(f"{f['name']}: подошло {len(got)}; {why}", flush=True)
-        videos.append({"type": "video", "source": f["name"], "hash": f["hash"], "passed": len(got), "stats": why})
+        videos.append({"type": "video", "source": f["name"], "hash": f["hash"], "rules": rules(), "passed": len(got), "stats": why})
         cands += got
     shown = [x["phash"] for x in log if x["type"] == "frame"]
     fresh = fr.unique(cands, S["phash_max"], shown)
