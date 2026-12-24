@@ -966,7 +966,7 @@ def main(argv=None) -> int:
 
     vocal_later: list = []                               # песни, которые берём, только если нет других
     words_ok = (cfg.get("music") or {}).get("words", True)
-    short_later: list = []                               # короткие (играли бы по кругу) — в самом конце
+    short_later: list = []                               # короткие (играли бы по кругу) и с рваными долями — в самом конце
     # Блок 2: кэш разбора треков (_autoedit_state/music_cache.json) — что поют (Whisper), доли / сильные доли
     # (Beat This!) и как звучит (audio/variety); трек разбирается один раз, ключ — имя файла и размер (новый файл с тем же именем — заново)
     b2_music = block2_mod.settings(cfg, preview)
@@ -1005,6 +1005,9 @@ def main(argv=None) -> int:
         try:
             y_, sr_ = music_mod.load(mfile(name_))
             b_ = ent_.get("beats") or []
+            if b_:                                       # сбитая сетка врёт и про темп
+                from audio import beat_grid
+                b_ = beat_grid.smooth(y_, sr_, b_, ent_.get("downbeats") or [])[0]
             step_ = sorted(q - p for p, q in zip(b_, b_[1:]))
             ent_.update(dur=round(len(y_) / sr_, 2),
                         sound=variety.describe(y_, sr_, 60.0 / step_[len(step_) // 2] if step_ else None))
@@ -1064,12 +1067,16 @@ def main(argv=None) -> int:
                     mcache_save()
                 if b2_music:
                     print(f"  трек {name}: доли — {'Beat This!' if tr_.grid == 'beat_this' else 'librosa'}"
-                          f"{' (из кэша)' if cached_grid_ else ''}", flush=True)
+                          f"{' (из кэша)' if cached_grid_ else ''}{tr_.even and ', сетка выровнена по звуку' or ''}", flush=True)
                 # владелец 19.12: «в момент музыка тормозит» — короткий звук TikTok (≈10 с) играл по кругу: на стыке
                 # музыка обрывается и начинается снова. Такой трек — только если других нет
                 if getattr(tr_, "looped", False) and tracks_pool:
                     short_later.append((tr_, path))
                     print(f"  трек {name}: короче ролика — играл бы по кругу, беру другой", flush=True)
+                    continue
+                if getattr(tr_, "rough", False) and tracks_pool:
+                    short_later.append((tr_, path))
+                    print(f"  трек {name}: доли рваные, ровной сетки нет — склейки не попадут в удар, беру другой", flush=True)
                     continue
                 if getattr(tr_, "steady", None) is False:
                     print(f"  трек {name}: ровного куска без «тормоза» нет — беру самый яркий", flush=True)

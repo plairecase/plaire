@@ -30,6 +30,8 @@ class Track:
     looped: bool = False               # трек короче ролика — играл бы по кругу (стык слышен как «музыка тормозит»)
     room_s: float | None = None        # сколько музыки от начала куска до конца трека: ролик длиннее не делаем
     steady: bool | None = None         # в куске ролика ровный темп, без «тормоза» и провала громкости
+    rough: bool = False                # доли рваные, и ровной сетки в звуке нет: склейки не попадут в удар
+    even: bool = False                 # нейросеть сбилась, доли — ровная сетка по самому звуку (beat_grid.even)
 
 
 def candidates(listing: list[dict], recent: set[str] | None = None) -> list[str]:
@@ -89,7 +91,12 @@ def analyze(path: Path, length_s: float, rng: random.Random,
             nb = beat_grid.track(y, sr)
             if nb and cache is not None:
                 cache.update(engine="beat_this", beats=nb[0], downbeats=nb[1])
+    how = {}
     if nb:
+        from audio import beat_grid
+        odd = beat_grid.rough(nb[0])                      # на синкопах нейросеть сбивается — ровная сетка по звуку
+        *nb, fine = beat_grid.smooth(y, sr, *nb)
+        how = {"rough": not fine, "even": odd and fine}
         beats = np.asarray(nb[0], dtype=float)
         downs = np.asarray(nb[1], dtype=float)
         bpm = 60.0 / float(np.median(np.diff(beats)))
@@ -114,7 +121,7 @@ def analyze(path: Path, length_s: float, rng: random.Random,
             return Track(file=path.name, title=Path(path.name).stem, bpm=round(bpm, 1), start_s=round(first, 3), beats=rel,
                          downbeats=[round(max(0.0, float(d) - first), 3) for d in marks if d >= first - 0.02],
                          vocal_free=None if avoid is None else not any(b > first for _, b in avoid), grid=grid,
-                         room_s=round(room(first), 2))
+                         room_s=round(room(first), 2), **how)
     if dur < need + 0.5:
         # короткий звук (например, из TikTok): играем с начала по кругу, сетку продлеваем ровным шагом
         base = list(beats) or [0.0]
@@ -131,7 +138,7 @@ def analyze(path: Path, length_s: float, rng: random.Random,
         down = [round(b, 3) for i, b in enumerate(rel) if i % 4 == 0]
         return Track(file=path.name, title=Path(path.name).stem, bpm=round(bpm, 1), start_s=0.0,
                      beats=[round(float(b - first), 3) for b in rel], downbeats=[round(float(b - first), 3) for b in down],
-                     looped=True, grid=grid)
+                     looped=True, grid=grid, **how)
     # кандидаты начала: сильные доли, после которых хватает трека (Beat This! — настоящие первые доли тактов)
     if downs is not None and len(downs) > 2:
         starts = [float(d) for d in downs if d + need < dur and d > 3.0] or [0.0]
@@ -185,7 +192,7 @@ def analyze(path: Path, length_s: float, rng: random.Random,
         down = [round(max(0.0, float(d) - start), 3) for d in downs if start - 0.02 <= d < start + need]
         return Track(file=path.name, title=Path(path.name).stem, bpm=round(bpm, 1), start_s=round(start, 3),
                      beats=rel, downbeats=down, vocal_free=vocal_free, steady=bool(calm), grid=grid,
-                     room_s=round(room(start), 2))
+                     room_s=round(room(start), 2), **how)
     rel = [round(float(b) - start, 3) for b in beats if start <= b < start + need]
     first_idx = int(np.argmin(np.abs(beats - start))) if len(beats) else 0
     down = [round(float(b) - start, 3) for i, b in enumerate(beats) if start <= b < start + need and (i - first_idx) % 4 == 0]
