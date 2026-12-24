@@ -213,6 +213,11 @@ def sweeps(cues: list[dict], specs: list[dict], fps: int, sfx_dir: Path, tag: st
     return names
 
 
+def goes_on(clips: list[dict], i: int) -> bool:
+    """План i — та же 3D-сцена дальше (сменилась только надпись): склейки зритель не видит."""
+    return 0 < i < len(clips) and bool(clips[i].get("act") and clips[i - 1].get("act")) and clips[i - 1].get("lib3d") == clips[i].get("lib3d")
+
+
 def add(cues: list[dict], clips: list[dict], segments: list, fps: int, sfx_dir: Path, tag: str = "",
         log=print) -> list[str]:
     """Звук сцены — на её бит. → имена собранных файлов (для библиотеки звуков, вид «scene»)."""
@@ -221,11 +226,10 @@ def add(cues: list[dict], clips: list[dict], segments: list, fps: int, sfx_dir: 
         shot = str(cl.get("lib3d") or "").rsplit("_", 1)[0]
         if not shot.startswith(("sc_sea_", "sc_mo_", "sc_mx_", "sc_st_")):
             continue
-        after = lambda i: clips[i].get("act") and i > 0 and clips[i - 1].get("act") and clips[i - 1]["lib3d"] == clips[i]["lib3d"]      # noqa: E731
-        if after(k):                                        # второй бит той же сцены: её звук уже стоит одним файлом
+        if goes_on(clips, k):                               # второй бит той же сцены: её звук уже стоит одним файлом
             continue
         dur = cl["durationInFrames"] / fps
-        if k + 1 < len(clips) and after(k + 1):
+        if goes_on(clips, k + 1):
             dur += clips[k + 1]["durationInFrames"] / fps
         try:
             x = track(shot, float(sg.src_start), dur)

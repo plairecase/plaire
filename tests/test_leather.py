@@ -87,7 +87,8 @@ def _plan():
 
 def test_daily_montage_touches_only_our_clips(monkeypatch, tmp_path):
     got = []
-    monkeypatch.setattr(le, "adapt", lambda src, out, names, color, inside: got.append((src.name, out.name, tuple(names))) or (0.8, 2.0, 9.0, 45.0))
+    monkeypatch.setattr(le, "adapt", lambda src, out, names, color, inside, run, home:
+                        got.append((src.name, out.name, tuple(names))) or (0.8, 2.0, 9.0, 45.0))
     monkeypatch.setattr(le, "adapt_turn", lambda src, out, a, b, cut, inside: got.append((src.name, out.name, (a, b), cut)) or
                         {"cognac": (le.Shift(1, 0, 0, 45), le.Shift(0.8, 2, 9, 45))})
     props, segs = _plan()
@@ -102,15 +103,68 @@ def test_daily_montage_touches_only_our_clips(monkeypatch, tmp_path):
     assert [g[0] for g in got] == ["c1.mp4", "tr_hover_cognac_v3.webm"]
 
 
+def _names(monkeypatch, tmp_path, scenes, segs, color):
+    """Какие дубли montage передаёт adapt на каждый 3D-клип: [(имена, куски сцены, студия ли)]."""
+    got = []
+    monkeypatch.setattr(le, "adapt", lambda src, out, names, color, inside, run, home: got.append((names, [r.name for r in run], home)))
+    clips = [{"from": 60 * k, "src": f"clips/c{k}.mp4", **({"lib3d": x} if x else {})} for k, x in enumerate(scenes)]
+    le.montage({"clips": clips}, [NS(name=n) for n in segs], tmp_path, color, log=lambda m: None)
+    return got
+
+
 def test_last_scene_after_a_shady_street_keeps_the_studio_tone(monkeypatch, tmp_path):
     street, home = le.near(["IMG_8801.MOV"]), le.near(le.studio("cognac"))
-    assert home[0] > street[0] + 8 and le.studio("black") == []                    # чёрный в сценах — как в рендере
-    got = []
-    monkeypatch.setattr(le, "adapt", lambda src, out, names, color, inside: got.append(names))
-    props = {"clips": [{"from": 0, "src": "clips/c0.mp4"}, {"from": 60, "src": "clips/c1.mp4", "lib3d": "sc_st_toss_cognac"}]}
-    le.montage(props, [NS(name="IMG_8801.MOV"), NS(name="lib3d/sc_st_toss_cognac_v3.mp4")], tmp_path, "cognac", log=lambda m: None)
-    L, a, b = le.near(got[0])
-    assert street[0] + 4 < L < home[0] and a < street[1] and b > street[2]
+    assert home[0] > street[0] + 8
+    segs = ["IMG_8801.MOV", "lib3d/x_cognac_v3.mp4"]
+    (names, _, studio), = _names(monkeypatch, tmp_path, [None, "sc_mo_air_cognac"], segs, "cognac")     # сцена с декорацией
+    L, a, b = le.near(names)
+    assert street[0] + 4 < L < home[0] and a < street[1] and b > street[2] and not studio
+    for color in ("cognac", "black"):                                              # чистая студия — одна во всех роликах
+        (names, _, studio), = _names(monkeypatch, tmp_path, [None, f"sc_st_toss_{color}"], segs, color)
+        assert names == le.studio(color) and studio and le.near(names, color)
+
+
+def test_a_scene_cut_between_two_captions_has_one_tone(monkeypatch, tmp_path):
+    """Проба 24.12: тон мерился по кускам — на невидимой склейке чехол светлел рывком."""
+    segs = ["IMG_8801.MOV", "lib3d/a.mp4", "lib3d/a.mp4", "IMG_1438.MOV"]
+    for scene in ("sc_st_walk_cognac", "sc_mo_air_cognac"):
+        got = _names(monkeypatch, tmp_path, [None, scene, scene, None], segs, "cognac")
+        assert len(got) == 2 and got[0] == got[1] and got[0][1] == ["c1.mp4", "c2.mp4"]
+    got = _names(monkeypatch, tmp_path, ["sc_mo_air_cognac", None, "sc_mo_air_cognac"], ["lib3d/a.mp4", "IMG_8801.MOV", "lib3d/a.mp4"], "cognac")
+    assert [g[1] for g in got] == [["c0.mp4"], ["c2.mp4"]]                          # между ними съёмка — это уже два плана
+
+
+def _flat(rows: dict, n: int = 80) -> np.ndarray:
+    lab = np.vstack([np.tile(np.float32(x), (n, 200, 1)) for x in rows.values()])
+    return np.clip(cv2.cvtColor(lab, cv2.COLOR_LAB2RGB) * 255 + 0.5, 0, 255).astype(np.uint8)
+
+
+def _row(img: np.ndarray, k: int, n: int = 80) -> np.ndarray:
+    return np.median(le._lab(img)[n * k + 25:n * k + 55, 40:160].reshape(-1, 3), axis=0)
+
+
+def test_black_case_in_the_studio_is_deep_black_and_the_shadow_stays():
+    rows = {"стена": (88, 1.5, 9), "тень": (50, 1, 5), "кожа": (20, 0.2, 0), "блик": (42, 0, 0.5), "фольга": (60, 0, 46)}
+    img = _flat(rows)
+    case, shine = le.at_home([img] * 4, "black", False)
+    assert shine is None and case.color == "black" and le.DEEP <= case.deep < 0.75
+    out = le.paint(img, None, home=case)
+    new = [_row(out, k) for k in range(5)]
+    assert abs(new[2][0] - le.near(le.studio("black"), "black")[0]) < 1.5           # кожа — как у настоящего чехла в студии
+    for k in (0, 1, 3, 4):
+        assert np.linalg.norm(new[k] - _row(img, k)) < 1.2                         # стена, тень на ней, блик и фольга — на месте
+    assert le.at_home([out] * 4, "black", False) == (None, None)                    # уже такая — второй раз не темнеет
+
+
+def test_cognac_strap_is_darker_than_the_foil_and_the_leather_stays():
+    rows = {"стена": (88, 1.5, 9), "кожа": (45, 25, 37), "ремешок": (70, 18, 51), "фольга": (62, 2, 46)}
+    img = _flat(rows)
+    out = le.paint(img, None, home=le.Home("cognac"))
+    new = [_row(out, k) for k in range(4)]
+    assert abs(new[2][0] - 70 * le.STRAP_L) < 1.0 and new[2][0] < new[3][0]
+    for k in (0, 1, 3):
+        assert np.linalg.norm(new[k] - _row(img, k)) < 1.0
+    assert le.at_home([img] * 4, "cognac", False) == (None, None)                   # закрытый коньячный — как отрендерен
 
 
 def test_daily_montage_survives_a_failure_and_needs_a_measured_take(monkeypatch, tmp_path):
@@ -174,7 +228,8 @@ def test_foil_table_goes_from_fold_to_glare():
 
 def test_open_scenes_get_their_foil_even_from_a_new_take(monkeypatch, tmp_path):
     got = []
-    monkeypatch.setattr(le, "adapt", lambda src, out, names, color, inside: got.append(inside) or le.Foil(76.0, ((40, 3, 38),) * 5, ((70, 7, 20),) * 5))
+    monkeypatch.setattr(le, "adapt", lambda src, out, names, color, inside, run, home: got.append(inside) or
+                        le.Foil(76.0, ((40, 3, 38),) * 5, ((70, 7, 20),) * 5))
     props, segs = _plan()
     props["clips"][1]["lib3d"], props["sweeps"] = "sc_st_lid_cognac", []
     said = []
@@ -216,6 +271,7 @@ def test_switch_and_wiring():
     assert cfg["match_leather"] is True
     s = (ROOT / "scripts/make_videos.py").read_text(encoding="utf-8")
     assert s.index("shutil.copyfile(get_src(st_[key_])") < s.index("leather_mod.montage(") < s.index('d / "_silent.mp4", cfg)')
+    assert s.index("leather_mod.montage(") < s.index("front_matte(p, REMOTION")     # вырезанный чехол — уже в тоне плана под ним
 
 
 @pytest.mark.skipif(not __import__("shutil").which("ffmpeg"), reason="нет ffmpeg")

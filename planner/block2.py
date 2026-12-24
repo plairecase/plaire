@@ -161,8 +161,8 @@ def events_only(cues: list[dict], cap: int = SFX_MAX) -> list[dict]:
     kept = shut + rest[:max(0, cap - len(shut))]
     # склейки: жадно — каждый раз та, что дальше всех от уже звучащих (при равенстве — раньше)
     while len(kept) < cap and cuts:
-        def room(g):
-            return min((abs(t_of(g) - t_of(k)) for k in kept), default=99.0)
+        def room(g):                                       # звук сцены тихий и длится всю сцену — «вжуху» на её склейке не мешает
+            return min((abs(t_of(g) - t_of(k)) for k in kept if any(c["kind"] != "scene" for _, c in k)), default=99.0)
         best = max(cuts, key=lambda g: (room(g), -t_of(g)))
         cuts.remove(best)
         if room(best) + 1e-6 < EVENT_GAP:

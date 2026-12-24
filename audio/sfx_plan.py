@@ -10,6 +10,8 @@
 """
 from __future__ import annotations
 
+from audio.scene_sound import goes_on
+
 # громкость относительно музыки, дБ
 GAIN = {"whoosh": -9, "magnet": -5, "click": -7, "shutter": -9, "pop": -10, "tick": -13, "hit": -6,
         "flicker": -10, "rise": -9}
@@ -40,7 +42,10 @@ def transitions(props: dict, cues: list[dict], fps: int, hard_stop: tuple[float,
         t = f / fps_
         if hard_stop and hard_stop[0] - 0.1 <= t <= hard_stop[1]:
             continue
-        near = [c for c in out if t - 0.35 <= c["t"] <= t + 0.15]
+        if goes_on(clips, i):                             # 3D-сцена идёт дальше — склейки не видно, и звука нет
+            continue
+        # звук самой сцены (чехол шагает, качается) начинается на склейке, но её не заменяет: мир сменился — «вжух»
+        near = [c for c in out if t - 0.35 <= c["t"] <= t + 0.15 and c["kind"] != "scene"]
         forced = [c for c in near if c.get("force") and c["kind"] not in ("pop", "tick")]
         if clips[i].get("same"):
             # склейка внутри дубля (planner/story): место то же, кадр только подъезжает — тихий мягкий «вжик», не «вжух»;

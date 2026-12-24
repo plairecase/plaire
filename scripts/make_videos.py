@@ -1609,8 +1609,6 @@ def main(argv=None) -> int:
                 timed_ = lines_mod.assign(p.props, p.segments, p.sfx, float(p.bpm))
                 p.text_motion = lines_mod.presets(p.props)
                 print("  надписи: " + "; ".join(timed_ or ["как у ролика по шаблону"]), flush=True)
-                front_matte(p, REMOTION / "public", lambda f: drive.download(
-                    f"{dcfg['state']}/{front_mod.FOLDER}", f, WORK / front_mod.FOLDER / f), lambda f: get_src(f"lib3d/{f}"))
             except Exception as e:                       # noqa: BLE001 — анимация надписей не должна ронять монтаж
                 print(f"  надписи: времена не посчитаны ({str(e)[:120]})", flush=True)
         if not timed_ and any((getattr(p, "script", None) or {}).get(k_) for k_ in ("bank", "story")):
@@ -1661,6 +1659,14 @@ def main(argv=None) -> int:
                                            lambda n_: (picks_mod.VIRTUAL.get(n_) or {}).get("of", n_), p.tone_memo,
                                            log=lambda m: print(m, flush=True))
             timing["тон 3D"] = timing.get("тон 3D", 0) + time.time() - t2_
+        if timed_:
+            # руки и чехол перед буквами вырезаются последними, уже в подогнанном тоне: вырезанный раньше, сырой чехол ложился
+            # поверх покрашенного плана, и на скрытой склейке сцены кожа и фольга меняли цвет рывком (проба 24.12)
+            try:
+                front_matte(p, REMOTION / "public", lambda f: drive.download(
+                    f"{dcfg['state']}/{front_mod.FOLDER}", f, WORK / front_mod.FOLDER / f), lambda f: get_src(f"lib3d/{f}"))
+            except Exception as e:                       # noqa: BLE001 — без вырезки надпись просто поверх чехла
+                print(f"  надпись за чехлом: нет ({str(e)[:120]})", flush=True)
         silent = render(p.props, COMP_ID[p.template], d / "_silent.mp4", cfg)
         timing["рендер"] = timing.get("рендер", 0) + time.time() - t1
         p.quality = {"engines": [], "clips": p.quality_clips}
