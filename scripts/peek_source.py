@@ -6,6 +6,7 @@
 
     python scripts/peek_source.py "IMG_7027.MOV" [--fps 4] [--from 0] [--to 0]
     python scripts/peek_source.py "Done/2026-12-21" --fps 2      # готовые ролики дня (все .mp4 папки)
+    python scripts/peek_source.py Done                           # лёгкая копия и кадр новых роликов последних дней — для CRM
     python scripts/peek_source.py "*" --fps 4                    # все исходники базы → peek/eye_<имя>_<n>.jpg
     python scripts/peek_source.py "IMG_1948.MOV,IMG_8801.MOV"    # несколько исходников — так же
     python scripts/peek_source.py "IMG_1955.mov@1.5+2.9,IMG_8801.MOV@2.6"   # отдельные кадры 1080 px → peek/full_<имя>_<с>.jpg
@@ -16,13 +17,22 @@
 
 Готовые ролики (имя — папка в Done): владелец 21.12 «пересмотри всю систему монтажа как критик» — ролик больше
 10 МБ через коннектор Диска не открыть, а критику нужны кадры того, что вышло. Ролик только читается.
+
+«Done» целиком — владелец 24.12 «пусть ролики загружаются каждый день с нашей системы монтажа»: страница «CRM Plaire»
+сама показывает ролик дня, но файл больше 10 МБ ей не отдают. После каждого монтажа (peek.yml, workflow_run) рядом с
+листами появляются Done__<день>__<номер>__video_music_small.mp4 (720 px) и …_poster.jpg (кадр). В Done ничего не пишется:
+картинку в папке ролика «Plaire — публикации» приняла бы за обложку. Время копии = время ролика: заменили ролик —
+времена разошлись, страница старую копию не покажет, а следующий запуск сделает новую.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,6 +42,9 @@ from analyze import drive                      # noqa: E402
 from planner import media                      # noqa: E402
 
 FONT = str(ROOT / "remotion/public/fonts/TikTokSans-600-normal.ttf")      # свой шрифт — без установки пакетов
+LIGHT_MAX = 9_500_000      # коннектор Диска отдаёт странице файлы до 10 МБ
+COPY_DAYS = 14             # за сколько последних дней делать копии
+POSTER_AT = 0.8            # кадр для ленты, с: хук уже стоит, картинка ещё от первого плана
 
 
 def sheet_filter(fps: float, hdr: bool, tonemap: str, cols: int, rows: int, font: str | None) -> str:
@@ -127,6 +140,8 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     cfg = json.loads((ROOT / "config.json").read_text())
     dcfg = cfg["drive"]
+    if a.name.rstrip("/") == dcfg["done"]:
+        return copies(cfg)
     if a.name.split("/")[0] == dcfg["done"]:
         return done_sheets(a, cfg)
     if "@" in a.name:
@@ -169,6 +184,65 @@ def _duration(path: Path) -> float:
         return 0.0
 
 
+def _ffmpeg(args: list[str], out: Path) -> str:
+    """→ "" или причина, почему файл не получился."""
+    r = subprocess.run(["ffmpeg", "-v", "error", "-y", *args, str(out)], capture_output=True, text=True)
+    return "" if r.returncode == 0 and out.exists() else (r.stderr or "нет файла").strip()[-400:]
+
+
+def light(src: Path, out: Path) -> str:
+    """Лёгкая копия со звуком, 720 px, всегда меньше LIGHT_MAX (длинному ролику — сильнее сжатие)."""
+    for crf in ("21", "26", "31"):
+        err = _ffmpeg(["-i", str(src), "-vf", "scale=720:-2,format=yuv420p", "-c:v", "libx264", "-crf", crf,
+                       "-preset", "medium", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart"], out)
+        if err or out.stat().st_size <= LIGHT_MAX:
+            return err
+    return f"копия больше {LIGHT_MAX / 1e6:g} МБ и при самом сильном сжатии"
+
+
+def _stamp(modtime: str) -> float:
+    """Время с Диска → секунды; доли секунды у rclone бывают длиннее, чем берёт fromisoformat, — их отбрасываем."""
+    return datetime.fromisoformat(re.sub(r"\.\d+", "", modtime).replace("Z", "+00:00")).timestamp()
+
+
+def copies(cfg: dict) -> int:
+    """Лёгкая копия и кадр каждого ролика Done/<день>/<номер> за последние дни — только чего ещё нет или что устарело."""
+    dcfg = cfg["drive"]
+    folder = f"{dcfg['state']}/peek"
+    have = {x["Name"]: x.get("ModTime") for x in drive.list_files(folder, missing_ok=True)}
+    vids = [x for x in drive.list_files_recursive(dcfg["done"])
+            if re.fullmatch(r"\d{4}-\d\d-\d\d/\d{1,3}/video_music\.mp4", x["Path"])]
+    days = sorted({x["Path"][:10] for x in vids}, reverse=True)[:COPY_DAYS]
+    vids = sorted((x for x in vids if x["Path"][:10] in days), key=lambda x: x["Path"], reverse=True)
+    work = ROOT / "work" / "peek"
+    made = bad = 0
+    for x in vids:
+        t = _stamp(x["ModTime"])
+        flat = (dcfg["done"] + "/" + x["Path"][:-4]).replace("/", "__")
+        jobs = [n for n in (f"{flat}_poster.jpg", f"{flat}_small.mp4") if not have.get(n) or abs(_stamp(have[n]) - t) > 2]
+        if not jobs:
+            continue
+        src = work / "done" / f"{flat}.mp4"
+        try:
+            drive.download(dcfg["done"], x["Path"], src, x.get("Size"), x.get("ID"))
+            for n in jobs:
+                out = work / n
+                err = light(src, out) if n.endswith(".mp4") else _ffmpeg(
+                    ["-ss", str(POSTER_AT), "-i", str(src), "-vf", "scale=360:-2", "-frames:v", "1", "-q:v", "4"], out)
+                if err:
+                    raise RuntimeError(err)
+                os.utime(out, (t, t))
+                drive.upload(out, f"{folder}/{n}")
+                print(f"{n}: {out.stat().st_size // 1024} КБ")
+            made += 1
+        except Exception as e:                               # один ролик не помешает остальным
+            bad += 1
+            print(f"{x['Path']}: копия не получилась: {e}")
+        src.unlink(missing_ok=True)
+    print(f"копии для CRM: роликов {len(vids)} за {len(days)} дн., сделано {made}, не получилось {bad}")
+    return 1 if bad else 0
+
+
 def done_sheets(a, cfg: dict) -> int:
     """Все .mp4 папки Done/<день> (с подпапками) → по листу на ролик: _autoedit_state/peek/<путь через __>.jpg, и лёгкая копия
     со звуком рядом: <путь через __>_small.mp4."""
@@ -192,16 +266,15 @@ def done_sheets(a, cfg: dict) -> int:
         rows = max(1, (n + cols - 1) // cols)
         out = work / f"{flat}.jpg"
         vf = sheet_filter(a.fps, False, cfg["render"]["hdr_tonemap"], cols, rows, font)
-        cmd = ["ffmpeg", "-v", "error", "-y", "-copyts", "-ss", f"{a.t0:.2f}"] + (["-to", f"{t1:.2f}"] if a.t1 else []) \
-            + ["-i", str(src), "-vf", vf, "-frames:v", "1", "-q:v", "3", str(out)]
-        light = work / f"{flat[:-4]}_small.mp4"
-        copy = ["ffmpeg", "-v", "error", "-y", "-i", str(src), "-vf", "scale=720:-2,format=yuv420p", "-c:v", "libx264", "-crf", "21",
-                "-preset", "medium", "-c:a", "aac", "-b:a", "160k", str(light)]
-        for what, args, got in (("лист", cmd, out), ("копия", copy, light)):
-            r = subprocess.run(args, capture_output=True, text=True)
-            if r.returncode != 0 or not got.exists():
-                print(f"{x['Path']}: {what}: ffmpeg: " + (r.stderr or "")[-400:])
+        cmd = ["-copyts", "-ss", f"{a.t0:.2f}"] + (["-to", f"{t1:.2f}"] if a.t1 else []) \
+            + ["-i", str(src), "-vf", vf, "-frames:v", "1", "-q:v", "3"]
+        small = work / f"{flat[:-4]}_small.mp4"
+        for what, got, err in (("лист", out, _ffmpeg(cmd, out)), ("копия", small, light(src, small))):
+            if err:
+                print(f"{x['Path']}: {what}: ffmpeg: {err}")
                 continue
+            if got is small and x.get("ModTime"):            # по этому времени CRM узнаёт, что копия от этого ролика
+                os.utime(got, (_stamp(x["ModTime"]),) * 2)
             drive.upload(got, f"{dcfg['state']}/peek/{got.name}")
         print(f"{flat}: {n} кадров ({a.fps:g} к/с, {a.t0:.1f}–{t1:.1f} с) → {dcfg['state']}/peek/")
     return 0

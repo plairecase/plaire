@@ -1,13 +1,19 @@
 # Раскадровка одного исходника с отметками времени → Google Диск, _autoedit_state/peek/<имя>.jpg.
 # Чтобы найти момент, который владелец назвал словами («7027, тут хороший момент доставания из кармана»), и
 # вписать его в config.owner_picks. Исходник только читается; кадры — только на Диске (репозиторий публичный).
+#
+# После каждого монтажа (workflow_run) — лёгкая копия и кадр новых роликов из Done: их показывает «CRM Plaire»
+# (владелец 24.12: «пусть ролики загружаются каждый день с нашей системы монтажа»). Файл больше 10 МБ странице не отдают.
 name: Раскадровка исходника
 
 on:
+  workflow_run:
+    workflows: ["Ролики дня", "ИИ-агенты (вечер)", "Ролики (вручную)"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       name:
-        description: "Имя файла в Videos (IMG_7027.MOV), несколько через запятую, * — все, или папка Done/2026-12-21"
+        description: "Имя файла в Videos (IMG_7027.MOV), несколько через запятую, * — все, папка Done/2026-12-21, или Done — копии новых роликов для CRM"
         required: true
       fps:
         description: "Кадров в секунду на листе"
@@ -23,7 +29,8 @@ on:
         default: "0"
 
 concurrency:
-  group: plaire-peek            # своя очередь: утренний монтаж (plaire-autoedit) не ждёт
+  # своя очередь: утренний монтаж (plaire-autoedit) не ждёт; у копий для CRM — отдельная, чтобы не снять чужой ручной запуск
+  group: ${{ github.event_name == 'workflow_run' && 'plaire-copies' || 'plaire-peek' }}
   cancel-in-progress: false
 
 permissions:
@@ -50,8 +57,8 @@ jobs:
         run: bash scripts/setup_rclone.sh
       - name: Раскадровка → Диск
         env:
-          IN_NAME: ${{ inputs.name }}
-          IN_FPS: ${{ inputs.fps }}
-          IN_FROM: ${{ inputs.from }}
-          IN_TO: ${{ inputs.to }}
+          IN_NAME: ${{ inputs.name || 'Done' }}
+          IN_FPS: ${{ inputs.fps || '4' }}
+          IN_FROM: ${{ inputs.from || '0' }}
+          IN_TO: ${{ inputs.to || '0' }}
         run: python3 scripts/peek_source.py --fps "$IN_FPS" --from "$IN_FROM" --to "$IN_TO" -- "$IN_NAME"
