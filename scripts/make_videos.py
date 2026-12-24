@@ -682,6 +682,24 @@ def out_of_time(elapsed_s: float, budget_s: float, hard_s: float, director_redo:
     return not (director_redo and elapsed_s <= hard_s)
 
 
+def crash_note(ex: BaseException) -> str:
+    """Что и где упало — в лог: «leather.py:345 KeyError: 'pre'». Id файлов Диска из текста вырезаны: лог публичный."""
+    tb = ex.__traceback__
+    while tb is not None and tb.tb_next is not None:
+        tb = tb.tb_next
+    where = f"{Path(tb.tb_frame.f_code.co_filename).name}:{tb.tb_lineno} " if tb else ""
+    last = (re.sub(r"\x1b\[[0-9;]*m", "", str(ex)).strip().splitlines() or [""])[-1]
+    return f"{where}{type(ex).__name__}: " + re.sub(r"[\w-]{25,}", "…", last)[:300]
+
+
+def after_crash(sc: dict, n: int) -> dict:
+    """Сборка упала n-й раз → что пробовать дальше. Повтор с тем же самым падает там же (24.12: пролёт cut_float уронил бы
+    все три попытки, и день остался бы без ролика): сначала тот же ролик без 3D-перехода, потом — запасной сценарий дня."""
+    if n >= 2 and sc.get("fallback"):
+        return sc["fallback"]
+    return {**sc, "tr3d_off": "сборка с ним упала"}
+
+
 def mark_expired(xmas, today: dt.date, cutoff, promo: bool) -> list[str]:
     """Праздники 2.2/2.3: манифесты дней сезона до сегодня; что уже вышло — по `_publish/done` (только чтение)."""
     cfg = json.loads((ROOT / "config.json").read_text())
@@ -1664,9 +1682,13 @@ def main(argv=None) -> int:
             # 3D-чехол рядом с настоящим — в тоне настоящего (render3d/leather); съёмка не меняется
             t2_ = time.time()
             p.tone_memo = getattr(p, "tone_memo", {})
-            p.tone3d = leather_mod.montage(p.props, p.segments, REMOTION / "public", p.color,
-                                           lambda n_: (picks_mod.VIRTUAL.get(n_) or {}).get("of", n_), p.tone_memo,
-                                           log=lambda m: print(m, flush=True))
+            try:
+                p.tone3d = leather_mod.montage(p.props, p.segments, REMOTION / "public", p.color,
+                                               lambda n_: (picks_mod.VIRTUAL.get(n_) or {}).get("of", n_), p.tone_memo,
+                                               log=lambda m: print(m, flush=True))
+            except Exception as e:                       # noqa: BLE001 — тон — украшение: из-за него ролик дня не срывается
+                p.tone3d = []
+                print(f"  тон 3D-чехла: не подогнан ({type(e).__name__}: {str(e)[:120]})", flush=True)
             timing["тон 3D"] = timing.get("тон 3D", 0) + time.time() - t2_
         if timed_:
             # руки и чехол перед буквами вырезаются последними, уже в подогнанном тоне: вырезанный раньше, сырой чехол ложился
@@ -2866,7 +2888,15 @@ def main(argv=None) -> int:
             if attempt and director_redo and time.time() - t0 > budget_s:
                 print(f"  время на попытки вышло ({budget_s // 60} мин), но пересборку по правкам режиссёра делаю "
                       f"(предел {hard_s // 60} мин)", flush=True)
-            p = make_script_plan(vi) if scripts else make_plan(vi, style, purpose)
+            try:
+                p = make_script_plan(vi) if scripts else make_plan(vi, style, purpose)
+            except Exception as ex:                      # noqa: BLE001 — ошибка в плане — не конец дня: следующая попытка
+                if not scripts:
+                    raise
+                render_fail += 1
+                print(f"  план {scripts[vi]['id']} упал: {crash_note(ex)}", flush=True)
+                scripts[vi] = after_crash(scripts[vi], render_fail)
+                continue
             if not p and scripts and ctx.gates and not ctx.gates.get("relaxed") and gate_skips:
                 # Блок 1: ни один сценарий цепочки не прошёл ворота (нет хука-доказательства / хука с движением) —
                 # лучше ролик с пометкой «не публиковать», чем день без ролика
@@ -2890,16 +2920,20 @@ def main(argv=None) -> int:
             wname = f"{len(results) + 1:02d}_{p.template}_{p.purpose}__a{attempt + 1}"
             tried.append(wname)
             if render_fail:
-                p.notes.append("рендер с 3D-моделью (Three.js) упал — ролик собран без неё")
+                p.notes.append("рендер с 3D-моделью (Three.js) упал — ролик собран без неё" if not scripts else
+                               "первая сборка упала — ролик собран с заменой (причина в логе)")
             try:
                 r = produce(p, wname)
             except Exception as ex:                      # noqa: BLE001
                 # предпросмотр 30.12: рендер упал на 3D-пролёте (Three.js «createInterpolant») — запуск кончался
                 # ошибкой, день остался бы без ролика. Повтор слота — без 3D-модели Three.js (пролёт, 3D-переходы,
                 # 3D-биты); снова упал — следующая попытка как обычно
-                last_ = re.sub(r"\x1b\[[0-9;]*m", "", str(ex)).strip().splitlines() or [type(ex).__name__]
-                print(f"  рендер {wname} упал: {last_[-1][:300]} → повтор без 3D-модели (Three.js)", flush=True)
                 render_fail += 1
+                if scripts:
+                    scripts[vi] = after_crash(scripts[vi], render_fail)
+                print(f"  рендер {wname} упал: {crash_note(ex)} → повтор "
+                      + ("без 3D-модели (Three.js)" if not scripts else "без 3D-перехода" if scripts[vi].get("tr3d_off")
+                         else f"с запасным сценарием {scripts[vi]['id']}"), flush=True)
                 ctx.models = {}
                 continue
             r["attempts"] = attempt + 1

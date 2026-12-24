@@ -30,10 +30,11 @@ SHOTS = {
     "tr_cards": ("чехлы пролетают волной, как брошенные карты, и на миг закрывают весь кадр", 35, "alpha"),
     "tr_doors": ("кадр закрывается, как чехол: две створки из чехлов захлопываются со щелчком магнита и уходят от нас", 22, "alpha"),
     "tr_open": ("чехол влетает, раскрывается к зрителю и захлопывается на лету", 36, "alpha"),
+    "tr_fly": ("чехол проносится через кадр с креном, у склейки — ближе всего к нам", 19, "alpha"),
 }
-CUT = {"tr_hover": 16, "tr_slam": 8, "tr_cards": 18, "tr_doors": 8, "tr_open": 18}
+CUT = {"tr_hover": 16, "tr_slam": 8, "tr_cards": 18, "tr_doors": 8, "tr_open": 18, "tr_fly": 10}
 # что делает съёмка под чехлом: whip — рывок за ним, impact — удар меняет план, cover — кадр закрыт, склейки не видно
-WORLD = {"tr_hover": "whip", "tr_slam": "impact", "tr_cards": "cover", "tr_doors": "cover", "tr_open": "whip"}
+WORLD = {"tr_hover": "whip", "tr_slam": "impact", "tr_cards": "cover", "tr_doors": "cover", "tr_open": "whip", "tr_fly": "whip"}
 OPENING, SHADOW = ("tr_open",), ("tr_slam",)                       # видно, что внутри; тень чехла ложится на съёмку
 LENS, DIST = 85.0, 51.5                                            # мм и см: кадр у экрана — 12,3 × 21,8 см
 HALF_H = 18.0 / LENS * DIST
@@ -179,7 +180,16 @@ def _fly(t: float, d: int):
     return at, _q((Y, d * 7.0 * math.cos(3.0 * t) - 30.0 * d * t ** 3), (X, 9.0 - 40.0 * t ** 3 - 6.0 * wide), (Z, -14.0 * wide - 260.0 * d * t ** 3))
 
 
-MOVE = {"tr_hover": _hover, "tr_slam": _slam, "tr_cards": _cards, "tr_doors": _doors, "tr_open": _fly}
+def _pass(t: float, d: int):
+    """Прежний пролёт cut_float (владелец 19.12: «Пролёт нравится, оставляй») — той же кожей и светом, что остальные виды:
+    лицом к нам через кадр, с креном по ходу; у склейки ближе всего и чуть медленнее — успеваешь прочесть PLAIRE. Чехол
+    чуть смотрит на лампу (вверх и влево), поэтому блик за время пролёта пробегает по коже."""
+    near = math.exp(-(t / 0.17) ** 2)
+    at = (-d * _through(t, 12.2, 0.30, 0.22), 5.0 * (1.0 - near), 0.9 - 14.0 * t * t)
+    return at, _q((Y, d * 28.0 * t), (X, -4.0), (Z, -5.0 - d * 12.0 * t))
+
+
+MOVE = {"tr_hover": _hover, "tr_slam": _slam, "tr_cards": _cards, "tr_doors": _doors, "tr_open": _fly, "tr_fly": _pass}
 
 
 def poses(shot: str, color: str) -> dict:

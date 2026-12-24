@@ -2,7 +2,8 @@
 
 Владелец 22.12: «Я хочу чтобы 3д видео были вместе с моими роликами а также были иногда переходы с 3д моделью и SFX»,
 «И чтобы было разнообразие 3д роликов с 3д переходами!». Клипы без фона — render3d/transitions.py (tr_*); прежний
-пролёт cut_float (planner/hybrid._sweep) — один из видов и запас, когда клипов ещё нет.
+пролёт cut_float (planner/hybrid._sweep) — запас, когда клипов ещё нет: tr_fly — тот же пролёт, но с кожей и светом
+остальных видов, и в очереди он стоит на месте прежнего.
 
 Очередь — тот вид, которого дольше не было (used.json → days[].tr3d), при равенстве — по id сценария. После
 rest_after роликов подряд с переходом — ролик без него, если другое 3D в нём есть («иногда»). Переход не ставим, если
@@ -16,15 +17,15 @@ from functools import lru_cache
 from agents.beats import reading_s
 from render3d import transitions as tr
 
-FLY = "fly"                # прежний пролёт cut_float
+FLY, PASS = "fly", "tr_fly"                  # пролёт: прежний клип cut_float и он же новым рендером
 REST_AFTER = 3
 SHARE = 0.45               # переход занимает не больше этой доли соседнего плана
 ZONE_MID = (0.25, 0.30, 0.75, 0.70)          # середина кадра: x0, y0, x1, y1 — здесь настоящий чехол
 # «вжух» перехода: секунды до склейки, громкость, какие файлы (у каждого вида — свои)
 WHOOSH = {"tr_hover": (0.10, -12, ("whoosh", "swoosh")), "tr_slam": (0.28, -13, ("swoosh", "swish")),
           "tr_cards": (0.30, -15, ("swish", "swipe", "slide")), "tr_doors": (0.33, -14, ("whoosh", "air")),
-          "tr_open": (0.30, -13, ("swhoosh", "whoosh"))}
-ABOUT = {FLY: "пролёт чехла", "tr_hover": "чехол зависает, пока мир проносится", "tr_slam": "чехол падает на кадр",
+          "tr_open": (0.30, -13, ("swhoosh", "whoosh")), PASS: (0.10, -12, ("swoosh", "swhoosh", "whoosh"))}
+ABOUT = {FLY: "пролёт чехла", PASS: "пролёт чехла", "tr_hover": "чехол зависает, пока мир проносится", "tr_slam": "чехол падает на кадр",
          "tr_cards": "волна чехлов закрывает кадр", "tr_doors": "кадр закрывается, как чехол, со щелчком",
          "tr_open": "чехол раскрывается на лету"}
 NOTE = ("At one cut a rendered 3D model of the same case (sometimes many cases of both colours) passes in front of the "
@@ -52,8 +53,11 @@ def queue(lib: dict, color: str, past: list, sid: str, allow_open: bool = True, 
     """Виды по очереди: дольше всех не бывший — первый; раскрытие чехла — только когда можно (раз в неделю); skip —
     виды, которые режиссёр попросил заменить в этом ролике."""
     have = [s for s in tr.SHOTS if (lib.get(f"{s}_{color}") or {}).get("file") and (allow_open or s not in tr.OPENING)]
-    have = [s for s in have if s not in (skip or ())] + [FLY]
-    last = {k: i for i, day in enumerate(past) for k in ([FLY] if day is None else day)}
+    fly = PASS if PASS in have else FLY                            # пролёт — один вид: новый клип или, пока его нет, прежний
+    one = lambda k: fly if k in (FLY, PASS) else k                 # noqa: E731 — и в памяти дней он тоже один
+    out = {one(s) for s in skip or ()}
+    have = [s for s in dict.fromkeys([*have, fly]) if s not in out] or [fly]
+    last = {one(k): i for i, day in enumerate(past) for k in ([FLY] if day is None else day)}
     rot = zlib.crc32(sid.encode())
     return sorted(have, key=lambda k: (last.get(k, -1), (have.index(k) - rot) % len(have)))
 

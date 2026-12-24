@@ -103,6 +103,17 @@ def test_daily_montage_touches_only_our_clips(monkeypatch, tmp_path):
     assert [g[0] for g in got] == ["c1.mp4", "tr_hover_cognac_v3.webm"]
 
 
+def test_the_old_pass_has_its_cut_in_the_middle(monkeypatch, tmp_path):
+    """У прежнего пролёта (cut_float) нет поля pre: 24.12 подгонка тона на нём падала — и ролик дня вместе с ней."""
+    got = []
+    monkeypatch.setattr(le, "adapt_turn", lambda src, out, a, b, cut, inside: got.append((src.name, (a, b), cut, inside)) or
+                        {"cognac": (le.Shift(1, 0, 0, 45), le.Shift(0.8, 2, 9, 45))})
+    clips = [{"from": 0, "src": "clips/c0.mp4"}, {"from": 60, "src": "clips/c1.mp4"}]
+    props = {"clips": clips, "sweeps": [{"at": 60, "dur": 14, "startFrom": 30, "src": "lib3d/cut_float_cognac_v3.webm", "color": "cognac"}]}
+    done = le.montage(props, [NS(name="IMG_2012.MOV"), NS(name="IMG_1440.MOV")], tmp_path, "cognac", log=lambda m: None)
+    assert got == [("cut_float_cognac_v3.webm", ("IMG_2012.MOV", "IMG_1440.MOV"), 37, False)] and len(done) == 1
+
+
 def _names(monkeypatch, tmp_path, scenes, segs, color):
     """Какие дубли montage передаёт adapt на каждый 3D-клип: [(имена, куски сцены, студия ли)]."""
     got = []

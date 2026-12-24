@@ -247,3 +247,20 @@ def test_director_rebuild_survives_a_spent_attempt_budget():
     assert out_of_time(42 * m, 40 * m, 75 * m, False)                 # обычная попытка — как раньше
     assert not out_of_time(42 * m, 40 * m, 75 * m, True)              # пересборка по правкам режиссёра — да
     assert out_of_time(80 * m, 40 * m, 75 * m, True)                  # но не позже жёсткого предела (job 110 мин)
+
+
+def test_a_crashed_build_never_repeats_itself():
+    """24.12: сборка на прежнем пролёте падала — и все три попытки упали бы в том же месте: день без ролика."""
+    from scripts.make_videos import after_crash, crash_note
+    spare = {"id": "запас"}
+    sc = {"id": "день", "tr3d_skip": ["tr_slam"], "fallback": spare}
+    once = after_crash(sc, 1)
+    assert once["id"] == "день" and once["tr3d_off"] and "tr3d_off" not in sc         # тот же ролик, но без 3D-перехода
+    assert after_crash(once, 2) is spare                                              # упал и так — запасной сценарий дня
+    assert after_crash({"id": "x"}, 2)["tr3d_off"]                                    # запаса нет — хотя бы без перехода
+    try:
+        json.loads("{")
+    except ValueError as ex:
+        assert crash_note(ex).startswith("decoder.py:") and "JSONDecodeError" in crash_note(ex)
+    long_id = "aB3" * 11                                                              # похоже на id файла Диска: в публичный лог нельзя
+    assert long_id not in crash_note(KeyError(f"{long_id}#0")) and "#0" in crash_note(KeyError(f"{long_id}#0"))

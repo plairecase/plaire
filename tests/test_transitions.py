@@ -66,7 +66,7 @@ def test_every_transition_has_its_own_sound(shot, color):
 
 def test_sounds_differ_and_hits_stand_on_the_cut():
     s = {k: tr.sound(k) for k in tr.SHOTS}
-    assert len({(len(v["taps"]), len(v["clicks"])) for v in s.values()}) == len(s)
+    assert len({(len(v["taps"]), len(v["clicks"]), len(v["air"])) for v in s.values()}) == len(s)
     for k in ("tr_slam", "tr_doors"):
         hit = max(s[k]["taps"], key=lambda t: t[1])
         assert hit[0] == pytest.approx(tr.CUT[k] / 30, abs=0.012)
@@ -103,9 +103,21 @@ def test_kinds_take_turns_and_none_repeats_until_all_were_shown():
     rests = [i for i, k in enumerate(seen) if k is None]
     assert rests == [3, 7, 11, 15, 19, 23]                                       # «иногда»: каждый четвёртый — без перехода
     shown = [k for k in seen if k]
-    assert set(shown[:6]) == set(tr.SHOTS) | {tr3d.FLY}                           # сначала показываются все виды
+    assert set(shown[:6]) == set(tr.SHOTS)                                       # сначала показываются все виды
     assert all(a != b for a, b in zip(shown, shown[1:]))
-    assert shown[0] != tr3d.FLY                                                  # пролёт был все прошлые дни
+    assert shown[0] != tr3d.PASS and tr3d.FLY not in shown                       # пролёт был все прошлые дни; он один вид
+
+
+def test_the_pass_is_one_kind_whatever_clip_draws_it():
+    """Владелец 19.12: «Пролёт нравится, оставляй». Новый рендер стоит в очереди на месте прежнего, а не рядом с ним."""
+    both, old = _tr_lib(), _tr_lib(shots=tuple(s for s in tr.SHOTS if s != tr3d.PASS))
+    past = [["tr_hover"], ["tr_slam"], [tr3d.FLY], ["tr_cards"], ["tr_doors"], ["tr_open"]]
+    q = tr3d.queue(both, "cognac", past, "a")
+    assert q == ["tr_hover", "tr_slam", tr3d.PASS, "tr_cards", "tr_doors", "tr_open"]
+    assert tr3d.queue(old, "cognac", past, "a") == [tr3d.FLY if k == tr3d.PASS else k for k in q]
+    for lib, skip in ((both, [tr3d.FLY]), (both, [tr3d.PASS]), (old, [tr3d.FLY])):   # режиссёр просил другой переход — пролёта нет
+        assert not {tr3d.FLY, tr3d.PASS} & set(tr3d.queue(lib, "cognac", past, "a", skip=skip))
+    assert tr3d.queue({}, "cognac", past, "a", skip=[tr3d.FLY]) == [tr3d.FLY]       # других клипов нет — остаётся он
 
 
 def test_opening_waits_for_its_week():
@@ -163,6 +175,14 @@ def test_without_clips_or_flag_everything_is_as_before():
     hybrid.apply(p, _lib(), BRAND)
     hybrid.apply(q, _lib(), BRAND, tr3d={"past": []})
     assert p.props == q.props and p.sfx == q.sfx and p.hybrid["tr3d"] == tr3d.FLY
+
+
+def test_a_video_can_go_without_a_transition_and_says_why():
+    for why, said in ((True, "так решил режиссёр"), ("сборка с ним упала", "сборка с ним упала")):
+        p = _plan(TEXTS, dur=60)
+        p.script = {"id": "a"}
+        notes = hybrid.apply(p, _tr_lib(), BRAND, tr3d={"past": [None], "rest_after": 3, "off": why})
+        assert p.hybrid["tr3d"] is None and not p.props.get("sweeps") and any(said in n for n in notes)
 
 
 def test_history_reads_old_days():

@@ -342,7 +342,8 @@ def montage(props: dict, segments: list, public: Path, color: str, name_of=lambd
         k = next((i for i, c in enumerate(clips[:len(real)]) if c["from"] == x["at"]), None)
         if k:
             open_ = str(x.get("kind") or Path(x["src"]).name.rsplit("_", 2)[0]) in shows
-            fit(x, [real[k - 1], real[k]], lambda a, b, n, cut=x["pre"], i=open_: adapt_turn(a, b, *n, cut, i), open_)
+            cut = x["pre"] if "pre" in x else int(x.get("startFrom") or 0) + int(x["dur"]) // 2   # прежний пролёт: склейка — посередине
+            fit(x, [real[k - 1], real[k]], lambda a, b, n, cut=cut, i=open_: adapt_turn(a, b, *n, cut, i), open_)
     return done
 
 

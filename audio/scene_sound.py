@@ -165,7 +165,7 @@ def main_hit(shot: str, start: float, dur: float) -> float | None:
 
 
 # 3D-переходы (render3d/transitions): доля воздуха к ударам; громкость главного удара к удару музыки рядом, дБ
-AIR = {"tr_hover": 1.0, "tr_slam": 0.10, "tr_cards": 0.10, "tr_doors": 0.09, "tr_open": 0.12}
+AIR = {"tr_hover": 1.0, "tr_slam": 0.10, "tr_cards": 0.10, "tr_doors": 0.09, "tr_open": 0.12, "tr_fly": 1.0}
 SWEEP_OVER = {"tr_slam": 0.0, "tr_cards": -3.0, "tr_doors": -3.0, "tr_open": -4.0}
 SWEEP_TAIL = 0.30                                              # с: отзвук после последнего кадра перехода
 

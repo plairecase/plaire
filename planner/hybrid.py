@@ -496,7 +496,8 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
                      f"{k}→{k + 1}")
     elif rest:
         sweep = None
-        notes.append("гибрид: без 3D-перехода — так решил режиссёр" if tr3d.get("off") else
+        why = tr3d.get("off")
+        notes.append(f"гибрид: без 3D-перехода — {why if isinstance(why, str) else 'так решил режиссёр'}" if why else
                      "гибрид: сегодня без 3D-перехода — был в последних роликах подряд; 3D в ролике — сценой")
     else:
         sweep = _sweep(plan, lib, clips, beats, three_d, C, fps, sid)
