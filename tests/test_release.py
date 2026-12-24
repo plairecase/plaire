@@ -361,6 +361,22 @@ def test_check_after_the_release_does_not_blame_its_own_caption(released, monkey
     assert not [e for e in release.check(released, CFG, DAY, tmp_path) if "повтор" in e or "похож" in e]
 
 
+def test_the_night_run_queues_the_video_of_the_day():
+    """Ролик дня — к утру: сборку ставит ночной запуск после сценария, а не только опаздывающее расписание. Последней из
+    запусков этого шага: в общей очереди новый ждущий запуск вытесняет прежнего."""
+    text = (ROOT / ".github" / "workflows" / "agents_evening.yml").read_text(encoding="utf-8")
+    at = text.index("actions/workflows/daily.yml/dispatches")
+    step = text[text.rindex("- name:", 0, at):text.index("- name:", at)]
+    assert "github.event_name == 'schedule'" in step and "continue-on-error: true" in step       # ручной запуск день не собирает
+    assert "force" not in step                                                                   # ролик уже есть — второго не будет
+    assert text.index("python -m agents.evening") < at and text.rindex("/dispatches") > text.index("videos.yml/dispatches")
+    assert "actions: write" in text
+    daily = (ROOT / ".github" / "workflows" / "daily.yml").read_text(encoding="utf-8")
+    assert daily.count("- cron:") >= 4 and "workflow_dispatch:" in daily                         # утренние запуски — запас
+    group = "group: plaire-autoedit"
+    assert group in daily and "'plaire-autoedit'" in text
+
+
 def test_workflows_put_and_check():
     text = (ROOT / ".github" / "workflows" / "agents_evening.yml").read_text(encoding="utf-8")
     at = text.index("run: python -m planner.release")

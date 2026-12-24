@@ -146,6 +146,18 @@ jobs:
             -f ref="${{ github.ref_name }}" -f "inputs[scripts]=agents:$d" -f "inputs[vision]=true"
           echo "запущен ролик для сравнения по сценарию агентов на $d"
 
+      # ролик дня — к утру: утренний запуск daily.yml GitHub задерживает на 6–9 часов (24.12: 06:17 → 13:54 UTC), а этот
+      # идёт, когда по Таллину уже новый день. Сценарий готов — сборка встаёт в очередь сразу за этим запуском (общая группа).
+      # Ролик на сегодня уже есть (готовый гибрид) — она сразу закончится; не собралась — утренние запуски остались
+      - name: Ролик дня — сразу после сценария
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/daily.yml/dispatches" -f ref="${{ github.ref_name }}"
+          echo "сборка ролика дня поставлена в очередь"
+
       - name: Отчёт в ветку autoedit-reports
         if: always() && steps.gate.outputs.run == '1'
         run: |
