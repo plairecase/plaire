@@ -16,7 +16,8 @@ KIND = "scene"
 GAIN = {"sc_mo_domino": -5.0, "sc_mo_stack": -4.0,   # стук слышно поверх
         "sc_mo_slide": -4.0, "sc_mo_open": -4.0, "sc_mo_air": -8.0,                           # музыки (замер 22.12);
         "sc_mx_drop": -5.0, "sc_mx_hall": -4.0,
-        **dict.fromkeys(("sc_st_spin", "sc_st_float", "sc_st_sun", "sc_st_lid", "sc_st_toss", "sc_st_push", "sc_st_pile"), -4.0), "sc_st_wave": -5.0, "sc_st_jump": -8.0}
+        **dict.fromkeys(("sc_st_spin", "sc_st_float", "sc_st_sun", "sc_st_lid", "sc_st_toss", "sc_st_push", "sc_st_pile"), -4.0), "sc_st_wave": -5.0, "sc_st_jump": -8.0,
+        "sc_st_tip": -4.0, "sc_st_edge": -12.0}
 OVER = {"sc_mo_air": -6.0, "sc_mx_drop": -3.0, "sc_st_jump": -6.0,                             # дБ к удару музыки рядом;
         **dict.fromkeys(("sc_st_spin", "sc_st_float", "sc_st_sun", "sc_st_lid"), -3.0)}
 OVER_ALL = -1.0                                               # остальные — столько: главный удар стоит на бите, и трек его глушил (22.12)
@@ -29,7 +30,7 @@ def _move(shot: str) -> tuple[np.ndarray, np.ndarray | None, float] | None:
     if shot in day.OPENING:                                  # створка легла (щелчок магнита — отдельно, настоящий) и то, что было до неё
         return ((day.CLICK, 0.95, 0.0, 0.86), *_before(shot)), None, day.SHOTS[shot][1] / 30
     if shot in day.SHOTS:
-        got = ((0.10, 0.5, 0.0, 0.70),) if shot == "sc_st_jump" else day.hits(shot)            # оттолкнулся от бумаги
+        got = {"sc_st_jump": ((0.10, 0.5, 0.0, 0.70),), "sc_st_edge": ()}.get(shot, day.hits(shot))    # оттолкнулся от бумаги; стоит
         return got, mo.glide("sc_mo_slide") if shot == "sc_st_push" else None, day.SHOTS[shot][1] / 30
     if shot in hero.SHOTS:
         return HERO[shot], None, hero.SHOTS[shot][1] / 30
@@ -67,12 +68,13 @@ def _bed(shot: str, total: float, seed: int) -> np.ndarray | None:
     """Всё, что движется без удара: кольца уходят в стену, поднимаются ступени, чехол режет воздух."""
     from render3d import day_scenes as day, hero_scenes as hero
     if shot in day.SHOTS:                                    # створка гонит воздух; крутится по бумаге — шорох; падает — свист
-        way = {"sc_st_spin": day.spin_yaw, "sc_st_sun": lambda c: day.day_sun(c)[0]}.get(shot, lambda c: day.MOVES[shot](c)["at"])
+        way = {"sc_st_spin": day.spin_yaw, "sc_st_sun": lambda c: day.day_sun(c)[0],
+               "sc_st_edge": lambda c: day.edge_camera(c)[0]}.get(shot, lambda c: day.MOVES[shot](c)["at"])
         if shot in day.TAPES:
             return None
         v = _speed(way, total)
         out = {"sc_st_spin": 0.17}.get(shot, 0.0) * physics.scrape(v[::4], total, seed + 2)
-        out = out + {"sc_st_float": 0.12, "sc_st_jump": 0.60, "sc_st_sun": 0.03}.get(shot, 0.0) * physics.air(v, total, seed)
+        out = out + {"sc_st_float": 0.12, "sc_st_jump": 0.60, "sc_st_sun": 0.03, "sc_st_edge": 0.60}.get(shot, 0.0) * physics.air(v, total, seed)
         if shot in day.OPENING:
             out = out + 0.10 * physics.air(np.clip(_speed(lambda c: day.MOVES[shot](min(c, day.CLICK))["flap"], total), 0, 1), total, seed + 4)
         return out

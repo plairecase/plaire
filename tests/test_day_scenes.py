@@ -57,7 +57,7 @@ def test_sun_shines_from_the_front_and_above_the_paper(shot):
 def test_every_case_wears_the_studio_skin_and_a_highlight_only_in_reflections():
     """24.12: рядом с настоящим чехлом 3D-кожа была плоской, чёрная — серой. Свет и тени сцены софтбокс не меняет."""
     src = open(day.__file__, encoding="utf-8").read()
-    assert src.count("hero._act(") == src.count("skin(hero._act(") == 6 and src.count("hero.rig(") == src.count("skin(hero.rig(") == 1
+    assert src.count("hero._act(") == src.count("skin(hero._act(") == 8 and src.count("hero.rig(") == src.count("skin(hero.rig(") == 1
     assert src.count("visible_diffuse = False") == 1 and all("def skin" in day.source_key(s) and "def gloss" in day.source_key(s) for s in day.SHOTS)
     assert all(t["black"]["value"] == 1.0 for t in day.TONE.values())                      # чёрная кожа — чёрная, серой её делает только блик
     assert day.SKIN["cognac"].keys() - day.SKIN["black"].keys() == {"strap", "tone"}
@@ -100,7 +100,8 @@ def test_open_case_is_whole_in_frame_and_the_top_is_free_for_the_caption(shot):
 def test_nothing_jumps_and_the_picture_never_freezes(shot):
     eye = np.array([day.CAMERA[shot](f / FPS)[0] for f in frames(shot)])
     step = np.linalg.norm(np.diff(eye, axis=0), axis=1)
-    assert step.min() > 0.02 and step.max() < 2.0 and eye[:, 2].min() > 5                  # камера едет всё время, без рывков, над бумагой
+    fast = 3.2 if shot == "sc_st_edge" else 2.0                                            # там движется только камера
+    assert step.min() > 0.02 and step.max() < fast and eye[:, 2].min() > 5                 # едет всё время, без рывков, над бумагой
     low = min(body(shot, f / FPS)[:, 2].min() for f in frames(shot))
     assert low > (-0.4 if shot in day.TAPES else -0.05)                                    # чехол не проходит сквозь бумагу
     if shot in day.OPENING:
@@ -151,6 +152,24 @@ def test_packshot_comes_to_rest_with_room_for_the_logo(shot):
     look = np.subtract(*day.CAMERA[shot](n / FPS)[::-1])
     assert face @ -look / np.linalg.norm(look) > 0.45 and up @ (0, 0.6, 0.8) > 0.5              # логотип к зрителю, не вверх ногами
     assert np.ptp(corners(shot, n / FPS)[:, 0]) > (0.42 if shot in ("sc_st_push", "sc_st_wave") else 0.55)       # крупно; где чехлов много — вместе
+
+
+def test_case_tips_over_once_and_lies_with_the_logo_up():
+    """Клонится назад всё быстрее, удар о бумагу — на HIT, отскок меньше трёх градусов; логотип виден и стоя, и лёжа."""
+    th = np.array([90 - np.degrees(np.arcsin(np.clip(mb.spin(day.tip_case(f / FPS)["q"], (0, 0, 1.0))[2], -1, 1))) for f in range(day.SHORT + 1)])
+    k = round(day.HIT["sc_st_tip"] * FPS)
+    assert th[0] < 7 and (np.diff(th[:k]) > 0).all() and th[k - 1] < 88 and (th[k:] > 87).all() and th[-1] > 89.9
+    at = day.hits("sc_st_tip")
+    assert abs(at[0, 0] - day.HIT["sc_st_tip"]) < 1e-6 and at[0, 1] == 1.0 and (at[1:, 1] < 0.3).all()
+    assert all(corners("sc_st_tip", f / FPS)[:, 1].min() * 1920 > 620 for f in range(0, 76, 5))
+
+
+def test_camera_walks_from_the_thin_edge_to_the_logo_and_the_case_stands_still():
+    wide = [np.ptp(corners("sc_st_edge", f / FPS)[:, 0]) for f in range(day.SHORT + 1)]
+    k = round(day.HIT["sc_st_edge"] * FPS)
+    assert wide[0] < 0.10 and wide[k] > 0.45 and wide[-1] == max(wide)                       # тонкая полоска → лицо целиком
+    poses = [day.edge_case(f / FPS) for f in range(day.SHORT + 1)]
+    assert all((p["at"] == poses[0]["at"]).all() and (p["q"] == poses[0]["q"]).all() for p in poses) and day.hits("sc_st_edge") is None
 
 
 @LAST

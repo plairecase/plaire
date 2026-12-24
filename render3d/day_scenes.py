@@ -15,7 +15,8 @@
 
     sc_st_toss    подбросили, как монету: лёг логотипом вверх      sc_st_jump    подпрыгнул с оборотом и завис над своей тенью
     sc_st_push    прокатился по бумаге, толкнул второй и замер     sc_st_pile    чехлы ложатся стопкой, главный — сверху
-    sc_st_wave    ряд чехлов падает волной
+    sc_st_wave    ряд чехлов падает волной                        sc_st_tip     стоял — лёг на спину, логотипом вверх
+    sc_st_edge    стоит, движется камера: тонкое ребро поворачивается лицом
 
 Правила — как в hero_scenes: ни букв, ни цифр, ни летающих упаковок; тела с весом, движение гаснет само и не замирает.
 Верх кадра пустой: там плоская надпись монтажа. Щелчок и удары (HIT) монтаж ставит на долю музыки.
@@ -47,10 +48,12 @@ SHOTS = {
     "sc_st_push": ("чехол скользит по бумаге, толкает второй и замирает (физика)", SHORT, "scene"),
     "sc_st_pile": ("чехлы ложатся стопкой, последним — главный, логотипом к зрителю (физика)", SHORT, "scene"),
     "sc_st_wave": ("ряд чехлов падает волной от зрителя (физика)", SHORT, "scene"),
+    "sc_st_tip": ("чехол стоит, клонится назад и ложится на спину логотипом вверх", SHORT, "scene"),
+    "sc_st_edge": ("чехол стоит неподвижно, камера обходит его: тонкое ребро, потом лицо с логотипом", SHORT, "scene"),
 }
 OPENING = {"sc_st_spin", "sc_st_float", "sc_st_sun", "sc_st_lid"}      # раскрыт → закрылся: середина истории
 HIT = {**dict.fromkeys(OPENING, CLICK), "sc_st_toss": 0.94, "sc_st_jump": 0.60, "sc_st_push": 0.62, "sc_st_pile": 1.28,
-       "sc_st_wave": 1.29}                                          # секунда главного удара от начала клипа
+       "sc_st_wave": 1.29, "sc_st_tip": 0.70, "sc_st_edge": 0.86}   # секунда главного удара от начала клипа
 _ROOM = {"set": "чистая студия, бумажный фон"}
 SCENES = {                                                         # shut — чехол закрывается на этой секунде, до неё раскрыт
     s: {**_ROOM, "light": light, "camera": cam, "action": act, "accent": HIT[s], **({"shut": HIT[s]} if s in OPENING else {"end_at": end})}
@@ -63,7 +66,9 @@ SCENES = {                                                         # shut — ч
         ("sc_st_jump", "солнце слева", "прямо, медленно обходит", "подпрыгивает и зависает", 0.80),
         ("sc_st_push", "солнце слева", "сверху в 3/4, плывёт", "скользит, толкает второй", 0.80),
         ("sc_st_pile", "солнце слева", "сверху в 3/4, наезд", "ложатся стопкой", 0.82),
-        ("sc_st_wave", "солнце слева", "низкая, едет за волной", "падают волной", 0.66))}
+        ("sc_st_wave", "солнце слева", "низкая, едет за волной", "падают волной", 0.66),
+        ("sc_st_tip", "солнце слева", "сбоку, поднимается над лежащим", "клонится и ложится", 0.80),
+        ("sc_st_edge", "солнце слева", "обходит от ребра к лицу", "стоит", 0.80))}
 FSTOP = {**dict.fromkeys(SHOTS, 2.8), "sc_st_wave": 2.0}
 # кожа — как в студийных дублях владельца (закрытый чехол, Lab: IMG_1438 — L 31/40/48, a 22, b 31; IMG_1384 — L 1/9/21). Чёрная — чёрная:
 # серой её делает только блик (gloss), а не краска
@@ -77,7 +82,8 @@ GLOW = {"cognac": (5.5, (1.0, 0.84, 0.64)), "black": (5.5, (0.96, 0.98, 1.0))}  
 WHITE, SAND, STONE = "#ECE6DE", "#E4DACD", "#E1DDD5"               # бумага: как в настоящей студии владельца, песочнее, серее
 PAL = {s: {"cognac": a, "black": b} for s, a, b in (
     ("sc_st_spin", WHITE, SAND), ("sc_st_float", SAND, STONE), ("sc_st_sun", WHITE, WHITE), ("sc_st_lid", WHITE, STONE),
-    ("sc_st_toss", STONE, WHITE), ("sc_st_jump", SAND, WHITE), ("sc_st_push", WHITE, SAND), ("sc_st_pile", SAND, STONE), ("sc_st_wave", WHITE, WHITE))}
+    ("sc_st_toss", STONE, WHITE), ("sc_st_jump", SAND, WHITE), ("sc_st_push", WHITE, SAND), ("sc_st_pile", SAND, STONE), ("sc_st_wave", WHITE, WHITE),
+    ("sc_st_tip", WHITE, SAND), ("sc_st_edge", SAND, STONE))}
 # солнце: азимут от +X против часовой (−90 — от камеры) и высота, °; reach — радиус светлого круга, см: дальше свет мягко гаснет
 # Солнце сбоку и невысоко: рельеф кожи, строчка и тиснение читаются, тень длинная (проба 24.12: свет в лоб — чехол плоский)
 LIGHT = {"sc_st_spin": {"sun": (-156.0, 28.0), "reach": 58.0, "power": 1.15}, "sc_st_float": {"sun": (-148.0, 40.0), "reach": 80.0, "power": 1.08},
@@ -86,7 +92,9 @@ LIGHT = {"sc_st_spin": {"sun": (-156.0, 28.0), "reach": 58.0, "power": 1.15}, "s
          "sc_st_toss": {"sun": (-150.0, 30.0), "reach": 74.0, "power": 1.2},
          "sc_st_jump": {"sun": (-142.0, 55.0), "aim": (0.0, 12.0, 4.0), "reach": 90.0, "power": 1.0},
          "sc_st_push": {"sun": (-154.0, 28.0), "reach": 70.0, "power": 1.2}, "sc_st_pile": {"sun": (-154.0, 29.0), "reach": 74.0, "power": 1.2},
-         "sc_st_wave": {"sun": (-160.0, 29.0), "aim": (2.0, 14.0, 4.0), "reach": 96.0, "power": 1.15, "gloss": (6.0, -26.0, 0.5)}}
+         "sc_st_wave": {"sun": (-160.0, 29.0), "aim": (2.0, 14.0, 4.0), "reach": 96.0, "power": 1.15, "gloss": (6.0, -26.0, 0.5)},
+         "sc_st_tip": {"sun": (-154.0, 32.0), "aim": (0.0, 6.0, 2.0), "reach": 84.0, "power": 1.15},
+         "sc_st_edge": {"sun": (-150.0, 33.0), "aim": (-24.0, 20.0, 3.0), "reach": 260.0, "power": 1.1}}
 SEE = {                                                             # что видно под строками сценария (agents/scenes)
     "sc_st_spin": {"inside": "3D, plain sunny studio, seen from above: the same case spins wide open on white paper like a spinning top, two condoms under the strap",
                    "shut": "3D: the spin slows down and the case shuts by itself with a click; then a studio shot of the closed case"},
@@ -483,8 +491,70 @@ def sc_st_wave(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
     return played("sc_st_wave", color, frames, detail, nodes)
 
 
+# ------------------------------------------------------------------ упаковки без записи: лёг на спину; камера обходит
+FALL = 0.238                                                       # с: постоянная падения стоящего чехла, замедлено втрое (рапид)
+
+
+@functools.lru_cache(1)
+def tipping() -> tuple:
+    """Уже клонится назад вокруг нижнего ребра (θ'' = sin θ / FALL²), удар о бумагу — отскок на пару градусов.
+    → (углы по 1/240 с, °; секунды касаний и их сила)."""
+    a, w, dt, out, knocks = math.radians(5.5), math.radians(5.5) / FALL * 0.8, 1 / 240, [], []
+    for k in range(round((SHORT / FPS + 0.3) / dt)):
+        out.append(math.degrees(a))
+        for _ in range(8):
+            w += math.sin(a) / FALL ** 2 * dt / 8
+            a += w * dt / 8
+            if a >= math.pi / 2:
+                knocks.append(((k + 1) * dt, w))
+                a, w = math.pi / 2, -0.16 * w if w > 1.0 else 0.0
+    top = knocks[0][1]
+    return np.array(out), [(t, v / top) for t, v in knocks if v > 0.1 * top]
+
+
+def tip_case(c: float) -> dict:
+    a, hit = tipping()
+    late = hit[0][0] - HIT["sc_st_tip"]                              # запись начинается так, чтобы удар пришёлся на HIT
+    th = float(np.interp((c + late) * 240, np.arange(len(a)), a))
+    k = (th / 90.0) ** 2
+    return {"at": np.array([0.0, 0.9 * k, 0.03]), "q": turns((Z, -9.0 + 3.0 * k), (X, -th)), "pivot": np.array([0.0, 0.52, 0.0]), "flap": 0.0}
+
+
+def tip_camera(c: float) -> tuple:
+    k, u = soft((c - 0.12) / 1.15), c / (SHORT / FPS)
+    return orbit([0.0, 5.6 * k, 4.6 - 3.9 * k], 45.0 - 6.0 * k - 3.2 * u, -132.0 + 36.0 * k + 6.0 * u, 17.0 + 33.0 * k)
+
+
+def sc_st_tip(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
+    studio("sc_st_tip", color)
+    return skin(hero._act("sc_st_tip", color, frames, detail, nodes), color)
+
+
+def edge_case(c: float) -> dict:
+    """Стоит на бумаге и не шевелится — ведёт камера."""
+    return {"at": np.array([0.0, 0.0, 4.0]), "q": turns((Z, -24.0)), "pivot": MID, "flap": 0.0}
+
+
+def edge_camera(c: float) -> tuple:
+    """Начинает точно сбоку: чехол — тонкая полоска; обходит и останавливается перед лицом."""
+    k, u = soft((c + 0.05) / 1.05), c / (SHORT / FPS)
+    return orbit([0.0, 0.0, 5.6 + 0.5 * k], 40.0 - 4.6 * k - 2.0 * u, -26.0 - 62.0 * k - 12.0 * u, 15.0 + 4.0 * k)
+
+
+def sc_st_edge(color: str, frames: int, detail: float = 1.0, nodes: int = 36):
+    ob, aim = studio("sc_st_edge", color)
+    k = 3.0                                                          # камера смотрит вдоль стены: у близкой лампы там край светлого круга
+    ob.location = [a * CM + (x - a * CM) * k for a, x in zip(aim, ob.location)]
+    ob.data.energy, ob.data.shadow_soft_size = ob.data.energy * k * k, ob.data.shadow_soft_size * k
+    ob.data.spot_size, ob.data.spot_blend = 2 * math.atan(LIGHT["sc_st_edge"]["reach"] / (FAR * k)), 0.6
+    return skin(hero._act("sc_st_edge", color, frames, detail, nodes), color)
+
+
 def hits(shot: str) -> np.ndarray | None:
     """Удары упаковки для звука (audio/scene_sound): (секунда клипа, сила 0…1, панорама, тон). None — ударов нет."""
+    if shot == "sc_st_tip":
+        first = tipping()[1][0][0] - HIT[shot]
+        return np.array([(t - first, v, 0.0, 0.72 + 0.06 * k) for k, (t, v) in enumerate(tipping()[1])])
     if shot not in TAPES:
         return None
     name, main = TAPES[shot]
@@ -497,7 +567,8 @@ def hits(shot: str) -> np.ndarray | None:
 
 BUILD = {s: globals()[s] for s in SHOTS}
 MOVES = {"sc_st_spin": spinning, "sc_st_float": floating, "sc_st_sun": standing, "sc_st_lid": lid,
-         "sc_st_toss": toss_case, "sc_st_jump": jump_case, "sc_st_push": push_case, "sc_st_pile": pile_case, "sc_st_wave": wave_case}
+         "sc_st_toss": toss_case, "sc_st_jump": jump_case, "sc_st_push": push_case, "sc_st_pile": pile_case, "sc_st_wave": wave_case,
+         "sc_st_tip": tip_case, "sc_st_edge": edge_case}
 CAMERA = {s: globals()[f"{s[6:]}_camera"] for s in SHOTS}
 for mine, theirs in ((BUILD, hero.BUILD), (MOVES, hero.MOVES), (CAMERA, hero.CAMERA), (FSTOP, hero.FSTOP), (TONE, hero.TONE), (HIT, hero.HIT)):
     theirs.update(mine)                                              # сборка, камера и рендер — общие с hero_scenes

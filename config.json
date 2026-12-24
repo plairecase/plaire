@@ -115,7 +115,7 @@
       "twin": true,
       "twin_preview": true,
       "max_clips": 8,
-      "first": ["sc_st_spin", "sc_st_float", "sc_st_sun", "sc_st_lid", "sc_st_toss", "sc_st_jump", "sc_st_push", "sc_st_pile", "sc_st_wave",
+      "first": ["sc_st_spin", "sc_st_float", "sc_st_sun", "sc_st_lid", "sc_st_toss", "sc_st_jump", "sc_st_push", "sc_st_pile", "sc_st_wave", "sc_st_tip", "sc_st_edge",
                 "tr_hover", "tr_slam", "tr_cards", "tr_doors", "tr_open", "tr_fly", "sc_mo_open", "sc_mo_stack", "sc_mo_air", "sc_mo_rise", "sc_mo_table", "sc_mo_slide", "sc_mo_domino",
                 "cut_float", "cut_drop", "sc_morning_sun", "sc_ring_float",
                 "dark_macro_edge", "sc_stone_steps", "sc_gallery_turn", "sc_wall_lean", "cut_edge", "sc_arcade_orbit"]
