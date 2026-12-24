@@ -55,6 +55,18 @@ def test_question_fades_where_it_stands_and_the_answer_appears_word_by_word():
         assert a is None or a["start"] < a["land"] <= end                              # слово докрашивается до ухода
 
 
+def test_on_a_fast_track_the_answer_lands_on_a_whole_beat():
+    """Проба 24.12, 200 BPM: полудоля — 0.15 с, на слух это не удар; и проверка motion.qc считала такую посадку ошибкой."""
+    for bpm, step in ((200.0, 60 / 200), (126.0, 30 / 126)):
+        p, _, _ = timed()
+        lines.assign(p.props, p.segments, p.sfx, bpm)
+        sc = p.props["screens"][1]
+        at = (sc["from"] + sc["motion"]["enter"]["land"]) / FPS / step
+        assert abs(at - round(at)) * step * FPS <= 0.51
+        unit = sv.grid_unit([k * 60 / bpm for k in range(9)], "fast")[0]
+        assert not [e for e in motion.qc(p.props, FPS, unit, p.text_motion)[0] if "не на долю" in e]
+
+
 @pytest.mark.parametrize("end,dot", [("Now zero drama.", True), ("Now zero drama", False), ("Shut?", True)])
 def test_the_dot_or_the_last_word_lands_exactly_on_the_click(end, dot):
     p, click, notes = timed(script(end=end))

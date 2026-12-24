@@ -12,9 +12,9 @@ import subprocess
 import numpy as np
 import pytest
 
-from audio import live_click, scene_sound
+from audio import live_click, scene_sound, sfx_plan
 from audio.music import Track
-from planner import lines, motion, script_video, story
+from planner import block2, lines, motion, script_video, story
 from render3d import day_scenes as day
 from scripts import make_videos as mv
 from tests.test_story import WHOLE, ctx, real, script, studio, take
@@ -84,6 +84,20 @@ def test_joint_has_no_transition_no_whoosh_and_no_camera_of_the_edit():
     before, clips = [dict(x) for x, _ in acts(p)], p.props["clips"]
     motion.camera(clips, [{"start": (0.0, 2.0), "end": (0.0, 2.0)}] * len(clips), FPS, random.Random(1))
     assert [b, c] == before                                                      # у сцены своя камера
+
+
+def test_whoosh_is_on_the_change_of_place_and_not_on_the_hidden_joint():
+    """Проба 24.12: на смене «съёмка → 3D» было тихо (её место занимал звук самой сцены), а «вжух» стоял на скрытой склейке."""
+    p = build([take("a", OPENED), studio()])
+    clips, cues = p.props["clips"], [x for x in p.sfx]
+    (b, _), (c, _) = acts(p)
+    assert scene_sound.goes_on(clips, clips.index(c)) and not scene_sound.goes_on(clips, clips.index(b))
+    enter, joint, leave = b["from"] / FPS, c["from"] / FPS, (c["from"] + c["durationInFrames"]) / FPS
+    cues.append({"t": round(enter, 3), "kind": "scene", "force": True, "file": "scene.wav", "len": 4.8, "gain_db": -8})
+    got = block2.events_only(sfx_plan.transitions(p.props, cues, FPS), 5)
+    cuts = [x["t"] for x in got if x["kind"] in ("whoosh", "shutter", "flicker")]
+    assert [t for t in cuts if abs(t - enter) < 0.25] and not [t for t in cuts if abs(t - joint) < 0.4]
+    assert {"scene", "magnet"} <= {x["kind"] for x in got} and all(min(abs(t - x) for x in (0.0, enter, leave)) < 0.25 for t in cuts)
 
 
 def test_the_case_of_the_scene_passes_in_front_of_the_caption():

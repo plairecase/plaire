@@ -97,6 +97,7 @@ def assign(props: dict, segments: list, sfx: list[dict], bpm: float) -> list[str
     посчитаны. → что получилось, для отчёта; пусто — надписи без анимации, ничего не тронуто."""
     fps, clips, notes = props["fps"], props["clips"], []
     half, out = 30.0 * fps / bpm, round(FADE_S * fps)
+    half *= 2 if half < 0.19 * fps else 1                      # быстрый трек (от 158 BPM): полудоля — не удар, садимся в долю
     scs = [(k, sc) for sc in props.get("screens") or [] if sc.get("text") and sc.get("motion") and not sc.get("stage")
            and (k := _clip_of(clips, sc)) is not None and k < min(3, len(segments)) and (not clips[k].get("lib3d") or clips[k].get("act"))]
     for k, sc in scs:
