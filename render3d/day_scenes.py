@@ -76,9 +76,9 @@ FSTOP = {**dict.fromkeys(SHOTS, 2.8), "sc_st_wave": 2.0}
 # серой её делает только блик (gloss), а не краска
 TONE = dict.fromkeys(SHOTS, {"cognac": {"hue": 1, "sat": 0.97, "value": 1.25, "shine": 0.5}, "black": {"sat": 0.3, "value": 1.0, "shine": 0.6}})
 # отражение кожи снаружи и внутри; множители цвета: ремешок — золотисто-коричневый, как в IMG_1440, фольга — лимонная, а не рыжая
-SKIN = {"cognac": {"leather": 0.34, "lining": 0.22, "strap": (0.65, 0.56, 0.28), "foil": (1.04, 1.24, 1.12)},
-        "black": {"leather": 0.32, "lining": 0.15, "foil": (1.04, 1.24, 1.12)}}
-GLOW = {"cognac": (9.0, (1.0, 0.84, 0.64)), "black": (5.5, (0.96, 0.98, 1.0))}      # софтбокс: сила и цвет
+SKIN = {"cognac": {"leather": 0.34, "lining": 0.12, "strap": (0.65, 0.56, 0.28), "foil": (1.04, 1.24, 1.12)},
+        "black": {"leather": 0.32, "lining": 0.11, "foil": (1.04, 1.24, 1.12)}}
+GLOW = {"cognac": (5.0, (1.0, 0.84, 0.64)), "black": (5.5, (0.96, 0.98, 1.0))}      # софтбокс: сила и цвет
 WHITE, SAND, STONE = "#ECE6DE", "#E4DACD", "#E1DDD5"               # бумага: как в настоящей студии владельца, песочнее, серее
 PAL = {s: {"cognac": a, "black": b} for s, a, b in (
     ("sc_st_spin", WHITE, SAND), ("sc_st_float", SAND, STONE), ("sc_st_sun", WHITE, WHITE), ("sc_st_rock", STONE, SAND),
