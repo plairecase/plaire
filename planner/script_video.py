@@ -116,6 +116,19 @@ def act3d(chosen: list[dict], i: int, t: float, clips: list, segments: list, scr
                         "top": next((s["top"] for s in screens if s.get("top") in story_mod.TOPS), 300)})   # одна высота с хуком
 
 
+def to_frames(clips: list[dict], segments: list, fps: int) -> None:
+    """Куски — в целых кадрах ролика. Склейка встаёт на ближайший кадр к доле, и место на ленте бывает на кадр длиннее куска
+    в секундах: последний кадр показывали дважды. Куски одного дубля подряд — ещё и кадр в кадр: следующий начинается
+    там, где кончился прошлый (закрытие стоит под щелчок — двигаем то, что до него)."""
+    for k in range(len(clips) - 1, -1, -1):
+        n, sg = clips[k]["durationInFrames"], segments[k]
+        if k + 1 < len(clips) and clips[k + 1].get("same") and segments[k + 1].name == sg.name:
+            x = round(segments[k + 1].src_start - n / fps, 4)
+            if x >= 0 and abs(x - sg.src_start) <= 1.5 / fps:                     # дальше — пропуск действия, он нарочно
+                sg.src_start = x
+        sg.src_dur = max(sg.src_dur, round((n + 0.1) / fps, 4))
+
+
 def grid_unit(beats: list | None, pace: str) -> tuple[float, float]:
     """→ (длина бита сценария, BPM трека)."""
     if beats and len(beats) > 4:
@@ -930,6 +943,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             if not ch.get("frame") and not screens[-1].get("behind"):
                 placed.append((screens[-1], box_, clips[-1]))
         t += d
+    to_frames(clips, segments, fps)
     if b2 and placed:
         level(placed, asked)
 

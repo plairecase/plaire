@@ -85,6 +85,32 @@ def test_one_take_in_time_order_then_the_packshot():
     assert p.segments[3].name.startswith("lib3d/sc_mo_")
 
 
+def test_pieces_of_one_take_join_frame_to_frame():
+    """Превью на 30.12: перед склейкой кадр стоял, а створка возвращалась на два кадра — место на ленте оказалось на кадр
+    длиннее куска, а подбор терпел нахлёст до 0,1 с."""
+    from planner import media
+    for bpm in (80.05, 92, 100, 104.3, 117.6, 120, 128, 133.3):
+        tr = Track("x", "x", 60.0, 0.0, [round(i * 60 / bpm, 4) for i in range(160)])
+        p = script_video.build(ctx([take("a", WHOLE)]), script(), tr, motion_on=True)
+        clips = p.props["clips"]
+        for c, sg in zip(clips, p.segments):
+            assert round(sg.src_dur * 30) >= c["durationInFrames"], (bpm, c["role"])        # ffmpeg округляет -t до кадра
+        for k, c in enumerate(clips[1:], 1):
+            if c.get("same") and not (c.get("transitionIn") or {}).get("jump"):
+                first = [media.first_frame(p.segments[i].src_start, 30) for i in (k - 1, k)]
+                assert first[0] + clips[k - 1]["durationInFrames"] == first[1], (bpm, k)
+
+
+def test_hook_stays_where_it_was_when_the_take_starts_too_late_for_a_clean_join():
+    p = build([take("a", WHOLE)])
+    segs = real(p)
+    late = [{"shot": take("a", WHOLE), "beat": b, "src_start": x, "dur": d, "join": "take"}
+            for b, x, d in zip(script()["beats"], (0.02, 2.44, 4.88), (2.5, 2.5, 3.0))]
+    story._flow(late, False)
+    assert [c["src_start"] for c in late] == [0.02, 2.44, 4.88]                # раньше нуля съёмки нет — остаётся нахлёст
+    assert segs[0].src_start >= 0
+
+
 def test_texts_stay_word_for_word_and_answer_and_payoff_keep_their_places():
     p = build([take("a", WHOLE)])
     assert [s["text"] for s in p.props["screens"]] == ["Condoms, but tidy?", "Room for two.", "Now zero drama."]

@@ -282,6 +282,17 @@ def _states(s: dict, x: float, d: float) -> str:
     return inside.states(s["shot"].get("inside"), x, x + d) or ""
 
 
+def _hook_at(b1: dict, s: dict, pr: dict, x: float, a: float, relaxed: bool) -> bool:
+    """Хук длиной a может начаться в x: «внутри» видно вовремя и достаточно долго, чехол в кадре сразу, движение есть."""
+    lead = pr["on"] - x
+    if not LEAD_S[0] <= lead <= LEAD_S[1] or not _in(s, x, a) or not _true(b1, s, x, a):
+        return False
+    if min(x + a, pr["off"], x + inside.WINDOW) - pr["on"] < min(inside.MIN_RUN, a - lead) - 1e-6 or "n" in _states(s, x, a)[:2]:
+        return False
+    flow = inside.hook_flow(s["shot"], x, a)
+    return relaxed or (flow is not None and flow >= inside.FLOW_MIN)
+
+
 def _hooks(b1: dict, s: dict, a: float, ib: float, relaxed: bool) -> list[tuple[float, float]]:
     """Начала хука длиной a в плане s: сначала закрыт или открывают, «внутри» — не позже 2 с; лучше — в удар музыки.
     → [(оценка, начало)]."""
@@ -292,12 +303,7 @@ def _hooks(b1: dict, s: dict, a: float, ib: float, relaxed: bool) -> list[tuple[
     for k in range(1, int(LEAD_S[1] / (ib / 2)) + 1):
         lead = k * ib / 2
         x = pr["on"] - lead
-        if not LEAD_S[0] <= lead <= LEAD_S[1] or not _in(s, x, a) or not _true(b1, s, x, a):
-            continue
-        if min(x + a, pr["off"], x + inside.WINDOW) - pr["on"] < min(inside.MIN_RUN, a - lead) - 1e-6 or "n" in _states(s, x, a)[:2]:
-            continue
-        flow = inside.hook_flow(s["shot"], x, a)
-        if not relaxed and (flow is None or flow < inside.FLOW_MIN):
+        if not _hook_at(b1, s, pr, x, a, relaxed):
             continue
         # открытие видно с первого кадра, «внутри» — через 0.6–1.3 с; в долю, а не между
         out.append((-0.9 * max(0.0, lead - 1.3) - 0.9 * max(0.0, 0.6 - lead) + 0.3 * (k % 2 == 0), round(x, 3)))
@@ -447,8 +453,29 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
            "elsewhere": (h["file"]["name"] not in take and any(s["file"]["name"] in take for s in hooks) if take else False)
            or (link(h, e) == "other" and any(link(h, x) != "other" for x in ends))}
     chosen[2]["wait"] = lines.wait_s(t - xc, c * unit, _text(b3))                      # развязка — вместе со щелчком
+    _flow(chosen, relaxed)
     frame(got)
     return got
+
+
+def _flow(chosen: list[dict], relaxed: bool) -> None:
+    """Куски одного дубля — встык: подбор терпит на стыке повтор до LAP_S и пропуск до JUMP_S, но крупность там меняется
+    плавно, и створка на глазах возвращалась на два кадра (превью на 30 декабря). Щелчок стоит в удар музыки, поэтому
+    закрытие на месте, а хук и «внутри» сдвигаются. Нельзя (дубль ещё не начался, «внутри» покажут поздно) — всё как
+    подобрано."""
+    to = [c["src_start"] for c in chosen]
+    for k in (2, 1):
+        a, b = chosen[k - 1], chosen[k]
+        if not (a["shot"].get("lib3d") or b["shot"].get("lib3d")) and link(a["shot"], b["shot"]) == "take" \
+                and -JUMP_S <= to[k - 1] + a["dur"] - to[k] <= 2 * LAP_S:
+            to[k - 1] = round(to[k] - a["dur"], 3)
+    (h, m), pr = chosen[:2], inside.proof(chosen[0]["shot"]["shot"].get("inside"))
+    ok = (to[0] == h["src_start"] or bool(pr) and _hook_at(h["beat"], h["shot"], pr, to[0], h["dur"], relaxed)
+          and not _tight(h["beat"], h["shot"], to[0], h["dur"])) \
+        and (to[1] == m["src_start"] or _in(m["shot"], to[1], m["dur"]) and _true(m["beat"], m["shot"], to[1], m["dur"])
+             and _open_at(m["shot"], to[1], m["dur"], True) is not None and not _tight(m["beat"], m["shot"], to[1], m["dur"]))
+    for c, x in zip(chosen, to if ok else ()):
+        c["src_start"] = x
 
 
 def pick(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bool = False, only=None) -> dict:
