@@ -368,12 +368,15 @@ def cover(px: float, py: float, roll_deg: float) -> float:
 
 
 def holds(c: dict, drift: tuple[float, float], fps: int) -> bool:
-    """Дрейф не открывает край: в любой момент плана кадр крупнее сдвига (вниз на поле под надписью — можно, поле на то и есть)."""
+    """Дрейф не открывает край: в любой момент плана кадр крупнее сдвига. Кадр, сдвинутый под надпись (offsetY), уже стоит
+    у самого своего края — запас считается от него (проба 24.12: дрейф вниз открыл сверху чёрные 3–5 точек). У кадра на
+    поле (fill) по вертикали можно: поле на то и есть."""
     s0, s1 = c.get("pushIn") or [1.0, 1.0]
-    n, field = max(1, c["durationInFrames"]), bool(c.get("offsetY") or c.get("fill") or c.get("fillColor"))
+    n, field = max(1, c["durationInFrames"]), bool(c.get("fill") or c.get("fillColor"))
+    off = float(c.get("offsetY") or 0) / 19.2                                    # % высоты кадра
     for f in range(n + 1):
         room = (s0 + (s1 - s0) * bezier(TOKENS["ease"]["move"], f / n) - 1.0) * 50 + 1e-6
-        if abs(drift[0]) * f / fps > room or not field and abs(drift[1]) * f / fps > room:
+        if abs(drift[0]) * f / fps > room or not field and abs(off + drift[1] * f / fps) > room:
             return False
     return True
 
@@ -440,9 +443,12 @@ def camera(clips: list[dict], flows: list[dict], fps: int, rng, style: str = "ap
             if roll:
                 cam["roll"] = [0.0, round(roll, 2)]
             vel[i] = (a * dx / T, a * dy / T)
-        elif drift and holds(c, drift, fps):
-            cam["drift"] = list(drift)
-            vel[i] = drift
+        elif drift:
+            # надпись у самого чехла (level) — вверх-вниз кадр не едет; сдвиг открыл бы край — остаётся ход вбок
+            for way in ([] if c.get("level") else [drift]) + [(drift[0], 0.0)]:
+                if math.hypot(*way) > 1e-6 and holds(c, way, fps):
+                    cam["drift"], vel[i] = list(way), way
+                    break
         if not cam["motionBlur"]:
             cam.pop("motionBlur")
         c["camera"] = cam

@@ -238,6 +238,33 @@ def test_drift_of_the_camera_never_opens_the_edge():
         assert clips[4]["pushIn"] == [1.0, 1.0] and not clips[4].get("camera")  # у 3D-сцены своя камера: кадр ровно по экрану
 
 
+def test_drift_leaves_a_frame_moved_under_the_caption_covered():
+    """Проба 24.12: кадр крупнее на 6–12 % и опущен под надпись почти до своего верхнего края — дрейф вниз открыл сверху
+    чёрные 3–5 точек на 0.6 с. Вбок такой кадр ехать может, а кадр на поле (fill) — куда угодно."""
+    from planner import motion
+
+    def gap(c):                                                                 # на сколько точек открыт край (как в ClipLayer.tsx)
+        n, (s0, s1), out = c["durationInFrames"], c["pushIn"], 0.0
+        dx, dy = (c["camera"].get("drift") or [0.0, 0.0])
+        for f in range(n + 1):
+            sc = s0 + (s1 - s0) * motion.bezier(motion.TOKENS["ease"]["move"], f / n)
+            out = max(out, abs(c["offsetY"] + dy * 19.2 * f / 30) - 960 * (sc - 1), abs(dx) * 10.8 * f / 30 - 540 * (sc - 1))
+        return out
+    sideways = 0
+    for seed in range(8):
+        for k in (1.06, 1.09, 1.12):
+            for end in ((0.0, 3.0), (2.0, 2.0), (-1.0, -2.0), (1.0, 0.2)):
+                clips = [{"from": 66 * i, "durationInFrames": 66, "pushIn": [k, k], "offsetY": round((k - 1) * 960 * 0.96), "roomFor": "text",
+                          **({"level": True} if i == 1 else {})} for i in range(3)]
+                motion.camera(clips, [{"start": (0.0, 0.0), "end": end}] * 3, 30, random.Random(seed))
+                assert all(gap(c) < 0.5 for c in clips), (k, end, [round(gap(c), 1) for c in clips])
+                assert (clips[1]["camera"].get("drift") or [0, 0])[1] == 0      # надпись у самого чехла: вверх-вниз кадр не едет
+                sideways += bool((clips[1]["camera"].get("drift") or [0])[0])
+    assert sideways
+    field = {"from": 0, "durationInFrames": 60, "pushIn": [1.0, 1.0], "offsetY": 120, "fill": True}
+    assert motion.holds(field, (0.0, 1.0), 30) and not motion.holds({**field, "fill": False}, (0.0, 1.0), 30)
+
+
 def test_apple_beats_3d_detail_pull_and_hard_stop():
     s = script()
     s["beats"] = [s["beats"][0],
