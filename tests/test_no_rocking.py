@@ -27,11 +27,12 @@ def step(a, b) -> np.ndarray:
     return np.array([x, y, z]) / (s or 1) * math.degrees(2 * math.atan2(s, w))
 
 
-def swings(poses: list) -> list[tuple[int, float]]:
-    """Качания: куски поворота в одну сторону — [(кадров, градусов)]."""
+def swings(poses: list, level: bool = False) -> list[tuple[int, float]]:
+    """Качания: куски поворота в одну сторону — [(кадров, градусов)]. level — только наклоны, без поворота вокруг вертикали:
+    ровный поворот волчком прятал покачивание в воздухе."""
     out, k0, way = [], 0, np.zeros(3)
     for i in range(1, len(poses)):
-        w = step(poses[i - 1], poses[i])
+        w = step(poses[i - 1], poses[i]) * ((1, 1, 0) if level else 1)
         if np.linalg.norm(w) < 0.03:
             continue
         if np.linalg.norm(way) > 0 and w @ way < 0:
@@ -41,10 +42,10 @@ def swings(poses: list) -> list[tuple[int, float]]:
     return [*out, (len(poses) - 1 - k0, float(np.linalg.norm(way)))]
 
 
-def rocks(poses: list, least: float = 2.0, slow: int = 5) -> int:
+def rocks(poses: list, least: float = 2.0, slow: int = 5, level: bool = False) -> int:
     """Сколько заметных медленных качаний подряд, туда и обратно. Дрожь удара (короче slow кадров) — не качание."""
     run = best = 0
-    for n, a in swings(poses):
+    for n, a in swings(poses, level):
         run = run + 1 if a >= least and n >= slow else 0
         best = max(best, run)
     return best
@@ -56,13 +57,22 @@ def _turn(deg: float) -> np.ndarray:
 
 @pytest.mark.parametrize("shot", sorted(day.SHOTS))
 def test_the_case_goes_one_way_and_stops(shot):
-    assert rocks([day.MOVES[shot](f / day.FPS)["q"] for f in range(day.SHOTS[shot][1])]) <= 2
+    poses = [day.MOVES[shot](f / day.FPS)["q"] for f in range(day.SHOTS[shot][1])]
+    assert rocks(poses) <= 2 and rocks(poses, slow=6, level=True) <= 2
+
+
+def test_the_open_case_hangs_in_the_air_without_swaying():
+    """Висит раскрытый (sc_st_float): клонится одним движением до самой бумаги."""
+    poses = [day.floating(f / day.FPS)["q"] for f in range(day.LONG)]
+    assert [a for n, a in swings(poses, True) if a >= 1.0] == pytest.approx([55.4], abs=3)
 
 
 def test_the_measure_sees_rocking_and_does_not_mind_a_turn_or_a_hit():
     assert rocks([_turn(12 * math.sin(2 * math.pi * f / 40)) for f in range(150)]) >= 5                        # качели
     assert rocks([_turn(9 * math.exp(-f / 60) * math.cos(2 * math.pi * f / 30)) for f in range(150)]) >= 4      # затухают
     assert rocks([_turn(360 * f / 150) for f in range(150)]) == 1                                               # оборот
+    spun = [mb.mul(mb.axis((0, 0, 1), 4 * f), _turn(9 * math.sin(2 * math.pi * f / 40))) for f in range(150)]
+    assert rocks(spun, level=True) >= 4 > rocks(spun)                                                           # качается, пока вертится
     assert rocks([_turn(90 * min(1, f / 20) + (3 * math.sin(f) if 20 < f < 30 else 0)) for f in range(60)]) <= 1  # дрожь удара
 
 

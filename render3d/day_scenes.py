@@ -289,15 +289,17 @@ LANDS, FALLS = -0.13, 0.17                                         # лёг на
 
 
 def floating(c: float) -> dict:
+    """Висит как в рапиде: чуть всплывает и клонится в одну сторону (туда-сюда не качается), падает — створка следом."""
     t = c - CLICK
+    p = min(c / (CLICK + LANDS - FALLS), 1.0)
     u, after = min(max((t - LANDS + FALLS) / FALLS, 0.0), 1.0), t - LANDS
-    high = (7.4 + 0.7 * math.sin(1.6 * c + 0.5)) * (1 - u * u)
+    high = (6.8 + 1.0 * p * (2 - p)) * (1 - u * u)
     hop = 0.42 * abs(math.sin(after * 17.0)) * math.exp(-after / 0.07) if after > 0 else 0.0
     flat = soft((after + 0.55) / 0.55)
     yaw = -30.0 + 17.0 * min(c, CLICK) - 2.6 * min(c, CLICK) ** 2 + (2.7 * (1 - go(t, 0.3)) if t > 0 else 0.0)
-    air = turns((Z, yaw), (Y, -9.0 + 7.0 * math.sin(1.3 * c + 0.4)), (X, -42.0 + 7.0 * math.sin(1.7 * c)))
+    air = turns((Z, yaw), (Y, -3.0 - 11.0 * p), (X, -36.0 - 13.0 * p))
     q = hero.slerp(air, turns((Z, yaw + 2.0 * knock(t, 0.2, 1.6)), (X, -90.0)), flat)
-    flap = shutting(t, 150.0 + 8.0 * math.sin(2.3 * c + 0.6), 0.62, 0.42, 1.8, 5.0)
+    flap = shutting(t, 157.0 - 11.0 * p, 0.62, 0.42, 1.8, 5.0)
     return {"at": np.array([0.0, 0.8, LIE + high + hop + 3.4 * (1 - flat)]), "q": q,
             "pivot": MID + (SPINE - MID) * 0.75 * soft(-(t + 0.05) / 0.8), "flap": flap}
 
