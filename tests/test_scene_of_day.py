@@ -159,7 +159,7 @@ def _check(c, shots, archive=()):
 def test_written_lines_are_checked_against_the_scene(base):
     errs, sc = _check(_written(), base)
     assert errs == [], errs
-    assert sc["take"] == ["park.mov"] and [b.get("on_screen") for b in sc["beats"][:3]] == ["Condoms on / a park walk?", "Two, right here.", "Walk on."]
+    assert sc["take"] == ["park.mov"] and [b.get("on_screen") for b in sc["beats"][:3]] == ["Condoms / on a park walk?", "Two, right here.", "Walk on."]
     line = critic.brief_line(sc)
     assert "scene park" in line and "as it clicks shut (it is shut, park): «Walk on.»" in line and "the thought:" in line
     # строка про закрытие, пока чехол открыт; про содержимое — когда он уже закрыт; пустая развязка; вчерашняя развязка

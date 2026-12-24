@@ -153,6 +153,7 @@ def words_per_screen(text: str) -> int:
 
 # обновление 01 §2: читаемость вместо «≤ 6 слов» — не больше 2 строк на экран при размере раскладки
 # (размеры и ширина как в remotion ScriptText/MotionText; « / » — перенос строки; L5 «субтитры» — по 1–3 слова в такт)
+REAL = {"L1": 0.95}     # буквы в кадре уже, чем у этого файла: браузер берёт крупный оптический размер (замер 24.12, 108 надписей: 0.90–0.94)
 _LAYOUT_FONT = {"L1": (92, 840, -0.03), "L3": (70, 840, -0.015), "L4": (76, 772, -0.02), "L2": (190, 960, -0.04)}
 _FONT_CACHE: dict = {}
 
@@ -182,11 +183,12 @@ def fit_layout(texts: list[str], want: str = "L1", one_font: bool = False) -> st
     return want
 
 
-def screen_lines(text: str, layout: str = "L1") -> int:
-    """Сколько строк займёт надпись (жадный перенос по словам)."""
+def screen_lines(text: str, layout: str = "L1", size: int | None = None) -> int:
+    """Сколько строк займёт надпись (жадный перенос по словам). size — размер, если он не обычный (planner/rows)."""
     if layout == "L5":
         return 1
     px, width, track = _LAYOUT_FONT.get(layout, _LAYOUT_FONT["L1"])
+    px = size or px
     if layout == "L2" and len(text) > 9:
         px = 140
     n = 0
@@ -195,7 +197,7 @@ def screen_lines(text: str, layout: str = "L1") -> int:
         n += 1
         for w in part.split():
             cand = f"{cur} {w}".strip()
-            if cur and _text_w(cand, px, track) > width:
+            if cur and REAL.get(layout, 1.0) * _text_w(cand, px, track) > width:
                 n += 1
                 cur = w
             else:
@@ -203,17 +205,18 @@ def screen_lines(text: str, layout: str = "L1") -> int:
     return n
 
 
-def screen_rows(text: str, layout: str = "L1") -> list[list[tuple[str, float, float]]]:
+def screen_rows(text: str, layout: str = "L1", size: int | None = None) -> list[list[tuple[str, float, float]]]:
     """Строки надписи, как их ставит браузер (MotionText, textWrap: balance): строк столько же, сколько у
     screen_lines, но самая широкая — как можно короче. → строки из слов (слово, x от левого края надписи, ширина), px."""
     from itertools import combinations
     px, _, track = _LAYOUT_FONT.get(layout, _LAYOUT_FONT["L1"])
+    px = size or px
     gap, out = 0.22 * px, []                              # отступ между словами — как marginRight в MotionText
     for part in text.split(" / "):
-        ws = [(w, _text_w(w, px, track)) for w in part.split()]
+        ws = [(w, REAL.get(layout, 1.0) * _text_w(w, px, track)) for w in part.split()]
         if not ws:
             continue
-        n = min(screen_lines(part, layout), len(ws))
+        n = min(screen_lines(part, layout, size), len(ws))
         cuts = min(combinations(range(1, len(ws)), n - 1), key=lambda c: max(
             sum(w for _, w in ws[a:b]) + gap * (b - a - 1) for a, b in zip((0, *c), (*c, len(ws)))))
         for a, b in zip((0, *cuts), (*cuts, len(ws))):

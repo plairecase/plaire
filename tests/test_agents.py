@@ -240,7 +240,7 @@ def test_fact_whitelist_eliminates(bad):
 def test_similar_hook_takes_backup_then_eliminates():
     arch = [{"date": "2026-12-10", "hook": "Wallets crush condoms.", "caption_tt": "Something else entirely here"}]
     errs, sc = _check(_cand(), arch)
-    assert errs == [] and sc["hook"]["text"][0] == "Stop bending them in your pocket." == sc["beats"][0]["on_screen"]
+    assert errs == [] and sc["hook"]["text"][0] == "Stop bending them / in your pocket." == sc["beats"][0]["on_screen"]
     assert "запасной" in sc["agent"]["code_notes"][0]
     arch.append({"date": "2026-12-11", "hook": "Stop bending them in your pocket.", "caption_tt": "x"})
     errs, _ = _check(_cand(), arch)
@@ -498,7 +498,7 @@ def test_evening_refines_once_below_threshold_and_rejudges():
     sp = _spend()
     out = evening.run_writer_critic(C(), sp, CFG, state, DAY, False, [])
     assert [r["who"] for r in sp.rows] == ["writer", "critic", "writer", "critic"]          # ровно одна доработка
-    assert out["refined"] and out["winner"] == sid and out["script"]["hook"]["text"][0] == "Pocket-proof condom storage."
+    assert out["refined"] and out["winner"] == sid and out["script"]["hook"]["text"][0] == "Pocket-proof / condom storage."
     assert out["critic_refined"]["total"] == 17
     # доработка не дотянула до порога — шаблон, больше вызовов нет
     replies2 = iter([_msg({"candidates": [GOOD], "ideas_for_editor": []}),
@@ -547,7 +547,8 @@ def test_feasibility_on_the_slowest_track_the_montage_accepts():
     lens = [b["beats"][1] - b["beats"][0] + 1 for b in s["beats"]]
     assert errs == [] and sum(lens) == 16 and lens[0] <= 4 and lens != [5, 3, 6, 2]
     # тексты те же, только числа — словами (владелец 22.12: «Не надо цифры!»)
-    assert [b.get("on_screen") for b in s["beats"]] == [b.get("on_screen") for b in numbers.script(sc0)["beats"]]
+    said = lambda sc: [(b.get("on_screen") or "").replace(" / ", " ") for b in sc["beats"]]       # noqa: E731  строки ставит planner/rows
+    assert said(s) == said(numbers.script(sc0))
     assert any("длины битов" in n for n in s["agent"]["code_notes"])
     # дубли ещё короче — ни одна раскладка не подходит: кандидат выбывает
     tiny = [dict(x, shot={**x["shot"], "dur": 1.2}) for x in SHOTS]
@@ -738,7 +739,7 @@ def test_too_long_hook_swaps_to_fitting_backup():
     c["beats"][0]["on_screen"] = c["hook"]
     errs, s = _check(c)
     assert errs == [], errs
-    assert s["hook"]["text"] == [c["hook_backup"]] and s["beats"][0]["on_screen"] == c["hook_backup"]
+    assert s["hook"]["text"] == [s["beats"][0]["on_screen"]] and s["beats"][0]["on_screen"].replace(" / ", " ") == c["hook_backup"]
     assert any("не влезает" in n for n in s["agent"]["code_notes"])
     c["hook_backup"] = "Where do your condoms go on a long night out?"
     errs2, _ = _check(c)

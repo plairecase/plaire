@@ -48,7 +48,7 @@ Forbidden hashtags: {forbidden_tags}
 ## On-screen text rules (house style, locked by the owner)
 - English, sentence case, calm, confident, a little witty, never vulgar. No exclamation marks, no emoji, no hashtags.
 - No digits at all: numbers are words ("Two", "just two", never "2").
-- HARD LIMIT checked by code: at most 6 words per line. Best: `hook` 3–6 words (" / " marks one line break), `inside` 2–4
+- HARD LIMIT checked by code: at most 6 words per line. Best: `hook` 3–6 words (" / " marks one line break, where a speaker would pause), `inside` 2–4
   words, `click` 1–4 words. One row holds 17 characters, spaces included, and a line has two rows at most.
 - `inside_short` and `click_short`: a second wording of the same answer and the same last word, one row of at most 16
   characters each. The editor takes them when a line does not fit the footage, so they must work after every hook option.

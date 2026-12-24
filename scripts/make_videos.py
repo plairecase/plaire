@@ -408,8 +408,8 @@ def text_colors(p, read=None) -> None:
         top = int(sc.get("top") or 300)
         block = 200 if sc.get("eyebrow") else 140
         off = clip.get("offsetY", 0)
-        step = {"L1": 104, "L3": 84}.get(sc.get("layout") or "L1")        # высота строки — как в MotionText
-        words = screen_rows(sc["text"], sc.get("layout") or "L1") if step and not sc.get("eyebrow") else []
+        step = {"L1": round(104 * (sc.get("size") or 92) / 92), "L3": 84}.get(sc.get("layout") or "L1")      # высота строки — как в MotionText
+        words = screen_rows(sc["text"], sc.get("layout") or "L1", sc.get("size")) if step and not sc.get("eyebrow") else []
         bands, spots, frs = [], [], []
         # надпись стоит, а чехол и руки под ней ходят: у истории смотрим её начало, середину и конец
         when = (0.12, 0.5, 0.88) if told(p) and sc.get("motion") else (0.5,)

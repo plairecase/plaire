@@ -70,6 +70,7 @@ export type TextScreen = {
   glow?: number[];          // [r, g, b, сила]: светлый ореол тёмной надписи над предметами — цвета самой стены
   box?: boolean;            // тёмная подложка под надписью L1 (план масштаба владельца: сверху пёстро — растение, предметы)
   layout?: 'L1' | 'L2' | 'L3' | 'L4' | 'L5';   // ролики по сценарию: раскладка текста (ScriptText)
+  size?: number;            // L1: размер букв, px (нет — 92): один на все надписи ролика (planner/rows)
   anim?: 'none' | 'slide_up' | 'words' | 'reveal' | 'type_on';
   motion?: MotionSpec;      // Apple-style motion (docs/apple-motion.md), при config.motion.apple_enabled или тесте
   stage?: boolean;          // текст этого экрана рисует сцена (Stage), не ScriptText

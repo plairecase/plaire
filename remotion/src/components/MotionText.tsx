@@ -28,8 +28,9 @@ const look = (s: TextScreen): Look => {
     padding: '24px 34px', borderRadius: 18}};
   if (layout === 'L2') return {weight: 700, plate: false, style: {left: 60, right: 60, textAlign: 'center',
     fontSize: s.text.length > 9 ? 140 : 190, lineHeight: '190px', letterSpacing: '-0.04em'}};
-  return {weight: 600, plate: false, style: {left: TEXT_LEFT, width: TEXT_RIGHT - TEXT_LEFT, fontSize: 92,
-    lineHeight: '104px', letterSpacing: '-0.03em'}};
+  const px = s.size ?? 92;
+  return {weight: 600, plate: false, style: {left: TEXT_LEFT, width: TEXT_RIGHT - TEXT_LEFT, fontSize: px,
+    lineHeight: `${Math.round((px * 104) / 92)}px`, letterSpacing: '-0.03em'}};
 };
 
 const Accent: React.FC<{m: MotionSpec; frame: number; fps: number; children: React.ReactNode; base: number;

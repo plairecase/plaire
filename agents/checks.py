@@ -276,10 +276,12 @@ def fresh_captions(script: dict, caps_old: list[tuple[str, str]], sc: dict, corp
 def check(c: dict, script: dict, cfg: dict, shots: list[dict] | None, allowed: list | None,
           archive: list[dict]) -> tuple[list[str], dict]:
     """→ (причины выбывания, сценарий — возможно с запасным хуком). Пустой список — кандидат идёт к критику."""
-    from planner import script_video as sv, story
+    from planner import rows, script_video as sv, story
     errs = structure_errors(c, cfg, allowed)
     if errs:
         return errs, script
+    laid = rows.script if (cfg.get("block2") or {}).get("enabled") else lambda s: s       # строки — как их поставит монтаж
+    script = laid(script)
     sc = (cfg.get("agents") or {}).get("similarity") or {}
     last = int((cfg.get("agents") or {}).get("archive_last", 30))
     recent = _recent(archive, last)
@@ -293,8 +295,8 @@ def check(c: dict, script: dict, cfg: dict, shots: list[dict] | None, allowed: l
         why_b = similar(alt, hooks_old, sc.get("hook_tfidf", 0.24), sc.get("hook_emb"), corpus)
         if not why_b:
             notes.append(f"основной хук похож на старый ({why_h}) — взят запасной «{alt}»")
-            script = {**script, "hook": {**script["hook"], "text": [alt]},
-                      "beats": [({**b, "on_screen": alt} if i == 0 else b) for i, b in enumerate(script["beats"])]}
+            script = laid({**script, "hook": {**script["hook"], "text": [alt]},
+                           "beats": [({**b, "on_screen": alt} if i == 0 else b) for i, b in enumerate(script["beats"])]})
             why_h = None
     if why_h:
         errs.append("похожесть хука: " + why_h)
@@ -302,8 +304,8 @@ def check(c: dict, script: dict, cfg: dict, shots: list[dict] | None, allowed: l
     # берём запасной, как при похожести (кандидат не теряем из-за длины одной фразы)
     if not why_h and not any("запасной" in n for n in notes) and script.get("hook_backup") and _hook_errs(script):
         alt = script["hook_backup"].strip()
-        s2 = {**script, "hook": {**script["hook"], "text": [alt]},
-              "beats": [({**b, "on_screen": alt} if i == 0 else b) for i, b in enumerate(script["beats"])]}
+        s2 = laid({**script, "hook": {**script["hook"], "text": [alt]},
+                   "beats": [({**b, "on_screen": alt} if i == 0 else b) for i, b in enumerate(script["beats"])]})
         if not _hook_errs(s2) and not similar(alt, hooks_old, sc.get("hook_tfidf", 0.24), sc.get("hook_emb"), corpus):
             notes.append(f"основной хук не влезает на экран ({_hook_errs(script)[0]}) — взят запасной «{alt}»")
             script = s2

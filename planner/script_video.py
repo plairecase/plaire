@@ -18,6 +18,7 @@ from agents.beats import BEATS, LOOP_ALIASES, TYPES, LAYOUTS, PACES, SFX, TEXT_A
 from planner.templates import Plan, Segment, bbox, beat_step, brand, framing, frames, seg
 from planner.worlds import COMPAT, TRANS3D, _transition, v
 from planner import block2 as block2_mod
+from planner import rows
 from planner import story as story_mod
 from qc import claims as claims_mod
 from qc import numbers
@@ -149,7 +150,7 @@ def validate(script: dict, unit: float, carded: bool = False) -> list[str]:
         txt = b.get("on_screen") or ""
         if txt and b["role"] != "loop":
             lay = b.get("layout") or (script.get("visual_pack") or {}).get("layout") or "L1"
-            nl = screen_lines(txt, "L1" if (b is beats[0] and lay == "L5") else lay)
+            nl = screen_lines(txt, "L1" if (b is beats[0] and lay == "L5") else lay, script.get("type_px") if lay == "L1" else None)
             if nl > 2:                                   # обновление 01 §2: читаемость, а не счёт слов
                 errs.append(f"бит {b['n']}: «{txt}» — {nl} строки на экране в {lay}, максимум 2 (сократить в сценарии)")
             if d + 1e-6 < reading_s(txt):
@@ -208,7 +209,7 @@ def _block(sc: dict) -> int:
     """Высота блока надписи, px (оценка по числу строк раскладки)."""
     layout = sc.get("layout", "L1")
     lines = max(1, len(sc["text"].split(" / ")), math.ceil(len(sc["text"]) / (10 if layout == "L2" else 17)))
-    line_h = {"L2": 190, "L3": 80, "L4": 96}.get(layout, 100)
+    line_h = {"L2": 190, "L3": 80, "L4": 96}.get(layout) or round(100 * (sc.get("size") or 92) / 92)
     return lines * line_h + (48 if layout == "L4" else 0)
 
 
@@ -490,7 +491,7 @@ def _text_behind(sc: dict, shot: dict, segm, clips: list[dict], c_before: dict, 
         why = f"чехол мелкий ({bot - top:.0%} высоты)"
     elif (getattr(segm, "shake", None) or 0) > st.get("shake_max", 0.006):
         why = "план трясётся"
-    line_h = {"L2": 190, "L3": 84}.get(lay, 104)          # высота строки как в MotionText (L1 92/104, L3 70/84)
+    line_h = {"L2": 190, "L3": 84}.get(lay) or round(104 * (sc.get("size") or 92) / 92)      # высота строки как в MotionText (L1 92/104, L3 70/84)
     new_top = int(top * 1920 - block + 0.2 * line_h)    # за чехлом — только низ последней строки (~20 % её высоты)
     if not why and new_top < 260:
         why = "над чехлом нет места под надпись"
@@ -719,6 +720,8 @@ def _arrange(ctx, script: dict, unit: float, bpm: float, mode: str, track) -> tu
 def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     fps = ctx.fps
     script = numbers.script(script)                        # владелец 22.12: «Не надо цифры!» — числа словами
+    if getattr(ctx, "block2", None):
+        script = rows.script(script)                       # строки рвутся по смыслу, размер у надписей ролика один
     # луп Apple (a_hard_stop_loop) = обычный луп с резкой остановкой
     script = {**script, "beats": [({**b, "role": "loop", **LOOP_ALIASES[b["role"]]} if b.get("role") in LOOP_ALIASES else b)
                                   for b in (script.get("beats") or [])]}
@@ -768,6 +771,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             chosen3.append((s, b["role"], round(d / unit)))
             if ch.get("act"):
                 act3d(cast["chosen"], i, t, clips, segments, screens, sfx, fps, unit)
+                if script.get("type_px") and b.get("on_screen"):
+                    screens[-1]["size"] = script["type_px"]
             if ch.get("act") != "close_click":              # второй бит сцены — тот же кусок дальше, склейки нет
                 sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -13,
                             "prefer": ("soft", "swish", "air", "slide")})
@@ -895,7 +900,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                             "text": txt, "eyebrow": None, "animateIn": i > 0, "role": b["role"],
                             "shot": s["shot"]["id"], "layout": lay,
                             "anim": "none" if i == 0 else ("reveal" if b2 else (b.get("text_anim") or anim)),
-                            "beatFrames": round(unit * fps)})
+                            "beatFrames": round(unit * fps),
+                            **({"size": script["type_px"]} if script.get("type_px") and lay == "L1" else {})})
             c_before = {**clips[-1], "pushIn": list(clips[-1]["pushIn"])}
             # чехол — там, где он в этом куске, пока видна надпись (до карточки конца)
             box_ = win_box(s, src0, src0 + d - (b.get("card_s") or 0.0))

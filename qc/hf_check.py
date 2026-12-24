@@ -121,8 +121,8 @@ def check(video: Path, props: dict) -> dict:
         # и предметы площадки ниже (иначе «3 строки» и «вне безопасной зоны» на ровном тексте, 03.12)
         top = int(sc.get("top") or 300)
         lay = sc.get("layout") or "L1"
-        n = screen_lines(sc["text"], lay)
-        y0, y1 = max(0, top - 30), min(1920, top + n * LINE_H.get(lay, 104) + 30)
+        n = screen_lines(sc["text"], lay, sc.get("size"))
+        y0, y1 = max(0, top - 30), min(1920, top + n * LINE_H.get(lay, 104) * (sc.get("size") or 92) // 92 + 30)
         roi = f"0,{int(y0 * k)},{w},{int((y1 - y0) * k)}"
         r = _measure("ink", str(video), "--at", f"{t:.2f}", "--roi", roi)
         if not r.get("ok") or not r.get("ink"):

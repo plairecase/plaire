@@ -127,7 +127,8 @@ const ScreenView: React.FC<{s: TextScreen}> = ({s}) => {
     lineHeight: '100px', letterSpacing: '-0.03em', color: palette.on_photo, background: 'rgba(29,29,27,0.82)',
     padding: '18px 28px 22px', borderRadius: 20,
   } : {
-    left: TEXT_LEFT, width: TEXT_RIGHT - TEXT_LEFT, fontWeight: 600, fontSize: 92, lineHeight: '100px',
+    left: TEXT_LEFT, width: TEXT_RIGHT - TEXT_LEFT, fontWeight: 600, fontSize: s.size ?? 92,
+    lineHeight: `${Math.round(((s.size ?? 92) * 100) / 92)}px`,
     letterSpacing: '-0.03em', color: colorOf(color), textShadow: shadowOf(color),
   };
   const scrim = s.scrim && !isPlate && !native && !s.box;
