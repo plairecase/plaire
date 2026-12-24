@@ -1,0 +1,239 @@
+{
+ "_note": "24.12: проба — дубли задом наперёд (qc/seen: back), только preview: → Done/_agents_TEST",
+ "scripts": [
+  {
+   "id": "trial_back_gloves_black",
+   "type": "premium_product",
+   "purpose": "organic",
+   "series": null,
+   "brief_id": "agents_writer",
+   "format": "punchline",
+   "world": "gloves",
+   "mix": false,
+   "color": "black",
+   "max_s": 10.5,
+   "structure": "a_introducing_open → open_inside → close_click → loop",
+   "angle": "a pocket vault for two",
+   "hook": {
+    "text": [
+     "The condom vault / is open."
+    ],
+    "mechanic": "comparison"
+   },
+   "hook_options": [],
+   "hook_backup": "",
+   "beats": [
+    {
+     "n": 1,
+     "beats": [
+      1,
+      5
+     ],
+     "role": "a_introducing_open",
+     "shot_need": {
+      "need": "open_action",
+      "alt": [
+       "in_hand",
+       "hero_closed"
+      ]
+     },
+     "on_screen": "The condom vault / is open.",
+     "layout": "L1"
+    },
+    {
+     "n": 2,
+     "beats": [
+      6,
+      9
+     ],
+     "role": "open_inside",
+     "shot_need": {
+      "need": "open_inside",
+      "alt": []
+     },
+     "on_screen": "Two inside."
+    },
+    {
+     "n": 3,
+     "beats": [
+      10,
+      14
+     ],
+     "role": "close_click",
+     "shot_need": {
+      "need": "close_click",
+      "alt": []
+     },
+     "on_screen": "Vault closed.",
+     "shows": [
+      "shut"
+     ]
+    },
+    {
+     "n": 4,
+     "beats": [
+      15,
+      16
+     ],
+     "role": "loop",
+     "match_to": 1
+    }
+   ],
+   "audio": {
+    "mode": "music"
+   },
+   "visual_pack": {
+    "layout": "L1",
+    "text_anim": "reveal",
+    "pace": "medium",
+    "transition_3d": null,
+    "audio_mode": "music",
+    "motion_style": "apple",
+    "cut_style": "zoom_spin"
+   },
+   "facts_used": [
+    "Eco-leather",
+    "Holds 2",
+    "Ultra-slim",
+    "Hidden magnetic closure"
+   ],
+   "captions": {
+    "structure": "agent",
+    "tiktok": "The secret code is: pull. plaire.eu #plaire #condomcase #edc",
+    "instagram": "The secret code is: pull. plaire.eu #plaire #condomcase #edc",
+    "pinned_comment": "What's in your safe? 👇"
+   },
+   "agent": {
+    "writer_why": "запас «safe»"
+   },
+   "scene": "gloves_black",
+   "take": [
+    "IMG_1393.mov~rev.mp4"
+   ],
+   "place": "a plain grey background, white gloves, like a museum piece",
+   "see": [
+    "white gloves open the black case slowly",
+    "white gloves hold the black case open, a condom under the strap",
+    "the same gloves shut it"
+   ],
+   "story_line": "a pocket vault for two"
+  },
+  {
+   "id": "trial_back_terrace_cognac",
+   "type": "premium_product",
+   "purpose": "organic",
+   "series": null,
+   "brief_id": "agents_writer",
+   "format": "punchline",
+   "world": "street_hands",
+   "mix": false,
+   "color": "cognac",
+   "max_s": 10.5,
+   "structure": "a_introducing_open → open_inside → close_click → loop",
+   "angle": "the awkward moment when foil falls out while paying",
+   "hook": {
+    "text": [
+     "Condoms fell out / at dinner?"
+    ],
+    "mechanic": "pain"
+   },
+   "hook_options": [],
+   "hook_backup": "",
+   "beats": [
+    {
+     "n": 1,
+     "beats": [
+      1,
+      5
+     ],
+     "role": "a_introducing_open",
+     "shot_need": {
+      "need": "open_action",
+      "alt": [
+       "in_hand",
+       "hero_closed"
+      ]
+     },
+     "on_screen": "Condoms fell out / at dinner?",
+     "layout": "L1"
+    },
+    {
+     "n": 2,
+     "beats": [
+      6,
+      9
+     ],
+     "role": "open_inside",
+     "shot_need": {
+      "need": "open_inside",
+      "alt": []
+     },
+     "on_screen": "Not from here."
+    },
+    {
+     "n": 3,
+     "beats": [
+      10,
+      14
+     ],
+     "role": "close_click",
+     "shot_need": {
+      "need": "close_click",
+      "alt": []
+     },
+     "on_screen": "Magnet holds it.",
+     "shows": [
+      "shut"
+     ]
+    },
+    {
+     "n": 4,
+     "beats": [
+      15,
+      16
+     ],
+     "role": "loop",
+     "match_to": 1
+    }
+   ],
+   "audio": {
+    "mode": "music"
+   },
+   "visual_pack": {
+    "layout": "L1",
+    "text_anim": "reveal",
+    "pace": "medium",
+    "transition_3d": null,
+    "audio_mode": "music",
+    "motion_style": "apple",
+    "cut_style": "zoom_spin"
+   },
+   "facts_used": [
+    "Eco-leather",
+    "Holds 2",
+    "Ultra-slim",
+    "Hidden magnetic closure"
+   ],
+   "captions": {
+    "structure": "agent",
+    "tiktok": "Reach for your wallet, not for the floor. plaire.eu #plaire #condomcase #datenight",
+    "instagram": "Reach for your wallet, not for the floor. plaire.eu #plaire #condomcase #datenight",
+    "pinned_comment": "Most awkward thing you've dropped? 👇"
+   },
+   "agent": {
+    "writer_why": "запас «dinner»"
+   },
+   "scene": "terrace",
+   "take": [
+    "-6741131299191009673.MP4"
+   ],
+   "place": "a sunny terrace with palm trees and towers, a tan handbag on the table",
+   "see": [
+    "a hand with long white nails holds the cognac case next to the handbag and lifts the flap",
+    "the case lies open in the hand, two condoms under the strap",
+    "the flap goes down and the hand holds the closed case next to the handbag"
+   ],
+   "story_line": "the awkward moment when foil falls out while paying"
+  }
+ ]
+}
