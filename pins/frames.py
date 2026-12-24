@@ -202,7 +202,7 @@ def sheets(items: list[dict], out: Path, stamp: str) -> list[Path]:
             with Image.open(c["file"]) as src:
                 t = ImageOps.contain(src.convert("RGB"), (cw, ch), Image.LANCZOS)
             im.paste(t, (x + (cw - t.width) // 2, y + (ch - t.height) // 2))
-            num = f"№{c['n']}"
+            num = f"{c['n']}"
             d.text((x, y + ch + 4), num + ("  ЛИЦО" if c["has_face"] else ""), "#D30909" if c["has_face"] else "#121212", big)
             d.text((x, y + ch + 40), f"{c['source'][:28]}  {c['t']:.1f} с", "#5C5853", small)
         f = out / f"contact_{stamp}_{p // 20 + 1}.jpg"
