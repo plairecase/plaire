@@ -30,8 +30,10 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -44,6 +46,7 @@ from planner import media                      # noqa: E402
 FONT = str(ROOT / "remotion/public/fonts/TikTokSans-600-normal.ttf")      # свой шрифт — без установки пакетов
 LIGHT_MAX = 9_500_000      # коннектор Диска отдаёт странице файлы до 10 МБ
 COPY_DAYS = 14             # за сколько последних дней делать копии
+COPY_BUDGET_S = 20 * 60    # потом новых не начинаем: Диск бывает медленным (24.12 — 2 мин на ролик), остальные — в следующий раз
 POSTER_AT = 0.8            # кадр для ленты, с: хук уже стоит, картинка ещё от первого плана
 
 
@@ -214,32 +217,38 @@ def copies(cfg: dict) -> int:
             if re.fullmatch(r"\d{4}-\d\d-\d\d/\d{1,3}/video_music\.mp4", x["Path"])]
     days = sorted({x["Path"][:10] for x in vids}, reverse=True)[:COPY_DAYS]
     vids = sorted((x for x in vids if x["Path"][:10] in days), key=lambda x: x["Path"], reverse=True)
-    work = ROOT / "work" / "peek"
-    made = bad = 0
+    work, began = ROOT / "work" / "peek", time.monotonic()
+    made = bad = later = 0
     for x in vids:
         t = _stamp(x["ModTime"])
         flat = (dcfg["done"] + "/" + x["Path"][:-4]).replace("/", "__")
         jobs = [n for n in (f"{flat}_poster.jpg", f"{flat}_small.mp4") if not have.get(n) or abs(_stamp(have[n]) - t) > 2]
         if not jobs:
             continue
-        src = work / "done" / f"{flat}.mp4"
+        if time.monotonic() - began > COPY_BUDGET_S:
+            later += 1
+            continue
+        src, pack = work / "done" / f"{flat}.mp4", work / "up" / flat
+        pack.mkdir(parents=True, exist_ok=True)
         try:
             drive.download(dcfg["done"], x["Path"], src, x.get("Size"), x.get("ID"))
             for n in jobs:
-                out = work / n
+                out = pack / n
                 err = light(src, out) if n.endswith(".mp4") else _ffmpeg(
                     ["-ss", str(POSTER_AT), "-i", str(src), "-vf", "scale=360:-2", "-frames:v", "1", "-q:v", "4"], out)
                 if err:
                     raise RuntimeError(err)
                 os.utime(out, (t, t))
-                drive.upload(out, f"{folder}/{n}")
-                print(f"{n}: {out.stat().st_size // 1024} КБ")
+            drive.upload_dir(pack, folder)                   # обе одной командой: у Диска лимит на число запросов в минуту
+            print(f"{x['Path']}: " + ", ".join(f"{n[len(flat) + 1:]} {(pack / n).stat().st_size // 1024} КБ" for n in jobs))
             made += 1
         except Exception as e:                               # один ролик не помешает остальным
             bad += 1
             print(f"{x['Path']}: копия не получилась: {e}")
         src.unlink(missing_ok=True)
-    print(f"копии для CRM: роликов {len(vids)} за {len(days)} дн., сделано {made}, не получилось {bad}")
+        shutil.rmtree(pack, ignore_errors=True)
+    print(f"копии для CRM: роликов {len(vids)} за {len(days)} дн., сделано {made}, не получилось {bad}"
+          + (f", ещё {later} — в следующий раз" if later else ""))
     return 1 if bad else 0
 
 

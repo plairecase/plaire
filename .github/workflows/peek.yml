@@ -61,4 +61,4 @@ jobs:
           IN_FPS: ${{ inputs.fps || '4' }}
           IN_FROM: ${{ inputs.from || '0' }}
           IN_TO: ${{ inputs.to || '0' }}
-        run: python3 scripts/peek_source.py --fps "$IN_FPS" --from "$IN_FROM" --to "$IN_TO" -- "$IN_NAME"
+        run: python3 -u scripts/peek_source.py --fps "$IN_FPS" --from "$IN_FROM" --to "$IN_TO" -- "$IN_NAME"

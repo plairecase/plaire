@@ -90,7 +90,8 @@ def _copies(monkeypatch, tmp_path, vids, have, broken=()):
         return subprocess.CompletedProcess(cmd, 0, "", "")
 
     monkeypatch.setattr(ps.drive, "download", dl)
-    monkeypatch.setattr(ps.drive, "upload", lambda local, path: up.append((path, int(local.stat().st_mtime))))
+    monkeypatch.setattr(ps.drive, "upload_dir", lambda local, path: up.extend(
+        (f"{path}/{f.name}", int(f.stat().st_mtime)) for f in sorted(local.iterdir())))
     monkeypatch.setattr(ps.subprocess, "run", run)
     return got, up
 
@@ -122,6 +123,17 @@ def test_copies_last_days_and_one_broken_video(monkeypatch, tmp_path):
     assert ps.main(["--", "Done"]) == 1                                                # о сбое видно, остальные сделаны
     assert len(got) == ps.COPY_DAYS and got[-1].startswith("2026-12-07")
     assert len(up) == 2 * (ps.COPY_DAYS - 1)
+
+
+def test_copies_stop_in_time_and_go_on_next_run(monkeypatch, tmp_path, capsys):
+    """24.12: Диск отвечал минуту на файл, запуск сняли по времени. Теперь останавливается сам — без ошибки, новые первыми."""
+    vids = [_v(f"2026-12-{d:02d}/1/video_music.mp4", f"2026-12-{d:02d}T07:00:00Z") for d in range(1, 6)]
+    got, up = _copies(monkeypatch, tmp_path, vids, [])
+    clock = iter([0, 1, ps.COPY_BUDGET_S - 1, *[ps.COPY_BUDGET_S + 1] * 9])
+    monkeypatch.setattr(ps.time, "monotonic", lambda: next(clock))
+    assert ps.main(["--", "Done"]) == 0
+    assert got == ["2026-12-05/1/video_music.mp4", "2026-12-04/1/video_music.mp4"] and len(up) == 4
+    assert "ещё 3 — в следующий раз" in capsys.readouterr().out
 
 
 def test_light_copy_always_fits_the_connector(monkeypatch, tmp_path):
