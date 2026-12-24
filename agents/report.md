@@ -1,67 +1,71 @@
-# ИИ-агенты: вечерний запуск — сценарий на 2026-12-27
+# ИИ-агенты: замер (этап 1) — сценарий на 2026-12-25
 
-- Разрешено на 2026-12-27: 12 сочетаний формат/цвет/мир; заблокировано ротацией: punchline
-- Сцены на завтра: fountain (cognac), gloves (cognac)
-- Сценарист: кандидатов 3 за 82 с (batch)
+- Разрешено на 2026-12-25: 4 сочетаний формат/цвет/мир; заблокировано ротацией: punchline
+- Сцены на завтра: gloves_black (black)
+- Сценарист: кандидатов 3 за 62 с (batch)
 - Проверки кода: прошли 3 из 3
-- Критик: победитель 2026-12-27_ai2_question_answer_cognac — 19 из 21 за 82 с (batch)
+- Критик: победитель 2026-12-25_ai1_gloves_story_black — 17 из 21 за 102 с (batch)
+- Доработка сценариста принята
 
 ## Расход
 
 | агент | модель | режим | вход | кэш чтение | кэш запись | выход | поиски | $ |
 |---|---|---|---|---|---|---|---|---|
-| writer | claude-sonnet-5-5 | batch | 4617 | 0 | 3951 | 2691 | 0 | 0.0260 |
-| critic | claude-sonnet-5-5 | batch | 1735 | 2112 | 0 | 1300 | 0 | 0.0083 |
+| writer | claude-sonnet-5-5 | batch | 4233 | 0 | 4019 | 1503 | 0 | 0.0198 |
+| critic | claude-sonnet-5-5 | batch | 1810 | 0 | 2145 | 1441 | 0 | 0.0133 |
+| writer | claude-sonnet-5-5 | batch | 4922 | 4019 | 0 | 1381 | 0 | 0.0120 |
 
-Claude: за этот запуск $0.034; сегодня $0.159; за месяц $2.18 из $10.00 (writer $0.561, critic $0.132, director $0.387, scout $0.059)
+Claude: за этот запуск $0.045; сегодня $0.114; за месяц $2.29 из $10.00 (writer $0.593, critic $0.145, director $0.455, scout $0.059)
 
 ## Победитель
 
-**2026-12-27_ai2_question_answer_cognac** · формат question_answer · cognac · сцена fountain · 19 из 21
+**2026-12-25_ai1_gloves_story_black** · формат gloves_story · black · сцена gloves_black · 17 из 21 · после доработки
 
-Хук (question): «Park date: where / is the condom?»
+Хук (pov): «POV: you curate / a condom case»
 
-1. question_hook [open_action, 5 долей]: «Park date: where / is the condom?»
-2. open_inside [open_inside, 4 долей]: «Right here, two.»
-3. close_click [close_click, 5 долей]: «Nobody will / know.»
+1. a_introducing_open [open_action, 5 долей]: «POV: you curate / a condom case»
+2. open_inside [open_inside, 4 долей]: «Two, / under the strap.»
+3. close_click [close_click, 5 долей]: «Exhibit closed / for the night.»
 4. loop [луп, 2 долей]
 
 TikTok:
 ```
-Where is it, on a day date? plaire.eu #plaire #condomcase #datingtips
+White gloves for a condom case, because it earns them. plaire.eu #plaire #condomcase #giftforhim
 ```
 Instagram:
 ```
-Where is it, on a day date? plaire.eu #plaire #condomcase #datingtips
+White gloves for a condom case, because it earns them. plaire.eu #plaire #condomcase #giftforhim
 ```
-Закреплённый: Where do you keep yours on a date? 👇
+Закреплённый: Which colour would you put in the museum, Cognac Brown or Midnight Black? 👇
 
 ## Оценки критика
 
 | кандидат | hook | clarity | novelty | rhythm | text | captions | story | сумма |
 |---|---|---|---|---|---|---|---|---|
-| 2026-12-27_ai1_street_pov_cognac | 2 | 2 | 3 | 2 | 2 | 2 | 2 | 15 |
-| 2026-12-27_ai2_question_answer_cognac | 3 | 3 | 2 | 3 | 3 | 2 | 3 | 19 |
-| 2026-12-27_ai3_gloves_story_cognac | 2 | 2 | 3 | 2 | 2 | 2 | 2 | 15 |
+| 2026-12-25_ai1_gloves_story_black | 3 | 1 | 3 | 3 | 2 | 2 | 3 | 17 |
+| 2026-12-25_ai2_question_answer_black | 2 | 1 | 1 | 2 | 2 | 2 | 1 | 11 |
+| 2026-12-25_ai3_problem_solution_black | 2 | 2 | 1 | 2 | 2 | 2 | 1 | 12 |
 
-**2026-12-27_ai1_street_pov_cognac**: hook — «POV: the fountain / date goes well» — зацепляет интригой свидания, но без слова про презерватив не сразу ясно, о чём ролик.; clarity — Строка «Two condoms in.» объясняет продукт, но чем он лучше кошелька или кармана — не сказано.; novelty — Механика POV новая на фоне архива с «now you <V> <X>» и problem_solution; формулировка свежая.; rhythm — Строки укорачиваются, вторая читается быстро, а третья «Stroll on, / prepared.» ложится на щелчок, но чуть длинновата.; text — Звучит естественно и спокойно, но «Two condoms in.» суховато и телеграфно.; captions — «The date went well.» коротко и в тоне, но не говорит про продукт; продукт несёт #condomcase.; story — Свидание → два презерватива → «prepared» связаны, каждая строка опирается на предыдущую, но неожиданности в щелчке нет.
+**2026-12-25_ai1_gloves_story_black**: hook — Белые перчатки и «POV: you curate a rare exhibit» сразу интригуют, в беззвучной ленте это заметно.; clarity — Видно двух презервативов, но почему это лучше кошелька или кармана, не сказано; музейная метафора важнее пользы.; novelty — Музейная концепция и слово «exhibit» новые, в архиве ничего похожего; POV уже был, но формулировка другая.; rhythm — Строки сокращаются: «POV: you curate a rare exhibit» → «Two condoms, on display.» → «Exhibit closed for the night.», последняя точно на щелчке.; text — Естественно, остроумно и спокойно, не пошло; «you curate a rare exhibit» чуть искусственно.; captions — «Handled with white gloves, because it earns it.» понятно по видео и в тоне бренда; третий хэштег #giftforhim не про сам хук, но допустим.; story — Экспонат из строки 1 показан в строке 2 («on display») и закрыт в строке 3 щелчком: «Exhibit closed for the night» — маленький сюрприз, верный для щелчка.
 
-**2026-12-27_ai2_question_answer_cognac**: hook — «Park date: where / is the condom?» — прямой вопрос со словом condom, останавливает скролл.; clarity — За три секунды ясно: футляр для презервативов, который прячет их на свидании; «Nobody will know» объясняет преимущество перед карманом.; novelty — Механика вопрос-ответ нова для архива, но сама тема свидания довольно привычная.; rhythm — Длинная первая строка открывает, «Right here, two.» читается мгновенно, «Nobody will / know.» коротко ставит точку на щелчке.; text — Живая разговорная речь, с лёгким юмором и уверенностью, без пошлости.; captions — «Where is it, on a day date?» — понятный крючок, но «it» без контекста слегка размыто.; story — Вопрос — ответ в кадре — закрытие: щелчок буквально делает его незаметным, «Nobody will know» оплачивает хук с лёгким сюрпризом.
+**2026-12-25_ai2_question_answer_black**: hook — Вопрос «Is a condom case worth gloves?» цепляет и называет продукт, но формат вопроса уже много раз был.; clarity — Продукт понятен, но «kept safe» ничего не объясняет про преимущество перед кошельком.; novelty — Формат question_answer и механика вопроса уже были в архиве несколько раз; только перчатки новые.; rhythm — Строки короткие и ровные, но линия 3 не короче и не острее предыдущих, финал мягкий.; text — Естественный английский, но «Some things deserve care» звучит как общая фраза.; captions — «Why the gloves? Because small things deserve care.» понятно в паре с видео, но без него «the gloves» неясны.; story — Тема общая, но «Some things deserve care» подошла бы под любой хук; сюрприза нет.
 
-**2026-12-27_ai3_gloves_story_cognac**: hook — «A condom case, / curated.» — необычно и остроумно, но эффект больше интеллектуальный, чем останавливающий.; clarity — Ясно, что это футляр для презервативов, но польза против кошелька или кармана не раскрыта.; novelty — Музейная подача в белых перчатках совершенно нова для архива.; rhythm — Строки короткие, но «Two condoms.» просто перечисление, а «Handled with / respect.» чуть длиннее нужного.; text — Остроумно и в духе бренда, но «curated» чуть претенциозно.; captions — «Handle with care.» в тоне, но не про продукт, продукт только в #condomcase.; story — Экспонат → два презерватива → бережное закрытие, связь есть, но «Handled with respect» подошла бы почти к любому крючку про музей, сюрприза нет.
+**2026-12-25_ai3_problem_solution_black**: hook — «Where did that condom go?» узнаваемая боль, но на фоне с перчатками контраст слабый.; clarity — Понятно, что это чехол и что презервативы лежат на месте; преимущество перед карманом угадывается.; novelty — Боль и поиск уже были в архиве («<X> <V> out at <X>», «where is the <X>»); перчатки к тексту отношения не имеют.; rhythm — Строки короткие, финал на щелчке, но «Now you never fumble.» не заметно короче.; text — Живая речь, но «fumble» и «that condom» слегка неловки для спокойного тона бренда.; captions — «Find it in one calm move, not a frantic search.» понятно, но «it» зависит от видео.; story — Строки связаны, но визуал (медленные перчатки, музей) не про суету; «Now you never fumble» подошло бы под любой хук о поиске.
+
+Просьбы критика: Line 2: добавь пользу, видимую в кадре, например что два презерватива лежат под ремешком, а не просто «on display»; максимум 4 слова.; Line 1: оставь музейный POV, но проверь, что слово «condom» или «case» звучит где-то до щелчка, чтобы за 3 секунды было ясно, что это чехол.
 
 ## Кандидаты
 
-- 2026-12-27_ai1_street_pov_cognac — street_pov, cognac, street_hands, pov: «POV: the fountain / date goes well» — прошёл проверки кода
-- 2026-12-27_ai2_question_answer_cognac — question_answer, cognac, street_hands, question: «Park date: where / is the condom?» — прошёл проверки кода
-- 2026-12-27_ai3_gloves_story_cognac — gloves_story, cognac, gloves, bold_claim: «A condom case, / curated.» — прошёл проверки кода
+- 2026-12-25_ai1_gloves_story_black — gloves_story, black, gloves, pov: «POV: you curate / a rare exhibit» — прошёл проверки кода
+- 2026-12-25_ai2_question_answer_black — question_answer, black, gloves, question: «Is a condom case / worth gloves?» — прошёл проверки кода
+- 2026-12-25_ai3_problem_solution_black — problem_solution, black, gloves, pain: «Where did that / condom go?» — прошёл проверки кода
 
 ## Для форматов не хватает кадров — снять
 
 - коньячный чехол: сцен, где одним дублем видно «закрыт → открыли, внутри два → закрыли», 3 — снять новое место (бар, такси, спальня, спортзал): 8–10 с без остановки, чехол крупно, сверху место для надписи
-- чёрный чехол: сцен, где одним дублем видно «закрыт → открыли, внутри два → закрыли», 2 — снять новое место (бар, такси, спальня, спортзал): 8–10 с без остановки, чехол крупно, сверху место для надписи
+- чёрный чехол: сцен, где одним дублем видно «закрыт → открыли, внутри два → закрыли», 3 — снять новое место (бар, такси, спальня, спортзал): 8–10 с без остановки, чехол крупно, сверху место для надписи
 
 ## Идеи сценариста для монтажёра (пока не умеет)
 
-- Split-screen: crumpled foil on the left, the closed cognac case on the right, cut on the beat
-- Macro pan over the cognac eco-leather edge with the magnet click as the only sound
+- Macro close-up of the strap holding two condoms, slow pan on eco-leather texture, magnet click sound
+- Before/after cut: crumpled loose item versus tidy case, cut on the beat
