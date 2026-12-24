@@ -137,6 +137,39 @@ def test_better_cut_replaces_the_unpublished_file_only(disk, monkeypatch, tmp_pa
     assert disk.list_dirs("Done/2026-12-24") == ["1"]
 
 
+@pytest.mark.parametrize("out", [False, True])
+def test_memory_tells_about_the_new_cut(disk, monkeypatch, tmp_path, out):
+    """24.12 из «Two» убрали 3D-сцену, когда ролик уже лежал в папке дня: файл сменился, а в памяти осталась прежняя сборка.
+    Ближайший запуск ролика дня это поправляет; что ролик уже публикуют — запись остаётся о том, что увидели люди."""
+    monkeypatch.setattr(release.time, "sleep", lambda s: None)
+    monkeypatch.setattr(release, "bad_file", lambda p, m: [])
+    release.put(disk, CFG, DAY)
+    right, at = dict(disk.f), "_autoedit_state/manifests/2026-12-24.json"
+    man, days = disk.read_json(at, None), disk.days()
+    days[-1] = {**days[-1], "scenes3d": ["sc_mx_old"], "mid3d": ["scene"], "segments": ["ID0#0.00-1.00"]}
+    man["items"][0] = {**man["items"][0], "structure": "hook → scene_3d", "3d": {"transition": [], "segment": ["sc_mx_old"]},
+                       "metrics": {"tiktok": {"views": 5}, "instagram": None}}
+    disk.put("_autoedit_state/used.json", {"days": days})
+    disk.put(at, man)
+    disk.f["Done/_film_TEST/hybrid_two.mp4"] = b"new" * 9
+    was = dict(disk.f)
+    assert release.check(disk, CFG, DAY, tmp_path) == []
+    assert all(disk.f[k] == was[k] for k in ("_autoedit_state/used.json", at))              # проверка в память не пишет
+    if out:
+        monkeypatch.setattr(disk, "folder_ids", lambda folder: {"1": "ID-ПАПКИ"})
+        disk.put("_publish/done/ID-ПАПКИ.json", {})
+    assert release.put(disk, CFG, DAY) is None
+    if out:
+        assert all(disk.f[k] == was[k] for k in ("_autoedit_state/used.json", at))
+        return
+    assert disk.f["_autoedit_state/used.json"] == right["_autoedit_state/used.json"]
+    got, want = disk.read_json(at, None), json.loads(right[at])
+    assert got["items"][0].pop("metrics") == {"tiktok": {"views": 5}, "instagram": None} and want["items"][0].pop("metrics")
+    assert got == want
+    same = dict(disk.f)
+    assert release.put(disk, CFG, DAY) is None and disk.f == same                          # второй раз писать нечего
+
+
 def test_unknown_publication_state_means_hands_off(disk, monkeypatch):
     monkeypatch.setattr(disk, "folder_ids", lambda folder: 1 / 0)
     assert release.published(disk, "Done/2026-12-24/1") and release.published(Disk(), "Done/2026-12-24/1")
@@ -249,7 +282,7 @@ def test_next_days_do_not_repeat_the_films(released):
     heard = {h["track"]: h["start"] for h in variety.history(days)}
     assert set(heard) == {m.track for m in FILMS} and all(v and v > 0 for v in heard.values())
     assert set(days[3]["scenes3d"]) & set(hybrid.OPEN_SCENES)                  # «Black»: чехол раскрывался — 3D-открытие ждёт
-    assert not days[1]["scenes3d"]                                             # «Two»: раскрывают руки, 3D — только переход
+    assert not days[1]["scenes3d"] and not days[1]["mid3d"]                    # «Two»: раскрывают руки, 3D — только переход
     names = {f["name"]: f["id"] for f in released.read_json("_autoedit_state/clips_index.json", None)["files"].values()}
     for m, d in zip(FILMS, days[1:]):
         real = [names[s.src] for s in m.shots if not s.three_d]

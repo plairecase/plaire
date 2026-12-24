@@ -90,7 +90,8 @@ def memory(m: hf.Film, date: str, got: list[dict], caps: dict) -> dict:
             "scenarios": [f"film|{m.name}"], "first_shots": [got[0]["shot"]], "shots": [x["shot"] for x in got],
             "templates": ["film"], "formats": [FORMAT], "worlds": [got[0]["world"]], "tracks": [m.track],
             "music": [{"track": m.track, "start": _start(m)}], "framings": [], "segments": [x["segment"] for x in got],
-            "text_behind": [any(ln.behind for ln in m.text)], "sfx": [], "mid3d": ["scene"], "scenes3d": _scenes(m), "tr3d": [k for k, _, _ in m.sweeps]}
+            "text_behind": [any(ln.behind for ln in m.text)], "sfx": [], "mid3d": ["scene"] if _scenes(m) else [], "scenes3d": _scenes(m),
+            "tr3d": [k for k, _, _ in m.sweeps]}
 
 
 def item(m: hf.Film, date: str, folder: str, got: list[dict], caps: dict) -> dict:
@@ -192,6 +193,31 @@ def refresh(drive, cfg: dict, date: str, name: str, log=print) -> bool:
     return True
 
 
+def recall(drive, cfg: dict, date: str, name: str, log=print) -> bool:
+    """В папке дня лежит новая сборка фильма → память и манифест дня рассказывают о ней: по ним соседние дни выбирают дубли
+    и 3D-сцены. Ролик уже публикуют — запись не трогаем. Зовут утро и ночь, а не проверка: она идёт рядом со сборкой ролика
+    дня, и вдвоём они затёрли бы память друг другу."""
+    from scripts.make_videos import load_shots
+    d, m, it = cfg["drive"], hf.FILMS[name], _out(drive, cfg, date, name)
+    folder, file = it["files"]["music"].rsplit("/", 1)
+    kept = _size(drive, f"{d['state']}/{KEPT}", f"{name}.mp4")
+    if not kept or _size(drive, f"{d['done']}/{folder}", file) != kept or published(drive, f"{d['done']}/{folder}"):
+        return False
+    at, mem = f"{d['state']}/manifests/{date}.json", f"{d['state']}/used.json"
+    index, man = drive.read_json(f"{d['state']}/clips_index.json", {"files": {}}), drive.read_json(at, {})
+    used, caps = drive.read_json(mem, {"days": []}), captions(m)
+    got = takes(m, index, load_shots(index, cfg))
+    days = [memory(m, date, got, caps) if (x.get("date"), x.get("film")) == (date, name) else x for x in used.get("days") or []]
+    items = [{**x, **item(m, date, folder, got, caps), "metrics": x.get("metrics")} if x.get("film") == name else x
+             for x in man.get("items") or []]
+    if days == used.get("days") and items == man.get("items"):
+        return False
+    drive.write_json(mem, {**used, "days": days})
+    drive.write_json(at, {**man, "items": items})
+    log(f"«{name}» на {date}: память и манифест — о новой сборке")
+    return True
+
+
 def put(drive, cfg: dict, day: dt.date, log=print) -> str | None:
     """Фильм этого дня → Done. → «дата/номер»; None — фильма на этот день нет или он уже вышел. Прерванный запуск повторить
     безопасно: манифест пишется последним, до него всё ложится на те же места."""
@@ -203,7 +229,7 @@ def put(drive, cfg: dict, day: dt.date, log=print) -> str | None:
     at, mem = f"{d['state']}/manifests/{date}.json", f"{d['state']}/used.json"
     man = drive.read_json(at, None) or {}
     if any(i.get("film") == name for i in man.get("items") or []):
-        if not refresh(drive, cfg, date, name, log):
+        if not any([refresh(drive, cfg, date, name, log), recall(drive, cfg, date, name, log)]):
             log(f"«{name}» на {date} уже в Done")
         return None
     src, size = master(drive, cfg, name)
