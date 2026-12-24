@@ -270,7 +270,7 @@ def text_tone(g, ink_ok: bool = True) -> dict:
     if ink_ok and lum > 0.6 and (calm or (dark < 0.05 and mid < 0.08)):
         out.update(color="ink", scrim=False)
         return out
-    need = (1 - 0.42 / p90) / 0.9 if p90 > 0.42 else 0.0          # 0.9 — прозрачность слоя тени в компонентах
+    need = (1 - 0.42 / p90) / 0.9 if p90 > 0.42 else 0.0          # 0.9 — столько силы доходит до фона у самых букв (Shade.tsx)
     scrim = bool(need > 0.1 or not calm)
     out.update(color="white", scrim=scrim)
     if scrim:
@@ -314,10 +314,10 @@ def glow_tone(words: list) -> dict | None:
 ACCENT_MIN, ACCENT_LOST = {"tan": 2.0, "cognac": 4.0}, 0.18
 
 
-def accent_lost(px, top: float, alpha: float, color: str = "tan", glow: float = 0.0) -> float:
+def accent_lost(px, alpha: float, color: str = "tan", glow: float = 0.0) -> float:
     """Доля фона, на которой слово цвета акцента (palette.tan — на белой надписи, cognac — на тёмной) сливается с картинкой.
-    px — пиксели BGR под словом (сверху вниз); top — их верх относительно верха надписи, px; alpha — сила затемнения
-    (градиент — как в MotionText: scrimBackground на 560 px, начиная на 160 px выше надписи); glow — сила ореола."""
+    px — пиксели BGR под словом; alpha — сила мягкой тени вокруг букв (Shade.tsx: у букв от неё остаётся 0,9); glow — сила
+    ореола."""
     import numpy as np
     def lum(v):
         v = np.where(v > 0.04045, ((v + 0.055) / 1.055) ** 2.4, v / 12.92)
@@ -325,9 +325,7 @@ def accent_lost(px, top: float, alpha: float, color: str = "tan", glow: float = 
     px = np.asarray(px, dtype=float) / 255.0
     if glow:                                                # у самой буквы ореол светлит фон примерно наполовину
         px = px + (np.percentile(px, 85) - px).clip(0) * 0.5 * glow
-    y = (np.arange(px.shape[0]) + top + 160) / 560
-    k = 1 - 0.9 * alpha * np.interp(y, [0, 0.35, 0.65, 1], [0, 1, 0.8, 0])
-    bg = lum(px * k[:, None, None])
+    bg = lum(px * (1 - 0.9 * alpha))
     tan = json.loads((ROOT / "brand.json").read_text())["palette"][color]
     tan = float(lum(np.array([int(tan[i:i + 2], 16) / 255 for i in (5, 3, 1)])))
     c = (np.maximum(bg, tan) + 0.05) / (np.minimum(bg, tan) + 0.05)
@@ -461,7 +459,7 @@ def text_colors(p, read=None) -> None:
             (_, x_, w_), k = flat[acc["word"]]
             if sc.get("layout") == "L3":               # строки по центру
                 x_ += (840 - words[k][-1][1] - words[k][-1][2]) / 2
-            lost = accent_lost(under(top + k * step + 12, top + k * step + 96, 120 + x_, 120 + x_ + w_), k * step + 12,
+            lost = accent_lost(under(top + k * step + 12, top + k * step + 96, 120 + x_, 120 + x_ + w_),
                                (sc.get("scrimAlpha") or 0.38) if sc.get("scrim") else 0.0,
                                *(("cognac", sc["glow"][3]) if sc.get("glow") else ()))
             if lost > ACCENT_LOST:

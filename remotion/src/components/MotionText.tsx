@@ -1,10 +1,11 @@
 import React from 'react';
 import {interpolate, useCurrentFrame, useVideoConfig} from 'remotion';
-import {effects, palette, TEXT_LEFT, TEXT_RIGHT, scrimBackground} from '../brand';
+import {effects, palette, TEXT_LEFT, TEXT_RIGHT} from '../brand';
 import {VAR_FAMILY} from '../fonts';
 import {appleSpring, ease} from '../motion';
 import type {MotionSpec, TextScreen} from '../types';
 import {colorOf, glowOf, shadowOf} from './Hook';
+import {parts, Shade} from './Shade';
 
 /** Apple-style motion текста сценария (docs/apple-motion.md §3). Слова не меняются — только анимируются.
  *  Времена (вход, посадка на долю, акцент, выход) считает planner/motion.py; здесь только рисуем.
@@ -186,9 +187,8 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
           ...(trackX > 1.0005 ? {transform: `scaleX(${trackX.toFixed(4)})`,
             transformOrigin: L.style.textAlign === 'center' ? '50% 50%' : '0% 50%'} : {})}}>
         <div style={lineClip}>
-          {/* части фразы между « · » не рвутся («€19 · No / code needed» → «€19 · / No code needed») */}
-          {(ln.includes(' · ') ? ln.split(/(?<= ·) /) : [ln]).map((part, gi, parts) => (
-            <span key={gi} style={parts.length > 1 ? {display: 'inline-block', whiteSpace: 'nowrap'} : undefined}>
+          {parts(ln).map((part, gi, all) => (
+            <span key={gi} style={all.length > 1 ? {display: 'inline-block', whiteSpace: 'nowrap'} : undefined}>
               {part.split(' ').filter(Boolean).map((w, wi) => {
                 const i = k++;
                 return <span key={wi} style={{marginRight: '0.22em', display: 'inline-block'}}>{renderWord(w, i)}</span>;
@@ -203,15 +203,17 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
   });
 
   const inP = e.preset === 'settle' ? 1 : prog(frame, e.start, ready, 'enter');
+  const shown = (i: number) => (e.preset === 'blur_in' || e.preset === 'click_in'
+    ? prog(frame, wordStart(i), wordStart(i) + ef, 'enter') : inP);
   const top = s.top ?? 300;
+  const fontFamily = `'${VAR_FAMILY}', sans-serif`;
   return (
     <>
-      {/* мягкая тень сверху на пёстром/светлом фоне под белым текстом (как в ScriptText; только apple) */}
-      {s.scrim && !L.plate && m.style === 'apple' ? (
-        <div style={{position: 'absolute', left: 0, right: 0, top: Math.max(0, top - 160), height: 560,
-          opacity: 0.9 * inP * blockOpacity, background: scrimBackground(s.scrimAlpha)}} />
+      {s.scrim && !L.plate ? (
+        <Shade lines={lines} style={{top, fontFamily, fontWeight: L.weight, ...L.style}} alpha={s.scrimAlpha}
+          opacity={blockOpacity} shown={shown} />
       ) : null}
-      <div style={{position: 'absolute', top, fontFamily: `'${VAR_FAMILY}', sans-serif`, fontWeight: L.weight,
+      <div style={{position: 'absolute', top, fontFamily, fontWeight: L.weight,
         color: L.plate ? palette.on_photo : color, textShadow: L.plate ? undefined : s.glow ? glowOf(s.glow) : shadowOf(s.color ?? 'white'),
         textWrap: 'balance', ...L.style, opacity: blockOpacity, filter: blockBlur > 0.2 ? `blur(${blockBlur.toFixed(1)}px)` : undefined}}>
         {body}

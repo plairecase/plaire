@@ -1,5 +1,6 @@
 """16.12, Claude-проверка ролика 5: «текст бледный на светлом фоне»; музыка — кусок без вокала."""
 import random
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -127,11 +128,20 @@ def test_second_line_on_bright_sand_gets_the_shade_too():
 def test_accent_word_is_recoloured_only_where_the_colour_reads():
     def px(v):
         return np.full((84, 300, 3), v, np.uint8)
-    assert accent_lost(px(35), 12, 0.0) == 0.0                              # тёмный фон: коньячный тон виден
-    assert accent_lost(px(130), 12, 0.0) == 1.0                             # средний серый: сливается
-    assert accent_lost(px(130), 12, 0.62) < ACCENT_LOST                     # под затемнением снова читается
+    assert accent_lost(px(35), 0.0) == 0.0                              # тёмный фон: коньячный тон виден
+    assert accent_lost(px(130), 0.0) == 1.0                             # средний серый: сливается
+    assert accent_lost(px(130), 0.62) < ACCENT_LOST                     # под затемнением снова читается
     half = np.concatenate([px(35), np.full((84, 300, 3), 175, np.uint8)], axis=1)
-    assert accent_lost(half, 116, 0.42) > ACCENT_LOST                       # половина слова на светлом песке
+    assert accent_lost(half, 0.42) > ACCENT_LOST                       # половина слова на светлом песке
+
+
+def test_shade_lies_only_around_the_letters():
+    # 24.12: полоса на всю ширину кадра гасила солнечную съёмку под надписью вдвое, на светлой стене была серой
+    src = Path(__file__).resolve().parents[1] / "remotion/src/components"
+    for name in ("MotionText.tsx", "ScriptText.tsx"):
+        text = (src / name).read_text(encoding="utf-8")
+        assert "<Shade" in text and "scrimBackground" not in text, name
+    assert "shown={shown}" in (src / "MotionText.tsx").read_text(encoding="utf-8")     # тень слова — вместе со словом
 
 
 # ---------------------------------------------------------------- светлая сцена с предметами (проба 23.12)
@@ -178,6 +188,6 @@ def test_story_text_colour_looks_at_the_start_middle_and_end_of_the_line(monkeyp
 def test_brown_word_over_a_gold_bottle_stays_black():
     """Ролик 23.12: «condoms.» цвета cognac стояло на золотом флаконе — слово терялось; на стене цвет остаётся."""
     word = np.zeros((84, 320, 3)) + np.array([225, 230, 235])
-    assert accent_lost(word, 116, 0.0, "cognac", 0.6) == 0.0
+    assert accent_lost(word, 0.0, "cognac", 0.6) == 0.0
     word[20:, 30:290] = GOLD
-    assert accent_lost(word, 116, 0.0, "cognac", 0.6) > ACCENT_LOST
+    assert accent_lost(word, 0.0, "cognac", 0.6) > ACCENT_LOST

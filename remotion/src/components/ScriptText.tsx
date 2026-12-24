@@ -1,11 +1,12 @@
 import React from 'react';
 import {Easing, interpolate, Sequence, useCurrentFrame, useVideoConfig} from 'remotion';
-import {effects, FONT, palette, TEXT_LEFT, TEXT_RIGHT, scrimBackground} from '../brand';
+import {effects, FONT, palette, TEXT_LEFT, TEXT_RIGHT} from '../brand';
 import {DISPLAY_FAMILY} from '../fonts';
 import type {TextScreen} from '../types';
 import {msToFrames} from './anim';
 import {colorOf, shadowOf} from './Hook';
 import {MotionText} from './MotionText';
+import {Shade} from './Shade';
 
 /** Текст роликов по сценарию (агенты, этап 2). Шрифт — Inter Display (решение владельца 03.12: Apple-стиль
  *  остаётся), меняются раскладка и анимация из визуального пакета сценария:
@@ -135,8 +136,7 @@ const ScreenView: React.FC<{s: TextScreen}> = ({s}) => {
   return (
     <>
       {scrim ? (
-        <div style={{position: 'absolute', left: 0, right: 0, top: Math.max(0, top - 160), height: 560, opacity: outP * 0.9,
-          background: scrimBackground(s.scrimAlpha)}} />
+        <Shade lines={lines} style={{top, fontFamily: FAMILY, ...style}} alpha={s.scrimAlpha} opacity={outP * inP} />
       ) : null}
       <div style={{position: 'absolute', top, fontFamily: FAMILY, textWrap: 'balance', ...style,
         opacity: outP * inP}}>
