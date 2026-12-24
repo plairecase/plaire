@@ -14,7 +14,7 @@
  "IMG_1945.mov": {
   "who": "bag",
   "scene": "hands take a cognac case out of a black handbag, open it, a condom shows inside, close it and put it back",
-  "stage": {"id": "from_bag", "place": "a black handbag, close up", "open": "a hand takes the cognac case out of the handbag and opens it", "inside": "the case is held open above the bag, a condom under the strap", "shut": "the case is shut and goes back into the bag", "suits": "finding things in a bag, always with you"},
+  "stage": {"id": "from_bag", "place": "a black handbag, close up", "open": "a hand takes the cognac case out of the handbag and opens it", "inside": "the case is held open above the bag, two condoms under the strap", "shut": "the case is shut and goes back into the bag", "suits": "finding things in a bag, always with you"},
   "spans": [[0, 0.65, "n"], [0.65, 3.2, "c"], [3.2, 3.95, "o"], [3.95, 5.9, "i"], [5.9, 6.4, "o"], [6.4, 9.35, "c"], [9.35, 13.37, "n"]],
   "shut": [6.35],
   "path": [[1.0,22,44],[1.5,8,39],[2.0,31,65],[2.5,19,50],[3.0,19,52],[3.5,28,55],[4.0,14,60],[4.5,10,64],[5.0,20,75],[5.5,20,76],[6.0,39,75],[6.5,39,70],[7.0,33,61],[7.5,33,60],[8.0,19,48],[8.5,17,46],[9.0,21,45],[9.5,30,46]],
@@ -27,14 +27,14 @@
  },
  "IMG_1393.mov": {
   "who": "gloves",
-  "scene": "white gloves on grey, like a museum piece: an open black case with a condom under the strap, then closed",
-  "stage": {"id": "gloves_black", "place": "a plain grey background, white gloves, like a museum piece", "inside": "white gloves hold the black case open, a condom under the strap", "shut": "white gloves shut the black case", "suits": "a small thing treated like a treasure"},
+  "scene": "white gloves on grey, like a museum piece: an open black case with two condoms under the strap, then closed",
+  "stage": {"id": "gloves_black", "place": "a plain grey background, white gloves, like a museum piece", "inside": "white gloves hold the black case open, two condoms under the strap", "shut": "white gloves shut the black case", "suits": "a small thing treated like a treasure"},
   "spans": [[0, 3.2, "i"], [3.2, 4.15, "o"], [4.15, 6.41, "c"]],
   "shut": [4.22],
   "path": [[0.0,33,66],[0.5,33,66],[1.0,33,66],[1.5,33,66],[2.0,33,66],[2.5,33,66],[3.0,33,66],[3.5,31,64],[4.0,33,68],[4.5,32,67],[5.0,31,68],[5.5,33,69],[6.0,32,67],[6.4,32,66]],
   "back": {"from": 1.0, "to": 5.6, "note": "закрытие задом наперёд — открытие: в самом дубле чёрный чехол уже раскрыт, а открывают его только в двух других",
-   "scene": "white gloves on grey, like a museum piece: a closed black case is opened, a condom under the strap",
-   "stage": {"id": "gloves_black", "place": "a plain grey background, white gloves, like a museum piece", "open": "white gloves open the black case slowly", "inside": "white gloves hold the black case open, a condom under the strap", "suits": "a small thing treated like a treasure"},
+   "scene": "white gloves on grey, like a museum piece: a closed black case is opened, two condoms under the strap",
+   "stage": {"id": "gloves_black", "place": "a plain grey background, white gloves, like a museum piece", "open": "white gloves open the black case slowly", "inside": "white gloves hold the black case open, two condoms under the strap", "suits": "a small thing treated like a treasure"},
    "vision": {"case_bbox": [0.0, 0.31, 1.0, 0.38], "hero_score": 8}},
   "cuts": [
    {"start": 0.0, "end": 3.2, "note": "открыт, презерватив под ремешком", "vision": {"case_bbox": [0.0, 0.33, 1.0, 0.34]}},
@@ -166,7 +166,7 @@
   "note": "студия, раскрытый чехол крутится — автоматика размечает верно, глазами только карман"
  },
  "IMG_1386.MOV": {
-  "stage": {"id": "studio_black", "place": "a light studio table", "inside": "close-up on a light studio table: the open black case turns, condoms under the strap"},
+  "stage": {"id": "studio_black", "place": "a light studio table", "inside": "close-up on a light studio table: the open black case turns, two condoms under the strap"},
   "note": "студия, раскрытый чехол крутится — автоматика размечает верно, глазами только карман"
  }
 }
