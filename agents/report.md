@@ -1,6 +1,6 @@
 # ИИ-агенты: сценарии из запаса, выбранные руками
 
-- ✅ 2026-12-27: cognac, сцена fountain: «Nice wallet.» → «It's for condoms.» → «Even nicer.» (было «Park date: where / is the condom?»)
-- ✅ 2026-12-28: black, сцена gloves_black: «Your condoms / are served.» → «Two, as usual.» → «Will that be all?»
-- ✅ 2026-12-29: cognac, сцена terrace: «Out of office.» → «Condoms packed.» → «Back on Monday.»
-- ✅ 2026-12-30: black, сцена desk: «Watch. Keys. / Perfume.» → «And two condoms.» → «Now you're dressed.»
+- ✅ 2026-12-31: cognac, сцена gloves, середина в 3D: «Plans for midnight?» → «Two condoms.» → «But first, a kiss.»
+- ✅ 2027-01-01: black, сцена handbag: «What's in my bag?» → «My condom case.» → «Next question.»
+- ✅ 2027-01-02: cognac, сцена fountain: «Your phone / has a case.» → «So do condoms.» → «Fair is fair.»
+- ✅ 2027-01-03: black, сцена gloves_black: «Do condoms / need a case?» → «Exhibit A.» → «I rest my case.»
