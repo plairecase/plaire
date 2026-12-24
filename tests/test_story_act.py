@@ -100,6 +100,20 @@ def test_whoosh_is_on_the_change_of_place_and_not_on_the_hidden_joint():
     assert {"scene", "magnet"} <= {x["kind"] for x in got} and all(min(abs(t - x) for x in (0.0, enter, leave)) < 0.25 for t in cuts)
 
 
+@pytest.mark.parametrize("bpm", [72, 84, 104, 126, 150, 188])
+def test_every_change_of_place_has_its_whoosh(bpm):
+    """Владелец 17.12: «больше SFX при переходах — именно вжух больше всего»."""
+    p = build([take("a", OPENED), studio()], bpm=bpm)
+    clips, cues = p.props["clips"], [x for x in p.sfx]
+    for i, c in enumerate(clips):
+        if c.get("lib3d") and not scene_sound.goes_on(clips, i):
+            cues.append({"t": round(c["from"] / FPS, 3), "kind": "scene", "force": True, "file": "scene.wav", "gain_db": -8})
+    got = [x["t"] for x in block2.events_only(sfx_plan.transitions(p.props, cues, FPS), 5) if x["kind"] in ("whoosh", "shutter", "flicker")]
+    for i, c in enumerate(clips[1:], 1):
+        if not scene_sound.goes_on(clips, i):
+            assert [t for t in got if -0.25 < t - c["from"] / FPS < 0.05], (bpm, i)
+
+
 def test_the_case_of_the_scene_passes_in_front_of_the_caption():
     p = build([take("a", OPENED), studio()])
     lines.assign(p.props, p.segments, p.sfx, 120.0)
