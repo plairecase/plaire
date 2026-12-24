@@ -248,7 +248,8 @@ def test_next_days_do_not_repeat_the_films(released):
     assert [list(d) for d in past[1:]] == [[k for k, _, _ in m.sweeps] for m in FILMS]                 # чередование видов их видит
     heard = {h["track"]: h["start"] for h in variety.history(days)}
     assert set(heard) == {m.track for m in FILMS} and all(v and v > 0 for v in heard.values())
-    assert set(days[1]["scenes3d"]) & set(hybrid.OPEN_SCENES)                  # чехол раскрывался — 3D-открытие ждёт
+    assert set(days[3]["scenes3d"]) & set(hybrid.OPEN_SCENES)                  # «Black»: чехол раскрывался — 3D-открытие ждёт
+    assert not days[1]["scenes3d"]                                             # «Two»: раскрывают руки, 3D — только переход
     names = {f["name"]: f["id"] for f in released.read_json("_autoedit_state/clips_index.json", None)["files"].values()}
     for m, d in zip(FILMS, days[1:]):
         real = [names[s.src] for s in m.shots if not s.three_d]

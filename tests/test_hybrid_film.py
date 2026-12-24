@@ -19,7 +19,7 @@ CONFIG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
 FILMS = list(hf.FILMS.values())
 film = pytest.mark.parametrize("m", FILMS, ids=[m.name for m in FILMS])
 # настоящий кадр, по которому снята поза 3D-чехла на склейке: сцена → (секунда дубля до неё, секунда дубля после)
-JOINT = {"sc_mx_lake": (5.80, 6.30), "sc_mx_drop": (4.80, 0.0), "sc_mx_hall": (3.40, 8.60)}
+JOINT = {"sc_mx_drop": (4.80, 0.0), "sc_mx_hall": (3.40, 8.60)}
 
 
 @pytest.fixture(autouse=True)
@@ -38,9 +38,10 @@ def last_second(c):
 # ------------------------------------------------------------------ порядок: одна история
 @film
 def test_real_footage_leads_and_3d_sits_between_it(m):
-    """3D — только вместе с настоящей съёмкой: начало и конец настоящие, две 3D-сцены подряд не идут, их доля мала."""
+    """3D — только вместе с настоящей съёмкой: начало и конец настоящие, две 3D-сцены подряд не идут, их доля мала; где
+    сцены нет, 3D — переход."""
     kinds = [s.three_d for s in m.shots]
-    assert not kinds[0] and not kinds[-1] and any(kinds)
+    assert not kinds[0] and not kinds[-1] and (any(kinds) or m.sweeps)
     assert not any(a and b for a, b in zip(kinds, kinds[1:]))
     n3 = sum(c["n"] for c in hf.timing(m) if c["shot"].three_d)
     assert n3 / hf.total(m) < 0.28
@@ -122,10 +123,10 @@ def test_words_meet_the_click():
         assert ends or m.name == "pocket"
 
 
-def test_no_doors_in_the_films():
-    """Владелец 23.12: «открытие двери на 3д анимации вообще не подходит»: вместо дверей — вода и ступени."""
-    assert {hf.scene(s) for m in FILMS for s in m.shots if s.three_d} == {"sc_mx_lake", "sc_mx_drop", "sc_mx_hall"}
-    assert not any("door" in ln.text.lower() for m in FILMS for ln in m.text)
+def test_no_doors_and_no_water_in_the_films():
+    """Владелец 23.12: «открытие двери на 3д анимации вообще не подходит»; 24.12: «Убери 3д motion с водой. Не добавляй ее никогда»."""
+    assert {hf.scene(s) for m in FILMS for s in m.shots if s.three_d} == {"sc_mx_drop", "sc_mx_hall"}
+    assert not any(w in ln.text.lower() for m in FILMS for ln in m.text for w in ("door", "water", "lake", "sea"))
 
 
 def test_no_workflow_builds_an_all_3d_film():
