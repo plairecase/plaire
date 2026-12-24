@@ -195,27 +195,33 @@ def refresh(drive, cfg: dict, date: str, name: str, log=print) -> bool:
 
 def recall(drive, cfg: dict, date: str, name: str, log=print) -> bool:
     """В папке дня лежит новая сборка фильма → память и манифест дня рассказывают о ней: по ним соседние дни выбирают дубли
-    и 3D-сцены. Ролик уже публикуют — запись не трогаем. Зовут утро и ночь, а не проверка: она идёт рядом со сборкой ролика
-    дня, и вдвоём они затёрли бы память друг другу."""
-    from scripts.make_videos import load_shots
-    d, m, it = cfg["drive"], hf.FILMS[name], _out(drive, cfg, date, name)
-    folder, file = it["files"]["music"].rsplit("/", 1)
-    kept = _size(drive, f"{d['state']}/{KEPT}", f"{name}.mp4")
-    if not kept or _size(drive, f"{d['done']}/{folder}", file) != kept or published(drive, f"{d['done']}/{folder}"):
+    и 3D-сцены. Прежнюю сборку уже публиковали — в папке осталась она, и запись о ней верна. Запись — не ролик: не
+    далась — скажем и пойдём дальше."""
+    try:
+        from scripts.make_videos import load_shots
+        d, m, it = cfg["drive"], hf.FILMS[name], _out(drive, cfg, date, name)
+        folder, file = it["files"]["music"].rsplit("/", 1)
+        kept = _size(drive, f"{d['state']}/{KEPT}", f"{name}.mp4")
+        if not kept or _size(drive, f"{d['done']}/{folder}", file) != kept:
+            return False
+        at, mem = f"{d['state']}/manifests/{date}.json", f"{d['state']}/used.json"
+        index, man, caps = drive.read_json(f"{d['state']}/clips_index.json", {"files": {}}), drive.read_json(at, {}), captions(m)
+        got = takes(m, index, load_shots(index, cfg))
+        new, items = memory(m, date, got, caps), man.get("items") or []
+        said = [{**x, **item(m, date, folder, got, caps), "metrics": x.get("metrics")} if x.get("film") == name else x for x in items]
+        if said != items:
+            drive.write_json(at, {**man, "items": said})
+        used = drive.read_json(mem, {"days": []})                  # перед самой записью: рядом может идти сборка ролика дня
+        days = [new if (x.get("date"), x.get("film")) == (date, name) else x for x in used.get("days") or []]
+        if days != used.get("days"):
+            drive.write_json(mem, {**used, "days": days})
+        elif said == items:
+            return False
+        log(f"«{name}» на {date}: память и манифест — о новой сборке")
+        return True
+    except Exception as e:                                         # noqa: BLE001
+        log(f"запись о «{name}» не поправлена: {_why(e)}")
         return False
-    at, mem = f"{d['state']}/manifests/{date}.json", f"{d['state']}/used.json"
-    index, man = drive.read_json(f"{d['state']}/clips_index.json", {"files": {}}), drive.read_json(at, {})
-    used, caps = drive.read_json(mem, {"days": []}), captions(m)
-    got = takes(m, index, load_shots(index, cfg))
-    days = [memory(m, date, got, caps) if (x.get("date"), x.get("film")) == (date, name) else x for x in used.get("days") or []]
-    items = [{**x, **item(m, date, folder, got, caps), "metrics": x.get("metrics")} if x.get("film") == name else x
-             for x in man.get("items") or []]
-    if days == used.get("days") and items == man.get("items"):
-        return False
-    drive.write_json(mem, {**used, "days": days})
-    drive.write_json(at, {**man, "items": items})
-    log(f"«{name}» на {date}: память и манифест — о новой сборке")
-    return True
 
 
 def put(drive, cfg: dict, day: dt.date, log=print) -> str | None:
@@ -373,6 +379,8 @@ def check(drive, cfg: dict, today: dt.date, work: Path) -> list[str]:
             drive.copy(new, f"{d['state']}/{KEPT}/{name}.mp4")
             if _arrived(drive, f"{d['state']}/{KEPT}", f"{name}.mp4", size):
                 refresh(drive, cfg, date, name)                    # ночной запуск успел положить прежнюю сборку
+        if _out(drive, cfg, date, name):
+            recall(drive, cfg, date, name)
         said.append(caps)
         print(f"{date} «{name}»: " + ("; ".join(got) or f"годится; «{caps['tiktok']}» · {caps['pinned_comment']}"), flush=True)
         errs += [f"{name}: {e}" for e in got]
