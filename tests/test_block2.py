@@ -131,6 +131,20 @@ def test_events_only_keeps_all_layers_of_one_3d_transition_as_one_event():
     assert [c["t"] for c in out] == [2.0, 2.4, 2.9]
 
 
+def test_events_only_never_drops_the_whoosh_of_a_change_of_place():
+    """Ролик-история: смена места важнее мягкого воздуха; звук 3D-сцены — подложка, а щелчок карточки «вжуху» не помеха."""
+    cues = [{"t": 0.0, "kind": "whoosh", "force": True, "cut": 0, "soft": True},      # отъезд хука
+            {"t": 1.95, "kind": "whoosh", "force": True, "cut": 60, "soft": True},    # склейка внутри дубля
+            {"t": 4.5, "kind": "magnet", "gain_db": -5},
+            {"t": 5.92, "kind": "whoosh", "force": True, "cut": 180},                 # съёмка → 3D-упаковка
+            {"t": 6.0, "kind": "scene", "force": True, "file": "scene.wav"},
+            {"t": 6.4, "kind": "pop", "force": True, "card": True}]
+    for cap, want in ((5, [0.0, 1.95, 4.5, 5.92, 6.0, 6.4]), (4, [0.0, 4.5, 5.92, 6.0, 6.4]), (3, [4.5, 5.92, 6.0, 6.4])):
+        assert [c["t"] for c in block2.events_only(cues, cap)] == want
+    near = [*cues[:2], {**cues[2], "t": 5.3}, *cues[3:]]                              # щелчок рядом — он и есть звук склейки
+    assert 5.92 not in [c["t"] for c in block2.events_only(near, 5)]
+
+
 def test_text_timeline_without_gap_rule_for_sparse_text():
     props = {"fps": 30, "template": "script", "durationInFrames": 300,
              "clips": [{"from": 0, "durationInFrames": 150}, {"from": 150, "durationInFrames": 150}],

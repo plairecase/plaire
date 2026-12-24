@@ -28,6 +28,7 @@ ACCENT = "color_sweep"
 EXIT = "blur_out"
 PUNCH_LEAD, PUNCH_MIN = 0.25, 0.25    # развязка шутки: за сколько до щелчка она проявляется; меньший сдвиг не заметен
 EVENT_GAP = 0.9            # с между звуками разных событий (склейки не «строчат»)
+CARD_GAP = 0.3             # до щелчка карточки конца: он тихий, «вжух» склейки перед ним не теряется
 
 
 def settings(cfg: dict, preview: bool) -> dict | None:
@@ -138,9 +139,10 @@ def events_only(cues: list[dict], cap: int = SFX_MAX) -> list[dict]:
     """Звук только на событиях, не больше cap событий на ролик.
 
     Украшения (вход надписи, акцент, тап выноски, удар наезда, блик) не звучат. Слои одного события (разгон +
-    основной «вжух» 3D-перехода, щелчок + удар магнита) считаются одним событием. Сначала действия, 3D-переход,
-    карточка и логотип; оставшиеся места — склейкам, начиная с самых разнесённых (не теснее EVENT_GAP), чтобы
-    звук не «строчил». Все оставшиеся звуки обязательные (audio.mix.pick их не режет)."""
+    основной «вжух» 3D-перехода, щелчок + удар магнита) считаются одним событием. Звук самой 3D-сцены — тихая подложка
+    на всю сцену, не событие: в счёт не идёт. Сначала действия, 3D-переход, карточка и логотип; оставшиеся места —
+    склейкам: сперва смене места, потом мягким (старт хука, склейка внутри дубля), начиная с самых разнесённых (не теснее
+    EVENT_GAP), чтобы звук не «строчил». Все оставшиеся звуки обязательные (audio.mix.pick их не режет)."""
     groups: list[list[dict]] = []
     for c in sorted(cues, key=lambda c: c["t"]):
         ev = _event(c)
@@ -152,22 +154,28 @@ def events_only(cues: list[dict], cap: int = SFX_MAX) -> list[dict]:
             g.append((key, c))
         else:
             groups.append([(key, c)])
-    first = [g for g in groups if g[0][0][0] != "cut"]
-    cuts = [g for g in groups if g[0][0][0] == "cut"]
     t_of = lambda g: min(c["t"] for _, c in g)                     # noqa: E731
+    bed = lambda g: all(c["kind"] == "scene" for _, c in g)        # noqa: E731
+    soft = lambda g: all(c.get("soft") for _, c in g)              # noqa: E731
+    first = [g for g in groups if g[0][0][0] != "cut" and not bed(g)]
+    cuts = [g for g in groups if g[0][0][0] == "cut"]
     # щелчок на каждом закрытии чехла не режется лимитом (владелец 22.12), остальное — в оставшиеся места
     shut = [g for g in first if any(c.get("shut") for _, c in g)]
     rest = sorted((g for g in first if not any(c.get("shut") for _, c in g)), key=t_of)
     kept = shut + rest[:max(0, cap - len(shut))]
+
+    def room(g):
+        return min((abs(t_of(g) - t_of(k)) * (EVENT_GAP / CARD_GAP if any(c.get("card") for _, c in k) else 1.0) for k in kept),
+                   default=99.0)
     # склейки: жадно — каждый раз та, что дальше всех от уже звучащих (при равенстве — раньше)
-    while len(kept) < cap and cuts:
-        def room(g):                                       # звук сцены тихий и длится всю сцену — «вжуху» на её склейке не мешает
-            return min((abs(t_of(g) - t_of(k)) for k in kept if any(c["kind"] != "scene" for _, c in k)), default=99.0)
-        best = max(cuts, key=lambda g: (room(g), -t_of(g)))
-        cuts.remove(best)
-        if room(best) + 1e-6 < EVENT_GAP:
+    while len(kept) < cap:
+        free = [g for g in cuts if room(g) + 1e-6 >= EVENT_GAP]
+        if not free:
             break
+        best = max(free, key=lambda g: (not soft(g), room(g), -t_of(g)))
+        cuts.remove(best)
         kept.append(best)
+    kept += [g for g in groups if bed(g)]
     out = []
     for g in sorted(kept, key=t_of):
         for _, c in g:
