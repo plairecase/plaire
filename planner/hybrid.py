@@ -20,6 +20,7 @@ import math
 import zlib
 
 from planner.script_video import lib3d_segment
+from planner.story import TOPS
 from qc import claims as claims_mod
 from qc import numbers
 from render3d.sets import FIELDS
@@ -467,7 +468,8 @@ def apply(plan, lib: dict, brand: dict, logo: str | None = None, avoid_mid: set 
                     s["scrim"] = False
                     # надпись — в чистой зоне сцены сверху (её цвет мерили там, TEXT_ZONE): место под чехлом
                     # реального плана (_place_text «под чехлом») на сцене легло бы на чехол и пол
-                    s["top"] = 330 if s.get("layout") == "L3" else 300
+                    # (высоту всех надписей ролика — 300 или 270 — уже выбрала история: сцена её не меняет)
+                    s["top"] = 330 if s.get("layout") == "L3" else s["top"] if s.get("top") in TOPS else 300
                 notes.append(f"гибрид: бит {ci + 1} — сцена Plaire «{cid_d}» ({e_d.get('desc', '')[:60]})")
                 used.add(ci)
                 continue

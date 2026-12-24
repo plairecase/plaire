@@ -15,6 +15,7 @@ import pytest
 from audio import live_click, scene_sound, sfx_plan
 from audio.music import Track
 from planner import block2, lines, motion, script_video, story
+from qc import seen
 from render3d import day_scenes as day
 from scripts import make_videos as mv
 from tests.test_story import WHOLE, ctx, real, script, studio, take
@@ -57,6 +58,13 @@ def test_hands_open_the_case_then_3d_shuts_it_then_the_studio_carries_the_logo()
     assert all(s["top"] == 300 for s in p.props["screens"][1:])                 # верх кадра в сцене пустой нарочно
     share = sum(c["durationInFrames"] for c, _ in acts(p)) / p.props["durationInFrames"]
     assert 0.35 < share < 0.6                                                   # не «полностью 3д ролик»
+
+
+def test_captions_of_the_3d_scene_keep_the_height_of_the_hook(monkeypatch):
+    """Хук ушёл с вещей в кадре на 270 px — надписи в 3D-сцене стоят там же, а не на 300."""
+    monkeypatch.setattr(seen, "things", lambda name: 0.234 if name == "a.mov" else None)
+    p = build([take("a", OPENED), studio()])
+    assert acts(p) and {s["top"] for s in p.props["screens"]} == {270}
 
 
 @pytest.mark.parametrize("bpm", [72, 77, 84, 92, 96, 104, 111, 120, 128, 140, 150, 160])

@@ -177,7 +177,9 @@ def test_level_of_the_click_follows_the_track(tmp_path, monkeypatch, level):
     other = {"t": 1.0, "kind": "whoosh", "gain_db": -6, "file": "w.wav"}
     (got, same), bed = live_click.over_music([cue, other], music, tmp_path, log=lambda m: None)
     assert same == other
-    x = load(tmp_path / live_click.NAME) * 10 ** (got["gain_db"] / 20)
+    x = load(tmp_path / (got.get("wav") or live_click.NAME)) * 10 ** (got["gain_db"] / 20)
+    peak = 20 * np.log10(np.abs(x).max()) - 14 - physics.lufs(music)         # каким он будет в ролике −14 LUFS
+    assert peak <= live_click.PEAK + 0.1                                     # ограничителю пиков нечего прижимать
     i = int(4.0 * physics.SR)
     bed = bed.copy()
     bed[i:i + len(x)] += x[:len(bed) - i]
@@ -194,7 +196,7 @@ def test_click_is_louder_than_the_music_in_the_finished_sound(tmp_path, level):
     cue = {"t": 4.0, "kind": "magnet", "gain_db": live_click.GAIN, "file": live_click.NAME, "shut": True}
     got = music.render(music.Track(file="t", title="t", bpm=120, start_s=0.0), tmp_path / "track.wav", [cue], tmp_path,
                        7.0, tmp_path / "out.wav")
-    assert got["clicks"][0]["over"] >= 0
+    assert got["clicks"][0]["over"] >= 2                  # цель — OVER_HIT; превью на 30.12: ограничитель оставил от неё 0 дБ
     assert got["lufs"] == pytest.approx(-14, abs=0.6) and got["true_peak"] <= -1.0
     m = mix._measure(tmp_path / "out.wav")
     assert float(m["input_i"]) == pytest.approx(got["lufs"], abs=0.05)

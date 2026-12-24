@@ -252,40 +252,59 @@ def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], s
                         # резкая остановка (Apple §4.3): −6 дБ (было −12 — владелец 04.12: «музыка волнами»)
                         ",volume='if(" + "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in duck) + ",0.5,1)':eval=frame"
                         if duck else ""), "-c:a", "pcm_f32le", str(music)], check=True)
-    # щелчок на закрытии чехла громче музыки на любом треке (владелец 22.12), удар 3D-сцены — вровень с ней:
-    # громкость — от музыки в этот миг
-    try:
-        stem = physics.load(music)
-        if stem is not None and any(c.get("shut") or c.get("accent") is not None for c in sfx_cues):
-            sfx_cues[:], stem = live_click.over_music(sfx_cues, stem, sfx_dir)
-            _write_f32(stem, music)
-    except Exception as e:                                # noqa: BLE001 — щелчок останется на прежней громкости
-        print(f"  громкость щелчка: от музыки не посчитана ({type(e).__name__}: {str(e)[:80]})", flush=True)
+
+    def mixdown(cues: list[dict], bed: Path) -> dict:
+        """Звуки поверх музыки (файлом с плавающей точкой) → готовый звук ролика и его замеры."""
+        both = bed
+        if cues:
+            cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(bed)]
+            parts = []
+            for i, c in enumerate(cues, 1):
+                cmd += ["-i", str(sfx_dir / (c.get("wav") or c["file"]))]
+                ms, cut = mix.chain(c, sfx_dir)
+                parts.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,{cut},"
+                             f"volume={c['gain_db']}dB,adelay={ms}|{ms},apad[s{i}]")
+            sx = "".join(f"[s{i}]" for i in range(1, len(cues) + 1))
+            fc = (";".join(parts) + f";[0:a]{sx}amix=inputs={len(cues) + 1}:normalize=0:duration=first[out]")
+            both = out.with_name(out.stem + "_both.wav")
+            # с плавающей точкой: трек с пиками у потолка + щелчок в 16 битах обрезались бы
+            run_ff(cmd + ["-filter_complex", fc, "-map", "[out]", "-c:a", "pcm_f32le", str(both)], check=True)
+        after = master(both, out)
+        both.unlink(missing_ok=True)
+        return after
+
     # владелец 04.12: SFX «вообще нет» — были на 14–20 дБ тише музыки; громкость теперь из плана (audio/sfx_plan.GAIN).
     # Владелец 04.12 (3): «музыка волнами, то громче, то тише» — приглушение музыки под каждым звуком (sidechain)
     # убрано: музыка ровная, звуки просто ложатся сверху
-    cues = [{**c, "gain_db": c.get("gain_db", -6)} for c in sfx_cues]
-    if cues:
-        cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(music)]
-        parts = []
-        for i, c in enumerate(cues, 1):
-            cmd += ["-i", str(sfx_dir / c["file"])]
-            ms, cut = mix.chain(c, sfx_dir)
-            parts.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,{cut},"
-                         f"volume={c['gain_db']}dB,adelay={ms}|{ms},apad[s{i}]")
-        sx = "".join(f"[s{i}]" for i in range(1, len(cues) + 1))
-        fc = (";".join(parts) + f";[0:a]{sx}amix=inputs={len(cues) + 1}:normalize=0:duration=first[out]")
-        both = out.with_name(out.stem + "_both.wav")
-        # с плавающей точкой: трек с пиками у потолка + щелчок в 16 битах обрезались бы
-        run_ff(cmd + ["-filter_complex", fc, "-map", "[out]", "-c:a", "pcm_f32le", str(both)], check=True)
-        music.unlink(missing_ok=True)
-        music = both
-    after = master(music, out)
-    music.unlink(missing_ok=True)
+    plan = [{**c, "gain_db": c.get("gain_db", -6)} for c in sfx_cues]
+    # щелчок на закрытии чехла громче музыки на любом треке (владелец 22.12), удар 3D-сцены — вровень с ней:
+    # громкость — от музыки в этот миг
+    stem = None
     try:
-        clicks = live_click.heard(out, sfx_cues)
-    except Exception:                                     # noqa: BLE001 — замер для отчёта
-        clicks = []
+        if any(c.get("shut") or c.get("accent") is not None for c in sfx_cues):
+            stem = physics.load(music)
+    except Exception as e:                                # noqa: BLE001
+        print(f"  громкость щелчка: музыка не прочитана ({type(e).__name__}: {str(e)[:80]})", flush=True)
+    after, clicks, more = None, [], {}
+    for take in range(4 if stem is not None else 0):
+        try:
+            loud, bed = live_click.over_music(plan, stem, sfx_dir, more=more, log=print if not take else lambda *_: None)
+            dipped = music.with_name(music.stem + "_dip.wav")
+            _write_f32(bed, dipped)
+            after = mixdown(loud, dipped)
+            dipped.unlink(missing_ok=True)
+            sfx_cues[:], clicks = loud, live_click.heard(out, loud)
+        except Exception as e:                            # noqa: BLE001 — щелчок останется на прежней громкости
+            print(f"  громкость щелчка: от музыки не посчитана ({type(e).__name__}: {str(e)[:80]})", flush=True)
+            break
+        # на готовом звуке видно, сколько у щелчка отнял ограничитель пиков: столько и добавляем
+        short = live_click.lacks(clicks)
+        if not short:
+            break
+        more = {t: more.get(t, 0.0) + d for t, d in short.items()} | {t: d for t, d in more.items() if t not in short}
+    if after is None:
+        after = mixdown(plan, music)
+    music.unlink(missing_ok=True)
     return {"silent": False, "lufs": float(after["input_i"]), "true_peak": float(after["input_tp"]), "clicks": clicks,
             "music": {"file": track.file, "title": track.title, "bpm": track.bpm, "start_s": track.start_s,
                       "lyrics": getattr(track, "lyrics", None), "why": getattr(track, "why", None)}}

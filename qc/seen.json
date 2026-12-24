@@ -1,5 +1,5 @@
 {
- "_note": "Дубли, просмотренные глазами по раскадровкам 4 к/с (22.12.2026), см. qc/seen.py. spans — [с, по, буква]: n нет чехла, c закрыт, o открывают/закрывают, i внутри видно презерватив, e открыт, но презерватив не виден; shut — секунда, когда створка легла на магнит; path — [секунда, верх, низ чехла в сотых долях кадра] каждые 0,5 с; cuts — планы по действиям; who — чьи руки и место (одинаковые можно ставить рядом, planner/story); scene — что происходит, по-английски, для сценариста.",
+ "_note": "Дубли, просмотренные глазами по раскадровкам 4 к/с (22.12.2026), см. qc/seen.py. spans — [с, по, буква]: n нет чехла, c закрыт, o открывают/закрывают, i внутри видно презерватив, e открыт, но презерватив не виден; shut — секунда, когда створка легла на магнит; path — [секунда, верх, низ чехла в сотых долях кадра] каждые 0,5 с; cuts — планы по действиям; who — чьи руки и место (одинаковые можно ставить рядом, planner/story); scene — что происходит, по-английски, для сценариста. things — верх вещей, которые лежат в кадре (доля высоты): надпись кончается выше них.",
  "6796620381629818176.MP4": {
   "who": "knee",
   "scene": "a street: a black case on someone's knee is opened",
@@ -103,7 +103,7 @@
   "who": "flatlay",
   "scene": "a white desk with a watch, a car key, a corkscrew and perfume laid out: hands open a black case, touch the condom under the strap, close it",
   "stage": {"id": "desk", "place": "a white table where a watch, a car key, a corkscrew and a gold perfume lie in a row", "open": "hands hold the black case above these things and open it", "inside": "a finger touches the condom under the strap", "shut": "the case is shut and held next to the watch and the car key", "suits": "getting ready to go out, the things that leave the house with you"},
-  "spans": [[0, 0.45, "c"], [0.45, 1.2, "o"], [1.2, 4.6, "i"], [4.6, 4.9, "o"], [4.9, 8.52, "c"]],
+  "things": 0.234, "spans": [[0, 0.45, "c"], [0.45, 1.2, "o"], [1.2, 4.6, "i"], [4.6, 4.9, "o"], [4.9, 8.52, "c"]],
   "shut": [4.93],
   "path": [[0.0,43,76],[0.5,29,73],[1.0,44,72],[1.5,31,81],[2.0,31,81],[2.5,31,81],[3.0,31,81],[3.5,33,80],[4.0,32,80],[4.5,39,78],[5.0,39,75],[5.5,33,71],[6.0,33,73],[6.5,38,75],[7.0,43,76],[7.5,57,81],[8.0,54,76],[8.4,52,74]],
   "cuts": [

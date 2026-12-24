@@ -28,7 +28,10 @@ BAND, WIN, NEAR_S = (2000, 9000), 0.03, 0.6
 OVER_HIT, OVER_NOW = 3.0, 10.0                            # дБ над самым громким ударом рядом / над музыкой в этот миг
 DIP_DB, DIP_HOLD, DIP_REL = 5.0, 0.045, 0.040             # музыка уступает щелчку на ~0,1 с — «волны» не слышно
 WAS, UNDER = -28.0, 13.0                                  # дБ: не тише прежнего уровня и громкости музыки − 13
-PEAK_MAX = 3.0                                            # дБFS до лимитера, пик щелчка в ролике −14 LUFS
+PEAK_MAX = 6.0                                            # дБFS: пик, на который хватило бы громкости; выше — не просим
+PEAK = -5.5                                               # дБFS: пик щелчка в готовом ролике. Выше потолка его прижал бы
+#                                                           ограничитель, весь щелчок сразу (превью на 30.12: вместо +3 дБ — 0)
+LOW_HZ = 600                                              # ниже — вес створки: телефон его почти не играет
 TAP_BAND, TAP_PEAK, TAP_UNDER = (400, 5000), 1.0, 14.0    # стук кожи: полоса, пик до лимитера, не тише музыки − 14 дБ
 HOP = 48                                                  # 1 мс
 FLOOR = 10.0                                              # щелчок громче обычного фона плана во столько раз
@@ -221,8 +224,25 @@ def _dip(n: int, t: float) -> np.ndarray:
     return 1 - (1 - 10 ** (-DIP_DB / 20)) * e
 
 
+def _dense(x: np.ndarray, amp: float, limit: float, at: float) -> np.ndarray | None:
+    """Щелчок той же громкости, но без пика выше limit (после усиления amp): сначала легче вес створки, потом мягко
+    срезаются сами пики. None — и так влезает."""
+    y = x * amp
+    if np.abs(y).max() <= limit:
+        return None
+    own, low = _Band(y).at(at), np.stack([physics._band(y[:, k], 5, LOW_HZ) for k in range(y.shape[1])], 1)
+    z = next((z for z in (y - k * low for k in (0.5, 0.75, 1.0)) if np.abs(z).max() <= limit), y - low)
+    if np.abs(z).max() > limit:
+        for drive in np.arange(0.0, 12.1, 0.5):
+            q = limit * np.tanh(z * 10 ** (drive / 20) / limit)
+            if _Band(q).at(at) >= own - 0.2:
+                break
+        z = q
+    return z / amp
+
+
 def over_music(cues: list[dict], music: np.ndarray, sfx_dir: Path, target: float = -14.0,
-               log=print) -> tuple[list[dict], np.ndarray]:
+               log=print, more: dict | None = None) -> tuple[list[dict], np.ndarray]:
     """Щелчок на закрытии и главный удар 3D-сцены слышно поверх любого трека: громкость — от музыки в этот миг, музыка
     на 0,1 с уступает. Удар сцены — вровень с ударом музыки (+ over), щелчок — громче.
     → (звуки с новой громкостью, музыка с уступками)."""
@@ -255,7 +275,11 @@ def over_music(cues: list[dict], music: np.ndarray, sfx_dir: Path, target: float
             now = max(band.at(t + d) for d in np.arange(-0.02, 0.07, 0.01))               # удар музыки в тот же миг
             need = max(band.hit(t) + OVER_HIT, now - DIP_DB + OVER_NOW) - own.at(lead)
             floor = max(WAS, loud - UNDER) - own.at(lead)
-            g, what = round(float(min(max(need, floor), top + PEAK_MAX)), 1), "щелчок"
+            g, what = round(float(min(max(need, floor) + (more or {}).get(c["t"], 0.0), top + PEAK_MAX)), 1), "щелчок"
+            tight = _dense(x, 10 ** (g / 20), 10 ** ((PEAK - (target - loud)) / 20), float(lead))
+            if tight is not None:                                                         # свой файл — под этот трек
+                c = {**c, "wav": f"{Path(c['file']).stem}_{round(c['t'] * 1000)}.wav"}
+                physics.write(tight, Path(sfx_dir) / c["wav"])
             up[c["t"]] = g - float(c.get("gain_db", GAIN))
         dips = np.minimum(dips, _dip(len(music), t))
         out.append({**c, "gain_db": g})
@@ -263,6 +287,11 @@ def over_music(cues: list[dict], music: np.ndarray, sfx_dir: Path, target: float
     out = [{**c, "gain_db": round(c["gain_db"] + up.get(c["t"], 0.0), 1)} if c.get("layer") and c.get("shut") else c
            for c in out]                                  # подложенный низкий удар — вместе со своим щелчком
     return out, music * dips[:, None]
+
+
+def lacks(clicks: list[dict]) -> dict:
+    """Щелчки, которые в готовом звуке не громче удара музыки на OVER_HIT: {секунда: сколько дБ не хватило}."""
+    return {c["t"]: OVER_HIT - c["over"] for c in clicks if c["over"] < OVER_HIT - 0.3}
 
 
 def heard(path: Path, cues: list[dict]) -> list[dict]:

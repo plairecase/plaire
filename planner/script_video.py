@@ -112,7 +112,8 @@ def act3d(chosen: list[dict], i: int, t: float, clips: list, segments: list, scr
         at = frames(t + (ch.get("wait") or 0.0), fps)
         screens.append({"from": at, "durationInFrames": c["from"] + c["durationInFrames"] - at, "text": b["on_screen"], "eyebrow": None,
                         "animateIn": True, "role": b["role"], "shot": ch["shot"]["shot"]["id"], "layout": "L1", "anim": "reveal",
-                        "beatFrames": round(unit * fps), "top": 300})
+                        "beatFrames": round(unit * fps),
+                        "top": next((s["top"] for s in screens if s.get("top") in story_mod.TOPS), 300)})   # одна высота с хуком
 
 
 def grid_unit(beats: list | None, pace: str) -> tuple[float, float]:

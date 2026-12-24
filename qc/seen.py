@@ -72,6 +72,11 @@ def hands(name: str) -> list[tuple[float, float]]:
     return [(float(a), float(b)) for a, b in (takes().get(name) or {}).get("hand") or []]
 
 
+def things(name: str) -> float | None:
+    """Верх вещей, которые лежат в кадре под надписью, доля высоты кадра. None — таких нет."""
+    return (takes().get(name) or {}).get("things")
+
+
 def as_shot(name: str, a: float, b: float) -> tuple[str, float, float]:
     """Кусок [a, b] дубля → имя исходника и секунды в нём: у дубля задом наперёд время идёт от конца."""
     of = (takes().get(name) or {}).get("of")

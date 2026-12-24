@@ -52,6 +52,7 @@ LONE = 4.0                   # в день 3D-сцены — дубль, где 
 CLOSER = (1.12, 1.09, 1.06)  # склейка внутри дубля: на сколько ближе кадр (меньше — если мешает чехол или надпись)
 TOPS = (300, 270)            # верх надписей, px: один на все три; 270 — если на 300 хоть одной мешает чехол, иначе под ним
 STEP = 0.05                  # меньшую разницу крупности соседних планов глаз принимает за дрожь, а не за склейку
+THING_GAP = 20               # от надписи до вещи, которая лежит в кадре, px
 PAD = 0.012                  # запас между надписью и чехлом сверх зазора, доля высоты: кадр в плане почти стоит
 CARD_WAIT = (0.35, 0.6)      # логотип: через сколько после склейки — сцена Blender, студия за 3D-переходом
 CARD_S = 1.2                 # и сколько он стоит: без логотипа и сайта ролик не кончается (ролик 23.12: на 77 BPM не влез)
@@ -646,6 +647,15 @@ def text_box(s: dict, x: float, d: float, wait: float = 0.0) -> tuple[float, flo
     return win_box(s, x + wait, x + d)
 
 
+def off_things(name: str, text: str, top: int, k: float, off: float) -> bool:
+    """Надпись кончается выше вещей, лежащих в кадре (qc/seen.json → things): слово «Perfume.» в превью на 30 декабря
+    легло на край флакона."""
+    from planner import script_video as sv
+    edge = seen.things(name)
+    return edge is None or not text or \
+        top + sv._block({"text": text, "layout": "L1"}) + THING_GAP <= 960 + (edge * 1920 - 960) * k + off
+
+
 def places(b: dict, s: dict, x: float, d: float, wait: float, top: int) -> list[tuple[float, int, bool]]:
     """Как показать план с надписью бита на высоте top: [(крупность, сдвиг кадра вниз px, закроет ли её чехол)]. Обычно
     надпись стоит над чехлом. Вопрос хука может стоять и там, куда придёт раскрытая створка: сначала его читают, потом чехол
@@ -668,10 +678,13 @@ def frame(got: dict) -> None:
     склейка, а не дрожь камеры."""
     trio = [(c, c["shot"], c["beat"], c["src_start"], c["dur"], c.get("wait") or 0.0) for c in got["chosen"][:3]]
     low = max((y for _, *row in trio for y in _under(row[1], row[0], *row[2:])), default=TOPS[-1])
-    top = next((t for t in (*TOPS, low) if all(places(b, s, x, d, w, t) for _, s, b, x, d, w in trio)), TOPS[-1])
+    ways = {t: [places(b, s, x, d, w, t) for _, s, b, x, d, w in trio] for t in (*TOPS, low)}
+    free = {t: [[f for f in fs if off_things(s["file"]["name"], _text(b), t, *f[:2])] for fs, (_, s, b, *_) in zip(got_, trio)]
+            for t, got_ in ways.items()}                       # и на вещи в кадре надпись не ложится
+    top = next((t for some in (free, ways) for t in ways if all(some[t])), TOPS[-1])
     prev = None
-    for c, s, b, x, d, w in trio:
-        fs = places(b, s, x, d, w, top)
+    for n, (c, s, b, x, d, w) in enumerate(trio):
+        fs = free[top][n] or ways[top][n]
         if c.get("join") == "take" and prev:
             far = [f for f in fs if abs(f[0] - prev) >= STEP]
             # после обычного кадра — самый крупный, после крупного — обычный

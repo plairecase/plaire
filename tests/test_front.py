@@ -12,7 +12,8 @@ import numpy as np
 import pytest
 
 from agents.beats import reading_s
-from planner import lines, motion, story
+from planner import lines, motion, script_video, story
+from qc import seen
 from render import front
 from scripts import make_videos as mv
 from tests.test_lines import BPM, FPS, WHOLE
@@ -149,6 +150,23 @@ def test_a_question_may_stand_where_the_flap_will_come(monkeypatch):
     assert story.places({**b, "n": 2}, s, 0.5, 2.5, 0.0, 300) == []                     # ответ и развязку чехол не закрывает
     assert story.places(b, s, 0.9, 2.5, 0.0, 300) == []                                 # створка придёт раньше, чем прочтут
     assert [f[2] for f in story.places(b, take("a", WHOLE), 0.5, 2.5, 0.0, 300)][:1] == [False]      # место есть и так — обычная надпись
+
+
+def test_a_caption_does_not_lie_on_things_in_the_shot(monkeypatch):
+    """Превью на 30.12: второй ряд хука, «Perfume.», лёг на край флакона на столе."""
+    shots = [take("a", WHOLE), studio(), studio("so", "i" * 20)]
+    tops = lambda p: {s["top"] for s in p.props["screens"]}                             # noqa: E731
+    assert tops(build(shots)) == {300}
+    edge = 0.234
+    monkeypatch.setattr(seen, "things", lambda name: edge if name == "a.mov" else None)
+    p = build(shots)
+    assert tops(p) == {270}                                                             # одна высота у всех
+    for c, sg, sc in zip(p.props["clips"], p.segments, p.props["screens"]):
+        if sg.name == "a.mov":
+            low = 270 + script_video._block(sc)
+            assert low < 960 + (edge * 1920 - 960) * c["pushIn"][0] + (c.get("offsetY") or 0)
+    edge = 0.1                                                                          # места над вещами нет вовсе — как раньше
+    assert tops(build(shots)) == {300}
 
 
 def test_the_chosen_question_knows_how_long_it_stays_open(monkeypatch):
