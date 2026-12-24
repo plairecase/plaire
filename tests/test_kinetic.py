@@ -1,5 +1,6 @@
 """Плоский текст гибрида (render3d/kinetic.py). Владелец 23.12: «Я не хочу чтобы он поднимался», «Мне не нравится как текст
 уходит вниз, пусть он будет на одной высоте»; 22.12: «чтобы он мог быть и сзади чехла»; 17.12: «убери тряску текста»."""
+import cv2
 import numpy as np
 import pytest
 
@@ -94,6 +95,23 @@ def test_a_word_behind_things_never_covers_them():
     img = np.full((*SIZE[::-1], 3), 128, np.float32)
     kn.paint(img, p, 30, front, np.zeros_like(front))
     assert (img[:, :268] == 128).all() and (np.abs(img[:, 272:] - 128) > 60).any()
+
+
+def test_shade_lies_only_around_white_letters():
+    # 24.12: полоса на весь верх кадра гасила солнечное небо
+    sky = np.full((*SIZE[::-1], 3), (110, 145, 190), np.float32)
+    row = [kn.play(kn.Line("How many", 0, 6, enter="stay"), sec, 90)]
+    img = sky.copy()
+    kn.paint(img, row, 30)
+    a = kn.layer(row[0], 30, SIZE) > 0.02
+    far = cv2.distanceTransform((~a).astype(np.uint8), cv2.DIST_L2, 5) * 2                      # px кадра 1080 × 1920
+    loss = 1 - (img / sky).mean(-1)
+    near = loss[(far > 4) & (far < 12)]
+    assert np.median(near) > 0.25 and near.min() > 0.1                                          # у букв фон темнее — читается
+    assert loss[far > 130].max() < 0.01                                                         # небо вокруг — как снято
+    ink = sky.copy()
+    kn.paint(ink, [kn.play(kn.Line("How many", 0, 6, ink="ink", enter="stay"), sec, 90)], 30)
+    assert np.abs(ink - sky)[far > 4].max() < 0.5                                               # тёмным буквам тень не нужна
 
 
 def test_ink_turns_white_over_a_dark_thing():

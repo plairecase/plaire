@@ -33,7 +33,8 @@ WORD_S, GAP_S, DOT_F = 0.3, 0.08, 4                                # слово 
 SOFT_IN, SOFT_OUT = 12.0, 8.0                                      # расфокус при кегле 92, px (MotionText)
 ENTER = ("soft", "stay")
 LEAVE = {"soft": 0.25, "cut": 0.0}                                 # за сколько секунд до b уходит
-SCRIM = 0.38                                                       # затемнение под белой надписью (brand.ts)
+SHADE, STROKE, SPREAD = 0.42, 0.30, 0.50                           # тень вокруг белых букв: сила; обвод и размытие в долях
+#                                                                    кегля (те же, что в роликах дня: Shade.tsx)
 _U = np.linspace(0, 1, 201)
 _CURVE = {k: np.array([0.0] + [bezier(TOKENS["ease"][k], u) for u in _U[1:-1]] + [1.0]) for k in ("enter", "exit")}
 
@@ -70,14 +71,6 @@ class Played:
 
     def on(self, f: int) -> bool:
         return f < self.look.shape[1] and self.look[:, f, 0].max() > 0
-
-    def here(self, f: int) -> float:
-        """0 … 1: насколько строка уже здесь и ещё не ушла (для затемнения под ней — без рывка)."""
-        a, b = self.span
-        up = 1.0 if self.line.enter == "stay" else (f - a) / (0.25 * FPS)
-        down = (b - f) / (LEAVE["soft"] * FPS) if self.line.leave != "cut" else 1.0
-        u = min(max(min(up, down), 0.0), 1.0)
-        return u * u * (3 - 2 * u)
 
 
 def layout(ln: Line) -> tuple[str, np.ndarray, np.ndarray, np.ndarray]:
@@ -181,22 +174,27 @@ def layer(p: Played, f: int, size: tuple) -> np.ndarray | None:
     return np.clip(out, 0, 1)
 
 
+def _halo(a: np.ndarray, px: float) -> np.ndarray:
+    """Мягкая тень вокруг букв a (0–1) кегля px: у самых букв — почти вся сила, за 90 px сходит на нет. Считается вчетверо мельче."""
+    hh, ww = a.shape
+    r = max(1, round(STROKE * px / 4))
+    q = cv2.dilate(cv2.resize(a, (ww // 4, hh // 4), interpolation=cv2.INTER_AREA),
+                   cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)))
+    return cv2.resize(cv2.GaussianBlur(q, (0, 0), SPREAD * px / 4), (ww, hh), interpolation=cv2.INTER_LINEAR) * SHADE
+
+
 def paint(img: np.ndarray, lines: list, f: int, front: np.ndarray | None = None, dark: np.ndarray | None = None, auto: str = "white",
           veil: bool = True) -> None:
     """Строки (Played) на кадр img (float RGB, на месте). front, dark — маски 0–1: что перед текстом и что под ним тёмное;
-    auto — цвет строк «auto» на этом плане; veil — затемнять фон под белой надписью (в 3D не нужно: место под неё там своё)."""
+    auto — цвет строк «auto» на этом плане; veil — мягкая тень вокруг белых букв (в 3D не нужна: место под неё там своё)."""
     hh, ww = img.shape[:2]
     k = hh / H
     free = None if front is None else 1 - front
     on = [(p, a, auto if p.line.ink == "auto" else p.line.ink) for p in lines for a in [layer(p, f, (ww, hh))] if a is not None]
-    g = np.zeros(hh, np.float32)
-    for p, _, ink in on:                                           # мягкое затемнение под белой надписью — только на фоне
-        if ink == "white" and veil:
-            y0, y1, v = p.line.y, p.line.y + 1.05 * p.line.size, p.here(f) * min(1.0, 110 / p.line.size)
-            top = 0.9 if y0 < 480 else 0.0                         # у верхнего края тень идёт от самого края: полосой в небе она видна
-            g = np.maximum(g, np.interp(np.arange(hh) / k, [y0 - 230, y0, y1, y1 + 340], [top, 1, 0.85, 0]).astype(np.float32) * SCRIM * v)
-    if g.max() > 0:
-        img *= 1 - (np.broadcast_to(g[:, None], (hh, ww)) if free is None else g[:, None] * free)[..., None]
+    white = [(p.line.size, a) for p, a, ink in on if ink == "white"]
+    if white and veil:                                             # только у букв: полоса на весь верх кадра гасила солнечное небо
+        halo = _halo(np.max([a for _, a in white], axis=0), max(size for size, _ in white) * k)
+        img *= 1 - (halo if free is None else halo * free)[..., None]
     for ln, a, ink in ((p.line, a, ink) for p, a, ink in on):
         room = free if ln.behind else None
         if ink == "white":                                         # мягкая тень, как в роликах дня

@@ -111,6 +111,13 @@ def test_rows_break_like_the_browser_does():
         assert all(r[-1][1] + r[-1][2] <= 860 for r in rows) and rows[0][0][1] == 0
 
 
+def test_calm_sky_gets_a_lighter_shade_than_a_busy_street():
+    sky = text_tone(np.full((140, 840), 0.56 * 255))                        # ровное небо: лишняя тень — пятно вокруг букв
+    assert sky["color"] == "white" and sky["scrim"] and 0.25 <= sky["scrimAlpha"] < 0.38
+    street = text_tone(np.random.default_rng(1).normal(110, 45, (140, 840)).clip(0, 255))
+    assert street["color"] == "white" and street["scrimAlpha"] >= 0.38
+
+
 def test_second_line_on_bright_sand_gets_the_shade_too():
     rng = np.random.default_rng(3)
     trees = rng.normal(50, 18, (140, 840)).clip(0, 255)

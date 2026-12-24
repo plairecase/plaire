@@ -274,7 +274,7 @@ def text_tone(g, ink_ok: bool = True) -> dict:
     scrim = bool(need > 0.1 or not calm)
     out.update(color="white", scrim=scrim)
     if scrim:
-        out["scrimAlpha"] = round(min(max(need, 0.38), 0.62), 2)
+        out["scrimAlpha"] = round(min(max(need, 0.25 if calm else 0.38), 0.62), 2)      # на ровном небе лишняя тень — пятно
     return out
 
 
