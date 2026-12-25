@@ -27,7 +27,13 @@ jobs:
         with:
           python-version: "3.13"
       - name: rclone
-        run: bash scripts/install_tools.sh
+        timeout-minutes: 20
+        # ffmpeg здесь не нужен: только rclone, готовой сборкой (25.12 общий установщик шёл больше шести минут)
+        run: |
+          curl -fsSL --retry 3 --max-time 120 -o /tmp/rclone.zip https://downloads.rclone.org/rclone-current-linux-amd64.zip \
+            && unzip -q /tmp/rclone.zip -d /tmp && sudo cp /tmp/rclone-*-linux-amd64/rclone /usr/local/bin/ \
+            || bash scripts/install_tools.sh
+          rclone version | head -1
       - name: Подключить Google Диск
         env:
           GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
