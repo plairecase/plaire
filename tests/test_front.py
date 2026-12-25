@@ -115,6 +115,36 @@ def test_mask_of_the_light_copy_follows_the_clip():
         front.carry([clip[0][0]], [9.0], light)
 
 
+def test_a_mask_that_falls_behind_for_one_frame_is_refused(monkeypatch):
+    """Превью на 31.12: маски считали через кадр, и на быстрой створке буквы мелькнули поверх чехла. Мигает маска —
+    надпись остаётся перед чехлом и гаснет до него (make_videos.front_matte → lines.apart)."""
+    rng = np.random.default_rng(5)
+    back = cv2.GaussianBlur(rng.integers(90, 200, (front.SH, front.SW, 3), np.uint8), (0, 0), 6)
+    skin = cv2.GaussianBlur(rng.integers(20, 120, (580, 180, 3), np.uint8), (0, 0), 3)
+    frames, masks = [], np.zeros((7, front.SH, front.SW), np.uint8)
+    for i in range(7):
+        im, x = back.copy(), 60 + 22 * i
+        im[120:700, x:x + 180], masks[i, 120:700, x:x + 180] = skin, 255
+        frames.append(im)
+    late, low = masks.copy(), masks.copy()
+    late[3] = np.roll(masks[3], -20, 1)                                                 # край отстал на 20 px из 22
+    low[3, 500:600] = 0                                                                 # щель внизу, надписи там нет
+    assert max(front.blink(list(m), frames) for m in (masks, low)) < front.BLINK / 3
+    assert front.blink(list(late), frames) > front.BLINK
+
+    from render import matte
+    monkeypatch.setattr(front, "takes", lambda: {"a.mov": {"pieces": [["a_1.00", 1.0, 7]], "from": 1.0, "top": []}})
+    monkeypatch.setattr(matte, "_frames", lambda clip, ff: ([cv2.resize(f, (front.W, front.H)) for f in frames], frames))
+    monkeypatch.setattr(front, "read_light", lambda path: frames)
+    done = []
+    monkeypatch.setattr(matte, "encode", lambda clip, a, out, fps, ff: done.append(len(a)))
+    for m, ok in ((masks, True), (late, False)):
+        monkeypatch.setattr(front, "read_mask", lambda path, ff: m)
+        r = front.make(Path("c0.mp4"), Path("m0.webm"), "a.mov", 1.0, 30, Path)
+        assert r["ok"] is ok and (ok or "отстаёт" in r["why"])
+    assert done == [7]
+
+
 def test_holes_between_fingers_are_filled_but_open_sides_stay():
     m = np.zeros((1, 200, 200), np.uint8)
     m[0, 60:, 50:150] = 255

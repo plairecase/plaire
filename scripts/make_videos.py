@@ -786,7 +786,7 @@ def front_matte(p, public: Path, fetch, lib=None) -> None:
         else:
             lines_mod.apart(p.props, k)
         got.append(r["ok"])
-        print(f"    надпись за чехлом {c['src']}: " + (f"готово, расхождение {r['fit']}, {r['time_s']} с" if r["ok"] else f"нет — {r['why']}"),
+        print(f"    надпись за чехлом {c['src']}: " + (f"готово, расхождение {r['fit']}, мигание {r.get('blink', 0):.2%}, {r['time_s']} с" if r["ok"] else f"нет — {r['why']}"),
               flush=True)
     if got:
         p.text_behind = {"applied": any(got), "story": True, "clips": sum(got), "time_s": round(time.time() - t0, 1),

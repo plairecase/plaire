@@ -32,6 +32,8 @@ EARLY_S, OPEN = 0.35, 0.01                               # пальцы ещё �
 PUSH = 1.04                                              # наезд камеры за план (script_video.PUSH_END)
 EDGE_S = 0.034                                           # маска может кончиться на кадр раньше куска
 FIT = 0.30                                               # копия и клип расходятся сильнее (доля контраста) — кадр не тот
+BLINK, BLINK_LOW = 0.004, 0.4                            # маска потеряла на один кадр больше этой доли кадра — мигает;
+#                                                          смотрим там, где стоят надписи: выше этой доли высоты
 PX, LINE, LINE_TOP, LINE_LOW = 92, 104, 14, 90           # буквы L1, строка и буквы в ней, px (MotionText: 92/104)
 
 
@@ -198,6 +200,25 @@ def carry(frames: list, times: list[float], light: list) -> tuple[list, list[flo
     return out, off
 
 
+def blink(masks: list, frames: list) -> float:
+    """Сколько кадра маска теряет на одно мгновение: было кадром раньше, есть кадром позже (соседи перенесены движением),
+    а сейчас пусто — худший кадр, доля площади. Край отстал от быстрой створки, и буквы на 1/30 с ложатся поверх чехла
+    (превью на 31.12: маски тогда считали через кадр). Щель между пальцами внизу кадра надписи не касается."""
+    import cv2
+    import numpy as np
+    dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
+    yy, xx = np.mgrid[0:SH, 0:SW].astype(np.float32)
+    g, worst = [_gray(f) for f in frames], 0.0
+    for i in range(1, len(masks) - 1):
+        gone = masks[i] <= 127
+        gone[round(BLINK_LOW * SH):] = False
+        for j in (i - 1, i + 1):
+            flow = dis.calc(g[i], g[j], None)
+            gone &= cv2.remap(masks[j], xx + flow[..., 0], yy + flow[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) > 127
+        worst = max(worst, float(cv2.erode(gone.astype(np.uint8), np.ones((5, 5), np.uint8)).sum()) / (SW * SH))
+    return round(worst, 4)
+
+
 def alpha(m, frame):
     """Маска 540×960 → прозрачность 1080×1920 (0…1) с краем по самому кадру: резкий край резкий, смазанный — мягкий."""
     import cv2
@@ -261,8 +282,10 @@ def make(clip: Path, out: Path, name: str, start: float, fps: int, fetch, slow: 
             light.append((at, read_light(fetch(f"{stem}.mp4")), read_mask(fetch(f"{stem}.mkv"), ff)))
     masks, off = carry(small, times, light)
     bad = sorted(off)[int(0.9 * (len(off) - 1))]
-    res = {"ok": bad <= FIT, "frames": len(full), "fit": round(bad, 3)}
+    gone = blink(masks, small)
+    res = {"ok": bad <= FIT and gone <= BLINK, "frames": len(full), "fit": round(bad, 3), "blink": gone}
     if not res["ok"]:
-        return {**res, "why": f"кадры клипа не похожи на вырезанные ({bad:.2f})", "time_s": round(time.time() - t0, 1)}
+        return {**res, "why": f"кадры клипа не похожи на вырезанные ({bad:.2f})" if bad > FIT else
+                f"край отстаёт от чехла на отдельных кадрах ({gone:.1%} кадра)", "time_s": round(time.time() - t0, 1)}
     matte.encode(clip, [alpha(m, f) for m, f in zip(masks, full)], out, fps, ff)
     return {**res, "why": None, "time_s": round(time.time() - t0, 1)}
