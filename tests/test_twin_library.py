@@ -102,3 +102,19 @@ def test_closed_clips_shot_before_the_new_inside_stay():
     форма, цвет или кожа снаружи — этот тест больше не нужен, а библиотека должна перерисоваться."""
     assert lp.twin_key() == "twin-510ec23dfa"
     assert lp.twin_key("sc_mo_open").startswith("twin-510ec23dfa-")
+
+
+def test_the_weekly_run_draws_only_what_the_videos_take():
+    """25.12: в воскресной очереди стояло 25 прежних сцен (подиум, полосы света, декорации) — в ролики они не идут."""
+    from render3d import day_scenes as day, transitions as tr
+    lc = lp.lib_cfg(json.loads((ROOT / "config.json").read_text(encoding="utf-8")))
+    got = lp.plan_shots(lc)
+    assert set(day.SHOTS) | set(tr.SHOTS) | {"cut_float", "cut_drop"} <= set(got)      # новая сцена в коде рисуется сама
+    assert not set(got) & (set(bl.SHOTS) | set(blender_scenes.SHOTS)) and not [s for s in got if s.startswith(("sc_mo_", "dark_"))]
+    every = {f"{s}_{c}": {"file": f"{s}_{c}_v3.mp4", "shot": s, "shut": 3.1 if s in day.OPENING else None} for s in lp.all_shots()
+             for c in lp.colors_of(s)}
+    taken = {k.rpartition("_")[0] for k in lp.daily_clips({"twin": every}, True)}
+    assert {s for s in taken if s.startswith("sc_")} <= set(got)                       # ролик не берёт сцену, за которой не следят
+    assert lp.plan_shots(lc, "turntable, sc_st_toss") == ["turntable", "sc_st_toss"]   # руками — любые
+    assert lp.plan_shots({**lc, "pack_shots": ["cut_open"]})[: len(bl.SHOTS)] == list(bl.SHOTS)   # списки в config.json — как написаны
+    assert "turntable" in lp.plan_shots({**lc, "case": "glb"})

@@ -323,6 +323,33 @@ def stills(shots, models: dict, tunes: dict, out: Path, lc: dict | None = None) 
     return sheet
 
 
+CUTS = ("cut_float", "cut_drop", "cut_open")   # чехол без фона: переход-пролёт и запасная концовка
+
+
+def in_use() -> list[str]:
+    """Планы, которые ролик дня берёт сейчас: чистая студия, переходы, чехол без фона. Воскресный запуск следит только за ними:
+    подиум, полосы света и декорации в ролики больше не идут, рисовать их заново незачем (25.12: в очереди стояло 25 таких клипов)."""
+    from render3d import day_scenes as day, transitions as tr
+    return [*day.SHOTS, *tr.SHOTS, *CUTS]
+
+
+def plan_shots(lc: dict, only: str = "") -> list[str]:
+    """Какие планы проверить: названные вручную — любые; списки в config.json — они; иначе всё, что нужно роликам."""
+    from render3d import blender_library as bl, blender_pack as pack, blender_scenes as scenes
+    from render3d import day_scenes as day, hero_scenes as hero, motion_scenes as mo, transitions as tr
+    own = [*tr.SHOTS, *mo.SHOTS, *hero.SHOTS, *day.SHOTS] if is_twin(lc) else []   # переходы, физика и motion — только с новым чехлом
+    every = [*bl.SHOTS, *pack.SHOTS, *scenes.SHOTS, *own]
+    named = [lc.get("shots"), lc.get("pack_shots"), lc.get("scene_shots")]
+    if only:
+        want = {x.strip() for x in only.split(",") if x.strip()}
+        shots = [s for s in every if s in want]
+    elif any(named):
+        shots = (named[0] or list(bl.SHOTS)) + (named[1] or list(pack.SHOTS)) + (named[2] or [*scenes.SHOTS, *own])
+    else:
+        shots = in_use() if is_twin(lc) else every
+    return [s for s in dict.fromkeys(shots) if s in all_shots()]
+
+
 def cmd_plan(a) -> int:
     from analyze import drive
     from render3d import blender_library as bl
@@ -373,17 +400,7 @@ def cmd_plan(a) -> int:
         import numpy as np
         cv2.imwrite(str(WORK / "colour.jpg"), np.vstack([np.hstack(p) for p in swatches]))
 
-    from render3d import blender_pack as pack
-    from render3d import blender_scenes as scenes, day_scenes as day, hero_scenes as hero, motion_scenes as mo, transitions as tr
-    own = [*tr.SHOTS, *mo.SHOTS, *hero.SHOTS, *day.SHOTS] if is_twin(lc) else []   # переходы, физика и motion — только с новым чехлом
-    shots = (lc["shots"] or list(bl.SHOTS)) + (lc.get("pack_shots") or list(pack.SHOTS)) \
-        + (lc.get("scene_shots") or [*scenes.SHOTS, *own])
-    if a.shots:                                                  # названные вручную — даже если их нет в scene_shots
-        shots += [*scenes.SHOTS, *own]
-    if a.shots:                                                  # ручной запуск: только названные планы
-        want = {x.strip() for x in a.shots.split(",") if x.strip()}
-        shots = [s for s in shots if s in want]
-    shots = [s for s in dict.fromkeys(shots) if s in all_shots()]
+    shots = plan_shots(lc, a.shots)
     report.append(f"- планы: {', '.join(shots)}")
     if a.stills:
         sheet = stills(shots, models, tunes, WORK / "stills", lc)

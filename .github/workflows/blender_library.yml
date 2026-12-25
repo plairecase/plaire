@@ -23,7 +23,7 @@ on:
         type: boolean
         default: false
       shots:
-        description: "Только эти планы (через запятую, пусто — все)"
+        description: "Только эти планы (через запятую, пусто — все, которые берут ролики)"
         type: string
         default: ""
       case:
@@ -134,7 +134,19 @@ jobs:
         # OpenCV нужен лукдеву (ремешок отделяется от фольги по текстуре окошка): без него рендер 17.12 дал золотой
         # ремешок, а проверочные кадры (план, с OpenCV) — правильный
         run: pip install -q "bpy==$BPY_VERSION" opencv-python-headless==5.1.0.95 pillow==13.0.0
-      - uses: actions/download-artifact@v4
+      - name: План запуска
+        id: got
+        continue-on-error: true   # 21.12: сеть GitHub моргнула на этом шаге, и клип остался без куска
+        uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: work/lib
+      - name: Сеть моргнула — минута паузы
+        if: ${{ steps.got.outcome == 'failure' }}
+        run: sleep 60
+      - name: План запуска ещё раз
+        if: ${{ steps.got.outcome == 'failure' }}
+        uses: actions/download-artifact@v4
         with:
           name: plan
           path: work/lib
@@ -187,11 +199,35 @@ jobs:
         run: bash scripts/install_tools.sh
       - name: Пакеты
         run: pip install -q opencv-python-headless==5.1.0.95 numpy==2.5.5
-      - uses: actions/download-artifact@v4
+      - name: План запуска
+        id: got
+        continue-on-error: true   # 21.12: сеть GitHub моргнула на этом шаге, и клип остался без куска
+        uses: actions/download-artifact@v4
         with:
           name: plan
           path: work/lib
-      - uses: actions/download-artifact@v4
+      - name: Сеть моргнула — минута паузы
+        if: ${{ steps.got.outcome == 'failure' }}
+        run: sleep 60
+      - name: План запуска ещё раз
+        if: ${{ steps.got.outcome == 'failure' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: work/lib
+      - name: Кадры кусков
+        id: frames
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          path: frames
+      - name: Сеть моргнула — ещё минута
+        if: ${{ steps.frames.outcome == 'failure' }}
+        run: sleep 60
+      - name: Кадры кусков ещё раз
+        if: ${{ steps.frames.outcome == 'failure' }}
+        uses: actions/download-artifact@v4
         with:
           pattern: frames-*
           path: frames
