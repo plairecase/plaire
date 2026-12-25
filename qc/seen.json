@@ -1,6 +1,7 @@
 {
  "_note": "Дубли, просмотренные глазами по раскадровкам 4 к/с (22.12.2026), см. qc/seen.py. spans — [с, по, буква]: n нет чехла, c закрыт, o открывают/закрывают, i внутри видно презерватив, e открыт, но презерватив не виден; shut — секунда, когда створка легла на магнит; path — [секунда, верх, низ чехла в сотых долях кадра] каждые 0,5 с; cuts — планы по действиям; who — чьи руки и место (одинаковые можно ставить рядом, planner/story); scene — что происходит, по-английски, для сценариста. things — верх вещей, которые лежат в кадре (доля высоты): надпись кончается выше них.",
  "6796620381629818176.MP4": {
+  "dur": 12.1,
   "who": "knee",
   "scene": "a street: a black case on someone's knee is opened",
   "note": "чехол нигде не закрывают; с 3,7 с раскрыт",
@@ -12,6 +13,7 @@
   ]
  },
  "IMG_1945.mov": {
+  "dur": 13.372,
   "who": "bag",
   "scene": "hands take a cognac case out of a black handbag, open it, a condom shows inside, close it and put it back",
   "stage": {"id": "from_bag", "place": "a black handbag, close up", "open": "a hand takes the cognac case out of the handbag and opens it", "inside": "the case is held open above the bag, two condoms under the strap", "shut": "the case is shut and goes back into the bag", "suits": "finding things in a bag, always with you"},
@@ -26,6 +28,7 @@
   ]
  },
  "IMG_1393.mov": {
+  "dur": 6.407,
   "who": "gloves",
   "scene": "white gloves on grey, like a museum piece: an open black case with two condoms under the strap, then closed",
   "stage": {"id": "gloves_black", "place": "a plain grey background, white gloves, like a museum piece", "inside": "white gloves hold the black case open, two condoms under the strap", "shut": "white gloves shut the black case", "suits": "a small thing treated like a treasure"},
@@ -43,6 +46,7 @@
   ]
  },
  "IMG_1278.mov": {
+  "dur": 11.208,
   "who": "gloves",
   "scene": "white gloves on grey, like a museum piece: a cognac case is opened, condoms inside, then closed",
   "stage": {"id": "gloves", "place": "a plain grey background, white gloves, like a museum piece", "open": "white gloves open the cognac case slowly", "inside": "white gloves hold the case open, two condoms under the strap", "shut": "white gloves shut the case", "suits": "a small thing treated like a treasure, handle with care"},
@@ -57,6 +61,7 @@
   ]
  },
  "-6741131299191009673.MP4": {
+  "dur": 16.167,
   "who": "nails",
   "scene": "a sunny terrace with palm trees and towers, a tan handbag on the table: hands with long white nails open a cognac case, two condoms inside",
   "stage": {"id": "terrace", "place": "a sunny terrace with palm trees and towers, a tan handbag on the table", "open": "a hand with long white nails holds the cognac case next to the handbag and lifts the flap", "inside": "the case lies open in the hand, two condoms under the strap", "suits": "out of office, a weekend away, what lives in a handbag"},
@@ -73,18 +78,21 @@
   ]
  },
  "4811470066641041424 2.MP4": {
+  "dur": 4.033,
   "scene": "a cognac case lies open outdoors",
   "note": "лежит открытый; что внутри, чётко не видно",
   "spans": [[0, 4.034, "e"]],
   "shut": []
  },
  "4811470066641041424.MP4": {
+  "dur": 4.033,
   "scene": "a cognac case lies open outdoors",
   "note": "лежит открытый; что внутри, чётко не видно",
   "spans": [[0, 4.034, "e"]],
   "shut": []
  },
  "IMG_1948.MOV": {
+  "dur": 32.9,
   "who": "gloves",
   "scene": "white gloves on grey unpack a new cognac case",
   "stage": {"id": "unpacked", "place": "a plain grey background, white gloves", "shut": "white gloves shut the cognac case"},
@@ -100,6 +108,7 @@
   ]
  },
  "IMG_1955.mov": {
+  "dur": 8.52,
   "who": "flatlay",
   "scene": "a white desk with a watch, a car key, a corkscrew and perfume laid out: hands open a black case, touch the condom under the strap, close it",
   "stage": {"id": "desk", "place": "a white table where a watch, a car key, a corkscrew and a gold perfume lie in a row", "open": "hands hold the black case above these things and open it", "inside": "a finger touches the condom under the strap", "shut": "the case is shut and held next to the watch and the car key", "suits": "getting ready to go out, the things that leave the house with you"},
@@ -113,6 +122,7 @@
   ]
  },
  "IMG_2007.MOV": {
+  "dur": 11.478,
   "who": "nails",
   "scene": "a white table with a black handbag: hands with long nails open a black case, two condoms inside, close it and put it into the bag",
   "stage": {"id": "handbag", "place": "a white table with a black handbag on it", "open": "hands with long nails open the black case", "inside": "the case is held open, two condoms under the strap, fingers touch one of them", "shut": "the case is shut and goes back into the handbag", "suits": "what lives in a handbag, being prepared, a calm answer to a nosy question"},
@@ -128,6 +138,7 @@
   ]
  },
  "IMG_2012.MOV": {
+  "dur": 10.96,
   "who": "nails",
   "scene": "a white table: hands with long nails open a cognac case, condoms inside, close it and hold the logo to the camera",
   "stage": {"id": "white_table", "place": "a white table, a second case, a black one, lies behind", "open": "hands with long nails open the cognac case", "inside": "the case is held open, two condoms under the strap", "shut": "the case is shut and its logo is held up to the camera", "suits": "a small daily ritual, two colours to choose from"},
@@ -142,6 +153,7 @@
   ]
  },
  "IMG_8801.MOV": {
+  "dur": 9.677,
   "who": "bracelet",
   "scene": "a park with a fountain: hands with a leather bracelet open a cognac case over a stone railing, condoms inside, close it and turn the logo to the camera",
   "stage": {"id": "fountain", "place": "a sunny city view: a stone railing, a big fountain, blue sky", "open": "two hands with leather bracelets open the cognac case above the railing", "inside": "the case is held open, two condoms under the strap", "shut": "the case is shut and its logo turns to the camera", "suits": "a compliment from a stranger, sightseeing, a good-looking thing in good light"},
@@ -155,6 +167,7 @@
   ]
  },
  "IMG_7021.MOV": {
+  "dur": 5.233,
   "who": "club",
   "scene": "a nightclub: a cognac case comes out of a pocket, opens with two condoms inside, closes",
   "stage": {"id": "club", "place": "a night club in coloured light", "open": "the cognac case comes out of a trouser pocket and is opened", "inside": "the case is open, two condoms under the strap", "shut": "the case is shut", "suits": "a night out, what is in the pocket"},
@@ -163,10 +176,12 @@
   "shut": [4.45]
  },
  "IMG_1440.MOV": {
+  "dur": 4.153,
   "stage": {"id": "studio_cognac", "place": "a light studio table", "inside": "close-up on a light studio table: the open cognac case turns, two condoms under the strap"},
   "note": "студия, раскрытый чехол крутится — автоматика размечает верно, глазами только карман"
  },
  "IMG_1386.MOV": {
+  "dur": 6.19,
   "stage": {"id": "studio_black", "place": "a light studio table", "inside": "close-up on a light studio table: the open black case turns, two condoms under the strap"},
   "note": "студия, раскрытый чехол крутится — автоматика размечает верно, глазами только карман"
  }

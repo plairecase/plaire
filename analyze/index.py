@@ -396,6 +396,8 @@ def main(argv=None) -> int:
     todo += relabel_todo[:int(cfg["index"].get("relabel_per_run", 10))]
 
     new_files = []
+    from qc import look                                   # новый дубль ещё и описывают по кадрам: файл второй раз не качаем
+    kept: dict[str, Path] = {}
     cap = cfg["claude"].get("max_usd_index_run", 1.0)
     if spend is not None:
         from covers.budget import left_today
@@ -413,9 +415,14 @@ def main(argv=None) -> int:
             t0 = time.time()
             entry = index_file(local, f, cfg, client, usage, frames_dir, timer)
             print(f"    планов: {len(entry['shots'])}, {time.time() - t0:.0f} с", flush=True)
+            was = index["files"].get(entry["id"]) or {}
+            if was.get("look") and str(was.get("size")) == str(entry.get("size")):
+                entry["look"] = was["look"]                 # тот же файл размечен заново — смотреть его второй раз незачем
             index["files"][entry["id"]] = entry
             new_files.append(f["Name"])
-            if not args.local:
+            if not args.local and look.settings(cfg)["enabled"] and any(x is entry for x in look.wanted(index, cfg)):
+                kept[entry["id"]] = local
+            elif not args.local:
                 local.unlink(missing_ok=True)               # место на раннере
         except Exception as e:                               # noqa: BLE001 — один файл не валит индекс
             errors.append(f"`{f['Name']}`: {str(e)[:300]}")
@@ -435,6 +442,16 @@ def main(argv=None) -> int:
             b2.add(usage.cost_usd, usage.calls, "index")
             drive.write_json(f"{dcfg['state']}/agents_budget.json", spend_data2)
             print(f"Claude (разметка): ${usage.cost_usd:.3f}; сегодня ${b2.today:.3f}, месяц ${b2.spent:.2f}", flush=True)
+    # владелец 25.12 «Также я буду загружать свои новые ролики»: главной сценой дубль станет, только когда описан по кадрам
+    looked: list[str] = []
+    if not args.local and not args.no_vision and os.environ.get("ANTHROPIC_API_KEY"):
+        try:
+            with timer.run("новые дубли по кадрам"):
+                looked = look.run(drive, cfg, index, kept)
+        except Exception as e:                               # noqa: BLE001 — без описаний ролик соберётся из прежних сцен
+            errors.append(f"новые дубли не описаны: {type(e).__name__}: {str(e)[:200]}")
+    for p in kept.values():
+        p.unlink(missing_ok=True)
     out = WORK / "clips_index.json"
     out.write_text(json.dumps(index, ensure_ascii=False, indent=1))
     if not args.local:
@@ -445,6 +462,7 @@ def main(argv=None) -> int:
             drive.write_json(state_path, index)
 
     md = report(index, new_files, skipped, errors, usage, timer, cfg, vision_on)
+    md += "\n\n## Новые дубли по кадрам\n\n" + "\n".join(f"- {x}" for x in looked) if looked else ""
     (WORK / "index_report.md").write_text(md)
     contact_sheet(index, WORK / "index_contact.jpg")
     print(md)

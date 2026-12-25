@@ -1,0 +1,52 @@
+# Экзамен для qc/look (25.12): новые дубли владельца описывает модель — здесь ей дают дубли, просмотренные глазами, и
+# сравнивают ответ с qc/seen.json. В монтаж ответ не идёт, отчёт и листы кадров — на Диск. Сами новые дубли описывает
+# analyze.index: вечером перед сценарием и утром перед сборкой.
+name: Экзамен на новые дубли
+
+on:
+  workflow_dispatch:
+    inputs:
+      names:
+        description: "Имена дублей через запятую (IMG_8801.MOV,IMG_1955.mov)"
+        required: true
+      effort:
+        description: "Сколько модель думает: low / medium / high (пусто — как в config.json)"
+        required: false
+        default: ""
+
+concurrency:
+  group: plaire-peek            # своя очередь: утренний монтаж (plaire-autoedit) не ждёт
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: ffmpeg и rclone
+        timeout-minutes: 20
+        run: bash scripts/install_tools.sh
+      - name: Python-пакеты
+        run: pip install -q -r requirements.txt
+      - name: Подключить Google Диск
+        env:
+          GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
+          GDRIVE_OAUTH_TOKEN: ${{ secrets.GDRIVE_OAUTH_TOKEN }}
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: bash scripts/setup_rclone.sh
+      - name: Посмотреть дубли
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          IN_NAMES: ${{ inputs.names }}
+          IN_EFFORT: ${{ inputs.effort }}
+        run: python -m qc.look --check="$IN_NAMES" --effort="$IN_EFFORT"

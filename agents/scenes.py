@@ -98,7 +98,8 @@ def every(shots: list[dict]) -> list[tuple[str, str, str]]:
 def ready(shots: list[dict], days: list[dict] | None = None, day: dt.date | None = None) -> list[dict]:
     """Сцены, которые завтра соберутся: [{"id", "take", "color", "world", "place", "suits", "see": [что видно под каждой из
     трёх строк], "whole": один дубль на всё действие, "joined": закрывают те же руки, "score", "rest": отдыхает после
-    показа (своего или такого же места), "age": сколько дней назад был её хук, None — давно или никогда, "words": больше стольких слов вопрос здесь не встанет, None — обычный предел, "act3d": имя 3D-сцены, которая
+    показа (своего или такого же места), "age": сколько дней назад был её хук, None — давно или никогда, "new": новая съёмка
+    владельца, ещё не показана, "words": больше стольких слов вопрос здесь не встанет, None — обычный предел, "act3d": имя 3D-сцены, которая
     покажет середину, — раз в несколько дней, planner/story: closers, "lone": как этот чехол закрывают, не снято, и дубль давно не
     показывали — без 3D ему кончиться нечем}], лучшие первыми."""
     ctx, out = context(shots, days, day), []
@@ -123,7 +124,7 @@ def ready(shots: list[dict], days: list[dict] | None = None, day: dt.date | None
                     "see": [see.get(k) or stage(n).get(k) or d for n, k, d in zip(names, ("open", "inside", "shut"), DEFAULT)],
                     "act3d": act, "whole": len({seen.base(n) for n in names}) == 1, "joined": joined, "score": round(max(g["score"] for g in got), 2), "words": short,
                     "lone": bool(act) and not shown and not story.closes(got[0]["chosen"][0]["shot"], same),
-                    "age": min(shown, default=None),
+                    "age": min(shown, default=None), "new": seen.auto(name) and not shown,
                     "rest": any(age <= FRESH_DAYS for age in shown) or any(age <= PLACE_DAYS for age in near)})
     return sorted(out, key=lambda x: (x["rest"], not x["joined"], -x["score"], x["id"]))
 
@@ -162,9 +163,10 @@ def over(limits: tuple[int, int, int] | None, hook: str, *ends: str) -> int:
 
 
 def fresh(found: list[dict]) -> list[dict]:
-    """Из сцен дня — лучшие по смыслу, пока есть из чего выбрать: в день 3D-середины — дубль без своего конца, иначе не
-    отдыхают и закрывают чехол те же руки. Отдыхают все — та, что была раньше других."""
-    for ok in (lambda x: x.get("lone"), lambda x: not x["rest"] and x["joined"], lambda x: not x["rest"]):
+    """Из сцен дня — лучшие по смыслу, пока есть из чего выбрать: сначала новая съёмка владельца, которую ещё не показывали
+    (25.12 «Также я буду загружать свои новые ролики»); в день 3D-середины — дубль без своего конца, иначе не отдыхают и
+    закрывают чехол те же руки. Отдыхают все — та, что была раньше других."""
+    for ok in (lambda x: x.get("new") and x["joined"] and not x["rest"], lambda x: x.get("lone"), lambda x: not x["rest"] and x["joined"], lambda x: not x["rest"]):
         if any(ok(x) for x in found):
             return [x for x in found if ok(x)]
     ago = lambda x: FRESH_DAYS + 1 if x.get("age") is None else x["age"]                                  # noqa: E731

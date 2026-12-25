@@ -156,19 +156,21 @@ def load_shots(index: dict, cfg: dict) -> list[dict]:
     excl = set(cfg.get("exclude_sources", {}))
     out = []
     seen_sig = set()
+    seen_mod.learn(index)                                 # описания новых дублей (qc/look, 25.12) — рядом с просмотренными глазами
     own = picks_mod.shots(index, cfg)
     picked: dict = {}                                     # кусок, выбранный владельцем, — не вторым планом индекса
     for x in own:
         if not x["file"].get("reverse_of"):
             picked.setdefault(x["file"]["name"], []).append((x["shot"]["start"], x["shot"]["end"]))
     for f in index["files"].values():
-        if f.get("deleted") or f["name"] in excl:
+        saw = f.get("look") or {}                         # что увидела модель (qc/look): готовый монтаж — не исходник
+        if f.get("deleted") or f["name"] in excl or saw.get("skip") or seen_mod.alien(f):
             continue
         sig = (f.get("size"), round((f.get("probe") or {}).get("duration") or 0, 1))
         if f.get("size") and sig in seen_sig:
             continue                                      # тот же файл под другим именем (… 2.MP4)
         seen_sig.add(sig)
-        cut_ranges = (cfg.get("exclude_ranges") or {}).get(f["name"]) or []
+        cut_ranges = [*((cfg.get("exclude_ranges") or {}).get(f["name"]) or []), *(saw.get("bad") or [])]
         # дубль просмотрен глазами (22.12, qc/seen.json) — планы по действиям вместо кусков равной длины
         mine = seen_mod.cuts(f, lambda b_: sharp_enough(b_, th), cut_ranges)
         if mine is not None:

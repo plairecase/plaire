@@ -110,6 +110,16 @@ jobs:
         timeout-minutes: 15
         run: python -m planner.release
 
+      # владелец 25.12 «Также я буду загружать свои новые ролики»: что загружено за день, сценарист видит уже вечером, и ролик
+      # с новой съёмкой выходит на следующее утро. Новых файлов нет — шаг ничего не тратит
+      - name: Разметить новые видео
+        if: steps.gate.outputs.run == '1' && (inputs.mode || 'evening') == 'evening' && !inputs.pick
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python -m analyze.index 2>&1 | tail -30
+
       # архив должен быть свежим, иначе проверка похожести слепая (задание §4)
       - name: Архив роликов
         if: steps.gate.outputs.run == '1' && inputs.mode != 'scout' && steps.gate.outputs.light != '1'

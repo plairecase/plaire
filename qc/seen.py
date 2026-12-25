@@ -25,7 +25,10 @@
   (back: slow) имя прежнее. Все отметки — в секундах исходника. 25.12: у фонтана чехол открывали и закрывали так быстро,
   что открытие попадало на 1,5 с ролика.
 
+- `dur` — длина файла, с: по ней видно, что это тот самый дубль, а не чужой с таким же именем.
+
 Главнее автоматики, но не владельца: его кадры (config.owner_picks) и запреты (exclude_sources / exclude_ranges) — как были.
+Дубли, которых здесь нет, описывает модель (qc/look, 25.12): learn(индекс) кладёт её описания рядом, в том же виде.
 """
 from __future__ import annotations
 
@@ -109,12 +112,58 @@ def _slower(t: dict) -> dict:
 
 
 @lru_cache(maxsize=1)
-def takes() -> dict:
+def _eye() -> dict:
+    """Просмотренное глазами — файл репозитория."""
     try:
         d = json.loads(FILE.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
-    out = {k: x for k, x in d.items() if not k.startswith("_")}
+    return {k: x for k, x in d.items() if not k.startswith("_")}
+
+
+AUTO: dict[str, dict] = {}   # новые дубли, которые посмотрела модель (qc/look): описания лежат в индексе на Диске
+
+
+def _same(t: dict | None, f: dict) -> bool:
+    """Описание t снято с этого самого файла (запись индекса f)? У другого телефона свой IMG_2007.MOV — длина другая."""
+    D = float((f.get("probe") or {}).get("duration") or 0)
+    return bool(t) and (not t.get("dur") or not D or abs(float(t["dur"]) - D) <= 0.2)
+
+
+def mine(f: dict) -> bool:
+    """Просмотрен ли этот файл глазами."""
+    return _same(_eye().get(f.get("name")), f)
+
+
+def alien(f: dict) -> bool:
+    """Под именем этого файла описан другой: планы и надписи встали бы не туда — в монтаж не берём, пока не переименуют."""
+    t = takes().get(f.get("name"))
+    return bool(t) and not _same(t, f)
+
+
+def learn(index: dict | None) -> int:
+    """Описания новых дублей из индекса — к просмотренным глазами; глаза главнее. → сколько дублей описала модель."""
+    files = [f for f in ((index or {}).get("files") or {}).values() if not f.get("deleted")]
+    eyes, got = {f["name"] for f in files if mine(f)}, {}
+    for f in files:
+        take = (f.get("look") or {}).get("take")
+        if f["name"] not in eyes and (take or f["name"] in _eye()):
+            got[f["name"]] = take or {}                      # прежний дубль с этим именем удалён — его описание не годится
+    if got != AUTO:
+        AUTO.clear()
+        AUTO.update(got)
+        getattr(takes, "cache_clear", lambda: None)()
+    return sum(bool(x) for x in got.values())
+
+
+def auto(name: str) -> bool:
+    """Дубль описала модель: никто его ещё не смотрел."""
+    return bool(AUTO.get(base(name)))
+
+
+@lru_cache(maxsize=1)
+def takes() -> dict:
+    out = {**_eye(), **AUTO}
     return {**out, **{f"{k}{REV}.mp4": _backwards(x) for k, x in out.items() if x.get("back")},
             **{f"{k}{SLOW}.mp4": _slower(x) for k, x in out.items() if x.get("slow")}}
 
