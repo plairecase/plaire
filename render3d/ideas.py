@@ -438,20 +438,21 @@ def shuffle(r) -> dict:
 
 
 def dock(r) -> dict:
-    """Четыре чехла едут с четырёх сторон, кружась, и в один миг складываются в ровный квадрат."""
+    """Четыре чехла слетаются с четырёх сторон, кружась и снижаясь, и в один миг ложатся на бумагу ровным квадратом."""
     hit, brake, keep, way, P, Q = 0.62, r.uniform(26, 34), 0.10, r.choice((-1, 1)), *film(4)
     seats = [(-WIDE / 2 - 0.05, DEEP / 2 + 0.05), (WIDE / 2 + 0.05, DEEP / 2 + 0.05), (-WIDE / 2 - 0.05, -DEEP / 2 - 0.05), (WIDE / 2 + 0.05, -DEEP / 2 - 0.05)]
     back, u = np.clip(hit - CLIP, 0.0, None), np.clip(CLIP - hit, 0.0, None)
-    speed = []
+    b = back / hit
     for k, (x, y) in enumerate(seats):
         a = math.radians(math.degrees(math.atan2(y, x)) + way * r.uniform(8, 20))                   # заходят чуть по кругу, как лопасти
         far = np.where(CLIP < hit, 13.0 * back + brake * back ** 2 / 2, keep * (1 - np.exp(-u / 0.09)))
-        yaw = way * np.where(CLIP < hit, r.uniform(150, 175) * (0.30 * back + 0.70 * back ** 2) / (0.30 * hit + 0.70 * hit ** 2), 0.0)
-        put(P, Q, k, np.stack([x + far * math.cos(a), y + far * math.sin(a), np.full(N + 2, REST)], 1), np.array([flat(b) for b in yaw]))
-        speed.append(np.abs(np.diff(far[1:])))
-    v = np.mean(speed, axis=0)
-    return {"pos": P, "quat": Q, "hits": taps([(hit, 1.0, 0.0, 3), (hit + 0.05, 0.20, 0.8, 1)]), "main": 3, "hit": hit, "rub": [float(x) for x in v / v.max()],
-            "path": aimed(P, Q, (-90.0 - way * 9.0, -90.0), (47.0, 54.0), 1.32, box=(0.05, 0.95, 650.0, 1560.0))}
+        yaw = way * np.where(CLIP < hit, r.uniform(150, 175) * (0.30 * b + 0.70 * b ** 2), 0.0)
+        tall = r.uniform(7.0, 10.0) * (0.45 * b + 0.55 * b ** 2)                                     # летит над бумагой: тень догоняет его к удару
+        lean = r.uniform(16, 24) * b ** 1.4                                                         # передний край приподнят, как при посадке
+        put(P, Q, k, np.stack([x + far * math.cos(a), y + far * math.sin(a), REST + tall + 3.6 * np.sin(np.radians(lean))], 1),
+            np.array([mul(axis((-math.sin(a), math.cos(a), 0), c), flat(d)) for c, d in zip(lean, yaw)]))
+    return {"pos": P, "quat": Q, "hits": taps([(hit, 1.0, 0.0, 3), (hit + 0.03, 0.45, -5.0, 0), (hit + 0.05, 0.25, 5.0, 1)]), "main": 3, "hit": hit,
+            "path": aimed(P, Q, (-90.0 - way * 11.0, -90.0), (39.0, 49.0), 1.30, box=(0.05, 0.95, 650.0, 1560.0))}
 
 
 def grow(r) -> dict:
@@ -508,7 +509,7 @@ FORM = {"square": (square, "ровный квадрат"), "three": (three, "т�
 FIT = ("rain_spiral", "flip_three", "deal_square", "rain_stairs", "deal_three", "flip_square", "rain_square")     # друг на друга складывают только сверху
 MADE = {
     "tower": (tower, "башня чехлов закручена винтом; последний падает сверху — и она встаёт ровно (физика)"),
-    "dock": (dock, "четыре чехла едут с четырёх сторон, кружась, и в один миг складываются в ровный квадрат"),
+    "dock": (dock, "четыре чехла слетаются с четырёх сторон, кружась, и в один миг ложатся ровным квадратом"),
     "lift": (lift, "ровные ряды чехлов один за другим улетают вверх, на бумаге остаётся один"),
     "rewind": (rewind, "разбросанные чехлы сами складываются в стопку, последний — главный (физика, обратная съёмка)"),
     "gap": (gap, "в ровных рядах пустое место: чехол падает точно в него, остальные подпрыгивают (физика)"),

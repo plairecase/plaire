@@ -129,9 +129,10 @@ def test_system_does_not_pile_up_questions(clean, monkeypatch):
     monkeypatch.setattr(invent, "search", lambda idea, start: (start, {"tries": 1, "good": 1, "score": 1.0, "why": {}}))
     monkeypatch.setattr(invent, "write", lambda idea, seed, look, out: None)
     assert invent.make(clean / "new", 2, log=lambda *_: None) == list(ideas.IDEAS)[:2]
-    for idea in list(ideas.IDEAS)[:invent.WAITING]:
+    line = list(ideas.IDEAS)
+    for idea, more in zip(line, (line[1:3], line[2:3], [])):                                  # ждёт один — ещё две, ждут два — ещё одна
         invent.remember(idea, invent.WAIT)
-    assert invent.make(clean / "new", 2, log=lambda *_: None) == []
+        assert invent.make(clean / "new", 2, log=lambda *_: None) == more
     assert invent.make(clean / "new", only="lens", log=lambda *_: None) == ["lens"]          # руками — любой
 
 
@@ -167,7 +168,7 @@ def test_weekly_workflow_only_shows_and_never_decides():
     flows = invent.ROOT / ".github" / "workflows"
     text, lib = ((flows / n).read_text(encoding="utf-8") for n in ("new_scenes.yml", "blender_library.yml"))
     code = "\n".join(x for x in text.splitlines() if not x.lstrip().startswith("#"))
-    assert re.findall(r'cron: "([^"]+)"', code) == ["23 5 * * 4"] and "workflow_dispatch:" in code
+    assert re.findall(r'cron: "([^"]+)"', code) == ["23 5 * * 3"] and "workflow_dispatch:" in code
     assert "ANTHROPIC" not in code and "group: new-3d-scenes" in code and "group: new-3d-scenes" not in lib
     assert not re.search(r"invent (keep|mark|drop)", code) and "git push" not in code and "REP_DIR: 3d_new" in code
     for word in ("BPY_VERSION", "MUJOCO_VERSION"):

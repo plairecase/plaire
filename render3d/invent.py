@@ -31,7 +31,7 @@ from render3d import day_scenes as day, ideas, motion_bake as mb, scene_rules as
 ROOT = Path(__file__).resolve().parents[1]
 HOME, LOG = day.INVENTED, day.INVENTED / "log.json"
 WAIT, YES, NO, WEAK = "ждёт ответа", "да", "нет", "не показали"      # WEAK — кадры не понравились мне самой системе: замысел ещё вернётся
-WAITING = 3                                                       # столько клипов без ответа — новых не придумываем: не заваливать вопросами
+WAITING = 3                                                       # больше клипов без ответа владельца не копим: не заваливать вопросами
 TRIES, ENOUGH = 480, 16                                           # бросков на замысел; годных столько — хватит, чтобы выбрать лучший
 FRAMES, RES, SAMPLES = day.SHORT, "720x1280", 20
 SHELF = "3d_new"                                                  # папка проб на Диске, внутри служебной
@@ -145,9 +145,11 @@ def make(out: Path, want: int = 2, only: str = "", log=print) -> list[str]:
     known = memory()
     asked = [x for x in only.split(",") if x]
     waiting = [i for i, v in known.items() if v["state"] == WAIT]
-    if not asked and len(waiting) >= WAITING:
-        log(f"новых сцен не придумываем: {len(waiting)} клипа ещё ждут ответа владельца ({', '.join(waiting)})")
-        return []
+    if not asked and waiting:
+        want = min(want, WAITING - len(waiting))
+        log(f"ещё ждут ответа владельца: {', '.join(waiting)} — новых сцен сейчас не больше {max(want, 0)}")
+        if want <= 0:
+            return []
     line, made = asked or unseen(known), []
     log(f"замыслов, которых владелец ещё не видел: {len(unseen(known))}")
     look = len(known)
