@@ -91,8 +91,8 @@ def test_numbers_are_not_used_twice(disk):
 
 
 def test_only_video_folders_can_be_removed_moved_or_renamed(monkeypatch):
-    did = []
-    monkeypatch.setattr(drive, "_run", lambda *a, **k: did.append(a) or "")
+    did, how = [], []
+    monkeypatch.setattr(drive, "_run", lambda *a, **k: how.append(k) or did.append(a) or "")
     for bad in ("Done", "Done/2026-12-27", "Videos/1", "Done/Опубликовано/2026-12-24/24 декабря", "Done/_film_TEST/1", "Done/2026-12-27/../../Videos",
                 "Pinterest/1", "Done/_agents_TEST", "Done/2026-12-27/27 декабря/x"):
         with pytest.raises(drive.DriveError):
@@ -121,6 +121,7 @@ def test_only_video_folders_can_be_removed_moved_or_renamed(monkeypatch):
     drive.remove_spare("Done/_film_TEST")
     drive.remove_spare_files("_autoedit_state/film/release", ["test45.mp4"])
     drive.remove_empty("Done/2026-12-27")
+    assert how[-1].get("missing_ok")                                                                 # папки уже нет — тоже готово
     assert len(did) == 5 and all(a[-1] == "--drive-use-trash=true" for a in did)                     # только в корзину: 30 дней можно вернуть
 
 

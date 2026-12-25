@@ -53,4 +53,5 @@ jobs:
         env:
           IN_MODE: ${{ inputs.mode }}
           IN_CODE: ${{ inputs.code }}
+          PYTHONUNBUFFERED: "1"
         run: python -m scripts.tidy_drive "$IN_MODE" "$IN_CODE"

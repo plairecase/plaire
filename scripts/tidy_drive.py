@@ -143,9 +143,11 @@ def apply(cfg: dict, today: dt.date, code: str) -> dict:
             did["trashed"].append(x)
     for folder, names in loose.items():
         drive.remove_spare_files(folder, names)
+    note = f"{d['state']}/{DID.format(dt.datetime.now(posted.TALLINN))}"
+    drive.write_json(note, did)                                    # что убрано, видно и тогда, когда дальше не вышло
     did["moved"] = posted.put_away(drive, cfg, today)
-    posted.sweep(drive, cfg, {x["path"].split("/")[1] for x in did["trashed"] if drive.VIDEO_FOLDER.fullmatch(x["path"])})
-    drive.write_json(f"{d['state']}/{DID.format(dt.datetime.now(posted.TALLINN))}", did)
+    drive.write_json(note, did)
+    posted.sweep(drive, cfg)
     print(f"в корзине {len(did['trashed'])} ({sum(x['size'] for x in did['trashed']) / 1e6:.0f} МБ), перенесено {len(did['moved'])}, "
           f"не тронуто {len(did['left'])}: {', '.join(did['left']) or '—'}", flush=True)
     return did

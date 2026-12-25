@@ -109,6 +109,8 @@ jobs:
         if: steps.gate.outputs.run == '1' && (inputs.mode || 'evening') == 'evening' && !inputs.pick
         continue-on-error: true
         timeout-minutes: 25
+        env:
+          PYTHONUNBUFFERED: "1"
         run: python -m planner.release
 
       # владелец 25.12 «Также я буду загружать свои новые ролики»: что загружено за день, сценарист видит уже вечером, и ролик

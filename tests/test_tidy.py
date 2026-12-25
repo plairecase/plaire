@@ -76,6 +76,25 @@ def test_apply_does_exactly_the_plan(disk):
     assert len(disk.read_json(log, None)["trashed"]) == len(disk.bin) and disk.read_json(log, None)["moved"]
 
 
+def test_empty_day_folders_do_not_stop_the_tidy_up(disk, monkeypatch):
+    """25.12: пустую папку дня убрали два раза подряд — «directory not found», и запуск упал после того, как всё переехало."""
+    disk.empty = {"2026-12-22"}                                    # осталась пустой с прошлого раза
+    real = Disk.list_dirs
+    monkeypatch.setattr(disk, "list_dirs", lambda folder: sorted({*real(disk, folder), *(disk.empty if folder == "Done" else ())}))
+    gone = []
+
+    def remove_empty(path):
+        x = path.rsplit("/", 1)[1]
+        assert x in disk.empty, f"{path}: такой папки уже нет"
+        disk.empty.remove(x)
+        gone.append(x)
+    monkeypatch.setattr(disk, "remove_empty", remove_empty)
+    p = tidy.plan(CFG, TODAY)
+    disk.put("_autoedit_state/tidy/plan.json", p)
+    tidy.apply(CFG, TODAY, p["sign"])
+    assert gone == ["2026-12-22"] and "2026-12-24" not in disk.list_dirs("Done")
+
+
 def test_apply_checks_again(disk):
     """Между планом и делом владелец выложил одну из проб, а другую назначили на день."""
     p = tidy.plan(CFG, TODAY)

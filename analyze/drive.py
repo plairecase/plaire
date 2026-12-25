@@ -216,10 +216,10 @@ def remove_spare_files(folder: str, names: list[str]) -> None:
 
 
 def remove_empty(path: str) -> None:
-    """Пустая папка дня или проб в Done: rclone rmdir непустую не тронет."""
+    """Пустая папка дня или проб в Done: rclone rmdir непустую не тронет. Её уже нет — тоже готово."""
     if not re.fullmatch(rf"Done/(?:{DAY}|_agents_TEST|_xmas_TEST)", path):
         raise DriveError(f"это не папка дня: «{path}»")
-    _run("rmdir", f"{REMOTE}{path}", "--drive-use-trash=true")
+    _run("rmdir", f"{REMOTE}{path}", "--drive-use-trash=true", missing_ok=True)
 
 
 def move_video_folder(src: str, dst: str) -> None:

@@ -121,11 +121,14 @@ def _manifests(drive, cfg: dict, where: dict[str, str]) -> dict[str, dict]:
     return got
 
 
-def sweep(drive, cfg: dict, boxes) -> None:
-    """Опустевшие папки дней и проб: пустая папка в Done только сбивает."""
-    for x in sorted(boxes):
-        at = f"{cfg['drive']['done']}/{x}"
-        if not drive.list_dirs(at) and not drive.list_files(at, missing_ok=True):
+def sweep(drive, cfg: dict, boxes=None) -> None:
+    """Опустевшие папки дней и проб: пустая папка в Done только сбивает. boxes — какие смотреть (None — все). Папки уже нет —
+    и хорошо: 25.12 на этом остановился весь порядок, хотя ролики уже переехали."""
+    done = cfg["drive"]["done"]
+    for x in drive.list_dirs(done):
+        at = f"{done}/{x}"
+        if (x in boxes if boxes is not None else shelf.DAY.fullmatch(x) or x in TESTS) and \
+                not drive.list_dirs(at) and not drive.list_files(at, missing_ok=True):
             drive.remove_empty(at)
 
 

@@ -115,7 +115,7 @@ jobs:
     needs: cut
     if: ${{ !cancelled() }}                                         # не собрался один — остальные всё равно проверить
     runs-on: ubuntu-latest
-    timeout-minutes: 60                                             # 25.12: пятнадцать роликов — 25 минут, Диск отвечает неспешно
+    timeout-minutes: 120                                            # 25.12: проверить пятнадцать роликов — 25 минут, разложить двенадцать — ещё 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -142,4 +142,6 @@ jobs:
           GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
         run: bash scripts/setup_rclone.sh
       - name: Проверка перед выпуском
+        env:
+          PYTHONUNBUFFERED: "1"                                     # остановили на полпути — в журнале видно, что уже разложено
         run: python -m planner.release --check
