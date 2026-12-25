@@ -309,6 +309,8 @@ def test_dated_video_keeps_its_name(laid):
 
 def test_the_night_run_puts_away_even_when_the_day_failed(monkeypatch, capsys):
     did = []
+    monkeypatch.setattr("planner.ahead.load", lambda drive, cfg: cfg)
+    monkeypatch.setattr(release, "settle", lambda drive, cfg, *a: cfg)
     monkeypatch.setattr(release, "put", lambda *a, **k: 1 / 0)
     monkeypatch.setattr(posted, "put_away", lambda *a, **k: did.append(a[2]))
     assert release.main([]) == 1 and len(did) == 1 and "не вышел" in capsys.readouterr().out

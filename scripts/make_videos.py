@@ -907,6 +907,9 @@ def main(argv=None) -> int:
         if drive.read_json(f"{dcfg['state']}/manifests/{folder}.json", None):
             print(f"Ролики на {folder} уже есть в Done — повторно не собираю (force=true, чтобы пересобрать)")
             return 0
+    if not args.local:                                    # в releases — и то, что система назначила сама (planner/ahead)
+        from planner import ahead
+        cfg = ahead.load(drive, cfg)
     if daily and not args.local and not args.scripts and args.only == "all":
         from planner import release                       # на сегодня назначен готовый гибрид (config.releases) — он и есть ролик дня
         if release.morning(drive, cfg, now.date(), WORK / "videos_report.md"):
@@ -3242,7 +3245,11 @@ def main(argv=None) -> int:
         elif pv_day and folder == "_agents_TEST":        # превью будущего дня: проверенное может выйти в свой день само (planner/release)
             from planner import release as release_mod
             for i_, r in enumerate(results):
-                release_mod.keep(drive, cfg, pv_day, f"{folder}/{shelf.name(folder, first_no + i_)}", manifest["items"][i_], day_record([r]))
+                at_ = f"{folder}/{shelf.name(folder, first_no + i_)}"
+                release_mod.keep(drive, cfg, pv_day, at_, manifest["items"][i_], day_record([r]))
+                if pv_day > now.date() and manifest["items"][i_].get("publish"):      # прошёл ворота — в свой день и выйдет
+                    ahead.assign(drive, cfg, pv_day, at_, now.date())
+                (WORK / "preview_folder.txt").write_text(f"{dcfg['done']}/{at_}", encoding="utf-8")
         if any(r.get("style") for r in results):
             # стиль против профиля референсов: 2–4 строки в отчёт; дрейф за 14 дней — только настоящие ролики дня
             try:

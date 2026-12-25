@@ -11,7 +11,8 @@ Done/2026-12-27/27 декабря/27 декабря.mp4 (shelve; имена — 
 повторяют его дубли, цвет, музыку, 3D-сцену и переходы. Сценарист на такой день не пишет (agents/evening). Фильма нет
 или он не скопировался — выходит обычный ролик дня.
 
-python -m planner.release            # выпустить ролик сегодняшнего дня, если он назначен; прошлые опубликованные — в «Опубликовано»
+python -m planner.release            # ночь: новые сборки — в папки своих дней (planner/ahead), ролик сегодняшнего дня — в Done, прошлые
+                                     # опубликованные — в «Опубликовано»
 python -m planner.release --check    # заранее: проверить назначенные ролики, сохранить копии, разложить по дням, пробный выпуск
 Фильм пересобран, когда прежний уже лежит в папке дня, — файл там меняется на новый, если ролик ещё не публиковали.
 """
@@ -418,16 +419,18 @@ def shelve(drive, cfg: dict, today: dt.date, skip=(), log=print) -> list[str]:
     """Проверенные ролики лежат в папках своих дней заранее: по имени папки видно, что и когда выложить (владелец 25.12). Дальний
     день кладём первым: вкладка показывает новые папки сверху, и ближайший ролик стоит выше. В память и манифест ролик попадает
     в свой день (put). skip — дни, чей ролик не прошёл проверку: там остаётся, что было. → что не вышло."""
+    from planner import ahead
     d, errs = cfg["drive"], []
-    plan, was = planned(cfg), _shelf(drive, cfg)
-    for date in sorted((k for k in {*was, *plan} if k > today.isoformat() and k not in skip), reverse=True):
-        name = plan.get(date)
+    due_, was = planned(cfg), _shelf(drive, cfg)
+    for date in sorted((k for k in {*was, *due_} if k > today.isoformat() and k not in skip), reverse=True):
+        name = due_.get(date)
         try:
             try:
                 one = ready(drive, cfg, date) if name else None
                 x = _unshelve(drive, cfg, date, name, log)
             except Off as e:
                 errs.append(f"{date}: {e}")
+                cfg = ahead.refuse(drive, cfg, date, name, today, log)
                 if date in was and drive.has_dir(f"{d['done']}/{was[date]['folder']}"):
                     _unshelve(drive, cfg, date, None, log)
                 continue
@@ -612,18 +615,24 @@ def bad_captions(caps: dict, screens: list[str], others: list[dict]) -> list[str
         + capqc.too_long(caps) + capqc.repeats(caps, others)
 
 
-def check(drive, cfg: dict, today: dt.date, work: Path) -> list[str]:
+def check(drive, cfg: dict, today: dt.date, work: Path, only=None) -> list[str]:
     """До срока: каждый назначенный ролик цел и годится, описания не повторяются → проверенная копия в запас (и в папку дня,
     если там прежняя сборка, которую ещё не публиковали), а сам ролик — в папку своего дня (shelve). В конце — пробный выпуск
-    ближайшего мимо Done: те же шаги, что в сам день."""
-    from planner import posted
+    ближайшего мимо Done: те же шаги, что в сам день. only — только эти дни (night)."""
+    from planner import ahead as plan, posted
     d, errs = cfg["drive"], []
-    left = {date: name for date, name in planned(cfg).items() if date >= today.isoformat()}
+    every = {date: name for date, name in planned(cfg).items() if date >= today.isoformat()}
+    left = {date: name for date, name in every.items() if only is None or date in only}
     if not left:
         print("готовых роликов впереди не назначено (config.releases)")
     used = drive.read_json(f"{d['state']}/used.json", {"days": []})
     said = [c for x in (used.get("days") or [])[-10:] if x.get("film") not in left.values() for c in x.get("caption_texts") or []]
-    laid, bad = _shelf(drive, cfg), set()
+    for date in every.keys() - left.keys():
+        try:
+            said.append(ready(drive, cfg, date).caps)
+        except Exception as e:                                     # noqa: BLE001 — сравним с остальными
+            print(f"  описание ролика на {date} не прочиталось: {_why(e)}", flush=True)
+    laid, bad = _shelf(drive, cfg), every.keys() - left.keys()
     for date, name in left.items():
         try:
             one = ready(drive, cfg, date)
@@ -633,6 +642,8 @@ def check(drive, cfg: dict, today: dt.date, work: Path) -> list[str]:
                 raise Off("владелец уже выложил его из папки проб — на этот день нужен другой ролик")
             size = _size(drive, *one.made.rsplit("/", 1))
             kept = _size(drive, f"{d['state']}/{KEPT}", one.kept)
+            if not size and not kept and PREVIEW.fullmatch(name) and not drive.has_dir(one.made.rsplit("/", 1)[0]):
+                raise Off("папку пробы убрали")
             src = one.made if size else master(drive, cfg, one)[0]
             x = laid.get(date) or {}
             known = bool(kept) and size in (None, kept) and (x.get("film"), x.get("size")) == (name, kept)       # этот же файл уже проверен и разложен
@@ -640,8 +651,10 @@ def check(drive, cfg: dict, today: dt.date, work: Path) -> list[str]:
         except Exception as e:                                     # noqa: BLE001 — остальные ролики проверяем всё равно
             print(f"{date} «{name}»: {_why(e)}", flush=True)
             errs.append(f"{name}: {_why(e)}")
-            if not isinstance(e, Off):
-                bad.add(date)
+            if isinstance(e, Off):
+                cfg = plan.refuse(drive, cfg, date, name, today)
+            else:
+                bad |= {date}
             continue
         if not got and size and size != kept:
             drive.copy(one.made, f"{d['state']}/{KEPT}/{one.kept}")
@@ -652,7 +665,7 @@ def check(drive, cfg: dict, today: dt.date, work: Path) -> list[str]:
         said.append(one.caps)
         print(f"{date} «{name}»: " + ("; ".join(got) or f"годится; «{one.caps['tiktok']}» · {one.caps['pinned_comment']}"), flush=True)
         if got:
-            bad.add(date)
+            bad |= {date}
         errs += [f"{name}: {e}" for e in got]
     more = shelve(drive, cfg, today, bad)
     clear(drive, cfg, today)
@@ -660,7 +673,7 @@ def check(drive, cfg: dict, today: dt.date, work: Path) -> list[str]:
         print(f"по дням: {e}", flush=True)
     errs += more
     date = next((x for x, name in left.items() if not _out(drive, cfg, x, name)), None)
-    if date and not errs:
+    if date and not errs and only is None:
         day, trial = dt.date.fromisoformat(date), Trial(drive, f"{d['state']}/{TRIAL}")
         folder = put(trial, cfg, day)
         names = sorted(f["Name"] for f in trial.list_files(f"{d['done']}/{folder}"))
@@ -670,28 +683,59 @@ def check(drive, cfg: dict, today: dt.date, work: Path) -> list[str]:
     return errs
 
 
+def settle(drive, cfg: dict, today: dt.date, work: Path, log=print) -> dict:
+    """Дни впереди: чью папку владелец убрал — снять с плана; что собрали прошлой ночью (planner/ahead) — проверить и положить в
+    папку своего дня. → настройки с тем, что осталось."""
+    from planner import ahead
+    laid = _shelf(drive, cfg)
+    for date, x in sorted(laid.items()):
+        if date > today.isoformat() and planned(cfg).get(date) == x["film"] and not drive.has_dir(f"{cfg['drive']['done']}/{x['folder']}"):
+            log(f"папку {x['folder']} владелец убрал")
+            cfg = ahead.refuse(drive, cfg, date, x["film"], today, log)
+    new = {date for date, name in planned(cfg).items() if date > today.isoformat() and (laid.get(date) or {}).get("film") != name}
+    if new:
+        check(drive, cfg, today, work, only=new)
+        cfg = ahead.load(drive, cfg)
+    return cfg
+
+
+def night(drive, cfg: dict, today: dt.date, work: Path, log=print) -> int:
+    """Ночной запуск. Ролик сегодняшнего дня — после раскладки дней впереди: вкладка показывает новые папки первыми, и сверху
+    должна стоять его карточка. Опубликованные — в «Опубликовано». Шаги не держат друг друга."""
+    from planner import ahead, posted
+    bad = 0
+    try:
+        cfg = settle(drive, cfg, today, work, log)
+    except Exception as e:                                         # noqa: BLE001 — разложим следующей ночью
+        log(f"дни впереди не разложены — {_why(e)}")
+    try:
+        if not put(drive, cfg, today, log):
+            log(f"{today}: готового ролика класть не нужно")
+    except Off as e:                                               # сценарий на сегодня напишут агенты — следующим шагом
+        log(f"{today}: {e}")
+        cfg = ahead.refuse(drive, cfg, today.isoformat(), due(cfg, today), today, log)
+    except Exception as e:                                         # noqa: BLE001 — положит утренний запуск
+        log(f"{today}: готовый ролик не вышел — {_why(e)}")
+        bad = 1
+    try:
+        posted.put_away(drive, cfg, today)
+    except Exception as e:                                         # noqa: BLE001 — порядок в папках: в другой раз
+        log(f"опубликованные не разложены — {_why(e)}")
+    return bad
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="проверить назначенные ролики заранее и разложить их по папкам дней")
     a = ap.parse_args(argv)
     from analyze import drive
+    from planner import ahead
     from scripts.make_videos import tallinn_now
-    cfg, today = json.loads((ROOT / "config.json").read_text(encoding="utf-8")), tallinn_now().date()
+    today, work = tallinn_now().date(), ROOT / "work" / "release"
+    cfg = ahead.load(drive, json.loads((ROOT / "config.json").read_text(encoding="utf-8")))
     if a.check:
-        return 1 if check(drive, cfg, today, ROOT / "work" / "release") else 0
-    bad = 0
-    try:
-        if not put(drive, cfg, today):
-            print(f"{today}: готового ролика класть не нужно")
-    except Exception as e:                                         # noqa: BLE001 — положит утренний запуск
-        print(f"{today}: готовый ролик не вышел — {_why(e)}")
-        bad = 1
-    try:
-        from planner import posted
-        posted.put_away(drive, cfg, today)
-    except Exception as e:                                         # noqa: BLE001 — порядок в папках: в другой раз
-        print(f"опубликованные не разложены — {_why(e)}")
-    return bad
+        return 1 if check(drive, cfg, today, work) else 0
+    return night(drive, cfg, today, work)
 
 
 if __name__ == "__main__":

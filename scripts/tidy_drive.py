@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from analyze import drive  # noqa: E402
-from planner import posted, release, shelf  # noqa: E402
+from planner import ahead, posted, release, shelf  # noqa: E402
 
 OUT, PLAN, DID = "tidy/list.json", "tidy/plan.json", "tidy/done_{:%Y-%m-%d_%H%M}.json"
 LOOK = ("Done", "_publish", "_autoedit_state")          # что смотрим целиком; у остальных папок — только сколько в них всего
@@ -154,6 +154,8 @@ def apply(cfg: dict, today: dt.date, code: str) -> dict:
 def main(argv: list[str]) -> int:
     mode = argv[0] if argv else ""
     cfg, today = json.loads((ROOT / "config.json").read_text(encoding="utf-8")), dt.datetime.now(posted.TALLINN).date()
+    if mode in ("plan", "apply"):
+        cfg = ahead.load(drive, cfg)                               # пробы, которые система назначила сама, тоже выйдут
     if mode == "list":
         got = listing()
         drive.write_json(f"_autoedit_state/{OUT}", got)

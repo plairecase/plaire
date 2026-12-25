@@ -442,6 +442,7 @@ def active(ac: dict, today: dt.date) -> bool:
 
 
 MORNING_H = 6             # с этого часа UTC идёт ролик дня (daily.yml, 06:17): раньше — ещё «вчерашний вечер»
+AHEAD = "ahead_day.txt"   # в work: на какой день впереди собрать ролик сразу за вечерним запуском (agents_evening.yml)
 
 
 def target_day(now: dt.datetime) -> dt.date:
@@ -586,8 +587,9 @@ def main(argv=None) -> int:
     cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
     if a.pick.strip():
         from analyze import drive
+        from planner import ahead
         WORK.mkdir(exist_ok=True)
-        log = pick(drive, cfg, picks(a.pick))
+        log = pick(drive, ahead.load(drive, cfg), picks(a.pick))
         md = "# ИИ-агенты: сценарии из запаса, выбранные руками\n\n" + "".join(f"- {x}\n" for x in log)
         (WORK / "agents_report.md").write_text(md, encoding="utf-8")
         print(md, flush=True)
@@ -600,21 +602,32 @@ def main(argv=None) -> int:
               "ничего не делает")
         return 0
     from analyze import drive
+    from planner import ahead
     WORK.mkdir(exist_ok=True)
+    cfg = ahead.load(drive, cfg)
     now_ = dt.datetime.now(dt.timezone.utc)
     day = dt.date.fromisoformat(a.day) if a.day else target_day(now_)
     st = cfg["drive"]["state"]
+    early = False                                        # сценарий на день впереди: ролик на сегодня уже готов (planner/ahead)
     if a.mode == "evening" and not a.force:
         from planner import release
         if release.due(cfg, day):
-            print(f"{day}: ролик дня — готовый «{release.due(cfg, day)}» (config.releases) — сценарий не пишем, не платим")
-            return 0
+            print(f"{day}: ролик дня — готовый «{release.due(cfg, day)}» — сценарий не пишем, не платим")
+            # готовый ролик ещё не лёг в папку дня — эта ночь для него: следом пойдёт обычная сборка и положит его
+            is_out = not a.day and (drive.read_json(f"{st}/manifests/{day.isoformat()}.json", None) or {}).get("items")
+            go = ahead.next_day(drive, cfg, day) if is_out else None
+            if not go:
+                return 0
+            (day, a.force), early = go, True
+            print(f"Собираю заранее: первый свободный день — {day}" + (", прежний сценарий ворота не прошёл — пишу новый" if a.force else ""), flush=True)
         # сценарий на этот день уже написан (запуск вручную раньше расписания) — второй раз не платим
         have = drive.read_json(f"{st}/agents/chosen/{day.isoformat()}.json", None)
-        if have and have.get("winner"):
+        if have and have.get("winner") and not a.force:
             print(f"Сценарий агентов на {day} уже есть ({have['winner']}) — вечерний запуск ничего не делает")
+            if early:
+                (WORK / AHEAD).write_text(day.isoformat(), encoding="utf-8")
             return 0
-        if have and attempts_of(have) >= MAX_ATTEMPTS:
+        if have and not a.force and attempts_of(have) >= MAX_ATTEMPTS:
             print(f"Сценарий агентов на {day} уже пробовали {attempts_of(have)} раза без победителя — больше не "
                   "платим (--force, чтобы попробовать ещё); утром шаблон daily_format")
             return 0
@@ -655,6 +668,8 @@ def main(argv=None) -> int:
                     log.append(f"Сценарист/критик не сработали: {e} — завтра шаблон daily_format")
                     out = {"date": day.isoformat(), "winner": None, "why": str(e)}
                 prev = drive.read_json(f"{st}/agents/chosen/{day.isoformat()}.json", None)
+                if early and a.force:                    # по прежнему ролик уже собрали, и он не прошёл ворота: запасным он не будет
+                    prev = {**(prev or {}), "winner": None}
                 if a.mode == "evening" and not (prev or {}).get("winner"):
                     out = bank.fallback(cfg, state, day, out, log)     # лучше запас, чем одинаковый шаблон
                 if a.mode == "evening" and bank.settings(cfg):
@@ -694,7 +709,9 @@ def main(argv=None) -> int:
         if spend.rows:
             drive.write_json(f"{st}/agents_budget.json", spend.data)
         now_d = dt.datetime.now(dt.timezone.utc).date()
-        if out.get("winner") and a.mode == "evening" and (shadow_on(ac, now_d) or holiday_shadow(ac, now_d, holiday)):
+        if early and out.get("winner"):                  # следом workflow соберёт по нему ролик (videos.yml, preview:agents:<дата>)
+            (WORK / AHEAD).write_text(day.isoformat(), encoding="utf-8")
+        elif out.get("winner") and a.mode == "evening" and (shadow_on(ac, now_d) or holiday_shadow(ac, now_d, holiday)):
             # тень (§5 этап 2): workflow соберёт по этому сценарию ролик для сравнения в Done/_agents_TEST
             (WORK / "agents_shadow_day.txt").write_text(day.isoformat(), encoding="utf-8")
         md = report(out, spend, log, scout_res, a.mode)

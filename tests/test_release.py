@@ -431,6 +431,7 @@ def test_evening_agents_do_not_pay_for_a_release_day(monkeypatch, capsys):
 
     def stop(*a, **k):
         raise Reached
+    monkeypatch.setattr("planner.ahead.load", lambda drive, cfg: cfg)
     monkeypatch.setattr(drive, "read_json", stop)
     monkeypatch.setattr(evening, "load_state", stop)
     for d, name in DATES.items():
@@ -490,9 +491,9 @@ def test_the_night_run_queues_the_video_of_the_day():
     """Ролик дня — к утру: сборку ставит ночной запуск после сценария, а не только опаздывающее расписание. Последней из
     запусков этого шага: в общей очереди новый ждущий запуск вытесняет прежнего."""
     text = (ROOT / ".github" / "workflows" / "agents_evening.yml").read_text(encoding="utf-8")
-    at = text.index("actions/workflows/daily.yml/dispatches")
+    at = text.index("run daily.yml")
     step = text[text.rindex("- name:", 0, at):text.index("- name:", at)]
-    assert "github.event_name == 'schedule'" in step and "continue-on-error: true" in step       # ручной запуск день не собирает
+    assert '[ "$EVENT" = "schedule" ]' in step and "continue-on-error: true" in step             # ручной запуск день не собирает
     assert "force" not in step                                                                   # ролик уже есть — второго не будет
     assert text.index("python -m agents.evening") < at and text.rindex("/dispatches") > text.index("videos.yml/dispatches")
     assert "actions: write" in text

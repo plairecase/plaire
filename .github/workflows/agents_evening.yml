@@ -103,11 +103,12 @@ jobs:
         run: bash scripts/setup_rclone.sh
 
       # владелец 22.12 «Да, выпусти их 24, 25 и 26 декабря»: ночью по Таллину уже этот день — готовый гибрид сразу в Done,
-      # утреннего запуска (GitHub задерживает его до 16:00) не ждём. Не вышло — положит утренний
+      # утреннего запуска (GitHub задерживает его до 16:00) не ждём. Не вышло — положит утренний. Сначала — ролики, собранные
+      # прошлыми ночами на дни вперёд (planner/ahead): проверка и папка с датой
       - name: Готовый ролик дня (config.releases)
         if: steps.gate.outputs.run == '1' && (inputs.mode || 'evening') == 'evening' && !inputs.pick
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 25
         run: python -m planner.release
 
       # владелец 25.12 «Также я буду загружать свои новые ролики»: что загружено за день, сценарист видит уже вечером, и ролик
@@ -158,15 +159,24 @@ jobs:
 
       # ролик дня — к утру: утренний запуск daily.yml GitHub задерживает на 6–9 часов (24.12: 06:17 → 13:54 UTC), а этот
       # идёт, когда по Таллину уже новый день. Сценарий готов — сборка встаёт в очередь сразу за этим запуском (общая группа).
-      # Ролик на сегодня уже есть (готовый гибрид) — она сразу закончится; не собралась — утренние запуски остались
+      # Не собралась — утренние запуски остались. Ролик на сегодня уже лежит в Done — вместо него собираем ролик на день впереди
+      # (владелец 25.12: смотреть ролики до публикации; planner/ahead, config.ahead)
       - name: Ролик дня — сразу после сценария
-        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        if: ${{ !cancelled() }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
         run: |
-          gh api -X POST "repos/${{ github.repository }}/actions/workflows/daily.yml/dispatches" -f ref="${{ github.ref_name }}"
-          echo "сборка ролика дня поставлена в очередь"
+          run() { gh api -X POST "repos/${{ github.repository }}/actions/workflows/$1/dispatches" -f ref="${{ github.ref_name }}" "${@:2}"; }
+          if [ -f work/ahead_day.txt ]; then
+            d=$(cat work/ahead_day.txt)
+            run videos.yml -f "inputs[scripts]=preview:agents:$d" -f "inputs[vision]=true"
+            echo "ролик на сегодня готов — в очереди ролик на $d"
+          elif [ "$EVENT" = "schedule" ]; then
+            run daily.yml
+            echo "сборка ролика дня поставлена в очередь"
+          fi
 
       - name: Отчёт в ветку autoedit-reports
         if: always() && steps.gate.outputs.run == '1'
