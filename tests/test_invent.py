@@ -10,7 +10,7 @@ from planner import hybrid
 from render3d import day_scenes as day, hero_scenes as hero, ideas, invent, library_plan as lp, scene_rules as rules
 from tests.test_no_rocking import SWAY
 
-PURE = ("pair", "dock", "grow", "lift", "shuffle")                    # движение без физики: проверяются и там, где MuJoCo нет
+PURE = ("pair", "dock", "grow", "lift", "shuffle", "reel", "leap", "reveal", "vortex")                    # движение без физики: проверяются и там, где MuJoCo нет
 KEPT = sorted(p.stem for p in invent.HOME.glob("sc_st_*.json"))
 NEVER = re.compile(r"вод[аыуе]\b|волн|мор[яе]|шар|двер|домик|дерев|цифр|упаков|презерват|water|ball|door", re.I)
 

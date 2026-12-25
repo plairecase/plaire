@@ -507,6 +507,101 @@ COME = {"rain": (falls, "падают сверху один за другим"),
         "flip": (flips, "лежат логотипом вниз и переворачиваются один за другим")}
 FORM = {"square": (square, "ровный квадрат"), "three": (three, "треугольник"), "stairs": (stairs, "лесенку"), "spiral": (spiral, "винтовую башню")}
 FIT = ("rain_spiral", "flip_three", "deal_square", "rain_stairs", "deal_three", "flip_square", "rain_square")     # друг на друга складывают только сверху
+STEP = (WIDE + 0.75, DEEP + 0.75)                                  # шаг ровных рядов, см
+ROWS = dict(box=(0.0, 1.0, 1000.0, 1390.0), only=[0], wide=0.445)  # камера на ровные ряды: главный — посередине, соседи уходят за край
+
+
+def reel(r) -> dict:
+    """Три ряда чехлов несутся навстречу друг другу, как барабаны, и встают по очереди: дальний, ближний, последним — главный."""
+    hit, way, moves, P, Q = 0.86, r.choice((-1, 1)), [], None, None
+    for j, stop, steps in ((0, hit, 4), (1, 0.42, 2), (-1, 0.64, 3), (-2, 0.53, 2)):
+        s = way if j == 0 or j == -2 else -way                           # соседние ряды — в разные стороны
+        moves += [(i, j, stop, steps, s) for i in ([0] if j == 0 else []) + [i for i in range(min(-1, -1 - s * steps), max(1, 1 - s * steps) + 1) if (i, j) != (0, 0)]]
+    P, Q = film(len(moves))
+    loud, v = [], np.zeros(N)
+    for k, (i, j, stop, steps, s) in enumerate(moves):
+        b, u = np.clip(1.0 - CLIP / stop, 0.0, None), np.clip(CLIP - stop, 0.0, None)
+        off = s * steps * STEP[0] * (0.22 * b + 0.78 * b ** 2) - s * 0.24 * np.sin(math.pi * np.clip(u / 0.12, 0, 1))      # встал с мягкой отдачей
+        put(P, Q, k, np.stack([i * STEP[0] + off, np.full(N + 2, j * STEP[1]), np.full(N + 2, REST)], 1), FLAT)
+        if j == 0 and i == 0:
+            v = np.abs(np.diff(off[1:]))
+            loud += [(float(np.interp(-n * STEP[0], -np.abs(off[:np.argmax(b <= 0)]), CLIP[:np.argmax(b <= 0)])), 0.16, 0.0, k) for n in range(1, steps)]
+    loud += [(hit, 1.0, 0.0, 0), (0.42, 0.40, -4.0, 1), (0.53, 0.30, 4.0, 1), (0.64, 0.50, 0.0, 1)]
+    return {"pos": P, "quat": Q, "hits": taps(loud), "main": 0, "hit": hit, "wall": True, "rub": [float(x) for x in v / v.max()],
+            "path": aimed(P, Q, (-90.0 + way * 7.0, -90.0), (43.0, 48.0), 1.10, **ROWS)}
+
+
+def hops(begin: float, high: float, g: float, small: float = 0.07) -> tuple[np.ndarray, np.ndarray, float]:
+    """Подскок с бумаги и крошечный отскок → (высота, доля пути в воздухе 0…1, когда лёг)."""
+    z, way, v = np.zeros(N + 2), np.zeros(N + 2), math.sqrt(2 * g * high)
+    land = begin + 2 * v / g
+    way[:] = np.clip((CLIP - begin) / (land - begin), 0.0, 1.0)
+    for t, h in ((begin, high), (land, high * small)):
+        w = math.sqrt(2 * g * h)
+        u = CLIP - t
+        on = (u > 0) & (u < 2 * w / g)
+        z[on] = w * u[on] - g * u[on] ** 2 / 2
+    return z, way, land
+
+
+def leap(r) -> dict:
+    """Чехлы в ровных рядах подскакивают один за другим; главный взлетает выше всех, делает полный оборот и ложится на место."""
+    g, side, rows = 981.0 / 2.0 ** 2, r.choice((-1, 1)), [(0, 0)] + [(i, j) for j in (1, 0, -1, -2) for i in (-1, 0, 1) if (i, j) != (0, 0)]
+    P, Q = film(len(rows))
+    turn = np.array([side * 0.45, -0.89])                                # подскоки бегут из дальнего угла к зрителю
+    go = np.array([np.array([i * STEP[0], j * STEP[1]]) @ turn for i, j in rows])
+    begin, loud = 0.015 + (go - go.min()) / 66.0, []
+    for k, (i, j) in enumerate(rows):
+        z, way, land = hops(begin[k], 7.0 if k == 0 else r.uniform(1.7, 2.3), g, 0.03 if k == 0 else 0.07)
+        lean = (5.0 if k == 0 else 4.0) * np.sin(math.pi * way) * np.cos(math.pi * way)      # взлетает передним краем вверх, садится — вниз
+        yaw = side * 360.0 * (way * way * (3 - 2 * way)) if k == 0 else np.zeros(N + 2)
+        put(P, Q, k, np.stack([np.full(N + 2, i * STEP[0]), np.full(N + 2, j * STEP[1]), REST + z + 0.05 * np.abs(lean)], 1),
+            np.array([mul(axis((-turn[1], turn[0], 0), a), flat(b)) for a, b in zip(lean, yaw)]))
+        loud.append((land, 1.0 if k == 0 else 0.22, 0.8 * i * STEP[0], k))
+        if k == 0:
+            hit = land
+    return {"pos": P, "quat": Q, "hits": taps(loud), "main": 0, "hit": round(hit, 3), "wall": True,
+            "path": aimed(P, Q, (-90.0 - side * 8.0, -90.0), (41.0, 47.0), 1.16, **ROWS)}
+
+
+def reveal(r) -> dict:
+    """Ряды лежат логотипом вниз; чехлы волной переворачиваются логотипом вверх, последним и выше всех — главный."""
+    g, side, rows = 981.0 / 1.75 ** 2, r.choice((-1, 1)), [(0, 0)] + [(i, j) for j in (1, 0, -1, -2) for i in (-1, 0, 1) if (i, j) != (0, 0)]
+    P, Q = film(len(rows))
+    order = sorted(range(1, len(rows)), key=lambda k: -rows[k][1] * 1.0 + side * rows[k][0] * 0.45)
+    begin, loud = {k: 0.01 + 0.036 * n for n, k in enumerate(order)}, []
+    begin[0] = begin[order[-1]] + 0.10
+    for k, (i, j) in enumerate(rows):
+        z, way, land = hops(begin[k], 7.2 if k == 0 else r.uniform(5.0, 5.6), g, 0.02)
+        roll = 180.0 * (1.0 - way)                                       # дальний край идёт вверх и к зрителю
+        put(P, Q, k, np.stack([np.full(N + 2, i * STEP[0]), np.full(N + 2, j * STEP[1]), REST + z], 1), np.array([mul(axis((1, 0, 0), a), FLAT) for a in roll]))
+        loud.append((land, 1.0 if k == 0 else 0.26, 0.8 * i * STEP[0], k))
+        if k == 0:
+            hit = land
+    return {"pos": P, "quat": Q, "hits": taps(loud), "main": 0, "hit": round(hit, 3), "wall": True,
+            "path": aimed(P, Q, (-90.0 - side * 8.0, -90.0), (41.0, 47.0), 1.14, **ROWS)}
+
+
+def vortex(r) -> dict:
+    """Чехлы несутся по кругу, как в вихре, круг сужается — и один за другим они ложатся в стопку."""
+    n, way, rest = 6, r.choice((-1, 1)), r.uniform(-14, -8)
+    land = np.array([0.42, 0.53, 0.63, 0.72, 0.80, 0.94])
+    P, Q = film(n)
+    loud, start = [], r.uniform(0, 360)
+    for k in range(n):
+        u, after = np.clip(1.0 - CLIP / land[k], 0.0, 1.0), np.clip(CLIP - land[k], 0.0, None)
+        a = np.radians(start + 60.0 * k + way * r.uniform(205, 225) * land[k] / 0.7 * u)
+        far = 12.0 * u ** 0.85
+        z = REST + THICK * k + (4.0 + 1.1 * k) * u ** 1.25 + 0.12 * np.abs(np.sin(after * 26.0)) * np.exp(-after / 0.045)
+        lean = 26.0 * u ** 0.7                                          # крен внутрь круга, как на вираже
+        yaw = rest + r.uniform(-1.6, 1.6) * (k < n - 1) + way * r.uniform(200, 230) * u
+        put(P, Q, k, np.stack([far * np.cos(a), far * np.sin(a), z + 3.9 * np.sin(np.radians(lean))], 1),
+            np.array([mul(axis((-math.sin(b), math.cos(b), 0), c), flat(d)) for b, c, d in zip(a, lean, yaw)]))
+        loud.append((land[k], 0.34 + 0.05 * k + 0.41 * (k == n - 1), 0.0, k))
+    return {"pos": P, "quat": Q, "hits": taps(loud), "main": n - 1, "hit": float(land[-1]),
+            "path": aimed(P, Q, (-104.0, -90.0), (38.0, 42.0), 1.55, sink=0.8)}
+
+
 MADE = {
     "tower": (tower, "башня чехлов закручена винтом; последний падает сверху — и она встаёт ровно (физика)"),
     "dock": (dock, "четыре чехла слетаются с четырёх сторон, кружась, и в один миг ложатся ровным квадратом"),
@@ -519,10 +614,14 @@ MADE = {
     "shuffle": (shuffle, "две стопки тасуются в одну, последний — главный"),
     "pause": (pause, "чехол подбросили, время замирает, камера облетает его в воздухе (физика)"),
     "pair": (pair, "два чехла едут навстречу и встречаются ребро к ребру"),
+    "reel": (reel, "ряды чехлов несутся навстречу друг другу и встают по очереди, последним — главный"),
+    "leap": (leap, "чехлы в ровных рядах подскакивают один за другим, главный взлетает выше всех, делает оборот и ложится на место"),
+    "reveal": (reveal, "ряды лежат логотипом вниз, чехлы один за другим переворачиваются, последним — главный"),
+    "vortex": (vortex, "чехлы несутся по кругу, круг сужается, и они один за другим ложатся в стопку"),
     **{w: (functools.partial(made, come=COME[w.split("_")[0]][0], form=FORM[w.split("_")[1]][0]),
            f"чехлы {COME[w.split('_')[0]][1]} и складываются в {FORM[w.split('_')[1]][1]} (физика)") for w in FIT},
 }
 # очередь на показ: сначала самые сильные (просмотр проб 25.12), соседние — непохожие
-LINE = ("tower", "dock", "flip_three", "lift", "gap", "rewind", "rain_spiral", "lens", "grow", "deal_square", "yank", "rain_stairs",
-        "shuffle", "pause", "deal_three", "flip_square", "pair", "rain_square")
+LINE = ("tower", "dock", "vortex", "flip_three", "leap", "rewind", "lift", "rain_spiral", "reveal", "lens", "gap", "grow", "reel", "deal_square",
+        "yank", "rain_stairs", "shuffle", "pause", "deal_three", "pair", "flip_square", "rain_square")
 IDEAS = {w: MADE[w] for w in LINE}
