@@ -104,7 +104,8 @@ def ready(shots: list[dict], days: list[dict] | None = None, day: dt.date | None
     показывали — без 3D ему кончиться нечем}], лучшие первыми."""
     ctx, out = context(shots, days, day), []
     hooks = (getattr(ctx, "story", None) or {}).get("hooks") or []
-    where = {s["file"]["id"]: stage(s["file"]["name"]).get("place") for s in shots}
+    spot = lambda st: st.get("spot") or st.get("place")                                                   # noqa: E731 — новый дубль снят там же (qc/look)
+    where = {s["file"]["id"]: spot(stage(s["file"]["name"])) for s in shots}
     for name, color, world in every(shots):
         three = dict.fromkeys(str(c["lib3d"][1].get("shot")) for c in story.closers(ctx, {"color": color}))
         for act, lines, short in ((a, x, n) for a in (*three, False) for x, n in ((PROBE, None), (SHORT, SHORT_WORDS))):
@@ -118,7 +119,7 @@ def ready(shots: list[dict], days: list[dict] | None = None, day: dt.date | None
         joined = sum(story.link(g["chosen"][0]["shot"], g["chosen"][2]["shot"]) != "other" for g in got) >= len(TEMPOS) / 2
         st, see = stage(name), day_scenes.SEE.get(act, {}) if act else {}
         shown = [age for age, ids in hooks if _id(shots, name) in ids]
-        near = [age for age, ids in hooks if any(where.get(k) == st["place"] for k in ids)]
+        near = [age for age, ids in hooks if any(where.get(k) == spot(st) for k in ids)]
         same = [s for s in shots if caster.v(s).get("color") == color]
         out.append({"id": st["id"], "take": [name], "color": color, "world": world, "place": st["place"], "suits": st.get("suits") or "",
                     "see": [see.get(k) or stage(n).get(k) or d for n, k, d in zip(names, ("open", "inside", "shut"), DEFAULT)],

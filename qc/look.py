@@ -61,11 +61,13 @@ The state of the case in a frame:
 - inside: the case is open and at least one condom packet in it can be clearly seen;
 - empty: the case is open, but no packet can be seen in it: fingers cover it, a bad angle, blur, or nothing is there."""
 
-OVERVIEW = """These are {n} frames of ONE take in order, {fps:g} per second. Look through all of them first, then answer.
+OVERVIEW = """These are {n} frames of ONE take in order, {fps:g} per second. Look through all of them first, then answer. The thin \
+lines with the numbers 10 to 90 are a ruler drawn over every frame, in percent of its height and width; they are not in the footage.
 
 frames: one entry for every frame k = 0 … {last}:
 - state, as defined above;
-- box: [left, top, right, bottom] of the whole case with its open flap, in percent of the picture; [0, 0, 0, 0] for none.
+- box: [left, top, right, bottom] of the whole case with its open flap, read off the ruler in this very frame; \
+[0, 0, 0, 0] for none.
 
 About the take:
 - color: the case that is held or opened: cognac, black, or none (no Plaire case at all). second_case: a case of the other \
@@ -73,8 +75,9 @@ colour is in the picture too.
 - edited: true if this isn't raw footage: captions, stickers, a watermark or other graphics over the picture, scenes already \
 cut together.
 - faces: stretches where a person's face can be recognised, as frame numbers.
-- brands: stretches where a phone viewer would read the name of ANOTHER brand or know its logo (on a packet, a bag, a \
-bottle, a sign), as frame numbers. A tiny or blurred mark doesn't count.
+- rivals: stretches where the name of a condom maker can be read, on a packet or a box, as frame numbers.
+- labels: stretches where the name of another brand is so big and sharp that a viewer reads it at once: a bottle label, a \
+poster, a printed shopping bag. A small logo on a watch, a key, a perfume or a handbag doesn't count.
 - world: gloves (white gloves, plain backdrop) | studio_paper (the case lies on plain paper, no hands) | street_hands (bare \
 hands outdoors) | packaging (the box is the subject) | lifestyle_other (indoors, table, bag, pocket, car, bar, evening).
 - setting: studio | street | indoor_lifestyle | hands (close-up in hands) | pocket_bag (into or out of a pocket or a bag) | \
@@ -82,18 +85,21 @@ packaging | other.
 - hands: none | bare | gloves.
 - alive: true if anything but the hands and the case moves in the picture, near or far: people, cars, water, smoke, \
 leaves, a screen.
-- like: the id of a place from this list if a viewer would say it's the same place, else "new":
+- hands_look: the hands in at most 8 words: nails, rings, bracelets, sleeves, gloves; "" if there are none.
+- like: the id of a place from this list, only if this is surely the very same spot: the same table, the same room, the \
+same view. A similar one is "new".
 {known}
+- same_hands: true if like isn't "new" and these are surely the hands described there.
 - score: 0-10, how good the take is as the main shot of a video: sharp, steady, the case large and well lit.
 
 And words for the person who writes the captions, in plain English, only what is really in the picture, at most 16 words \
-each. Say "hands" or "a hand", never whose. No brands, no praise, nothing about sound.
+each. Say "hands" or "a hand", never whose: no woman, man, she, his. No brands, no praise, nothing about sound.
 - id: one or two words for the place, like "bar" or "car_seat".
 - place: what is around the case.
 - open: what the hands do when the case opens ("" if it doesn't open in this take).
 - inside: what is seen while it is open ("" if it isn't).
 - shut: what happens when it shuts ("" if it doesn't shut).
-- suits: two or three everyday topics or moods this picture suits.
+- suits: two or three everyday topics or moods this picture suits. Not dating, not secrets.
 - scene: the whole take in one sentence.
 
 Two examples of the words:
@@ -124,8 +130,8 @@ _INT, _TXT, _YES = {"type": "integer"}, {"type": "string"}, {"type": "boolean"}
 _enum = lambda *v: {"type": "string", "enum": list(v)}                                                    # noqa: E731
 _PART = _list(_obj(**{"from": _INT, "to": _INT}))
 ABOUT = _obj(frames=_list(_obj(k=_INT, state=_enum(*STATE), box=_list(_INT))), color=_enum("cognac", "black", "none"),
-             second_case=_YES, edited=_YES, faces=_PART, brands=_PART, world=_enum(*WORLDS), setting=_enum(*SETTINGS),
-             hands=_enum("none", "bare", "gloves"), alive=_YES, like=_TXT, score=_INT, id=_TXT, place=_TXT, open=_TXT, inside=_TXT, shut=_TXT,
+             second_case=_YES, edited=_YES, faces=_PART, rivals=_PART, labels=_PART, world=_enum(*WORLDS), setting=_enum(*SETTINGS),
+             hands=_enum("none", "bare", "gloves"), alive=_YES, hands_look=_TXT, like=_TXT, same_hands=_YES, score=_INT, id=_TXT, place=_TXT, open=_TXT, inside=_TXT, shut=_TXT,
              suits=_TXT, scene=_TXT)
 CLOSE = _obj(frames=_list(_obj(k=_INT, state=_enum(*STATE))), big=_list(_obj(b=_INT, packets=_INT, reads=_TXT)))
 
@@ -152,6 +158,23 @@ def frames(src, a: float, b: float, fps: float, probe: dict, side: int = SIDE) -
             arr = np.frombuffer(r.stdout[:n * w * h * 3], np.uint8).reshape(n, h, w, 3)
             return [arr[i] for i in range(n)]
     return []
+
+
+def ruler(fr):
+    """Линейка на кадре: линии через каждые 10 % высоты и ширины, с числами у края. По ней рамка чехла читается, а не
+    прикидывается: на экзамене 25.12 без линейки верх чехла уходил до 12 % высоты кадра."""
+    import cv2
+    h, w = fr.shape[:2]
+    over = fr.copy()
+    for k in range(1, 10):
+        cv2.line(over, (0, h * k // 10), (w, h * k // 10), (255, 255, 0), 1)
+        cv2.line(over, (w * k // 10, 0), (w * k // 10, h), (255, 255, 0), 1)
+    out = cv2.addWeighted(over, 0.35, fr, 0.65, 0)
+    for k in range(1, 10):
+        for at in ((1, h * k // 10 - 2), (w * k // 10 + 1, 9)):
+            for tone, thick in (((0, 0, 0), 2), ((255, 255, 0), 1)):
+                cv2.putText(out, f"{k}0", at, cv2.FONT_HERSHEY_SIMPLEX, 0.32, tone, thick, cv2.LINE_AA)
+    return out
 
 
 def _pic(label: str, fr) -> list[dict]:
@@ -344,41 +367,59 @@ def ours(text: str) -> bool:
     return len(t) < 3 or t in "plaire" or "plair" in t or "laire" in t
 
 
+_ONE = r"\b(?:an?|the) (?:[a-z-]+ )?(?:woman|man|girl|guy|lady|boy|person|model)"
+PLAIN = ((_ONE + r"'s\b", "the"), (_ONE + r"\b", "someone"), (r"\b(?:she|he)\b", "someone"), (r"\b(?:her|his)\b", "the"),
+         (r"(?<!eco-)\bleather (?=case|wallet|flap|square|cover|goods|accessor)", "eco-leather "))
+OFF = re.compile(r"\b(?:dat(?:e|es|ing)|secrets?|romance|romantic|sex|park)\b", re.I)        # темы, которые владелец убрал
+
+
+def plain(text, most: int = 140) -> str:
+    """Описание словами сценариста: ни «она», ни «он» — в кадре руки; кожа — эко."""
+    t = re.sub(r"\s+", " ", str(text or "")).strip(" .\"")
+    for a, b in PLAIN:
+        t = re.sub(a, b, t, flags=re.I)
+    return t[:most]
+
+
 def words(ans: dict, sp: list[list], known: dict[str, dict]) -> dict:
-    """Сцена словами для сценариста; место, которое зритель уже видел, — его же словами (по ним сцены отдыхают)."""
-    t = lambda k: re.sub(r"\s+", " ", str(ans.get(k) or "")).strip(" .\"")[:140]                              # noqa: E731
+    """Сцена словами для сценариста; spot — место, которое зритель уже видел: по нему сцены отдыхают (agents/scenes)."""
     name = re.sub(r"[^a-z]+", "_", str(ans.get("id") or "").lower()).strip("_")[:24] or "new"
     slug, n = name, 2
     while slug in known:
         slug, n = f"{name}_{chr(95 + n)}", n + 1                       # bar, bar_a, bar_b: без цифр, имя видит сценарист
-    x = turns(sp)
-    st = {"id": slug, "place": (known.get(str(ans.get("like") or "")) or {}).get("place") or t("place"), "suits": t("suits")}
+    x, same = turns(sp), known.get(str(ans.get("like") or "")) or {}
+    st = {"id": slug, "place": plain(ans.get("place")), "spot": same.get("spot"),
+          "suits": ", ".join(p for p in (q.strip() for q in plain(ans.get("suits")).split(",")) if p and not OFF.search(p))}
     if any(q["c0"] is not None and q["on"] is not None for q in x):
-        st["open"] = t("open")
+        st["open"] = plain(ans.get("open"))
     if any(q["on"] is not None for q in x):
-        st["inside"] = t("inside")
+        st["inside"] = plain(ans.get("inside"))
     if any(q["shut"] is not None for q in x):
-        st["shut"] = t("shut")
+        st["shut"] = plain(ans.get("shut"))
     return {k: v for k, v in st.items() if v}
 
 
 # ------------------------------------------------------------------ один дубль
+HANDS = {"gloves": "white gloves", "nails": "long light nails", "bracelet": "leather bracelets", "flatlay": "bare hands, short nails"}
+
+
 def places() -> dict[str, dict]:
-    """Места, которые уже есть в базе: {id: {"place": описание, "who": чьи руки, "hands": голые или в перчатках}}."""
+    """Места, которые уже есть в базе: {id: {"place": описание, "spot": по какому месту отдыхает, "who": чьи руки, "hands":
+    как выглядят}}."""
     out = {}
     for x in seen.takes().values():
         st = x.get("stage") or {}
         if st.get("id") and st.get("place"):
-            hands = next((h for c in x.get("cuts") or [] if (h := (c.get("vision") or {}).get("hands"))), None)
-            out[st["id"]] = {"place": st["place"], "who": x.get("who"), "hands": hands}
+            out[st["id"]] = {"place": st["place"], "spot": st.get("spot") or st["place"], "who": x.get("who"),
+                             "hands": x.get("hands_look") or HANDS.get(x.get("who"))}
     return out
 
 
 def whose(ans: dict, known: dict[str, dict], name: str) -> str:
-    """Чьи руки и место: узнали место, и руки такие же — съёмка одна, и открытие одного дубля встанет рядом с щелчком
-    другого (planner/story). Иначе дубль сам по себе."""
+    """Чьи руки: то же место и те же руки — съёмка одна, и открытие одного дубля встанет рядом с щелчком другого
+    (planner/story). Иначе дубль сам по себе."""
     k = known.get(str(ans.get("like") or "")) or {}
-    return k["who"] if k.get("who") and k.get("hands") in (None, ans["hands"]) else f"take:{name}"
+    return k["who"] if ans.get("same_hands") and k.get("who") and k.get("hands") else f"take:{name}"
 
 
 def describe(src: Path, f: dict, client, spend: llm.Spend, cfg: dict, known: dict[str, dict] | None = None) -> tuple[dict, dict]:
@@ -391,8 +432,9 @@ def describe(src: Path, f: dict, client, spend: llm.Spend, cfg: dict, known: dic
     if len(slow) < 4:
         raise llm.AgentFailed("кадры не прочитались")
     known, n = places() if known is None else known, len(slow)
-    say = OVERVIEW.format(n=n, fps=round(fps, 1), last=n - 1, known="\n".join(f"  {k}: {v['place']}" for k, v in known.items()) or "  (empty)")
-    ans = ask(client, spend, cfg, [x for i, fr in enumerate(slow) for x in _pic(f"Frame {i}", fr)] + [{"type": "text", "text": say}], ABOUT)
+    say = OVERVIEW.format(n=n, fps=round(fps, 1), last=n - 1, known="\n".join(
+        f"  {k}: {v['place']}" + (f"; hands: {v['hands']}" if v.get("hands") else "") for k, v in known.items()) or "  (empty)")
+    ans = ask(client, spend, cfg, [x for i, fr in enumerate(slow) for x in _pic(f"Frame {i}", ruler(fr))] + [{"type": "text", "text": say}], ABOUT)
     raw = letters(ans["frames"], n)
     if raw is None:
         raise llm.AgentFailed("описаны не все кадры")
@@ -439,7 +481,7 @@ def describe(src: Path, f: dict, client, spend: llm.Spend, cfg: dict, known: dic
         every = [(t, "e" if c == "i" else c) for t, c in every]
     sp = spans(every, end)
     near = lambda r: (max(0.0, (r["from"] - 0.5) / fps), min(end, (r["to"] + 1.5) / fps))                    # noqa: E731
-    bad = [near(r) for r in ans["faces"] + ans["brands"]] + [(max(0.0, t - 0.6), t + 0.6) for t, _ in reads]
+    bad = [near(r) for r in ans["faces"] + ans["rivals"] + ans["labels"]] + [(max(0.0, t - 0.6), t + 0.6) for t, _ in reads]
     bad += [(float(a), float(b)) for a, b in (cfg.get("exclude_ranges") or {}).get(f["name"]) or []]      # запреты владельца
     show = without(sp, bad)
     from audio import live_click
@@ -449,8 +491,9 @@ def describe(src: Path, f: dict, client, spend: llm.Spend, cfg: dict, known: dic
             shut.append(live_click.find(src, x["shut"] - live_click.NEAR, x["shut"] + live_click.NEAR) or round(x["shut"], 3))
     look = {"color": ans["color"], "world": ans["world"], "setting": ans["setting"], "hands": ans["hands"],
             "both_colors_in_frame": bool(ans["second_case"]), "hero_score": min(8, max(2, int(ans["score"])))}
-    scene = re.sub(r"\s+", " ", str(ans["scene"])).strip()[:240]
-    take = {"auto": VERSION, "dur": round(D, 3), "who": whose(ans, known, f["name"]), "scene": scene, "stage": words(ans, show, known),
+    scene = plain(ans["scene"], 240)
+    take = {"auto": VERSION, "dur": round(D, 3), "who": whose(ans, known, f["name"]), "hands_look": plain(ans["hands_look"], 80),
+            "color": ans["color"], "scene": scene, "stage": words(ans, show, known),
             "spans": sp, "shut": shut, "path": path(pts, end),
             "cuts": [{**c, "vision": {**look, **({"case_bbox": b} if (b := around(pts, c["start"], c["end"])) else {})}} for c in cuts(show)]}
     back = None if ans["alive"] or not take["cuts"] else backwards(show, take["stage"], scene)
@@ -468,12 +511,14 @@ def tell(name: str, look: dict) -> str:
     if not look.get("take"):
         return f"{name}: {look.get('skip') or look.get('doubt')} — в ролики сам не пойдёт"
     t = look["take"]
-    x = next((q for q in turns(without(t["spans"], [tuple(b) for b in look.get("bad") or []])) if q["on"] is not None), None)
+    xs = turns(without(t["spans"], [tuple(b) for b in look.get("bad") or []]))
+    x = next((q for q in xs if q["on"] is not None), None)
+    shut = next((q["shut"] for q in xs if q["shut"] is not None), None)
     what = "без открытия — вспомогательный план" if not x else (
         (f"открывают {x['go']:.1f} с, " if x["c0"] is not None else "") + f"два внутри {x['on']:.1f}–{x['off']:.1f} с"
-        + (f", закрыли {x['shut']:.1f} с" if x["shut"] is not None else ", не закрывают"))
-    return (f"{name}: {'чёрный' if (t['cuts'] or [{'vision': {}}])[0]['vision'].get('color') == 'black' else 'коньячный'}, "
-            f"«{t['stage'].get('place', '')}»; {what}; планов {len(t['cuts'])}"
+        + (f", закрыли {shut:.1f} с" if shut is not None else ", не закрывают"))
+    return (f"{name}: {'чёрный' if t.get('color') == 'black' else 'коньячный'}, "
+            f"«{t['stage'].get('place', '')}»; {what}; планов {len(t['cuts'])}" + ("; и задом наперёд" if t.get("back") else "")
             + (f"; лицо или чужая марка: {', '.join(f'{a:.1f}–{b:.1f} с' for a, b in look['bad'])}" if look.get("bad") else ""))
 
 

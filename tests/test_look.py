@@ -12,8 +12,8 @@ from qc import inside, look, seen
 ROOT = Path(__file__).resolve().parents[1]
 CFG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
 NAME = {v: k for k, v in look.STATE.items()}
-BAR = {"color": "black", "second_case": False, "edited": False, "faces": [], "brands": [], "world": "lifestyle_other",
-       "setting": "indoor_lifestyle", "hands": "bare", "alive": False, "like": "new", "score": 7, "id": "Bar 2", "place": "a dark bar counter",
+BAR = {"color": "black", "second_case": False, "edited": False, "faces": [], "rivals": [], "labels": [], "world": "lifestyle_other",
+       "setting": "indoor_lifestyle", "hands": "bare", "alive": False, "hands_look": "short nails, a silver ring", "like": "new", "same_hands": False, "score": 7, "id": "Bar 2", "place": "a dark bar counter",
        "open": "hands open the black case", "inside": "two condoms under the strap", "shut": "the flap falls shut",
        "suits": "a night out", "scene": "hands open a black case at a bar and shut it"}
 
@@ -154,7 +154,7 @@ def test_take_without_its_own_click_runs_backwards():
 # ------------------------------------------------------------------ дубль целиком
 def test_new_take_becomes_a_scene(film):
     f, eyes = take(), Eyes(WHOLE)
-    got, pics = look.describe(Path("x.mov"), f, eyes, spend(cfg()), cfg(), {"fountain": {"place": "a fountain", "who": "bracelet", "hands": None}})
+    got, pics = look.describe(Path("x.mov"), f, eyes, spend(cfg()), cfg(), {"fountain": {"place": "a fountain", "spot": "a fountain", "who": "bracelet", "hands": None}})
     t = got["take"]
     assert [c for _, _, c in t["spans"]] == ["c", "o", "i", "o", "c"]
     assert all(abs(a - x) <= 0.09 for (a, _, _), (x, _, _) in zip(t["spans"], WHOLE))           # точность — кадр из 12
@@ -172,12 +172,16 @@ def test_new_take_becomes_a_scene(film):
     assert seen.auto("NEW_1.MOV") and [s["shot"]["vision"]["color"] for s in seen.cuts(f)] == ["black"] * len(t["cuts"])
 
 
-def test_known_place_keeps_its_name_and_hands(film):
-    known = {"bar": {"place": "a bar", "who": "ring", "hands": "bare"}}
-    got, _ = look.describe(Path("x.mov"), take(), Eyes(WHOLE, like="bar"), spend(cfg()), cfg(), known)
-    assert got["take"]["stage"]["id"] == "bar_a" and got["take"]["stage"]["place"] == "a bar" and got["take"]["who"] == "ring"
-    got, _ = look.describe(Path("x.mov"), take(), Eyes(WHOLE, like="bar", hands="gloves"), spend(cfg()), cfg(), known)
-    assert got["take"]["who"] == "take:NEW_1.MOV"                    # место то же, а руки в перчатках — съёмка другая
+def test_known_place_rests_and_known_hands_close_the_case(film):
+    known = {"bar": {"place": "a bar", "spot": "a bar", "who": "ring", "hands": "a silver ring"}}
+    see = lambda **kw: look.describe(Path("x.mov"), take(), Eyes(WHOLE, **kw), spend(cfg()), cfg(), known)[0]["take"]             # noqa: E731
+    t = see(like="bar", same_hands=True)
+    assert (t["stage"]["id"], t["stage"]["spot"], t["who"]) == ("bar_a", "a bar", "ring")
+    assert t["stage"]["place"] == "a dark bar counter"               # слова — свои: чужие рассказали бы, чего в кадре нет
+    assert see(like="bar")["who"] == see(like="new", same_hands=True)["who"] == "take:NEW_1.MOV"
+    assert "spot" not in see()["stage"]
+    seen.learn({"files": {"1": {**take(), "look": {"take": t}}}})
+    assert look.places()["bar_a"] == {"place": "a dark bar counter", "spot": "a bar", "who": "ring", "hands": "short nails, a silver ring"}
 
 
 def test_one_condom_is_not_two(film):
@@ -198,11 +202,21 @@ def test_answers_that_disagree_are_not_used(film):
 
 
 def test_faces_and_foreign_brands_are_cut_out(film):
-    got, _ = look.describe(Path("x.mov"), take(), Eyes(WHOLE, faces=[{"from": 26, "to": 31}]), spend(cfg()), cfg(), {})
-    assert got["bad"][0][0] <= 6.5 and all(c["end"] <= 6.5 for c in got["take"]["cuts"]) and got["take"]["cuts"]
+    for what in ("faces", "rivals", "labels"):
+        got, _ = look.describe(Path("x.mov"), take(), Eyes(WHOLE, **{what: [{"from": 26, "to": 31}]}), spend(cfg()), cfg(), {})
+        assert got["bad"][0][0] <= 6.5 and all(c["end"] <= 6.5 for c in got["take"]["cuts"]) and got["take"]["cuts"]
     got, _ = look.describe(Path("x.mov"), take(), Eyes(WHOLE, reads="Durex"), spend(cfg()), cfg(), {})
     assert got["reads"] == ["Durex"] and not any(c["start"] < 3.0 < c["end"] for c in got["take"]["cuts"])
     assert look.ours("PLAIRE") and look.ours("Plair") and look.ours("") and not look.ours("Durex")
+    # часы, ключ от машины, духи в кадре — не повод выбросить дубль: на экзамене 25.12 так пропал весь чёрный чехол на белом столе
+    assert "doesn't count" in look.OVERVIEW and "watch" in look.OVERVIEW
+
+
+def test_owner_ban_stays(film):
+    c = cfg()
+    c["exclude_ranges"] = {"NEW_1.MOV": [[6.0, 30.0]]}
+    got, _ = look.describe(Path("x.mov"), take(), Eyes(WHOLE), spend(c), c, {})
+    assert max(x["end"] for x in got["take"]["cuts"]) <= 6.0 and "закрыли 5.1" in look.tell("NEW_1.MOV", got)
 
 
 def test_backwards_only_when_nothing_else_moves(film):
@@ -312,13 +326,19 @@ def test_new_footage_goes_first():
     assert {x["id"] for x in scenes.fresh([old, {**new, "new": False}])} == {"desk", "bar"}
 
 
-def test_words_for_the_writer_have_no_people_and_no_numbers():
-    rules = look.SYSTEM + look.OVERVIEW
-    assert "never whose" in rules and '"hands"' in rules
-    st = look.words({**BAR, "id": "Bar 2!"}, WHOLE, {"bar": {"place": "x"}, "bar_a": {"place": "y"}})
-    assert st["id"] == "bar_b" and not any(ch.isdigit() for ch in st["id"])
+def test_words_for_the_writer():
+    assert look.plain("A woman shows a tan handbag, then she shuts the leather case.") == "someone shows a tan handbag, then someone shuts the eco-leather case"
+    assert look.plain("The young man's hand puts his case away") == "the hand puts the case away"
+    st = look.words({**BAR, "id": "Bar 2!", "suits": "summer dates, a night out, a secret, small talk"}, WHOLE, {"bar": {"place": "x"}, "bar_a": {"place": "y"}})
+    assert st["id"] == "bar_b" and st["suits"] == "a night out, small talk"
+
+
+def test_ruler_leaves_the_picture_readable():
+    fr = np.full((512, 288, 3), 128, np.uint8)
+    out = look.ruler(fr)
+    assert out.shape == fr.shape and (fr == 128).all() and 0.02 < (out != fr).any(axis=2).mean() < 0.2
 
 
 def test_places_lists_what_was_filmed():
     got = look.places()
-    assert got["fountain"]["who"] == "bracelet" and "terrace" in got and all(x["place"] for x in got.values())
+    assert got["fountain"]["hands"] == "leather bracelets" and "terrace" in got and all(x["place"] and x["spot"] for x in got.values())

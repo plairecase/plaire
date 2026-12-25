@@ -66,7 +66,8 @@ Forbidden hashtags: {forbidden_tags}
 - `inside_short` and `click_short`: a second wording of the same answer and the same last word, one row of at most 16
   characters each. The editor takes them when a line does not fit the footage, so they must work after every hook option.
 - Natural spoken English in every line. When a row holds few characters, find a shorter thought instead of dropping an
-  article or a small word: "Keys on the table." is a line, "Keys on table" is a telegram.
+  article or a small word: "Keys on the table." is a line, "Keys on table" is a telegram. A borrowed sign or phrase is spelled
+  the way native speakers spell it, commas included: "Please mind the gap.", never "Please, mind the gap."
 - The word "condom" (e.g. "condom case", "condoms") must appear in `hook` or `inside`, so a viewer knows what the product
   is within 3 seconds.
 - `hook` must stop the scroll without sound (see "Hooks"). It plays while the case is being opened, so it cannot describe a

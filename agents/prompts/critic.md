@@ -27,7 +27,8 @@ one short line:
 3. novelty — new versus the recent videos listed (hook mechanic, idea, wording).
 4. rhythm — the lines get shorter and land: line 1 opens, line 2 is quick to read while the case is open, line 3 is the
    last word on the click.
-5. text — short, natural spoken English (a missing article or a telegram like "Keys on table" is 1 at most), no corporate
+5. text — short, natural spoken English (a missing article, a telegram like "Keys on table" or a comma no native speaker would
+   write, as in "Please, mind the gap", is 1 at most), no corporate
    language, in the brand voice (calm, confident, a little witty, never vulgar).
 6. captions — TikTok/Instagram: as short as possible (owner's rule): ONE short hook phrase (~60 chars) + plaire.eu +
    #plaire #condomcase + one more hashtag; #condomcase carries the product word. Brand facts are allowed even if not
