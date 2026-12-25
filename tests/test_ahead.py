@@ -124,6 +124,42 @@ def test_a_day_checked_alone_still_knows_the_other_captions(laid, tmp_path, caps
     assert "Done/2026-12-30/30 декабря/30 декабря.mp4" not in laid.f and "Done/2026-12-28/28 декабря/28 декабря.mp4" in laid.f
 
 
+def test_the_night_asks_the_drive_little(laid, tmp_path, monkeypatch):  # noqa: F811
+    """Ночью одна команда Диску — 15–20 с (25.12), на шаг 25 минут: дней впереди больше — вопросов почти столько же."""
+    for k in range(2, 7):
+        preview(laid, 50 + k, day(k), bytes([65 + k]) * 60, script=f"valet{k}", color="cognac")
+        it = laid.read_json(f"_autoedit_state/previews/{day(k)}_{50 + k}.json", None)
+        it["memory"]["caption_texts"] = [{"tiktok": f"{w} plaire.eu #plaire #condomcase #edc", "instagram": f"{w} plaire.eu #plaire #condomcase #edc", "pinned_comment": f"{w}? 👇"}
+                                         for w in (("Umbrella", "Passport", "Ticket", "Lighter", "Compass")[k - 2],)]
+        laid.put(f"_autoedit_state/previews/{day(k)}_{50 + k}.json", it)
+        ahead.assign(laid, CFG, day(k), f"_agents_TEST/{50 + k}", dt.date(2026, 12, 27), print)
+    assert release.check(laid, ahead.load(laid, CFG), dt.date(2026, 12, 27), tmp_path) == []
+    preview(laid, 60, day(7), b"n" * 60, script="valet", color="black")
+    ahead.assign(laid, CFG, day(7), "_agents_TEST/60", D28, print)
+    asked = []
+    for name in ("list_files", "list_dirs", "has_dir", "all_dirs", "folder_ids", "read_json", "write_json", "copy", "upload_dir", "download_dir", "verify_remote",
+                 "download", "remove_video_folder", "move_video_folder"):
+        monkeypatch.setattr(laid, name, lambda *a, _f=getattr(laid, name), _n=name, **k: (asked.append(_n), _f(*a, **k))[1])
+    assert release.night(laid, ahead.load(laid, CFG), D28, tmp_path, print) == 0
+    assert "Done/2027-01-04/4 января/4 января.mp4" in laid.f and laid.days()[-1]["date"] == "2026-12-28"
+    assert len(asked) <= 75, sorted((asked.count(x), x) for x in set(asked))
+
+
+def test_captions_of_the_other_days_wait_in_the_note(laid, tmp_path, monkeypatch):  # noqa: F811
+    x = laid.read_json("_autoedit_state/film/shelf.json", None)["2026-12-28"]
+    assert x["caps"]["tiktok"].endswith("#datenight")
+    laid.put("_autoedit_state/film/shelf.json", {"2026-12-28": {k: v for k, v in x.items() if k != "caps"}})      # запись до 25.12, 17 часов
+    release.shelve(laid, CFG, dt.date(2026, 12, 27))
+    assert laid.read_json("_autoedit_state/film/shelf.json", None)["2026-12-28"] == x and not laid.bin              # дописали, не перекладывая
+
+
+def test_a_folder_missing_from_the_big_list_is_asked_again(laid, tmp_path, monkeypatch):  # noqa: F811
+    """Общий список папок отстал — ролик с плана не снимаем."""
+    monkeypatch.setattr(laid, "all_dirs", lambda folder: set())
+    cfg = release.settle(laid, ahead.load(laid, CFG), dt.date(2026, 12, 27), tmp_path, print)
+    assert release.due(cfg, D28) == PV
+
+
 def test_removed_folder_frees_the_day(laid, tmp_path):  # noqa: F811
     """«Не нравится — удалите папку»: ролик снят, день первым в очереди на сборку."""
     laid.remove_video_folder("Done/2026-12-28/28 декабря")

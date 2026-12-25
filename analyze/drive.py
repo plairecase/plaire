@@ -89,6 +89,11 @@ def has_dir(path: str) -> bool:
     return any(d["Name"] == name for d in json.loads(out or "[]"))
 
 
+def all_dirs(folder: str) -> set[str]:
+    """Все подпапки одной командой: «2026-12-27/27 декабря». Сбой Диска — ошибка, а не пустой ответ."""
+    return {d["Path"] for d in json.loads(_run("lsjson", f"{REMOTE}{folder}", "-R", "--dirs-only", "--fast-list") or "[]")}
+
+
 def folder_ids(folder: str) -> dict[str, str]:
     """{имя подпапки: её ID на Диске}. В журнал запуска не печатать: он открыт всем."""
     return {d["Name"]: d["ID"] for d in json.loads(_run("lsjson", f"{REMOTE}{folder}", "--dirs-only") or "[]")}

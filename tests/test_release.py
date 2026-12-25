@@ -50,6 +50,10 @@ class Disk:
     def has_dir(self, path):
         return path.rsplit("/", 1)[1] in self.list_dirs(path.rsplit("/", 1)[0])
 
+    def all_dirs(self, folder):
+        cut = [p[len(folder) + 1:].split("/")[:-1] for p in self.f if p.startswith(folder + "/")]
+        return {"/".join(c[:k]) for c in cut for k in range(1, len(c) + 1)}
+
     def folder_ids(self, folder):
         return {n: self.ids.get(f"{folder}/{n}", f"папка {folder}/{n}".replace("/", "·")) for n in self.list_dirs(folder)}
 
@@ -217,7 +221,7 @@ def test_unknown_publication_state_means_hands_off(disk, monkeypatch):
     assert release.published(disk, "Done/2026-12-24/24 декабря") and release.published(Disk(), "Done/2026-12-24/24 декабря")
 
 
-@pytest.mark.parametrize("step", ["copy", "upload_dir", "verify_remote", "write_json"])
+@pytest.mark.parametrize("step", ["copy", "upload_dir", "download_dir", "write_json"])
 def test_interrupted_run_is_finished_by_the_next(disk, monkeypatch, step):
     """Сбой на любом шаге: манифеста ещё нет — следующий запуск доделывает в той же папке, без второго ролика."""
     real, left = getattr(disk, step), [1]
