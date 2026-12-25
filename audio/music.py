@@ -201,6 +201,11 @@ def analyze(path: Path, length_s: float, rng: random.Random,
                  room_s=round(room(start), 2))
 
 
+# ролик начинается с сильной доли в полный голос (владелец 24.12: «давай добавим сильный хук вначале ролика»): раньше музыка
+# нарастала 0.3 с, и первый удар — главный звук первой секунды — было не слышно (−30 дБ). Столько хватает, чтобы не щёлкнуло
+FADE_IN = 0.012
+
+
 def _write_f32(x, path: Path) -> None:
     """Стерео 48 кГц → wav с плавающей точкой (без обрезания пиков)."""
     import numpy as np
@@ -236,7 +241,8 @@ def master(src: Path, out: Path, target: float = -14.0, ceil: float = -2.0) -> d
 
 def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], sfx_dir: Path,
            duration: float, out: Path, duck: list[tuple[float, float]] | None = None) -> dict:
-    """Музыка (fade in 0.3 с / out 0.8 с, дальше ровно) + SFX (громкость из плана), затем −14 LUFS / −2 dBTP.
+    """Музыка (полный звук с первого кадра — FADE_IN, в конце затихает 0.8 с, дальше ровно) + SFX (громкость из плана), затем
+    −14 LUFS / −2 dBTP.
     duck — окна «резкой остановки» (Apple motion §4.3): музыка на −6 дБ."""
     from audio import live_click, mix, physics
 
@@ -247,7 +253,7 @@ def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], s
     run_ff(["ffmpeg", "-v", "error", "-y", "-stream_loop", "-1", "-ss", f"{track.start_s:.3f}",
                     "-i", str(track_path),
                     "-t", f"{duration:.3f}", "-af",
-                    f"aresample=48000,aformat=channel_layouts=stereo,afade=t=in:d=0.3,"
+                    f"aresample=48000,aformat=channel_layouts=stereo,afade=t=in:d={FADE_IN},"
                     f"afade=t=out:st={max(0.0, duration - 0.8):.3f}:d=0.8" + (
                         # резкая остановка (Apple §4.3): −6 дБ (было −12 — владелец 04.12: «музыка волнами»)
                         ",volume='if(" + "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in duck) + ",0.5,1)':eval=frame"

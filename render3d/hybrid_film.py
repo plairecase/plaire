@@ -107,11 +107,11 @@ FILMS = {f.name: f for f in (
     # клуб: рука в кармане, чехол выходит на вступлении бита, открыт — двое; закрыли и отпустили — 3D-чехол пролетает стену и
     # тихо ложится на стол, где его и снимали
     Film("pocket", "ssstik.io_1796313147311.mp3", 4.975, 0.6205, (
-        Shot("IMG_7021.MOV", -3.2, 0.73, shut=4.45, slow=(3.4633, 4.1967), masks=CLUB),     # щелчок — на долю 4
+        Shot("IMG_7021.MOV", -2.2, 0.73 + 19 / 30, shut=4.45, slow=(3.4633, 4.1967), masks=CLUB),     # щелчок — на долю 4
         Shot("sc_mx_drop_cognac", 4.5),
         Shot("IMG_1438.MOV", 9, 0.0, melt=5),
-    ), 13.5, (), (
-        Line("One pocket.", -3.2, 0.1, size=120, enter="stay"),
+    ), 14.5, (), (
+        Line("One pocket.", -2.2, 0.1, size=120, enter="stay"),
         Line("Two", 1.0, 4.0, size=208),
         Line("condoms.", 1.4, 4.0, y=TOP + 196, size=86),
         Line("Zero drama.", 8, 10.8, size=130, ink="ink", steps=(8, 8.5)),
@@ -122,7 +122,7 @@ FILMS = {f.name: f for f in (
         Shot("IMG_2007.MOV", -2, 0.843, masks=BAG_OUT),
         Shot("sc_mx_hall_black", 1.75),
         Shot("IMG_2007.MOV", 5.75, 8.58, shut=9.43, masks=BAG_SHUT),        # щелчок — на долю 7, с басом
-        Shot("IMG_1384.MOV", 9, 0.30, "end", base=(1.36, -62.0, 150.0), over=1.5,
+        Shot("IMG_1384.MOV", 9, 0.30, "end", base=(1.36, -62.0, 180.0), over=1.5,
              hold=((0, -44), (0.5, -38), (1.0, 2), (1.5, 30), (2.0, 38), (2.5, 60), (3.05, 36))),
     ), 13.5, (("tr_doors", "black", 9),), (
         Line("Dress code:", -2, 3.35, size=120, ink="flip", enter="stay"),
@@ -133,9 +133,12 @@ FILMS = {f.name: f for f in (
         Line("party.", 6.4, 9, y=TOP + 130, size=120, ink="flip", leave="cut", dot=7),
     ), 9.7, hit=3, color="black", post=("Dress code: black.", "#allblack", "All black or a bit of cognac? 👇")),
 )}
-LOGO_W, LOGO_Y, SITE_SIZE, SITE_AFTER = 520, 300, 58, 0.25         # как карточка конца роликов дня (EndFrame.tsx)
+# конец — как у роликов дня (EndFrame.tsx): логотип, кнопка «Link in bio» (владелец 24.12: «под конец CTA в последние секунды»)
+# в стиле кнопок сайта, под ней адрес; px кадра 1080 × 1920 и секунды после логотипа
+LOGO_W, LOGO_Y, CTA, CTA_GAP, CTA_H, CTA_PAD, CTA_SIZE, CTA_AFTER = 500, 285, "Link in bio", 36, 96, 54, 50, 0.3
+SITE_GAP, SITE_SIZE, SITE_AFTER = 12, 44, 0.5
 GLIDE = 0.6                                                        # с
-INK = kinetic.INK
+INK, LIGHT = kinetic.INK, np.float32([255, 255, 255])
 
 
 # ------------------------------------------------------------------ время
@@ -248,18 +251,37 @@ def _over(img: np.ndarray, m: np.ndarray, x: int, y: int, color, op: float = 1.0
     img[y0:y1, x0:x1] += a * (color - img[y0:y1, x0:x1])
 
 
+def pill(w: int, h: int) -> np.ndarray:
+    """Кнопка сайта: прямоугольник с круглыми концами, маска 0–1 с гладким краем."""
+    z = 4
+    m, r = np.zeros((h * z, w * z), np.uint8), h * z // 2
+    cv2.rectangle(m, (r, 0), (w * z - r, h * z), 255, -1)
+    for x in (r, w * z - r - 1):
+        cv2.circle(m, (x, r), r, 255, -1)
+    return cv2.resize(m, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+
+
 def card(img: np.ndarray, m: Film, f: int) -> None:
-    """Логотип и сайт — только проявляются (владелец 19.12: без наезда на логотип)."""
+    """Логотип, кнопка «Link in bio» и сайт — только проявляются (владелец 19.12: без наезда на логотип)."""
     k, t = img.shape[0] / H, (beat_of(m, f) - m.logo) * m.beat
     if t < 0:
         return
-    key = ("logo", round(LOGO_W * k))
-    if key not in _M:
-        _M[key] = fc.logo_mask(round(LOGO_W * k))
-    logo, site = _M[key], _mask("plaire.eu", round(SITE_SIZE * k), 0.03)
-    _over(img, logo, round((img.shape[1] - logo.shape[1]) / 2), round(LOGO_Y * k), INK, fc.ease(t / 0.5))
-    _over(img, site, round((img.shape[1] - site.shape[1]) / 2), round(LOGO_Y * k) + logo.shape[0] + round(30 * k), INK,
-          fc.ease((t - SITE_AFTER) / 0.45))
+    key, h = ("logo", round(LOGO_W * k)), round(CTA_H * k)
+    label = _mask(CTA, round(CTA_SIZE * k), 0.0)
+    wide = label.shape[1] + 2 * round(CTA_PAD * k)
+    for name, make in ((key, lambda: fc.logo_mask(key[1])), (("pill", wide, h), lambda: pill(wide, h))):
+        if name not in _M:
+            _M[name] = make()
+    logo, button, site = _M[key], _M["pill", wide, h], _mask("plaire.eu", round(SITE_SIZE * k), 0.03)
+    mid = lambda a: round((img.shape[1] - a.shape[1]) / 2)                                  # noqa: E731
+    y = round(LOGO_Y * k)
+    _over(img, logo, mid(logo), y, INK, fc.ease(t / 0.5))
+    y += logo.shape[0] + round(CTA_GAP * k)
+    on = fc.ease((t - CTA_AFTER) / 0.45)
+    _over(img, button, mid(button), y, INK, on)
+    rows = np.flatnonzero(_mask("L", round(CTA_SIZE * k), 0.0).max(1) > 0.3)                  # по середине прописной буквы
+    _over(img, label, mid(label), y + round((h - rows[0] - rows[-1]) / 2), LIGHT, on)
+    _over(img, site, mid(site), y + h + round(SITE_GAP * k), INK, fc.ease((t - SITE_AFTER) / 0.45))
 
 
 # ------------------------------------------------------------------ сборка
