@@ -32,6 +32,7 @@ def clean(monkeypatch, tmp_path):
     """Своя память и своя папка принятых сцен; после теста о пробной сцене никто не помнит."""
     monkeypatch.setattr(invent, "HOME", tmp_path / "invented")
     monkeypatch.setattr(invent, "LOG", tmp_path / "invented" / "log.json")
+    monkeypatch.setitem(ideas.IDEAS, "trial", ideas.IDEAS["dock"])                            # проба только для тестов: её никто никогда не примет
     tables = [day.SHOTS, day.HIT, day.SCENES, day.FSTOP, day.TONE, day.PAL, day.LIGHT, day.PATHS, day.TAPES, day.BUILD, day.MOVES, day.CAMERA,
               hero.BUILD, hero.MOVES, hero.CAMERA, hero.FSTOP, hero.TONE, hero.HIT]
     was = [dict(t) for t in tables]
@@ -94,11 +95,11 @@ def test_a_case_out_of_frame_does_not_count():
 
 # ---------------------------------------------------------------- проба живёт отдельно от роликов
 def test_a_trial_scene_can_be_rendered_but_never_reaches_a_video(clean):
-    seed, got = good("dock")
-    home = invent.write("dock", seed, 1, clean / "new")
+    seed, got = good("trial")
+    home = invent.write("trial", seed, 1, clean / "new")
     r = json.loads(home.with_suffix(".json").read_text(encoding="utf-8"))
-    assert r["shot"] == "sc_st_dock" and r["seed"] == seed and set(r["paper"]) == {"cognac", "black"} and r["light"]["sun"][0] > -90          # солнце справа
-    assert "sc_st_dock" not in day.SHOTS and "sc_st_dock" not in lp.in_use()
+    assert r["shot"] == "sc_st_trial" and r["seed"] == seed and set(r["paper"]) == {"cognac", "black"} and r["light"]["sun"][0] > -90          # солнце справа
+    assert "sc_st_trial" not in day.SHOTS and "sc_st_trial" not in lp.in_use()
     shot = invent.learn(home)["shot"]
     assert day.SHOTS[shot][1:] == (day.SHORT, "scene") and shot not in day.OPENING and lp.module_of(shot) is day
     at, q, eye = invent.seen(got)
@@ -106,7 +107,7 @@ def test_a_trial_scene_can_be_rendered_but_never_reaches_a_video(clean):
         m = day.recorded(shot, f / 30, 3)
         assert np.allclose(m["at"], at[f, 3], atol=0.01) and np.allclose(np.abs(m["q"] @ q[f, 3]), 1, atol=1e-5)
         assert np.allclose(np.array(day.CAMERA[shot](f / 30)), np.array(eye[f]), atol=0.05)
-    assert not (invent.HOME / "sc_st_dock.json").exists()                                    # пока владелец не сказал «да», в роликах её нет
+    assert not (invent.HOME / "sc_st_trial.json").exists()                                   # пока владелец не сказал «да», в роликах её нет
 
 
 def test_yes_puts_the_scene_into_the_library_and_no_forbids_the_idea_for_good(clean):
@@ -183,8 +184,8 @@ def test_weekly_workflow_only_shows_and_never_decides():
 
 # ---------------------------------------------------------------- звук и принятые сцены
 def test_trial_scene_sounds_from_its_own_movement(clean):
-    seed, got = good("dock")
-    shot = invent.learn(invent.write("dock", seed, 0, clean / "new"))["shot"]
+    seed, got = good("trial")
+    shot = invent.learn(invent.write("trial", seed, 0, clean / "new"))["shot"]
     x = scene_sound.track(shot, 0.0, 2.5)
     loud = lambda a, b: float(np.sqrt((x[int(a * 48000):int(b * 48000)] ** 2).mean()))        # noqa: E731
     assert loud(got["hit"], got["hit"] + 0.06) > 4 * loud(got["hit"] - 0.2, got["hit"] - 0.1) > 0      # удар громче шороха, но шорох есть
