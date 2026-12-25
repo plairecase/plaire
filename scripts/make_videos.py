@@ -319,8 +319,9 @@ def glow_tone(words: list) -> dict | None:
             "measured": {"lum": round(float(every.mean()), 2), "dark": round(dark, 2), "mid": round(mid, 2)}}
 
 
-# контраст цветного слова с фоном (cognac на золотом флаконе — 3,5: ролик 23.12, слово терялось); какой доле фона можно быть ниже
-ACCENT_MIN, ACCENT_LOST = {"tan": 2.0, "cognac": 4.0}, 0.18
+# контраст цветного слова с фоном (cognac на золотом флаконе — 3,5: ролик 23.12, слово терялось; tan на песке — 2,0: превью
+# 2.01, «talk.» рядом с белыми словами бледное); какой доле фона можно быть ниже
+ACCENT_MIN, ACCENT_LOST = {"tan": 2.5, "cognac": 4.0}, 0.15
 
 
 def accent_lost(px, alpha: float, color: str = "tan", glow: float = 0.0) -> float:
@@ -467,9 +468,9 @@ def text_colors(p, read=None) -> None:
             (_, x_, w_), k = flat[acc["word"]]
             if sc.get("layout") == "L3":               # строки по центру
                 x_ += (840 - words[k][-1][1] - words[k][-1][2]) / 2
-            lost = accent_lost(under(top + k * step + 12, top + k * step + 96, 120 + x_, 120 + x_ + w_),
-                               (sc.get("scrimAlpha") or 0.38) if sc.get("scrim") else 0.0,
-                               *(("cognac", sc["glow"][3]) if sc.get("glow") else ()))
+            lost = max(accent_lost(under(top + k * step + 12, top + k * step + 96, 120 + x_, 120 + x_ + w_, i=i),
+                                   (sc.get("scrimAlpha") or 0.38) if sc.get("scrim") else 0.0,
+                                   *(("cognac", sc["glow"][3]) if sc.get("glow") else ())) for i in range(len(frs)))
             if lost > ACCENT_LOST:
                 # цвет акцента сливается с фоном — слово остаётся как все, под ним чертится линия (та же система)
                 acc.update(preset="underline_draw",

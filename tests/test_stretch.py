@@ -82,3 +82,7 @@ def test_the_button_is_on_every_card():
     assert "{spec.cta}" in card and "transform" not in card.split("const EndLoop")[0].split("const BrandEnd")[0]   # без наезда и сдвига
     gap, high, low, line = (int(x) for x in re.search(r"\[(\d+) \+ (\d+) \+ (\d+), \d+, (\d+)\]", card).groups())
     assert script_video.CARD_H == round(500 * 0.2513) + gap + high + low + line                       # высоту знает и план
+    # «поп» звучит с кнопкой, и видна она целиком не меньше 0,8 с даже на самом неудобном темпе (превью 2.01: мелькнула)
+    at, ms = re.search(r"const press = appear\(frame, Math\.round\(([\d.]+) \* fps\), (\d+), fps\)", card).groups()
+    assert float(at) == script_video.CTA_AT
+    assert story.CARD_S - story.SLACK_S - float(at) - int(ms) / 1000 >= 0.8 and story.CARD_GOOD_S - float(at) - int(ms) / 1000 >= 1.2

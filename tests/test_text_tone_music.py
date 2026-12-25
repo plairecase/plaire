@@ -192,6 +192,29 @@ def test_story_text_colour_looks_at_the_start_middle_and_end_of_the_line(monkeyp
     assert len(set(seen_frames)) == 3
 
 
+def test_accent_word_that_turns_pale_later_gets_a_line_instead(monkeypatch):
+    """Превью 2.01: «talk.» цвета tan — под ним начинается светлый песок, рядом с белыми словами слово бледное. Цвет
+    проверяется в начале, середине и конце надписи: пока видно одно, а через секунду другое."""
+    from types import SimpleNamespace as NS
+    from scripts import make_videos as mv
+    monkeypatch.setattr(mv, "told", lambda p: True)
+    sand, sea = np.array((150, 172, 186), np.uint8), np.array((92, 74, 46), np.uint8)
+
+    def text(late):
+        def read(c, f):
+            im = np.zeros((1920, 1080, 3), np.uint8) + sea
+            if late and f > 40:
+                im[400:640, 120:360] = sand                                               # под словом «talk.»
+            return im
+        sc = {"text": "We need to / talk.", "from": 0, "durationInFrames": 60, "top": 300, "layout": "L1",
+              "motion": {"accent": {"preset": "color_sweep", "word": 3, "start": 5, "land": 20}}}
+        p = NS(props={"fps": 30, "clips": [{"from": 0, "durationInFrames": 60, "src": "x"}], "screens": [sc]}, segments=[], cast=[])
+        mv.text_colors(p, read)
+        assert sc["color"] == "white"
+        return sc["motion"]["accent"]["preset"]
+    assert text(False) == "color_sweep" and text(True) == "underline_draw"
+
+
 def test_brown_word_over_a_gold_bottle_stays_black():
     """Ролик 23.12: «condoms.» цвета cognac стояло на золотом флаконе — слово терялось; на стене цвет остаётся."""
     word = np.zeros((84, 320, 3)) + np.array([225, 230, 235])

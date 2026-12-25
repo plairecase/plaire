@@ -36,7 +36,7 @@ INSIDE_S = (1.0, 2.7)        # «внутри»: с надписью — не м
 SHUT_S = (1.7, 3.2)          # закрытие, щелчок и закрытый чехол под развязкой
 PACK_S, PACK_BEST_S = (1.3, 3.3), 2.6    # упаковка: логотип, кнопка «Link in bio» и сайт; сцене 2.5 с хвост продлит stretch
 PACK_REAL_S = 3.6            # студийный план держится дольше сцены (медленные треки)
-TOTAL_S, BEST_S = (7.2, 10.6), 9.2
+TOTAL_S, BEST_S = (7.2, 10.95), 9.2      # до 10,95: на 88–90 BPM четыре такта — 10,7–10,9 с, а трёх на кнопку мало
 BEFORE_S = (0.3, 1.7)        # сколько видно, как чехол закрывают, до щелчка
 AFTER_S = 0.8                # и закрытым — после
 LEAD_S = (0.3, inside.FIRST_BY)     # от первого кадра до «внутри видно»
@@ -57,7 +57,7 @@ STEP = 0.05                  # меньшую разницу крупности 
 THING_GAP = 20               # от надписи до вещи, которая лежит в кадре, px
 PAD = 0.012                  # запас между надписью и чехлом сверх зазора, доля высоты: кадр в плане почти стоит
 CARD_WAIT = (0.35, 0.6)      # логотип: через сколько после склейки — сцена Blender, студия за 3D-переходом
-CARD_S, CARD_GOOD_S = 1.4, 1.6          # и сколько он стоит: кнопка видна целиком через 0.75 с после логотипа, её читают
+CARD_S, CARD_GOOD_S = 1.5, 1.9          # и сколько он стоит: кнопка видна целиком через полсекунды, её читают секунду и больше
 CARD_MAX, CARD_SHARE = 2.4, 0.3          # и не больше: дальше ролик просто стоит
 NO_ROOM = 20.0               # надпись легла бы на чехол: такой кусок — только когда другого нет
 AGAIN = 4.0                  # в хуке и сразу за ним один и тот же жест или те же секунды (вперёд и задом наперёд)
@@ -181,7 +181,7 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
                     sc = 0.6 * (a % half == 0) + 0.6 * ((a + b) % half == 0) \
                         + (1.2 if at % bar == 0 else 0.7 if at % half == 0 else 0.0) \
                         - 0.35 * abs(n * unit - BEST_S) - 0.5 * abs(d * unit - PACK_BEST_S) - 0.4 * max(0.0, a * unit - 2.4) \
-                        - (1.0 * max(0.0, CARD_WAIT[real and not plain] + CARD_GOOD_S - d * unit) if card else 0.0)
+                        - (1.5 * max(0.0, CARD_WAIT[real and not plain] + CARD_GOOD_S - d * unit) if card else 0.0)
                     out.append((round(sc, 3), (a, b, c, d)))
     return sorted(out, key=lambda x: (-x[0], x[1]))
 
@@ -620,9 +620,9 @@ def pack(ctx, script: dict, got: dict, unit: float, bpm: float, real: bool) -> t
     if not scene:
         return None, 0.0, "упаковки нет: ни сцены, ни студийного плана"
     cid, e = scene
-    # логотип — когда чехол уже упал или доехал (accent сцены)
+    # логотип — когда чехол уже упал или доехал (accent сцены), но на кнопку остаётся не меньше CARD_S
     hit = float(e.get("accent") or 0.0) - pack_segment(cid, e, d, got["color"], 60.0 / bpm).src_start
-    cs = card(min(max(CARD_WAIT[0], hit + 0.05), max(CARD_WAIT[0], d - CARD_GOOD_S)))
+    cs = card(min(max(CARD_WAIT[0], hit + 0.05), max(CARD_WAIT[0], d - CARD_S)))
     shot = {"file": {"id": "lib3d", "name": f"lib3d/{e['file']}", "probe": {"hdr": False}},
             "shot": {"id": f"lib3d:{cid}", "start": 0.0, "end": e.get("frames", 75) / e.get("fps", 30), "metrics": {},
                      "vision": {"color": got["color"], "world": got["world"], "setting": "3d", "hands": "none",

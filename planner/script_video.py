@@ -578,9 +578,9 @@ def frame_of(c: dict) -> dict:
     return {k: c[k] for k in ("offsetY", "fill", "roomFor") if k in c}
 
 
-CARD_S = (1.2, 2.2)          # карточка конца, с: меньше — не прочесть кнопку (она встаёт на 0.75 с); больше — затянуто
+CARD_S = (1.2, 2.2)          # карточка конца, с: меньше — не прочесть кнопку (она встаёт на 0.65 с); больше — затянуто
 CARD_SHARE = 0.3             # и не больше 30 % ролика (проверка «финал» в make_videos)
-CTA_AT = 0.3                 # кнопка с призывом — через столько после логотипа (EndFrame.tsx), с ней и мягкий «поп»
+CTA_AT = 0.2                 # кнопка с призывом — через столько после логотипа (EndFrame.tsx), с ней и мягкий «поп»
 
 
 def card_units(script: dict, unit: float, spread: bool = False) -> tuple[dict, float]:

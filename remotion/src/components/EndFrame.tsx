@@ -18,8 +18,8 @@ const EndCard: React.FC<{spec: EndFrameSpec}> = ({spec}) => {
   const scrim = interpolate(frame, [0, Math.round(0.6 * fps)], [0, 1],
     {easing: Easing.inOut(Easing.ease), extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   const mark = appear(frame, Math.round(0.08 * fps), 500, fps);
-  const press = appear(frame, Math.round(0.3 * fps), 450, fps);
-  const site = appear(frame, Math.round((spec.cta ? 0.5 : 0.3) * fps), 450, fps);
+  const press = appear(frame, Math.round(0.2 * fps), 450, fps);          // CTA_AT в planner/script_video.py
+  const site = appear(frame, Math.round((spec.cta ? 0.35 : 0.3) * fps), 450, fps);
   const c = colorOf(spec.color);
   const top = spec.top ?? 300;
   const low = top > 760;                          // логотип под чехлом — затемнение снизу
