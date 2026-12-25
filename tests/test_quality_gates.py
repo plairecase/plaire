@@ -585,11 +585,11 @@ def test_end_card_stands_where_the_case_is_not():
     """Репетиция 22.12 (_xmas_TEST/44): логотип в конце лёг на раскрытый чехол."""
     from types import SimpleNamespace as NS
     from planner.script_video import CARD_H, CARD_TOP, TEXT_GAP, TEXT_LOW, card_spot, drop_card, place_card
-    assert card_spot(700, 1300) == (300, 1.0, 0)                                       # над чехлом — как обычно
-    assert card_spot(540, 1300) == (540 - TEXT_GAP - CARD_H, 1.0, 0)                   # чуть выше ради чехла
-    assert card_spot(500, 1300) == (282, 0.82, 0)                                      # ещё теснее — поменьше
-    low = card_spot(330, 900)
-    assert low == (900 + TEXT_GAP, 1.0, 0) and low[0] + CARD_H <= TEXT_LOW             # чехол вверху — логотип под ним
+    assert card_spot(700, 1300) == (CARD_TOP[1], 1.0, 0)                               # над чехлом — как обычно
+    assert card_spot(635, 1300) == (635 - TEXT_GAP - CARD_H, 1.0, 0)                   # чуть выше ради чехла
+    assert card_spot(580, 1300) == (int(580 - TEXT_GAP - 0.82 * CARD_H), 0.82, 0)      # ещё теснее — поменьше
+    low = card_spot(330, 880)
+    assert low == (880 + TEXT_GAP, 1.0, 0) and low[0] + CARD_H <= TEXT_LOW             # чехол вверху — логотип под ним
     assert card_spot(330, 1500) is None                                                # чехол на весь кадр
     y, k, shift = card_spot(330, 1500, plain=True)                                     # ровный фон — картинка едет вниз
     assert y == CARD_TOP[0] and 330 + shift - TEXT_GAP >= y + CARD_H * k and 1500 + shift <= 0.97 * 1920
@@ -608,7 +608,7 @@ def test_end_card_stands_where_the_case_is_not():
     c, ef = p.props["clips"][-1], p.props["endFrame"]
     assert not ef["deep"] and c["fill"] and c["slide"]["at"] == 220 - 100 - 6 and c["slide"]["px"] > 100
     assert place_card(p, sg, (0.45, 0.7)) is None                                      # место есть — сдвиг снят
-    assert "slide" not in c and "fill" not in c and (ef["top"], ef["size"], ef["deep"]) == (300, 1.0, False)
+    assert "slide" not in c and "fill" not in c and (ef["top"], ef["size"], ef["deep"]) == (CARD_TOP[1], 1.0, False)
     place_card(p, sg, (0.18, 0.8))
     drop_card(p.props)                                                                 # у ролика своя финал-сцена
     assert p.props["endFrame"] is None and "slide" not in c and "fill" not in c

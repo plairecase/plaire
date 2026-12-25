@@ -42,6 +42,7 @@ from planner import tr3d as tr3d_mod           # noqa: E402
 from planner import cutaway as cutaway_mod     # noqa: E402
 from planner import lines as lines_mod       # noqa: E402
 from render import front as front_mod           # noqa: E402
+from render import stretch as stretch_mod       # noqa: E402
 from planner import story as story_mod         # noqa: E402
 from planner.templates import BUILDERS, Ctx    # noqa: E402
 from render3d import leather as leather_mod    # noqa: E402
@@ -356,16 +357,16 @@ def card_tone(props: dict, read) -> str | None:
     логотип требовал серой тени на полкадра, светлый фон от неё грязнел (проба 22.12). Иначе — белые с тенью, как было.
     Сцена Blender: тот цвет, который виднее в худшем месте, и без тени, если контраста хватает, — от тени тускнела вся
     светлая сцена (ролик 23.12, круглый стол).
-    Смотрим полосу под логотипом и сайтом в трёх кадрах; выше края съехавшей картинки — поле цвета её верхних строк.
+    Смотрим полосу под логотипом, кнопкой и сайтом в трёх кадрах; выше края съехавшей картинки — поле цвета её верхних строк.
     read(клип, кадр) → кадр BGR. → "ink" / "white" или None (карточки нет)."""
     import cv2
     ef, clips = props.get("endFrame") or {}, props.get("clips") or []
     if not ef.get("card") or not clips or not clips[-1].get("src"):
         return None
     c, fps, size = clips[-1], props.get("fps") or 30, ef.get("size") or 1.0
-    w = (520 if ef.get("logo") else 440) * size                       # размеры — как в EndFrame.tsx
+    w = ((500 if ef.get("cta") else 520) if ef.get("logo") else 440) * size                            # размеры — как в EndFrame.tsx
     h = w * (ef.get("logoAspect") or 0.2513) if ef.get("logo") else w * 100 / 488.55
-    y0, y1 = (ef.get("top") or 300) - 12, (ef.get("top") or 300) + h + 98 * size
+    y0, y1 = (ef.get("top") or 300) - 12, (ef.get("top") or 300) + h + (200 if ef.get("cta") else 98) * size
     f0, last = ef["from"] - c["from"], c["durationInFrames"] - 1
     s0, s1 = c.get("pushIn") or [1.0, 1.0]
     off = float(c.get("offsetY") or 0) + float((c.get("slide") or {}).get("px") or 0)
@@ -603,9 +604,10 @@ PROOF_NOTE = ("The first shot is the mandatory proof shot (the case opens and th
               "one_location or shots_feel_continuous for it.")
 
 
-CARD_NOTE = ("The last ~1-1.6 s is the brand end card on purpose: the PLAIRE logo and plaire.eu fade in over the "
-             "last real shot under a soft dark gradient at the top; the case stays visible below. The loop back to "
-             "the first shot was removed on purpose (the owner disliked the start repeating at the end).")
+CARD_NOTE = ("The last ~1.5-2.4 s is the brand end card on purpose: the PLAIRE logo, a \"Link in bio\" button and plaire.eu fade in "
+             "over the last shot (on dark footage with a soft dark gradient at the top); the case stays visible below. The owner "
+             "asked for this call to action. The loop back to the first shot was removed on purpose (the owner disliked the start "
+             "repeating at the end).")
 
 
 def has_card(p) -> bool:
@@ -1557,7 +1559,10 @@ def main(argv=None) -> int:
                 pass                                     # слоумо бита с действием (Блок 4) — нарезан
             else:
                 ta_ = time.time()
-                media.cut(local_src[sg.name], sg.src_start, sg.src_dur, REMOTION / "public" / rel,
+                src_ = local_src[sg.name]
+                if clip.get("pack") and clip.get("lib3d"):       # логотип стоит дольше сцены — её тихий хвост медленнее
+                    src_ = stretch_mod.ensure(src_, sg.src_start + sg.src_dur, fps_, (ctx.lib3d.get(clip["lib3d"]) or {}).get("accent"))
+                media.cut(src_, sg.src_start, sg.src_dur, REMOTION / "public" / rel,
                           cfg["render"]["fps"], cfg["render"]["crf"], sg.hdr, sg.bbox, cfg["render"]["hdr_tonemap"],
                           stabilize=stab_, reverse=sg.reverse, zoom=sg.zoom, quality=q_, info=info_,
                           exposure=sg.exposure)
@@ -1662,6 +1667,8 @@ def main(argv=None) -> int:
         # сцена с физикой (чехлы падают волной, чехол скользит по камню) звучит своими ударами из симуляции
         scene_sound.add(p.sfx, p.props["clips"], p.segments, p.props.get("fps", 30), sfx_dir, tag=name,
                         log=lambda m: print(m, flush=True))
+        # хук: воздух разгоняется вместе со створкой, мягкий удар — когда видно, что внутри (владелец 24.12: «сильный хук»)
+        scene_sound.hook(p.sfx, p.props["clips"], sfx_dir, tag=f"{name}-{(getattr(p, 'script', None) or {}).get('id')}", log=lambda m: print(m, flush=True))
         # 3D-переход (render3d/transitions) — удары, шелест и щелчок его чехлов из того же движения
         scene_sound.sweeps(p.sfx, p.props.get("sweeps"), p.props.get("fps", 30), sfx_dir, tag=name,
                            log=lambda m: print(m, flush=True))
@@ -1862,8 +1869,9 @@ def main(argv=None) -> int:
         if not sc0 or sc0["from"] != 0 or sc0.get("animateIn"):
             errs.append("хук не виден целиком на кадре 0")
         endf = p.props.get("endFrame")
-        if endf and endf["durationInFrames"] > 0.2 * p.props["durationInFrames"] + 1:
-            errs.append(f"финал {endf['durationInFrames'] / p.props['durationInFrames'] * 100:.0f} % > 20 %")
+        most = 0.3 if (endf or {}).get("cta") else 0.2           # с кнопкой «Link in bio» карточку читают дольше
+        if endf and endf["durationInFrames"] > most * p.props["durationInFrames"] + 1:
+            errs.append(f"финал {endf['durationInFrames'] / p.props['durationInFrames'] * 100:.0f} % > {most * 100:.0f} %")
         # ролики дня различаются (fix-01 §1): ≤ 1 общего отрезка, разные первые планы и шаблоны, SSIM середины < 0.8
         mid, _ = _frames(final, [p.props["durationInFrames"] // 2])
         for prev in results:
@@ -2284,9 +2292,9 @@ def main(argv=None) -> int:
             card_logo = logo_mod.fetch(hyb_cfg["logo_url"], REMOTION / "public" / "brand_logo" / "plaire.png")
         ctx.end_card = {"site": (json.loads((ROOT / "brand.json").read_text()).get("product") or {}).get("site") or "",
                         "logo": "brand_logo/plaire.png" if card_logo else None,
-                        "aspect": (card_logo or {}).get("aspect")}
-        print(f"  карточка конца: включена; логотип — {'файл владельца' if card_logo else 'векторный PLAIRE'}",
-              flush=True)
+                        "aspect": (card_logo or {}).get("aspect"), "cta": card_cfg.get("cta") or None}
+        print(f"  карточка конца: включена; логотип — {'файл владельца' if card_logo else 'векторный PLAIRE'}"
+              + (f"; кнопка «{card_cfg['cta']}»" if card_cfg.get("cta") else ""), flush=True)
     # Блок 2 (критик 21.12): 2–3 надписи, одна система шрифта, звук только на событиях — block2.enabled для роликов
     # дня, block2.preview — только в тестовых прогонах (preview:…), пока не проверено
     ctx.block2 = block2_mod.settings(cfg, preview)

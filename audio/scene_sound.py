@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -180,6 +181,47 @@ def sweeps(cues: list[dict], specs: list[dict], fps: int, sfx_dir: Path, tag: st
         log(f"  звук 3D-перехода {shot}: из его движения, {cue['len']:.2f} с, ударов {len(snd['taps'])}, щелчков {len(snd['clicks'])}")
         names.append(name)
     return names
+
+
+# открытие чехла в хуке (владелец 24.12: «давай добавим сильный хук вначале ролика»): к удару музыки рядом, дБ; хвост, с
+OPEN_OVER, OPEN_TAIL = -1.0, 0.55
+
+
+def opening(at: float, seed: int = 3) -> np.ndarray:
+    """Воздух набирает скорость вместе со створкой, и в миг at, когда видно, что внутри, — мягкий глубокий удар. Не щелчок:
+    магнит звучит только на закрытии (владелец 04.12). От ролика к ролику меняются разгон, высота и сторона.
+    Стерео, пик 0.89."""
+    rng, total = np.random.default_rng(seed), at + OPEN_TAIL
+    t = np.arange(int(total * 120) + 2) / 120
+    v = np.where(t <= at, np.clip(t / at, 0, 1) ** rng.uniform(1.8, 2.8), np.exp(-np.maximum(t - at, 0) / rng.uniform(0.06, 0.10)))
+    x = 0.30 * physics.air(v, total, seed)
+    side = np.interp(np.arange(len(x)) / physics.SR, [0.0, at, total], [-0.5, 0.0, 0.25]) * rng.choice((-1, 1))      # летит через кадр
+    x *= np.stack([np.cos((side + 1) * np.pi / 4), np.sin((side + 1) * np.pi / 4)], 1) * np.sqrt(2)
+    s, pitch = np.arange(int(0.5 * physics.SR)) / physics.SR, rng.uniform(0.92, 1.10)
+    ph = 2 * np.pi * np.cumsum(pitch * (54 + 46 * np.exp(-s / 0.030))) / physics.SR           # низ падает; телефон играет обертоны
+    n = len(s)
+    thud = np.sin(ph) * physics._env(n, 0.15, 0.004) + 0.45 * np.sin(2 * ph) * physics._env(n, 0.09, 0.003) \
+        + 0.28 * np.sin(5 * ph) * physics._env(n, 0.045, 0.002)
+    puff = physics._band(rng.standard_normal(n), 260, 1500) * physics._env(n, 0.032, 0.002)
+    physics._add(x, 0.62 * thud + 0.50 * puff / np.abs(puff).max(), at - 0.003, 1.0)
+    f = int(0.12 * physics.SR)
+    x[-f:] *= np.linspace(1, 0, f)[:, None]
+    return 0.89 * x / np.abs(x).max()
+
+
+def hook(cues: list[dict], clips: list[dict], sfx_dir: Path, tag: str = "", log=print) -> str | None:
+    """Звук открытия — в хук: с первого кадра и до мига, когда видно, что внутри (clip["opens"], planner/story). Громкость —
+    от музыки в этот миг, как у главного удара 3D-сцены (audio/live_click)."""
+    at = (clips[0] if clips else {}).get("opens")
+    if not at or at < 0.2:
+        return None
+    x, name = opening(float(at), zlib.crc32(str(tag).encode()) % 9973), f"open_{tag or 'v'}.wav"
+    Path(sfx_dir).mkdir(parents=True, exist_ok=True)
+    physics.write(x, Path(sfx_dir) / name)
+    cues.append({"t": 0.0, "kind": KIND, "gain_db": -12.0, "force": True, "file": name, "len": round(len(x) / physics.SR, 3),
+                 "accent": round(float(at), 3), "over": OPEN_OVER})
+    log(f"  звук открытия в хуке: разгон {at:.2f} с и мягкий удар")
+    return name
 
 
 def goes_on(clips: list[dict], i: int) -> bool:

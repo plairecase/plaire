@@ -96,7 +96,7 @@ const Clip: React.FC<{clip: ClipSpec; matte?: boolean; prev?: ClipSpec}> = ({cli
       tx += (1 - p) * 100;
       blur = cam?.motionBlur ? 0 : 30 * (1 - p);
     } else if (tin.type === 'punch') {
-      scale *= 1.12 - 0.12 * p;
+      scale *= 1 + (tin.by ?? 0.12) * (1 - p);
     }
   }
   if (tin && tin.type === 'impact') {

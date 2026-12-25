@@ -30,7 +30,7 @@ EARLY_S, OPEN = 0.35, 0.01                               # пальцы ещё �
 PUSH = 1.04                                              # наезд камеры за план (script_video.PUSH_END)
 EDGE_S = 0.034                                           # маска может кончиться на кадр раньше куска
 FIT = 0.30                                               # копия и клип расходятся сильнее (доля контраста) — кадр не тот
-LINE, LINE_TOP, LINE_LOW = 104, 14, 90                   # строка L1 и буквы в ней, px (MotionText: 92/104)
+PX, LINE, LINE_TOP, LINE_LOW = 92, 104, 14, 90           # буквы L1, строка и буквы в ней, px (MotionText: 92/104)
 
 
 @lru_cache(maxsize=1)
@@ -60,11 +60,12 @@ def top(name: str, t: float) -> list[float] | None:
     return [int(row[3 * i:3 * i + 3]) / 999 for i in range(COLS)] if row else None
 
 
-def words(text: str, at: int) -> list[tuple[str, float, float, float, float]]:
-    """Слова надписи L1 с верхом at на экране: (слово, x0, y0, x1, y1), px."""
+def words(text: str, at: int, px: int | None = None) -> list[tuple[str, float, float, float, float]]:
+    """Слова надписи L1 с верхом at на экране: (слово, x0, y0, x1, y1), px. px — размер букв, если он не обычный."""
     from agents.beats import screen_rows
-    return [(w, 120 + x, at + k * LINE + LINE_TOP, 120 + x + wd, at + k * LINE + LINE_LOW)
-            for k, row in enumerate(screen_rows(text, "L1")) for w, x, wd in row]
+    z = (px or PX) / PX
+    return [(w, 120 + x, at + (k * LINE + LINE_TOP) * z, 120 + x + wd, at + (k * LINE + LINE_LOW) * z)
+            for k, row in enumerate(screen_rows(text, "L1", px)) for w, x, wd in row]
 
 
 def hidden(name: str, t: float, boxes: list, k: float = 1.0, off: float = 0.0) -> list[float] | None:
@@ -85,9 +86,9 @@ def hidden(name: str, t: float, boxes: list, k: float = 1.0, off: float = 0.0) -
     return out
 
 
-def covered(name: str, a: float, b: float, text: str, at: int, k: float = 1.0, off: float = 0.0) -> float | None:
+def covered(name: str, a: float, b: float, text: str, at: int, k: float = 1.0, off: float = 0.0, px: int | None = None) -> float | None:
     """Самое закрытое слово надписи за [a, b] исходника, доля; None — где-то не вырезано."""
-    boxes, worst = words(text, at), 0.0
+    boxes, worst = words(text, at, px), 0.0
     if not boxes:
         return 0.0
     for i in range(max(1, math.ceil((b - a) / STEP - 1e-6)) + 1):
@@ -99,17 +100,18 @@ def covered(name: str, a: float, b: float, text: str, at: int, k: float = 1.0, o
     return round(worst, 3)
 
 
-def since(name: str, a: float, b: float, text: str, at: int, k: float = 1.0, off: float = 0.0, lim: float = HIDE) -> float | None:
+def since(name: str, a: float, b: float, text: str, at: int, k: float = 1.0, off: float = 0.0, lim: float = HIDE,
+          px: int | None = None) -> float | None:
     """Через сколько секунд после a надпись может стоять за руками и чехлом. 0 — сразу; первые мгновения пальцы бывают
     на словах — до их ухода надпись поверх них (ролик 23.12: в первом кадре рука закрыла начало слова). None — нельзя:
     руки не уходят или потом закрывают слово, пока его читают."""
-    boxes = words(text, at)
+    boxes = words(text, at, px)
     for i in range(round(EARLY_S / STEP) + 1):
         h = [hidden(name, a + i * STEP, boxes, k * push, off) for push in (1.0, PUSH)] if boxes else [[0.0]]
         if None in h:
             return None
         if max(map(max, h)) <= OPEN:
-            late = covered(name, a + i * STEP, max(b, a + i * STEP), text, at, k, off)
+            late = covered(name, a + i * STEP, max(b, a + i * STEP), text, at, k, off, px)
             return round(i * STEP, 3) if late is not None and late <= lim else None
     return None
 

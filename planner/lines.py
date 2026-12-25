@@ -80,7 +80,7 @@ def behind(c: dict, sg, sc: dict, a: int, b: int, fps: int) -> int | None:
     if b <= a or sc.get("layout", "L1") != "L1" or not front.ready(sg.name, at(0), at(c["durationInFrames"])):
         return None
     wait = front.since(sg.name, at(a), at(b), sc["text"], int(sc.get("top") or 300), (c.get("pushIn") or [1.0])[0],
-                       float(c.get("offsetY") or 0), front.HIDE + 0.03)
+                       float(c.get("offsetY") or 0), front.HIDE + 0.03, sc.get("size"))
     return None if wait is None else a + math.ceil(wait * fps - 1e-6) + 1 if wait else 0
 
 

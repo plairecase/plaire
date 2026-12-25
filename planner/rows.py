@@ -21,6 +21,7 @@ SOFT = set("and or but so if than that because in on at for from with by as into
            "will would should may must where what who how why when which i you he she it we they".split())
 HALF = {"have", "has", "had"}        # то ли сказуемое, то ли вспомогательный глагол
 BAD = 2.0                            # с такой ценой перенос режет фразу — пробуем размер поменьше
+HOOK = range(136, BIG, -4)           # хук крупнее остальных надписей: первая строка останавливает (владелец 24.12)
 
 
 def width(words: list[str], px: float) -> float:
@@ -69,6 +70,13 @@ def fit(texts: list[str]) -> tuple[list[str], int]:
             best = bad, px, got
     _, px, got = best
     return [t if g is None else g[1] for t, g in zip(texts, got)], px
+
+
+def hooks(text: str) -> list[tuple[int, str]]:
+    """Крупные наборы хука — [(px, строки)], от самого крупного: одна-две строки, и перенос не хуже обычного."""
+    base = split(text)
+    lim = max(0.8, base[0] + 0.3) if base else BAD
+    return [(px, got[1]) for px in HOOK if (got := split(text, px)) and got[0] <= min(lim, BAD)]
 
 
 def script(sc: dict) -> dict:

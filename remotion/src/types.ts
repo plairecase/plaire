@@ -8,6 +8,7 @@ export type Transition = {
   frames: number;           // длительность перехода (для zoom/push/whip = перекрытие планов)
   dir?: number;             // whip_blur: 1 — входящий прилетает справа (камера рвётся вправо), −1 — слева
   jump?: boolean;           // snap: действие внутри дубля перескочило вперёд — новая крупность сразу, с мягкой посадкой
+  by?: number;              // punch: насколько кадр крупнее в начале (нет — 0.12)
 };
 
 export type ClipSpec = {
@@ -92,6 +93,7 @@ export type EndFrameSpec = {
   scrim?: boolean;
   logo?: string | null;     // файл логотипа владельца (public/brand_logo); нет — векторный PLAIRE
   logoAspect?: number;      // высота / ширина файла логотипа
+  cta?: string | null;      // призыв кнопкой под логотипом («Link in bio»); нет — логотип и сайт
   top?: number;             // верх карточки, px: там, где нет чехла (planner/script_video.card_spot); обычно 300
   size?: number;            // 1 — обычная; 0.82 — поменьше, чтобы не лечь на чехол
   deep?: boolean;           // чехол на весь кадр — затемнение гуще

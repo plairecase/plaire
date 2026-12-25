@@ -57,18 +57,22 @@ def lib3d_pick(lib: dict, kind: str, color: str, dur_s: float, key: str, text: s
     return opts[sum(map(ord, key)) % len(opts)]
 
 
-def on_beat(e: dict, st: float, dur_s: float, beat: float) -> float:
-    """Сдвинуть начало куска 3D-сцены так, чтобы её удар (accent, секунда клипа: чехол упал, шар сел) пришёлся на бит
-    музыки внутри куска — не на саму склейку. Нет удара или не помещается — начало прежнее."""
+def on_beat(e: dict, st: float, dur_s: float, beat: float, more: float = 0.0, after: float = 0.0) -> float:
+    """Сдвинуть начало куска 3D-сцены так, чтобы её удар (accent, секунда клипа: чехол упал, лёг) пришёлся на бит музыки
+    внутри куска — не на саму склейку. Нет удара или не помещается — начало прежнее. more — на сколько секунд хвост сцены
+    можно продлить (render/stretch); after — сколько после удара стоит карточка конца: не хватает — удар раньше."""
     L = e.get("frames", 75) / e.get("fps", 30)
-    opts = [float(e["accent"]) - k * beat for k in range(1, round(dur_s / beat))] if e.get("accent") and beat else []
-    opts = [x for x in opts if -1e-6 <= x <= L - dur_s + 1e-6]
-    return round(max(0.0, min(opts, key=lambda x: abs(x - st))), 3) if opts else st
+    ks = range(1, round(dur_s / beat)) if e.get("accent") and beat else ()
+    opts = [(k * beat, float(e["accent"]) - k * beat) for k in ks]
+    opts = [x for x in opts if -1e-6 <= x[1] <= L + more - dur_s + 1e-6]
+    opts = [x for x in opts if x[0] + after <= dur_s + 1e-6] or opts[:1]
+    return round(max(0.0, min((x for _, x in opts), key=lambda x: abs(x - st))), 3) if opts else st
 
 
-def lib3d_segment(cid: str, e: dict, dur_s: float, color: str, beat: float = 0.0) -> Segment:
+def lib3d_segment(cid: str, e: dict, dur_s: float, color: str, beat: float = 0.0, more: float = 0.0,
+                  after: float = 0.0) -> Segment:
     """Отрезок клипа библиотеки: с ~12 % длины (камера и свет уже в движении), длина — как у бита; beat — секунд между
-    ударами музыки: у сцены с ударом (accent) он попадает в бит."""
+    ударами музыки: у сцены с ударом (accent) он попадает в бит; more, after — см. on_beat."""
     L = e.get("frames", 75) / e.get("fps", 30)
     st = round(max(0.0, min(L - dur_s, 0.12 * L)), 3)
     if e.get("shot") == "open_reveal":                   # створка открывается на 25–80 % клипа — бит кончается
@@ -81,7 +85,7 @@ def lib3d_segment(cid: str, e: dict, dur_s: float, color: str, beat: float = 0.0
         st = 0.0
     elif e.get("end_at"):                                # сцена Plaire: бит кончается, когда действие завершено
         st = round(max(0.0, min(L - dur_s, float(e["end_at"]) * L - dur_s)), 3)   # (чехол сел, створка открыта)
-        st = on_beat(e, st, dur_s, beat)
+        st = on_beat(e, st, dur_s, beat, more, after)
     return Segment(file_id="lib3d", name=f"lib3d/{e['file']}", shot_id=f"lib3d:{cid}", src_start=st,
                    src_dur=round(dur_s, 3), hdr=False, bbox=[0.0, 0.0, 1.0, 1.0], locked=True, color=color,
                    shake=0.0)
@@ -221,8 +225,9 @@ def energize(clips: list[dict], three: list[dict], unit: float, fps: int, screen
 
 def _block(sc: dict) -> int:
     """Высота блока надписи, px (оценка по числу строк раскладки)."""
-    layout = sc.get("layout", "L1")
-    lines = max(1, len(sc["text"].split(" / ")), math.ceil(len(sc["text"]) / (10 if layout == "L2" else 17)))
+    layout, own = sc.get("layout", "L1"), len(sc["text"].split(" / "))
+    # крупный хук (planner/rows.hooks) уже разбит на строки, которые помещаются
+    lines = own if (sc.get("size") or 0) > rows.BIG else max(1, own, math.ceil(len(sc["text"]) / (10 if layout == "L2" else 17)))
     line_h = {"L2": 190, "L3": 80, "L4": 96}.get(layout) or round(100 * (sc.get("size") or 92) / 92)
     return lines * line_h + (48 if layout == "L4" else 0)
 
@@ -305,9 +310,9 @@ TEXT_GAP = 30               # зазор надпись ↔ чехол, px (ка
 TEXT_LOW = 1248             # низ безопасной зоны для надписи (интерфейс платформ ниже)
 
 
-CARD_H = 229                # карточка конца: логотип 131 + отступ 30 + сайт 68 px (EndFrame.tsx)
+CARD_H = 326                # карточка конца: логотип 126 + 36 + кнопка «Link in bio» 96 + 12 + сайт 56 px (EndFrame.tsx)
 CARD_K = (1.0, 0.82)        # размер карточки: обычный; меньше — если иначе она ложится на чехол
-CARD_TOP = (270, 300)       # верх карточки: обычное место 300; ради чехла — выше, но не выше безопасной зоны (270)
+CARD_TOP = (270, 285)       # верх карточки: обычное место 285; ради чехла — выше, но не выше безопасной зоны (270)
 STRONG_DROP = 2.5           # раскладка на сильные доли может уступить прежней по баллу кадров (повтор дубля стоит 6–8)
 LIGHT_INK = "#F5F4F0"       # «ink» светлой надписи у сцен Blender (render3d/blender_scenes)
 CARD_SLIDE_S = 0.6          # за сколько картинка съезжает вниз, освобождая верх (ровный фон)
@@ -558,6 +563,13 @@ def apply_fallback(props: dict) -> None:
 
 SNAP_F = 6                  # наезд на долю внутри дубля (planner/story), кадров
 HOOK_REVEAL = {"type": "punch", "frames": 10, "reveal": True}           # отъезд на старте хука (ClipLayer: punch 1.12 → 1)
+REVEAL_F, REVEAL_BY = (9, 20), 0.17                     # известен миг открытия — отъезд садится на него и сильнее
+
+
+def reveal(opens: float | None, fps: int) -> dict:
+    """Старт хука: камера отъезжает от чехла и встаёт ровно тогда, когда видно, что внутри (владелец 24.12: «давай добавим
+    сильный хук вначале ролика»)."""
+    return {**HOOK_REVEAL, "frames": min(REVEAL_F[1], max(REVEAL_F[0], round(opens * fps))), "by": REVEAL_BY} if opens else dict(HOOK_REVEAL)
 
 
 def frame_of(c: dict) -> dict:
@@ -566,8 +578,9 @@ def frame_of(c: dict) -> dict:
     return {k: c[k] for k in ("offsetY", "fill", "roomFor") if k in c}
 
 
-CARD_S = (1.0, 1.6)          # карточка конца, с: меньше — логотип не успевает прочитаться; больше — затянуто
-CARD_SHARE = 0.2             # и не больше 20 % ролика (проверка «финал > 20 %» в make_videos)
+CARD_S = (1.2, 2.2)          # карточка конца, с: меньше — не прочесть кнопку (она встаёт на 0.75 с); больше — затянуто
+CARD_SHARE = 0.3             # и не больше 30 % ролика (проверка «финал» в make_videos)
+CTA_AT = 0.3                 # кнопка с призывом — через столько после логотипа (EndFrame.tsx), с ней и мягкий «поп»
 
 
 def card_units(script: dict, unit: float, spread: bool = False) -> tuple[dict, float]:
@@ -776,7 +789,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     for i, ch in enumerate(cast["chosen"]):
         b, s, d = ch["beat"], ch["shot"], ch["dur"]
         if ch.get("lib3d"):                                 # сцена Blender: чистые склейки, у клипа своя камера
-            segments.append(lib3d_segment(*ch["lib3d"], d, C, 60.0 / bpm))
+            segments.append(story_mod.pack_segment(*ch["lib3d"], d, C, 60.0 / bpm) if ch.get("pack")
+                            else lib3d_segment(*ch["lib3d"], d, C, 60.0 / bpm))
             clips[-1].pop("transitionOut", None)
             clips.append({"src": "", "from": frames(t, fps), "durationInFrames": frames(t + d, fps) - frames(t, fps),
                           "pushIn": [1.0, 1.0], "role": b["role"], "n": b["n"], "lib3d": ch["lib3d"][0],
@@ -814,7 +828,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             # владелец 17.12: хук — реальный кадр без 3D, и он не должен стоять. Первые кадры — отъезд камеры
             # 112 % → 100 % (быстро в начале, мягкая посадка): ролик стартует с движения. Без лупа — иначе шов
             # конец → кадр 0 прыгал бы по масштабу. Посадка за 0.33 с — к надписи кадр уже в покое
-            tr = dict(HOOK_REVEAL)
+            tr = reveal(ch.get("opens"), fps)
         if i > 0:
             tr = {"cut_on_beat": {"type": "cut", "frames": 0}, "cut": {"type": "cut", "frames": 0},
                   "punch": {"type": "punch", "frames": 4}, "zoom": {"type": "zoom", "frames": 6},
@@ -834,7 +848,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         push = {"punch_in": [1.0, 1.10], "static": [1.0, 1.0], "push_in": [1.0, 1.04],
                 "pull_out": [1.06, 1.0]}.get(b.get("motion") or "push_in", [1.0, 1.04])
         clip = {"src": "", "from": frames(t - ov, fps), "durationInFrames": frames(t + d, fps) - frames(t - ov, fps),
-                "pushIn": list(push), "role": b["role"], "n": b["n"]}
+                "pushIn": list(push), "role": b["role"], "n": b["n"], **({"opens": ch["opens"]} if ch.get("opens") else {})}
         if motion_on and BEATS[b["role"]].get("detail_pull"):
             # медленный показ на реальном кадре (§4.1): кроп на деталь 1.45× → весь чехол за план, кривая move
             clip["pushIn"], clip["detailPull"] = [1.45, 1.0], True
@@ -916,6 +930,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                             "anim": "none" if i == 0 else ("reveal" if b2 else (b.get("text_anim") or anim)),
                             "beatFrames": round(unit * fps),
                             **({"size": script["type_px"]} if script.get("type_px") and lay == "L1" else {})})
+            if ch.get("type") and lay == "L1":              # хук — самыми крупными буквами, каким хватило места
+                screens[-1]["size"], screens[-1]["text"] = ch["type"]
             c_before = {**clips[-1], "pushIn": list(clips[-1]["pushIn"])}
             # чехол — там, где он в этом куске, пока видна надпись (до карточки конца)
             box_ = win_box(s, src0, src0 + d - (b.get("card_s") or 0.0))
@@ -996,12 +1012,12 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             sc_["durationInFrames"] = f0 - sc_["from"]          # надпись последнего бита уходит до карточки
         end_frame = {"from": f0, "durationInFrames": frames(total, fps) - f0, "color": "white", "card": True,
                      "scrim": True, "eyebrow": "", "price": "", "shipping": "", "site": card.get("site") or "",
-                     "logo": card.get("logo"), "logoAspect": card.get("aspect")}
+                     "logo": card.get("logo"), "logoAspect": card.get("aspect"), "cta": card.get("cta") or None}
         last_ = cast["chosen"][-1]
         end_ = last_["src_start"] + last_["dur"]
         if last_.get("lib3d"):
             # сцена Blender (planner/story): верх пустой нарочно, цвет логотипа — по замеру сцены (ink), тень не нужна
-            end_frame.update(top=CARD_TOP[1], size=1.0, deep=False, scrim=False, fixed=True,
+            end_frame.update(top=CARD_TOP[0], size=1.0, deep=False, scrim=False, fixed=True,
                              color="white" if last_["lib3d"][1].get("ink") == LIGHT_INK else "ink")
         else:
             c_, (y0_, y1_) = clips[-1], win_box(last_["shot"], end_ - card_s, end_)
@@ -1009,8 +1025,9 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             _set_card(end_frame, c_, card_spot(*(960 + (y * 1920 - 960) * k_ + float(c_.get("offsetY") or 0)
                                                  for y in (y0_, y1_)),
                                                plain=v(last_["shot"]).get("world") in PLAIN_WORLDS), fps)
-        # появление логотипа — один мягкий «поп» (склейки нет: под карточкой тот же план)
-        sfx.append({"t": round(f0 / fps, 2), "kind": "pop", "gain_db": -12, "force": True, "card": True})
+        # один мягкий «поп» — с кнопкой, а без неё с логотипом (склейки нет: под карточкой тот же план)
+        sfx.append({"t": round(f0 / fps + (CTA_AT if end_frame["cta"] else 0.0), 2), "kind": "pop", "gain_db": -12, "force": True,
+                    "card": True})
 
     # 3D-переход из визуального пакета (или без него); не встал — обычная склейка, причина в отчёт
     three, trans_used, notes = [], None, ([sb_note] if sb_note else []) + zone_notes + ([cut_note] if cut_note else [])

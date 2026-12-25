@@ -74,11 +74,17 @@ def shown(days: list[dict], day: dt.date) -> dict:
     return out
 
 
+def in_season(e: dict, day: dt.date) -> bool:
+    """Шутка про Новый год — только в свои дни (only: «месяц-день» от и до)."""
+    a, b = e.get("only") or ("01-01", "12-31")
+    return a <= f"{day:%m-%d}" <= b
+
+
 def queue(mem: dict, day: dt.date, days: list[dict] | None = None) -> list[dict]:
-    """Ещё не показанные: сначала те, что реже предлагали; дальше — порядок файла."""
+    """Ещё не показанные и уместные в этот день: сначала те, что реже предлагали; дальше — порядок файла."""
     used, seen = {**(mem.get("used") or {}), **shown(days or [], day)}, mem.get("offered") or {}
     return [e for _, _, e in sorted(((seen.get(e["id"], 0), i, e) for i, e in enumerate(items())
-                                     if used.get(e["id"]) in (None, day.isoformat())), key=lambda x: x[:2])]
+                                     if used.get(e["id"]) in (None, day.isoformat()) and in_season(e, day)), key=lambda x: x[:2])]
 
 
 def spots(e: dict, places: list[tuple], found: list[dict] | None, day: dt.date) -> list[tuple]:

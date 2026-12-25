@@ -26,20 +26,21 @@ import zlib
 
 from agents import caster
 from agents.beats import BEATS, LOOP_ALIASES, reading_s
-from planner import lines
+from planner import lines, rows
 from qc import claims as claims_mod
 from qc import inside, seen
-from render import front
+from render import front, stretch
 
-HOOK_S = (2.0, 3.3)          # хук: открытие и «внутри»; дольше третьей секунды первую склейку не ждём
+HOOK_S = (1.85, 3.3)         # хук: открытие и «внутри»; дольше третьей секунды первую склейку не ждём
 INSIDE_S = (1.0, 2.7)        # «внутри»: с надписью — не меньше text_min_s и времени чтения
 SHUT_S = (1.7, 3.2)          # закрытие, щелчок и закрытый чехол под развязкой
-PACK_S = (1.3, 2.42)         # упаковка: сцена Blender 2.5 с
-PACK_REAL_S = 3.1            # студийный план держится дольше сцены (медленные треки)
-TOTAL_S, BEST_S = (7.2, 10.6), 8.8
+PACK_S, PACK_BEST_S = (1.3, 3.3), 2.6    # упаковка: логотип, кнопка «Link in bio» и сайт; сцене 2.5 с хвост продлит stretch
+PACK_REAL_S = 3.6            # студийный план держится дольше сцены (медленные треки)
+TOTAL_S, BEST_S = (7.2, 10.6), 9.2
 BEFORE_S = (0.3, 1.7)        # сколько видно, как чехол закрывают, до щелчка
 AFTER_S = 0.8                # и закрытым — после
 LEAD_S = (0.3, inside.FIRST_BY)     # от первого кадра до «внутри видно»
+GO_S = (0.5, 0.95)                  # лучше всего — столько: створка пошла с первого кадра (у каждого дубля открытие своей длины)
 OPEN_SHARE = 0.5             # доля кадров «внутри видно» в бите 2
 LAP_S = 0.1                  # нахлёст склейки внутри дубля: до трёх кадров движения дважды глаз не видит
 SLACK_S = 0.04               # доля чуть короче нужного времени (на кадр) — ещё годится
@@ -55,7 +56,8 @@ STEP = 0.05                  # меньшую разницу крупности 
 THING_GAP = 20               # от надписи до вещи, которая лежит в кадре, px
 PAD = 0.012                  # запас между надписью и чехлом сверх зазора, доля высоты: кадр в плане почти стоит
 CARD_WAIT = (0.35, 0.6)      # логотип: через сколько после склейки — сцена Blender, студия за 3D-переходом
-CARD_S = 1.2                 # и сколько он стоит: без логотипа и сайта ролик не кончается (ролик 23.12: на 77 BPM не влез)
+CARD_S, CARD_GOOD_S = 1.4, 1.6          # и сколько он стоит: кнопка видна целиком через 0.75 с после логотипа, её читают
+CARD_MAX, CARD_SHARE = 2.4, 0.3          # и не больше: дальше ролик просто стоит
 NO_ROOM = 20.0               # надпись легла бы на чехол: такой кусок — только когда другого нет
 AGAIN = 4.0                  # в хуке и сразу за ним один и тот же жест или те же секунды (вперёд и задом наперёд)
 OWN_SCENE = 12.0             # тексты написаны под эту сцену (agents/scenes): другая — только если в этой нет места
@@ -167,7 +169,8 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
     for n in range(bar, int(top / unit + 1e-6) + 1, bar):
         if n * unit < TOTAL_S[0] - 1e-6:
             continue
-        for d in rng(max(PACK_S[0], CARD_WAIT[real and not plain] + CARD_S if card else 0.0), PACK_REAL_S if real else PACK_S[1]):
+        for d in rng(max(PACK_S[0], CARD_WAIT[real and not plain] + CARD_S - SLACK_S if card else 0.0),
+                     PACK_REAL_S if real else PACK_S[1]):
             for a in rng(lo_a, max(HOOK_S[1], lo_a + 0.4)):
                 for b in rng(lo_b, max(INSIDE_S[1], lo_b + 0.4)):
                     c = n - d - a - b
@@ -176,7 +179,8 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
                     at = a + b + c
                     sc = 0.6 * (a % half == 0) + 0.6 * ((a + b) % half == 0) \
                         + (1.2 if at % bar == 0 else 0.7 if at % half == 0 else 0.0) \
-                        - 0.35 * abs(n * unit - BEST_S) - 0.5 * abs(d * unit - 2.0) - 0.4 * max(0.0, a * unit - 2.7)
+                        - 0.35 * abs(n * unit - BEST_S) - 0.5 * abs(d * unit - PACK_BEST_S) - 0.4 * max(0.0, a * unit - 2.4) \
+                        - (1.0 * max(0.0, CARD_WAIT[real and not plain] + CARD_GOOD_S - d * unit) if card else 0.0)
                     out.append((round(sc, 3), (a, b, c, d)))
     return sorted(out, key=lambda x: (-x[0], x[1]))
 
@@ -293,20 +297,27 @@ def _hook_at(b1: dict, s: dict, pr: dict, x: float, a: float, relaxed: bool) -> 
     return relaxed or (flow is not None and flow >= inside.FLOW_MIN)
 
 
+def _opens(s: dict, pr: dict) -> tuple[float, float]:
+    """(Секунда дубля, когда створка пошла; секунда, с которой видно, что внутри)."""
+    return seen.reveal(s["file"]["name"], pr["on"]) or (pr["on"] - 0.6, pr["on"])
+
+
 def _hooks(b1: dict, s: dict, a: float, ib: float, relaxed: bool) -> list[tuple[float, float]]:
     """Начала хука длиной a в плане s: сначала закрыт или открывают, «внутри» — не позже 2 с; лучше — в удар музыки.
-    → [(оценка, начало)]."""
+    → [(оценка, начало)]. Владелец 24.12: «давай добавим сильный хук» — ролик начинается с движения: створка идёт с
+    первого кадра, а не через секунду."""
     pr = inside.proof(s["shot"].get("inside"))
     if not pr or not pr["open"] or s["shot"].get("no_hook"):
         return []
-    out = []
+    go, on = _opens(s, pr)
+    out, best = [], min(GO_S[1], max(GO_S[0], on - go))
     for k in range(1, int(LEAD_S[1] / (ib / 2)) + 1):
         lead = k * ib / 2
-        x = pr["on"] - lead
+        x = on - lead
         if not _hook_at(b1, s, pr, x, a, relaxed):
             continue
-        # открытие видно с первого кадра, «внутри» — через 0.6–1.3 с; в долю, а не между
-        out.append((-0.9 * max(0.0, lead - 1.3) - 0.9 * max(0.0, 0.6 - lead) + 0.3 * (k % 2 == 0), round(x, 3)))
+        # створка пошла на первом кадре, «внутри» — в долю, а не между
+        out.append((-1.2 * max(0.0, lead - best) - 0.9 * max(0.0, best - lead) + 0.15 * (k % 2 == 0), round(x, 3)))
     return sorted(out, reverse=True)[:6]                              # надпись закроет створка — нужно начало пораньше
 
 
@@ -454,6 +465,8 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
            or (link(h, e) == "other" and any(link(h, x) != "other" for x in ends))}
     chosen[2]["wait"] = lines.wait_s(t - xc, c * unit, _text(b3))                      # развязка — вместе со щелчком
     _flow(chosen, relaxed)
+    # миг, когда видно, что внутри: на нём кончается отъезд камеры и стоит удар (script_video.reveal, audio/scene_sound.opening)
+    chosen[0]["opens"] = round(_opens(h, inside.proof(h["shot"]["inside"]))[1] - chosen[0]["src_start"], 3)
     frame(got)
     return got
 
@@ -570,6 +583,12 @@ def _pack_real(ctx, shots: list[dict], got: dict, dur: float, card_s: float) -> 
             "fresh_overlap": round(caster.overlap(ctx, best[1], best[2], best[2] + dur), 2)} if best else None
 
 
+def pack_segment(cid: str, e: dict, d: float, color: str, beat: float):
+    """Кусок 3D-сцены под логотип: удар в бит, после него — место карточке, хвост сцены можно продлить (render/stretch)."""
+    from planner.script_video import lib3d_segment
+    return lib3d_segment(cid, e, d, color, beat, stretch.MORE, CARD_GOOD_S + 0.05)
+
+
 def pack(ctx, script: dict, got: dict, unit: float, bpm: float, real: bool) -> tuple[dict | None, float, str]:
     """Последний план и его карточка. → (элемент подбора, длина карточки с, замечание в отчёт)."""
     from planner import cutaway, hybrid
@@ -581,10 +600,10 @@ def pack(ctx, script: dict, got: dict, unit: float, bpm: float, real: bool) -> t
     has_card = bool(getattr(ctx, "end_card", None))
 
     def card(wait):
-        return round(min(1.6, 0.2 * total, d - wait), 3) if has_card and d - wait >= CARD_S - SLACK_S - 1e-6 else 0.0
+        return round(min(CARD_MAX, CARD_SHARE * total, d - wait), 3) if has_card and d - wait >= CARD_S - SLACK_S - 1e-6 else 0.0
     bad = {str(x).split(":", 1)[1].rsplit("_", 1)[0] for x in getattr(ctx, "bad_shots", None) or ()
            if str(x).startswith("lib3d:")}
-    scene = cutaway._scene(getattr(ctx, "lib3d", None) or {}, got["color"], d, str(script.get("id") or ""),
+    scene = cutaway._scene(getattr(ctx, "lib3d", None) or {}, got["color"], d - stretch.MORE, str(script.get("id") or ""),
                            getattr(ctx, "recent_scenes", None) or {}, set(hybrid.OPEN_SCENES) | bad) \
         if d <= PACK_S[1] + 0.03 else None
     room = _pack_real(ctx, ctx.shots, got, d, card(wait)) if real or not scene else None
@@ -597,9 +616,8 @@ def pack(ctx, script: dict, got: dict, unit: float, bpm: float, real: bool) -> t
         return None, 0.0, "упаковки нет: ни сцены, ни студийного плана"
     cid, e = scene
     # логотип — когда чехол уже упал или доехал (accent сцены)
-    from planner.script_video import lib3d_segment
-    hit = float(e.get("accent") or 0.0) - lib3d_segment(cid, e, d, got["color"], 60.0 / bpm).src_start
-    cs = card(min(max(CARD_WAIT[0], hit + 0.05), max(CARD_WAIT[0], d - 1.2)))
+    hit = float(e.get("accent") or 0.0) - pack_segment(cid, e, d, got["color"], 60.0 / bpm).src_start
+    cs = card(min(max(CARD_WAIT[0], hit + 0.05), max(CARD_WAIT[0], d - CARD_GOOD_S)))
     shot = {"file": {"id": "lib3d", "name": f"lib3d/{e['file']}", "probe": {"hdr": False}},
             "shot": {"id": f"lib3d:{cid}", "start": 0.0, "end": e.get("frames", 75) / e.get("fps", 30), "metrics": {},
                      "vision": {"color": got["color"], "world": got["world"], "setting": "3d", "hands": "none",
@@ -646,12 +664,12 @@ def build(ctx, script: dict, unit: float, bpm: float) -> tuple[dict, dict, float
     return {**sc, "beats": beats, "visual_pack": vp}, got, card_s, note
 
 
-def framings(text: str, box: tuple[float, float], top: int) -> list[tuple[float, int]]:
+def framings(text: str, box: tuple[float, float], top: int, px: int | None = None) -> list[tuple[float, int]]:
     """Как показать план, чтобы надпись на высоте top не легла на чехол: [(крупность, сдвиг кадра вниз px)] — от обычного
     кадра к более крупным. Ближе — от верхнего края: сверху места становится больше, а не меньше. box — верх и низ чехла в
-    кадре, пока надпись на экране."""
+    кадре, пока надпись на экране; px — размер букв, если он не обычный."""
     from planner import script_video as sv
-    out, gap, h = [], sv.TEXT_GAP + PAD * 1920, sv._block({"text": text, "layout": "L1"})
+    out, gap, h = [], sv.TEXT_GAP + PAD * 1920, sv._block({"text": text, "layout": "L1", "size": px})
     for k in (1.0, *reversed(CLOSER)):
         off = round((k - 1) * 960 * 0.96)                                # край кадра не открывается
         a, z = (960 + (y * 1920 - 960) * k + off for y in box)
@@ -674,16 +692,16 @@ def text_box(s: dict, x: float, d: float, wait: float = 0.0) -> tuple[float, flo
     return win_box(s, x + wait, x + d)
 
 
-def off_things(name: str, text: str, top: int, k: float, off: float) -> bool:
+def off_things(name: str, text: str, top: int, k: float, off: float, px: int | None = None) -> bool:
     """Надпись кончается выше вещей, лежащих в кадре (qc/seen.json → things): слово «Perfume.» в превью на 30 декабря
     легло на край флакона."""
     from planner import script_video as sv
     edge = seen.things(name)
     return edge is None or not text or \
-        top + sv._block({"text": text, "layout": "L1"}) + THING_GAP <= 960 + (edge * 1920 - 960) * k + off
+        top + sv._block({"text": text, "layout": "L1", "size": px}) + THING_GAP <= 960 + (edge * 1920 - 960) * k + off
 
 
-def places(b: dict, s: dict, x: float, d: float, wait: float, top: int) -> list[tuple[float, int, bool]]:
+def places(b: dict, s: dict, x: float, d: float, wait: float, top: int, px: int | None = None) -> list[tuple[float, int, bool]]:
     """Как показать план с надписью бита на высоте top: [(крупность, сдвиг кадра вниз px, закроет ли её чехол)]. Обычно
     надпись стоит над чехлом. Вопрос хука может стоять и там, куда придёт раскрытая створка: сначала его читают, потом чехол
     проходит поверх букв (владелец 22.12: «чтобы он мог быть и сзади чехла») — если руки и чехол в дубле вырезаны
@@ -692,17 +710,29 @@ def places(b: dict, s: dict, x: float, d: float, wait: float, top: int) -> list[
     text, name = _text(b), s["file"]["name"]
     if s.get("lib3d"):                                        # у сцены своя камера, верх кадра пустой нарочно
         return [(1.0, 0, False)] if top in TOPS else []
-    near = [(*f, False) for f in framings(text, text_box(s, x, d, wait), top)]
+    near = [(*f, False) for f in framings(text, text_box(s, x, d, wait), top, px)]
     if near or not text or b.get("n") != 1 or sv.framing(s)[0] != 1.0 or not front.ready(name, x, x + d):
         return near
     read, ways = min(d, reading_s(text)), [(k, round((k - 1) * 960 * 0.96)) for k in (1.0, *reversed(CLOSER))]
-    return [(k, off, True) for k, off in ways if front.since(name, x, x + read, text, top, k, off) is not None]
+    return [(k, off, True) for k, off in ways if front.since(name, x, x + read, text, top, k, off, px=px) is not None]
+
+
+def loud(b: dict, s: dict, x: float, d: float, wait: float, top: int, after: list | None) -> tuple[int, str, tuple] | None:
+    """Хук — самыми крупными буквами, которым в кадре есть место (владелец 24.12: «давай добавим сильный хук»): (px, строки,
+    кадрирование). after — чем можно показать следующий кусок того же дубля: он должен отличаться крупностью."""
+    if s.get("lib3d") or not _text(b):
+        return None
+    for px, text in rows.hooks(_text(b)):
+        for f in places({**b, "on_screen": text}, s, x, d, wait, top, px):
+            if off_things(s["file"]["name"], text, top, *f[:2], px) and (not after or any(abs(g[0] - f[0]) >= STEP for g in after)):
+                return px, text, f
+    return None
 
 
 def frame(got: dict) -> None:
     """Одна высота для всех надписей ролика (владелец 23.12: «Мне не нравится как текст уходит вниз, пусть он будет на одной
     высоте») и крупность каждого плана: надписи хватает места, а соседние куски одного дубля отличаются — видно, что это
-    склейка, а не дрожь камеры."""
+    склейка, а не дрожь камеры. Хук набран крупнее, если есть место."""
     trio = [(c, c["shot"], c["beat"], c["src_start"], c["dur"], c.get("wait") or 0.0) for c in got["chosen"][:3]]
     low = max((y for _, *row in trio for y in _under(row[1], row[0], *row[2:])), default=TOPS[-1])
     ways = {t: [places(b, s, x, d, w, t) for _, s, b, x, d, w in trio] for t in (*TOPS, low)}
@@ -712,6 +742,10 @@ def frame(got: dict) -> None:
     prev = None
     for n, (c, s, b, x, d, w) in enumerate(trio):
         fs = free[top][n] or ways[top][n]
+        if n == 0 and fs:
+            big = loud(b, s, x, d, w, top, (free[top][1] or ways[top][1]) if trio[1][0].get("join") == "take" else None)
+            if big:
+                c["type"], fs = big[:2], [big[2]]
         if c.get("join") == "take" and prev:
             far = [f for f in fs if abs(f[0] - prev) >= STEP]
             # после обычного кадра — самый крупный, после крупного — обычный

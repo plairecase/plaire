@@ -122,6 +122,14 @@ def opens(name: str) -> list[float] | None:
     return [float(q[0]) for p, q in zip(sp, sp[1:]) if p[2] == "c" and q[2] in "oie"]
 
 
+def reveal(name: str, near: float) -> tuple[float, float] | None:
+    """Как чехол открывают около near: (секунда, когда створка пошла; секунда, с которой видно, что внутри). Точно, по
+    разметке глазами: карта плана ходит шагом 0.25 с, а удар хука стоит на самом открытии. None — дубль не размечен."""
+    sp = (takes().get(name) or {}).get("spans") or []
+    return next(((float(p[0]), float(q[0])) for p, q in zip(sp, sp[1:])
+                 if p[2] == "o" and q[2] == "i" and abs(float(q[0]) - near) <= 0.3), None)
+
+
 def span(name: str, a: float, b: float) -> tuple[float, float] | None:
     """Верх и низ чехла (доли высоты кадра 9:16) за весь кусок [a, b] исходника — по пути, снятому глазами; None —
     дубль так не размечен или чехла в куске нет. Замер по цвету ошибается, когда чёрный чехол снят на чёрной сумке

@@ -194,7 +194,7 @@ def test_lines_written_for_a_scene_do_not_move_to_another_case(base):
 
 def test_jokes_are_told_where_they_belong(base):
     o = fm.options(CFG, base, [], DAY)
-    got = dict((s["bank"], s) for _, s in bank.offer(CFG, _state(base), DAY, o["allowed"], 40, o["scenes"]))
+    got = dict((s["bank"], s) for _, s in bank.offer(CFG, _state(base), DAY, o["allowed"], len(bank.items()), o["scenes"]))
     assert len(got) > 20 and all(s["take"] in (["park.mov"], ["desk.mov"]) and s["scene"] in ("park", "desk") for s in got.values())
     assert not {"bigplans", "ring", "office"} & set(got) and got["dressed"]["scene"] == "desk"      # сумки и перчаток здесь нет, часы — на столе
     assert got["tuxedo"]["color"] == "black"

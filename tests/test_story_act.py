@@ -54,7 +54,7 @@ def test_hands_open_the_case_then_3d_shuts_it_then_the_studio_carries_the_logo()
     assert names == ["a.mov", f"lib3d/{CID}_v3.mp4", f"lib3d/{CID}_v3.mp4", "st.mov"]
     assert roles[1:3] == ["open_inside", "close_click"] and p.props["clips"][3]["pack"]
     assert not p.props["clips"][3].get("lib3d") and (p.props.get("endFrame") or {}).get("card")
-    assert [s["text"] for s in p.props["screens"]] == ["Condoms, but tidy?", "Room for two.", "Now zero drama."]
+    assert [s["text"].replace(" / ", " ") for s in p.props["screens"]] == ["Condoms, but tidy?", "Room for two.", "Now zero drama."]
     assert all(s["top"] == 300 for s in p.props["screens"][1:])                 # верх кадра в сцене пустой нарочно
     share = sum(c["durationInFrames"] for c, _ in acts(p)) / p.props["durationInFrames"]
     assert 0.35 < share < 0.6                                                   # не «полностью 3д ролик»

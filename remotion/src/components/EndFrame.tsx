@@ -1,15 +1,16 @@
 import React from 'react';
 import {AbsoluteFill, Easing, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
-import {FONT, TEXT_LEFT, type, W} from '../brand';
+import {FONT, palette, TEXT_LEFT, type, W} from '../brand';
 import type {EndFrameSpec} from '../types';
 import {appear} from './anim';
 import {colorOf, eyebrowStyle, shadowOf} from './Hook';
 import {PriceTag} from './PriceTag';
 import {Wordmark} from './Wordmark';
 
-/** Карточка конца ролика по сценарию (владелец 21.12 «Добавь конец»): логотип и сайт поверх живого последнего
- * плана. Только появление прозрачностью — без наезда, сдвига и размытия логотипа (владелец 19.12: «без наезда на
- * логотип»). Сверху мягкое затемнение под белым логотипом; чехол в кадре ниже остаётся виден. */
+/** Карточка конца ролика по сценарию (владелец 21.12 «Добавь конец»): логотип, кнопка с призывом (владелец 24.12: «под
+ * конец CTA в последние секунды по типу "link in bio"») в стиле кнопок сайта и адрес поверх живого последнего плана. Всё
+ * только проявляется — без наезда, сдвига и размытия (владелец 19.12: «без наезда на логотип»). Под белым логотипом мягкое
+ * затемнение; чехол в кадре ниже остаётся виден. Высота — CARD_H в planner/script_video.py. */
 const EndCard: React.FC<{spec: EndFrameSpec}> = ({spec}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -17,14 +18,18 @@ const EndCard: React.FC<{spec: EndFrameSpec}> = ({spec}) => {
   const scrim = interpolate(frame, [0, Math.round(0.6 * fps)], [0, 1],
     {easing: Easing.inOut(Easing.ease), extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   const mark = appear(frame, Math.round(0.08 * fps), 500, fps);
-  const site = appear(frame, Math.round(0.3 * fps), 450, fps);
+  const press = appear(frame, Math.round(0.3 * fps), 450, fps);
+  const site = appear(frame, Math.round((spec.cta ? 0.5 : 0.3) * fps), 450, fps);
   const c = colorOf(spec.color);
   const top = spec.top ?? 300;
   const low = top > 760;                          // логотип под чехлом — затемнение снизу
   const k = spec.deep ? 1.4 : 1;
   const size = spec.size ?? 1;
-  const logoW = Math.round((spec.logo ? 520 : 440) * size);
+  const px = (x: number) => Math.round(x * size);
+  const logoW = px(spec.logo ? (spec.cta ? 500 : 520) : 440);
   const logoH = spec.logo ? Math.round(logoW * (spec.logoAspect ?? 0.2513)) : Math.round((logoW * 100) / 488.55);
+  // с кнопкой адрес — подпись под ней, без кнопки — крупнее, сразу под логотипом
+  const [siteTop, sitePx, siteLine] = spec.cta ? [36 + 96 + 12, 44, 56] : [30, 58, 68];
   return (
     <>
       {spec.scrim ? (
@@ -43,9 +48,19 @@ const EndCard: React.FC<{spec: EndFrameSpec}> = ({spec}) => {
           <Wordmark width={logoW} color={c} />
         )}
       </div>
+      {spec.cta ? (
+        <div style={{position: 'absolute', top: top + logoH + px(36), left: 0, width: W, display: 'flex',
+          justifyContent: 'center', opacity: press}}>
+          <div style={{height: px(96), lineHeight: `${px(96)}px`, borderRadius: px(48), padding: `0 ${px(54)}px`,
+            backgroundColor: c, color: spec.color === 'ink' ? '#ffffff' : palette.ink, fontFamily: FONT, fontWeight: 600,
+            fontSize: px(50), whiteSpace: 'nowrap'}}>
+            {spec.cta}
+          </div>
+        </div>
+      ) : null}
       {spec.site ? (
-        <div style={{position: 'absolute', top: top + logoH + Math.round(30 * size), left: 0, width: W, textAlign: 'center',
-          opacity: site, fontFamily: FONT, fontWeight: 600, fontSize: Math.round(58 * size), lineHeight: `${Math.round(68 * size)}px`,
+        <div style={{position: 'absolute', top: top + logoH + px(siteTop), left: 0, width: W, textAlign: 'center',
+          opacity: site, fontFamily: FONT, fontWeight: 600, fontSize: px(sitePx), lineHeight: `${px(siteLine)}px`,
           letterSpacing: '0.03em', color: c, textShadow: shadowOf(spec.color)}}>
           {spec.site}
         </div>

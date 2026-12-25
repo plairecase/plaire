@@ -113,7 +113,7 @@ def test_hook_stays_where_it_was_when_the_take_starts_too_late_for_a_clean_join(
 
 def test_texts_stay_word_for_word_and_answer_and_payoff_keep_their_places():
     p = build([take("a", WHOLE)])
-    assert [s["text"] for s in p.props["screens"]] == ["Condoms, but tidy?", "Room for two.", "Now zero drama."]
+    assert [s["text"].replace(" / ", " ") for s in p.props["screens"]] == ["Condoms, but tidy?", "Room for two.", "Now zero drama."]
     # «Room for two.» — про внутри: если сценарист поставил её последней, она всё равно ложится на открытый чехол
     p2 = build([take("a", WHOLE)], script(mid="Now zero drama.", end="Room for two."))
     by = {s["role"]: s["text"] for s in p2.props["screens"]}
