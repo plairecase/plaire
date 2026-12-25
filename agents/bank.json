@@ -28,7 +28,7 @@
     {"id": "flags", "mechanic": "question", "hook": "Red flag / or green flag?", "inside": "Two condoms, neat.", "inside_short": "Two condoms.", "end": "Green flag.",
      "caption": "Packed, neat and very green.", "tag": "#datenight", "pinned": "Red or green? 👇",
      "angle": "the dating game, and the prepared one wins"},
-    {"id": "newme", "mechanic": "fact", "hook": "New year, / new me.", "inside": "New condom case.", "end": "Baby steps.",
+    {"id": "newme", "mechanic": "fact", "hook": "New year, / new me.", "accent": "me", "inside": "New condom case.", "end": "Baby steps.",
      "caption": "One small step for the new me.", "tag": "#newyear", "pinned": "What's new about you? 👇",
      "only": ["01-01", "01-08"], "angle": "the smallest and nicest change of the year"},
     {"id": "dinner", "mechanic": "objection", "hook": "Don't open this / at dinner.", "inside": "Two condoms.", "end": "I did warn you.",

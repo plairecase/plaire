@@ -113,6 +113,19 @@ def test_a_caption_never_changes_its_place_or_size():
         assert name in motion.PRESETS and f"'{name}'" in src
 
 
+def test_the_line_under_a_word_misses_the_tails_of_its_letters_and_the_next_row():
+    """Ролик на 1 января: черта под «year,» шла сквозь хвост «y» и запятую. Размеры — в em: строка 104/92, у TikTok Sans
+    верх 1.0, низ −0.3, хвосты букв до 0.212, прописные 0.705."""
+    src = (UI / "MotionText.tsx").read_text(encoding="utf-8")
+    block = src[src.index("p === 'underline_draw'"):src.index("p === 'color_sweep'")]
+    low, usual = (float(x) for x in re.search(r"\[gjpqy\]/\.test\(bare\) \? '(-?[\d.]+)em' : '(-?[\d.]+)em'", block).groups())
+    row, thick = 104 / 92, 0.045
+    line = lambda bottom: row - bottom - thick - ((row - 1.3) / 2 + 1.0)                 # noqa: E731 — верх черты ниже базовой линии
+    assert line(low) > 0.212 + 0.03 and 0.08 < line(usual) < 0.13
+    assert row - 0.705 - (line(low) + thick) > 0.1                                      # до прописных следующей строки — воздух
+    assert "word.replace(/[.,!?;:…]+$/, '')" in block                                   # знак в конце слова не подчёркнут
+
+
 # ---------------------------------------------------------------- одна высота
 def tops(p):
     return [s["top"] for s in p.props["screens"]]

@@ -35,7 +35,7 @@ const look = (s: TextScreen): Look => {
 };
 
 const Accent: React.FC<{m: MotionSpec; frame: number; fps: number; children: React.ReactNode; base: number;
-  dark: boolean; color: string; len?: number}> = ({m, frame, fps, children, base, dark, color, len = 6}) => {
+  dark: boolean; color: string; word: string}> = ({m, frame, fps, children, base, dark, color, word}) => {
   const a = m.accent!;
   const p = a.preset;
   const accentColor = dark ? palette.cognac : palette.tan;   // cognac на светлом, tan на тёмном
@@ -44,7 +44,7 @@ const Accent: React.FC<{m: MotionSpec; frame: number; fps: number; children: Rea
     // 1.06, не 1.12: длинное слово при 1.12 съедало пробелы с обеих сторон («Hiddenmagneticclosure», 03.12)
     const sc = frame < a.start ? 1 : 1.06 - 0.06 * sp;
     // слово раздвигает соседей на свой прирост (≈ 0.55em на букву) — пробелы не съедаются
-    const pad = ((sc - 1) / 2) * 0.55 * len;
+    const pad = ((sc - 1) / 2) * 0.55 * word.length;
     return <span style={{display: 'inline-block', transform: `scale(${sc})`, transformOrigin: '50% 70%',
       margin: `0 ${pad.toFixed(3)}em`}}>{children}</span>;
   }
@@ -62,12 +62,18 @@ const Accent: React.FC<{m: MotionSpec; frame: number; fps: number; children: Rea
     );
   }
   if (p === 'underline_draw') {
+    // черта — под самим словом, без запятой и точки; у слова с хвостами («y», «g», «p») — ниже хвостов: в ролике на
+    // 1 января она шла сквозь хвост и запятую в «year,». Ширину даёт прозрачная копия слова без знака
     const q = prog(frame, a.start, a.land, 'enter');
+    const bare = word.replace(/[.,!?;:…]+$/, '');
     return (
       <span style={{position: 'relative', display: 'inline-block'}}>
         {children}
-        <span style={{position: 'absolute', left: 0, right: 0, bottom: '0.06em', height: `max(${effects.hairline_px}px, 0.045em)`, borderRadius: 1,
-          background: color, transform: `scaleX(${q})`, transformOrigin: '0 50%'}} />
+        <span aria-hidden style={{position: 'absolute', left: 0, top: 0, whiteSpace: 'nowrap', color: 'transparent', textShadow: 'none'}}>
+          {bare}
+          <span style={{position: 'absolute', left: 0, right: 0, bottom: /[gjpqy]/.test(bare) ? '-0.09em' : '0.06em',
+            height: `max(${effects.hairline_px}px, 0.045em)`, borderRadius: 1, background: color, transform: `scaleX(${q})`, transformOrigin: '0 50%'}} />
+        </span>
       </span>
     );
   }
@@ -168,7 +174,7 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
     }
     const isAccent = m.accent && m.accent.word === i;
     const inner = isAccent
-      ? <Accent m={m} frame={frame} fps={fps} base={L.weight} dark={dark} color={color} len={w.length}>{node}</Accent>
+      ? <Accent m={m} frame={frame} fps={fps} base={L.weight} dark={dark} color={color} word={w}>{node}</Accent>
       : node;
     return <span style={st}>{inner}</span>;
   };
