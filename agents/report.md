@@ -1,3 +1,3 @@
 # ИИ-агенты: сценарии из запаса, выбранные руками
 
-- ✅ 2027-01-04: cognac, сцена terrace: «Do your condoms / match your bag?» → «Mine do.» → «Perfect match.» (было «Turn the sound on.»); выйдет готовый «_agents_TEST/64», пока его строку в releases не заменить
+- ✅ 2027-01-05: black, сцена gloves_black: «Do not touch / the art.» → «Two condoms / on display.» → «Gallery closed.» (было «Hear me out.»)
