@@ -90,6 +90,16 @@ def test_the_table_in_the_repository_is_whole():
         assert all(stem.replace("_", "").replace(".", "").replace("IMG", "").isdigit() for stem, *_ in d["pieces"]), name     # имя дубля, не ID Диска
 
 
+def test_a_take_of_60_frames_has_a_mask_on_every_frame():
+    """Маска через кадр отстаёт от быстрой створки, и буквы мелькают поверх чехла: у съёмки 60 к/с у каждого куска есть
+    пара со сдвигом в полкадра. Терраса снята в 30 к/с — там кадр и есть кадр."""
+    for name, d in front.takes().items():
+        if name == "-6741131299191009673.MP4":
+            continue
+        for stem, t0, n in d["pieces"]:
+            assert any(abs(abs(t1 - t0) - 1 / 60) < 0.003 and abs(n1 - n) <= 1 for _, t1, n1 in d["pieces"]), (name, stem)
+
+
 # ---------------------------------------------------------------- маска клипа
 def test_mask_of_the_light_copy_follows_the_clip():
     """Клип кадрирован чуть иначе, чем копия: маска едет вместе с предметом."""
