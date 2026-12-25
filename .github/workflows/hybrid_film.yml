@@ -114,7 +114,7 @@ jobs:
     needs: cut
     if: ${{ !cancelled() }}                                         # не собрался один — остальные всё равно проверить
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60                                             # 25.12: пятнадцать роликов — 25 минут, Диск отвечает неспешно
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
