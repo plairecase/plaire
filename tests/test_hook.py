@@ -120,3 +120,25 @@ def test_the_best_chain_is_found_whatever_length_fits_first(monkeypatch):
                 one = story.cast(sc, shots, S.ctx(shots), unit, bpm)
             each.append(one["score"] if one["ok"] else -99.0)
         assert got["ok"] and got["score"] == max(each), bpm
+
+
+def test_the_coloured_word_is_the_one_the_line_stands_on():
+    """25.12: в «Stop calling it a wallet.» цветом выделялось самое длинное слово, «calling», а смысл — в «wallet»."""
+    import datetime as dt
+    import json
+    import random
+    from pathlib import Path
+
+    from planner import motion
+    e = next(x for x in bank.items() if x["id"] == "notawallet")
+    cfg = json.loads((Path(__file__).resolve().parents[1] / "config.json").read_text(encoding="utf-8"))
+    sc = bank.script(e, bank.raw(e, cfg, "cognac", "street_hands"), cfg, dt.date(2026, 12, 27))
+    assert sc["beats"][0]["accent"] == "wallet" and not any(b.get("accent") for b in sc["beats"][1:])
+    screens = [{"text": "Stop calling / it a wallet.", "from": 0, "durationInFrames": 66, "role": "problem_hook", "beatFrames": 15,
+                "layout": "L1", "stress": "wallet", "top": 300}]
+    motion.assign(screens, "apple", 0.5, 30, random.Random(1), sc["beats"], uniform=True)
+    assert motion.words_of(screens[0]["text"])[screens[0]["motion"]["accent"]["word"]] == "wallet."
+    for x in bank.items():                                                          # слово стоит в своей строке
+        if x.get("accent"):
+            i = motion.pick_accent(x["hook"], x["accent"])
+            assert x["accent"] in motion.words_of(x["hook"])[i].lower(), x["id"]

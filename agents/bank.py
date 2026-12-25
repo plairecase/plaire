@@ -60,7 +60,9 @@ def script(e: dict, c: dict, cfg: dict, day: dt.date) -> dict:
     from agents import writer
     sc = writer.to_script(c, cfg, day, 0)
     return {**sc, "id": f"{day.isoformat()}_bank_{e['id']}_{c['color']}", "bank": e["id"],
-            "beats": [{**b, "shows": ["shut"]} if b["role"] == "close_click" else b for b in sc["beats"]]}
+            "beats": [{**b, "shows": ["shut"]} if b["role"] == "close_click" else
+                      # слово, на котором стоит вся строка («…it a wallet.»); без него код берёт самое длинное
+                      {**b, "accent": e["accent"]} if k == 0 and e.get("accent") else b for k, b in enumerate(sc["beats"])]}
 
 
 def shown(days: list[dict], day: dt.date) -> dict:

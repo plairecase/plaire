@@ -207,7 +207,7 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
                         espring = {"duration": round(ef / fps / 1.01, 3), "bounce": sp["bounce"]}
         e_start = max(0, land - ef)
         # слово-акцент
-        widx = pick_accent(sc["text"], meta.get("accent"))
+        widx = pick_accent(sc["text"], meta.get("accent") or sc.get("stress"))
         accent = None
         if widx is not None:
             ws = _STRIP.sub("", words_of(sc["text"])[widx]).lower()

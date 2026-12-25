@@ -930,6 +930,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                             "anim": "none" if i == 0 else ("reveal" if b2 else (b.get("text_anim") or anim)),
                             "beatFrames": round(unit * fps),
                             **({"size": script["type_px"]} if script.get("type_px") and lay == "L1" else {})})
+            if b.get("accent"):
+                screens[-1]["stress"] = b["accent"]
             if ch.get("type") and lay == "L1":              # хук — самыми крупными буквами, каким хватило места
                 screens[-1]["size"], screens[-1]["text"] = ch["type"]
             c_before = {**clips[-1], "pushIn": list(clips[-1]["pushIn"])}
