@@ -14,6 +14,7 @@ from render3d import hero_scenes as hero, motion_bake as mb
 FPS, TALL = 30, 1920
 CASE = np.array([(x, y, z) for x in (-3.8, 3.8) for y in (-0.52, 0.52) for z in (-4.0, 4.0)])      # углы от середины, см
 CAPTION, LOW = 620, 1640                                           # px: выше — надпись и логотип, ниже — подпись приложения
+SPIN = 11.5                                                        # ° за кадр: быстрее вращения на месте чехлу нельзя
 AWAY = 60.0                                                        # см: дальше — ждёт своей очереди за кадром или улетел совсем
 SETTLE = 0.35                                                      # с после удара: логотип уже стоит, чехол не должен лезть под него
 INSIDE = np.array([(x, y, z) for x in (-3.5, 0.0, 3.5) for y in (-0.36, 0.36) for z in (-3.7, 0.0, 3.7)])
@@ -67,6 +68,22 @@ def rocks(poses: list, least: float = 2.0, slow: int = 5, level: bool = False) -
         run = run + 1 if a >= least and n >= slow else 0
         best = max(best, run)
     return best
+
+
+def whirl(at, q, eye) -> float:
+    """Самое быстрое вращение на месте, ° за кадр: чехол повёрнут к камере логотипом или спинкой и крутится вокруг точки внутри себя.
+    Быстрее SPIN смаз движения превращает зерно кожи в круги, как отпечаток пальца."""
+    at, q, worst = np.asarray(at, float), np.asarray(q, float), 0.0
+    for f in range(len(at) - 1):
+        spot = view(eye[f], at[f])
+        for k in np.flatnonzero((np.abs(at[f]).max(-1) < AWAY) & ((spot > 0) & (spot < 1)).all(-1)):
+            n, look = mb.spin(q[f, k], (0, -1.0, 0)), np.asarray(eye[f][0], float) - at[f, k]
+            if abs(n @ look) < 0.35 * np.linalg.norm(look):          # ребром к камере: кожи почти не видно
+                continue
+            turn, go = abs(float(step(q[f, k], q[f + 1, k]) @ n)), at[f + 1, k] - at[f, k]
+            if np.linalg.norm(go - n * (go @ n)) < 4.0 * math.radians(turn):
+                worst = max(worst, turn)
+    return worst
 
 
 # ------------------------------------------------------------------ правила
@@ -130,8 +147,8 @@ def packshot(at, q, eye, main: int, hit: float, hits=None, wall: bool = False, a
 
 
 def lively(at, q, eye, hit: float) -> list[str]:
-    """Для новых сцен строже: кадр не пустой с самого начала, в первые полсекунды уже что-то происходит, никто не прыгает рывком и
-    не проходит сквозь другого, логотипу хватает времени."""
+    """Для новых сцен строже: кадр не пустой с самого начала, в первые полсекунды уже что-то происходит, никто не прыгает рывком,
+    не крутится до смаза и не проходит сквозь другого, логотипу хватает времени."""
     at, q = np.asarray(at, float), np.asarray(q, float)
     bad, body, shown = [], corners(at, q), np.abs(at).max(-1) < AWAY
     for f in (0, 4):
@@ -148,6 +165,9 @@ def lively(at, q, eye, hit: float) -> list[str]:
     jump = np.linalg.norm(np.diff(at, axis=0), axis=-1) * (shown[1:] & shown[:-1])
     if jump.max() > 7.0:
         bad.append(f"рывок {jump.max():.1f} см за кадр")
+    turn = whirl(at, q, eye)
+    if turn > SPIN:
+        bad.append(f"кожу закручивает смазом: {turn:.0f}° за кадр")
     pairs = [(i, j) for i in range(at.shape[1]) for j in range(at.shape[1]) if i != j]
     through = [(i, j) for i, j in pairs if np.linalg.norm(at[:, i] - at[:, j], axis=-1).min() < 11.0 and overlap(at, q, i, j)]
     if through:

@@ -446,7 +446,7 @@ def dock(r) -> dict:
     for k, (x, y) in enumerate(seats):
         a = math.radians(math.degrees(math.atan2(y, x)) + way * r.uniform(8, 20))                   # заходят чуть по кругу, как лопасти
         far = np.where(CLIP < hit, 13.0 * back + brake * back ** 2 / 2, keep * (1 - np.exp(-u / 0.09)))
-        yaw = way * np.where(CLIP < hit, r.uniform(150, 175) * (0.30 * b + 0.70 * b ** 2), 0.0)
+        yaw = way * np.where(CLIP < hit, r.uniform(64, 80) * (0.6 * b + 0.4 * b ** 2), 0.0)          # поворот спокойный: кожу не смазывает
         tall = r.uniform(7.0, 10.0) * (0.45 * b + 0.55 * b ** 2)                                     # летит над бумагой: тень догоняет его к удару
         lean = r.uniform(16, 24) * b ** 1.4                                                         # передний край приподнят, как при посадке
         put(P, Q, k, np.stack([x + far * math.cos(a), y + far * math.sin(a), REST + tall + 3.6 * np.sin(np.radians(lean))], 1),
@@ -545,16 +545,16 @@ def hops(begin: float, high: float, g: float, small: float = 0.07) -> tuple[np.n
 
 
 def leap(r) -> dict:
-    """Чехлы в ровных рядах подскакивают один за другим; главный взлетает выше всех, делает полный оборот и ложится на место."""
-    g, side, rows = 981.0 / 2.0 ** 2, r.choice((-1, 1)), [(0, 0)] + [(i, j) for j in (1, 0, -1, -2) for i in (-1, 0, 1) if (i, j) != (0, 0)]
+    """Чехлы в ровных рядах подскакивают один за другим; главный лежал логотипом не туда — взлетает выше всех, разворачивается и ложится как все."""
+    g, side, rows = 981.0 / 2.4 ** 2, r.choice((-1, 1)), [(0, 0)] + [(i, j) for j in (1, 0, -1, -2) for i in (-1, 0, 1) if (i, j) != (0, 0)]
     P, Q = film(len(rows))
     turn = np.array([side * 0.45, -0.89])                                # подскоки бегут из дальнего угла к зрителю
     go = np.array([np.array([i * STEP[0], j * STEP[1]]) @ turn for i, j in rows])
     begin, loud = 0.015 + (go - go.min()) / 66.0, []
     for k, (i, j) in enumerate(rows):
-        z, way, land = hops(begin[k], 7.0 if k == 0 else r.uniform(1.7, 2.3), g, 0.03 if k == 0 else 0.07)
-        lean = (5.0 if k == 0 else 4.0) * np.sin(math.pi * way) * np.cos(math.pi * way)      # взлетает передним краем вверх, садится — вниз
-        yaw = side * 360.0 * (way * way * (3 - 2 * way)) if k == 0 else np.zeros(N + 2)
+        z, way, land = hops(begin[k], r.uniform(7.9, 8.5) if k == 0 else r.uniform(1.7, 2.3), g, 0.03 if k == 0 else 0.07)
+        lean = 4.0 * np.sin(math.pi * way) * (1.0 if k == 0 else np.cos(math.pi * way))      # край приподнят; у соседей к посадке опускается
+        yaw = side * 180.0 * (way - 0.02 * np.sin(2 * math.pi * way) - 1) if k == 0 else np.zeros(N + 2)
         put(P, Q, k, np.stack([np.full(N + 2, i * STEP[0]), np.full(N + 2, j * STEP[1]), REST + z + 0.05 * np.abs(lean)], 1),
             np.array([mul(axis((-turn[1], turn[0], 0), a), flat(b)) for a, b in zip(lean, yaw)]))
         loud.append((land, 1.0 if k == 0 else 0.22, 0.8 * i * STEP[0], k))
@@ -593,9 +593,9 @@ def vortex(r) -> dict:
         a = np.radians(start + 60.0 * k + way * r.uniform(205, 225) * land[k] / 0.7 * u)
         far = 12.0 * u ** 0.85
         z = REST + THICK * k + (4.0 + 1.1 * k) * u ** 1.25 + 0.12 * np.abs(np.sin(after * 26.0)) * np.exp(-after / 0.045)
-        lean = 26.0 * u ** 0.7                                          # крен внутрь круга, как на вираже
-        yaw = rest + r.uniform(-1.6, 1.6) * (k < n - 1) + way * r.uniform(200, 230) * u
-        put(P, Q, k, np.stack([far * np.cos(a), far * np.sin(a), z + 3.9 * np.sin(np.radians(lean))], 1),
+        lean = -13.0 * u ** 0.7                                         # крен внутрь круга, как на вираже; и дальние, и ближние видны сверху
+        yaw = rest + r.uniform(-1.6, 1.6) * (k < n - 1) + way * r.uniform(170, 190) * land[k] / 0.7 * u
+        put(P, Q, k, np.stack([far * np.cos(a), far * np.sin(a), z - 3.9 * np.sin(np.radians(lean))], 1),
             np.array([mul(axis((-math.sin(b), math.cos(b), 0), c), flat(d)) for b, c, d in zip(a, lean, yaw)]))
         loud.append((land[k], 0.34 + 0.05 * k + 0.41 * (k == n - 1), 0.0, k))
     return {"pos": P, "quat": Q, "hits": taps(loud), "main": n - 1, "hit": float(land[-1]),
@@ -615,7 +615,7 @@ MADE = {
     "pause": (pause, "чехол подбросили, время замирает, камера облетает его в воздухе (физика)"),
     "pair": (pair, "два чехла едут навстречу и встречаются ребро к ребру"),
     "reel": (reel, "ряды чехлов несутся навстречу друг другу и встают по очереди, последним — главный"),
-    "leap": (leap, "чехлы в ровных рядах подскакивают один за другим, главный взлетает выше всех, делает оборот и ложится на место"),
+    "leap": (leap, "чехлы в ровных рядах подскакивают один за другим; главный лежал не туда — взлетает выше всех, разворачивается и ложится как все"),
     "reveal": (reveal, "ряды лежат логотипом вниз, чехлы один за другим переворачиваются, последним — главный"),
     "vortex": (vortex, "чехлы несутся по кругу, круг сужается, и они один за другим ложатся в стопку"),
     **{w: (functools.partial(made, come=COME[w.split("_")[0]][0], form=FORM[w.split("_")[1]][0]),

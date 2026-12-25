@@ -72,6 +72,9 @@ def test_rules_catch_what_the_owner_would_reject():
     assert "качается" in say(q=np.array([[ideas.mul(ideas.axis((0, 1, 0), 6 * np.sin(f / 5)), x) for x in row] for f, row in enumerate(q)]))
     assert "под бумагу" in say(at=at - (0, 0, 1.0)) and "залезает под логотип" in say(at=at + (0, 9, 0)) and "обрезан" in say(at=at + (4, 0, 0))
     assert "ещё движется" in say(at=at + np.linspace(0, 12, len(at))[:, None, None] * (1, 0, 0) - (12, 0, 0))
+    whirl = np.array([[ideas.mul(ideas.axis((0, 0, 1), 22.0 * max(15 - f, 0)), x) for x in row] for f, row in enumerate(q)])
+    assert "закручивает смазом" in say(q=whirl) and rules.whirl(at, q, eye) < 8               # вертится быстро — на коже круги, как отпечаток пальца
+    assert rules.whirl(at + np.linspace(90, 0, len(at))[:, None, None] * (0, 1, 0), whirl, eye) < 8                                   # за кадром — можно
     turned = np.array([[ideas.mul(ideas.axis((1, 0, 0), 180), x) for x in row] for row in q])
     assert "логотип не к зрителю" in say(q=turned)
     assert "сквозь" in say(at=np.where(np.arange(4)[None, :, None] == 0, at[:, 1:2] + (1, 0, 0), at))

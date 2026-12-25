@@ -266,8 +266,10 @@ def clip(home: Path, r: dict) -> Path:
         for k in range(len(layers)):
             chain.append(f"[{f'{c}:v' if k == 0 else f'v{k - 1}c{c}'}][l{k}c{c}]overlay=0:0:format=rgb[v{k}c{c}]")
     last = [f"[v{len(layers) - 1}c{c}]" if layers else f"[{c}:v]" for c in (0, 1)]
-    subprocess.run(["ffmpeg", "-y", "-v", "error", *give, "-filter_complex", ";".join([*chain, f"{last[0]}{last[1]}concat=n=2:v=1,format=yuv420p[v]"]),
-                    "-map", "[v]", "-map", "2:a", "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-c:a", "aac", "-b:a", "192k",
+    even = "scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=yuv420p"      # цвет как в кадрах, на любом экране
+    subprocess.run(["ffmpeg", "-y", "-v", "error", *give, "-filter_complex", ";".join([*chain, f"{last[0]}{last[1]}concat=n=2:v=1,{even}[v]"]),
+                    "-map", "[v]", "-map", "2:a", "-c:v", "libx264", "-preset", "slow", "-crf", "17",
+                    "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-c:a", "aac", "-b:a", "192k",
                     "-movflags", "+faststart", str(out)], check=True)
     return out
 
@@ -275,9 +277,9 @@ def clip(home: Path, r: dict) -> Path:
 def sheet(home: Path, hit: float, wide: int = 300) -> Path:
     """Кадры клипа одной картинкой: сверху коньячный, снизу чёрный."""
     import cv2
-    film, frames = cv2.VideoCapture(str(Path(home).with_suffix(".mp4"))), []
-    while (got := film.read())[0]:
-        frames.append(cv2.resize(got[1], (wide, round(got[1].shape[0] * wide / got[1].shape[1])), interpolation=cv2.INTER_AREA))
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(Path(home).with_suffix(".mp4")), "-vf",
+                          f"scale={wide}:-2:flags=area+accurate_rnd+full_chroma_int,format=bgr24", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+    frames = np.frombuffer(raw, np.uint8).reshape(2 * FRAMES, -1, wide, 3)
     rows = [np.hstack([frames[base + f - 1] for f in moments(hit)]) for base in (0, FRAMES)]
     out = Path(home).with_suffix(".jpg")
     cv2.imwrite(str(out), np.vstack(rows), [cv2.IMWRITE_JPEG_QUALITY, 88])
