@@ -136,9 +136,11 @@ def closings(props: dict, segments: list, fps: int, path_of=None, shot_of=None, 
             if not lo <= x <= hi:
                 continue
             how, at = by, None
-            if path_of and not back and seen.base(sg.name) == sg.name:     # в звуке задом наперёд щелчок слышен до удара
+            raw, y = seen.base(sg.name), seen.as_source(sg.name, x)
+            if path_of and not back and sg.name in (raw, f"{raw}{seen.SLOW}.mp4"):     # в звуке задом наперёд щелчок слышен до удара
                 try:
-                    at = find(path_of(sg.name), x - NEAR, x + NEAR)
+                    at = find(path_of(raw), y - NEAR, y + NEAR)
+                    at = None if at is None else seen.as_take(sg.name, at)
                 except Exception as e:                    # noqa: BLE001 — без звука исходника хватает кадра
                     log(f"  щелчок магнита: звук {sg.name} не прочитан ({type(e).__name__})")
             if at is not None and lo <= at <= hi:

@@ -21,6 +21,8 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
+from qc import seen
+
 FILE = Path(__file__).resolve().parents[1] / "qc" / "mattes.json"
 FOLDER = "mattes"                                        # папка на Диске рядом с остальной памятью (_autoedit_state)
 FPS, STEP = 30, 0.1                                      # кадров в секунду у копии; шаг таблицы top, с
@@ -43,8 +45,14 @@ def takes() -> dict:
 
 
 # ------------------------------------------------------------------ где на экране руки и чехол
+def _raw(name: str, *ts: float) -> tuple:
+    """Вырезано по исходнику, а у дубля с замедлением (qc/seen: slow) время своё: → (исходник, секунды в нём)."""
+    return (seen.base(name), *(seen.as_source(name, t) for t in ts)) if seen.slowed(name) else (name, *ts)
+
+
 def ready(name: str, a: float, b: float) -> bool:
     """Весь кусок [a, b] исходника вырезан (стыки кусков — внахлёст)."""
+    name, a, b = _raw(name, a, b)
     at = a
     for _, t0, n in sorted((takes().get(name) or {}).get("pieces") or [], key=lambda p: p[1]):
         if t0 - EDGE_S <= at <= t0 + n / FPS + EDGE_S:
@@ -54,6 +62,7 @@ def ready(name: str, a: float, b: float) -> bool:
 
 def top(name: str, t: float) -> list[float] | None:
     """Верх рук и чехла по столбцам кадра, доли высоты (1 — столбец пуст), в момент t исходника; None — не вырезано."""
+    name, t = _raw(name, t)
     d = takes().get(name) or {}
     rows, k = d.get("top") or [], round((t - float(d.get("from") or 0.0)) / STEP)
     row = rows[k] if 0 <= k < len(rows) else None
@@ -243,7 +252,7 @@ def make(clip: Path, out: Path, name: str, start: float, fps: int, fetch, slow: 
     from render import matte
     t0 = time.time()
     full, small = matte._frames(clip, ff)
-    times = [start + i / fps * slow for i in range(len(full))]
+    (name, *times) = _raw(name, *(start + i / fps * slow for i in range(len(full))))
     end = max(p[1] + (p[2] - 1) / FPS for p in takes()[name]["pieces"])
     times = [min(t, end) for t in times]                 # у клипа бывают лишние кадры в хвосте
     light = []

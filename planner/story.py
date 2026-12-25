@@ -41,6 +41,7 @@ BEFORE_S = (0.3, 1.7)        # сколько видно, как чехол за
 AFTER_S = 0.8                # и закрытым — после
 LEAD_S = (0.3, inside.FIRST_BY)     # от первого кадра до «внутри видно»
 GO_S = (0.5, 0.95)                  # лучше всего — столько: створка пошла с первого кадра (у каждого дубля открытие своей длины)
+LATE_S, LATE = 1.25, 6.0            # позже — хук уже не хук: лучше середина из студии, чем закрытый чехол полторы секунды
 OPEN_SHARE = 0.5             # доля кадров «внутри видно» в бите 2
 LAP_S = 0.1                  # нахлёст склейки внутри дубля: до трёх кадров движения дважды глаз не видит
 SLACK_S = 0.04               # доля чуть короче нужного времени (на кадр) — ещё годится
@@ -317,7 +318,7 @@ def _hooks(b1: dict, s: dict, a: float, ib: float, relaxed: bool) -> list[tuple[
         if not _hook_at(b1, s, pr, x, a, relaxed):
             continue
         # створка пошла на первом кадре, «внутри» — в долю, а не между
-        out.append((-1.2 * max(0.0, lead - best) - 0.9 * max(0.0, best - lead) + 0.15 * (k % 2 == 0), round(x, 3)))
+        out.append((-1.2 * max(0.0, lead - best) - LATE * max(0.0, lead - LATE_S) - 0.9 * max(0.0, best - lead) + 0.15 * (k % 2 == 0), round(x, 3)))
     return sorted(out, reverse=True)[:6]                              # надпись закроет створка — нужно начало пораньше
 
 
@@ -415,10 +416,14 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
              + LONE * bool(acts and not closes(s, ends)) for s in hooks}
     plain = {s["shot"]["id"]: 0.5 * _worth(s, ctx, False, sid) for s in own}
     chains = (getattr(ctx, "story", None) or {}).get("chains") or []
+    # больше этого к оценке длин не прибавится. До 25.12 здесь стояло 14, а своя сцена одна даёт 12: подбор кончался на
+    # первой же подошедшей длине, и открытие опаздывало, хотя с хуком на долю короче всё сходилось
+    near = max(WEIGHT["take"], WEIGHT["back"] + max(0.0, *plain.values()))
+    most = max(first.values()) + 0.15 + (0.0 if acts else 2 * near + 0.6)
     best = None
     for lsc, (a, b, c, d) in lay:
         da, db, dc = a * unit, b * unit, c * unit
-        if best and lsc + 14 < best[0]:
+        if best and lsc + most < best[0]:
             break
         for h in hooks:
             for hsc, xa in once(("A", h["shot"]["id"], a), lambda: _hooks(b1, h, da, ib, relaxed)):

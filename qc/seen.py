@@ -20,6 +20,10 @@
   закрытие становится открытием, открытие — закрытием. Для монтажа это ещё один дубль, `<имя>~rev.mp4`, со своим
   временем (от конца куска); shut — секунды исходника, когда створка отходит от магнита (задом наперёд — ложится на него).
   24.12: чёрный чехол открывают только в двух дублях, и каждый возвращался через четыре дня; на террасе чехол не закрывают.
+- `slow` — секунды [from, to], которые дубль, снятый на 60 к/с, идёт медленнее (speed): кадры настоящие, промежуточных никто
+  не рисует. Такой дубль — `<имя>~slow.mp4`, у него своё время, и в монтаж он идёт вместо обычного; у куска задом наперёд
+  (back: slow) имя прежнее. Все отметки — в секундах исходника. 25.12: у фонтана чехол открывали и закрывали так быстро,
+  что открытие попадало на 1,5 с ролика.
 
 Главнее автоматики, но не владельца: его кадры (config.owner_picks) и запреты (exclude_sources / exclude_ranges) — как были.
 """
@@ -32,11 +36,45 @@ from pathlib import Path
 FILE = Path(__file__).with_name("seen.json")
 REV = "~rev"                 # хвост имени и id дубля задом наперёд, как у кадров владельца (planner/picks.REV)
 PAD = 0.1                    # запас файла задом наперёд по краям куска, с
+SLOW = "~slow"               # хвост имени дубля с замедлением; id — тот же: это тот же дубль, а не ещё один
 
 
 def base(name: str) -> str:
-    """Имя (или id) исходника, из которого сделан дубль задом наперёд; у обычного дубля — оно же."""
-    return str(name).split(REV)[0]
+    """Имя (или id) исходника, из которого сделан дубль задом наперёд или с замедлением; у обычного дубля — оно же."""
+    return str(name).split(REV)[0].split(SLOW)[0]
+
+
+def slowed(name: str) -> tuple[float, float, float] | None:
+    """(с, по, скорость) замедленного куска в секундах дубля до замедления; None — дубль идёт как снят."""
+    s = (takes().get(name) or {}).get("slow") if base(name) != str(name) else None
+    return (float(s["from"]), float(s["to"]), float(s["speed"])) if s else None
+
+
+def _later(x: float, s: tuple[float, float, float] | None) -> float:
+    """Секунда дубля до замедления s → после него."""
+    if not s or x <= s[0]:
+        return x
+    return s[0] + (x - s[0]) / s[2] if x <= s[1] else x + (s[1] - s[0]) * (1 / s[2] - 1)
+
+
+def _sooner(t: float, s: tuple[float, float, float] | None) -> float:
+    """Обратно: секунда замедленного дубля → того же дубля до замедления."""
+    if not s or t <= s[0]:
+        return t
+    end = _later(s[1], s)
+    return s[0] + (t - s[0]) * s[2] if t <= end else t - (end - s[1])
+
+
+def as_take(name: str, x: float) -> float:
+    """Секунда исходника → секунда дубля name (у обычного — та же)."""
+    of = (takes().get(name) or {}).get("of")
+    return round(_later(of[1] - x if of else x, slowed(name)), 4)
+
+
+def as_source(name: str, t: float) -> float:
+    """Секунда дубля name → секунда исходника, из которого он сделан (у обычного — та же)."""
+    of, x = (takes().get(name) or {}).get("of"), _sooner(t, slowed(name))
+    return round(of[1] - x if of else x, 4)
 
 
 def _backwards(t: dict) -> dict:
@@ -44,12 +82,30 @@ def _backwards(t: dict) -> dict:
     b = t["back"]
     lo, hi = max(0.0, float(b["from"]) - PAD), float(b["to"]) + PAD
     at = lambda x: round(hi - x, 3)                                                                       # noqa: E731
-    return {"of": [lo, hi], "who": t.get("who"), "scene": b["scene"], "stage": b.get("stage") or {},
-            "spans": [[at(min(z, hi)), at(max(a, lo)), c] for a, z, c in reversed(t["spans"]) if a < hi and lo < z],
-            "shut": [at(x) for x in reversed(b.get("shut") or [])],
-            "hand": [[at(min(z, hi)), at(max(a, lo))] for a, z in reversed(t.get("hand") or []) if a < hi and lo < z],
-            "path": [[at(x), y0, y1] for x, y0, y1 in reversed(t.get("path") or []) if lo <= x <= hi],
-            "cuts": [{"start": at(b["to"]), "end": at(b["from"]), "note": b.get("note"), "vision": b.get("vision") or {}}]}
+    out = {"of": [lo, hi], "who": t.get("who"), "scene": b["scene"], "stage": b.get("stage") or {},
+           "spans": [[at(min(z, hi)), at(max(a, lo)), c] for a, z, c in reversed(t["spans"]) if a < hi and lo < z],
+           "shut": [at(x) for x in reversed(b.get("shut") or [])],
+           "hand": [[at(min(z, hi)), at(max(a, lo))] for a, z in reversed(t.get("hand") or []) if a < hi and lo < z],
+           "path": [[at(x), y0, y1] for x, y0, y1 in reversed(t.get("path") or []) if lo <= x <= hi],
+           "cuts": [{"start": at(b["to"]), "end": at(b["from"]), "note": b.get("note"), "vision": b.get("vision") or {}}]}
+    s = b.get("slow")
+    return _slower({**out, "slow": {**s, "from": at(s["to"]), "to": at(s["from"])}}) if s else out
+
+
+def _slower(t: dict) -> dict:
+    """Описание дубля с замедлением: те же отметки, секунды — его собственные."""
+    s = t["slow"]
+    at = lambda x: round(_later(float(x), (float(s["from"]), float(s["to"]), float(s["speed"]))), 3)          # noqa: E731
+    path = []
+    for p, q in zip(t.get("path") or [], [*(t.get("path") or [])[1:], None]):
+        path.append([at(p[0]), p[1], p[2]])
+        if q and at(q[0]) - at(p[0]) > 0.75:                  # span читает путь между отметками не дальше 0,75 с
+            path.append([at((p[0] + q[0]) / 2), (p[1] + q[1]) / 2, (p[2] + q[2]) / 2])
+    return {**{k: x for k, x in t.items() if k != "back"},
+            "spans": [[at(a), at(b), c] for a, b, c in t["spans"]], "path": path,
+            **({"shut": [at(x) for x in t["shut"]]} if t.get("shut") is not None else {}),
+            **({"hand": [[at(a), at(b)] for a, b in t["hand"]]} if t.get("hand") else {}),
+            "cuts": [{**c, "start": at(c["start"]), "end": at(c["end"])} for c in t.get("cuts") or []]}
 
 
 @lru_cache(maxsize=1)
@@ -59,7 +115,8 @@ def takes() -> dict:
     except FileNotFoundError:
         return {}
     out = {k: x for k, x in d.items() if not k.startswith("_")}
-    return {**out, **{f"{k}{REV}.mp4": _backwards(x) for k, x in out.items() if x.get("back")}}
+    return {**out, **{f"{k}{REV}.mp4": _backwards(x) for k, x in out.items() if x.get("back")},
+            **{f"{k}{SLOW}.mp4": _slower(x) for k, x in out.items() if x.get("slow")}}
 
 
 def who(name: str) -> str | None:
@@ -78,9 +135,8 @@ def things(name: str) -> float | None:
 
 
 def as_shot(name: str, a: float, b: float) -> tuple[str, float, float]:
-    """Кусок [a, b] дубля → имя исходника и секунды в нём: у дубля задом наперёд время идёт от конца."""
-    of = (takes().get(name) or {}).get("of")
-    return (f"{base(name)}", round(of[1] - b, 3), round(of[1] - a, 3)) if of else (base(name), a, b)
+    """Кусок [a, b] дубля → имя исходника и секунды в нём: у дубля задом наперёд время идёт от конца, у замедленного — своё."""
+    return (base(name), *(round(x, 3) for x in sorted((as_source(name, a), as_source(name, b)))))
 
 
 def letter(name: str, t: float) -> str | None:
@@ -216,29 +272,39 @@ def relabel(shots: list[dict]) -> int:
 
 
 def cuts(f: dict, ok=lambda base: True, banned=()) -> list[dict] | None:
-    """Планы по действиям для дубля f (запись индекса) в формате load_shots — и для его куска задом наперёд, если он описан;
-    None — для дубля их нет. ok(base) — годность по резкости и пересвету у ближайшего плана индекса; banned — запрещённые
+    """Планы по действиям для дубля f (запись индекса) в формате load_shots — и для его куска задом наперёд, если он описан
+    (дубль с замедлением — вместо обычного); None — для дубля их нет. ok(base) — годность по резкости и пересвету у ближайшего плана индекса; banned — запрещённые
     куски [(с, по)]."""
     from planner import picks
     if not (takes().get(f["name"]) or {}).get("cuts"):
         return None
     pr, name = f.get("probe") or {}, f"{f['name']}{REV}.mp4"
-    D = float(pr.get("duration") or 0)
-    out = _cuts(f, D, f, lambda x: x, ok, banned)
+    D, lazy = float(pr.get("duration") or 0), f"{f['name']}{SLOW}.mp4"
+    s = slowed(lazy)
+    if s and (not D or s[1] < D):
+        vf = {**f, "name": lazy, "size": None, "path": None, "slow_of": f["name"], "shots": None,
+              "probe": {**pr, "duration": as_take(lazy, D) if D else pr.get("duration"), "rotation": 0}}
+        out = _cuts(vf, as_take(lazy, D) if D else 0.0, f, lambda x: as_source(lazy, x), ok, banned)
+        picks.VIRTUAL[lazy] = {"of": f["name"], "lo": 0.0, "hi": round(D, 3) or None, "hdr": bool(pr.get("hdr")), "slow": s}
+    else:
+        out = _cuts(f, D, f, lambda x: x, ok, banned)
     back = takes().get(name)
     if back and (not D or back["of"][1] <= D + 1e-6):
         lo, hi = back["of"]
-        vf = {"id": f"{f['id']}{REV}", "name": name, "size": None, "path": None, "reverse_of": f["name"], "back_at": hi,
-              "probe": {**pr, "duration": round(hi - lo, 3), "rotation": 0}}                       # ffmpeg уже повернул
-        got = _cuts(vf, hi - lo, f, lambda x: hi - x, ok, banned)
+        W = as_take(name, lo)
+        vf = {"id": f"{f['id']}{REV}", "name": name, "size": None, "path": None, "reverse_of": f["name"],
+              "probe": {**pr, "duration": round(W, 3), "rotation": 0}}                       # ffmpeg уже повернул
+        got = _cuts(vf, W, f, lambda x: as_source(name, x), ok, banned)
         if got:
-            picks.VIRTUAL[name] = {"of": f["name"], "lo": round(lo, 3), "hi": round(hi, 3), "hdr": bool(pr.get("hdr"))}
+            picks.VIRTUAL[name] = {"of": f["name"], "lo": round(lo, 3), "hi": round(hi, 3), "hdr": bool(pr.get("hdr")),
+                                   **({"slow": slowed(name)} if slowed(name) else {})}
             out += got
     return out
 
 
 def _cuts(f: dict, D: float, whole: dict, src, ok, banned) -> list[dict]:
-    """Планы дубля f длиной D. src(t) — секунда исходника whole для момента t дубля (задом наперёд — от конца куска)."""
+    """Планы дубля f длиной D. src(t) — секунда исходника whole для момента t дубля (задом наперёд — от конца куска, с
+    замедлением — as_source)."""
     from planner.picks import base_shot
     from qc import inside
     out = []

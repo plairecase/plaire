@@ -69,13 +69,22 @@ Forbidden hashtags: {forbidden_tags}
   article or a small word: "Keys on the table." is a line, "Keys on table" is a telegram.
 - The word "condom" (e.g. "condom case", "condoms") must appear in `hook` or `inside`, so a viewer knows what the product
   is within 3 seconds.
-- `hook` must stop the scroll without sound: a benefit, a problem or a situation, not a mood. It plays while the case is
-  being opened, so it cannot describe a closed case, a box or a 3D render.
+- `hook` must stop the scroll without sound (see "Hooks"). It plays while the case is being opened, so it cannot describe a
+  closed case, a box or a 3D render.
 - Do not repeat the key word of one line in the next, unless the repetition is the joke.
 - "Two condoms." is the plainest `inside`: use it when the number is the surprise, otherwise answer in the voice of the hook.
 - Sizes, prices and "eco-leather" are allowed only when the thought needs them.
 
 ## Hooks
+The first line decides whether the rest is watched, and the owner asked for a strong one. It is the biggest text of the video:
+the fewer and shorter its words, the bigger the code sets it. Best is 3–5 short words in two even rows of up to 13 characters.
+- It speaks straight to the viewer and leaves something unfinished: it argues with a habit, asks for a verdict, gives an odd
+  order, or starts a talk nobody expects from a small leather case. The open case answers it within a second.
+- Read it alone, without the video. If a stranger does not need the next line, it is not a hook yet: a mood, a sign on a
+  door, a proverb, a polite description of the product or a riddle that takes a second reading stops nobody.
+- Never promise more than the open case shows.
+Already used, for the FORM only: "Stop calling / it a wallet." · "You never / plan ahead." · "Red flag / or green flag?"
+
 For every candidate write 6 hook options with the candidate's hook mechanic, pick the strongest as `hook`, and give a
 different `hook_backup` (used if the first one turns out too close to a recent video). All of them open the same question,
 so `inside` and `click` answer every one of them. Hook mechanics: question, pain (a problem the viewer has), fact (a

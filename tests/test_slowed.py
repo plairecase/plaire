@@ -1,0 +1,121 @@
+"""Дубль с настоящим замедлением (qc/seen: slow, 25.12): у фонтана чехол открывали и закрывали так быстро, что открытие
+попадало на 1,5 с ролика. Снято на 60 к/с, поэтому кусок после открытия идёт вдвое медленнее своими же кадрами."""
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from planner import picks
+from qc import inside, seen
+from render import front
+from tests.test_seen import index_file
+
+ROOT = Path(__file__).resolve().parents[1]
+CFG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+NAME = "a.mov~slow.mp4"
+T = {"who": "me", "scene": "s", "stage": {"id": "x"}, "things": 0.3, "spans": [[0, 1, "c"], [1, 2, "o"], [2, 5, "i"], [5, 6, "o"], [6, 8, "c"]],
+     "shut": [6.0], "hand": [[2.5, 4.0]], "path": [[0.0, 10, 20], [2.0, 20, 40], [2.5, 30, 50], [3.0, 40, 60], [6.0, 50, 70]],
+     "cuts": [{"start": 0.0, "end": 8.0}], "slow": {"from": 2.0, "to": 3.0, "speed": 0.5}}
+
+
+@pytest.fixture
+def slow(monkeypatch):
+    d = {"a.mov": T, NAME: seen._slower(T)}
+    monkeypatch.setattr(seen, "takes", lambda: d)
+    return d
+
+
+def test_the_take_gets_its_own_clock(slow):
+    t = slow[NAME]
+    assert t["spans"] == [[0, 1, "c"], [1, 2, "o"], [2, 6, "i"], [6, 7, "o"], [7, 9, "c"]]
+    assert t["shut"] == [7.0] and t["hand"] == [[3.0, 5.0]] and t["cuts"] == [{"start": 0, "end": 9.0}]
+    assert t["who"] == "me" and t["things"] == 0.3 and t["stage"] == {"id": "x"}
+    assert [2.5, 25, 45] in t["path"] and [4.0, 40, 60] in t["path"]             # между отметками не дальше 0,75 с — иначе span их не свяжет
+    assert seen.span(NAME, 2.4, 2.6)
+    assert [seen.as_source(NAME, x) for x in (1.0, 2.0, 3.0, 4.0, 5.0)] == [1.0, 2.0, 2.5, 3.0, 4.0]
+    assert [seen.as_take(NAME, x) for x in (1.0, 2.0, 2.5, 3.0, 4.0)] == [1.0, 2.0, 3.0, 4.0, 5.0]
+    assert seen.as_source("a.mov", 2.7) == seen.as_take("a.mov", 2.7) == 2.7 and seen.slowed("a.mov") is None
+    assert seen.base(NAME) == "a.mov" and seen.as_shot(NAME, 3.0, 5.0) == ("a.mov", 2.5, 4.0)
+
+
+def test_it_replaces_the_plain_take_in_the_base(slow):
+    from scripts.make_videos import load_shots
+    f = index_file()
+    f["probe"].update(rotation=270, hdr=True)
+    cfg = {**CFG, "owner_picks": {}, "exclude_sources": {}, "exclude_ranges": {}}
+    got, = load_shots({"files": {"ID": f}}, cfg)
+    assert got["file"]["name"] == NAME and got["file"]["id"] == "ID" and got["file"]["slow_of"] == "a.mov"       # тот же дубль: память одна
+    assert got["shot"]["id"] == "ID#0.00-9.00" and got["file"]["probe"]["rotation"] == 0
+    assert picks.is_virtual(NAME) and picks.VIRTUAL[NAME]["slow"] == (2.0, 3.0, 0.5) and picks.VIRTUAL[NAME]["of"] == "a.mov"
+    # запрет — в секундах исходника
+    assert not load_shots({"files": {"ID": f}}, {**cfg, "exclude_ranges": {"a.mov": [[4.0, 4.2]]}})
+
+
+def test_the_map_of_the_plain_take_is_enough(slow):
+    from scripts.make_videos import load_shots
+    cfg = {**CFG, "owner_picks": {}, "exclude_sources": {}, "exclude_ranges": {}}
+    got = load_shots({"files": {"ID": index_file()}}, cfg)
+    mp = {"ID#0.00-8.00": {"v": inside.VERSION, "fps": 4, "a": 0.0, "st": "c" * 32, "full": [0.0] * 32, "crop": [None] * 32, "flow": [8.0] * 32}}
+    assert inside.merge(got, mp) == 1
+    e = got[0]["shot"]["inside"]
+    assert inside.proof(e) == {"on": 2.0, "off": 6.0, "open": True} and len(e["flow"]) == 36
+    assert inside.mean_flow(e, 0.0, 1.8) == 8.0 and inside.mean_flow(e, 2.3, 3.7) == 4.0                 # вдвое медленнее — вдвое тише
+    calls = []
+    assert inside.ensure(got, lambda n: calls.append(n), mp, None) == 0 and not calls                    # досчитывать нечего
+
+
+def test_cut_out_hands_are_found_by_the_source_seconds(slow, monkeypatch):
+    rows = [f"{k:03d}" * front.COLS for k in range(80)]
+    monkeypatch.setattr(front, "takes", lambda: {"a.mov": {"pieces": [["a_0.00", 0.0, 120]], "from": 0.0, "top": rows}})
+    assert front.ready("a.mov", 1.0, 4.0) and front.ready(NAME, 1.0, 5.0) and not front.ready(NAME, 1.0, 5.2)
+    assert front.top(NAME, 3.0) == front.top("a.mov", 2.5) and front.top(NAME, 5.0) == front.top("a.mov", 4.0)
+
+
+def test_the_click_is_heard_in_the_source(slow, monkeypatch):
+    from types import SimpleNamespace as NS
+
+    from audio import live_click
+    asked = []
+    monkeypatch.setattr(live_click, "find", lambda path, a, b: asked.append((path, round((a + b) / 2, 3))) or 6.05)
+    props = {"clips": [{"from": 0, "durationInFrames": 90, "startFrom": 0}], "fps": 30, "screens": []}
+    got, unknown = live_click.closings(props, [NS(name=NAME, src_start=6.0, src_dur=3.0, reverse=False, shot_id="ID#0", slow=None)], 30, lambda n: n)
+    assert asked == [("a.mov", 6.0)] and not unknown and [x["t"] for x in got] == [pytest.approx(1.05)]
+
+
+def test_the_fountain_opens_within_the_first_second():
+    """Открывают на 1,1–1,65 с, закрывают на 4,72: обычным ходом хук и «внутри» не помещались, и открытие ждали 1,5 с."""
+    t = seen.takes()["IMG_8801.MOV~slow.mp4"]
+    go, on = seen.reveal("IMG_8801.MOV~slow.mp4", 1.7)
+    assert t["shut"][0] - on >= 3.6 and on - go <= 0.65 and t["stage"]["id"] == "fountain"
+
+
+def test_a_backwards_take_can_be_slowed_too():
+    """Белые перчатки, чёрный чехол: закрытие, пущенное задом наперёд, после раскрытия идёт вдвое медленнее."""
+    n = "IMG_1393.mov~rev.mp4"
+    t, plain = seen.takes()[n], seen.takes()["IMG_1393.mov"]
+    lo, hi, v = seen.slowed(n)
+    go, on = seen.reveal(n, 2.5)
+    assert v == 0.5 and lo == pytest.approx(on) and hi - lo == pytest.approx(0.8)
+    for x in (1.2, 2.4, 2.8, 3.2, 4.1, 5.5):
+        assert seen.as_source(n, seen.as_take(n, x)) == pytest.approx(x, abs=2e-3)
+    assert seen.as_source(n, 0.0) == pytest.approx(5.7) and seen.as_take(n, 1.0) == pytest.approx(t["cuts"][0]["end"], abs=2e-3)
+    assert seen.as_shot(n, 1.0, 2.0) == ("IMG_1393.mov", 3.7, 4.7) and plain["spans"][0][2] == "i"
+    assert "".join(c for *_, c in t["spans"]) == "coi" and seen.states(n, [0.5, 2.0, 3.0, 5.4]) == "coii"
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="нет ffmpeg")
+@pytest.mark.parametrize("name", [NAME, "a.mov~rev.mp4"])
+def test_frames_are_real_and_only_their_time_changes(tmp_path, monkeypatch, name):
+    src = tmp_path / "a.mov"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=108x192:r=60:d=3", "-pix_fmt", "yuv420p", str(src)], check=True)
+    monkeypatch.setitem(picks.VIRTUAL, name, {"of": "a.mov", "lo": 0.0, "hi": 3.0, "hdr": False, "slow": (1.0, 2.0, 0.5)})
+    out = picks.prepare(name, src, tmp_path / "rev" / name)
+    assert [p.name for p in out.parent.iterdir()] == [name]                                    # рабочих файлов не осталось
+    q = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time", "-of", "csv=p=0", str(out)],
+                       capture_output=True, text=True, check=True).stdout.split()
+    ts = sorted(float(x.strip(",")) for x in q)
+    step = [round(b - a, 3) for a, b in zip(ts, ts[1:])]
+    assert len(ts) == 180 and ts[-1] == pytest.approx(4.0 - 1 / 60, abs=0.02)                 # ни одного лишнего кадра
+    assert step[30] == pytest.approx(1 / 60, abs=0.002) and step[90] == pytest.approx(1 / 30, abs=0.002) and step[170] == pytest.approx(1 / 60, abs=0.002)

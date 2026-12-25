@@ -111,10 +111,12 @@ def test_the_video_opens_with_the_reversed_piece_and_closes_with_the_take():
 def test_the_same_gesture_is_not_shown_twice_in_a_row(monkeypatch):
     """Превью на 28.12: в конце хука (дубль задом наперёд) пальцы легли на резинку — и ещё раз в следующем кадре."""
     hook, same, room = ({"file": {"name": n}} for n in ("IMG_1393.mov~rev.mp4", "IMG_1393.mov", "IMG_1386.MOV"))
-    assert story._again(hook, (1.48, 2.24), same, (0.0, 2.24)) > 1                 # так стояло в превью
-    assert story._again(hook, (1.63, 2.9), same, (0.0, 1.94)) == 2                 # и ещё 0,7 с тех же кадров, но вперёд
-    assert story._again(hook, (0.64, 2.24), same, (0.0, 2.24)) == 0                # хук кончился раньше, чем пришли пальцы
-    assert story._again(hook, (1.48, 2.24), room, (0.15, 2.24)) == 0               # внутри — студия: рук там нет
+    name = hook["file"]["name"]
+    cut = lambda a, d: (a, round(seen._later(a + d, seen.slowed(name)) - a, 3))                        # noqa: E731 — тогда дубль шёл без замедления
+    assert story._again(hook, cut(1.48, 2.24), same, (0.0, 2.24)) > 1              # так стояло в превью
+    assert story._again(hook, cut(1.63, 2.9), same, (0.0, 1.94)) == 2              # и ещё 0,7 с тех же кадров, но вперёд
+    assert story._again(hook, cut(0.64, 2.24), same, (0.0, 2.24)) == 0             # хук кончился раньше, чем пришли пальцы
+    assert story._again(hook, cut(1.48, 2.24), room, (0.15, 2.24)) == 0            # внутри — студия: рук там нет
     fwd, back = take("x", "i" * 12 + "ooo" + "c" * 12), take("x~rev", BACK)
 
     def twice(touch):

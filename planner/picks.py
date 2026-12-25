@@ -88,7 +88,8 @@ def _parts(src: Path, lo: float, hi: float) -> list[tuple[float, float]]:
 
 
 def prepare(name: str, src: Path, out: Path) -> Path:
-    """Виртуальный дубль: кусок [lo, hi] исходника задом наперёд (видео и звук), цвет не трогаем."""
+    """Виртуальный дубль: кусок [lo, hi] исходника задом наперёд (видео и звук) или весь дубль с замедленным куском (slow, без
+    звука), цвет не трогаем."""
     vd = VIRTUAL[name]
     if out.exists() and out.stat().st_size > 0:
         return out
@@ -99,7 +100,19 @@ def prepare(name: str, src: Path, out: Path) -> Path:
     def run(*cmd):
         r = subprocess.run(["ffmpeg", "-v", "error", "-y", *cmd], capture_output=True, text=True, timeout=600)
         if r.returncode != 0:
-            raise RuntimeError(f"кадр задом наперёд ({vd['of']}): {(r.stderr or '')[-400:]}")
+            raise RuntimeError(f"дубль {name}: {(r.stderr or '')[-400:]}")
+
+    def slower(file: Path) -> Path:
+        """Кадры те же, меняется только их время: снято на 60 к/с — на половинной скорости ролику 30 к/с хватает настоящих."""
+        a, b, v = vd["slow"]
+        at = f"if(lt(T,{a:.4f}),T,if(lt(T,{b:.4f}),{a:.4f}+(T-{a:.4f})/{v:.4f},T+{(b - a) * (1 / v - 1):.4f}))"
+        new = out.with_name(f"{out.stem}.slow.mp4")
+        run("-i", str(file), "-map", "0:v:0", "-vf", f"setpts='({at})/TB'", "-fps_mode", "passthrough", "-an", *venc,
+            "-movflags", "+faststart", str(new))
+        return new
+    if vd.get("slow") and REV not in name:
+        slower(src).replace(out)
+        return out
     parts = []
     todo = _parts(src, vd["lo"], vd["hi"])
     if len(todo) > 1:                                          # большой исходник: файл рабочий, важнее скорость
@@ -118,7 +131,7 @@ def prepare(name: str, src: Path, out: Path) -> Path:
     run("-f", "concat", "-safe", "0", "-i", str(line), *sound, "-map", "0:v",
         *(["-map", "1:a:0", "-af", "areverse", "-c:a", "aac", "-b:a", "256k"] if has_a else []),
         "-c:v", "copy", "-movflags", "+faststart", str(tmp))
-    tmp.replace(out)
-    for p in (*parts, line):
+    (slower(tmp) if vd.get("slow") else tmp).replace(out)
+    for p in (*parts, line, tmp):
         p.unlink(missing_ok=True)
     return out

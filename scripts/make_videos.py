@@ -964,9 +964,9 @@ def main(argv=None) -> int:
             local_src[name] = (args.local / fn) if args.local else \
                 drive.download(f"{dcfg['state']}/3d_library", fn, src_dir / "lib3d" / fn)
         if name not in local_src and picks_mod.is_virtual(name):
-            # кадр владельца задом наперёд: кусок исходника, перевёрнутый заранее (planner/picks.py)
+            # кадр владельца задом наперёд: кусок исходника, перевёрнутый заранее (planner/picks.py); или дубль с замедлением
             of = picks_mod.VIRTUAL[name]["of"]
-            print(f"  исходник {name}: {of} задом наперёд", flush=True)
+            print(f"  исходник {name}: {of} " + ("задом наперёд" if picks_mod.REV in name else "с замедлением"), flush=True)
             local_src[name] = picks_mod.prepare(name, get_src(of), src_dir / "rev" / name)
         if name not in local_src:
             print(f"  исходник {name}", flush=True)

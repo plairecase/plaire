@@ -99,3 +99,24 @@ def test_new_year_lines_live_only_in_their_days():
     assert "countdown" in ids(dt.date(2026, 12, 31)) and "newme" not in ids(dt.date(2026, 12, 31))
     assert "newme" in ids(dt.date(2027, 1, 1)) and "countdown" not in ids(dt.date(2027, 1, 1))
     assert not {"countdown", "newme", "resolution"} & ids(dt.date(2027, 2, 1))
+
+
+def test_the_best_chain_is_found_whatever_length_fits_first(monkeypatch):
+    """25.12: своя сцена одна давала больше, чем граница поиска, и подбор кончался на первой же подошедшей длине — в белых
+    перчатках чехол открывался через 1,6 с, хотя с хуком на долю короче — через секунду."""
+    from planner import story
+    from tests import test_story as S
+    shots = [S.take("a", "cccc" + "ooo" + "i" * 14 + "oo" + "c" * 8), S.studio()]
+    sc = S.script(take=["a.mov"])
+    whole = story.layouts
+    for bpm in (96, 128):                                                          # на этих темпах граница и обрывала
+        unit = 60.0 / bpm
+        got = story.cast(sc, shots, S.ctx(shots), unit, bpm)
+        lay = whole(sc, unit, bpm, 1.5, False, True, False)
+        each = []
+        for x in lay:                                                              # по одной длине: поиску нечего обрывать
+            with monkeypatch.context() as m:
+                m.setattr(story, "layouts", lambda *a, x=x, **k: [x])
+                one = story.cast(sc, shots, S.ctx(shots), unit, bpm)
+            each.append(one["score"] if one["ok"] else -99.0)
+        assert got["ok"] and got["score"] == max(each), bpm

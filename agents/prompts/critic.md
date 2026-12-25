@@ -19,7 +19,10 @@ grown-up would not say aloud, or one that has to be read twice, is 1 at most in 
 
 Score every candidate on each criterion from 0 to 3 (0 = fails, 1 = weak, 2 = good, 3 = excellent), with a reason of
 one short line:
-1. hook — the first 1–2 seconds: would it stop a silent scroll? (frame 0 shows the hook text in full)
+1. hook — the first second, sound off, the line in the biggest letters of the video while the case starts to open: would a
+   stranger stop and need the next line? 3 = it speaks straight to the viewer (argues, asks for a verdict, gives an odd order,
+   starts a talk) in a few short words; 2 = a clear question or claim about the viewer's own life; 1 = a mood, a sign, a proverb,
+   a polite product description, or a line that has to be read twice; 0 = it says nothing without the rest.
 2. clarity — after 3 seconds a viewer knows this is a condom case and why it is better than a wallet or a pocket.
 3. novelty — new versus the recent videos listed (hook mechanic, idea, wording).
 4. rhythm — the lines get shorter and land: line 1 opens, line 2 is quick to read while the case is open, line 3 is the

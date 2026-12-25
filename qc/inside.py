@@ -198,13 +198,19 @@ FLOW_MIN = 4.0
 HOOK_FLOW_S = 1.5
 
 
-def _backwards(s: dict, mp: dict | None) -> dict | None:
-    """Карта дубля задом наперёд (qc/seen: back): движение — из карты исходника, время — от конца куска; буквы — глазами."""
+def _made(s: dict, mp: dict | None) -> dict | None:
+    """Карта дубля задом наперёд или с замедлением (qc/seen: back, slow): движение — из карты исходника, в замедленном куске во
+    столько же раз тише; время — дубля; буквы — глазами."""
     from qc import seen
-    hi = (s.get("file") or {}).get("back_at")
-    pts = [] if hi is None else sorted(
-        (hi - t, v) for k, e in (mp or {}).items() if k.split("#")[0] == seen.base(s["file"]["id"]) and e.get("v") == VERSION
-        for t, v in zip(times(e), e.get("flow") or []))
+    f = s.get("file") or {}
+    name = str(f.get("name") or "")
+    if not f.get("slow_of") and not (f.get("reverse_of") and name in seen.takes()):
+        return None
+    lo, hi, v = seen.slowed(name) or (0.0, 0.0, 1.0)
+    end = seen._later(hi, (lo, hi, v))
+    pts = sorted((t, x * (v if lo < t < end else 1.0)) for k, e in (mp or {}).items()
+                 if k.split("#")[0] == seen.base(f["id"]) and e.get("v") == VERSION
+                 for t, x in zip((seen.as_take(name, t) for t in times(e)), e.get("flow") or []))
     if not pts:
         return None
     import numpy as np
@@ -218,7 +224,7 @@ def merge(shots: list[dict], mp: dict | None) -> int:
     from qc import seen
     n = 0
     for s in shots:
-        e = (mp or {}).get(s["shot"]["id"]) or _backwards(s, mp)
+        e = _made(s, mp) or (mp or {}).get(s["shot"]["id"])
         # дубль просмотрен глазами (qc/seen.json) — буквы оттуда: модель разметки путала открытый чехол с закрытым
         e = seen.entry((s.get("file") or {}).get("name") or "", s["shot"], e if e and e.get("v") == VERSION else None)
         if e and e.get("v") == VERSION:
@@ -272,7 +278,7 @@ def ensure(shots: list[dict], get_src, mp: dict, labeler, log=print, budget_s: f
         f, sh = s["file"], s["shot"]
         if sh["id"] in mp and (mp[sh["id"]] or {}).get("v") == VERSION:
             continue
-        if f.get("reverse_of") or str(f.get("name", "")).startswith("lib3d/") \
+        if f.get("reverse_of") or _made(s, mp) or str(f.get("name", "")).startswith("lib3d/") \
                 or (sh.get("vision") or {}).get("color") not in ("black", "cognac", "both"):
             continue
         own = seen.labeler(f["name"], sh)                  # просмотрен глазами — модель не спрашиваем, считаем только поток
