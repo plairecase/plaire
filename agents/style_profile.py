@@ -27,6 +27,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from planner import shelf
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
@@ -337,12 +339,13 @@ def calibrate(cfg: dict, drive, days: int = 10, log: list[str] | None = None) ->
                 if len(tl) < 2 or not rel:
                     continue
                 folder, name = rel.rsplit("/", 1)
-                if not _exists(drive, f"{done}/{folder}", name):
+                at = next((p for p in shelf.places(folder) if _exists(drive, f"{done}/{p}", name)), None)
+                if not at:
                     log.append(f"калибровка: {folder} — ролика уже нет в Done")
                     continue
                 dest = Path(td) / "v.mp4"
                 try:
-                    drive.download(f"{done}/{folder}", name, dest)
+                    drive.download(f"{done}/{at}", name, dest)
                     m = sm.measure(dest, keep_scores=True, scd=style_cfg(cfg).get("scd"))
                 except Exception as e:                   # noqa: BLE001
                     log.append(f"калибровка: {folder} не замерился ({type(e).__name__})")
@@ -465,12 +468,13 @@ def latest_done_example(cfg: dict, drive) -> dict | None:
             if not rel:
                 continue
             folder, name = rel.rsplit("/", 1)
-            if not _exists(drive, f"{done}/{folder}", name):
+            at = next((p for p in shelf.places(folder) if _exists(drive, f"{done}/{p}", name)), None)
+            if not at:
                 continue
             with tempfile.TemporaryDirectory(prefix="plaire_ex_") as td:
                 dest = Path(td) / "v.mp4"
                 try:
-                    drive.download(f"{done}/{folder}", name, dest)
+                    drive.download(f"{done}/{at}", name, dest)
                     return {"video": folder, "metrics": measure(dest, cfg)}
                 except Exception:                        # noqa: BLE001
                     continue

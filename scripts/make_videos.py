@@ -34,6 +34,7 @@ from audio import live_click, lyrics as lyrics_mod, music as music_mod, scene_so
 from planner import block2 as block2_mod        # noqa: E402
 from planner import media                      # noqa: E402
 from planner import picks as picks_mod      # noqa: E402
+from planner import shelf                      # noqa: E402
 from analyze import pose3d                     # noqa: E402
 
 FADE_T = 3                       # кадров кросс-фейда 3D ↔ реальный (worlds.FADE3D)
@@ -728,10 +729,12 @@ def mark_expired(xmas, today: dt.date, cutoff, promo: bool) -> list[str]:
         man = drive.read_json(f"{st}/manifests/{name}", {})
         if not any(it.get("season") for it in man.get("items") or []):
             continue
-        try:
-            dirs = json.loads(drive._run("lsjson", f"{drive.REMOTE}{done}/{name[:10]}", "--dirs-only", missing_ok=True) or "[]")
-        except Exception:                                # noqa: BLE001 — манифест теста (_xmas_TEST): папки дня нет
-            dirs = []
+        dirs = []
+        for at_ in shelf.places(name[:10]):              # вышедший ролик ночью переезжает в «Опубликовано» (planner/posted)
+            try:
+                dirs += json.loads(drive._run("lsjson", f"{drive.REMOTE}{done}/{at_}", "--dirs-only", missing_ok=True) or "[]")
+            except Exception:                            # noqa: BLE001 — манифест теста (_xmas_TEST): папки дня нет
+                continue
         posted = set()
         for d in dirs:
             if d["ID"] in pub_ids:
@@ -2410,14 +2413,14 @@ def main(argv=None) -> int:
 
     def manifest_item(i: int, r: dict) -> dict:
         p = r["plan"]
-        remote = f"{folder}/{first_no + i - 1}"
+        remote = f"{folder}/{shelf.name(folder, first_no + i - 1)}"
         mu = (r.get("audio") or {}).get("music")
         return {
             "id": f"{now:%Y-%m-%d}_{i:02d}", "type": "video", "style": p.style, "template": p.template,
             "purpose": p.purpose, "hook_id": p.hook_id, "duration_s": p.duration_s, "color": p.color,
             "world": getattr(p, "world", None), "beat_grid_bpm": p.bpm, "missing": getattr(p, "missing", []),
             "3d": {k: v for k, v in (getattr(p, "three", None) or {}).items() if k in ("transition", "segment", "model", "endcard")},
-            "files": {**({} if is_clean(r) and p.audio_mode == "sfx_only" else {"music": f"{remote}/video_music.mp4"}),
+            "files": {**({} if is_clean(r) and p.audio_mode == "sfx_only" else {"music": f"{remote}/{shelf.video(remote)}"}),
                       **({"clean": f"{remote}/video_clean.mp4"} if is_clean(r) else {}),
                       "caption_tiktok": f"{remote}/caption_tiktok.txt", "caption_instagram": f"{remote}/caption_instagram.txt",
                       **({"cover": f"{remote}/cover.jpg", "cover_grid": f"{remote}/cover_grid.jpg"}
@@ -3107,13 +3110,13 @@ def main(argv=None) -> int:
 
     first_no = 1
     if not args.local and not motion_test:
-        nums = [int(n) for n in drive.list_dirs(f"{dcfg['done']}/{folder}") if n.isdigit()]
-        first_no = (max(nums) + 1) if nums else 1             # в этот день уже есть ролики — продолжаем нумерацию
+        first_no = shelf.next_number(drive, cfg, folder)      # в этот день уже есть ролики — продолжаем нумерацию
         t = time.time()
         for r in results:
             # решение владельца 28.11.2026: не прошедший проверку ролик всё равно кладём — с пометкой
-            # владелец 02.12: папка дня — только дата, внутри ролики по номерам; без qc.txt и без пометки _CHECK
-            remote = str(first_no + results.index(r))
+            # владелец 02.12: папка дня — только дата; без qc.txt и без пометки _CHECK. 25.12: ролик и его папка названы датой
+            # («27 декабря»), номер — у проб и со второго ролика дня (planner/shelf)
+            remote = shelf.name(folder, first_no + results.index(r))
             print(f"  на Диск {folder}/{remote}", flush=True)
             # fix-01 §8: имя по схеме — версия с музыкой; clean-версию не делаем (решение владельца 27.11)
             src_dir = out_root / r["folder"]
@@ -3123,7 +3126,7 @@ def main(argv=None) -> int:
             if is_clean(r) and r["plan"].audio_mode == "sfx_only":
                 shutil.copy2(src_dir / "video.mp4", up / "video_clean.mp4")
             else:
-                shutil.copy2(src_dir / "video.mp4", up / "video_music.mp4")
+                shutil.copy2(src_dir / "video.mp4", up / shelf.video(f"{folder}/{remote}"))
                 if is_clean(r) and (src_dir / "video_clean.mp4").exists():
                     shutil.copy2(src_dir / "video_clean.mp4", up / "video_clean.mp4")
             for f_ in ("cover.jpg", "cover_grid.jpg"):    # обложки v3 (только если прошли проверку)
@@ -3134,7 +3137,7 @@ def main(argv=None) -> int:
             # обновление 01, раздел 2: длина по графемам (не режем), повторы с роликами дня и последними 10
             from qc import captions as capqc
             grp_ = lambda x: (getattr(x["plan"], "script", None) or {}).get("compare_group")       # noqa: E731
-            day_ = [{**q["captions"], "_where": f"{folder}/{first_no + results.index(q)}"} for q in results
+            day_ = [{**q["captions"], "_where": f"{folder}/{shelf.name(folder, first_no + results.index(q))}"} for q in results
                     if q is not r and q.get("captions") and not (grp_(q) and grp_(q) == grp_(r))]
             recent_ = [{**c_, "_where": "один из последних 10 роликов"}
                        for d_ in used_all.get("days", [])[-10:] for c_ in d_.get("caption_texts", [])][-10:]
@@ -3186,7 +3189,7 @@ def main(argv=None) -> int:
                     "items": [manifest_item(i, r) for i, r in enumerate(results, 1)]}
         drive.write_json(f"{dcfg['state']}/manifests/{manifest_name}.json", manifest)   # в Done — только ролики
         xl_ = [json.dumps({"date": str(xmas_state.get("day")), "made_at": now.isoformat(timespec="minutes"),
-                           "folder": f"{folder}/{first_no + i_}", "slot": it_.get("slot"), "plan_id": it_.get("plan_id"),
+                           "folder": f"{folder}/{shelf.name(folder, first_no + i_)}", "slot": it_.get("slot"), "plan_id": it_.get("plan_id"),
                            "phase": it_.get("phase"), "promo": bool(it_.get("promo")), "cutoff": it_.get("cutoff_used"),
                            "spare": "_spare" in str(it_.get("script_id"))}, ensure_ascii=False)
                for i_, it_ in enumerate(manifest["items"]) if it_.get("season")]
@@ -3239,7 +3242,7 @@ def main(argv=None) -> int:
         elif pv_day and folder == "_agents_TEST":        # превью будущего дня: проверенное может выйти в свой день само (planner/release)
             from planner import release as release_mod
             for i_, r in enumerate(results):
-                release_mod.keep(drive, cfg, pv_day, f"{folder}/{first_no + i_}", manifest["items"][i_], day_record([r]))
+                release_mod.keep(drive, cfg, pv_day, f"{folder}/{shelf.name(folder, first_no + i_)}", manifest["items"][i_], day_record([r]))
         if any(r.get("style") for r in results):
             # стиль против профиля референсов: 2–4 строки в отчёт; дрейф за 14 дней — только настоящие ролики дня
             try:
@@ -3251,7 +3254,7 @@ def main(argv=None) -> int:
                     dr_ = drive.read_json(f"{dcfg['state']}/{spf_.DRIFT}", {}) or {}
                     for i_, r in enumerate(results):
                         if r.get("style"):
-                            dr_ = spf_.update_drift(dr_, f"{now:%Y-%m-%d}", f"{folder}/{first_no + i_}", r["style"], prof_)
+                            dr_ = spf_.update_drift(dr_, f"{now:%Y-%m-%d}", f"{folder}/{shelf.name(folder, first_no + i_)}", r["style"], prof_)
                     drive.write_json(f"{dcfg['state']}/{spf_.DRIFT}", dr_)
             except Exception as e:                       # noqa: BLE001 — отчёт о стиле не нужен для ролика
                 print(f"  стиль: сравнение не вышло ({type(e).__name__}: {str(e)[:100]})", flush=True)

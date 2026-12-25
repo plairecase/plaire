@@ -52,9 +52,9 @@ jobs:
             done
             exit 0
           fi
-          rclone copy "gdrive:Done/$IN_FOLDER" dl --include "*/video_music.mp4" --include "*/video.mp4" --include "manifest.json" --timeout 60s --retries 3
-          for v in dl/*/video*.mp4; do
-            name=$(basename "$(dirname "$v")")
+          rclone copy "gdrive:Done/$IN_FOLDER" dl --include "*/*.mp4" --include "manifest.json" --timeout 60s --retries 3
+          for v in dl/*/*.mp4; do
+            name=$(basename "$(dirname "$v")" | tr ' ' '_')      # «27 декабря» (planner/shelf) → 27_декабря
             python -m qc.storyboard "$v" "sb/$name.jpg" | tee "sb/$name.txt"
             ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,bit_rate,sample_rate -of compact "$v" >> "sb/$name.txt"
             ffmpeg -v info -i "$v" -af ebur128=peak=true -f null - 2>&1 | tail -12 >> "sb/$name.txt"

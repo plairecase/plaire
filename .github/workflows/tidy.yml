@@ -1,17 +1,22 @@
-# Порядок на Диске (владелец 25.12): даты у роликов к публикации, ненужные — в корзину. list — только посмотреть.
+# Порядок на Диске (владелец 25.12): вышедшие ролики — в «Опубликовано», ненужные — в корзину Диска (30 дней можно вернуть).
+# list и plan только смотрят; apply делает ровно то, что в прочитанном плане (scripts/tidy_drive.py).
 name: Порядок на Диске
 
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "list — записать, что где лежит (ничего не меняет)"
+        description: "list — что где лежит; plan — что убрать и перенести (оба ничего не меняют); apply — сделать по плану"
         type: choice
-        options: [list]
+        options: [list, plan, apply]
         default: list
+      code:
+        description: "для apply — код плана из журнала plan"
+        required: false
+        default: ""
 
 concurrency:
-  group: ${{ inputs.mode == 'list' && 'plaire-peek' || 'plaire-autoedit' }}      # смотреть можно, пока собирается ролик
+  group: ${{ inputs.mode == 'apply' && 'plaire-autoedit' || 'plaire-peek' }}      # смотреть можно, пока собирается ролик
   cancel-in-progress: false
 
 permissions:
@@ -34,6 +39,8 @@ jobs:
             && unzip -q /tmp/rclone.zip -d /tmp && sudo cp /tmp/rclone-*-linux-amd64/rclone /usr/local/bin/ \
             || bash scripts/install_tools.sh
           rclone version | head -1
+      - name: Библиотеки Python (план выпуска читает planner/release)
+        run: pip install -q opencv-python-headless==5.1.0.95 numpy==2.5.5
       - name: Подключить Google Диск
         env:
           GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
@@ -45,4 +52,5 @@ jobs:
       - name: Порядок
         env:
           IN_MODE: ${{ inputs.mode }}
-        run: python -m scripts.tidy_drive "$IN_MODE"
+          IN_CODE: ${{ inputs.code }}
+        run: python -m scripts.tidy_drive "$IN_MODE" "$IN_CODE"

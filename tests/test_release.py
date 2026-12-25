@@ -8,8 +8,9 @@ from pathlib import Path
 import pytest
 
 from agents import archivist, evening, formats, stats
+from analyze import drive
 from audio import variety
-from planner import hybrid, release, tr3d
+from planner import hybrid, posted, release, shelf, tr3d
 from qc import captions as capqc, text_check
 from render3d import hybrid_film as hf
 from scripts import make_videos as mv
@@ -27,6 +28,7 @@ class Disk:
 
     def __init__(self, **films):
         self.f = {f"Done/_film_TEST/hybrid_{k}.mp4": v for k, v in films.items()}
+        self.ids, self.bin = {}, []                                    # {новый путь: прежний номер папки}; что ушло в корзину
         self.put("_autoedit_state/clips_index.json", {"files": {n: {"id": f"ID{i}", "name": n, "shots": []} for i, n in enumerate(
             sorted({s.src for m in FILMS for s in m.shots if not s.three_d}))}})
         self.put("_autoedit_state/used.json", {"days": [{"date": "2026-12-23", "hooks": ["2026-12-23_ai1_studio3d_black:hook"]}]})
@@ -45,8 +47,42 @@ class Disk:
     def list_dirs(self, folder):
         return sorted({p[len(folder) + 1:].split("/")[0] for p in self.f if p.startswith(folder + "/") and "/" in p[len(folder) + 1:]})
 
+    def has_dir(self, path):
+        return path.rsplit("/", 1)[1] in self.list_dirs(path.rsplit("/", 1)[0])
+
     def folder_ids(self, folder):
-        return {n: f"папка {folder}/{n}" for n in self.list_dirs(folder)}
+        return {n: self.ids.get(f"{folder}/{n}", f"папка {folder}/{n}".replace("/", "·")) for n in self.list_dirs(folder)}
+
+    def remove_video_folder(self, path):
+        assert drive.VIDEO_FOLDER.fullmatch(path), path
+        self.bin.append(path)
+        self.f = {p: b for p, b in self.f.items() if not p.startswith(path + "/")}
+
+    def move_video_folder(self, src, dst):
+        assert drive.VIDEO_FOLDER.fullmatch(src) and drive.PUBLIC_FOLDER.fullmatch(dst), (src, dst)
+        self.ids[dst] = self.folder_ids(src.rsplit("/", 1)[0])[src.rsplit("/", 1)[1]]
+        self.f = {dst + p[len(src):] if p.startswith(src + "/") else p: b for p, b in self.f.items()}
+
+    def rename_video(self, folder, old, new):
+        self.f[f"{folder}/{new}"] = self.f.pop(f"{folder}/{old}")
+
+    def remove_empty(self, path):
+        assert not self.list_dirs(path) and not self.list_files(path)
+
+    def remove_spare(self, path):
+        assert drive.SPARE.fullmatch(path), path
+        self.bin.append(path)
+        self.f = {p: b for p, b in self.f.items() if not p.startswith(path + "/")}
+
+    def remove_spare_files(self, folder, names):
+        for x in names:
+            assert drive.SPARE_FILES.fullmatch(f"{folder}/{x}"), x
+            self.bin.append(f"{folder}/{x}")
+            del self.f[f"{folder}/{x}"]
+
+    def download_dir(self, folder, dest, include):
+        for x in self.list_files(folder):
+            (dest / x["Name"]).write_bytes(self.f[f"{folder}/{x['Name']}"])
 
     def copy(self, src, path):
         self.f[path] = self.f[src]
@@ -101,12 +137,12 @@ def test_captions_do_not_repeat():
 
 # ------------------------------------------------------------------ выпуск
 def test_film_becomes_video_of_the_day(disk):
-    assert release.put(disk, CFG, DAY) == "2026-12-24/1"
-    out = "Done/2026-12-24/1"
-    assert disk.f[f"{out}/video_music.mp4"] == disk.f["Done/_film_TEST/hybrid_two.mp4"]
+    assert release.put(disk, CFG, DAY) == "2026-12-24/24 декабря"
+    out = "Done/2026-12-24/24 декабря"
+    assert disk.f[f"{out}/24 декабря.mp4"] == disk.f["Done/_film_TEST/hybrid_two.mp4"]
     assert disk.f[f"{out}/caption_tiktok.txt"].decode() == "How many condoms for one date? plaire.eu #plaire #condomcase #datenight\n"
     assert sorted(p.rsplit("/", 1)[1] for p in disk.f if p.startswith(out)) == \
-        ["caption_instagram.txt", "caption_tiktok.txt", "pinned_comment.txt", "video_music.mp4"]
+        ["24 декабря.mp4", "caption_instagram.txt", "caption_tiktok.txt", "pinned_comment.txt"]
     man = disk.read_json("_autoedit_state/manifests/2026-12-24.json", None)
     assert man["mode"] == "daily" and [i["id"] for i in man["items"]] == ["2026-12-24_01"]
     assert [d["date"] for d in disk.days()] == ["2026-12-23", "2026-12-24"]
@@ -126,10 +162,10 @@ def test_better_cut_replaces_the_unpublished_file_only(disk, monkeypatch, tmp_pa
     monkeypatch.setattr(release.time, "sleep", lambda s: None)
     monkeypatch.setattr(release, "bad_file", lambda p, m: [])
     release.put(disk, CFG, DAY)
-    was, film = dict(disk.f), "Done/2026-12-24/1/video_music.mp4"
+    was, film = dict(disk.f), "Done/2026-12-24/24 декабря/24 декабря.mp4"
     disk.f["Done/_film_TEST/hybrid_two.mp4"] = b"new" * 9
     if where:
-        monkeypatch.setattr(disk, "folder_ids", lambda folder: {"1": "ID-ПАПКИ"})
+        monkeypatch.setattr(disk, "folder_ids", lambda folder: {"24 декабря": "ID-ПАПКИ"})
         disk.put(f"_publish/{where}/ID-ПАПКИ.json", {})
     assert release.check(disk, CFG, DAY, tmp_path) == []
     assert disk.f["_autoedit_state/film/release/two.mp4"] == b"new" * 9
@@ -137,7 +173,7 @@ def test_better_cut_replaces_the_unpublished_file_only(disk, monkeypatch, tmp_pa
     assert {k: v for k, v in disk.f.items() if k in was and k not in (film, "Done/_film_TEST/hybrid_two.mp4")} == \
         {k: v for k, v in was.items() if k not in (film, "Done/_film_TEST/hybrid_two.mp4")}
     assert release.put(disk, CFG, DAY) is None                                       # и утренний запуск ничего не добавит
-    assert disk.list_dirs("Done/2026-12-24") == ["1"]
+    assert disk.list_dirs("Done/2026-12-24") == ["24 декабря"]
 
 
 @pytest.mark.parametrize("out", [False, True])
@@ -156,7 +192,7 @@ def test_memory_tells_about_the_new_cut(disk, monkeypatch, tmp_path, out):
     disk.put(at, man)
     disk.f["Done/_film_TEST/hybrid_two.mp4"] = b"new" * 9
     if out:
-        monkeypatch.setattr(disk, "folder_ids", lambda folder: {"1": "ID-ПАПКИ"})
+        monkeypatch.setattr(disk, "folder_ids", lambda folder: {"24 декабря": "ID-ПАПКИ"})
         disk.put("_publish/done/ID-ПАПКИ.json", {})
     was = dict(disk.f)
     with monkeypatch.context() as mp:                                                       # запись не далась — фильму это не мешает
@@ -178,7 +214,7 @@ def test_memory_tells_about_the_new_cut(disk, monkeypatch, tmp_path, out):
 
 def test_unknown_publication_state_means_hands_off(disk, monkeypatch):
     monkeypatch.setattr(disk, "folder_ids", lambda folder: 1 / 0)
-    assert release.published(disk, "Done/2026-12-24/1") and release.published(Disk(), "Done/2026-12-24/1")
+    assert release.published(disk, "Done/2026-12-24/24 декабря") and release.published(Disk(), "Done/2026-12-24/24 декабря")
 
 
 @pytest.mark.parametrize("step", ["copy", "upload_dir", "verify_remote", "write_json"])
@@ -197,14 +233,16 @@ def test_interrupted_run_is_finished_by_the_next(disk, monkeypatch, step):
     with pytest.raises(RuntimeError):
         release.put(disk, CFG, DAY)
     assert "_autoedit_state/manifests/2026-12-24.json" not in disk.f
-    assert release.put(disk, CFG, DAY) == "2026-12-24/1"
-    assert disk.list_dirs("Done/2026-12-24") == ["1"] and [d["date"] for d in disk.days()].count("2026-12-24") == 1
+    assert release.put(disk, CFG, DAY) == "2026-12-24/24 декабря"
+    assert disk.list_dirs("Done/2026-12-24") == ["24 декабря"] and [d["date"] for d in disk.days()].count("2026-12-24") == 1
 
 
-def test_never_writes_over_another_video(disk):
-    disk.f["Done/2026-12-24/1/video_music.mp4"] = b"daily"
+@pytest.mark.parametrize("own", ["24 декабря/24 декабря.mp4", "1/video_music.mp4"])                    # до 25.12 папки были номерами
+def test_never_writes_over_another_video(disk, own):
+    disk.f[f"Done/2026-12-24/{own}"] = b"daily"
     disk.put("_autoedit_state/manifests/2026-12-24.json", {"date": "2026-12-24", "items": [{"id": "2026-12-24_01"}]})
-    assert release.put(disk, CFG, DAY) == "2026-12-24/2" and disk.f["Done/2026-12-24/1/video_music.mp4"] == b"daily"
+    assert release.put(disk, CFG, DAY) == "2026-12-24/24 декабря 2" and disk.f[f"Done/2026-12-24/{own}"] == b"daily"
+    assert "Done/2026-12-24/24 декабря 2/24 декабря 2.mp4" in disk.f
     man = disk.read_json("_autoedit_state/manifests/2026-12-24.json", None)
     assert [i["id"] for i in man["items"]] == ["2026-12-24_01", "2026-12-24_02"]
 
@@ -216,12 +254,12 @@ def test_half_copied_film_is_not_released(disk, monkeypatch):
 
     def late(folder, missing_ok=False):
         got = real(folder, missing_ok)
-        if folder == "Done/2026-12-24/1" and got and seen[0] < 2:
+        if folder == "Done/2026-12-24/24 декабря" and got and seen[0] < 2:
             seen[0] += 1
             return []
         return got
     monkeypatch.setattr(disk, "list_files", late)
-    assert release.put(disk, CFG, DAY) == "2026-12-24/1" and sum(waits) >= 3
+    assert release.put(disk, CFG, DAY) == "2026-12-24/24 декабря" and sum(waits) >= 3
     monkeypatch.setattr(disk, "copy", lambda src, path: disk.f.update({path: b"p"}))
     with pytest.raises(RuntimeError):
         release.put(disk, CFG, dt.date(2026, 12, 25))
@@ -233,7 +271,7 @@ def test_checked_copy_goes_first(disk):
     disk.f["_autoedit_state/film/release/two.mp4"] = b"checked"
     del disk.f["Done/_film_TEST/hybrid_two.mp4"]
     release.put(disk, CFG, DAY)
-    assert disk.f["Done/2026-12-24/1/video_music.mp4"] == b"checked"
+    assert disk.f["Done/2026-12-24/24 декабря/24 декабря.mp4"] == b"checked"
 
 
 def test_no_film_means_usual_video(disk, tmp_path, capsys, monkeypatch):
@@ -251,7 +289,7 @@ def test_no_film_means_usual_video(disk, tmp_path, capsys, monkeypatch):
 def test_morning_report_is_text_only(disk, tmp_path):
     assert release.morning(disk, CFG, DAY, tmp_path / "work" / "videos_report.md") is True
     text = (tmp_path / "work" / "videos_report.md").read_text(encoding="utf-8")
-    assert "2026-12-24/1" in text and "ID" not in text and [p.name for p in (tmp_path / "work").iterdir()] == ["videos_report.md"]
+    assert "2026-12-24/24 декабря" in text and "ID" not in text and [p.name for p in (tmp_path / "work").iterdir()] == ["videos_report.md"]
 
 
 # ------------------------------------------------------------------ проверенное превью
@@ -277,13 +315,13 @@ def shown(disk):
 
 def test_checked_preview_becomes_video_of_its_day(shown):
     """Владелец видел превью — в свой день выходит тот же файл, с теми же описаниями."""
-    assert release.put(shown, PV_CFG, PV_DAY) == "2026-12-28/1"
-    out = "Done/2026-12-28/1"
-    assert shown.f[f"{out}/video_music.mp4"] == b"v" * 50 and shown.f[f"{out}/caption_tiktok.txt"].decode() == SAID["tiktok"] + "\n"
+    assert release.put(shown, PV_CFG, PV_DAY) == "2026-12-28/28 декабря"
+    out = "Done/2026-12-28/28 декабря"
+    assert shown.f[f"{out}/28 декабря.mp4"] == b"v" * 50 and shown.f[f"{out}/caption_tiktok.txt"].decode() == SAID["tiktok"] + "\n"
     assert shown.f[f"{out}/pinned_comment.txt"].decode() == SAID["pinned_comment"] + "\n"
     man = shown.read_json("_autoedit_state/manifests/2026-12-28.json", None)
     assert man["mode"] == "daily" and [(i["id"], i["film"], i["publish"]) for i in man["items"]] == [("2026-12-28_01", PV, True)]
-    assert set(man["items"][0]["files"].values()) == {f"2026-12-28/1/{n}" for n in ("video_music.mp4", "caption_tiktok.txt", "caption_instagram.txt")}
+    assert set(man["items"][0]["files"].values()) == {f"2026-12-28/28 декабря/{n}" for n in ("28 декабря.mp4", "caption_tiktok.txt", "caption_instagram.txt")}
     last = shown.days()[-1]
     assert last["date"] == "2026-12-28" and last["scenes3d"] == ["sc_st_toss"] and last["music"] == [{"track": "a.mp3", "start": 3.0}]
     assert formats.last_color(shown.days(), [], dt.date(2026, 12, 29)) == "black"
@@ -301,10 +339,9 @@ def test_preview_never_comes_on_top_of_a_built_video(shown):
 
 
 def test_unfit_preview_means_usual_video(shown, tmp_path):
-    """Нет записи, превью другого дня или ворота качества против — собирается обычный ролик дня."""
+    """Нет записи или ворота качества против — собирается обычный ролик дня."""
     at = "_autoedit_state/previews/2026-12-28_44.json"
     p = shown.read_json(at, None)
-    assert release.morning(shown, {**CFG, "releases": {"2026-12-29": PV}}, dt.date(2026, 12, 29), tmp_path / "r.md") is False
     shown.put(at, {**p, "item": {**p["item"], "publish": False}})
     assert release.morning(shown, PV_CFG, PV_DAY, tmp_path / "r.md") is False
     del shown.f[at]
@@ -318,9 +355,11 @@ def test_check_keeps_a_copy_of_the_preview(shown, monkeypatch, tmp_path):
     asked = {}
     monkeypatch.setattr(release, "bad_file", lambda path, long: asked.update({path.name: long}) or [])
     assert release.check(shown, PV_CFG, dt.date(2026, 12, 27), tmp_path) == [] and asked == {"test44.mp4": 8.8}
-    assert shown.f["_autoedit_state/film/release/test44.mp4"] == b"v" * 50 and not shown.list_dirs("Done/2026-12-28")
-    del shown.f[f"Done/{PV}/video_music.mp4"]
-    assert release.put(shown, PV_CFG, PV_DAY) == "2026-12-28/1" and shown.f["Done/2026-12-28/1/video_music.mp4"] == b"v" * 50
+    assert shown.f["_autoedit_state/film/release/test44.mp4"] == b"v" * 50 and shown.list_dirs("Done/2026-12-28") == ["28 декабря"]
+    assert shown.bin == [f"Done/{PV}"] and not shown.list_dirs("Done/_agents_TEST")                      # проба без даты больше не нужна
+    asked.clear()
+    assert release.check(shown, PV_CFG, dt.date(2026, 12, 27), tmp_path) == [] and not asked             # уже проверен и разложен
+    assert release.put(shown, PV_CFG, PV_DAY) == "2026-12-28/28 декабря" and shown.f["Done/2026-12-28/28 декабря/28 декабря.mp4"] == b"v" * 50
 
 
 def test_script_written_ahead_knows_the_preview(shown):
@@ -390,7 +429,6 @@ def test_evening_agents_do_not_pay_for_a_release_day(monkeypatch, capsys):
 
     def stop(*a, **k):
         raise Reached
-    from analyze import drive
     monkeypatch.setattr(drive, "read_json", stop)
     monkeypatch.setattr(evening, "load_state", stop)
     for d, name in DATES.items():
@@ -409,21 +447,27 @@ def test_daily_run_puts_the_film_and_stops(disk, monkeypatch, tmp_path):
     monkeypatch.setattr(mv._Heartbeat, "_arm", lambda self: None)
     monkeypatch.setattr(sys, "stdout", sys.stdout)                               # main() оборачивает вывод — вернуть после теста
     assert mv.main(["--mode", "daily"]) == 0
-    assert "Done/2026-12-24/1/video_music.mp4" in disk.f and (tmp_path / "videos_report.md").exists()
+    assert "Done/2026-12-24/24 декабря/24 декабря.mp4" in disk.f and (tmp_path / "videos_report.md").exists()
     was = dict(disk.f)
     assert mv.main(["--mode", "daily"]) == 0 and disk.f == was                   # ночной запуск уже положил
 
 
 # ------------------------------------------------------------------ проверка заранее
-def test_check_keeps_copies_and_leaves_done_alone(disk, monkeypatch, tmp_path):
+def test_check_lays_the_videos_by_day(disk, monkeypatch, tmp_path):
+    """Проверенные ролики заранее лежат в папках своих дней; в память и манифест каждый попадает только в свой день."""
     monkeypatch.setattr(release, "bad_file", lambda path, m: [])
-    was = dict(disk.f)
+    was, order = dict(disk.f), []
+    monkeypatch.setattr(disk, "copy", lambda src, path: (order.append(path), Disk.copy(disk, src, path)))
     assert release.check(disk, CFG, dt.date(2026, 12, 23), tmp_path) == []
     new = {k for k in disk.f if disk.f[k] != was.get(k)}
-    assert new and all(k.startswith(("_autoedit_state/film/release/", "_autoedit_state/film/trial/")) for k in new)
+    assert all(k.startswith(("_autoedit_state/film/", "Done/2026-12-2")) for k in new)
     assert {f"_autoedit_state/film/release/{n}.mp4" for n in DATES.values()} <= new
+    assert {f"Done/2026-12-{n}/{n} декабря/{n} декабря.mp4" for n in (24, 25, 26)} == {k for k in new if k.startswith("Done/") and k.endswith(".mp4")}
+    assert [p[12:15] for p in order if p.startswith("Done/")] == ["-26", "-25", "-24"]                   # ближайший — новее всех: он первый во вкладке
     trial = "_autoedit_state/film/trial/"
-    assert f"{trial}Done/2026-12-24/1/video_music.mp4" in new and f"{trial}_autoedit_state/used.json" in new
+    assert f"{trial}Done/2026-12-24/24 декабря/24 декабря.mp4" in new and f"{trial}_autoedit_state/used.json" in new
+    same = dict(disk.f)
+    assert release.check(disk, CFG, dt.date(2026, 12, 23), tmp_path) == [] and disk.f == same and not disk.bin     # второй раз — ничего нового
     assert release.check(disk, CFG, dt.date(2026, 12, 27), tmp_path) == []       # всё вышло — проверять нечего
 
 

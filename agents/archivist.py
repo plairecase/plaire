@@ -17,6 +17,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from planner import shelf
+
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "work"
 ARCH = "_autoedit_state/archive/index.jsonl"
@@ -128,7 +130,7 @@ def from_manifest(man: dict, src: str, texts: dict, folder_ids: dict, published:
             "clips": it.get("source_clips") or [], "music": (it.get("music") or {}).get("title"),
             # ИИ-агенты (задание 17.12 §2.5): формат ролика — для ротации и новизны
             "format": _format(it),
-            "first_frame_phash": None, "folder": folder, "folder_id": fid, "source": src,
+            "first_frame_phash": None, "folder": folder, "folder_id": fid, "file": music.rsplit("/", 1)[-1], "source": src,
         }
         out.append(rec)
     return out
@@ -143,6 +145,10 @@ def collect(drive, cfg: dict, old: dict, frames: bool = True) -> list[dict]:
     st, done = cfg["drive"]["state"], cfg["drive"]["done"]
     dirs = json.loads(drive._run("lsjson", f"{drive.REMOTE}{done}", "-R", "--dirs-only", "--fast-list") or "[]")
     folder_ids = {d["Path"]: d["ID"] for d in dirs}
+    real = {p: p for p in folder_ids}                       # путь из манифеста → где папка сейчас (вышедшие — в «Опубликовано»)
+    for p in [p for p in folder_ids if p.startswith(f"{shelf.PUBLIC}/")]:
+        real.setdefault(p.split("/", 1)[1], p)
+        folder_ids.setdefault(p.split("/", 1)[1], folder_ids[p])
     published = {}
     try:
         for f in drive.list_files("_publish/done"):
@@ -186,7 +192,7 @@ def collect(drive, cfg: dict, old: dict, frames: bool = True) -> list[dict]:
                 r["origin"] = "test"
             recs[r["id"]] = r
     print(f"  манифесты прочитаны: {time.time() - t0:.0f} с; роликов {len(recs)}", flush=True)
-    # pHash первого кадра: video_music.mp4 → кадр 0
+    # pHash первого кадра: ролик → кадр 0
     import cv2
     from agents import similarity as sim
     tmp = WORK / "archive_frames"
@@ -204,7 +210,7 @@ def collect(drive, cfg: dict, old: dict, frames: bool = True) -> list[dict]:
             continue
         budget -= 1
         try:
-            mp4 = drive.download(f"{done}/{r['folder']}", "video_music.mp4", tmp / f"{r['id']}.mp4")
+            mp4 = drive.download(f"{done}/{real[r['folder']]}", r["file"], tmp / f"{r['id']}.mp4")
             cap = cv2.VideoCapture(str(mp4))
             ok, fr = cap.read()
             cap.release()

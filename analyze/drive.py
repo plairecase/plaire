@@ -7,6 +7,7 @@ Music только читаем; единственное исключение �
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -78,6 +79,16 @@ def list_dirs(folder: str) -> list[str]:
     return [d["Name"] for d in json.loads(out or "[]")]
 
 
+def has_dir(path: str) -> bool:
+    """Есть ли такая папка. list_dirs на сбой Диска отвечает пустым списком, а здесь сбой остаётся ошибкой: по ответу «нет»
+    planner/release решает, что ролик убрал владелец."""
+    above, _, name = path.rpartition("/")
+    out = _run("lsjson", f"{REMOTE}{above}", "--dirs-only", missing_ok=True)
+    if not out and above and has_dir(above):
+        out = _run("lsjson", f"{REMOTE}{above}", "--dirs-only")
+    return any(d["Name"] == name for d in json.loads(out or "[]"))
+
+
 def folder_ids(folder: str) -> dict[str, str]:
     """{имя подпапки: её ID на Диске}. В журнал запуска не печатать: он открыт всем."""
     return {d["Name"]: d["ID"] for d in json.loads(_run("lsjson", f"{REMOTE}{folder}", "--dirs-only") or "[]")}
@@ -104,6 +115,11 @@ def download(folder: str, name: str, dest: Path, size: int | None = None, file_i
     got.replace(dest)
     tmp.rmdir()
     return dest
+
+
+def download_dir(folder: str, dest: Path, include: str) -> None:
+    """Файлы папки одной командой (по одному — секунды на каждый): include — какие, «*.json»."""
+    _run("copy", f"{REMOTE}{folder}", str(dest), "--fast-list", "--max-depth", "1", "--include", include)
 
 
 def _check_writable(path: str) -> None:
@@ -163,25 +179,62 @@ def upload_dir(local: Path, path: str) -> None:
     _run("copy", str(local), f"{REMOTE}{path}")
 
 
-def remove_video_folder(path: str) -> None:
-    """Удалить папку одного ролика Done/<дата>/<номер> (в корзину Диска — можно восстановить).
-    Только по прямой просьбе владельца; ничего, кроме папки ролика в Done, удалить нельзя."""
-    import re
+DAY = r"\d{4}-\d{2}-\d{2}"
+NAME = r"(?:\d{1,3}|\d{1,2} [а-я]{3,8}(?: \d{1,3})?)"            # папка ролика: «3», «27 декабря», «27 декабря 2» (planner/shelf)
+VIDEO_FOLDER = re.compile(rf"Done/(?:{DAY}|_agents_TEST|_xmas_TEST)/{NAME}")
+PUBLIC_FOLDER = re.compile(rf"Done/Опубликовано/{DAY}/{NAME}")
+# что ещё можно убрать в корзину: папка проб целиком и временное самой системы (scripts/tidy_drive, владелец 25.12: «Удали ненужные видео»)
+SPARE = re.compile(r"Done/_film_TEST|_autoedit_state/film/(?:trial|approved_\w+)")
+SPARE_FILES = re.compile(r"_autoedit_state/(?:film/release/test\d+\.mp4|(?:film|peek)/[^/]+_small\.mp4)")
 
-    if not re.fullmatch(r"Done/\d{4}-\d{2}-\d{2}/\d{1,3}", path):
-        raise DriveError(f"удалять можно только папку ролика Done/<дата>/<номер>, а не «{path}»")
+
+def remove_video_folder(path: str) -> None:
+    """Папка одного ролика в Done (день или проба) — в корзину Диска: 30 дней её можно вернуть. Опубликованные («Опубликовано») и
+    всё, что не папка ролика, удалить нельзя; опубликован ли ролик, проверяет тот, кто зовёт."""
+    if not VIDEO_FOLDER.fullmatch(path):
+        raise DriveError(f"удалять можно только папку ролика Done/<дата>/<ролик>, а не «{path}»")
     _run("purge", f"{REMOTE}{path}", "--drive-use-trash=true")
 
 
-def move_video_folder(src: str, dst: str) -> None:
-    """Перенести папку одного ролика внутри Done (Done/<дата>/<номер> → Done/_xmas_TEST/<номер>): ничего не удаляет."""
-    import re
+def remove_spare(path: str) -> None:
+    """Временная папка самой системы (SPARE) — в корзину Диска."""
+    if not SPARE.fullmatch(path):
+        raise DriveError(f"это не временная папка: «{path}»")
+    _run("purge", f"{REMOTE}{path}", "--drive-use-trash=true")
 
-    pat = r"Done/(\d{4}-\d{2}-\d{2}|_xmas_TEST|_agents_TEST)/\d{1,3}"
-    if not (re.fullmatch(pat, src) and re.fullmatch(pat, dst)):
+
+def remove_spare_files(folder: str, names: list[str]) -> None:
+    """Временные файлы системы (SPARE_FILES) — в корзину Диска, одной командой."""
+    import tempfile
+
+    bad = [x for x in names if not SPARE_FILES.fullmatch(f"{folder}/{x}")]
+    if bad:
+        raise DriveError(f"это не временные файлы: {', '.join(bad[:3])}")
+    with tempfile.TemporaryDirectory() as td:
+        (Path(td) / "names.txt").write_text("".join(f"{x}\n" for x in names), encoding="utf-8")
+        _run("delete", f"{REMOTE}{folder}", "--files-from-raw", str(Path(td) / "names.txt"), "--drive-use-trash=true")
+
+
+def remove_empty(path: str) -> None:
+    """Пустая папка дня или проб в Done: rclone rmdir непустую не тронет."""
+    if not re.fullmatch(rf"Done/(?:{DAY}|_agents_TEST|_xmas_TEST)", path):
+        raise DriveError(f"это не папка дня: «{path}»")
+    _run("rmdir", f"{REMOTE}{path}", "--drive-use-trash=true")
+
+
+def move_video_folder(src: str, dst: str) -> None:
+    """Перенести папку одного ролика внутри Done (день, пробы, «Опубликовано»): ничего не удаляет, номер папки на Диске прежний."""
+    if not (VIDEO_FOLDER.fullmatch(src) and (VIDEO_FOLDER.fullmatch(dst) or PUBLIC_FOLDER.fullmatch(dst))):
         raise DriveError(f"переносить можно только папку ролика внутри Done, а не «{src}» → «{dst}»")
     _check_writable(dst)
     _run("moveto", f"{REMOTE}{src}", f"{REMOTE}{dst}")
+
+
+def rename_video(folder: str, old: str, new: str) -> None:
+    """Имя файла ролика в его папке: видео с датой в имени видно и после скачивания на телефон."""
+    if not (VIDEO_FOLDER.fullmatch(folder) or PUBLIC_FOLDER.fullmatch(folder)) or "/" in old + new or not new.endswith(".mp4"):
+        raise DriveError(f"переименовать можно только ролик в его папке, а не «{folder}/{old}»")
+    _run("moveto", f"{REMOTE}{folder}/{old}", f"{REMOTE}{folder}/{new}")
 
 
 UTF8_PROBE = "Plaire 👀👇🖤 — кириллица, ёЁ, €29 · ü é ñ · #mensstyle\n"

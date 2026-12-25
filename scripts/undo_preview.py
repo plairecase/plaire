@@ -14,12 +14,12 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from analyze import drive  # noqa: E402
+from planner import shelf  # noqa: E402
 
 TEST = "_xmas_TEST"
 
@@ -64,12 +64,8 @@ def moved_item(it: dict, src: str, dst: str) -> dict:
 def main(argv: list[str]) -> int:
     cfg = json.loads((Path(__file__).resolve().parent.parent / "config.json").read_text())
     done, state = cfg["drive"]["done"], cfg["drive"]["state"]
-    items = [a.strip().strip("/") for x in argv for a in x.replace(",", " ").split() if a.strip()]
-    bad = [a for a in items if not re.fullmatch(r"\d{4}-\d{2}-\d{2}/\d{1,3}", a)]
-    if bad or not items:
-        raise SystemExit(f"нужны папки вида 2026-12-19/1, а не: {', '.join(bad) or '—'}")
-    nums = [int(n) for n in drive.list_dirs(f"{done}/{TEST}") if n.isdigit()]
-    nxt = (max(nums) + 1) if nums else 1
+    items = shelf.folders(argv)
+    nxt = shelf.next_number(drive, cfg, TEST)
     # 1) что переносим: записи манифестов дня с этими папками (пока ничего не пишем)
     moved: list[dict] = []
     where: dict[str, str] = {}
