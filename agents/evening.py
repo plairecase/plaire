@@ -109,10 +109,10 @@ def load_state(drive, cfg: dict, day: dt.date | None = None) -> dict:
     if day:                                              # сценарий пишем заранее — готовые фильмы до этого дня ещё не вышли
         try:
             from planner import release
-            used = {**used, "days": sorted([*(used.get("days") or []), *release.ahead(cfg, used.get("days") or [], index, shots, day, drive)],
-                                           key=lambda d: str(d.get("date", "")))}
+            was = used.get("days") or []
+            used = {**used, "days": release.in_order([*was, *release.ahead(cfg, was, index, shots, day, drive)])}
         except Exception as e:                           # noqa: BLE001 — без них вечер работает как раньше
-            print(f"  готовые ролики до {day} не учтены: {type(e).__name__}", flush=True)
+            print(f"  готовые ролики рядом с {day} не учтены: {type(e).__name__}", flush=True)
     no_case = vis.remembered_bad(drive.read_json(f"{st}/{vis.MEMORY}", {}), dt.datetime.now(dt.timezone.utc).date())
     n_all = len(shots)
     # Блок 1: карта кадров «внутри видно / движение» (её считает утренний монтаж) — для проверки хука-доказательства.
@@ -459,7 +459,7 @@ def beside(state: dict, day: dt.date, chosen: dict) -> dict:
     # вышел — только настоящий ролик: тестовые прогоны (origin test) ложатся в архив датой запуска, и 22.12 из-за них
     # «ролик дня уже был» — сценарий на 23-е взял тот же чёрный чехол
     done = {r.get("date") for r in state["archive"] if r.get("origin") != "test"} \
-        | {d.get("date") for d in state["used"].get("days", [])}
+        | {d.get("after") or d.get("date") for d in state["used"].get("days", [])}
     for k in (-1, 1):                                    # сначала вчерашний: его цвет важнее
         dd = (day + dt.timedelta(days=k)).isoformat()
         ch = chosen.get(dd) or {}
@@ -524,12 +524,13 @@ def as_shown(sc: dict, shots: list[dict], day: dt.date) -> dict:
 def by_morning(drive, cfg: dict, days: list[dict], index: dict, shots: list[dict], today: dt.date, day: dt.date,
                skip=()) -> list[dict]:
     """Память роликов (used.json → days), какой она будет утром этого дня, если всё выйдет по плану: вышедшее, назначенные
-    фильмы (config.releases) и сценарии, что уже ждут своей даты (chosen/<дата>.json). Для превью будущего дня и выбора руками:
+    ролики (config.releases; и те, что выйдут вскоре после, — release.ahead) и сценарии, что уже ждут своей даты
+    (chosen/<дата>.json). Для превью будущего дня и выбора руками:
     24.12 превью на 29-е посмотрело сегодняшнюю память и взяло чужой дубль — свой «отдыхал» после фильма, а к 29-му отдохнул бы.
     skip — дни, сценарий которых сейчас меняют."""
     from planner import release
     out, last = [*days, *release.ahead(cfg, days, index, shots, day, drive)], release.seen(drive, cfg)
-    have = {str(d.get("date")) for d in out} | {d.isoformat() for d in skip}
+    have = {str(d.get("after") or d.get("date")) for d in out} | {d.isoformat() for d in skip}
     for k in range((day - today).days):
         dd = today + dt.timedelta(days=k)
         if dd.isoformat() in have:
@@ -537,7 +538,7 @@ def by_morning(drive, cfg: dict, days: list[dict], index: dict, shots: list[dict
         sc = (drive.read_json(f"{cfg['drive']['state']}/agents/chosen/{dd.isoformat()}.json", None) or {}).get("script")
         if sc:
             out.append(last(dd, sc.get("id")) or as_shown(sc, shots, dd))
-    return sorted(out, key=lambda d: str(d.get("date", "")))
+    return release.in_order(out)
 
 
 def pick(drive, cfg: dict, wanted: list[tuple[dt.date, str, str | None]]) -> list[str]:

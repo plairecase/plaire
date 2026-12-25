@@ -378,7 +378,9 @@ def test_script_written_days_ahead_already_knows_the_films(disk, monkeypatch):
     was = disk.days()
     early = evening.load_state(disk, CFG, dt.date(2026, 12, 27))["used"]["days"]
     assert disk.days() == was                                                             # в общую память ничего не пишем
-    assert [d["date"] for d in evening.load_state(disk, CFG, dt.date(2026, 12, 25))["used"]["days"]] == ["2026-12-23", "2026-12-24"]
+    near = evening.load_state(disk, CFG, dt.date(2026, 12, 25))["used"]["days"]
+    assert [d["date"] for d in near if not d.get("after")] == ["2026-12-23", "2026-12-24"]
+    assert [(d["date"], d["after"]) for d in near if d.get("after")] == [("2026-12-24", "2026-12-26")]         # завтрашний — такой же сосед, как вчерашний
     assert len(evening.load_state(disk, CFG)["used"]["days"]) == 1                          # день не назван — как раньше
     for d in DATES:
         assert release.put(disk, CFG, dt.date.fromisoformat(d))

@@ -45,6 +45,7 @@ SHELF = "film/shelf.json"            # в _autoedit_state: {дата: что у�
 FORMAT, VIDEO = "hybrid_film", shelf.TEST_VIDEO
 TEXTS = {"tiktok": "caption_tiktok.txt", "instagram": "caption_instagram.txt", "pinned_comment": "pinned_comment.txt"}
 MAX_BPS = 25_000_000                 # Instagram принимает до 25 Мбит/с
+AFTER = 7                            # сколько дней после этого дня помним: соседи на неделе не повторяются (ahead)
 LUFS = (-15.0, -13.0)                # громкость роликов дня — −14
 
 
@@ -129,21 +130,33 @@ def item(m: hf.Film, date: str, folder: str, got: list[dict], caps: dict) -> dic
 
 
 def ahead(cfg: dict, days: list[dict], index: dict, shots: list[dict], day: dt.date, drive=None) -> list[dict]:
-    """Готовые ролики, которые выйдут до этого дня, но в памяти их ещё нет: сценарий, написанный заранее, уже знает о них,
-    как узнал бы накануне, — и не повторит дубли, цвет и 3D-сцену. Запись о превью лежит на Диске (drive)."""
-    have, out = {str(d.get("date")) for d in days}, []
+    """Готовые ролики рядом с этим днём, которых в памяти ещё нет: сценарий, написанный заранее, уже знает о них, как узнал бы
+    накануне, — и не повторит дубли, цвет, музыку и 3D-сцену. Запись о превью лежит на Диске (drive). Ролик, который выйдет
+    через N дней после этого, похож на него не меньше вышедшего за N дней до: он ложится в память на столько же дней раньше,
+    с пометкой after — когда выйдет на самом деле (25.12: 5 января собиралось, когда 6–8 января уже стояли)."""
+    have, out = {str(d.get("after") or d.get("date")) for d in days}, []
     for date, name in planned(cfg).items():
-        if date >= day.isoformat() or date in have:
+        gap = (dt.date.fromisoformat(date) - day).days
+        if date in have or not gap or gap > AFTER:
             continue
-        if name in hf.FILMS:
-            m = hf.FILMS[name]
-            out.append(memory(m, date, takes(m, index, shots), captions(m)))
-        elif drive:
-            try:
-                out.append(ready(drive, cfg, date).memory())
-            except Exception as e:                                 # noqa: BLE001 — без этой записи запуск идёт дальше
-                print(f"  превью на {date} в памяти не учтено: {_why(e)}", flush=True)
+        try:
+            if name in hf.FILMS:
+                m = hf.FILMS[name]
+                one = memory(m, date, takes(m, index, shots), captions(m))
+            elif drive:
+                one = ready(drive, cfg, date).memory()
+            else:
+                continue
+        except Exception as e:                                     # noqa: BLE001 — без этой записи запуск идёт дальше
+            print(f"  ролик на {date} в памяти не учтён: {_why(e)}", flush=True)
+            continue
+        out.append({**one, "date": (day - dt.timedelta(days=gap)).isoformat(), "after": date} if gap > 0 else one)
     return out
+
+
+def in_order(days: list[dict]) -> list[dict]:
+    """Память по порядку дней; на один день — сначала тот, кто выйдет позже (after): последним стоит настоящий вчерашний."""
+    return sorted(days, key=lambda d: (str(d.get("date", "")), not d.get("after")))
 
 
 # ------------------------------------------------------------------ готовый ролик: фильм или превью

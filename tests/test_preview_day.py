@@ -85,6 +85,25 @@ def test_planned_films_are_in_the_memory_too():
     assert release.ahead(cfg, got, {}, [], D(2026, 12, 27)) == []                                 # второй раз фильм не добавится
 
 
+def test_what_comes_out_right_after_is_remembered_too():
+    """25.12: ролик на 5 января собирали, когда 6, 7 и 8 января уже стояли. Без их записей он мог взять песню и 3D-сцену шестого."""
+    pv = lambda n: f"_agents_TEST/{n}"                                                                 # noqa: E731
+    disk, day = Disk(), D(2027, 1, 5)
+    cfg = {"drive": {"state": "st", "done": "Done"}, "releases": {"2027-01-04": pv(4), "2027-01-06": pv(6), "2027-01-08": pv(8), "2027-01-20": pv(20)}}
+    for n in (4, 6, 8, 20):
+        release.keep(disk, cfg, D(2027, 1, n), pv(n), {"publish": True, "duration_s": 9.0, "files": {}, "captions": {}},
+                     {"tracks": [f"{n}.mp3"], "scenes3d": [f"sc_{n}"], "caption_texts": [{}], "hooks": [f"2027-01-0{n}_bank_joke{n}_cognac:hook"]})
+    got = evening.by_morning(disk, cfg, [], {}, SHOTS, D(2027, 1, 4), day)
+    assert [(d["date"], d.get("after"), d["tracks"]) for d in got] == [
+        ("2027-01-02", "2027-01-08", ["8.mp3"]), ("2027-01-04", "2027-01-06", ["6.mp3"]), ("2027-01-04", None, ["4.mp3"])]        # вчерашний — последним
+    assert release.ahead(cfg, got, {}, SHOTS, day, disk) == []                                                                   # второй раз не добавится
+    assert set(bank.shown(got, day)) == {"joke4", "joke6", "joke8"}
+    # по цвету и формату соседний день узнают из его записи, а не из старого сценария: план дней 25.12 сдвинулся
+    state = {"archive": [], "used": {"days": got}}
+    assert evening.beside(state, day, {"2027-01-06": {"script": {"color": "black"}}, "2027-01-04": {"script": {"color": "black"}}}) is state
+    assert "near" in evening.beside({**state, "used": {"days": got[:1]}}, day, {"2027-01-04": {"script": {"color": "black"}}})
+
+
 def test_a_planned_day_does_not_count_as_a_transition():
     """Каким будет 3D-переход запланированного дня, неизвестно: не «пролёт» и не «три дня подряд»."""
     from planner import tr3d
