@@ -135,6 +135,23 @@ def test_system_does_not_pile_up_questions(clean, monkeypatch):
     assert invent.make(clean / "new", only="lens", log=lambda *_: None) == ["lens"]          # руками — любой
 
 
+def test_owner_sees_the_scene_with_the_end_of_a_video_over_it(tmp_path):
+    """Логотип, кнопка и сайт — там же, где в ролике, над чехлом; появляются после удара."""
+    Image = pytest.importorskip("PIL.Image")
+    Image.new("RGBA", (988, 243), (255, 255, 255, 255)).save(tmp_path / "logo.png")
+    layers = invent.card(tmp_path, (540, 960), tmp_path / "logo.png")
+    assert [after for _, after in layers] == [0.13, 0.25, 0.40]
+    a = [np.asarray(Image.open(p)) for p, _ in layers]
+    assert all(x.shape == (960, 540, 4) for x in a)
+    rows = [np.flatnonzero(x[:, :, 3].max(1) > 40) * 2 for x in a]
+    assert rows[0][0] >= 298 and rows[0][-1] < rows[1][0] and rows[1][-1] < rows[2][0] and rows[2][-1] <= rules.CAPTION
+    for x in a:
+        cols = np.flatnonzero(x[:, :, 3].max(0) > 40)
+        assert abs((cols[0] + cols[-1]) / 2 - 270) < 3                                       # по середине кадра
+    assert a[1][int(1.02 * rows[1][0] / 2) + 4, 270 - 40, :3].max() < 40                     # кнопка тёмная, буквы на ней белые
+    assert invent.moments(0.56)[0] == 1 and invent.moments(0.56)[-1] == day.SHORT - 3
+
+
 def test_look_changes_from_scene_to_scene():
     _, got = good("pair")
     looks = [invent.recipe("pair", 0, got, k) for k in range(5)]
@@ -143,6 +160,21 @@ def test_look_changes_from_scene_to_scene():
         az, el = r["light"]["sun"]
         assert 50 <= abs(az + 90) <= 85 and 28 <= el <= 60                                   # сбоку и невысоко: рельеф кожи и длинная тень
         assert not NEVER.search(" ".join(r["say"])) and not SWAY.search(" ".join(r["say"]))
+
+
+def test_weekly_workflow_only_shows_and_never_decides():
+    """Раз в неделю, бесплатно, в своей очереди; принять сцену сам workflow не может."""
+    flows = invent.ROOT / ".github" / "workflows"
+    text, lib = ((flows / n).read_text(encoding="utf-8") for n in ("new_scenes.yml", "blender_library.yml"))
+    code = "\n".join(x for x in text.splitlines() if not x.lstrip().startswith("#"))
+    assert re.findall(r'cron: "([^"]+)"', code) == ["23 5 * * 4"] and "workflow_dispatch:" in code
+    assert "ANTHROPIC" not in code and "group: new-3d-scenes" in code and "group: new-3d-scenes" not in lib
+    assert not re.search(r"invent (keep|mark|drop)", code) and "git push" not in code and "REP_DIR: 3d_new" in code
+    for word in ("BPY_VERSION", "MUJOCO_VERSION"):
+        mine, other = (re.search(rf'{word}: "([\d.]+)"', x) for x in (code, lib))
+        assert mine and (other is None or mine[1] == other[1])                               # Blender — тот же, что рисует библиотеку
+    for word in re.findall(r"(numpy|opencv-python-headless)==([\d.]+)", code):
+        assert "==".join(word) in (invent.ROOT / "requirements.txt").read_text(encoding="utf-8")
 
 
 # ---------------------------------------------------------------- звук и принятые сцены

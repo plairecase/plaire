@@ -33,7 +33,7 @@ HOME, LOG = day.INVENTED, day.INVENTED / "log.json"
 WAIT, YES, NO, WEAK = "ждёт ответа", "да", "нет", "не показали"      # WEAK — кадры не понравились мне самой системе: замысел ещё вернётся
 WAITING = 3                                                       # столько клипов без ответа — новых не придумываем: не заваливать вопросами
 TRIES, ENOUGH = 480, 16                                           # бросков на замысел; годных столько — хватит, чтобы выбрать лучший
-FRAMES, RES, SAMPLES = day.SHORT, "540x960", 16
+FRAMES, RES, SAMPLES = day.SHORT, "720x1280", 20
 SHELF = "3d_new"                                                  # папка проб на Диске, внутри служебной
 # солнце и бумага новой сцены: и слева, и справа, всегда сбоку и невысоко — кожа рельефная, тень длинная
 SUNS = (("солнце слева", (-152.0, 30.0)), ("солнце справа", (-30.0, 32.0)), ("солнце слева сверху", (-146.0, 38.0)), ("солнце справа, длинная тень", (-24.0, 29.0)),
@@ -207,29 +207,78 @@ def picture(home: Path, hit: float) -> list[str]:
     return bad
 
 
-def sheet(home: Path, hit: float, wide: int = 300):
-    import cv2
-    rows = []
-    for color in ("cognac", "black"):
-        row = [cv2.imread(str(frames_of(home, color) / f"f{f:04d}.png")) for f in moments(hit)]
-        rows.append(np.hstack([cv2.resize(im, (wide, round(im.shape[0] * wide / im.shape[1])), interpolation=cv2.INTER_AREA) for im in row]))
-    out = Path(home).with_suffix(".jpg")
-    cv2.imwrite(str(out), np.vstack(rows), [cv2.IMWRITE_JPEG_QUALITY, 88])
+def card(folder: Path, size: tuple[int, int], mark: Path = ROOT / "remotion" / "public" / "brand_logo" / "plaire.png") -> list[tuple[Path, float]]:
+    """Конец ролика поверх пробы — логотип, кнопка, сайт, размеры и время как в remotion/src/components/EndFrame.tsx: владелец видит
+    сцену на её месте в ролике. → [(картинка, через сколько секунд после удара)]; логотип не скачался — ничего."""
+    from PIL import Image, ImageDraw, ImageFont
+    from render import logo
+    cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+    ink = json.loads((ROOT / "brand.json").read_text(encoding="utf-8"))["palette"]["ink"]
+    if not mark.exists() and not logo.fetch(cfg["hybrid"]["logo_url"], mark):
+        return []
+    font = lambda px: ImageFont.truetype(str(ROOT / "remotion" / "public" / "fonts" / "TikTokSans-600-normal.ttf"), px)        # noqa: E731
+    letters = Image.open(mark).getchannel("A")
+    letters = letters.resize((500, round(500 * letters.height / letters.width)), Image.LANCZOS)
+    top, middle, layers = 300, 540, []
+
+    def layer(after: float):
+        im = Image.new("RGBA", (1080, 1920), ink + "00")
+        layers.append((im, after))
+        return im, ImageDraw.Draw(im)
+    im, _ = layer(0.13)
+    im.paste(Image.new("RGBA", letters.size, ink), (middle - 250, top), letters)
+    im, pen = layer(0.25)
+    say, half = cfg["end_card"]["cta"], font(50).getlength(cfg["end_card"]["cta"]) / 2
+    y = top + letters.height + 36
+    pen.rounded_rectangle((middle - half - 54, y, middle + half + 54, y + 96), 48, fill=ink)
+    pen.text((middle, y + 48), say, font=font(50), fill="#ffffff", anchor="mm")
+    im, pen = layer(0.40)
+    site, gap = "plaire.eu", 0.03 * 44
+    x = middle - (font(44).getlength(site) + gap * len(site)) / 2
+    for ch in site:
+        pen.text((x, y + 96 + 12 + 28), ch, font=font(44), fill=ink, anchor="lm")
+        x += font(44).getlength(ch) + gap
+    out = []
+    for k, (im, after) in enumerate(layers):
+        out.append((Path(folder) / f"card{k}.png", after))
+        im.resize(size, Image.LANCZOS).save(out[-1][0])
     return out
 
 
-def clip(home: Path, shot: str) -> Path:
-    """Клип для владельца: коньячный, за ним чёрный, каждый со своим звуком сцены."""
+def clip(home: Path, r: dict) -> Path:
+    """Клип для владельца: коньячный, за ним чёрный, каждый со своим звуком сцены и с концом ролика поверх."""
+    import cv2
     from audio import physics, scene_sound
     home, dur = Path(home), FRAMES / rules.FPS
-    x = scene_sound.track(shot, 0.0, dur)
+    x = scene_sound.track(r["shot"], 0.0, dur)
     n = int(round(dur * physics.SR))
     x = np.zeros((n, 2)) if x is None else np.vstack([x, np.zeros((max(n - len(x), 0), 2))])[:n]
     wav, out = home.with_suffix(".wav"), home.with_suffix(".mp4")
-    physics.write(np.vstack([x, x]), wav)
-    pair = [a for c in ("cognac", "black") for a in ("-framerate", str(rules.FPS), "-start_number", "1", "-i", str(frames_of(home, c) / "f%04d.png"))]
-    subprocess.run(["ffmpeg", "-y", "-v", "error", *pair, "-i", str(wav), "-filter_complex", "[0:v][1:v]concat=n=2:v=1[v]", "-map", "[v]", "-map", "2:a",
-                    "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out)], check=True)
+    physics.write(0.5 * np.vstack([x, x]), wav)                          # с запасом: в ролике удар тоже не громче музыки в разы
+    films = [frames_of(home, c) / "f%04d.png" for c in ("cognac", "black")]
+    layers = card(home.parent, cv2.imread(str(films[0]) % 1).shape[1::-1])
+    give = [a for f in films for a in ("-framerate", str(rules.FPS), "-start_number", "1", "-i", str(f))] + ["-i", str(wav)] \
+        + [a for p, _ in layers for a in ("-loop", "1", "-framerate", str(rules.FPS), "-t", str(dur), "-i", str(p))]
+    chain = [f"[{3 + k}:v]format=rgba,fade=t=in:st={r['hit'] + after:.3f}:d=0.45:alpha=1,split[l{k}c0][l{k}c1]" for k, (_, after) in enumerate(layers)]
+    for c in (0, 1):
+        for k in range(len(layers)):
+            chain.append(f"[{f'{c}:v' if k == 0 else f'v{k - 1}c{c}'}][l{k}c{c}]overlay=0:0:format=rgb[v{k}c{c}]")
+    last = [f"[v{len(layers) - 1}c{c}]" if layers else f"[{c}:v]" for c in (0, 1)]
+    subprocess.run(["ffmpeg", "-y", "-v", "error", *give, "-filter_complex", ";".join([*chain, f"{last[0]}{last[1]}concat=n=2:v=1,format=yuv420p[v]"]),
+                    "-map", "[v]", "-map", "2:a", "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-c:a", "aac", "-b:a", "192k",
+                    "-movflags", "+faststart", str(out)], check=True)
+    return out
+
+
+def sheet(home: Path, hit: float, wide: int = 300) -> Path:
+    """Кадры клипа одной картинкой: сверху коньячный, снизу чёрный."""
+    import cv2
+    film, frames = cv2.VideoCapture(str(Path(home).with_suffix(".mp4"))), []
+    while (got := film.read())[0]:
+        frames.append(cv2.resize(got[1], (wide, round(got[1].shape[0] * wide / got[1].shape[1])), interpolation=cv2.INTER_AREA))
+    rows = [np.hstack([frames[base + f - 1] for f in moments(hit)]) for base in (0, FRAMES)]
+    out = Path(home).with_suffix(".jpg")
+    cv2.imwrite(str(out), np.vstack(rows), [cv2.IMWRITE_JPEG_QUALITY, 88])
     return out
 
 
@@ -240,8 +289,8 @@ def show(home: Path, log=print) -> bool:
     log(f"\n## {r['shot']}\n\n{r['desc']}. {r['say'][0].capitalize()}, камера {r['say'][1]}.\n\nКартинка: " + ("; ".join(bad) or "чисто"))
     if any("кадров" in b for b in bad):
         return False
+    clip(home, r)
     sheet(home, r["hit"])
-    clip(home, r["shot"])
     return True
 
 

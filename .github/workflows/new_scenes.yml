@@ -112,7 +112,7 @@ jobs:
         timeout-minutes: 20
         run: bash scripts/install_tools.sh
       - name: Пакеты
-        run: pip install -q opencv-python-headless==5.1.0.95 numpy==2.5.5
+        run: pip install -q opencv-python-headless==5.1.0.95 numpy==2.5.5 pillow==13.0.0
       - uses: actions/download-artifact@v4
         with:
           name: recipes
