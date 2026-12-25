@@ -417,7 +417,8 @@
     "2026-12-30": "_agents_TEST/56",
     "2026-12-31": "_agents_TEST/61",
     "2027-01-01": "_agents_TEST/60",
-    "2027-01-03": "_agents_TEST/63"
+    "2027-01-03": "_agents_TEST/63",
+    "2027-01-04": "_agents_TEST/64"
   },
   "quality": {
     "_note": "движки качества, этап A (docs/engines-quality.md): enabled: false — всё как до 15.12; любой движок выключается своей строкой",
