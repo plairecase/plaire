@@ -542,7 +542,8 @@ def by_morning(drive, cfg: dict, days: list[dict], index: dict, shots: list[dict
 
 def pick(drive, cfg: dict, wanted: list[tuple[dt.date, str, str | None]]) -> list[str]:
     """Сценарии из запаса, выбранные руками, — на названные дни: без критика и без API. Вечерний запуск такой день уже не
-    переписывает (победитель есть). Одно не встало — остальные всё равно ставим. → строки отчёта."""
+    переписывает (победитель есть). На дне уже стоит готовый ролик (config.releases) — сценарий для нового превью взамен:
+    старый выходит, пока строку не сменили. Одно не встало — остальные всё равно ставим. → строки отчёта."""
     from planner import release
     st, log = cfg["drive"]["state"], []
     state = load_state(drive, cfg, max(d for d, _, _ in wanted))
@@ -554,8 +555,6 @@ def pick(drive, cfg: dict, wanted: list[tuple[dt.date, str, str | None]]) -> lis
         print(f"  сценарии соседних дней не учтены: {type(e).__name__}", flush=True)
     for day, name, scene in wanted:
         try:
-            if release.due(cfg, day):
-                raise ValueError(f"в этот день выходит готовый ролик «{release.due(cfg, day)}»")
             sc = bank.choose(cfg, {**state, "bank": mem, "used": {"days": days}}, day, name, scene)
         except ValueError as e:
             log.append(f"❌ {day}: {e}")
@@ -569,7 +568,8 @@ def pick(drive, cfg: dict, wanted: list[tuple[dt.date, str, str | None]]) -> lis
         drive.write_json(f"{st}/{bank.MEMORY}", mem)
         log.append(f"✅ {day}: {sc['color']}, сцена {sc.get('scene') or '—'}{', середина в 3D' if sc.get('act3d') else ''}: "
                    + " → ".join(f"«{b['on_screen']}»" for b in sc["beats"][:3])
-                   + (f" (было «{was['text'][0]}»)" if was.get("text") else ""))
+                   + (f" (было «{was['text'][0]}»)" if was.get("text") else "")
+                   + (f"; выйдет готовый «{release.due(cfg, day)}», пока его строку в releases не заменить" if release.due(cfg, day) else ""))
     return log
 
 

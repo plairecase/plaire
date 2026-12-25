@@ -153,9 +153,11 @@ def test_picked_script_is_the_script_of_the_day(monkeypatch):
     assert "_autoedit_state/agents/chosen/2026-12-28.json" not in files
 
 
-def test_a_day_with_a_ready_film_is_left_alone(monkeypatch):
+def test_a_day_with_a_ready_film_gets_a_script_for_a_new_preview(monkeypatch):
+    """25.12: ролик на 4 января уже стоял, а у террасы нашлась настоящая концовка. Сценарий пишем, но выходит прежний ролик."""
     log, files = _pick(monkeypatch, "2026-12-26=nice", releases={"2026-12-26": "black"})
-    assert log[0].startswith("❌") and "black" in log[0] and "_autoedit_state/agents/chosen/2026-12-26.json" not in files
+    assert log[0].startswith("✅") and "выйдет готовый «black»" in log[0]
+    assert files["_autoedit_state/agents/chosen/2026-12-26.json"]["from_bank"] == "nice"
 
 
 def test_a_named_scene_must_exist():
