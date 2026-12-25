@@ -7,7 +7,7 @@
    студийные»); свой мир сценария — плюс в подборе.
 2. Хук с измеренным движением: поток первых 1.5 с хука ≥ FLOW_MIN (жёсткий фильтр, а не бонус).
 3. После сборки (`measure`) — проверка уже по готовому плану: 3D-слои и сцены гибрида, перекрывшие кадр,
-   не считаются.
+   не считаются. 3D-середина (planner/story: closers) считается: там тот же чехол раскрыт до самого закрытия.
 
 Не прошли ворота — `ScriptError` (запасной сценарий). Ни один сценарий дня не прошёл — ролик собирается без ворот
 и помечается «не публиковать» (make_videos). Тексты сценария здесь не меняются.
@@ -19,6 +19,7 @@ import math
 from qc import inside
 
 FREE_ROLES = ("loop", "a_hard_stop_loop")
+SHUTTING = 0.5      # 3D-середина: за столько до щелчка створка уже закрывает содержимое (render3d/day_scenes: 0,3–0,5 с)
 
 
 def proof_shots(shots: list[dict], color: str) -> list[dict]:
@@ -101,6 +102,15 @@ def _covered(props: dict, fps: int) -> list[tuple[float, float]]:
     return out
 
 
+def _middle(clips: list[dict], fps: int) -> list[tuple[float, float]]:
+    """3D-середина истории: сцена начинается раскрытым чехлом с презервативами и держит его раскрытым, пока створка не
+    пошла вниз, → отрезки ролика, где видно внутри. Превью на 31 декабря: хук 2 с, дальше раскрытый чехол в 3D, а
+    ворота видели только съёмку («внутри 0,75 с») и запретили публиковать хороший ролик."""
+    acts = [c for c in clips if c.get("act")]
+    end = min((c["from"] / fps + c["shut"] for c in acts if c.get("shut") is not None), default=0.0) - SHUTTING
+    return [(c["from"] / fps, min((c["from"] + c["durationInFrames"]) / fps, end)) for c in acts if c["from"] / fps < end]
+
+
 def measure(plan, shots_by_id: dict, fps: int) -> dict:
     """Готовый план → {"inside_s": секунд «внутри видно» в первые 3 с, "first_s": первый такой момент,
     "hook_flow": движение хука, "ok", "why"} (кадры карты qc/inside; 3D поверх кадра — не видно)."""
@@ -128,6 +138,12 @@ def measure(plan, shots_by_id: dict, fps: int) -> dict:
                 continue
             seen += step
             first = tv if first is None else min(first, tv)
+    for a, b in _middle(clips, fps):
+        shown = [f / fps for f in range(round(a * fps), round(min(b, inside.WINDOW) * fps))
+                 if not any(x <= f / fps < y for x, y in cov)]
+        if shown:
+            seen += len(shown) / fps
+            first = shown[0] if first is None else min(first, shown[0])
     s0 = plan.segments[0] if plan.segments else None
     sh0 = shots_by_id.get(s0.shot_id) if s0 else None
     flow = inside.hook_flow(sh0, s0.src_start, s0.src_dur) if sh0 and sh0.get("inside") else None

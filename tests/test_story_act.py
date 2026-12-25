@@ -14,8 +14,8 @@ import pytest
 
 from audio import live_click, scene_sound, sfx_plan
 from audio.music import Track
-from planner import block2, lines, motion, script_video, story
-from qc import seen
+from planner import block2, lines, motion, proof, script_video, story
+from qc import inside, seen
 from render3d import day_scenes as day
 from scripts import make_videos as mv
 from tests.test_story import WHOLE, ctx, real, script, studio, take
@@ -81,6 +81,29 @@ def test_two_pieces_are_one_continuous_shot_and_the_click_is_on_the_beat(bpm):
     assert abs(click - round(click / half) * half) < 0.05                        # и в удар музыки
     assert [x["t"] for x in p.sfx if x["kind"] == "magnet"] == [pytest.approx(click, abs=0.01)]
     assert story.TOTAL_S[0] - 0.05 <= p.props["durationInFrames"] / FPS <= story.TOTAL_S[1] + 0.05
+
+
+def test_open_case_of_the_scene_counts_as_the_proof():
+    """Превью на 31 декабря: хук 2,05 с, дальше раскрытый чехол в 3D, а ворота считали только съёмку: «внутри видно
+    0,75 с» — и хороший ролик получил «не публиковать»."""
+    shots = [take("a", OPENED), studio()]
+    by, p = {s["shot"]["id"]: s["shot"] for s in shots}, build(shots, bpm=117)
+    clips, (b, c) = p.props["clips"], [x for x, _ in acts(p)]
+    enter = b["from"] / FPS
+    p.segments[0].src_start = round(p.segments[0].src_start - 0.75, 3)           # строка в хуке длинная — раскрывают позже
+    got = proof.measure(p, by, FPS)
+    for x in (b, c):
+        x["act"] = False
+    real = proof.measure(p, by, FPS)                                             # одна съёмка, как было
+    b["act"] = c["act"] = True
+    assert not real["ok"] and real["inside_s"] < 1.0 and enter < inside.WINDOW
+    assert got["ok"] and got["inside_s"] == pytest.approx(real["inside_s"] + inside.WINDOW - enter, abs=0.05)
+    assert got["first_s"] == real["first_s"]
+    c["shut"] = enter - c["from"] / FPS + proof.SHUTTING                         # створка пошла вниз сразу — внутри не видно
+    assert proof.measure(p, by, FPS)["inside_s"] == real["inside_s"]
+    c["shut"] += 5.0
+    p.props["stages"] = [{"from": b["from"], "durationInFrames": 60}]            # сцену закрыл другой слой — тоже
+    assert proof.measure(p, by, FPS)["inside_s"] == real["inside_s"] and len(clips) == 4
 
 
 def test_joint_has_no_transition_no_whoosh_and_no_camera_of_the_edit():
