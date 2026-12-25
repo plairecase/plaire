@@ -63,18 +63,16 @@
  "-6741131299191009673.MP4": {
   "dur": 16.167,
   "who": "nails",
-  "scene": "a sunny terrace with palm trees and towers, a tan handbag on the table: hands with long white nails open a cognac case, two condoms inside",
-  "stage": {"id": "terrace", "place": "a sunny terrace with palm trees and towers, a tan handbag on the table", "open": "a hand with long white nails holds the cognac case next to the handbag and lifts the flap", "inside": "the case lies open in the hand, two condoms under the strap", "suits": "out of office, a weekend away, what lives in a handbag"},
-  "note": "с 8,4 с в кадре чужой бренд — запрещено в config.exclude_ranges",
-  "spans": [[0, 3.4, "n"], [3.4, 5.4, "c"], [5.4, 6.05, "o"], [6.05, 7.65, "i"], [7.65, 8.4, "e"]],
-  "shut": [],
-  "path": [[3.75,67,87],[4.0,62,81],[4.25,61,80],[4.5,60,85],[5.0,60,84],[5.5,52,83],[6.0,44,79],[6.5,38,74],[7.0,37,77],[7.5,35,74]],
-  "back": {"from": 3.9, "to": 7.6, "shut": [5.55], "note": "открытие задом наперёд — закрытие: в самом дубле чехол не закрывают; 5,55 с — створка отходит от магнита",
-   "scene": "a sunny terrace with palm trees and towers, a tan handbag on the table: hands with long white nails shut a cognac case and hold it closed",
-   "stage": {"id": "terrace", "place": "a sunny terrace with palm trees and towers, a tan handbag on the table", "inside": "the case lies open in the hand, two condoms under the strap", "shut": "the flap goes down and the hand holds the closed case next to the handbag"},
-   "vision": {"case_bbox": [0.35, 0.4, 0.5, 0.44], "setting": "hands", "world": "street_hands", "hero_score": 6}},
+  "scene": "a sunny terrace with palm trees and towers, a tan handbag on the table: hands with long white nails open a cognac case, two condoms inside, shut it and drop it into the handbag",
+  "stage": {"id": "terrace", "place": "a sunny terrace with palm trees and towers, a tan handbag on the table", "open": "a hand with long white nails holds the cognac case next to the handbag and lifts the flap", "inside": "the case lies open in the hand, two condoms under the strap", "shut": "the flap clicks shut and the hand drops the closed case into the handbag", "suits": "out of office, a weekend away, what lives in a handbag"},
+  "note": "8,4–10,6 с: пальцы вытягивают презерватив, на фольге читается чужая марка — запрещено в config.exclude_ranges; с 10,85 с фольга чистая (просмотрено покадрово 25.12). Магнит — 12,09 с по звуку: на вид створка лежит уже с 11,74, её прижимает рука. С 12,6 с чехол несут в сумку, с 13,65 его не видно",
+  "spans": [[0, 3.4, "n"], [3.4, 5.4, "c"], [5.4, 6.05, "o"], [6.05, 7.65, "i"], [7.65, 10.85, "e"], [10.85, 11.5, "i"], [11.5, 12.09, "o"], [12.09, 13.65, "c"], [13.65, 16.17, "n"]],
+  "shut": [12.09],
+  "path": [[3.75,67,87],[4.0,62,81],[4.25,61,80],[4.5,60,85],[5.0,60,84],[5.5,52,83],[6.0,44,79],[6.5,38,74],[7.0,37,77],[7.5,35,74],
+   [10.85,43,81],[11.25,43,82],[11.5,51,79],[11.65,61,79],[11.8,66,79],[12.1,69,83],[12.45,72,87],[12.6,69,82],[12.75,53,66],[12.9,32,44],[13.05,29,41],[13.2,35,47],[13.45,46,58],[13.65,50,58]],
   "cuts": [
-   {"start": 4.4, "end": 7.6, "note": "девушка с сумкой открывает чехол, внутри видно презерватив", "vision": {"case_bbox": [0.35, 0.4, 0.5, 0.42], "setting": "hands", "world": "street_hands", "hero_score": 6}}
+   {"start": 4.4, "end": 7.6, "note": "девушка с сумкой открывает чехол, внутри видно презерватив", "vision": {"case_bbox": [0.35, 0.4, 0.5, 0.42], "setting": "hands", "world": "street_hands", "hero_score": 6}},
+   {"start": 10.9, "end": 13.95, "note": "два внутри, закрывает на магнит и кладёт в сумку", "vision": {"case_bbox": [0.38, 0.31, 0.48, 0.55], "color": "cognac", "action": "close", "setting": "hands", "world": "street_hands", "hero_score": 8}}
   ]
  },
  "4811470066641041424 2.MP4": {
@@ -127,14 +125,14 @@
   "scene": "a white table with a black handbag: hands with long nails open a black case, two condoms inside, close it and put it into the bag",
   "stage": {"id": "handbag", "place": "a white table with a black handbag on it", "open": "hands with long nails open the black case", "inside": "the case is held open, two condoms under the strap, fingers touch one of them", "shut": "the case is shut and goes back into the handbag", "suits": "what lives in a handbag, being prepared, a calm answer to a nosy question"},
   "note": "6,9–8,2 с — презерватив вытянут, на нём читается чужой бренд: запрещено в config.exclude_ranges",
-  "spans": [[0, 1.2, "n"], [1.2, 3.4, "c"], [3.4, 4.65, "o"], [4.65, 8.15, "i"], [8.15, 8.4, "e"], [8.4, 8.95, "i"], [8.95, 9.4, "o"], [9.4, 10.55, "c"], [10.55, 11.478, "n"]],
+  "spans": [[0, 1.2, "n"], [1.2, 3.4, "c"], [3.4, 4.65, "o"], [4.65, 8.15, "i"], [8.15, 8.4, "e"], [8.4, 8.95, "i"], [8.95, 9.4, "o"], [9.4, 10.6, "c"], [10.6, 11.478, "n"]],
   "shut": [9.43],
-  "path": [[1.5,30,54],[2.0,33,53],[2.5,33,55],[3.0,33,56],[3.5,33,55],[4.0,34,52],[4.5,30,53],[5.0,25,68],[5.5,33,66],[6.0,33,64],[6.5,33,64],[7.0,33,75],[7.5,34,74],[8.0,33,71],[8.5,27,75],[9.0,33,70],[9.5,37,66],[10.0,20,44],[10.5,20,44]],
+  "path": [[1.5,30,54],[2.0,33,53],[2.5,33,55],[3.0,33,56],[3.5,33,55],[4.0,34,52],[4.5,30,53],[5.0,25,68],[5.5,33,66],[6.0,33,64],[6.5,33,64],[7.0,33,75],[7.5,34,74],[8.0,33,71],[8.5,27,75],[9.0,33,70],[9.5,37,66],[10.0,20,44],[10.25,20,43],[10.5,30,48],[10.6,33,49]],
   "cuts": [
    {"start": 1.1, "end": 4.5, "note": "достаёт чехол из сумки, логотип", "vision": {"case_bbox": [0.2, 0.29, 0.56, 0.3], "setting": "pocket_bag", "action": "carry", "hero_score": 6}, "anchor": "start"},
    {"start": 2.4, "end": 6.9, "note": "открывает, внутри видно презерватив", "vision": {"case_bbox": [0.2, 0.23, 0.76, 0.48], "setting": "hands", "hero_score": 6}},
    {"start": 4.7, "end": 6.9, "note": "раскрыт, пальцы трогают упаковку", "vision": {"case_bbox": [0.24, 0.3, 0.74, 0.52], "setting": "hands", "action": "rotate", "hero_score": 6}},
-   {"start": 8.2, "end": 10.55, "note": "открыт → закрывает и убирает в сумку", "vision": {"case_bbox": [0.22, 0.25, 0.65, 0.5], "setting": "hands", "hero_score": 7}}
+   {"start": 8.2, "end": 10.85, "note": "открыт → закрывает и убирает в сумку", "vision": {"case_bbox": [0.22, 0.25, 0.65, 0.5], "setting": "hands", "hero_score": 7}}
   ]
  },
  "IMG_2012.MOV": {

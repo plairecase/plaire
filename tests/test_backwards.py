@@ -1,7 +1,6 @@
 """Дубль задом наперёд (qc/seen: back, 24.12): закрытие становится открытием, открытие — закрытием.
 
-Чёрный чехол открывают только в двух дублях, и каждый возвращался через четыре дня; на террасе чехол не закрывают. Приём —
-владельца (21.12, кадр с пляжем: «сделай reverse и будет самое то»)."""
+Чёрный чехол открывают только в двух дублях, и каждый возвращался через четыре дня. Приём — владельца (21.12, кадр с пляжем: «сделай reverse и будет самое то»)."""
 import datetime as dt
 import json
 import shutil
@@ -34,21 +33,27 @@ def test_states_and_places_run_from_the_end():
     assert [(c["start"], c["end"]) for c in b["cuts"]] == [(0.1, 6.6)] and b["cuts"][0]["vision"] == {"hero_score": 8}
 
 
-def test_the_two_pieces_of_the_owner_footage():
-    """Перчатки: первый кадр — закрытый чёрный чехол, потом открывают. Терраса: два внутри, створка ложится, чехол закрыт."""
+def test_gloves_open_the_black_case_backwards():
+    """Перчатки: первый кадр — закрытый чёрный чехол, потом открывают."""
     t = seen.takes()
-    gloves, terrace = t["IMG_1393.mov~rev.mp4"], t["-6741131299191009673.MP4~rev.mp4"]
-    for b in (gloves, terrace):
-        a, z = b["cuts"][0]["start"], b["cuts"][0]["end"]
-        assert b["spans"][0][0] == 0.0 and all(abs(x[1] - y[0]) < 1e-6 for x, y in zip(b["spans"], b["spans"][1:]))
-        assert b["spans"][-1][1] >= z - 1e-6 and z - a >= 3.0 and b["path"][0][0] <= 0.75 and b["path"][-1][0] >= z - 0.75
-    assert "".join(c for *_, c in gloves["spans"]) == "coi" and gloves["shut"] == [] and gloves["stage"]["open"]
-    assert "".join(c for *_, c in terrace["spans"]).endswith("ioc") and terrace["stage"]["shut"] and not terrace["stage"].get("open")
-    x = terrace["shut"][0]
-    assert terrace["cuts"][0]["end"] - x >= story.AFTER_S and x - terrace["cuts"][0]["start"] >= story.BEFORE_S[1]
-    # место то же, что в прямом дубле: сцена одна
-    assert gloves["stage"]["place"] == t["IMG_1278.mov"]["stage"]["place"] and terrace["stage"]["place"] == t["-6741131299191009673.MP4"]["stage"]["place"]
+    b = t["IMG_1393.mov~rev.mp4"]
+    a, z = b["cuts"][0]["start"], b["cuts"][0]["end"]
+    assert b["spans"][0][0] == 0.0 and all(abs(x[1] - y[0]) < 1e-6 for x, y in zip(b["spans"], b["spans"][1:]))
+    assert b["spans"][-1][1] >= z - 1e-6 and z - a >= 3.0 and b["path"][0][0] <= 0.75 and b["path"][-1][0] >= z - 0.75
+    assert "".join(c for *_, c in b["spans"]) == "coi" and b["shut"] == [] and b["stage"]["open"]
+    assert b["stage"]["place"] == t["IMG_1278.mov"]["stage"]["place"]                 # место то же, что в прямом дубле: сцена одна
     assert seen.base("IMG_1393.mov~rev.mp4") == "IMG_1393.mov" and seen.base("F1~rev") == "F1" and seen.base("a.mov") == "a.mov"
+
+
+def test_terrace_shuts_the_case_for_real():
+    """25.12: конец дубля с сумкой был запрещён целиком из-за чужой марки на фольге, и закрытие показывали задом наперёд. Марку
+    видно только до 10,6 с — дальше настоящий конец: два внутри, щелчок, чехол кладут в сумку."""
+    t = seen.takes()["-6741131299191009673.MP4"]
+    assert "back" not in t and "-6741131299191009673.MP4~rev.mp4" not in seen.takes()
+    x, c = t["shut"][0], t["cuts"][-1]
+    assert c["end"] - x >= 1.5 and x - c["start"] >= 1.0 and "handbag" in t["stage"]["shut"]
+    ban = CFG["exclude_ranges"]["-6741131299191009673.MP4"]
+    assert ban and all(b <= k["start"] or a >= k["end"] for a, b in ban for k in t["cuts"])
 
 
 def _own(monkeypatch, back):

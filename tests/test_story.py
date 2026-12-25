@@ -129,6 +129,22 @@ def test_click_is_on_the_beat_and_the_payoff_comes_with_it():
     assert any(x["kind"] == "magnet" and abs(x["t"] - click) < 0.06 for x in p.sfx)
 
 
+@pytest.mark.parametrize("bpm", [92, 100, 120, 140])
+def test_case_on_its_way_into_the_bag_is_shown_to_the_end(monkeypatch, bpm):
+    """25.12: на террасе чехол закрывают и кладут в сумку, а склейка приходилась на полпути — он ещё в воздухе."""
+    bag = WHOLE[:32] + "c" * 6 + "n" * 4                                       # щелчок на 8,0 с, в сумке — с 9,5
+    monkeypatch.setattr(seen, "away", lambda name, t: 9.5)
+    tr = Track("x", "x", 60.0, 0.0, [round(i * 60 / bpm, 4) for i in range(160)])
+    p = script_video.build(ctx([take("a", bag)]), script(), tr, motion_on=True)
+    assert 9.45 <= p.segments[2].src_start + p.props["clips"][2]["durationInFrames"] / 30 <= 10.5
+
+
+def test_seen_away_is_the_end_of_the_same_action():
+    ends = {n: seen.away(n, t["shut"][0]) for n, t in seen.takes().items() if t.get("shut")}
+    assert ends["-6741131299191009673.MP4"] == 13.65 and ends["IMG_2007.MOV"] == 10.6                  # кладут в сумку
+    assert ends["IMG_8801.MOV"] is None and ends["IMG_1945.mov"] is None                                # остаётся в руках
+
+
 def test_length_is_whole_bars_inside_the_limits():
     for bpm in (92, 100, 120, 140):
         tr = Track("x", "x", 60.0, 0.0, [round(i * 60 / bpm, 4) for i in range(160)])

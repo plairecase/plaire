@@ -42,8 +42,8 @@ def take(name="NEW_1.MOV", D=8.0, **kw):
 class Eyes:
     """Модель, которая видит дубль так, как записано в truth; fast — если второй раз видит иначе."""
 
-    def __init__(self, truth, fast=None, packets=2, reads="", stop="end_turn", **about):
-        self.truth, self.fast, self.packets, self.reads, self.stop, self.about, self.asked = truth, fast or truth, packets, reads, stop, about, []
+    def __init__(self, truth, fast=None, holds="filled", reads="", stop="end_turn", **about):
+        self.truth, self.fast, self.holds, self.reads, self.stop, self.about, self.asked = truth, fast or truth, holds, reads, stop, about, []
         self.beta = NS(messages=NS(create=self.create))
 
     def create(self, **kw):
@@ -55,7 +55,7 @@ class Eyes:
             out = {**BAR, **self.about, "frames": [{"k": i, "state": NAME[at(self.truth, t)], "box": [20, 40, 70, 80]} for i, t in enumerate(ts)]}
         else:
             out = {"frames": [{"k": i, "state": NAME[at(self.fast, t)]} for i, t in enumerate(ts)],
-                   "big": [{"b": i, "packets": self.packets, "reads": self.reads} for i in range(len(big))]}
+                   "big": [{"b": i, "holds": self.holds, "reads": self.reads} for i in range(len(big))]}
         return NS(content=[NS(type="text", text=json.dumps(out))], stop_reason=self.stop,
                   usage=NS(input_tokens=9000, output_tokens=2000, cache_read_input_tokens=0, cache_creation_input_tokens=0, server_tool_use=None))
 
@@ -141,9 +141,19 @@ def test_cuts_show_the_same_as_cuts_made_by_eye(name):
     assert all(1.2 <= c["end"] - c["start"] <= 8.1 for c in got)
 
 
+def test_case_that_goes_into_the_bag_is_shown_to_the_end():
+    """25.12: на террасе чехол закрывают и кладут в сумку, а план кончался, когда его только несли."""
+    sp = [[0, 1.0, "c"], [1.0, 1.6, "o"], [1.6, 3.2, "i"], [3.2, 3.8, "o"], [3.8, 5.4, "c"], [5.4, 7.0, "n"]]
+    shut = lambda bad=(): next(c for c in look.cuts(look.without(sp, bad), bad) if c["start"] < 3.2 < 3.8 < c["end"])        # noqa: E731
+    assert shut()["end"] == 5.7
+    assert shut([(5.5, 7.0)])["end"] == 5.4 and shut([(5.0, 7.0)])["end"] == 5.0                 # дальше — запрещённое: не показываем
+    stays = [*sp[:4], [3.8, 7.4, "c"], [7.4, 9.0, "n"]]                                         # долго держат в руках — это уже не одно действие
+    assert max(c["end"] for c in look.cuts(stays) if c["start"] < 3.8) <= 7.2
+
+
 def test_take_without_its_own_click_runs_backwards():
-    eye = seen._eye()["-6741131299191009673.MP4"]
-    b = look.backwards(eye["spans"], {"id": "terrace", "place": "a terrace", "inside": "two condoms"}, "hands open a case")
+    only = [[0, 3.4, "n"], [3.4, 5.4, "c"], [5.4, 6.05, "o"], [6.05, 7.65, "i"], [7.65, 8.4, "e"]]             # здесь чехол только открывают
+    b = look.backwards(only, {"id": "terrace", "place": "a terrace", "inside": "two condoms"}, "hands open a case")
     assert b["shut"] == [5.4] and b["from"] <= 4.4 and 7.0 <= b["to"] <= 7.65 and "shut" in b["stage"] and "open" not in b["stage"]
     eye = seen._eye()["IMG_1393.mov"]                                # здесь чехол только закрывают
     b = look.backwards(eye["spans"], {"id": "gloves", "place": "grey"}, "gloves shut a case")
@@ -161,7 +171,7 @@ def test_new_take_becomes_a_scene(film):
     assert len(t["shut"]) == 1 and abs(t["shut"][0] - 5.1) <= 0.09 and t["dur"] == 8.0
     assert t["stage"] == {"id": "bar", "place": "a dark bar counter", "suits": "a night out", "open": "hands open the black case",
                           "inside": "two condoms under the strap", "shut": "the flap falls shut"}
-    assert t["who"] == "take:NEW_1.MOV" and "back" not in t and t["path"][2] == [1.0, 40, 80]
+    assert t["who"] == "take:NEW_1.MOV" and "back" not in t and t["path"][2] == [1.0, 40 - look.SPARE, 80 + look.SPARE]
     assert all(c["vision"]["color"] == "black" and c["vision"]["case_bbox"] == [0.2, 0.4, 0.5, 0.4] for c in t["cuts"])
     first, second = eyes.asked
     assert first["model"] == CFG["claude"]["qc_model"] and first["fallbacks"] == "default" and "tool_choice" not in first
@@ -184,8 +194,18 @@ def test_known_place_rests_and_known_hands_close_the_case(film):
     assert look.places()["bar_a"] == {"place": "a dark bar counter", "spot": "a bar", "who": "ring", "hands": "short nails, a silver ring"}
 
 
+def test_click_is_later_than_the_flap_looks_shut(film, monkeypatch):
+    """Экзамен 25.12: на вид створка легла, а магнит щёлкнул через треть секунды — пока её прижимала рука."""
+    from audio import live_click
+    asked = []
+    monkeypatch.setattr(live_click, "find", lambda src, a, b: asked.append((a, b)) or 5.43)
+    got, _ = look.describe(Path("x.mov"), take(), Eyes(WHOLE), spend(cfg()), cfg(), {})
+    (a, b), = asked
+    assert got["take"]["shut"] == [5.43] and a < 5.1 - 0.2 and b - live_click.EDGE >= 5.1 + 0.6
+
+
 def test_one_condom_is_not_two(film):
-    got, _ = look.describe(Path("x.mov"), take(), Eyes(WHOLE, packets=1), spend(cfg()), cfg(), {})
+    got, _ = look.describe(Path("x.mov"), take(), Eyes(WHOLE, holds="half"), spend(cfg()), cfg(), {})
     assert "i" not in {c for _, _, c in got["take"]["spans"]} and "open" not in got["take"]["stage"]
 
 

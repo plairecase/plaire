@@ -7,9 +7,9 @@
 1. весь дубль по порядку, 4 кадра в секунду: состояние чехла и его рамка на каждом кадре, место, руки, что происходит; лица,
    чужие марки, готовый монтаж с надписями — такое в ролик не берём;
 2. куски, где створка движется, — 12 кадров в секунду: точные моменты и проверка первого ответа (модель его не видит);
-   крупные кадры открытого чехла: сколько презервативов видно, читается ли чужая марка.
+   крупные кадры открытого чехла: лежат ли в нём презервативы, читается ли чужая марка.
 
-Планы, путь чехла и момент щелчка (по звуку самого дубля) считает код. Ответы не сошлись, видно меньше двух презервативов —
+Планы, путь чехла и момент щелчка (по звуку самого дубля) считает код. Ответы не сошлись, чехол пустой или наполовину —
 главной сценой дубль не станет, остаётся вспомогательным, как раньше. Лист кадров с метками, чтобы проверить глазами, —
 _autoedit_state/peek/look_<имя>.jpg. Описание лежит в индексе на Диске (поле look), монтажу его отдаёт seen.learn; seen.json,
 просмотренное глазами, главнее.
@@ -42,6 +42,8 @@ SIDE, BIG = 512, 960              # высота кадра для модели:
 MOST = 100                        # кадров в одном вопросе
 LONG = 50.0                       # с: дальше дубль не смотрим
 NEAR = 0.3                        # с: запас куска вокруг движения створки
+LATE = 0.8                        # с: магнит щёлкает и позже, чем створка легла на вид, — пока её прижимает рука (экзамен 25.12: +0,33 и +0,35)
+SPARE = 3                         # % высоты: рамка модели гуляет на 2–6 % (тот же экзамен)
 TRIES = 3                         # столько запусков пробуем, если модель не ответила
 EST = 0.12                        # $: больше один дубль не стоит — столько должно оставаться до вопроса
 STATE = {"none": "n", "closed": "c", "moving": "o", "inside": "i", "empty": "e"}
@@ -114,7 +116,8 @@ MOMENTS = """{n} frames of one take. They come in {m} pieces of real time, 12 fr
 move. frames: the state of the case in every frame k = 0 … {last}, as defined above. Compare neighbours: "closed" ends with \
 the first frame where the flap has left the case and begins with the first frame where it lies flat again."""
 OPENED = """Then {b} larger pictures of the open case. big: for every picture b = 0 … {lastb}:
-- packets: how many condom packets can be counted in the case, 0-3;
+- holds: "filled" if foil packets lie in the case. They overlap, hide behind each other and under the strap, so one packet \
+in plain sight is "filled" too; "half" only if you see both places and one of them is empty; "empty" if there is no packet;
 - reads: any name or logo other than PLAIRE that can really be read on the packets or around, letter for letter; "" if none."""
 
 
@@ -133,7 +136,7 @@ ABOUT = _obj(frames=_list(_obj(k=_INT, state=_enum(*STATE), box=_list(_INT))), c
              second_case=_YES, edited=_YES, faces=_PART, rivals=_PART, labels=_PART, world=_enum(*WORLDS), setting=_enum(*SETTINGS),
              hands=_enum("none", "bare", "gloves"), alive=_YES, hands_look=_TXT, like=_TXT, same_hands=_YES, score=_INT, id=_TXT, place=_TXT, open=_TXT, inside=_TXT, shut=_TXT,
              suits=_TXT, scene=_TXT)
-CLOSE = _obj(frames=_list(_obj(k=_INT, state=_enum(*STATE))), big=_list(_obj(b=_INT, packets=_INT, reads=_TXT)))
+CLOSE = _obj(frames=_list(_obj(k=_INT, state=_enum(*STATE))), big=_list(_obj(b=_INT, holds=_enum("filled", "half", "empty"), reads=_TXT)))
 
 
 def settings(cfg: dict) -> dict:
@@ -303,17 +306,21 @@ def turns(sp: list[list]) -> list[dict]:
 BEFORE, AFTER = 1.2, 2.4          # план «открывают»: столько до створки и столько после того, как стало видно внутри
 CLOSED = 3.4                      # план «закрывают»: столько после щелчка
 REST, STILL = 0.5, 4.5            # план «закрыт»: через столько после щелчка и не длиннее
+GONE = 0.3                        # чехол уже в сумке: столько ещё видно, как рука его отпустила
 
 
-def cuts(sp: list[list]) -> list[dict]:
-    """Планы по действиям, как их режут глазами: открывают и видно два; видно два и закрывают; закрытый чехол."""
+def cuts(sp: list[list], bad=()) -> list[dict]:
+    """Планы по действиям, как их режут глазами: открывают и видно два; видно два и закрывают; закрытый чехол. Закрыли и сразу
+    убрали в сумку или в карман — план кончается чуть позже: видно, что чехол уже там. bad — запрещённые куски."""
     out = []
+    gone = {a for a, _, c in sp if c == "n" and not any(p < a + GONE and a < q for p, q in bad)}
     for x in turns(sp):
         if x["c0"] is not None and x["on"] is not None and x["on"] - x["c0"] >= inside.OPEN_LEAD + 0.05:
             out.append((max(x["c0"], x["go"] - BEFORE), min(x["off"], x["on"] + AFTER)))
         if x["shut"] is not None:
             a = x["back"][0] + 0.1 if x["back"] else x["go"]
-            out.append((max(a, x["shut"] - 4.5), min(x["c1"], x["shut"] + CLOSED)))
+            tail = GONE if x["c1"] in gone and x["c1"] - x["shut"] <= seen.AWAY_S else 0.0
+            out.append((max(a, x["shut"] - 4.5), min(x["c1"] + tail, x["shut"] + CLOSED)))
             out.append((x["shut"] + REST, min(x["c1"], x["shut"] + REST + STILL)))
     last = [x["shut"] for x in turns(sp)]
     for a, b, c in sp:                                                 # закрытый чехол до открытия и в дублях, где его не открывают
@@ -342,12 +349,13 @@ def backwards(sp: list[list], st: dict, scene: str) -> dict | None:
 
 
 def path(pts: list[tuple[float, str, list[int]]], end: float) -> list[list]:
-    """Верх и низ чехла каждые 0,5 с, % высоты кадра: самые дальние за четверть секунды вокруг — надпись встаёт мимо чехла."""
+    """Верх и низ чехла каждые 0,5 с, % высоты кадра: самые дальние за четверть секунды вокруг и запас SPARE — надпись встаёт
+    мимо чехла."""
     out = []
     for k in range(int(end / 0.5) + 1):
         near = [b for t, c, b in pts if abs(t - k * 0.5) <= 0.26 and c != "n" and len(b) == 4 and b[3] > b[1]]
         if near:
-            out.append([k * 0.5, max(0, min(b[1] for b in near)), min(100, max(b[3] for b in near))])
+            out.append([k * 0.5, max(0, min(b[1] for b in near) - SPARE), min(100, max(b[3] for b in near) + SPARE)])
     return out
 
 
@@ -459,7 +467,7 @@ def describe(src: Path, f: dict, client, spend: llm.Spend, cfg: dict, known: dic
     see = [(a, b) for a, b, c in spans([p[:2] for p in pts], end) if c == "i"]
     at = sorted({round(a + (b - a) * k, 2) for a, b in sorted(see, key=lambda x: x[0] - x[1])[:2] for k in (0.3, 0.7)})
     big = [(t, fr[0]) for t in at if (fr := frames(src, t, min(D, t + 0.3), 10, pr, BIG))]
-    packets, reads = [], []
+    holds, reads = [], []
     if fast or big:
         say.append({"type": "text", "text": MOMENTS.format(n=len(fast), m=len(win), last=len(fast) - 1) if fast else "No pieces: frames is []."})
         if big:
@@ -469,7 +477,7 @@ def describe(src: Path, f: dict, client, spend: llm.Spend, cfg: dict, known: dic
         st2 = letters(two["frames"], len(fast)) if fast else ""
         if st2 is None:
             raise llm.AgentFailed("описаны не все быстрые кадры")
-        packets = [int(x["packets"]) for x in two["big"]]
+        holds = [x["holds"] for x in two["big"]]
         reads = [(big[int(x["b"])][0], x["reads"]) for x in two["big"] if 0 <= int(x["b"]) < len(big) and not ours(x["reads"])]
         fast = list(zip(fast, clean(st2)))
         pics["fast"] = fast
@@ -477,7 +485,7 @@ def describe(src: Path, f: dict, client, spend: llm.Spend, cfg: dict, known: dic
     if miss > max(1, 0.25 * of):
         return {**base, "doubt": f"два ответа не сошлись: чехол то открыт, то закрыт ({miss} из {of} кадров)"}, pics
     every = sorted([p[:2] for p in pts if not any(a <= p[0] <= b for a, b in win)] + fast)
-    if max(packets, default=0) < 2:                                    # строки роликов обещают два — одного мало
+    if "filled" not in holds:                                          # строки роликов обещают два: пустое место рядом их выдаст
         every = [(t, "e" if c == "i" else c) for t, c in every]
     sp = spans(every, end)
     near = lambda r: (max(0.0, (r["from"] - 0.5) / fps), min(end, (r["to"] + 1.5) / fps))                    # noqa: E731
@@ -488,18 +496,18 @@ def describe(src: Path, f: dict, client, spend: llm.Spend, cfg: dict, known: dic
     shut = []
     for x in turns(sp):
         if x["shut"] is not None:
-            shut.append(live_click.find(src, x["shut"] - live_click.NEAR, x["shut"] + live_click.NEAR) or round(x["shut"], 3))
+            shut.append(live_click.find(src, x["shut"] - live_click.NEAR, x["shut"] + LATE) or round(x["shut"], 3))
     look = {"color": ans["color"], "world": ans["world"], "setting": ans["setting"], "hands": ans["hands"],
             "both_colors_in_frame": bool(ans["second_case"]), "hero_score": min(8, max(2, int(ans["score"])))}
     scene = plain(ans["scene"], 240)
     take = {"auto": VERSION, "dur": round(D, 3), "who": whose(ans, known, f["name"]), "hands_look": plain(ans["hands_look"], 80),
             "color": ans["color"], "scene": scene, "stage": words(ans, show, known),
             "spans": sp, "shut": shut, "path": path(pts, end),
-            "cuts": [{**c, "vision": {**look, **({"case_bbox": b} if (b := around(pts, c["start"], c["end"])) else {})}} for c in cuts(show)]}
+            "cuts": [{**c, "vision": {**look, **({"case_bbox": b} if (b := around(pts, c["start"], c["end"])) else {})}} for c in cuts(show, bad)]}
     back = None if ans["alive"] or not take["cuts"] else backwards(show, take["stage"], scene)
     if back:
         take["back"] = {**back, "vision": {**look, **({"case_bbox": b} if (b := around(pts, back["from"], back["to"])) else {})}}
-    out = {**base, "take": take, "packets": max(packets, default=0)}
+    out = {**base, "take": take, "holds": sorted(set(holds))}
     if bad:
         out["bad"] = [[round(a, 2), round(b, 2)] for a, b in sorted(bad)]
         out["reads"] = sorted({r for _, r in reads})[:4]

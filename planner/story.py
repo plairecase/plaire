@@ -39,6 +39,7 @@ PACK_REAL_S = 3.6            # студийный план держится до
 TOTAL_S, BEST_S = (7.2, 10.95), 9.2      # до 10,95: на 88–90 BPM четыре такта — 10,7–10,9 с, а трёх на кнопку мало
 BEFORE_S = (0.3, 1.7)        # сколько видно, как чехол закрывают, до щелчка
 AFTER_S = 0.8                # и закрытым — после
+HALF = 1.5                   # склейка, когда чехол ещё несут в сумку: действие брошено на полпути (25.12, дубли с сумками)
 LEAD_S = (0.3, inside.FIRST_BY)     # от первого кадра до «внутри видно»
 GO_S = (0.5, 0.95)                  # лучше всего — столько: створка пошла с первого кадра (у каждого дубля открытие своей длины)
 LATE_S, LATE = 1.25, 6.0            # позже — хук уже не хук: лучше середина из студии, чем закрытый чехол полторы секунды
@@ -337,7 +338,9 @@ def _closings(b3: dict, s: dict, c: float, ib: float, same: bool) -> list[tuple[
             if not st or not set(before) & set("ioe") or set(after) & set("ie") or st.count("n") > 0.25 * len(st) \
                     or (not same and "e" in before and "i" not in before):
                 continue
-            out.append((-0.7 * abs(lead - 0.75) - 0.6 * max(0.0, 1.3 - (x + c - t)) - 0.5 * (k % 2), round(x, 3), t))
+            # закрыли и сразу кладут в сумку — склейка после того, как чехол в ней, а не на полпути
+            half = x + c < (seen.away(s["file"]["name"], t) or 0.0) - 0.05
+            out.append((-0.7 * abs(lead - 0.75) - 0.6 * max(0.0, 1.3 - (x + c - t)) - 0.5 * (k % 2) - HALF * half, round(x, 3), t))
     return sorted(out, reverse=True)[:4]
 
 
