@@ -79,7 +79,8 @@ def unneeded(files: list[dict], cfg: dict, touched: set[str], today: dt.date) ->
     if ids.get(films) and ids[films] not in touched and all(kept[v] in names for v in due.values() if not release.PREVIEW.fullmatch(v)):
         videos.append(films)                                       # фильмы, которым ещё выходить, лежат проверенной копией
     spare = [p for p in sorted(ids) if p != films and drive.SPARE.fullmatch(p)]
-    loose = [p for p in sorted(names) if drive.SPARE_FILES.fullmatch(p) and p not in kept.values()]
+    seen = {f"{cfg['drive']['state']}/peek/{cfg['drive']['done']}__{v.replace('/', '__')}__video_music_small.mp4" for v in due.values()}
+    loose = [p for p in sorted(names - seen) if drive.SPARE_FILES.fullmatch(p) and p not in kept.values()]       # копии для просмотра — до дня ролика
     return {k: [{"path": p, "id": ids.get(p), "size": _in(files, p)} for p in v] for k, v in (("videos", videos), ("spare", spare), ("loose", loose))}
 
 

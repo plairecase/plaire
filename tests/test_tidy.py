@@ -23,6 +23,7 @@ def disk(monkeypatch):
         d.f[f"Done/{p}/video_music.mp4"] = d.f[f"Done/{p}/caption_tiktok.txt"] = p.encode()
     for p in ("film/release/black.mp4", "film/release/two.mp4", "film/release/test71.mp4", "film/release/test54.mp4", "film/release/test45.mp4", "film/trial/Done/2026-12-26/1/video_music.mp4",
               "film/approved_2212/two.mp4", "film/heard.json", "peek/Done___agents_TEST__26__video_music_small.mp4", "peek/look_IMG_1.jpg",
+              "peek/Done___agents_TEST__71__video_music_small.mp4",
               "3d_library/sc_st_toss_black.mp4", "mattes/a.npz"):
         d.f[f"_autoedit_state/{p}"] = b"x" * 10
     for p in ("Videos/IMG_1.mov", "Music/a.mp3", "SFX/pop.wav", "Reference/r.mp4", "Pinterest/pin.png", "Codex-State/a"):
