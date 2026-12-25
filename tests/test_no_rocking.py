@@ -10,45 +10,12 @@ import pytest
 
 from planner import hybrid
 from render3d import day_scenes as day, library_plan as lp, motion_bake as mb
+from render3d.scene_rules import rocks, swings
 
 ROOT = Path(__file__).resolve().parents[1]
 GONE = ("sc_st_rock", "sc_st_walk", "sc_st_stand", "sc_mo_land")
 SWAY = re.compile(r"\brock(?:s|ing)?\b|_rock\b|\bwalk|_walk\b|\bsway|\bseesaw|\bswing|\bwobbl|\btoddl|\bwaddl|кача[ею]т|качан|качел|шага[ею]т|"
                   r"\bход(?:ит|ят|ьб)|перевалива|покачива", re.I)
-
-
-def step(a, b) -> np.ndarray:
-    """Поворот от позы a к позе b: ось × угол, °."""
-    a, b = np.asarray(a, float), np.asarray(b, float)
-    w, x, y, z = mb.mul(b, a * np.array([1, -1, -1, -1]))
-    if w < 0:
-        w, x, y, z = -w, -x, -y, -z
-    s = math.sqrt(x * x + y * y + z * z)
-    return np.array([x, y, z]) / (s or 1) * math.degrees(2 * math.atan2(s, w))
-
-
-def swings(poses: list, level: bool = False) -> list[tuple[int, float]]:
-    """Качания: куски поворота в одну сторону — [(кадров, градусов)]. level — только наклоны, без поворота вокруг вертикали:
-    ровный поворот волчком прятал покачивание в воздухе."""
-    out, k0, way = [], 0, np.zeros(3)
-    for i in range(1, len(poses)):
-        w = step(poses[i - 1], poses[i]) * ((1, 1, 0) if level else 1)
-        if np.linalg.norm(w) < 0.03:
-            continue
-        if np.linalg.norm(way) > 0 and w @ way < 0:
-            out.append((i - 1 - k0, float(np.linalg.norm(way))))
-            k0, way = i - 1, np.zeros(3)
-        way = way + w
-    return [*out, (len(poses) - 1 - k0, float(np.linalg.norm(way)))]
-
-
-def rocks(poses: list, least: float = 2.0, slow: int = 5, level: bool = False) -> int:
-    """Сколько заметных медленных качаний подряд, туда и обратно. Дрожь удара (короче slow кадров) — не качание."""
-    run = best = 0
-    for n, a in swings(poses, level):
-        run = run + 1 if a >= least and n >= slow else 0
-        best = max(best, run)
-    return best
 
 
 def _turn(deg: float) -> np.ndarray:

@@ -21,6 +21,7 @@ GAIN = {"sc_mo_domino": -5.0, "sc_mo_stack": -4.0,   # стук слышно п�
         "sc_st_tip": -4.0, "sc_st_edge": -12.0}
 OVER = {"sc_mo_air": -6.0, "sc_mx_drop": -3.0, "sc_st_jump": -6.0,                             # дБ к удару музыки рядом;
         **dict.fromkeys(("sc_st_spin", "sc_st_float", "sc_st_sun", "sc_st_lid"), -3.0)}
+INVENTED_GAIN = -4.0                                          # сцены, которые придумала система (render3d/invent): стук слышно поверх музыки
 OVER_ALL = -1.0                                               # остальные — столько: главный удар стоит на бите, и трек его глушил (22.12)
 
 
@@ -32,7 +33,7 @@ def _move(shot: str) -> tuple[np.ndarray, np.ndarray | None, float] | None:
         return ((day.CLICK, 0.95, 0.0, 0.86), *_before(shot)), None, day.SHOTS[shot][1] / 30
     if shot in day.SHOTS:
         got = {"sc_st_jump": ((0.10, 0.5, 0.0, 0.70),), "sc_st_edge": ()}.get(shot, day.hits(shot))    # оттолкнулся от бумаги; стоит
-        return got, mo.glide("sc_mo_slide") if shot == "sc_st_push" else None, day.SHOTS[shot][1] / 30
+        return got, mo.glide("sc_mo_slide") if shot == "sc_st_push" else day.rubbed(shot), day.SHOTS[shot][1] / 30
     if shot in hero.SHOTS:
         return HERO[shot], None, hero.SHOTS[shot][1] / 30
     hits = mo.hits(shot) if shot in mo.SHOTS else None
@@ -224,6 +225,11 @@ def hook(cues: list[dict], clips: list[dict], sfx_dir: Path, tag: str = "", log=
     return name
 
 
+def _invented(shot: str) -> float | None:
+    from render3d import day_scenes as day
+    return INVENTED_GAIN if shot in day.PATHS else None
+
+
 def goes_on(clips: list[dict], i: int) -> bool:
     """План i — та же 3D-сцена дальше (сменилась только надпись): склейки зритель не видит."""
     return 0 < i < len(clips) and bool(clips[i].get("act") and clips[i - 1].get("act")) and clips[i - 1].get("lib3d") == clips[i].get("lib3d")
@@ -252,7 +258,7 @@ def add(cues: list[dict], clips: list[dict], segments: list, fps: int, sfx_dir: 
         name = f"scene_{tag or 'v'}_{k}.wav"
         Path(sfx_dir).mkdir(parents=True, exist_ok=True)
         physics.write(x, Path(sfx_dir) / name)
-        cues.append({"t": round(cl["from"] / fps, 3), "kind": KIND, "gain_db": GAIN.get(shot, -8.0), "force": True, "file": name,
+        cues.append({"t": round(cl["from"] / fps, 3), "kind": KIND, "gain_db": GAIN.get(shot, _invented(shot) or -8.0), "force": True, "file": name,
                      "len": round(dur, 3)})
         at = main_hit(shot, float(sg.src_start), dur)
         if at is not None:                                    # громкость — от музыки в этот миг (audio/live_click)

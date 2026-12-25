@@ -28,7 +28,9 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import json
 import math
+from pathlib import Path
 
 import numpy as np
 
@@ -563,8 +565,13 @@ def hits(shot: str) -> np.ndarray | None:
     h = tape(name)["hits"]
     if h.shape[1] == 3:                                              # домино: каждый следующий чуть выше тоном
         return np.array([(t, 0.55 + 0.45 * f ** 0.5, x, 0.92 + 0.022 * k) for k, (t, f, x) in enumerate(h)])
-    tone = {"sc_st_toss": 0.80, "sc_st_push": 0.84, "sc_st_pile": 0.74}[shot]
+    tone = {"sc_st_toss": 0.80, "sc_st_push": 0.84, "sc_st_pile": 0.74}.get(shot, 0.78)
     return np.array([(t, f, x, tone + 0.05 * (k % 4)) for t, f, x, k in h if shot not in ALONE or k == main])
+
+
+def rubbed(shot: str) -> np.ndarray | None:
+    """Скорость скольжения по бумаге, 0…1 по кадрам, — для шороха; её пишут сцены, которые придумала система."""
+    return tape(TAPES[shot][0]).get("rub") if shot in PATHS else None
 
 
 BUILD = {s: globals()[s] for s in SHOTS}
@@ -572,9 +579,54 @@ MOVES = {"sc_st_spin": spinning, "sc_st_float": floating, "sc_st_sun": standing,
          "sc_st_toss": toss_case, "sc_st_jump": jump_case, "sc_st_push": push_case, "sc_st_pile": pile_case, "sc_st_wave": wave_case,
          "sc_st_tip": tip_case, "sc_st_edge": edge_case}
 CAMERA = {s: globals()[f"{s[6:]}_camera"] for s in SHOTS}
-for mine, theirs in ((BUILD, hero.BUILD), (MOVES, hero.MOVES), (CAMERA, hero.CAMERA), (FSTOP, hero.FSTOP), (TONE, hero.TONE), (HIT, hero.HIT)):
+SHARED = ((BUILD, hero.BUILD), (MOVES, hero.MOVES), (CAMERA, hero.CAMERA), (FSTOP, hero.FSTOP), (TONE, hero.TONE), (HIT, hero.HIT))
+for mine, theirs in SHARED:
     theirs.update(mine)                                              # сборка, камера и рендер — общие с hero_scenes
 hero.OPENING |= OPENING
+
+
+# ------------------------------------------------------------------ сцены, которые придумала система (render3d/invent), а владелец одобрил
+INVENTED = Path(__file__).resolve().parent / "invented"            # рецепт сцены .json и запись её движения .npz
+PATHS = {}                                                         # путь камеры: [(секунда, расстояние, азимут, высота, прицел)]
+
+
+def along(path, c: float) -> tuple:
+    """Камера на секунду c: плавно по точкам пути; из двух точек — ровный проезд."""
+    at, v = np.array([p[0] for p in path], float), np.array([[*p[1:4], *p[4]] for p in path], float)
+    m = np.gradient(v, at, axis=0)
+    k = int(np.clip(np.searchsorted(at, c) - 1, 0, len(at) - 2))
+    h, u = at[k + 1] - at[k], (c - at[k]) / (at[k + 1] - at[k])
+    if not 0 <= u <= 1:                                              # запас на смаз до первого и после последнего кадра
+        x = v[k + (u > 1)] + m[k + (u > 1)] * h * (u - (u > 1))
+    else:
+        x = (1 + 2 * u) * (1 - u) ** 2 * v[k] + u * (1 - u) ** 2 * h * m[k] + u * u * (3 - 2 * u) * v[k + 1] + u * u * (u - 1) * h * m[k + 1]
+    return orbit(x[3:], float(x[0]), float(x[1]), float(x[2]))
+
+
+def flown(shot: str, c: float) -> tuple:
+    return along(PATHS[shot], c)
+
+
+def learn(recipe: dict, film: str) -> str:
+    """Сцена из рецепта становится такой же, как остальные упаковки: свет, бумага, камера — из него, движение — из записи film
+    (путь к .npz без расширения, от папки motion)."""
+    s = recipe["shot"]
+    SHOTS[s], HIT[s] = (recipe["desc"], SHORT, "scene"), float(recipe["hit"])
+    SCENES[s] = {**_ROOM, "light": recipe["say"][0], "camera": recipe["say"][1], "action": recipe["say"][2], "accent": HIT[s], "end_at": recipe["end_at"]}
+    FSTOP[s], TONE[s], PAL[s] = recipe["fstop"], TONE["sc_st_toss"], dict(recipe["paper"])
+    LIGHT[s] = {k: tuple(v) if isinstance(v, list) else v for k, v in recipe["light"].items()}
+    PATHS[s], TAPES[s] = recipe["path"], (film, recipe["main"])
+    ALONE.discard(s)
+    if recipe["alone"]:
+        ALONE.add(s)
+    BUILD[s], MOVES[s], CAMERA[s] = (functools.partial(f, s) for f in (played, recorded, flown))
+    for mine, theirs in SHARED:
+        theirs[s] = mine[s]
+    return s
+
+
+for one in sorted(INVENTED.glob("sc_st_*.json")):
+    learn(json.loads(one.read_text(encoding="utf-8")), f"../{INVENTED.name}/{one.stem}")
 
 
 def open_angles(shot: str, frames: int) -> list[float]:
@@ -585,8 +637,9 @@ def source_key(shot: str) -> str:
     """Что решает вид клипа: своя функция и всё, на что она ссылается здесь, в hero_scenes и motion_kit, свой свет и запись."""
     files = (("day_scenes.py", ""), ("hero_scenes.py", "hero."), ("motion_kit.py", "kit."))
     film = hashlib.sha1((mb.MOTION / f"{TAPES[shot][0]}.npz").read_bytes()).hexdigest() if shot in TAPES else ""
-    return used(files, [f.__name__ for f in (BUILD[shot], MOVES[shot], CAMERA[shot])] + ["hero.build", "hero.render", "hero.matte"]) \
-        + repr((SHOTS[shot][1:], HIT[shot], FSTOP[shot], TONE[shot], PAL[shot], LIGHT[shot])) + film
+    mine = [getattr(f, "func", f).__name__ for f in (BUILD[shot], MOVES[shot], CAMERA[shot])]
+    return used(files, mine + ["hero.build", "hero.render", "hero.matte"]) \
+        + repr((SHOTS[shot][1:], HIT[shot], FSTOP[shot], TONE[shot], PAL[shot], LIGHT[shot], *([PATHS[shot]] if shot in PATHS else []))) + film
 
 
 def main(argv=None) -> int:

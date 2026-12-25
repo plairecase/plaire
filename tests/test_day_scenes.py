@@ -1,4 +1,5 @@
 """3D-сцены роликов дня: чистая студия и только чехол; у каждой сцены своё движение (владелец 23.12)."""
+import json
 import re
 
 import numpy as np
@@ -6,7 +7,7 @@ import pytest
 
 from planner import hybrid
 from qc import claims
-from render3d import day_scenes as day, hero_scenes as hero, library_plan as lp, motion_bake as mb
+from render3d import day_scenes as day, hero_scenes as hero, library_plan as lp, motion_bake as mb, scene_rules as rules
 
 FPS, N, HIT = 30, day.LONG, day.CLICK
 MIDDLE, ENDS = sorted(day.OPENING), sorted(set(day.SHOTS) - day.OPENING)
@@ -100,7 +101,7 @@ def test_open_case_is_whole_in_frame_and_the_top_is_free_for_the_caption(shot):
 def test_nothing_jumps_and_the_picture_never_freezes(shot):
     eye = np.array([day.CAMERA[shot](f / FPS)[0] for f in frames(shot)])
     step = np.linalg.norm(np.diff(eye, axis=0), axis=1)
-    fast = 3.2 if shot == "sc_st_edge" else 2.0                                            # там движется только камера
+    fast = 3.2 if shot == "sc_st_edge" or shot in ENDS and packshot(shot)["around"] else 2.0  # там ведёт камера
     assert step.min() > 0.02 and step.max() < fast and eye[:, 2].min() > 5                 # едет всё время, без рывков, над бумагой
     low = min(body(shot, f / FPS)[:, 2].min() for f in frames(shot))
     assert low > (-0.4 if shot in day.TAPES else -0.05)                                    # чехол не проходит сквозь бумагу
@@ -136,22 +137,23 @@ def test_lid_goes_over_the_top_and_the_base_lies_still():
 
 
 # ---------------------------------------------------------------- упаковки: движение из записей физики
+def packshot(shot: str) -> dict:
+    """Упаковка по кадрам: места и повороты всех чехлов, камера — то, что проверяет render3d/scene_rules."""
+    n, many = day.SHOTS[shot][1], shot in day.TAPES and shot not in day.ALONE
+    who = range(day.tape(day.TAPES[shot][0])["pos"].shape[1]) if many else [None]
+    poses = [[day.MOVES[shot](f / FPS) if k is None else day.recorded(shot, f / FPS, k) for k in who] for f in range(n + 1)]
+    made = json.loads((day.INVENTED / f"{shot}.json").read_text(encoding="utf-8")) if shot in day.PATHS else {}
+    return {"at": [[m["at"] - mb.spin(m["q"], m["pivot"] - hero.MID) for m in f] for f in poses], "q": [[m["q"] for m in f] for f in poses],
+            "eye": [day.CAMERA[shot](f / FPS) for f in range(n + 1)], "main": day.TAPES[shot][1] if many else 0, "hit": day.HIT[shot],
+            "hits": day.hits(shot) if shot in day.TAPES else None, "wall": made.get("wall", False), "around": made.get("around", shot == "sc_st_edge"),
+            "physics": shot in day.TAPES, "tail": 5 if shot == "sc_st_wave" else 0}                  # у волны хвост ряда ещё ложится
+
+
 @LAST
-def test_packshot_comes_to_rest_with_room_for_the_logo(shot):
-    n = day.SHOTS[shot][1]
-    assert n == day.SHORT and "shut" not in day.SCENES[shot] and day.SCENES[shot]["accent"] == day.HIT[shot]
-    for f in range(round((day.HIT[shot] + 0.35) * FPS), n + 1, 3):
-        assert corners(shot, f / FPS)[:, 1].min() * 1920 > 620, f                          # логотип и адрес — над чехлом
-    end = np.array([body(shot, f / FPS) for f in range(n - 9, n + 1)])
-    assert np.linalg.norm(np.diff(end, axis=0), axis=-1).max() < (0.12 if shot in day.TAPES else 0.2)
-    if shot in day.TAPES:
-        at = day.hits(shot)[:, 0]
-        assert np.abs(at - day.HIT[shot]).min() < 0.01 and at.max() < n / FPS
-    m = day.MOVES[shot](n / FPS)
-    face, up = mb.spin(m["q"], (0, -1.0, 0)), mb.spin(m["q"], (0, 0, 1.0))
-    look = np.subtract(*day.CAMERA[shot](n / FPS)[::-1])
-    assert face @ -look / np.linalg.norm(look) > 0.45 and up @ (0, 0.6, 0.8) > 0.5              # логотип к зрителю, не вверх ногами
-    assert np.ptp(corners(shot, n / FPS)[:, 0]) > (0.42 if shot in ("sc_st_push", "sc_st_wave") else 0.55)       # крупно; где чехлов много — вместе
+def test_packshot_comes_to_rest_whole_in_frame_with_room_for_the_logo(shot):
+    """Логотип и адрес — над чехлом, логотип чехла — к зрителю, крупно, никто не обрезан краем и не лежит под подписью приложения."""
+    assert day.SHOTS[shot][1] == day.SHORT and "shut" not in day.SCENES[shot] and day.SCENES[shot]["accent"] == day.HIT[shot]
+    assert rules.packshot(**packshot(shot)) == []
 
 
 def test_case_tips_over_once_and_lies_with_the_logo_up():
@@ -170,18 +172,6 @@ def test_camera_walks_from_the_thin_edge_to_the_logo_and_the_case_stands_still()
     assert wide[0] < 0.10 and wide[k] > 0.45 and wide[-1] == max(wide)                       # тонкая полоска → лицо целиком
     poses = [day.edge_case(f / FPS) for f in range(day.SHORT + 1)]
     assert all((p["at"] == poses[0]["at"]).all() and (p["q"] == poses[0]["q"]).all() for p in poses) and day.hits("sc_st_edge") is None
-
-
-@LAST
-def test_every_case_of_the_packshot_ends_whole_in_frame_above_the_app_buttons(shot):
-    """Второй чехол «Толчка» подрезал край кадра; «Волна» стояла у самого низа, под подписью приложения."""
-    n = day.SHOTS[shot][1]
-    crowd = range(day.tape(day.TAPES[shot][0])["pos"].shape[1]) if shot in day.TAPES and shot not in day.ALONE else [None]
-    for k in crowd:
-        m = day.MOVES[shot](n / FPS) if k is None else day.recorded(shot, n / FPS, k)
-        xy = np.array(hero.screen(shot, n / FPS, np.array([m["at"] + mb.spin(m["q"], np.array(p) - m["pivot"] + hero.MID) for p in CASE])))
-        assert xy[:, 0].min() > 0.02 and xy[:, 0].max() < 0.98, (k, xy[:, 0].min(), xy[:, 0].max())
-        assert xy[:, 1].min() * 1920 > 580 and xy[:, 1].max() * 1920 < 1640, (k, xy[:, 1].min() * 1920, xy[:, 1].max() * 1920)
 
 
 def test_only_the_main_case_waits_out_of_frame_at_the_depth_of_the_pile():

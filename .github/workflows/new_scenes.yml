@@ -1,0 +1,142 @@
+# Новые 3D-сцены: раз в неделю система сама придумывает одну-две (владелец 25.12: «Да») и рендерит пробные клипы. В ролики они
+# не попадают: сначала клип видит владелец, и только после его «да» рецепт сцены ложится в render3d/invented (render3d/invent keep).
+# Замысел → сотни бросков в физике → правила → лучший → Blender кусками → клип со звуком и лист кадров: на Диск, в служебную
+# папку 3d_new, и в ветку autoedit-reports (там только 3D, без съёмки владельца). Claude не вызывается, платных сервисов нет.
+name: 3D — новые сцены
+
+on:
+  schedule:
+    - cron: "23 5 * * 4"      # четверг: далеко от ночной сборки ролика дня и от воскресного рендера библиотеки
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Именно эти замыслы (через запятую, пусто — следующие по очереди)"
+        type: string
+        default: ""
+      want:
+        description: "Сколько новых сцен"
+        type: string
+        default: "2"
+
+concurrency:
+  group: new-3d-scenes
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # только для листа и рецепта в ветку autoedit-reports
+
+env:
+  BPY_VERSION: "5.3.1"
+  MUJOCO_VERSION: "4.2.0"
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      matrix: ${{ steps.make.outputs.matrix }}
+      count: ${{ steps.make.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Физика
+        run: pip install -q "mujoco==$MUJOCO_VERSION" numpy==2.5.5
+      - name: Придумать
+        id: make
+        env:
+          IN_ONLY: ${{ inputs.only }}
+          IN_WANT: ${{ inputs.want || '2' }}
+        run: python -m render3d.invent make --only "$IN_ONLY" --want "$IN_WANT" --out work/new3d
+      - uses: actions/upload-artifact@v4
+        if: ${{ steps.make.outputs.count != '0' }}
+        with:
+          name: recipes
+          path: work/new3d
+          retention-days: 7
+
+  render:
+    needs: make
+    if: ${{ needs.make.outputs.count != '0' && needs.make.outputs.count != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 12        # из 20 заданий GitHub: остальные — ежедневным запускам и публикации
+      matrix: ${{ fromJSON(needs.make.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Blender (bpy) и OpenCV
+        run: pip install -q "bpy==$BPY_VERSION" opencv-python-headless==5.1.0.95 pillow==13.0.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: recipes
+          path: work/new3d
+      - name: Кадры
+        env:
+          SHOT: ${{ matrix.shot }}
+          COLOR: ${{ matrix.color }}
+          PART: ${{ matrix.part }}
+        run: python -m render3d.invent render "work/new3d/$SHOT" --color "$COLOR" --part "$PART"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.piece }}
+          path: work/new3d/frames
+          retention-days: 2
+          compression-level: 0
+
+  show:
+    needs: [make, render]
+    if: ${{ always() && needs.make.result == 'success' && needs.make.outputs.count != '0' && needs.make.outputs.count != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Кеш ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ffmpeg-btbn
+          key: quality-a-v1-${{ github.run_id }}
+          restore-keys: quality-a-v1-
+      - name: Установить ffmpeg и rclone
+        timeout-minutes: 20
+        run: bash scripts/install_tools.sh
+      - name: Пакеты
+        run: pip install -q opencv-python-headless==5.1.0.95 numpy==2.5.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: recipes
+          path: work/new3d
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          merge-multiple: true
+          path: work/new3d/frames
+      - name: Подключить Google Диск
+        env:
+          GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
+          GDRIVE_OAUTH_TOKEN: ${{ secrets.GDRIVE_OAUTH_TOKEN }}
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: bash scripts/setup_rclone.sh
+      - name: Клипы и листы → Диск
+        run: |
+          homes=()
+          for f in work/new3d/sc_st_*.json; do homes+=("${f%.json}"); done
+          python -m render3d.invent show "${homes[@]}" --put --report work/new3d/report.md
+      - name: Лист и рецепт в ветку autoedit-reports
+        if: always()
+        env:
+          REP_DIR: 3d_new
+        run: bash scripts/push_lib_report.sh work/new3d/report.md work/new3d/sc_st_*.jpg work/new3d/sc_st_*.json work/new3d/sc_st_*.npz
