@@ -50,7 +50,6 @@ FORMAT, VIDEO = "hybrid_film", shelf.TEST_VIDEO
 TEXTS = {"tiktok": "caption_tiktok.txt", "instagram": "caption_instagram.txt", "pinned_comment": "pinned_comment.txt"}
 MAX_BPS = 25_000_000                 # Instagram принимает до 25 Мбит/с
 DAYS_AT_ONCE = 8                     # столько дней проверяем и раскладываем сразу: отказ Диска — это ожидание следующей минуты
-AFTER = 7                            # сколько дней после этого дня помним: соседи на неделе не повторяются (ahead)
 LUFS = (-15.0, -13.0)                # громкость роликов дня — −14
 
 
@@ -145,7 +144,7 @@ def ahead(cfg: dict, days: list[dict], index: dict, shots: list[dict], day: dt.d
     names = functools.cache(lambda: _notes(drive, cfg))
     for date, name in planned(cfg).items():
         gap = (dt.date.fromisoformat(date) - day).days
-        if date in have or not gap or gap > AFTER:
+        if date in have or not gap:
             continue
         try:
             if name in hf.FILMS:
@@ -263,9 +262,12 @@ def _note_at(drive, cfg: dict, name: str, date: str = "", names: list[str] | Non
     return f"{cfg['drive']['state']}/{SEEN}/{own[-1]}" if own else None
 
 
-def _laid_out(caps: dict) -> dict:
-    """Описание в нынешнем виде: первая фраза, что это и где купить, хэштеги (владелец 26.12). Превью, собранное раньше, хранит
-    его одной строкой — новое ложится рядом с роликом без пересборки."""
+def _laid_out(p: dict) -> dict:
+    """Описание готового ролика в нынешнем виде: первая фраза, что это и где купить, хэштеги (владелец 26.12). Собранный
+    раньше хранит его одной строкой — новое ложится рядом с роликом без пересборки; у шутки из запаса и слова берутся
+    оттуда, какими они стоят сейчас (agents/bank.now)."""
+    from agents import bank
+    caps = {**p["memory"]["caption_texts"][0], **bank.now(p["memory"].get("hooks"), p["item"].get("on_screen") or [])}
     return {**caps, **{k: text_check.short_caption(caps[k]) for k in ("tiktok", "instagram") if caps.get(k)}}
 
 
@@ -287,13 +289,14 @@ def ready(drive, cfg: dict, date: str, names: list[str] | None = None) -> Ready:
         raise RuntimeError(f"записи о превью {name} нет")
     if p.get("posted", date) != date:
         raise Off(f"{name} владелец уже выложил {p['posted']}")
-    it, caps = p["item"], _laid_out(p["memory"]["caption_texts"][0])
+    it, caps = p["item"], _laid_out(p)
     if not it.get("publish"):
         raise RuntimeError(f"превью {name} не прошло ворота качества")
 
     def row(folder: str) -> dict:
         return {**it, "id": f"{date}_{shelf.number(folder.rsplit('/', 1)[1]):02d}", "film": name,
                 **({"captions": {k: caps[k] for k in ("tiktok", "instagram")}} if it.get("captions") else {}),
+                **({"pinned_comment": caps["pinned_comment"]} if it.get("pinned_comment") else {}),
                 "files": {k: f"{folder}/{shelf.video(folder) if k == 'music' else v.rsplit('/', 1)[1]}" for k, v in it["files"].items()}}
     return Ready(name, f"{d['done']}/{name}/{VIDEO}", it["duration_s"], list(it.get("on_screen") or []),
                  caps, lambda: {**p["memory"], "caption_texts": [caps], "date": date, "film": name}, row)

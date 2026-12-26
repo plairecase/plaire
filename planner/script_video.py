@@ -315,6 +315,8 @@ CARD_TOP = (270, 285)       # верх карточки: обычное мест
 STRONG_DROP = 2.5           # раскладка на сильные доли может уступить прежней по баллу кадров (повтор дубля стоит 6–8)
 LIGHT_INK = "#F5F4F0"       # «ink» светлой надписи у сцен Blender (render3d/blender_scenes)
 CARD_SLIDE_S = 0.6          # за сколько картинка съезжает вниз, освобождая верх (ровный фон)
+CARD_NUDGE = 90             # на столько px картинка съезжает охотнее, чем карточка становится меньше
+CARD_LOOKS = 8              # во стольких кадрах под карточкой смотрим, где чехол (settle_card)
 
 
 def text_room(text: str, box: tuple[float, float], world: str | None, layout: str = "L1") -> bool:
@@ -342,7 +344,9 @@ def win_box(s: dict, a: float, b: float) -> tuple[float, float]:
 def card_spot(top: float, bot: float, plain: bool = False) -> tuple[int, float, int] | None:
     """Место карточки конца — (верх в px, размер, сдвиг кадра вниз в px): логотип и сайт над чехлом (top, bot — px
     ролика), нет места — под ним; не встаёт обычная — чуть меньше; чехол на весь кадр, а фон ровный (plain) — картинка
-    съезжает вниз. None — места нет нигде."""
+    съезжает вниз; чуть-чуть съехать лучше, чем мельчить кнопку. None — места нет нигде."""
+    shift = math.ceil(CARD_TOP[0] + CARD_H + TEXT_GAP - top)
+    slid = (CARD_TOP[0], 1.0, shift) if plain and bot + shift <= 0.97 * 1920 else None
     for k in CARD_K:
         up = min(CARD_TOP[1], int(top - TEXT_GAP - CARD_H * k))
         if up >= CARD_TOP[0]:
@@ -350,8 +354,9 @@ def card_spot(top: float, bot: float, plain: bool = False) -> tuple[int, float, 
         low = max(CARD_TOP[1], int(bot) + TEXT_GAP)
         if low + CARD_H * k <= TEXT_LOW:
             return low, k, 0
-    shift = math.ceil(CARD_TOP[0] + CARD_H + TEXT_GAP - top)
-    return (CARD_TOP[0], 1.0, shift) if plain and bot + shift <= 0.97 * 1920 else None
+        if slid and shift <= CARD_NUDGE:
+            return slid
+    return slid
 
 
 def _set_card(ef: dict, c: dict, spot: tuple[int, float, int] | None, fps: int) -> None:
@@ -403,6 +408,34 @@ def place_card(plan, sg, box) -> str | None:
     if at is None:
         return "карточка конца: над и под чехлом места нет — логотип поверх чехла, затемнение гуще"
     return "карточка конца под чехлом — сверху он" if at[0] > CARD_TOP[1] else None
+
+
+def settle_card(props: dict, sg, read) -> str | None:
+    """Карточка конца — по настоящему краю чехла: его место на кадрах нарезанного плана (пятно цвета) и камера, с
+    которой план идёт в рендер. Рамка из разметки приблизительная, а наезд и проезд поднимают чехол к строкам (26.12,
+    проба на 4 января: на 35 и ещё на 59 px — угол чехла закрыл «plaire.eu»). Только на ровном фоне: на улице пятно цвета
+    ненадёжно, там место чехла снято глазами (qc/seen → place_card). read(клип, кадр) → кадр BGR."""
+    from planner import visible
+    from planner.motion import pose
+    ef, clips, fps = props.get("endFrame") or {}, props.get("clips") or [], props.get("fps") or 30
+    if not ef.get("card") or ef.get("fixed") or not clips or (sg.world or "") not in PLAIN_WORLDS:
+        return None
+    c = clips[-1]
+    f0, last = max(0, ef["from"] - c["from"]), c["durationInFrames"] - 1
+    look = sorted({round(f0 + (last - f0) * i / CARD_LOOKS) for i in range(CARD_LOOKS + 1)})
+    got = []
+    for f in look:
+        box = visible.extent(visible.blob(read(c, f), sg.color))
+        if box:
+            k, off = pose(c, f, fps)
+            got.append([960 + (y * 1920 - 960) * k + off for y in box])
+    if len(got) < 0.6 * len(look):
+        return f"чехол по кадрам не найден ({len(got)} из {len(look)}) — место прежнее"
+    top, bot = min(y[0] for y in got), max(y[1] for y in got)
+    _set_card(ef, c, card_spot(top, bot, plain=True), fps)
+    px = (c.get("slide") or {}).get("px")
+    return f"чехол по кадрам {top:.0f}–{bot:.0f} px, карточка {ef['top']}–{ef['top'] + CARD_H * ef['size']:.0f} px" \
+        + (f", картинка съезжает на {px} px" if px else "") + (", места нет — затемнение гуще" if ef.get("deep") else "")
 
 
 def on_case(sc: dict, at: float, box: tuple[float, float], c: dict) -> bool:

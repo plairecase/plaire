@@ -1668,6 +1668,14 @@ def main(argv=None) -> int:
                     print(f"  оптический поток {clip['src']}: {e}", flush=True)
                     flows.append({})
             p.cut_angles = motion_mod.camera(p.props["clips"], flows, fps_, rng, p.motion_style)
+        look_ = lambda c_, f_: pose3d.read_frame(REMOTION / "public" / c_["src"], f_ + (c_.get("startFrom") or 0))  # noqa: E731
+        try:                                             # камера посчитана — карточка конца встаёт по настоящему краю чехла
+            from planner.script_video import settle_card
+            at_ = settle_card(p.props, p.segments[-1], look_)
+            if at_:
+                print("  карточка конца: " + at_, flush=True)
+        except Exception as e:                           # noqa: BLE001 — остаётся место, посчитанное до нарезки
+            print(f"  карточка конца: по кадрам не проверена ({type(e).__name__}: {str(e)[:80]})", flush=True)
         # 3D-планы: фон, свет и зерно — по реальному плану перед ними (инструкция 3D, раздел 4)
         for l in p.props.get("threeD") or []:
             if "afterClip" not in l:
@@ -1706,8 +1714,7 @@ def main(argv=None) -> int:
         fill_colors(p)
         text_colors(p)
         try:
-            tone_ = card_tone(p.props, lambda c_, f_: pose3d.read_frame(REMOTION / "public" / c_["src"],
-                                                                        f_ + (c_.get("startFrom") or 0)))
+            tone_ = card_tone(p.props, look_)
             if tone_:
                 print("  карточка конца: " + ("фон светлый — логотип тёмный, без затемнения" if tone_ == "ink"
                                               else "логотип белый с затемнением"), flush=True)
@@ -2931,10 +2938,11 @@ def main(argv=None) -> int:
             return False
         n_ = len(used_all.get("days", []))
         run_scenes = [s_ for s_, i_ in scene_age.items() if i_ > n_]          # сцены роликов этого запуска
-        for d_ in used_all.get("days", [])[-6:] + [{"mid3d": sorted(run_mid), "scenes3d": run_scenes}]:
+        week_ = story_mod.lately(used_all.get("days", []), seen_on, 6)
+        for d_ in week_ + [{"mid3d": sorted(run_mid), "scenes3d": run_scenes}]:
             if set(d_.get("mid3d") or []) & set(hm_.OPEN_MID) or set(d_.get("scenes3d") or []) & set(hm_.OPEN_SCENES):
                 return False
-        return not any(k_ in tr3d_mod.tr.OPENING for day_ in tr_past[-6:] for k_ in day_ or [])
+        return not any(k_ in tr3d_mod.tr.OPENING for day_ in tr3d_mod.history(week_) + tr_past[n_:] for k_ in day_ or [])
 
     def remember_run(p) -> None:
         """Ролик готов — следующий ролик запуска берёт другие дубли, другой мир хука и другой 3D-приём

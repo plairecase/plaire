@@ -386,6 +386,18 @@ def drop(c: dict, scale: float) -> float:
     return float(c.get("offsetY") or 0) * r + (960 - (c.get("pivot") or 960)) * (r - 1)
 
 
+def pose(c: dict, f: float, fps: int) -> tuple[float, float]:
+    """(крупность, насколько картинка ниже обычного, px) в кадре f плана — как рисует ClipLayer.tsx: наезд, его опора,
+    проезд и дрейф камеры. Сдвиг под карточку конца (slide) не входит."""
+    cam, (s0, s1) = c.get("camera"), c.get("pushIn") or [1.0, 1.0]
+    x = min(1.0, max(0.0, f / max(1, c["durationInFrames"])))
+    e = bezier(TOKENS["ease"]["move"], x)
+    k = s0 + (s1 - s0) * (x if cam is None else e)
+    pan, way = (cam or {}).get("pan"), (cam or {}).get("drift")
+    dy = (pan[1] + (pan[3] - pan[1]) * e if pan else 0.0) + (way[1] * f / fps if way else 0.0)
+    return k, drop(c, k) + dy * 19.2                                             # проезд — в % высоты кадра
+
+
 def holds(c: dict, drift: tuple[float, float], fps: int) -> bool:
     """Дрейф не открывает край: в любой момент плана кадр крупнее сдвига. Кадр, сдвинутый под надпись (offsetY), уже стоит
     у самого своего края — запас считается от него (проба 24.12: дрейф вниз открыл сверху чёрные 3–5 точек). У кадра на
@@ -449,7 +461,9 @@ def camera(clips: list[dict], flows: list[dict], fps: int, rng, style: str = "ap
                 dx, dy, roll = own_f[0] / n, own_f[1] / n, mv.get("roll", 0.0) * ROLL_DEG
             else:
                 (dx, dy), roll = mv["pan"], mv.get("roll", 0.0) * ROLL_DEG
-            if c.get("level"):                           # надпись у самого чехла (planner/story): вверх-вниз кадр не едет
+            if c.get("level") or c.get("pack") and dy < 0:
+                # надпись у самого чехла (planner/story) — вверх-вниз кадр не едет; над упаковкой стоят логотип и сайт —
+                # вверх не едет (26.12, проба на 4 января: угол чехла закрыл «plaire.eu»)
                 dx, dy = (1.0 if dx >= 0 else -1.0), 0.0
             s1 = max((c.get("pushIn") or [s0, s0])[1], round(s0 * rng.uniform(*PUSH_MOVE), 3))
             c["pushIn"] = [round(s0, 3), round(s1, 3)]
@@ -464,7 +478,7 @@ def camera(clips: list[dict], flows: list[dict], fps: int, rng, style: str = "ap
             vel[i] = (a * dx / T, a * dy / T)
         elif drift:
             # надпись у самого чехла (level) — вверх-вниз кадр не едет; сдвиг открыл бы край — остаётся ход вбок
-            for way in ([] if c.get("level") else [drift]) + [(drift[0], 0.0)]:
+            for way in ([] if c.get("level") or c.get("pack") and drift[1] < 0 else [drift]) + [(drift[0], 0.0)]:
                 if math.hypot(*way) > 1e-6 and holds(c, way, fps):
                     cam["drift"], vel[i] = list(way), way
                     break

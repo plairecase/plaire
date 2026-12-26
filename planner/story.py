@@ -65,6 +65,7 @@ AGAIN = 4.0                  # в хуке и сразу за ним один и
 OWN_SCENE = 12.0             # тексты написаны под эту сцену (agents/scenes): другая — только если в этой нет места
 BEAT_N = 9                   # номер последнего плана для режиссёра: «заменить план 9» меняет только его
 REAL_EVERY = 3               # студия за 3D-переходом — каждый третий ролик, иначе сцена Blender
+PACK_REST = 3                # студийный дубль под логотипом отдыхает столько дней: у каждого цвета он один (26.12)
 LIB: dict = {}               # 3D-библиотека для вечерних проверок (agents/evening): у утреннего монтажа своя, ctx.lib3d
 ONE = ("The video is one action in time order, cut from one continuous take on purpose: the case is opened with two "
        "condoms inside, stays open, is closed with a click, then a packshot of the closed case carries the logo. Cuts "
@@ -94,25 +95,36 @@ def settings(cfg: dict, preview: bool = False) -> dict | None:
         else None
 
 
+def _age(day: dict, today) -> int | None:
+    """Сколько дней назад вышел ролик дня из памяти; None — даты нет."""
+    import datetime as dt
+    try:
+        return (today - dt.date.fromisoformat(str(day.get("date", ""))[:10])).days
+    except ValueError:
+        return None
+
+
+def lately(days: list[dict], today, n: int) -> list[dict]:
+    """Ролики последних n дней — по датам, а не по местам в памяти: ролик, который выйдет через n дней после этого, лежит в
+    ней рядом с вышедшим за n дней до (planner/release.ahead), и последние шесть записей — уже не шесть дней (26.12)."""
+    return [d for d in days or [] if 0 < (_age(d, today) or 0) <= n]
+
+
 def memory(days: list[dict], today) -> dict:
     """used.json → {"hooks": [(сколько дней назад, id файлов первых планов)], "chains": [(дней назад, id файлов
-    ролика по порядку)], "opens": [сколько дней назад в ролике был раскрытый чехол в 3D]}."""
-    import datetime as dt
-
+    ролика по порядку)], "opens": [сколько дней назад в ролике был раскрытый чехол в 3D], "swept": [… был 3D-переход]}."""
     from planner import hybrid
     from render3d import transitions as tr
-    out = {"hooks": [], "chains": [], "opens": []}
-    for d in days or []:
-        try:
-            age = (today - dt.date.fromisoformat(str(d.get("date", ""))[:10])).days
-        except ValueError:
-            continue
-        if 0 < age <= MEMORY_DAYS:
-            out["hooks"].append((age, {str(x).split("#")[0] for x in d.get("first_shots") or []}))
-            out["chains"].append((age, [str(x).split("#")[0] for x in d.get("segments") or []]))
-            if any(set(d.get(k) or []) & set(opening) for k, opening in
-                   (("scenes3d", hybrid.OPEN_SCENES), ("mid3d", hybrid.OPEN_MID), ("tr3d", tr.OPENING))):
-                out["opens"].append(age)
+    out = {"hooks": [], "chains": [], "opens": [], "swept": []}
+    for d in lately(days, today, MEMORY_DAYS):
+        age = _age(d, today)
+        out["hooks"].append((age, {str(x).split("#")[0] for x in d.get("first_shots") or []}))
+        out["chains"].append((age, [str(x).split("#")[0] for x in d.get("segments") or []]))
+        if any(set(d.get(k) or []) & set(opening) for k, opening in
+               (("scenes3d", hybrid.OPEN_SCENES), ("mid3d", hybrid.OPEN_MID), ("tr3d", tr.OPENING))):
+            out["opens"].append(age)
+        if d.get("tr3d"):
+            out["swept"].append(age)
     return out
 
 
@@ -565,15 +577,20 @@ def _middle(b2: dict, h: dict, a: tuple[float, float], e: dict, xc: float, own: 
 
 
 # ------------------------------------------------------------------ упаковка: закрытый чехол, логотип, сайт
-def want_real(ctx) -> bool:
+def want_real(ctx, color: str | None = None) -> bool:
     """Сегодня упаковка — студия за 3D-переходом? Каждый real_every-й ролик («иногда переходы с 3д моделью», владелец
-    22.12); остальные дни — сцена Blender."""
+    22.12); остальные дни — сцена Blender. Соседи считаются по дням, с обеих сторон (lately). И не тогда, когда этот же
+    студийный дубль стоит под логотипом рядом: с 29 декабря по 8 января все шесть роликов с коричневым чехлом кончались
+    одним и тем же кадром."""
     st = getattr(ctx, "story", None) or {}
     past = st.get("tr3d")
     if past is None:
         return False
     n = int(st.get("real_every") or REAL_EVERY)
-    return len(past) >= n - 1 and not any(past[-(n - 1):] if n > 1 else [])
+    if len(past) < n - 1 or any(past[-(n - 1):] if n > 1 else []) or any(age < n for age in st.get("swept") or ()):
+        return False
+    mine = {s["file"]["id"] for s in ctx.shots if _closed(ctx, s, color)} if color else set()
+    return not any(age <= PACK_REST and mine & set(ids) for age, ids in st.get("chains") or ())
 
 
 def _closed(ctx, s: dict, color: str | None) -> bool:
@@ -656,7 +673,7 @@ def build(ctx, script: dict, unit: float, bpm: float) -> tuple[dict, dict, float
     sc = shape(script)
     if sc is None:
         return None
-    real = want_real(ctx)
+    real = want_real(ctx, sc.get("color"))
     got = pick(sc, ctx.shots, ctx, unit, bpm, real)
     act = bool(got["ok"] and got["chosen"][1].get("lib3d"))
     if not got["ok"]:

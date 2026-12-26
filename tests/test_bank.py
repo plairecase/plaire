@@ -69,6 +69,14 @@ def test_the_caption_is_one_phrase():
     assert not cut, cut
 
 
+def test_comments_under_the_video_do_not_repeat_each_other():
+    """31 декабря «What's first on your list?», 1 января «What's new on your list?» — проверка выпуска назвала это повтором (26.12)."""
+    from qc import captions
+    alike = [(a["id"], b["id"]) for i, a in enumerate(ITEMS) for b in ITEMS[i + 1:]
+             if captions.similarity(a["pinned"], b["pinned"]) >= captions.SIMILAR]
+    assert not alike, alike
+
+
 @pytest.mark.parametrize("line,why", [("Baby steps.", "поговорка"), ("Good talk.", "поговорка"), ("Case closed.", "поговорка"), ("Better prepared.", None)])
 def test_a_saying_is_not_a_last_line(line, why):
     e = next(x for x in ITEMS if x["id"] == "newme")

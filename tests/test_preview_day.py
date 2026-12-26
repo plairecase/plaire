@@ -95,13 +95,14 @@ def test_what_comes_out_right_after_is_remembered_too():
                      {"tracks": [f"{n}.mp3"], "scenes3d": [f"sc_{n}"], "caption_texts": [{}], "hooks": [f"2027-01-0{n}_bank_joke{n}_cognac:hook"]})
     got = evening.by_morning(disk, cfg, [], {}, SHOTS, D(2027, 1, 4), day)
     assert [(d["date"], d.get("after"), d["tracks"]) for d in got] == [
+        ("2026-12-21", "2027-01-20", ["20.mp3"]),                          # и через две недели: 29 декабря и 6 января взяли одну песню (26.12)
         ("2027-01-02", "2027-01-08", ["8.mp3"]), ("2027-01-04", "2027-01-06", ["6.mp3"]), ("2027-01-04", None, ["4.mp3"])]        # вчерашний — последним
     assert release.ahead(cfg, got, {}, SHOTS, day, disk) == []                                                                   # второй раз не добавится
-    assert set(bank.shown(got, day)) == {"joke4", "joke6", "joke8"}
+    assert set(bank.shown(got, day)) == {"joke4", "joke6", "joke8", "joke20"}
     # по цвету и формату соседний день узнают из его записи, а не из старого сценария: план дней 25.12 сдвинулся
     state = {"archive": [], "used": {"days": got}}
     assert evening.beside(state, day, {"2027-01-06": {"script": {"color": "black"}}, "2027-01-04": {"script": {"color": "black"}}}) is state
-    assert "near" in evening.beside({**state, "used": {"days": got[:1]}}, day, {"2027-01-04": {"script": {"color": "black"}}})
+    assert "near" in evening.beside({**state, "used": {"days": got[:2]}}, day, {"2027-01-04": {"script": {"color": "black"}}})
 
 
 def test_a_planned_day_does_not_count_as_a_transition():

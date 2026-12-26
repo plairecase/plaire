@@ -581,6 +581,60 @@ def test_directors_caption_zone_never_covers_the_case():
     assert on_case(sc, 300, (0.3, 0.7), {"pushIn": [1.0, 1.4]})                        # наезд поднимет чехол к надписи
 
 
+def _studio_end(top: int, camera: dict | None = None, color: str = "cognac", **ef):
+    """Последний план: чехол на светлой бумаге, верх чехла на top px, внизу — на top + 640. → (props, кусок, чтение кадра)."""
+    from types import SimpleNamespace as NS
+    import numpy as np
+    fr = np.full((1920, 1080, 3), (222, 232, 238), np.uint8)
+    fr[top:top + 640, 230:850] = (24, 72, 132) if color == "cognac" else (24, 24, 26)
+    c = {"from": 222, "durationInFrames": 74, "pushIn": [1.0, 1.066], "pack": True, **({"camera": camera} if camera else {})}
+    return ({"fps": 30, "clips": [{"from": 0, "durationInFrames": 222}, c],
+             "endFrame": {"card": True, "from": 240, "durationInFrames": 56, "top": 285, "size": 1.0, **ef}},
+            NS(world="studio_paper", color=color), lambda c_, f: fr)
+
+
+@pytest.mark.parametrize("color", ["cognac", "black"])
+@pytest.mark.parametrize("top", [560, 610, 640, 676, 720])
+@pytest.mark.parametrize("pan", [-3.0, 0.0, 3.0])
+def test_card_never_touches_the_case_at_the_end(color, top, pan):
+    """26.12, проба на 4 января: рамка чехла из разметки и камера, едущая вверх, — угол чехла закрыл «plaire.eu»."""
+    from planner.motion import pose
+    from planner.script_video import CARD_H, CARD_TOP, settle_card
+    props, sg, read = _studio_end(top, {"pan": [0.0, 0.0, 0.4, pan]}, color)
+    assert "чехол по кадрам" in settle_card(props, sg, read)
+    ef, c = props["endFrame"], props["clips"][-1]
+    assert ef["size"] == 1.0 and CARD_TOP[0] <= ef["top"] <= CARD_TOP[1]
+    for f in range(30, 74):                                # картинка съехала — и до конца ролика чехол ниже карточки
+        k, off = pose(c, f, 30)
+        assert 960 + (top - 960) * k + off + (c.get("slide") or {}).get("px", 0) >= ef["top"] + CARD_H + 24, f
+
+
+def test_card_keeps_its_place_when_the_case_is_not_found():
+    from planner.script_video import settle_card
+    import numpy as np
+    props, sg, _ = _studio_end(676)
+    was = dict(props["endFrame"])
+    assert "не найден" in settle_card(props, sg, lambda c, f: np.full((1920, 1080, 3), 235, np.uint8)) and props["endFrame"] == was
+    for change in ({"world": "street_hands"}, {}):         # на улице место снято глазами, у 3D-сцены верх пуст нарочно
+        props, sg, read = _studio_end(560, **({} if change else {"fixed": True}))
+        sg.__dict__.update(change)
+        was = dict(props["endFrame"])
+        assert settle_card(props, sg, read) is None and props["endFrame"] == was
+    assert settle_card({"fps": 30, "clips": [{}], "endFrame": None}, sg, read) is None
+
+
+def test_camera_does_not_lift_the_case_to_the_logo():
+    """Прошлый план кончился движением вверх — под карточкой конца камера идёт вбок, а не за ним."""
+    import random
+    from planner import motion
+    for pack in (True, False):
+        clips = [{"from": 0, "durationInFrames": 90, "pushIn": [1.0, 1.04], "role": "a"},
+                 {"from": 90, "durationInFrames": 74, "pushIn": [1.0, 1.04], "role": "endcard", **({"pack": True} if pack else {})}]
+        motion.camera(clips, [{"end": (0.2, -4.0)}, {"start": (0.0, 0.0)}], 30, random.Random(3))
+        pan = clips[1]["camera"]["pan"]
+        assert (pan[3] == 0 and abs(pan[2]) > 0.4) if pack else pan[3] < -0.4
+
+
 def test_end_card_stands_where_the_case_is_not():
     """Репетиция 22.12 (_xmas_TEST/44): логотип в конце лёг на раскрытый чехол."""
     from types import SimpleNamespace as NS
@@ -594,6 +648,7 @@ def test_end_card_stands_where_the_case_is_not():
     y, k, shift = card_spot(330, 1500, plain=True)                                     # ровный фон — картинка едет вниз
     assert y == CARD_TOP[0] and 330 + shift - TEXT_GAP >= y + CARD_H * k and 1500 + shift <= 0.97 * 1920
     assert card_spot(330, 1800, plain=True) is None                                    # ниже некуда: чехол ушёл бы за край
+    assert card_spot(600, 1300, plain=True) == (CARD_TOP[0], 1.0, 54)                  # чуть съехать — а не мельчить кнопку
 
     def plan():
         return NS(props={"fps": 30, "endFrame": {"card": True, "top": 300, "from": 220},

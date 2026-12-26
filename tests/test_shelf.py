@@ -219,6 +219,23 @@ def test_an_old_one_line_caption_is_laid_out_anew(disk):
     assert one.memory()["caption_texts"] == [one.caps] and one.item("2026-12-28/28 декабря")["captions"]["instagram"] == one.caps["instagram"]
 
 
+def test_a_finished_video_takes_its_description_from_the_stock(disk):
+    """26.12: у 1 января повторялся закреплённый комментарий. Строку правят в запасе, ролик не пересобирают."""
+    from agents import bank
+    e = next(x for x in bank.items() if x["id"] == "newme")
+    preview(disk, 45, script="newme")
+    at = "_autoedit_state/previews/2026-12-28_45.json"
+    p, cfg = disk.read_json(at, None), {**CFG, "releases": {D28.isoformat(): "_agents_TEST/45"}}
+    p["item"]["pinned_comment"] = "Old one? 👇"
+    was = release.ready(disk, cfg, D28.isoformat()).caps["tiktok"]                             # на экране другой хук — и слова прежние
+    assert not was.startswith(e["caption"])
+    p["item"]["on_screen"] = [e["hook"], e["inside"], e["end"]]
+    disk.put(at, p)
+    one = release.ready(disk, cfg, D28.isoformat())
+    assert one.caps["tiktok"].startswith(e["caption"] + "\n\n") and one.caps["tiktok"].endswith(e["tag"]) and one.caps["pinned_comment"] == e["pinned"]
+    assert one.item("2026-12-28/28 декабря")["pinned_comment"] == e["pinned"] and one.memory()["caption_texts"] == [one.caps]
+
+
 def test_changed_caption_or_file_is_laid_again(laid, tmp_path):
     at = "_autoedit_state/previews/2026-12-28_44.json"
     p = laid.read_json(at, None)

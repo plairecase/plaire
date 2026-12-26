@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FILE = ROOT / "agents/bank.json"
 MEMORY = "agents/bank.json"          # в _autoedit_state на Диске
 FORMAT = "punchline"
+ID = re.compile(r"_bank_([a-z0-9]+)_")   # id сценария из запаса — <дата>_bank_<id>_<цвет>
 UNITS = (5, 4, 5, 2)                 # хук, внутри, развязка (с карточкой конца), луп — 16 долей
 # проверкам готового ролика: три строки — одно сообщение, хук намеренно не договаривает
 NOTE = ("The on-screen text is one message in three lines on purpose: the hook speaks to the viewer while the case opens, the "
@@ -42,16 +43,27 @@ def items() -> list[dict]:
     return json.loads(FILE.read_text(encoding="utf-8"))["scripts"]
 
 
+def captions(e: dict) -> dict:
+    text = f"{e['caption']} plaire.eu #plaire #condomcase {e['tag']}"
+    return {"tiktok": text, "instagram": text, "pinned_comment": e["pinned"]}
+
+
+def now(hooks: list, screens: list[str]) -> dict:
+    """Описание и закреплённый комментарий готового ролика — какими они стоят в запасе сейчас: поправили строку, и
+    пересобирать ролик не надо. hooks — id сценариев из его записи. Пусто — он не из запаса, или на экране уже не эта шутка."""
+    ids = {m[1] for h in hooks or [] if (m := ID.search(str(h or "")))}
+    return next((captions(e) for e in items() if e["id"] in ids and screens and screens[0] == e["hook"]), {})
+
+
 def raw(e: dict, cfg: dict, color: str, world: str, scene: dict | None = None) -> dict:
     """Запись запаса → кандидат в той же форме, что отдаёт сценарист (дальше writer.to_script и checks.check).
     scene — сцена дня (agents/scenes), в которой шутка прозвучит: утром монтаж берёт её дубль."""
     skel = fm.catalogue(cfg)[FORMAT]["skeleton"]
-    cap = f"{e['caption']} plaire.eu #plaire #condomcase {e['tag']}"
     return {"format": FORMAT, "color": color, "world": world, "hook_mechanic": e["mechanic"], "hook_options": [],
             "hook": e["hook"], "hook_backup": "", "angle": e["angle"],
             "beats": [{"role": r, "need": nds[0] if nds else "none", "units": u, "on_screen": t}
                       for (r, nds), u, t in zip(skel, UNITS, (e["hook"], e["inside"], e["end"], ""))],
-            "visual_pack": {**VISUAL, "cut_style": ("zoom_blur", "zoom_spin")[sum(map(ord, e["id"])) % 2]}, "captions": {"tiktok": cap, "instagram": cap, "pinned_comment": e["pinned"]},
+            "visual_pack": {**VISUAL, "cut_style": ("zoom_blur", "zoom_spin")[sum(map(ord, e["id"])) % 2]}, "captions": captions(e),
             "why": f"запас «{e['id']}»", "story": e["angle"],
             **({"scene": scene["id"], "take": scene["take"], "place": scene["place"], "see": scene["see"],
                 "act3d": scene.get("act3d") or False} if scene else {})}
@@ -72,7 +84,7 @@ def shown(days: list[dict], day: dt.date) -> dict:
     out = {}
     for d in days or []:
         for h in d.get("hooks") or []:
-            m = re.search(r"_bank_([a-z0-9]+)_", str(h or ""))
+            m = ID.search(str(h or ""))
             if m and d.get("date") != day.isoformat():
                 out[m[1]] = d.get("date")
     return out

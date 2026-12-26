@@ -313,9 +313,30 @@ def test_every_third_video_ends_in_the_studio_behind_a_3d_transition():
     assert story.want_real(ctx(sh, past=[[], []])) and not story.want_real(ctx(sh, past=[["tr_slam"], []]))
     p = build(sh, past=[[], []])
     assert p.segments[-1].name == "st.mov" and p.props["clips"][-1]["pack"]
-    # студии этого цвета нет — ролик всё равно собирается, со сценой Blender
-    p2 = build([take("a", WHOLE)], past=[[], []])
-    assert p2.segments[-1].name.startswith("lib3d/")
+
+
+def test_neighbours_are_counted_by_days_on_both_sides():
+    """26.12: ролик собирали посреди готовых. Записи соседей с обеих сторон лежат в памяти вперемешку — «последние две»
+    были одним днём, и шесть роликов с коричневым чехлом подряд кончались одним студийным кадром."""
+    import datetime as dt
+    sh = [take("a", WHOLE), studio()]
+    c = ctx(sh, past=[["tr_cards"], ["tr_hover"], [], []])
+    c.story["swept"] = [2, 2]                              # переход был два дня назад и будет через два дня
+    assert not story.want_real(c, "black")
+    c.story["swept"] = [3]
+    assert story.want_real(c, "black")
+    for age, real_ in ((story.PACK_REST, False), (story.PACK_REST + 1, True)):
+        c.story["chains"] = [(age, ["a", "st"])]           # тот же студийный дубль под логотипом рядом
+        assert story.want_real(c, "black") is real_ and story.want_real(c, "cognac")
+    days = [{"date": "2026-12-20"}, {"date": "2026-12-23", "after": "2026-12-29", "tr3d": ["tr_fly"]}, {"date": "2026-12-25", "tr3d": []},
+            {"date": "2026-12-26"}, {"date": "?"}]
+    assert story.lately(days, dt.date(2026, 12, 26), 3) == days[1:3]
+    assert story.memory(days, dt.date(2026, 12, 26))["swept"] == [3]
+
+
+def test_without_a_studio_take_the_scene_closes_the_video():
+    """Студии этого цвета нет — ролик всё равно собирается, со сценой Blender."""
+    assert build([take("a", WHOLE)], past=[[], []]).segments[-1].name.startswith("lib3d/")
 
 
 def test_hybrid_puts_no_other_3d_into_the_action():
@@ -354,7 +375,7 @@ def test_settings_and_memory():
     import datetime as dt
     m = story.memory([{"date": "2026-12-20", "first_shots": ["f1#0.00-3.00"], "segments": ["f1#0-1", "f1#1-2"]},
                       {"date": "2026-11-01", "first_shots": ["f2#0.00-3.00"]}, {"date": "?"}], dt.date(2026, 12, 23))
-    assert m == {"hooks": [(3, {"f1"})], "chains": [(3, ["f1", "f1"])], "opens": []}
+    assert m == {"hooks": [(3, {"f1"})], "chains": [(3, ["f1", "f1"])], "opens": [], "swept": []}
 
 
 def test_takes_seen_by_eye_know_whose_hands_they_are():
