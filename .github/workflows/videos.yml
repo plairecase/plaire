@@ -178,7 +178,10 @@ jobs:
       - name: Модели вырезания (обложки v3)
         continue-on-error: true     # не скачались — обложка соберётся запасным путём (GrabCut, без студийных фонов)
         timeout-minutes: 10
-        run: python -c "from covers.segment import _session as s; s('birefnet-general'); s('isnet-general-use')"
+        run: |
+          python -c "import json; raise SystemExit(not json.load(open('config.json')).get('covers', {}).get('enabled', True))" \
+            || { echo "обложки выключены (config covers.enabled) — модели не нужны"; exit 0; }
+          python -c "from covers.segment import _session as s; s('birefnet-general'); s('isnet-general-use')"
 
       - name: Кеш исходников (не качать с Диска заново)
         uses: actions/cache@v4
