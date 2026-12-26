@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from analyze import drive                      # noqa: E402
-from qc import inside                          # noqa: E402
+from qc import inside, seen                    # noqa: E402
 
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 TW, TH_ = 108, 192                             # миниатюра 9:16
@@ -114,7 +114,7 @@ def main(argv=None) -> int:
         hdr = bool((f.get("probe") or {}).get("hdr"))
         e = mp.get(sh["id"])
         if a.force or not e or e.get("v") != inside.VERSION:
-            e = inside.scan(src, sh, hdr, lab)
+            e = inside.scan(src, sh, hdr, seen.labeler(f["name"], sh) or lab)      # буквы дубля проверены глазами — модель не нужна
             if e is None:
                 print(f"{f['name']} {sh['start']:.1f}–{sh['end']:.1f}: нет меток (кадры не прочитались, потолок "
                       f"цены ${lab.cap:.2f} или ответ не по схеме)", flush=True)
