@@ -317,6 +317,8 @@ LIGHT_INK = "#F5F4F0"       # «ink» светлой надписи у сцен 
 CARD_SLIDE_S = 0.6          # за сколько картинка съезжает вниз, освобождая верх (ровный фон)
 CARD_NUDGE = 90             # на столько px картинка съезжает охотнее, чем карточка становится меньше
 CARD_LOOKS = 8              # во стольких кадрах под карточкой смотрим, где чехол (settle_card)
+CARD_HALF = 190             # половина ширины строк карточки под логотипом, px
+CARD_COVER = 0.003          # чехол закрыл больше этой доли карточки — брак (card_covered)
 
 
 def text_room(text: str, box: tuple[float, float], world: str | None, layout: str = "L1") -> bool:
@@ -436,6 +438,20 @@ def settle_card(props: dict, sg, read) -> str | None:
     px = (c.get("slide") or {}).get("px")
     return f"чехол по кадрам {top:.0f}–{bot:.0f} px, карточка {ef['top']}–{ef['top'] + CARD_H * ef['size']:.0f} px" \
         + (f", картинка съезжает на {px} px" if px else "") + (", места нет — затемнение гуще" if ef.get("deep") else "")
+
+
+def card_covered(frames: list, ef: dict | None, color: str) -> list[str]:
+    """Готовый файл: чехол не заходит на логотип, кнопку и сайт. frames — кадры последней секунды (BGR). На тринадцати
+    роликах 26.12 сработало на одном — том самом, где угол чехла закрыл «plaire.eu» (12–34 % строки), у остальных ноль."""
+    from planner import visible
+    if not (ef or {}).get("card") or ef.get("deep") or color not in ("cognac", "black"):
+        return []                                             # deep — места нет, кадр под карточкой нарочно притушен
+    y0, y1, half = ef["top"], ef["top"] + CARD_H * ef["size"], CARD_HALF * ef["size"]
+    most = 0.0
+    for m in filter(lambda x: x is not None, (visible.blob(fr, color) for fr in frames)):
+        h, w = m.shape[:2]
+        most = max(most, float(m[int(y0 / 1920 * h):int(y1 / 1920 * h), int((540 - half) / 1080 * w):int((540 + half) / 1080 * w)].mean()))
+    return [f"чехол заходит на карточку конца ({100 * most:.1f} % её места)"] if most > CARD_COVER else []
 
 
 def on_case(sc: dict, at: float, box: tuple[float, float], c: dict) -> bool:

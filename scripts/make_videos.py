@@ -1920,6 +1920,9 @@ def main(argv=None) -> int:
         dark_ = [(c["from"] / fps_, (c["from"] + c["durationInFrames"]) / fps_) for c in p.props["clips"]
                  if str(c.get("lib3d", "")).startswith("dark_")]
         errs += edge_bands(final, fps_, dark_)
+        if (p.props.get("endFrame") or {}).get("card") and p.segments:
+            from planner.script_video import card_covered
+            errs += card_covered(_frames(final, list(range(-31, 0, 6)))[0], p.props["endFrame"], p.segments[-1].color)
         # HyperFrames: независимый взгляд на готовый файл — склейки и где на кадре текст (замечания в отчёт)
         try:
             from qc import hf_check

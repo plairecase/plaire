@@ -609,6 +609,19 @@ def test_card_never_touches_the_case_at_the_end(color, top, pan):
         assert 960 + (top - 960) * k + off + (c.get("slide") or {}).get("px", 0) >= ef["top"] + CARD_H + 24, f
 
 
+@pytest.mark.parametrize("color", ["cognac", "black"])
+def test_finished_video_with_the_case_over_the_site_is_refused(color):
+    """Последняя проверка — по готовому файлу: сборки с 9 января никто не смотрит до понедельника."""
+    from planner.script_video import card_covered
+    ef = {"card": True, "top": 285, "size": 1.0}
+    ok, bad = (_studio_end(top, color=color)[2](None, 0) for top in (645, 610))
+    assert card_covered([ok, ok], ef, color) == [] and "карточку конца" in card_covered([ok, bad], ef, color)[0]
+    assert card_covered([bad], {**ef, "deep": True}, color) == [] == card_covered([bad], None, color) == card_covered([bad], {"top": 285}, color)
+    import inspect
+    from scripts import make_videos
+    assert "errs += card_covered(_frames(final" in inspect.getsource(make_videos)      # и сборка её зовёт
+
+
 def test_card_keeps_its_place_when_the_case_is_not_found():
     from planner.script_video import settle_card
     import numpy as np
