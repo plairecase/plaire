@@ -99,7 +99,8 @@ def pick_accent(text: str, wanted: str | None) -> int | None:
                 return i
     if not ws:
         return None
-    return max(range(len(ws)), key=lambda i: (ws[i] in ("condom", "condoms"), ws[i] in NUMBERS, root[i] not in PLAIN, len(ws[i]), i))
+    return max(range(len(ws)), key=lambda i: (ws[i] in ("condom", "condoms"), ws[i] in NUMBERS, ws[i] in ("case", "cases"),
+                                              root[i] not in PLAIN, len(ws[i]), i))
 
 
 def name_pair(text: str, i: int | None) -> int | None:
