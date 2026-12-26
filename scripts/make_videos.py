@@ -361,7 +361,7 @@ def card_tone(props: dict, read) -> str | None:
     логотип требовал серой тени на полкадра, светлый фон от неё грязнел (проба 22.12). Иначе — белые с тенью, как было.
     Сцена Blender: тот цвет, который виднее в худшем месте, и без тени, если контраста хватает, — от тени тускнела вся
     светлая сцена (ролик 23.12, круглый стол).
-    Смотрим полосу под логотипом, кнопкой и сайтом в трёх кадрах; выше края съехавшей картинки — поле цвета её верхних строк.
+    Смотрим полосу под логотипом, его подписью, кнопкой и сайтом в трёх кадрах; выше края съехавшей картинки — поле цвета её верхних строк.
     read(клип, кадр) → кадр BGR. → "ink" / "white" или None (карточки нет)."""
     import cv2
     ef, clips = props.get("endFrame") or {}, props.get("clips") or []
@@ -370,7 +370,8 @@ def card_tone(props: dict, read) -> str | None:
     c, fps, size = clips[-1], props.get("fps") or 30, ef.get("size") or 1.0
     w = ((500 if ef.get("cta") else 520) if ef.get("logo") else 440) * size                            # размеры — как в EndFrame.tsx
     h = w * (ef.get("logoAspect") or 0.2513) if ef.get("logo") else w * 100 / 488.55
-    y0, y1 = (ef.get("top") or 300) - 12, (ef.get("top") or 300) + h + (200 if ef.get("cta") else 98) * size
+    rows = (64 if ef.get("what") else 0) + (164 if ef.get("cta") else 88)                              # что это, кнопка, сайт
+    y0, y1 = (ef.get("top") or 300) - 12, (ef.get("top") or 300) + h + rows * size
     f0, last = ef["from"] - c["from"], c["durationInFrames"] - 1
     s0, s1 = c.get("pushIn") or [1.0, 1.0]
     off = float(c.get("offsetY") or 0) + float((c.get("slide") or {}).get("px") or 0)
@@ -468,12 +469,14 @@ def text_colors(p, read=None) -> None:
         acc = (sc.get("motion") or {}).get("accent") or {}
         flat = [(w, k) for k, row in enumerate(words) for w in row]
         if acc.get("preset") == "color_sweep" and (sc["color"] == "white" or sc.get("glow")) and acc.get("word", 99) < len(flat):
-            (_, x_, w_), k = flat[acc["word"]]
-            if sc.get("layout") == "L3":               # строки по центру
-                x_ += (840 - words[k][-1][1] - words[k][-1][2]) / 2
-            lost = max(accent_lost(under(top + k * step + 12, top + k * step + 96, 120 + x_, 120 + x_ + w_, i=i),
-                                   (sc.get("scrimAlpha") or 0.38) if sc.get("scrim") else 0.0,
-                                   *(("cognac", sc["glow"][3]) if sc.get("glow") else ())) for i in range(len(frs)))
+            lost = 0.0
+            for n_ in (acc["word"], *([acc["pair"]] if acc.get("pair", 99) < len(flat) else [])):       # «condom case» — оба слова
+                (_, x_, w_), k = flat[n_]
+                if sc.get("layout") == "L3":           # строки по центру
+                    x_ += (840 - words[k][-1][1] - words[k][-1][2]) / 2
+                lost = max(lost, *(accent_lost(under(top + k * step + 12, top + k * step + 96, 120 + x_, 120 + x_ + w_, i=i),
+                                               (sc.get("scrimAlpha") or 0.38) if sc.get("scrim") else 0.0,
+                                               *(("cognac", sc["glow"][3]) if sc.get("glow") else ())) for i in range(len(frs))))
             if lost > ACCENT_LOST:
                 # цвет акцента сливается с фоном — слово остаётся как все, под ним чертится линия (та же система)
                 acc.update(preset="underline_draw",
@@ -2301,9 +2304,10 @@ def main(argv=None) -> int:
             card_logo = logo_mod.fetch(hyb_cfg["logo_url"], REMOTION / "public" / "brand_logo" / "plaire.png")
         ctx.end_card = {"site": (json.loads((ROOT / "brand.json").read_text()).get("product") or {}).get("site") or "",
                         "logo": "brand_logo/plaire.png" if card_logo else None,
-                        "aspect": (card_logo or {}).get("aspect"), "cta": card_cfg.get("cta") or None}
+                        "aspect": (card_logo or {}).get("aspect"), "what": card_cfg.get("what") or None,
+                        "cta": card_cfg.get("cta") or None}
         print(f"  карточка конца: включена; логотип — {'файл владельца' if card_logo else 'векторный PLAIRE'}"
-              + (f"; кнопка «{card_cfg['cta']}»" if card_cfg.get("cta") else ""), flush=True)
+              + "".join(f"; {name_} «{card_cfg[k_]}»" for k_, name_ in (("what", "под ним"), ("cta", "кнопка")) if card_cfg.get(k_)), flush=True)
     # Блок 2 (критик 21.12): 2–3 надписи, одна система шрифта, звук только на событиях — block2.enabled для роликов
     # дня, block2.preview — только в тестовых прогонах (preview:…), пока не проверено
     ctx.block2 = block2_mod.settings(cfg, preview)
@@ -2353,7 +2357,7 @@ def main(argv=None) -> int:
         if getattr(p, "script", None):
             # ролик по сценарию: подписи написал сценарист — монтажёр их не меняет, только проверяет
             cap = p.script.get("captions") or {}
-            # описания всегда короткие (владелец 18.12): одна строка + plaire.eu + 3 хэштега — уже короткие не меняются
+            # описания короткие (владелец 18.12, 21.12) и говорят, где купить (26.12): text_check.short_caption; готовые не меняются
             tt, ig = text_check.short_caption(cap.get("tiktok", "")), text_check.short_caption(cap.get("instagram", ""))
             screens = [sc["text"].replace(" / ", " ") for sc in p.props["screens"]]
             errs = text_check.check_caption(tt, "tiktok", screens) + text_check.check_caption(ig, "instagram", screens)

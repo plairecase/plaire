@@ -208,6 +208,15 @@ def test_failed_check_does_not_remove_the_laid_video(laid, monkeypatch, tmp_path
     assert laid.f[f"{HOME}/28 декабря.mp4"] == b"v" * 50 and not laid.bin
 
 
+def test_an_old_one_line_caption_is_laid_out_anew(disk):
+    """26.12: готовые ролики хранят описание прежним видом — рядом с роликом ложится новый: фраза, где купить, хэштеги."""
+    preview(disk, 45)
+    one = release.ready(disk, {**CFG, "releases": {D28.isoformat(): "_agents_TEST/45"}}, D28.isoformat())
+    said = one.caps["tiktok"].split("\n\n")
+    assert said[0] == "Table for two, please." and "plaire.eu" in said[1] and "ink in bio" in said[1] and said[2] == "#plaire #condomcase #couplegoals"
+    assert one.memory()["caption_texts"] == [one.caps] and one.item("2026-12-28/28 декабря")["captions"]["instagram"] == one.caps["instagram"]
+
+
 def test_changed_caption_or_file_is_laid_again(laid, tmp_path):
     at = "_autoedit_state/previews/2026-12-28_44.json"
     p = laid.read_json(at, None)

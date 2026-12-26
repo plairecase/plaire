@@ -188,7 +188,7 @@ def test_xmas_check_script_accepts_short_captions_for_every_day():
 
 
 def test_every_holiday_script_validates_with_hook_only_captions():
-    """Владелец 21.12 «максимально коротким»: в описании остаётся только хук, «condom case» несёт #condomcase.
+    """Владелец 21.12 «максимально коротким»: от текста сценария в описании остаётся только первая фраза.
     Праздничный сценарий без слова «condom» в первых двух надписях проходил по описанию — без этого правила 10 из
     28 роликов (x17a, x18b, x22a …) не собрались бы («в первых двух надписях нет слова»)."""
     import datetime as dt
@@ -205,8 +205,8 @@ def test_every_holiday_script_validates_with_hook_only_captions():
                 unit = 60.0 / PACES[sc["visual_pack"]["pace"]]
                 assert script_video.validate(sc, unit) == [], (d, sc["plan_id"])
                 cap = sc["captions"]["tiktok"]
-                assert cap.count("#") == 3 and " plaire.eu #plaire #condomcase #" in cap, cap
-                assert len(cap.split(" plaire.eu ")[0]) <= 60, cap                    # только хук
+                assert cap.count("#") == 3 and "\n\n#plaire #condomcase #" in cap and "plaire.eu" in cap, cap
+                assert len(cap.split("\n\n")[0]) <= 60, cap                            # только хук
 
 
 def test_cut_angle_warning_skips_cuts_into_3d_stage():

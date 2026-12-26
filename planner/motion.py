@@ -102,6 +102,15 @@ def pick_accent(text: str, wanted: str | None) -> int | None:
     return max(range(len(ws)), key=lambda i: (ws[i] in ("condom", "condoms"), ws[i] in NUMBERS, root[i] not in PLAIN, len(ws[i]), i))
 
 
+def name_pair(text: str, i: int | None) -> int | None:
+    """«condom case» — название вещи: цвет ложится на оба слова (владелец 26.12: «чтобы человек понял, что это кейс для
+    презервативов»). → индекс второго слова или None."""
+    ws = words_of(text)
+    if i is None or i + 1 >= len(ws) or ws[i].lower() != "condom" or _STRIP.sub("", ws[i + 1]).lower() not in ("case", "cases"):
+        return None
+    return i + 1
+
+
 def _next_beat(f: float, beat: float) -> int:
     return int(math.ceil(f / beat - 1e-6) * beat + 0.5) if beat > 0 else int(round(f))
 
@@ -262,7 +271,8 @@ def assign(screens: list[dict], style: str, unit: float, fps: int, rng, script_b
             # одна система (Блок 2): мягкий градиент под белым текстом в любом стиле (MotionText рисует его у apple)
             "style": "apple" if uniform else style,
             "enter": {"preset": enter, "start": e_start, "land": land, "frames": ef, **({"spring": espring} if espring else {})},
-            "accent": {"preset": accent, "word": widx, "start": a_start, "land": a_land} if accent else None,
+            "accent": {"preset": accent, "word": widx, **({"pair": pair} if (pair := name_pair(sc["text"], widx)) else {}),
+                       "start": a_start, "land": a_land} if accent else None,
             "exit": {"preset": exit_, "start": x_start, "end": n} if exit_ else None,
             # 17.12 (вечер): без дрейфа — медленный сдвиг на доли пикселя за кадр читался как дрожание букв
             "drift": {"dir": -1 if i % 2 == 0 else 1, "pct_per_s": 0.0},

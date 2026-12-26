@@ -172,7 +172,7 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
       const p = frame < t0 ? 0 : appleSpring({frame, fps, preset: e.spring ?? 'snappy', delay: t0});
       st = {...st, opacity: Math.min(1, p)};
     }
-    const isAccent = m.accent && m.accent.word === i;
+    const isAccent = m.accent && (m.accent.word === i || m.accent.pair === i);
     const inner = isAccent
       ? <Accent m={m} frame={frame} fps={fps} base={L.weight} dark={dark} color={color} word={w}>{node}</Accent>
       : node;

@@ -75,7 +75,7 @@ def test_pinned_and_instagram():
     a = xmas.scripts_for(D15, calendar=cal())[0]
     assert a["captions"]["pinned_comment"].startswith("Ships free across the EU")
     ig = a["captions"]["instagram"]
-    assert len(ig.splitlines()) == 1 and len(ig) <= 150 and "plaire.eu" in ig
+    assert len(ig.split("\n\n")) == 3 and len(ig) <= 240 and "plaire.eu" in ig and "link in bio" in ig.lower()
     late = xmas.scripts_for(D26, calendar=cal())[0]
     assert late["captions"]["pinned_comment"].startswith("Holds 2, eco-leather")
 

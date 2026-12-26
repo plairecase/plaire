@@ -16,6 +16,7 @@ from __future__ import annotations
 import datetime as dt
 
 from planner.worlds import DAILY3D
+from qc.text_check import short_caption
 
 HOOKS = ["Your condoms deserve better.", "Condoms, well dressed.", "Condoms, carried right.",
          "Your wallet crushes condoms.", "Stop carrying condoms loose.", "A home for your condoms.",
@@ -25,14 +26,15 @@ HOOK_ACCENT = {"Your condoms deserve better.": "better", "Condoms, well dressed.
                "Stop carrying condoms loose.": "loose", "A home for your condoms.": "home",
                "Your condoms need a case.": "case"}
 # 22.12 «чтобы видео имело смысл»: в ролике одной историей под каждый хук — свой ответ (чехол открыт, внутри два) и своя
-# развязка на щелчок (planner/story.shape); факты и подписи шаблона остаются для описания
-STORY_LINES = {"Your condoms deserve better.": ("Room for two.", "Much better."),
-               "Condoms, well dressed.": ("Eco-leather for two.", "All buttoned up."),
-               "Condoms, carried right.": ("Both of them.", "Closed by a magnet."),
-               "Your wallet crushes condoms.": ("This one doesn't.", "Case closed."),
-               "Stop carrying condoms loose.": ("They live here now.", "Door closed."),
-               "A home for your condoms.": ("Room for two.", "Door closed."),
-               "Your condoms need a case.": ("Here it is. Fits two.", "Case closed.")}
+# последняя строка на щелчок (planner/story.shape); факты и подписи шаблона остаются для описания. 26.12 — как у
+# маркетолога: вещь названа, в конце польза, а не поговорка
+STORY_LINES = {"Your condoms deserve better.": ("A condom case.", "Much better."),
+               "Condoms, well dressed.": ("In an eco-leather case.", "That's the look."),
+               "Condoms, carried right.": ("In a condom case.", "And in style."),
+               "Your wallet crushes condoms.": ("Get a condom case.", "Wallets are for cash."),
+               "Stop carrying condoms loose.": ("Get a condom case.", "Everything in place."),
+               "A home for your condoms.": ("The condom case.", "Shuts with a click."),
+               "Your condoms need a case.": ("Here it is. Holds two.", "Slim. Magnetic. Ready.")}
 FACTS = ["Looks like a mini wallet.", "Ultra-slim eco-leather.", "{colour} eco-leather.", "Hidden magnetic closure."]
 PAYOFFS = ["Holds two.", "Two condoms. One slim case.", "Holds two. Hidden magnet."]
 COLOURS = {"cognac": ("Cognac Brown", "🤎", "COGNAC BROWN"), "black": ("Midnight Black", "🖤", "MIDNIGHT BLACK")}
@@ -104,7 +106,6 @@ def caption_options(fmt: dict, seed: int) -> dict:
     """Варианты каждой подписи по отдельности (по кругу от seed, без случайности): монтажёр для каждого поля
     берёт первый, что не повторяет ролики дня и последние 10 (qc/captions, похожесть < 0.8)."""
     import itertools
-    from qc.text_check import short_caption
     lead_tt = ["{hook_l}", "{fact_l}", "{payoff_l}"]
     lead_ig = ["{hook}", "{fact}", "{payoff}"]
     tt = [f"{l} {{emoji}} {b}. plaire.eu {t}" for b, l, t in itertools.product(TT_BODY, lead_tt, TT_TAGS)]
@@ -243,7 +244,7 @@ def scripts_for(day: dt.date, shots=None, history=None, world_of: dict | None = 
             "visual_pack": {**pack, "transition_3d": trans, "audio_mode": "music", "motion_style": "apple",
                             "cut_style": ("zoom_blur", "zoom_spin")[(n + i) % 2]},
             "facts_used": ["Eco-leather", "Holds 2", "Ultra-slim", "Hidden magnetic closure"],
-            "captions": {"structure": "one_liner", "tiktok": TT[k].format(**fmt), "instagram": IG[k].format(**fmt),
+            "captions": {"structure": "one_liner", "tiktok": short_caption(TT[k].format(**fmt)), "instagram": short_caption(IG[k].format(**fmt)),
                          "pinned_comment": PINNED[(n + i) % len(PINNED)]},
             "captions_options": caption_options(fmt, 2 * n + i),
             "cover": cover_block(colour, 2 * n + i),

@@ -224,6 +224,7 @@ def to_script(c: dict, cfg: dict, day: dt.date, idx: int) -> dict:
             d["on_screen"] = (b.get("on_screen") or "").strip()
         beats.append(d)
     from agents.beats import fit_layout
+    from qc.text_check import short_caption
     lay = fit_layout([b.get("on_screen") or "" for b in beats], vp.get("layout", "L1"),
                      bool((cfg.get("block2") or {}).get("enabled")))
     if beats:
@@ -243,8 +244,9 @@ def to_script(c: dict, cfg: dict, day: dt.date, idx: int) -> dict:
                         "pace": vp.get("pace", "medium"), "transition_3d": None if tr in (None, "none") else tr,
                         "audio_mode": "music", "motion_style": "apple", "cut_style": vp.get("cut_style", "zoom_blur")},
         "facts_used": [f for f in ("Eco-leather", "Holds 2", "Ultra-slim", "Hidden magnetic closure")],
-        "captions": {"structure": "agent", **{k_: (c.get("captions") or {}).get(k_, "") for k_ in
-                                              ("tiktok", "instagram", "pinned_comment")}},
+        "captions": {"structure": "agent", "pinned_comment": (c.get("captions") or {}).get("pinned_comment", ""),
+                     # сценарист пишет первую фразу и тег; что это и где купить, ставит код (владелец 26.12)
+                     **{k_: short_caption((c.get("captions") or {}).get(k_, "")) for k_ in ("tiktok", "instagram")}},
         "agent": {"writer_why": c.get("why", "")},
     }
     # сцена, под которую написаны строки: утром монтаж берёт её дубль (planner/story), критик видит, что в кадре

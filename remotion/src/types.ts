@@ -48,7 +48,7 @@ export type MotionSpec = {
   // ready — слова стоят, dot — последний знак ждёт щелчка (land): planner/lines.py
   enter: {preset: string; start: number; land: number; frames: number; spring?: {duration: number; bounce: number};
     ready?: number; dot?: boolean};
-  accent: {preset: string; word: number; start: number; land: number} | null;
+  accent: {preset: string; word: number; pair?: number; start: number; land: number} | null;   // pair — «condom case»: второе слово названия
   exit: {preset: string; start: number; end: number} | null;
   drift: {dir: number; pct_per_s: number};
   stagger: number;
@@ -93,6 +93,7 @@ export type EndFrameSpec = {
   scrim?: boolean;
   logo?: string | null;     // файл логотипа владельца (public/brand_logo); нет — векторный PLAIRE
   logoAspect?: number;      // высота / ширина файла логотипа
+  what?: string | null;     // что это за вещь — строкой под логотипом («The condom case»)
   cta?: string | null;      // призыв кнопкой под логотипом («Link in bio»); нет — логотип и сайт
   top?: number;             // верх карточки, px: там, где нет чехла (planner/script_video.card_spot); обычно 300
   size?: number;            // 1 — обычная; 0.82 — поменьше, чтобы не лечь на чехол

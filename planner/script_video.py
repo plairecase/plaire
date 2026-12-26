@@ -193,10 +193,9 @@ def validate(script: dict, unit: float, carded: bool = False) -> list[str]:
     # владелец 04.12: «непонятно, что за продукт и для чего» — первые две надписи называют продукт
     kw = (brand().get("product") or {}).get("keyword", "condom case").split()[0].lower()      # «condom»
     first = " ".join((b.get("on_screen") or "") for b in beats[:2]).lower()
-    # праздничный план (docs/xmas-2026.md 3.2): «condom case» на экране ИЛИ в первой строке подписи TikTok
-    cap1 = ((script.get("captions") or {}).get("tiktok") or "").split("\n")[0].lower()
-    # описание максимально короткое (владелец 21.12): слово несёт хэштег #condomcase
-    if script.get("locked_text") and ("condom case" in cap1 or "#condomcase" in cap1):
+    # праздничный план (docs/xmas-2026.md 3.2): «condom case» на экране ИЛИ в описании TikTok
+    said = ((script.get("captions") or {}).get("tiktok") or "").lower()
+    if script.get("locked_text") and ("condom case" in said or "#condomcase" in said):
         pass
     elif script.get("type", "premium_product") in TYPES and kw not in first:
         errs.append(f"в первых двух надписях нет слова «{kw}» — зритель не поймёт, что это за продукт и зачем")
@@ -310,7 +309,7 @@ TEXT_GAP = 30               # зазор надпись ↔ чехол, px (ка
 TEXT_LOW = 1248             # низ безопасной зоны для надписи (интерфейс платформ ниже)
 
 
-CARD_H = 326                # карточка конца: логотип 126 + 36 + кнопка «Link in bio» 96 + 12 + сайт 56 px (EndFrame.tsx)
+CARD_H = 354                # карточка конца: логотип 126 + «The condom case» 10 + 54 + кнопка 22 + 86 + сайт 8 + 48 px (EndFrame.tsx)
 CARD_K = (1.0, 0.82)        # размер карточки: обычный; меньше — если иначе она ложится на чехол
 CARD_TOP = (270, 285)       # верх карточки: обычное место 285; ради чехла — выше, но не выше безопасной зоны (270)
 STRONG_DROP = 2.5           # раскладка на сильные доли может уступить прежней по баллу кадров (повтор дубля стоит 6–8)
@@ -1014,7 +1013,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             sc_["durationInFrames"] = f0 - sc_["from"]          # надпись последнего бита уходит до карточки
         end_frame = {"from": f0, "durationInFrames": frames(total, fps) - f0, "color": "white", "card": True,
                      "scrim": True, "eyebrow": "", "price": "", "shipping": "", "site": card.get("site") or "",
-                     "logo": card.get("logo"), "logoAspect": card.get("aspect"), "cta": card.get("cta") or None}
+                     "logo": card.get("logo"), "logoAspect": card.get("aspect"), "what": card.get("what") or None, "cta": card.get("cta") or None}
         last_ = cast["chosen"][-1]
         end_ = last_["src_start"] + last_["dur"]
         if last_.get("lib3d"):

@@ -43,6 +43,8 @@ def price(words: list[str], cut: int, px: float, own: int | None = None) -> floa
     p = 0.6 * abs(width(a, px) - width(b, px)) / WIDTH - (0.5 if cut == own else 0.0)
     if _stop(a[-1]):
         return p
+    if _bare(a[-1]) == "condom" and _bare(b[0]) in ("case", "cases"):       # название вещи — одним куском (владелец 26.12)
+        p += 3.0
     p += 3.0 if _bare(a[-1]) in GLUE else 2.0 if _bare(a[-1]) in SOFT else 1.0 if _bare(a[-1]) in HALF else 0.0
     p += 1.5 if any(map(_stop, a[:-1])) or any(map(_stop, b[:-1])) else 0.0     # рядом есть настоящая пауза, а рвём не по ней
     return p + (1.0 if len(b) == 1 and len(_bare(b[0])) <= 5 else 0.0)

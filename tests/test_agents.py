@@ -195,7 +195,7 @@ def test_prompts_render_with_brand_facts_and_scenes():
     st = writer.static_prompt(CFG, BRAND)
     assert "Hidden magnetic closure" in st and "studio3d" in st and "walletcheck" not in st and "{" not in st
     # одна мысль в три шага, развязка на щелчок, без цифр на экране (владелец 22.12)
-    assert "One thought in three steps" in st and "No digits at all" in st and '"Holds 2' not in st
+    assert "One message in three steps" in st and "No digits at all" in st and '"Holds 2' not in st
     dyn = writer.dynamic_prompt({"date": "2026-12-18", "allowed": PLACES, "scenes": [
         {"id": "desk", "color": "black", "world": "studio_paper", "place": "a table with a watch", "suits": "going out",
          "see": ["hands open the case", "a finger touches the condom", "the case is shut"]},
@@ -229,7 +229,7 @@ def test_good_candidate_passes_code_checks():
                                  "Loved by 1000 customers"])
 def test_fact_whitelist_eliminates(bad):
     c = _cand()
-    c["captions"] = {**c["captions"], "tiktok": f"A condom case. {bad} Holds 2. plaire.eu #condomcase #plaire #edc"}
+    c["captions"] = {**c["captions"], "tiktok": f"{bad}. A condom case. plaire.eu #condomcase #plaire #edc"}
     errs, _ = _check(c)
     assert any(e.startswith("TikTok") for e in errs), errs
     c2 = _cand()
@@ -600,11 +600,12 @@ def test_short_captions_tail_does_not_count_as_similar():
 
 def test_writer_caption_example_passes_checks():
     import re
-    from qc.text_check import check_caption, short_caption
+    from qc.text_check import caption_hook, check_caption, short_caption
     txt = (ROOT / "agents" / "prompts" / "writer.md").read_text(encoding="utf-8")
     ex = re.search(r'Example[^"]*"([^"]+)"', txt.split("## Captions", 1)[1]).group(1)
-    assert check_caption(ex, "tiktok") == [] and check_caption(ex, "instagram") == []
-    assert short_caption(ex) == ex
+    cap = short_caption(ex)                                                     # сценарист пишет фразу и тег, остальное ставит код
+    assert check_caption(cap, "tiktok") == [] and check_caption(cap, "instagram") == []
+    assert ex == f"{caption_hook(ex)} {re.findall(r'#[a-z]+', ex)[-1]}" and cap.startswith(caption_hook(ex) + "\n\n")
     assert "#fyp" not in short_caption("Slim condom case.\nHolds 2.\n#fyp #plaire")
 
 

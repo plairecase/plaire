@@ -1,6 +1,8 @@
-"""Запас готовых сценариев (22.12): `agents/bank.json` — шутки в три кадра, написанные и проверенные заранее, без API.
+"""Запас готовых сценариев (22.12): `agents/bank.json` — тексты в три кадра, написанные и проверенные заранее, без API.
 
-Каждый — «открыли → внутри два → закрыли на магнит»: развязка шутки приходится на щелчок (формат `punchline`).
+Каждый — «открыли → внутри два → закрыли на магнит»: последняя строка приходится на щелчок (формат `punchline`). С 26.12
+тексты пишутся как у маркетолога (владелец: «убери фразы по типу "baby steps"… используй иногда больше condom case»): одно
+сообщение, вещь названа, на щелчок — польза или факт, а не поговорка.
 Вечером до `per_day` из них идут к критику вместе с кандидатами сценариста — тот же вызов, побеждает лучший. Сценарист
 или критик не дали победителя — ролик дня по сценарию из запаса, а не по одинаковому шаблону daily_format.
 
@@ -24,10 +26,10 @@ FILE = ROOT / "agents/bank.json"
 MEMORY = "agents/bank.json"          # в _autoedit_state на Диске
 FORMAT = "punchline"
 UNITS = (5, 4, 5, 2)                 # хук, внутри, развязка (с карточкой конца), луп — 16 долей
-# проверкам готового ролика: игра слов вместо «пользы» в хуке задумана
-NOTE = ("The on-screen text is one finished joke in three lines on purpose: the setup while the case opens, the count "
-        "of what is inside, the punchline on the magnet click. Judge legibility and whether each line fits its shot, "
-        "do not require the hook to state a benefit and never request shorten_text.")
+# проверкам готового ролика: три строки — одно сообщение, хук намеренно не договаривает
+NOTE = ("The on-screen text is one message in three lines on purpose: the hook speaks to the viewer while the case opens, the "
+        "second line names the condom case, the last line lands on the magnet click. Judge legibility and whether each line "
+        "fits its shot, do not require the hook alone to name the product and never request shorten_text.")
 VISUAL = {"layout": "L1", "text_anim": "reveal", "pace": "medium", "transition_3d": "none"}
 
 

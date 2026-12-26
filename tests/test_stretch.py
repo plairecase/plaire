@@ -77,11 +77,13 @@ def test_other_scenes_are_timed_as_before():
 def test_the_button_is_on_every_card():
     cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))["end_card"]
     assert cfg["enabled"] and cfg["cta"] == "Link in bio"
+    assert cfg["what"] == "The condom case"                    # владелец 26.12: чтобы человек понял, что это кейс для презервативов
     tsx = (ROOT / "remotion/src/components/EndFrame.tsx").read_text(encoding="utf-8")
     card = tsx[tsx.index("const EndCard"):]
-    assert "{spec.cta}" in card and "transform" not in card.split("const EndLoop")[0].split("const BrandEnd")[0]   # без наезда и сдвига
-    gap, high, low, line = (int(x) for x in re.search(r"\[(\d+) \+ (\d+) \+ (\d+), \d+, (\d+)\]", card).groups())
-    assert script_video.CARD_H == round(500 * 0.2513) + gap + high + low + line                       # высоту знает и план
+    assert "{spec.cta}" in card and "{spec.what}" in card and "transform" not in card.split("const EndLoop")[0].split("const BrandEnd")[0]   # без наезда и сдвига
+    rows = {k: [int(x) for x in re.search(k + r" = \{top: (\d+), px: \d+, line: (\d+)\}", card).groups()] for k in ("whatRow", "ctaRow")}
+    site = [int(x) for x in re.search(r"ctaRow\.top \+ ctaRow\.line \+ (\d+), \d+, (\d+)\]", card).groups()]
+    assert script_video.CARD_H == round(500 * 0.2513) + sum(rows["whatRow"] + rows["ctaRow"] + site)                  # высоту знает и план
     # «поп» звучит с кнопкой, и видна она целиком не меньше 0,8 с даже на самом неудобном темпе (превью 2.01: мелькнула)
     at, ms = re.search(r"const press = appear\(frame, Math\.round\(([\d.]+) \* fps\), (\d+), fps\)", card).groups()
     assert float(at) == script_video.CTA_AT

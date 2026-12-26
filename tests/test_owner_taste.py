@@ -143,26 +143,26 @@ def _pick(monkeypatch, wanted, releases=None, state=None):
 
 
 def test_picked_script_is_the_script_of_the_day(monkeypatch):
-    log, files = _pick(monkeypatch, "2026-12-27=nice 2026-12-28=nosuch 2026-12-29=family")
+    log, files = _pick(monkeypatch, "2026-12-27=guess 2026-12-28=nosuch 2026-12-29=phone")
     day = files["_autoedit_state/agents/chosen/2026-12-27.json"]
-    assert day["picked"] and day["winner"] == day["script"]["id"] == "2026-12-27_bank_nice_black" and day["from_bank"] == "nice"
-    assert [b["on_screen"] for b in day["script"]["beats"][:3]] == ["Nice wallet.", "It's for condoms.", "Even nicer."]
-    assert files["_autoedit_state/agents/chosen/2026-12-29.json"]["from_bank"] == "family"                   # ошибка дня не мешает другим
-    assert set(files[f"_autoedit_state/{bank.MEMORY}"]["used"]) == {"nice", "family"}
+    assert day["picked"] and day["winner"] == day["script"]["id"] == "2026-12-27_bank_guess_black" and day["from_bank"] == "guess"
+    assert [b["on_screen"] for b in day["script"]["beats"][:3]] == ["Guess what this is.", "A condom case.", "Not a wallet."]
+    assert files["_autoedit_state/agents/chosen/2026-12-29.json"]["from_bank"] == "phone"                   # ошибка дня не мешает другим
+    assert set(files[f"_autoedit_state/{bank.MEMORY}"]["used"]) == {"guess", "phone"}
     assert [x[0] for x in log] == ["✅", "❌", "✅"] and "было «Old hook»" in log[0] and "нет «nosuch»" in log[1]
     assert "_autoedit_state/agents/chosen/2026-12-28.json" not in files
 
 
 def test_a_day_with_a_ready_film_gets_a_script_for_a_new_preview(monkeypatch):
     """25.12: ролик на 4 января уже стоял, а у террасы нашлась настоящая концовка. Сценарий пишем, но выходит прежний ролик."""
-    log, files = _pick(monkeypatch, "2026-12-26=nice", releases={"2026-12-26": "black"})
+    log, files = _pick(monkeypatch, "2026-12-26=guess", releases={"2026-12-26": "black"})
     assert log[0].startswith("✅") and "выйдет готовый «black»" in log[0]
-    assert files["_autoedit_state/agents/chosen/2026-12-26.json"]["from_bank"] == "nice"
+    assert files["_autoedit_state/agents/chosen/2026-12-26.json"]["from_bank"] == "guess"
 
 
 def test_a_named_scene_must_exist():
     with pytest.raises(ValueError, match="сцена moon не собирается"):
-        bank.choose(CFG, _state(), DAY, "nice", "moon")
+        bank.choose(CFG, _state(), DAY, "guess", "moon")
 
 
 def test_the_next_pick_knows_what_the_last_one_took():

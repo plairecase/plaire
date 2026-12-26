@@ -47,11 +47,29 @@ def test_every_entry_passes_the_same_rules_as_the_writer(e):
     lines = [e["hook"], e["inside"], e["end"]]
     assert all(len(re.findall(r"[\w'’.-]+", x)) <= 6 and x.count("/") <= 1 for x in lines)
     assert any("condom" in x.lower() for x in lines[:2])                    # что это — ясно за первые два экрана
+    assert checks.message_errors(sc) == []                                  # вещь названа, в конце не поговорка (26.12)
     assert not any("!" in x for x in lines + [e["caption"]])
     assert sum(b["beats"][1] - b["beats"][0] + 1 for b in sc["beats"]) == 16
     cap = sc["captions"]["tiktok"]
     assert "plaire.eu" in cap and cap.count("#") == 3 and "#fyp" not in cap and len(e["caption"]) <= 60
     assert e["pinned"].endswith("? 👇")
+
+
+def test_the_bank_names_the_product():
+    """Владелец 26.12: «используй иногда больше condom case, чтобы человек понял, что это кейс для презервативов»."""
+    said = [" ".join((e["hook"], e["inside"], e["end"])).lower().replace(" / ", " ") for e in ITEMS]
+    assert sum("condom case" in s for s in said) >= 0.7 * len(said)
+    assert all("condom" in s and ("case" in s or "eco-leather" in s) for s in said)
+
+
+@pytest.mark.parametrize("line,why", [("Baby steps.", "поговорка"), ("Good talk.", "поговорка"), ("Case closed.", "поговорка"), ("Better prepared.", None)])
+def test_a_saying_is_not_a_last_line(line, why):
+    e = next(x for x in ITEMS if x["id"] == "newme")
+    c = bank.raw({**e, "end": line}, CFG, "black", WORLD)
+    errs = checks.message_errors(writer.to_script(c, CFG, DAY, 0))
+    assert (errs == []) if why is None else (len(errs) == 1 and why in errs[0])
+    nameless = bank.raw({**e, "inside": "Two condoms."}, CFG, "black", WORLD)
+    assert any("чехол" in x for x in checks.message_errors(writer.to_script(nameless, CFG, DAY, 0)))
 
 
 def test_long_answer_has_a_one_row_wording():

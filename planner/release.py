@@ -197,6 +197,12 @@ def _note_at(drive, cfg: dict, name: str, date: str = "") -> str | None:
     return f"{at}/{own[-1]}" if own else None
 
 
+def _laid_out(caps: dict) -> dict:
+    """Описание в нынешнем виде: первая фраза, что это и где купить, хэштеги (владелец 26.12). Превью, собранное раньше, хранит
+    его одной строкой — новое ложится рядом с роликом без пересборки."""
+    return {**caps, **{k: text_check.short_caption(caps[k]) for k in ("tiktok", "instagram") if caps.get(k)}}
+
+
 def ready(drive, cfg: dict, date: str) -> Ready:
     """Ролик, назначенный на этот день."""
     d, name = cfg["drive"], planned(cfg)[date]
@@ -215,15 +221,16 @@ def ready(drive, cfg: dict, date: str) -> Ready:
         raise RuntimeError(f"записи о превью {name} нет")
     if p.get("posted", date) != date:
         raise Off(f"{name} владелец уже выложил {p['posted']}")
-    it = p["item"]
+    it, caps = p["item"], _laid_out(p["memory"]["caption_texts"][0])
     if not it.get("publish"):
         raise RuntimeError(f"превью {name} не прошло ворота качества")
 
     def row(folder: str) -> dict:
         return {**it, "id": f"{date}_{shelf.number(folder.rsplit('/', 1)[1]):02d}", "film": name,
+                **({"captions": {k: caps[k] for k in ("tiktok", "instagram")}} if it.get("captions") else {}),
                 "files": {k: f"{folder}/{shelf.video(folder) if k == 'music' else v.rsplit('/', 1)[1]}" for k, v in it["files"].items()}}
     return Ready(name, f"{d['done']}/{name}/{VIDEO}", it["duration_s"], list(it.get("on_screen") or []),
-                 p["memory"]["caption_texts"][0], lambda: {**p["memory"], "date": date, "film": name}, row)
+                 caps, lambda: {**p["memory"], "caption_texts": [caps], "date": date, "film": name}, row)
 
 
 def keep(drive, cfg: dict, day: dt.date, folder: str, it: dict, mem: dict) -> None:

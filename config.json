@@ -296,8 +296,8 @@
       "studio3d": {"name": "Спокойное утверждение → видно, что правда → вывод (закреплённый 04.12: в конце студия или 3D)", "worlds": ["any"], "type": "premium_product",
         "how": "a calm statement about how a thing should be → the proof is in the frame → the conclusion on the click",
         "skeleton": [["a_introducing_open", ["open_action", "in_hand", "hero_closed"]], ["open_inside", ["open_inside"]], ["close_click", ["close_click"]], ["a_hard_stop_loop", []]]},
-      "punchline": {"name": "Шутка в три кадра: открыли → внутри два → щелчок-развязка (22.12, запас agents/bank.json)", "worlds": ["any"], "type": "premium_product",
-        "how": "a joke: the setup → the open case keeps the joke going → the punchline on the click",
+      "punchline": {"name": "Сообщение в три кадра: открыли → внутри два → щелчок (22.12, запас agents/bank.json)", "worlds": ["any"], "type": "premium_product",
+        "how": "a line that stops the viewer (an argument, a guess, a dare) → the condom case is the answer → the reason to want it, on the click",
         "skeleton": [["a_introducing_open", ["open_action", "in_hand", "hero_closed"]], ["open_inside", ["open_inside"]], ["close_click", ["close_click"]], ["loop", []]]},
       "question_answer": {"name": "Вопрос → ответ → что из этого следует", "worlds": ["any"], "type": "premium_product",
         "how": "a question the viewer has really asked himself → the answer is in the case → what follows from it, on the click",
@@ -306,13 +306,13 @@
         "how": "an everyday nuisance the viewer knows (a full wallet, a pocket, a flattened wrapper) → what is different here → how it ends now, on the click",
         "skeleton": [["problem_hook", ["open_action", "in_hand", "hero_closed"]], ["open_inside", ["open_inside"]], ["close_click", ["close_click"]], ["loop", []]]},
       "street_pov": {"name": "POV на улице: ты в этой ситуации", "worlds": ["street_hands"], "type": "premium_product",
-        "how": "POV: a small social situation the viewer knows, said in one line → the open case answers it → the moment ends on the click, and everybody is relaxed",
+        "how": "POV: a small situation the viewer knows, said in one line → the condom case answers it → what it feels like to be prepared, on the click",
         "skeleton": [["a_introducing_open", ["open_action", "in_hand", "hero_closed"]], ["open_inside", ["open_inside"]], ["close_click", ["close_click"]], ["loop", []]]},
       "life_pov": {"name": "Жизнь: сборы, сумка, стол", "worlds": ["lifestyle_other"], "type": "problem_solution",
-        "how": "a small moment of getting ready or going out, told through the things in the frame → the case is one of them → the moment ends on the click",
+        "how": "a small moment of getting ready or going out, told through the things in the frame → the condom case is one of them → ready to go, on the click",
         "skeleton": [["problem_hook", ["open_action", "in_hand", "hero_closed"]], ["open_inside", ["open_inside"]], ["close_click", ["close_click"]], ["loop", []]]},
       "gloves_story": {"name": "Перчатки: вещь как сокровище", "worlds": ["gloves"], "type": "premium_product",
-        "how": "a small ceremony: an ordinary thing shown like a treasure → what it guards → closed with respect, on the click",
+        "how": "the case is shown like a precious thing → what it is for → the detail that makes it worth having, on the click",
         "skeleton": [["a_introducing_open", ["open_action", "hero_closed"]], ["open_inside", ["open_inside"]], ["close_click", ["close_click"]], ["loop", []]]},
       "studio_detail": {"name": "Студия: деталь и ребро (Apple)", "worlds": ["studio_paper"], "type": "premium_product", "writer": false,
         "skeleton": [["a_introducing_open", ["hero_closed", "hero_turn"]], ["a_detail_light_line", ["hero_closed"]], ["profile_slim", ["profile", "hero_turn", "hero_closed"]], ["open_inside", ["open_inside"]], ["a_hard_stop_loop", []]]},
@@ -470,8 +470,9 @@
     "stage_c_limit_min": 6
   },
   "end_card": {
-    "_note": "владелец 21.12 «Добавь конец»: в роликах по сценарию луп (повтор начала) заменяет карточка конца — логотип, кнопка с призывом (cta; владелец 24.12 «под конец CTA в последние секунды по типу link in bio») и plaire.eu поверх живого последнего плана, 1.2–2.4 с, только появление, без наезда; у ролика с финал-сценой гибрида (свой логотип) карточки нет",
+    "_note": "владелец 21.12 «Добавь конец»: в роликах по сценарию луп (повтор начала) заменяет карточка конца — логотип, под ним что это за вещь (what; владелец 26.12 «используй иногда больше condom case, чтобы человек понял, что это кейс для презервативов»), кнопка с призывом (cta; владелец 24.12 «под конец CTA в последние секунды по типу link in bio») и plaire.eu поверх живого последнего плана, 1.2–2.4 с, только появление, без наезда; у ролика с финал-сценой гибрида (свой логотип) карточки нет",
     "enabled": true,
+    "what": "The condom case",
     "cta": "Link in bio"
   },
   "story": {

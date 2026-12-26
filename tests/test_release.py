@@ -122,10 +122,10 @@ def test_owner_dates():
 
 @pytest.mark.parametrize("m", FILMS, ids=[m.name for m in FILMS])
 def test_captions_like_daily_videos(m):
-    """Описание — хук + сайт + 3 хэштега (владелец 21.12); проверки те же, что у роликов дня."""
+    """Описание — первая фраза, что это и где купить, 3 хэштега (владелец 21.12 и 26.12); проверки те же, что у роликов дня."""
     caps, screens = release.captions(m), [ln.text for ln in m.text]
     assert release.bad_captions(caps, screens, []) == []
-    assert caps["tiktok"] == text_check.short_caption(caps["tiktok"]) and len(caps["tiktok"]) <= 90
+    assert caps["tiktok"] == text_check.short_caption(caps["tiktok"]) and caps["tiktok"].startswith(m.post[0] + "\n\n")
     said = " ".join(screens).lower().replace(".", "").replace(",", "")
     assert set(m.post[0].lower().replace(".", "").replace(",", "").replace("?", "").split()) <= set(said.replace("?", "").split())
     assert caps["pinned_comment"].endswith("👇") and m.color in ("cognac", "black")
@@ -144,7 +144,8 @@ def test_film_becomes_video_of_the_day(disk):
     assert release.put(disk, CFG, DAY) == "2026-12-24/24 декабря"
     out = "Done/2026-12-24/24 декабря"
     assert disk.f[f"{out}/24 декабря.mp4"] == disk.f["Done/_film_TEST/hybrid_two.mp4"]
-    assert disk.f[f"{out}/caption_tiktok.txt"].decode() == "How many condoms for one date? plaire.eu #plaire #condomcase #datenight\n"
+    said = disk.f[f"{out}/caption_tiktok.txt"].decode()
+    assert said.startswith("How many condoms for one date?\n\n") and said.endswith("\n\n#plaire #condomcase #datenight\n") and "plaire.eu" in said
     assert sorted(p.rsplit("/", 1)[1] for p in disk.f if p.startswith(out)) == \
         ["24 декабря.mp4", "caption_instagram.txt", "caption_tiktok.txt", "pinned_comment.txt"]
     man = disk.read_json("_autoedit_state/manifests/2026-12-24.json", None)
@@ -300,7 +301,7 @@ def test_morning_report_is_text_only(disk, tmp_path):
 PV = "_agents_TEST/44"
 PV_CFG = {**CFG, "releases": {**DATES, "2026-12-28": PV}}
 PV_DAY = dt.date(2026, 12, 28)
-SAID = {"tiktok": "Good help is hard to find. plaire.eu #plaire #condomcase #datenight", "pinned_comment": "What would you ask a butler for?"}
+SAID = {"tiktok": text_check.short_caption("Good help is hard to find. #datenight"), "pinned_comment": "What would you ask a butler for?"}
 
 
 @pytest.fixture

@@ -1,6 +1,7 @@
 """Тесты валидатора текстов. Запуск: python3 -m unittest discover -s tests"""
 import unittest
 
+from qc import text_check as tc
 from qc.text_check import check_bank, check_caption, check_item, check_screen, split_phrase
 
 
@@ -69,40 +70,54 @@ class Item(unittest.TestCase):
 
 
 class Caption(unittest.TestCase):
-    TT = "Finally, a real condom case. Looks like a mini wallet. plaire.eu #condomcase #plaire #datenight"
-    IG = "The condom case, redesigned. Eco-leather. Holds 2. plaire.eu #condomcase #plaire #eco"
+    """Владелец 26.12: «в описании добавляй, что кейс можно купить на сайте или ссылка в описании. Только оформи это красиво!»"""
+    TT = ("Do your condoms match your bag?\n\nThe Plaire condom case. Eco-leather, holds two.\n"
+          "Shop at plaire.eu or tap the link in bio.\n\n#plaire #condomcase #datenight")
 
     def test_good(self):
-        self.assertEqual(check_caption(self.TT, "tiktok"), [])
-        self.assertEqual(check_caption(self.IG, "instagram"), [])
+        for k in ("tiktok", "instagram"):
+            self.assertEqual(check_caption(self.TT, k), [])
 
     def test_sound_line_ignored(self):
         self.assertEqual(check_caption(self.TT + "\n[sound: Track, 120 BPM, from 12s]", "tiktok"), [])
 
     def test_bad(self):
-        self.assertNotEqual(check_caption(self.TT + " #fyp", "tiktok"), [])
-        self.assertNotEqual(check_caption("Nice.\n#a #b", "tiktok"), [])
-        no_kw = "Nice case. plaire.eu #edc #plaire #x"
-        self.assertNotEqual(check_caption(no_kw, "tiktok"), [])
-        self.assertEqual(check_caption(no_kw, "tiktok", screen_texts=["Finally, a real condom case."]), [])
-        # короткое описание (владелец 21.12): «condom case» несёт хэштег #condomcase
-        self.assertEqual(check_caption("Nice case. plaire.eu #plaire #condomcase #x", "tiktok"), [])
-        self.assertNotEqual(check_caption(self.TT + "\nsecond line", "tiktok"), [])
+        for bad in (self.TT + " #fyp", self.TT.replace("plaire.eu", "our site"), self.TT.replace("link in bio", "link"),
+                    self.TT.replace("condom case", "case"), self.TT.replace("\n\n", "\n"), self.TT.replace("bag?", "bag? €19 only."),
+                    "Nice case. plaire.eu #plaire #condomcase #x", self.TT.replace("#datenight", "#datenight\nsecond line"),
+                    self.TT.replace("Do your condoms match your bag?", "Where are the condoms?")):
+            self.assertNotEqual(check_caption(bad, "tiktok"), [], bad)
 
-    def test_short_caption_trim(self):
+    def test_short_caption_lays_out_any_text(self):
         from scripts.publish import short_caption
-        long = "Slim condom case. Holds 2.\nFree EU shipping\nLink in bio — plaire.eu\n#condomcase #plaire #a #b #fyp"
-        out = short_caption(long)
+        out = short_caption("Slim condom case. Holds 2.\nFree EU shipping\nLink in bio — plaire.eu\n#condomcase #plaire #a #b #fyp")
         self.assertEqual(check_caption(out, "tiktok"), [])
-        # владелец 21.12 «максимально коротким»: хук + plaire.eu + #plaire #condomcase + 1 тег
-        self.assertEqual(out, "Slim condom case. plaire.eu #plaire #condomcase #a")
-        ok = "Discreet case, holds 2. plaire.eu #plaire #condomcase #giftforhim"
-        self.assertEqual(short_caption(ok), ok)
-        # #fyp запрещён (brand.json, владелец 18.12): убирается даже из уже короткой подписи
-        fyp = "Discreet case, holds 2. plaire.eu #plaire #giftforhim #fyp"
-        self.assertEqual(short_caption(fyp), ok)
-        for t in ("#fyp", "#foryou", "#viral"):
+        hook, shop, tags = out.split("\n\n")
+        self.assertEqual((hook, tags), ("Slim condom case.", "#plaire #condomcase #a"))
+        self.assertEqual(len(shop.splitlines()), 2)
+        self.assertEqual(short_caption(out), out)                          # публикация зовёт ту же функцию — вид тот же
+        for t in ("#fyp", "#foryou", "#viral"):                            # запрещены (brand.json, владелец 18.12)
             self.assertNotIn(t, short_caption(f"Slim condom case. plaire.eu #plaire {t} #edc"))
+            self.assertNotIn(t, short_caption(out + " " + t))
+
+    def test_words_the_owner_changed_in_the_tab_stay(self):
+        from scripts.publish import short_caption
+        mine = "My own first line.\n\nOnly two left in black.\nplaire.eu\n\n#plaire #condomcase #edc"
+        self.assertEqual(short_caption(mine), mine)
+
+    def test_every_shop_line_is_true_and_short(self):
+        for a in tc.WHAT:
+            for b in tc.SHOP:
+                b = b.format(site="plaire.eu")
+                self.assertEqual(tc._common_errors(f"{a} {b}"), [])
+                self.assertIn("condom case", a.lower())
+                self.assertLessEqual(max(len(a), len(b)), 50)
+
+    def test_shop_lines_differ_and_do_not_repeat_the_first_line(self):
+        hooks = ["Do your condoms match your bag?", "We need to talk.", "Your condoms are served.", "Hear me out.", "It's not a ring.",
+                 "Red flag or green flag?", "Turn the sound on.", "New year, new me."]
+        self.assertGreater(len({tuple(tc.shop_lines(h)) for h in hooks}), 5)
+        self.assertNotIn("mini wallet", tc.shop_lines("A condom case that looks like a mini wallet.")[0])
 
 
 class Bank(unittest.TestCase):

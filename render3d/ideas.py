@@ -193,7 +193,7 @@ def flips(r, to, yaw: float, at: float) -> tuple:
 def square(r) -> dict:
     x, y, s = 4.2, 4.4, r.choice((-1, 1))
     return {"seats": [(-s * x, y), (s * x, y), (-s * x, -y), (s * x, -y)], "yaw": [0.0] * 4, "el": (45.0, 52.0),
-            "box": (0.03, 0.97, 640.0, 1560.0)}
+            "box": (0.03, 0.97, 660.0, 1560.0)}
 
 
 def three(r) -> dict:

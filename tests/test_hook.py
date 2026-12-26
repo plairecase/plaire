@@ -92,13 +92,13 @@ def test_no_second_whoosh_under_the_opening_sound():
 def test_new_year_lines_live_only_in_their_days():
     import datetime as dt
     only = [e for e in bank.items() if e.get("only")]
-    assert {e["id"] for e in only} >= {"countdown", "newme"}
+    assert {e["id"] for e in only} >= {"nyelist", "newme"}
     for e in only:
         assert all(len(x) == 5 and x[2] == "-" for x in e["only"]) and e["only"][0] <= e["only"][1]
     ids = lambda d: {e["id"] for e in bank.queue({}, d)}                                 # noqa: E731
-    assert "countdown" in ids(dt.date(2026, 12, 31)) and "newme" not in ids(dt.date(2026, 12, 31))
-    assert "newme" in ids(dt.date(2027, 1, 1)) and "countdown" not in ids(dt.date(2027, 1, 1))
-    assert not {"countdown", "newme", "resolution"} & ids(dt.date(2027, 2, 1))
+    assert "nyelist" in ids(dt.date(2026, 12, 31)) and "newme" not in ids(dt.date(2026, 12, 31))
+    assert "newme" in ids(dt.date(2027, 1, 1)) and "nyelist" not in ids(dt.date(2027, 1, 1))
+    assert not {"nyelist", "newme", "resolution"} & ids(dt.date(2027, 2, 1))
 
 
 def test_the_best_chain_is_found_whatever_length_fits_first(monkeypatch):

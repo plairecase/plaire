@@ -7,8 +7,9 @@ import {colorOf, eyebrowStyle, shadowOf} from './Hook';
 import {PriceTag} from './PriceTag';
 import {Wordmark} from './Wordmark';
 
-/** Карточка конца ролика по сценарию (владелец 21.12 «Добавь конец»): логотип, кнопка с призывом (владелец 24.12: «под
- * конец CTA в последние секунды по типу "link in bio"») в стиле кнопок сайта и адрес поверх живого последнего плана. Всё
+/** Карточка конца ролика по сценарию (владелец 21.12 «Добавь конец»): логотип, под ним — что это за вещь (владелец 26.12:
+ * «используй иногда больше condom case, чтобы человек понял, что это кейс для презервативов»), кнопка с призывом (24.12:
+ * «под конец CTA в последние секунды по типу "link in bio"») в стиле кнопок сайта и адрес поверх живого последнего плана. Всё
  * только проявляется — без наезда, сдвига и размытия (владелец 19.12: «без наезда на логотип»). Под белым логотипом мягкое
  * затемнение; чехол в кадре ниже остаётся виден. Высота — CARD_H в planner/script_video.py. */
 const EndCard: React.FC<{spec: EndFrameSpec}> = ({spec}) => {
@@ -28,8 +29,10 @@ const EndCard: React.FC<{spec: EndFrameSpec}> = ({spec}) => {
   const px = (x: number) => Math.round(x * size);
   const logoW = px(spec.logo ? (spec.cta ? 500 : 520) : 440);
   const logoH = spec.logo ? Math.round(logoW * (spec.logoAspect ?? 0.2513)) : Math.round((logoW * 100) / 488.55);
-  // с кнопкой адрес — подпись под ней, без кнопки — крупнее, сразу под логотипом
-  const [siteTop, sitePx, siteLine] = spec.cta ? [36 + 96 + 12, 44, 56] : [30, 58, 68];
+  // строки под логотипом, сверху вниз: что это, кнопка, адрес (без кнопки адрес крупнее)
+  const whatRow = {top: 10, px: 46, line: 54}, ctaRow = {top: 22, px: 46, line: 86};
+  const what = spec.what ? whatRow.top + whatRow.line : 0;
+  const [siteTop, sitePx, siteLine] = spec.cta ? [what + ctaRow.top + ctaRow.line + 8, 42, 48] : [what + 24, 54, 64];
   return (
     <>
       {spec.scrim ? (
@@ -48,12 +51,19 @@ const EndCard: React.FC<{spec: EndFrameSpec}> = ({spec}) => {
           <Wordmark width={logoW} color={c} />
         )}
       </div>
+      {spec.what ? (
+        <div style={{position: 'absolute', top: top + logoH + px(whatRow.top), left: 0, width: W, textAlign: 'center',
+          opacity: mark, fontFamily: FONT, fontWeight: 600, fontSize: px(whatRow.px), lineHeight: `${px(whatRow.line)}px`,
+          letterSpacing: '-0.01em', color: c, textShadow: shadowOf(spec.color)}}>
+          {spec.what}
+        </div>
+      ) : null}
       {spec.cta ? (
-        <div style={{position: 'absolute', top: top + logoH + px(36), left: 0, width: W, display: 'flex',
+        <div style={{position: 'absolute', top: top + logoH + px(what + ctaRow.top), left: 0, width: W, display: 'flex',
           justifyContent: 'center', opacity: press}}>
-          <div style={{height: px(96), lineHeight: `${px(96)}px`, borderRadius: px(48), padding: `0 ${px(54)}px`,
-            backgroundColor: c, color: spec.color === 'ink' ? '#ffffff' : palette.ink, fontFamily: FONT, fontWeight: 600,
-            fontSize: px(50), whiteSpace: 'nowrap'}}>
+          <div style={{height: px(ctaRow.line), lineHeight: `${px(ctaRow.line)}px`, borderRadius: px(ctaRow.line / 2),
+            padding: `0 ${px(50)}px`, backgroundColor: c, color: spec.color === 'ink' ? '#ffffff' : palette.ink, fontFamily: FONT,
+            fontWeight: 600, fontSize: px(ctaRow.px), whiteSpace: 'nowrap'}}>
             {spec.cta}
           </div>
         </div>

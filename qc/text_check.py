@@ -210,8 +210,29 @@ def has_keyword(text: str) -> bool:
     return brand()["product"]["keyword"].lower() in text.lower()
 
 
-# владелец 21.12 «сделаем максимально коротким описание» → «Хук + сайт + 3 тега»: первая фраза текста (шутка-хук) +
-# plaire.eu + #plaire #condomcase + один тег. Слово «condom case» несёт хэштег #condomcase — он всегда второй.
+# Описание поста — три блока через пустую строку. Владелец 21.12: «сделаем максимально коротким описание» → «Хук + сайт +
+# 3 тега»; 26.12: «в описании добавляй, что кейс можно купить на сайте или ссылка в описании. Только оформи это красиво!»
+#     Do your condoms match your bag?                   ← первая фраза (она же название на YouTube)
+#
+#     The Plaire condom case. Eco-leather, holds two.   ← что это
+#     Shop at plaire.eu or tap the link in bio.         ← где купить
+#
+#     #plaire #condomcase #outfitcheck
+WHAT = ("The Plaire condom case. Eco-leather, holds two.",
+        "A slim condom case that looks like a mini wallet.",
+        "An eco-leather condom case with a hidden magnet.",
+        "One slim condom case. Room for two.",
+        "A condom case in Cognac Brown or Midnight Black.",
+        "The condom case you won't want to hide.",
+        "A proper condom case: slim, magnetic, eco-leather.",
+        "A condom case worth carrying. Holds two.",
+        "An eco-leather condom case that clicks shut.")
+SHOP = ("Shop at {site} or tap the link in bio.",
+        "Get yours at {site} or tap the link in bio.",
+        "Pick your colour at {site}. Link in bio.",
+        "Order yours at {site}. Link in bio.",
+        "Free EU shipping at {site}. Link in bio.")
+CAPTION_MAX = 240                                      # все три блока вместе
 HOOK_MAX = 60
 _EMOJI = "\U0001F1E6-\U0001F1FF\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F\u200D"
 _BREAK = re.compile(r"(?:[.!?…]+[\"»”')]*|[" + _EMOJI + r"]+)(?=\s|$)|\s+(?=→)")
@@ -242,30 +263,51 @@ def caption_hook(text: str) -> str:
     return hook.strip()
 
 
-def short_caption(caption: str, limit: int = 150) -> str:
-    """Описание максимально короткое (владелец 21.12): хук + plaire.eu + ровно 3 хэштега (#plaire #condomcase + 1).
-    Идемпотентна: короткую подпись в этой форме не меняет."""
-    text = " ".join(l.strip() for l in (caption or "").splitlines()
-                    if l.strip() and not l.strip().startswith("[sound:"))
+def _blocks(text: str) -> list[list[str]]:
+    """Блоки описания (через пустую строку) — строки без хэштегов и служебной строки «[sound: …]»."""
+    out = []
+    for part in re.split(r"\n[ \t]*\n", (text or "").replace("\r\n", "\n").strip()):
+        rows = [re.sub(r"\s+", " ", re.sub(r"#\w+", " ", ln)).strip() for ln in part.splitlines() if not ln.strip().startswith("[sound:")]
+        out.append([r for r in rows if r])
+    return [x for x in out if x]
+
+
+def shop_lines(hook: str) -> list[str]:
+    """Что это и где купить: две строки под первой фразой. Варианты чередуются по самой фразе — у одного ролика всегда одни
+    и те же; «что это» не повторяет её словами."""
+    n, site = sum(ord(ch) * (i + 1) for i, ch in enumerate(hook)), brand()["product"]["site"]
+
+    def told(x: str) -> set[str]:
+        return {w for w in re.findall(r"[a-z]+", x.lower()) if len(w) > 3} - {"condom", "condoms", "case", "plaire"}
+    turn = [WHAT[(n + i) % len(WHAT)] for i in range(len(WHAT))]
+    return [min(turn, key=lambda x: len(told(x) & told(hook)) > 1), SHOP[n // len(WHAT) % len(SHOP)].format(site=site)]
+
+
+def short_caption(caption: str) -> str:
+    """Описание поста: первая фраза, что это и где купить, три хэштега (#plaire #condomcase + один) — блоками через пустую
+    строку. Уже оформленное (и поправленное владельцем во вкладке) не переписывает: только теги. Зовут монтаж и публикация."""
+    text, site = caption or "", brand()["product"]["site"]
     found = list(dict.fromkeys(t.lower() for t in re.findall(r"#\w+", text)))
-    site = brand()["product"]["site"]
     banned = set(brand().get("forbidden_hashtags") or [])       # #fyp и др. из brand.json — никогда (владелец 18.12)
     third = [t for t in found if t not in ("#plaire", "#condomcase") and t not in banned] + ["#giftforhim"]
-    tags = ["#plaire", "#condomcase", third[0]]
-    body = re.sub(r"#\w+", "", text)
-    body = re.sub(r"(?i)link in bio\s*[—-]?\s*", "", body)
-    body = re.sub(r"(?i)\bplaire\.eu\b", "", body)
-    hook = caption_hook(body)
-    out = f"{hook} {site} {' '.join(tags)}".strip()
-    return out if len(out) <= limit else caption_hook(hook[:limit - len(site) - 40]) + f" {site} {' '.join(tags)}"
+    tags = f"#plaire #condomcase {third[0]}"
+    blocks = _blocks(text)
+    if len(blocks) > 1 and any(site in ln.lower() for part in blocks[1:] for ln in part):
+        return "\n\n".join(["\n".join(part) for part in blocks] + [tags])
+    body = re.sub(r"(?i)link in bio\s*[—-]?\s*", "", " ".join(ln for part in blocks for ln in part))
+    hook = caption_hook(re.sub(rf"(?i)\b{re.escape(site)}\b", "", body))
+    return "\n\n".join(x for x in (hook, "\n".join(shop_lines(hook)), tags) if x)
 
 
 def check_caption(text: str, platform: str, screen_texts: list[str] | None = None) -> list[str]:
-    """Подпись TikTok / Instagram. screen_texts — тексты на экране этого ролика."""
+    """Подпись TikTok / Instagram в том виде, в каком она выйдет (short_caption)."""
     b = brand()
     body = "\n".join(l for l in text.splitlines() if not l.strip().startswith("[sound:"))
-    errs = _common_errors(body)
-    tags = re.findall(r"#\w+", body.lower())
+    blocks, low = _blocks(body), body.lower()
+    # строки «что это и где купить» — свои (WHAT, SHOP): на запретный смысл смотрим фразу сценариста
+    said = " ".join(blocks[0]) if blocks else ""
+    errs = meaning(said) + [e for e in _common_errors(body) if e not in meaning(body)]
+    tags = re.findall(r"#\w+", low)
     for t in tags:
         if t in b["forbidden_hashtags"]:
             errs.append(f"хэштег {t} не используем")
@@ -273,14 +315,14 @@ def check_caption(text: str, platform: str, screen_texts: list[str] | None = Non
         errs.append(f"хэштегов {len(tags)}, нужно ровно 3")
     if "#plaire" not in tags:
         errs.append("нужен #plaire")
-    if len([l for l in body.splitlines() if l.strip()]) > 1 or len(body.strip()) > 150:
-        errs.append("описание должно быть короткое: одна строка, до 150 символов")
-    if b["product"]["site"] not in body.lower():
-        errs.append(f"нужен {b['product']['site']}")
-    first = next((l for l in body.splitlines() if l.strip()), "")
-    # «condom case» — в тексте, на экране или хэштегом #condomcase (короткое описание, владелец 21.12)
-    if not has_keyword(first) and "#condomcase" not in tags and not any(has_keyword(s) for s in (screen_texts or [])):
-        errs.append(f"«{b['product']['keyword']}» нет ни на экране, ни в подписи")
+    if len(blocks) != 2 or len(blocks[0]) != 1 or not re.search(r"\n\s*\n#\w+(?: #\w+)*\s*$", body):
+        errs.append("описание — три блока через пустую строку: первая фраза, что это и где купить, хэштеги")
+    if len(body.strip()) > CAPTION_MAX:
+        errs.append(f"описание должно быть короткое: до {CAPTION_MAX} символов")
+    if b["product"]["site"] not in low or "link in bio" not in low:
+        errs.append(f"где купить: нужны {b['product']['site']} и «link in bio»")
+    if not has_keyword(" ".join(ln for part in blocks for ln in part)):
+        errs.append(f"«{b['product']['keyword']}» нет в описании")
     if platform not in ("tiktok", "instagram"):
         errs.append(f"неизвестная платформа {platform}")
     return errs

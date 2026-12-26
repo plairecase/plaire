@@ -69,6 +69,15 @@
     "100%",
     "any pocket"
   ],
+  "empty_closers": {
+    "said": "владелец 26.12: «убери фразы по типу \"baby steps\", сделай что-то более адекватное и в тему… делай текст так, как будто ты профессиональный маркетолог»",
+    "lines": ["baby steps", "good talk", "ten out of ten", "lights out", "case closed", "case dismissed", "i rest my case", "deal closed",
+              "thats a wrap", "good driver", "gallery closed", "house rules", "you were saying", "one kiss", "keep the change", "game over",
+              "mic drop", "checkmate", "bingo", "voila", "boom", "the end", "easy peasy", "no pressure", "just saying", "good luck",
+              "nice try", "plot twist", "case in point", "fair is fair", "do not disturb", "so proud", "good night", "youre welcome",
+              "the rest is history", "good game", "piece of cake", "no big deal", "it is what it is", "to be continued", "happy ending",
+              "door closed", "doors closed", "meeting adjourned", "will that be all", "stay calm", "business as usual"]
+  },
   "banned_meanings": [
     {
       "why": "презерватив ищут, теряют или просят",

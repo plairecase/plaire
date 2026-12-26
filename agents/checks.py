@@ -16,6 +16,7 @@ from __future__ import annotations
 import contextlib
 import io
 import random
+import re
 
 from agents import formats as fm
 from agents import similarity as sim
@@ -55,6 +56,7 @@ def texts_errors(script: dict) -> list[str]:
             errs.append(f"экран {i} «{s}»: цифры на экране — только словами")
     if not any("владелец убрал" in e for e in errs):      # вопрос в первой строке, ответ во второй — смысл один на троих
         errs += [f"экраны вместе: {e}" for e in text_check.meaning(" | ".join(screens))]
+    errs += message_errors(script)
     cap = script.get("captions") or {}
     errs += [f"TikTok: {e}" for e in text_check.check_caption(cap.get("tiktok", ""), "tiktok", screens)]
     errs += [f"Instagram: {e}" for e in text_check.check_caption(cap.get("instagram", ""), "instagram", screens)]
@@ -64,6 +66,23 @@ def texts_errors(script: dict) -> list[str]:
         first = (cap.get(c_) or "").strip().split("\n")[0].lower()
         if first.startswith("plaire") or "the slim condom case by plaire" in (cap.get(c_) or "").lower():
             errs.append(f"{c_}: подпись начинается с бренда / запрещённая строка")
+    return errs
+
+
+def message_errors(script: dict) -> list[str]:
+    """Владелец 26.12: «убери фразы по типу "baby steps", сделай что-то более адекватное и в тему; используй иногда больше condom
+    case, чтобы человек понял, что это кейс для презервативов». Вещь названа на экране словами, а последняя строка —
+    сообщение, а не поговорка, которая подошла бы к чему угодно (brand.json: empty_closers)."""
+    from planner import story
+    from qc.text_check import brand
+    if not story.units_ok(script):
+        return []
+    lines = [_bare(b.get("on_screen") or "") for b in script["beats"][:3]]
+    errs = []
+    if "condom" in " ".join(lines) and not re.search(r"\bcases?\b|\becoleather\b", " ".join(lines)):
+        errs.append("на экране есть «condom», но не сказано, что это чехол: нужно «condom case» (или «case», «eco-leather»)")
+    if lines[-1] in brand()["empty_closers"]["lines"]:
+        errs.append(f"экран 3 «{script['beats'][2]['on_screen']}»: поговорка, а не сообщение — нужна польза, факт о чехле или выбор")
     return errs
 
 
@@ -249,36 +268,22 @@ def _hook_errs(script: dict) -> list[str]:
     return [e for e in errs if e.startswith("экран 1 ") or e.startswith("монтаж: бит 1:")]
 
 
-CAPTION_BODIES = ["{colour} eco-leather condom case, holds two.", "A condom case that looks like a mini wallet. Holds two.",
-                  "Ultra-slim {colour} condom case, hidden magnetic closure.", "Two condoms, one ultra-slim condom case.",
-                  "Eco-leather condom case with a hidden magnet. Holds two."]
-CAPTION_TAGS = ["#plaire #condomcase #edc", "#plaire #condomcase #giftforhim", "#plaire #condomcase #mensaccessories"]
+CAPTION_TAGS = ["#edc", "#giftforhim", "#mensaccessories"]
 
 
 def fresh_captions(script: dict, caps_old: list[tuple[str, str]], sc: dict, corpus: list[str]) -> dict | None:
-    """Короткие подписи TikTok/Instagram из хука сценария (он уже прошёл проверку новизны) и фактов brand.json;
-    первая, что не похожа на прошлые и проходит check_caption. → {"tiktok", "instagram"} или None."""
+    """Описание TikTok/Instagram, у которого первая фраза — хук сценария (он уже прошёл проверку новизны); что это и где
+    купить, дописывает text_check.short_caption. → {"tiktok", "instagram"}; хук похож на прошлые описания — None."""
     from qc import text_check
     hook = " ".join(script["hook"]["text"]).replace(" / ", " ").strip()
     if hook and hook[-1] not in ".!?":
-        hook += "."
-    colour = {"black": "Black", "cognac": "Cognac"}.get(script.get("color") or "", "")
-    screens = [b.get("on_screen") or "" for b in script["beats"] if b.get("on_screen")]
-    n = int(sum(map(ord, script.get("id", ""))))                      # детерминированный сдвиг, без случайности
-    for i in range(len(CAPTION_BODIES) * len(CAPTION_TAGS)):
-        body = CAPTION_BODIES[(n + i) % len(CAPTION_BODIES)].format(colour=colour).strip()
-        body = body[:1].upper() + body[1:]
-        tags = CAPTION_TAGS[(n + i // len(CAPTION_BODIES)) % len(CAPTION_TAGS)]
-        tt = text_check.short_caption(f"{hook} {body} plaire.eu {tags}")
-        if "condom case" not in tt.lower() and "#condomcase" not in tt.lower():   # короткое описание (21.12)
-            continue
-        if similar(sim.caption_core(tt), caps_old, sc.get("caption_tfidf", 0.2), sc.get("caption_emb"), corpus):
-            continue
-        ig = tt[:1].upper() + tt[1:]
-        errs = [e for k, t in (("tiktok", tt), ("instagram", ig)) for e in text_check.check_caption(t, k, screens)]
-        if not errs:
-            return {"tiktok": tt, "instagram": ig}
-    return None
+        hook = hook.rstrip(":;,") + "."
+    tag = CAPTION_TAGS[sum(map(ord, script.get("id", ""))) % len(CAPTION_TAGS)]        # без случайности
+    text = text_check.short_caption(f"{hook} {tag}")
+    if similar(sim.caption_core(text), caps_old, sc.get("caption_tfidf", 0.2), sc.get("caption_emb"), corpus) \
+            or text_check.check_caption(text, "tiktok"):
+        return None
+    return {"tiktok": text, "instagram": text}
 
 
 def check(c: dict, script: dict, cfg: dict, shots: list[dict] | None, allowed: list | None,
@@ -320,10 +325,10 @@ def check(c: dict, script: dict, cfg: dict, shots: list[dict] | None, allowed: l
     why_c = similar(sim.caption_core((script.get("captions") or {}).get("tiktok", "")), caps_old,
                     sc.get("caption_tfidf", 0.2), sc.get("caption_emb"), corpus)
     if why_c:
-        # подпись — не повод терять сценарий: код ставит короткую подпись из хука и фактов бренда (без модели)
+        # подпись — не повод терять сценарий: код ставит первой фразой хук (без модели)
         alt = fresh_captions(script, caps_old, sc, corpus)
         if alt:
-            notes.append(f"подпись TikTok похожа на старую ({why_c}) — код поставил «{alt['tiktok']}»")
+            notes.append(f"подпись TikTok похожа на старую ({why_c}) — код поставил «{sim.first_line(alt['tiktok'])}»")
             script = {**script, "captions": {**(script.get("captions") or {}), **alt}}
             why_c = None
     if why_c:
