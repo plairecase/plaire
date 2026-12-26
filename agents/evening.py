@@ -94,6 +94,11 @@ def load_state(drive, cfg: dict, day: dt.date | None = None) -> dict:
     from scripts.make_videos import load_shots
     st = cfg["drive"]["state"]
     from planner import visible as vis
+    from qc import inside
+    if hasattr(drive, "soon"):                           # всё, что ниже читается по очереди, — сразу (analyze/drive)
+        for name in ("clips_index.json", "3d_library/manifest.json", "used.json", vis.MEMORY, inside.MAP, "editor_lessons.json",
+                     "agents/trends.json", "agents/reference_notes.json", "agents_budget.json", bank.MEMORY, "calendar.json"):
+            drive.soon("read_json", f"{st}/{name}")
     index = drive.read_json(f"{st}/clips_index.json", {})
     shots = load_shots(index, cfg) if index else []
     try:                                                 # 3D-сцены, которые бывают серединой ролика, — те же, что утром
@@ -120,7 +125,6 @@ def load_state(drive, cfg: dict, day: dt.date | None = None) -> dict:
     # нашёл (тест 21.12: IMG_1955 — чёрный чехол на фоне чёрных часов, «чехол виден 0 %»)
     if (cfg.get("qc") or {}).get("gates"):              # как утром: ворота выключены — и вечер их не требует
         try:
-            from qc import inside
             inside.merge(shots, (drive.read_json(f"{st}/{inside.MAP}", {}) or {}).get("shots") or {})
             no_case = {i for i in no_case
                        if not any(s["shot"]["id"] == i and (inside.seen_share(s["shot"].get("inside")) or 0)

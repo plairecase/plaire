@@ -197,12 +197,15 @@ def done_sheets(a, cfg: dict) -> int:
         light = work / f"{flat[:-4]}_small.mp4"
         copy = ["ffmpeg", "-v", "error", "-y", "-i", str(src), "-vf", "scale=720:-2,format=yuv420p", "-c:v", "libx264", "-crf", "21",
                 "-preset", "medium", "-c:a", "aac", "-b:a", "160k", str(light)]
+        sent = []
         for what, args, got in (("лист", cmd, out), ("копия", copy, light)):
             r = subprocess.run(args, capture_output=True, text=True)
             if r.returncode != 0 or not got.exists():
                 print(f"{x['Path']}: {what}: ffmpeg: " + (r.stderr or "")[-400:])
                 continue
-            drive.upload(got, f"{dcfg['state']}/peek/{got.name}")
+            sent.append(drive.later(drive.upload, got, f"{dcfg['state']}/peek/{got.name}"))      # оба сразу
+        for job in sent:
+            job.result()
         print(f"{flat}: {n} кадров ({a.fps:g} к/с, {a.t0:.1f}–{t1:.1f} с) → {dcfg['state']}/peek/")
     return 0
 

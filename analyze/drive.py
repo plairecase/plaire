@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
 REMOTE = "gdrive:"
@@ -54,8 +55,47 @@ def _run(*args: str, input_text: str | None = None, timeout: int = 900, missing_
     return res.stdout
 
 
+# Чтение заранее. Лимит Google у rclone — один на всех его пользователей и считается по минутам: когда он выбран, команда
+# ждёт начала следующей минуты (26.12: ответы приходили на :56–:04, сборка читала записи по очереди и простояла так семь
+# минут из двенадцати). Все вместе они проходят в одну минуту: soon() запускает чтение, а обычный вызов забирает ответ
+AT_ONCE = 16
+_pool: ThreadPoolExecutor | None = None
+_early: dict[tuple, Future] = {}
+
+
+def later(fn, *args, **kw) -> Future:
+    """Сделать в фоне; .result() — дождаться."""
+    global _pool
+    _pool = _pool or ThreadPoolExecutor(AT_ONCE, thread_name_prefix="drive")
+    return _pool.submit(fn, *args, **kw)
+
+
+def soon(what: str, *args, **kw) -> None:
+    """Начать чтение, которое скоро понадобится: soon("read_json", путь), soon("list_files", папка),
+    soon("download", папка, имя, куда, …). Ответ отдаётся один раз: второй раз файл читают перед записью — там нужен свежий."""
+    do = {"read_json": _cat, "read_text": _cat, "list_files": _files, "download": _fetch}[what]
+    key = (do.__name__, *map(str, args[:3]))
+    if key not in _early:
+        _early[key] = later(do, *args, **kw)
+
+
+def _ask(do, *args, **kw):
+    """Ответ, начатый заранее; не начинали или не вышло — читаем сейчас."""
+    job = _early.pop((do.__name__, *map(str, args[:3])), None)
+    if job is not None:
+        try:
+            return job.result()
+        except Exception:                                          # noqa: BLE001 — обычное чтение повторит и скажет, в чём дело
+            pass
+    return do(*args, **kw)
+
+
 def list_files(folder: str, missing_ok: bool = False) -> list[dict]:
     """Файлы папки (без подпапок): Name, Size, ModTime, ID, MimeType. missing_ok — нет папки → []."""
+    return _ask(_files, folder, missing_ok=missing_ok)
+
+
+def _files(folder: str, missing_ok: bool = False) -> list[dict]:
     out = _run("lsjson", f"{REMOTE}{folder}", "--files-only", "--fast-list", missing_ok=missing_ok)
     return json.loads(out or "[]")
 
@@ -102,6 +142,10 @@ def folder_ids(folder: str) -> dict[str, str]:
 def download(folder: str, name: str, dest: Path, size: int | None = None, file_id: str | None = None) -> Path:
     """Скачать файл; если в кеше уже лежит файл того же размера — не качать.
     Сначала по пути, при ошибке — по ID файла на Диске (не зависит от пробелов и спецсимволов в имени)."""
+    return _ask(_fetch, folder, name, dest, size=size, file_id=file_id)
+
+
+def _fetch(folder: str, name: str, dest: Path, size: int | None = None, file_id: str | None = None) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
     if size and dest.exists() and dest.stat().st_size == size:
         return dest
@@ -128,26 +172,29 @@ def download_dir(folder: str, dest: Path, include: str) -> None:
 
 
 def _check_writable(path: str) -> None:
+    _early.pop(("_cat", path), None)                               # прочитанное заранее — уже не то, что будет в файле
     if not path.split("/")[0] in WRITABLE:
         raise DriveError(f"запись в «{path}» запрещена: можно только в {', '.join(WRITABLE)}")
 
 
-def read_json(path: str, default):
+def _cat(path: str) -> str | None:
+    """Текст файла; None — такого файла нет."""
     res = subprocess.run(["rclone", "cat", f"{REMOTE}{path}", *NET], capture_output=True, text=True, timeout=300)
     if res.returncode != 0:
         if "not found" in res.stderr.lower() or "doesn't exist" in res.stderr.lower():
-            return default
+            return None
         raise DriveError(f"rclone cat {path}: {res.stderr.strip()[-800:]}")
-    return json.loads(res.stdout) if res.stdout.strip() else default
+    return res.stdout
+
+
+def read_json(path: str, default):
+    text = _ask(_cat, path)
+    return json.loads(text) if text and text.strip() else default
 
 
 def read_text(path: str, default: str = "") -> str:
-    res = subprocess.run(["rclone", "cat", f"{REMOTE}{path}", *NET], capture_output=True, text=True, timeout=300)
-    if res.returncode != 0:
-        if "not found" in res.stderr.lower() or "doesn't exist" in res.stderr.lower():
-            return default
-        raise DriveError(f"rclone cat {path}: {res.stderr.strip()[-800:]}")
-    return res.stdout
+    text = _ask(_cat, path)
+    return default if text is None else text
 
 
 def write_text(path: str, text: str) -> None:

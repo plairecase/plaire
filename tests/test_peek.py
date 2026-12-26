@@ -30,8 +30,8 @@ def test_done_folder_gives_a_sheet_and_a_light_copy_per_video(monkeypatch, tmp_p
     monkeypatch.setattr(ps.subprocess, "run", run)
     assert ps.main(["--fps", "2", "--", "Done/2026-12-21"]) == 0
     assert got == [("Done/2026-12-21", "x21a/video_music.mp4")]
-    assert up == ["_autoedit_state/peek/Done__2026-12-21__x21a__video_music.mp4.jpg",
-                  "_autoedit_state/peek/Done__2026-12-21__x21a__video_music_small.mp4"]                  # лист и лёгкая копия
+    assert sorted(up) == ["_autoedit_state/peek/Done__2026-12-21__x21a__video_music.mp4.jpg",
+                          "_autoedit_state/peek/Done__2026-12-21__x21a__video_music_small.mp4"]          # лист и лёгкая копия, уходят вместе
 
 
 def test_done_path_cannot_climb_out(monkeypatch):

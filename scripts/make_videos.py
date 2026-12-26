@@ -107,6 +107,35 @@ def preview_day(scripts_arg) -> dt.date | None:
         return None
 
 
+def read_early(cfg: dict, day: str):
+    """Всё, что сборка читает с Диска в начале, — сразу, а не по очереди (analyze/drive.soon): 26.12 на ожидание ушло семь минут
+    из двенадцати. → (записи о превью соседних дней, 3D-модели) — тоже в фоне."""
+    from planner import release
+    from qc import inside
+    d = cfg["drive"]
+    for name in ("used.json", "clips_index.json", "calendar.json", "holiday/xmas_2026.json", "extents.json", "music_cache.json", variety.FILMS,
+                 "editor_lessons.json", inside.MAP, "3d_library/manifest.json", bank_mod.MEMORY, f"agents/chosen/{day}.json"):
+        drive.soon("read_json", f"{d['state']}/{name}")
+    for folder in (d["music"], d["sfx"], d["models3d"]):
+        drive.soon("list_files", folder)
+    return drive.later(release.AtOnce(drive, cfg).ready), drive.later(fetch_models, d)
+
+
+def fetch_models(d: dict) -> tuple[dict[str, str], list[str]]:
+    """3D-модели чехла из Plaire／3D (по имени файла: cognac / black) → ({цвет: файл в public}, строки в журнал)."""
+    from render3d.pick import pick_models
+    models, said = {}, []
+    picked = pick_models(drive.list_files(d["models3d"]))         # риг с открытием, если есть (plaire-3d-open-rig.md)
+    dst = {col: REMOTION / "public" / "models" / f"{col}.glb" for col in picked}
+    for col, f in picked.items():
+        drive.soon("download", d["models3d"], f["Name"], dst[col], f.get("Size"), f.get("ID"))
+    for col, f in picked.items():
+        drive.download(d["models3d"], f["Name"], dst[col], f.get("Size"), f.get("ID"))
+        models[col] = f"models/{col}.glb"
+        said.append(f"  3D {col}: {f['Name']}")
+    return models, said
+
+
 def agents_fallback(sc: dict, day_scripts: list[dict]) -> dict:
     """Запасные ролики под сценарий агентов: не встал на кадрах/треках — закреплённый формат того же цвета, потом
     ролик дня другого цвета (как у обычного дня, xmas.with_day_alternates). Тень 20.12: не собрались ни сценарий
@@ -920,6 +949,9 @@ def main(argv=None) -> int:
     if daily:                                             # ежедневно — быстрее: меньше попыток и время
         cfg.setdefault("qc", {})["max_attempts"] = cfg["qc"].get("daily_max_attempts", 3)
         cfg["qc"]["time_budget_min"] = cfg["qc"].get("daily_budget_min", 40)
+    # сценарий агентов (вечерний запуск, agents/evening.py) — какого дня; «agents:2027-01-02» — названного
+    a_day = str(args.scripts).partition(":")[2] if agents_arg and ":" in str(args.scripts) else now.date().isoformat()
+    notes_job, models_job = (None, None) if args.local else read_early(cfg, a_day)
     # used.json (раздел 11): что уже было в последние дни — хуки, первые планы, отрезки
     used_all = {"days": []} if args.local else drive.read_json(f"{dcfg['state']}/used.json", {"days": []})
     # каждая запись — ролик, который видел зритель: тестовые прогоны сюда не пишут (с 18.12). Поэтому дни не отсеиваем:
@@ -939,7 +971,7 @@ def main(argv=None) -> int:
     if pv_day and pv_day > seen_on:                       # превью будущего дня: память — какой она будет в его утро
         try:
             from agents import evening as evening_p
-            used_all = {**used_all, "days": evening_p.by_morning(drive, cfg, used_all.get("days", []), index, shots, seen_on, pv_day)}
+            used_all = {**used_all, "days": evening_p.by_morning(notes_job.result(), cfg, used_all.get("days", []), index, shots, seen_on, pv_day)}
             seen_on = pv_day
             print(f"  превью на {pv_day}: память роликов — на его утро, вместе с тем, что выйдет до него", flush=True)
         except Exception as e:                           # noqa: BLE001 — превью соберётся и на сегодняшней памяти
@@ -969,12 +1001,24 @@ def main(argv=None) -> int:
     paths = {f["name"]: f.get("path") or f["name"] for f in index["files"].values()}   # файлы в подпапках Videos
     local_src: dict[str, Path] = {}
 
+    def src_at(name: str) -> tuple:
+        """Где файл лежит и куда его скачать (аргументы drive.download)."""
+        if name.startswith("lib3d/"):                      # клип 3D-библиотеки Blender (_autoedit_state/3d_library, этап E)
+            fn = name.split("/", 1)[1]
+            return f"{dcfg['state']}/3d_library", fn, src_dir / "lib3d" / fn
+        return dcfg["sources"], paths.get(name, name), src_dir / name, sizes.get(name), ids.get(name)
+
+    def hurry(names) -> None:
+        """Эти файлы сейчас понадобятся: качаются сразу все, а get_src их забирает."""
+        for name in dict.fromkeys(names if not args.local else ()):
+            while picks_mod.is_virtual(name):
+                name = picks_mod.VIRTUAL[name]["of"]
+            if name not in local_src and not (name.startswith("lib3d/") and src_at(name)[2].exists()):
+                drive.soon("download", *src_at(name))
+
     def get_src(name: str) -> Path:
         if name not in local_src and name.startswith("lib3d/"):
-            # клип 3D-библиотеки Blender (_autoedit_state/3d_library, этап E) — вместо исходника
-            fn = name.split("/", 1)[1]
-            local_src[name] = (args.local / fn) if args.local else \
-                drive.download(f"{dcfg['state']}/3d_library", fn, src_dir / "lib3d" / fn)
+            local_src[name] = (args.local / name.split("/", 1)[1]) if args.local else drive.download(*src_at(name))
         if name not in local_src and picks_mod.is_virtual(name):
             # кадр владельца задом наперёд: кусок исходника, перевёрнутый заранее (planner/picks.py); или дубль с замедлением
             of = picks_mod.VIRTUAL[name]["of"]
@@ -982,18 +1026,29 @@ def main(argv=None) -> int:
             local_src[name] = picks_mod.prepare(name, get_src(of), src_dir / "rev" / name)
         if name not in local_src:
             print(f"  исходник {name}", flush=True)
-            local_src[name] = (args.local / name) if args.local else \
-                drive.download(dcfg["sources"], paths.get(name, name), src_dir / name, sizes.get(name), ids.get(name))
+            local_src[name] = (args.local / name) if args.local else drive.download(*src_at(name))
         return local_src[name]
 
     extents: dict[str, tuple | None] = {}
+    # замер — пять кадров исходника на план, а планов в пробных подборах десятки: каждая сборка мерила одни и те же дубли
+    # заново по три минуты (26.12). Помним на Диске: план, размер файла и границы → [верх, низ] или null
+    EXTENTS = "extents.json"
+    measured: dict = {}
+    if not args.local:
+        try:
+            measured = drive.read_json(f"{dcfg['state']}/{EXTENTS}", {}) or {}
+        except Exception as e:                           # noqa: BLE001 — без памяти просто меряем заново
+            print(f"  замеры планов не прочитались: {str(e)[:80]}", flush=True)
+    n_measured = len(measured)
 
     def measure(s: dict):
-        sid = s["shot"]["id"]
+        sid, sh_ = s["shot"]["id"], s["shot"]
         if sid not in extents:
+            key_ = f"{sid}|{s['file'].get('size')}|{sh_['start']:.2f}-{sh_['end']:.2f}"
             try:
-                extents[sid] = media.fg_extent(get_src(s["file"]["name"]), s["shot"]["start"], s["shot"]["end"],
-                                               s["file"]["probe"]["hdr"])
+                if key_ not in measured:
+                    measured[key_] = media.fg_extent(get_src(s["file"]["name"]), sh_["start"], sh_["end"], s["file"]["probe"]["hdr"])
+                extents[sid] = tuple(measured[key_]) if measured[key_] else None
             except Exception as e:                       # noqa: BLE001 — нет замера → рамка из разметки
                 print(f"  замер {sid}: {e}", flush=True)
                 extents[sid] = None
@@ -1046,7 +1101,7 @@ def main(argv=None) -> int:
 
     def mfile(name_: str) -> Path:
         return music_dir / name_ if args.local else drive.download(dcfg["music"], name_, music_dir / name_,
-                                                                   file_id=mids.get(name_))
+                                                                   size=msizes.get(name_), file_id=mids.get(name_))
     for name_ in tracks_pool:
         ent_ = mentry(name_)
         if (ent_.get("sound") or {}).get("v") == variety.V and ent_.get("dur"):
@@ -1074,6 +1129,8 @@ def main(argv=None) -> int:
     queue_, why_track = variety.order(tracks_pool, heard_, {n_: mentry(n_) for n_ in tracks_pool}, words_ok)
     all_tracks = queue_[::-1]                            # pop() берёт с конца
     tracks_pool = list(all_tracks)
+    for n_ in queue_[:3] if not args.local else []:       # какой-то из них и возьмём: качаются, пока идёт подбор
+        drive.soon("download", dcfg["music"], n_, music_dir / n_, size=msizes.get(n_), file_id=mids.get(n_))
     for n_ in queue_[:4]:
         print(f"  очередь музыки: {n_} — {why_track.get(n_, 'звучал недавно или не подходит')}", flush=True)
 
@@ -1162,8 +1219,7 @@ def main(argv=None) -> int:
         # щелчок магнита — настоящий, из видео владельца (в папке SFX такого звука нет — раньше звучал чужой «click»)
         rc_ = cfg["real_click"]
         try:
-            src_ = drive.download(dcfg["sources"], rc_["file"], WORK / "click_src" / "src.mp4")
-            if live_click.build(src_, float(rc_["at"]), sfx_dir / live_click.NAME):
+            if live_click.build(get_src(rc_["file"]), float(rc_["at"]), sfx_dir / live_click.NAME):
                 lib["magnet"] = [live_click.NAME]
                 print(f"  щелчок магнита: настоящий, из {rc_['file']}", flush=True)
         except Exception as e:                           # noqa: BLE001 — без него работает прежний «click»
@@ -1516,6 +1572,8 @@ def main(argv=None) -> int:
         """Нарезка → рендер → звук → проверки (техника, план fix-03, визуальная Claude)."""
         t1 = time.time()
         p.quality_clips = []
+        hurry([sg.name for sg in p.segments] + [st_[k_] for st_ in (p.props.get("stages") or []) + (p.props.get("sweeps") or [])
+                                                for k_ in ("src", "bg") if st_.get(k_)])
         for sg in p.segments:
             get_src(sg.name)
         # владелец 16.12: «некоторые фрагменты не имеют чехла» — отрезок туда, где чехол в кадре (planner/visible);
@@ -1669,6 +1727,11 @@ def main(argv=None) -> int:
             try:
                 timed_ = lines_mod.assign(p.props, p.segments, p.sfx, float(p.bpm))
                 p.text_motion = lines_mod.presets(p.props)
+                for c_, sg in zip(p.props["clips"], p.segments):       # маски для надписи за чехлом: нужны перед рендером
+                    if c_.get("front") and not args.local:
+                        hurry([f"lib3d/{c_['mask']}"] if c_.get("mask") else [])
+                        for f_ in [] if c_.get("mask") else front_mod.files(sg.name, sg.src_start, sg.src_start + sg.src_dur):
+                            drive.soon("download", f"{dcfg['state']}/{front_mod.FOLDER}", f_, WORK / front_mod.FOLDER / f_)
                 print("  надписи: " + "; ".join(timed_ or ["как у ролика по шаблону"]), flush=True)
             except Exception as e:                       # noqa: BLE001 — анимация надписей не должна ронять монтаж
                 print(f"  надписи: времена не посчитаны ({str(e)[:120]})", flush=True)
@@ -1697,6 +1760,9 @@ def main(argv=None) -> int:
         recent_sfx = {f_ for d_ in used_all.get("days", [])[-3:] for f_ in d_.get("sfx", [])}
         p.sfx = mix.pick(lib, p.sfx, rng, duration=p.props["durationInFrames"] / p.props.get("fps", 30),
                          recent=recent_sfx)
+        need_ = [f_ for f_ in dict.fromkeys(c["file"] for c in p.sfx) if not (sfx_dir / f_).exists()]
+        for f_ in need_:                                  # сразу все: по одному каждый ждал бы своей минуты
+            drive.soon("download", dcfg["sfx"], f_, sfx_dir / f_, file_id=sfx_ids.get(f_))
         for c in p.sfx:
             if not (sfx_dir / c["file"]).exists():
                 try:
@@ -2142,13 +2208,9 @@ def main(argv=None) -> int:
     # --- 3D-модели чехла из Plaire／3D (по имени файла: cognac / black)
     models: dict[str, str] = {}
     try:
-        mlist = [] if args.local else drive.list_files(dcfg["models3d"])
-        from render3d.pick import pick_models
-        for col, f in pick_models(mlist).items():      # риг с открытием, если есть (plaire-3d-open-rig.md)
-            dst = REMOTION / "public" / "models" / f"{col}.glb"
-            drive.download(dcfg["models3d"], f["Name"], dst, f.get("Size"), f.get("ID"))
-            models[col] = f"models/{col}.glb"
-            print(f"  3D {col}: {f['Name']}", flush=True)
+        if models_job:
+            models, said_ = models_job.result()
+            print("\n".join(said_), flush=True)
         if args.local and (REMOTION / "public" / "models").exists():
             for p3 in (REMOTION / "public" / "models").glob("*.glb"):
                 col = "cognac" if "cognac" in p3.name else ("black" if "black" in p3.name else None)
@@ -2517,10 +2579,8 @@ def main(argv=None) -> int:
     agents_note = None
     if agents_arg or (daily and agents_cfg.get("enabled") and not args.scripts and args.only == "all"):
         # сценарий агентов на эту дату (вечерний запуск, agents/evening.py); праздничная логика главнее в свои даты
-        a_day = str(args.scripts).partition(":")[2] if agents_arg and ":" in str(args.scripts) else now.date().isoformat()
         from planner import xmas as xmas_a
-        cal_a = xmas_a.clipped((None if args.local else drive.read_json(f"{dcfg['state']}/calendar.json", None))
-                               or xmas_a.DEFAULT_CALENDAR, (cfg.get("holiday") or {}).get("xmas_2026_last_day"))
+        cal_a = xmas_cal                                  # календарь уже прочитан: шаблон, если файла нет, и последний день праздников
         chosen_ = None if args.local else drive.read_json(f"{dcfg['state']}/agents/chosen/{a_day}.json", None)
         if not agents_arg and xmas_a.phase_for(now.date(), cal_a):
             agents_note = "праздничный слот — ролик по праздничному плану, сценарий агентов не берём"
@@ -2643,6 +2703,7 @@ def main(argv=None) -> int:
         from planner.script_video import clear_text, place_card
         p.visible_notes, bad_ = [], set()
         p._vis_done = True
+        hurry(sg.name for sg in p.segments)
         ef_ = p.props.get("endFrame") or {}
         for k_, sg in enumerate(p.segments):
             last_ = bool(ef_.get("card")) and k_ == len(p.segments) - 1
@@ -3059,6 +3120,8 @@ def main(argv=None) -> int:
                   f"{len(mem_['shots'])} — вечерний запуск агентов их не берёт", flush=True)
         except Exception as e:                           # noqa: BLE001 — память не должна ронять монтаж
             print(f"  память «чехла не видно» не записана: {str(e)[:120]}", flush=True)
+    if len(measured) > n_measured:                       # и когда ролика не вышло: следующая сборка мерить заново не станет
+        drive.later(drive.write_json, f"{dcfg['state']}/{EXTENTS}", measured)
     if not results:
         raise SystemExit("Не удалось собрать ни одного ролика: мало годных исходников для шаблонов «одного мира»")
 
@@ -3268,6 +3331,11 @@ def main(argv=None) -> int:
                 if pv_day > now.date() and manifest["items"][i_].get("publish"):      # прошёл ворота — в свой день и выйдет
                     ahead.assign(drive, cfg, pv_day, at_, now.date())
                 (WORK / "preview_folder.txt").write_text(f"{dcfg['done']}/{at_}", encoding="utf-8")
+                made_ = out_root / "_upload" / at_.rsplit("/", 1)[1] / shelf.video(at_)
+                if made_.exists():                         # копию для просмотра (scripts/peek_source) делаем из этого же файла
+                    have_ = WORK / "peek" / "done" / f"{dcfg['done']}/{at_}/{made_.name}".replace("/", "__")
+                    have_.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(made_, have_)
         if any(r.get("style") for r in results):
             # стиль против профиля референсов: 2–4 строки в отчёт; дрейф за 14 дней — только настоящие ролики дня
             try:

@@ -192,10 +192,18 @@ class AtOnce:
     десятка (26.12: 160 с в начале каждой сборки). Не вышло — читаем по одной. Остальное — тот же Диск."""
 
     def __init__(self, drive, cfg: dict):
+        if isinstance(drive, AtOnce):                              # уже такой — и записи у них одни
+            self.__dict__ = drive.__dict__
+            return
         self.d, self.at = drive, f"{cfg['drive']['state']}/{SEEN}"
 
     def __getattr__(self, name: str):
         return getattr(self.d, name)
+
+    def ready(self) -> "AtOnce":
+        """Прочитать записи сейчас (в фоне: analyze/drive.later)."""
+        self.got                                                   # noqa: B018
+        return self
 
     @functools.cached_property
     def got(self) -> dict[str, str]:

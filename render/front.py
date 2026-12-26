@@ -62,6 +62,13 @@ def ready(name: str, a: float, b: float) -> bool:
     return at >= b - EDGE_S and at > a
 
 
+def files(name: str, a: float, b: float) -> list[str]:
+    """Файлы масок, которые понадобятся куску [a, b] дубля (make): их качают заранее, все вместе."""
+    name, a, b = _raw(name, a, b)
+    return [f"{stem}{ext}" for stem, at, n in (takes().get(name) or {}).get("pieces") or []
+            if at <= b + 0.05 and at + n / FPS >= a - 0.05 for ext in (".mp4", ".mkv")]
+
+
 def top(name: str, t: float) -> list[float] | None:
     """Верх рук и чехла по столбцам кадра, доли высоты (1 — столбец пуст), в момент t исходника; None — не вырезано."""
     name, t = _raw(name, t)
