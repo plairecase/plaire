@@ -176,3 +176,7 @@ def test_the_neighbours_come_in_one_request(capsys):
     assert got[0] == got[1] and [t for d in got[1] for t in d["tracks"]] == ["61.mp3", "72.mp3", "60.mp3", "74.mp3", "55.mp3"]
     assert calls == [("st/previews", "*.json")] and not any("previews" in p for p in two.asked)
     assert "по одной" in capsys.readouterr().out                                                   # у первого Диска такой команды нет
+    disk = release.AtOnce(two, cfg)                                                                # что записали сами — видно сразу
+    note = release._note(disk, cfg, pv(60))
+    disk.write_json("st/previews/2027-01-01_60.json", {**note, "posted": "2026-12-26"})
+    assert release._note(disk, cfg, pv(60))["posted"] == two.files["st/previews/2027-01-01_60.json"]["posted"] == "2026-12-26"

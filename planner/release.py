@@ -214,6 +214,12 @@ class AtOnce:
         folder, _, name = path.rpartition("/")
         return json.loads(self.got[name]) if folder == self.at and name in self.got else self.d.read_json(path, default)
 
+    def write_json(self, path: str, data) -> None:
+        self.d.write_json(path, data)
+        folder, _, name = path.rpartition("/")
+        if folder == self.at and self.got:                         # и прочитанное раньше — уже с этой правкой
+            self.got[name] = json.dumps(data)
+
 
 def _notes(drive, cfg: dict) -> list[str]:
     """Имена записей о превью: <дата>_<номер пробы>.json."""
@@ -684,6 +690,7 @@ def check(drive, cfg: dict, today: dt.date, work: Path, only=None) -> list[str]:
     если там прежняя сборка, которую ещё не публиковали), а сам ролик — в папку своего дня (shelve). В конце — пробный выпуск
     ближайшего мимо Done: те же шаги, что в сам день. only — только эти дни (night)."""
     from planner import ahead as plan, posted
+    drive = AtOnce(drive, cfg)
     d, errs = cfg["drive"], []
     every = {date: name for date, name in planned(cfg).items() if date >= today.isoformat()}
     left = {date: name for date, name in every.items() if only is None or date in only}
