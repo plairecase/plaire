@@ -26,11 +26,74 @@ permissions:
   issues: write     # задача в GitHub при сбое
 
 jobs:
+  # Обычно ролик дня уже положила ночь. Раньше запасной запуск узнавал об этом после восьми минут установки, и всё это время
+  # общая очередь стояла (26.12). Теперь сначала вопрос «уже есть?» (готовый — положить сразу), а сборка — только когда нужна
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      ready: ${{ steps.have.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Кеш ffmpeg BtbN
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cache/ffmpeg-btbn
+            ~/.cache/plaire
+          key: quality-a-v1-${{ github.run_id }}
+          restore-keys: quality-a-v1-
+
+      - name: Установить ffmpeg, rclone и пакеты Python
+        timeout-minutes: 20
+        run: |
+          bash scripts/install_tools.sh
+          pip install -q -r requirements.txt
+
+      - name: Подключить Google Диск
+        env:
+          GDRIVE_ROOT_ID: ${{ secrets.GDRIVE_ROOT_ID }}
+          GDRIVE_OAUTH_TOKEN: ${{ secrets.GDRIVE_OAUTH_TOKEN }}
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: bash scripts/setup_rclone.sh
+
+      # не прочиталось — ответа нет, и сборка проверит сама, как раньше
+      - name: Ролик дня уже есть? Готовый — положить
+        id: have
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: |
+          python -m planner.release --have | tee have.txt
+          grep -x 'ready=[01]' have.txt >> "$GITHUB_OUTPUT"
+
+      - name: Разметить новые видео (только новые файлы из Videos, и подпапки)
+        # разметка: index.labeler (claude — Haiku в пределах лимита, иначе компьютерное зрение, как 02.12);
+        # подсказка — подпапка в Videos (street / studio / gloves / life). Ошибка разметки не останавливает монтаж
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          # владелец 16.12 пополнил кредит: разметка — Claude Haiku в пределах лимита дня/месяца (covers/budget.gate)
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python -m analyze.index 2>&1 | tail -40
+
   daily:
+    needs: check
+    if: ${{ !cancelled() && (inputs.force || needs.check.outputs.ready != '1') }}
     runs-on: ubuntu-latest
     timeout-minutes: 110
     env:
       U2NET_HOME: /home/runner/.u2net   # модели rembg для обложек v3 (кэш ниже)
+      PIP_NO_COMPILE: "1"               # байт-код — только у модулей, которые понадобятся: у torch их тысячи
     steps:
       - uses: actions/checkout@v4
 
@@ -169,16 +232,6 @@ jobs:
           GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
           GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
         run: bash scripts/setup_rclone.sh
-
-      - name: Разметить новые видео (только новые файлы из Videos, и подпапки)
-        # разметка: index.labeler (claude — Haiku в пределах лимита, иначе компьютерное зрение, как 02.12);
-        # подсказка — подпапка в Videos (street / studio / gloves / life). Ошибка разметки не останавливает монтаж
-        continue-on-error: true
-        timeout-minutes: 30
-        env:
-          # владелец 16.12 пополнил кредит: разметка — Claude Haiku в пределах лимита дня/месяца (covers/budget.gate)
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: python -m analyze.index 2>&1 | tail -40
 
       - name: Собрать ролики
         id: build

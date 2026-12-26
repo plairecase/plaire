@@ -614,6 +614,19 @@ def morning(drive, cfg: dict, day: dt.date, report: Path) -> bool:
     return True
 
 
+def have(drive, cfg: dict, day: dt.date, report: Path) -> bool:
+    """Нужна ли утром сборка: ролик дня уже лежит (манифест дня пишется последним) или готовый кладём прямо сейчас — не нужна.
+    Запасной запуск узнавал это после восьми минут установки, и всё это время стояла общая очередь (26.12)."""
+    from planner import ahead
+    try:
+        if drive.read_json(f"{cfg['drive']['state']}/manifests/{day}.json", None):
+            return True
+        return morning(drive, ahead.load(drive, cfg), day, report)
+    except Exception as e:                                         # noqa: BLE001 — не прочиталось: разберётся сборка, как раньше
+        print(f"  ролик дня: {_why(e)}", flush=True)
+        return False
+
+
 # ------------------------------------------------------------------ проверка заранее
 class Trial:
     """Диск для пробного выпуска: читает настоящее, пишет в папку root; что записано за этот раз — оттуда и читает."""
@@ -810,6 +823,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="проверить назначенные ролики заранее и разложить их по папкам дней")
     ap.add_argument("--days", default="", help="с --check: только эти дни (2026-12-27 2026-12-30) — сменили один ролик, остальные уже проверены")
+    ap.add_argument("--have", action="store_true", help="есть ли ролик на сегодня (готовый — положить): «ready=1» — сборка не нужна (daily.yml)")
     a = ap.parse_args(argv)
     only = set(a.days.replace(",", " ").split())
     if wrong := sorted(x for x in only if not re.fullmatch(r"\d{4}-\d\d-\d\d", x)):
@@ -818,7 +832,11 @@ def main(argv=None) -> int:
     from planner import ahead
     from scripts.make_videos import tallinn_now
     today, work = tallinn_now().date(), ROOT / "work" / "release"
-    cfg = ahead.load(drive, json.loads((ROOT / "config.json").read_text(encoding="utf-8")))
+    cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+    if a.have:
+        print(f"ready={int(have(drive, cfg, today, work / 'report.md'))}", flush=True)
+        return 0
+    cfg = ahead.load(drive, cfg)
     if a.check:
         return 1 if check(drive, cfg, today, work, only=only or None) else 0
     return night(drive, cfg, today, work)

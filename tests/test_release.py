@@ -508,6 +508,30 @@ def test_the_night_run_queues_the_video_of_the_day():
     assert group in daily and "'plaire-autoedit'" in text
 
 
+def test_the_morning_builds_only_when_there_is_no_video(tmp_path, monkeypatch, capsys):
+    """Запасной запуск узнавал, что ролик дня уже есть, после восьми минут установки — и держал общую очередь (26.12)."""
+    monkeypatch.setattr("planner.ahead.load", lambda d, cfg: cfg)
+    disk, report = Disk(two=b"v" * 50), tmp_path / "r.md"
+    assert release.have(disk, CFG, DAY, report) is True and disk.list_dirs("Done/2026-12-24")            # готовый лёг сразу, без сборки
+    monkeypatch.setattr(release, "morning", lambda *a: pytest.fail("ролик уже лежит"))
+    assert release.have(disk, CFG, DAY, report) is True
+    monkeypatch.setattr(release, "morning", lambda *a: False)
+    assert release.have(disk, CFG, dt.date(2027, 2, 1), report) is False                                # на этот день готового нет
+    monkeypatch.setattr(disk, "read_json", lambda *a: 1 / 0)
+    assert release.have(disk, CFG, DAY, report) is False and "ролик дня" in capsys.readouterr().out      # Диск не ответил — решит сборка
+    monkeypatch.setattr(release, "have", lambda *a: print("  Диск занят") or True)
+    assert release.main(["--have"]) == 0 and capsys.readouterr().out.splitlines()[-1] == "ready=1"
+
+
+def test_the_daily_run_asks_before_it_installs():
+    text = (ROOT / ".github" / "workflows" / "daily.yml").read_text(encoding="utf-8")
+    ask, build = text[text.index("\n  check:"):text.index("\n  daily:")], text[text.index("\n  daily:"):]
+    assert ask.index("setup_rclone.sh") < ask.index("planner.release --have") < ask.index("analyze.index")
+    assert "torch" not in ask and "npm" not in ask and "grep -x 'ready=[01]'" in ask                    # лишние строки ответ не портят
+    assert "needs: check" in build and "analyze.index" not in build
+    assert "if: ${{ !cancelled() && (inputs.force || needs.check.outputs.ready != '1') }}" in build     # проверка сломалась — собираем
+
+
 def test_workflows_put_and_check():
     text = (ROOT / ".github" / "workflows" / "agents_evening.yml").read_text(encoding="utf-8")
     at = text.index("run: python -m planner.release")
