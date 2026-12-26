@@ -46,14 +46,12 @@ def test_gloves_open_the_black_case_backwards():
 
 
 def test_terrace_shuts_the_case_for_real():
-    """25.12: конец дубля с сумкой был запрещён целиком из-за чужой марки на фольге, и закрытие показывали задом наперёд. Марку
-    видно только до 10,6 с — дальше настоящий конец: два внутри, щелчок, чехол кладут в сумку."""
+    """25.12: конец дубля с сумкой был запрещён целиком из-за надписи на фольге, и закрытие показывали задом наперёд. А в нём
+    настоящий конец: два внутри, щелчок, чехол кладут в сумку."""
     t = seen.takes()["-6741131299191009673.MP4"]
     assert "back" not in t and "-6741131299191009673.MP4~rev.mp4" not in seen.takes()
     x, c = t["shut"][0], t["cuts"][-1]
     assert c["end"] - x >= 1.5 and x - c["start"] >= 1.0 and "handbag" in t["stage"]["shut"]
-    ban = CFG["exclude_ranges"]["-6741131299191009673.MP4"]
-    assert ban and all(b <= k["start"] or a >= k["end"] for a, b in ban for k in t["cuts"])
 
 
 def _own(monkeypatch, back):

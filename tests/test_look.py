@@ -260,11 +260,23 @@ def test_faces_and_foreign_brands_are_cut_out(film):
     for what in ("faces", "rivals", "labels"):
         got, _ = look.describe(Path("x.mov"), take(), Eyes(WHOLE, **{what: [{"from": 26, "to": 31}]}), spend(cfg()), cfg(), {})
         assert got["bad"][0][0] <= 6.5 and all(c["end"] <= 6.5 for c in got["take"]["cuts"]) and got["take"]["cuts"]
-    got, _ = look.describe(Path("x.mov"), take(), Eyes(WHOLE, reads="Durex"), spend(cfg()), cfg(), {})
-    assert got["reads"] == ["Durex"] and not any(c["start"] < 3.0 < c["end"] for c in got["take"]["cuts"])
+    got, _ = look.describe(Path("x.mov"), take(), Eyes(WHOLE, reads="Skyn"), spend(cfg()), cfg(), {})
+    assert got["reads"] == ["Skyn"] and not any(c["start"] < 3.0 < c["end"] for c in got["take"]["cuts"])
     assert look.ours("PLAIRE") and look.ours("Plair") and look.ours("") and not look.ours("Durex")
     # часы, ключ от машины, духи в кадре — не повод выбросить дубль: на экзамене 25.12 так пропал весь чёрный чехол на белом столе
     assert "doesn't count" in look.OVERVIEW and "watch" in look.OVERVIEW
+
+
+def test_durex_and_cars_are_fine(film):
+    """Владелец 26.12: «Ничего страшного если есть логотип дюрекса. Также если есть логотип машины»."""
+    whole, _ = look.describe(Path("x.mov"), take(), Eyes(WHOLE), spend(cfg()), cfg(), {})
+    for read in ("Durex", "dure", "ex", "DUREX Classic", "BMW", "Mercedes-Benz", "RANGE ROVER"):
+        got, _ = look.describe(Path("x.mov"), take(), Eyes(WHOLE, reads=read), spend(cfg()), cfg(), {})
+        assert "bad" not in got and got["take"]["cuts"] == whole["take"]["cuts"], read
+    assert not any(look.fine(x) for x in ("Trojan", "Skyn", "Absolut", "Dior"))
+    assert "Durex is fine" in look.OVERVIEW and "name of a car doesn't count" in look.OVERVIEW
+    assert "Durex" in look.OPENED and "badge of a car" in look.OPENED
+    assert not {k for k in CFG["exclude_ranges"] if not k.startswith("_")}                         # и в старых дублях запретов больше нет
 
 
 def test_owner_ban_stays(film):

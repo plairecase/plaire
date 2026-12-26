@@ -72,7 +72,7 @@ native = real life, handheld, TikTok lifestyle. Can be both or empty.
 - shows_profile: true if the edge / thickness of the case is shown (side view, how slim it is).
 - start_state / end_state: case state in the first and the last frame: open | closed | opening | closing.
 - focus_ok: false if the case is blurry / out of focus in most frames.
-- notes: very short, in Russian (до 12 слов): что в кадре и проблемы (смаз, пересвет, чужой бренд, лицо).
+- notes: very short, in Russian (до 12 слов): что в кадре и проблемы (смаз, пересвет, крупная чужая этикетка, лицо; Durex и логотип машины — не проблема).
 Be strict: blurry frames, the case partly out of frame, or no case lower the ratio and the score."""
 
 

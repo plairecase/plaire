@@ -65,14 +65,14 @@
   "who": "nails",
   "scene": "a sunny terrace with palm trees and towers, a tan handbag on the table: hands with long white nails open a cognac case, two condoms inside, shut it and drop it into the handbag",
   "stage": {"id": "terrace", "place": "a sunny terrace with palm trees and towers, a tan handbag on the table", "open": "a hand with long white nails holds the cognac case next to the handbag and lifts the flap", "inside": "the case lies open in the hand, two condoms under the strap", "shut": "the flap clicks shut and the hand drops the closed case into the handbag", "suits": "out of office, a weekend away, what lives in a handbag"},
-  "note": "8,4–10,6 с: пальцы вытягивают презерватив, на фольге читается чужая марка — запрещено в config.exclude_ranges; с 10,85 с фольга чистая (просмотрено покадрово 25.12). Магнит — 12,09 с по звуку: на вид створка лежит уже с 11,74, её прижимает рука. С 12,6 с чехол несут в сумку, с 13,65 его не видно",
-  "spans": [[0, 3.4, "n"], [3.4, 5.4, "c"], [5.4, 6.05, "o"], [6.05, 7.65, "i"], [7.65, 10.85, "e"], [10.85, 11.5, "i"], [11.5, 12.09, "o"], [12.09, 13.65, "c"], [13.65, 16.17, "n"]],
+  "note": "7,8–8,95 с пальцы закрывают окошко, 8,95–10,35 с презерватив вытянут и виден целиком, на нём Durex: можно (владелец 26.12; до этого кусок был запрещён). Магнит — 12,09 с по звуку: на вид створка лежит уже с 11,74, её прижимает рука. С 12,6 с чехол несут в сумку, с 13,65 его не видно",
+  "spans": [[0, 3.4, "n"], [3.4, 5.4, "c"], [5.4, 6.05, "o"], [6.05, 7.8, "i"], [7.8, 8.95, "e"], [8.95, 10.35, "i"], [10.35, 10.85, "e"], [10.85, 11.5, "i"], [11.5, 12.09, "o"], [12.09, 13.65, "c"], [13.65, 16.17, "n"]],
   "shut": [12.09],
   "path": [[3.75,67,87],[4.0,62,81],[4.25,61,80],[4.5,60,85],[5.0,60,84],[5.5,52,83],[6.0,44,79],[6.5,38,74],[7.0,37,77],[7.5,35,74],
-   [10.85,43,81],[11.25,43,82],[11.5,51,79],[11.65,61,79],[11.8,66,79],[12.1,69,83],[12.45,72,87],[12.6,69,82],[12.75,53,66],[12.9,32,44],[13.05,29,41],[13.2,35,47],[13.45,46,58],[13.65,50,58]],
+   [8.0,39,73],[8.5,40,76],[9.0,40,77],[9.5,41,79],[10.0,43,80],[10.5,43,82], [10.85,43,81],[11.25,43,82],[11.5,51,79],[11.65,61,79],[11.8,66,79],[12.1,69,83],[12.45,72,87],[12.6,69,82],[12.75,53,66],[12.9,32,44],[13.05,29,41],[13.2,35,47],[13.45,46,58],[13.65,50,58]],
   "cuts": [
-   {"start": 4.4, "end": 7.6, "note": "девушка с сумкой открывает чехол, внутри видно презерватив", "vision": {"case_bbox": [0.35, 0.4, 0.5, 0.42], "setting": "hands", "world": "street_hands", "hero_score": 6}},
-   {"start": 10.9, "end": 13.95, "note": "два внутри, закрывает на магнит и кладёт в сумку", "vision": {"case_bbox": [0.38, 0.31, 0.48, 0.55], "color": "cognac", "action": "close", "setting": "hands", "world": "street_hands", "hero_score": 8}}
+   {"start": 4.4, "end": 10.35, "note": "руки с белыми ногтями открывают чехол у сумки, внутри видно презерватив, его вытягивают", "vision": {"case_bbox": [0.35, 0.4, 0.5, 0.42], "setting": "hands", "world": "street_hands", "hero_score": 6}},
+   {"start": 8.95, "end": 13.95, "note": "презерватив вытянут → убирают обратно, два внутри, закрывает на магнит и кладёт в сумку", "vision": {"case_bbox": [0.38, 0.31, 0.48, 0.55], "color": "cognac", "action": "close", "setting": "hands", "world": "street_hands", "hero_score": 8}}
   ]
  },
  "4811470066641041424 2.MP4": {
@@ -124,15 +124,14 @@
   "who": "nails",
   "scene": "a white table with a black handbag: hands with long nails open a black case, two condoms inside, close it and put it into the bag",
   "stage": {"id": "handbag", "place": "a white table with a black handbag on it", "open": "hands with long nails open the black case", "inside": "the case is held open, two condoms under the strap, fingers touch one of them", "shut": "the case is shut and goes back into the handbag", "suits": "what lives in a handbag, being prepared, a calm answer to a nosy question"},
-  "note": "6,9–8,2 с — презерватив вытянут, на нём читается чужой бренд: запрещено в config.exclude_ranges",
+  "note": "6,9–8,15 с — презерватив вытянут из-под ремешка и виден целиком, на нём Durex: можно (владелец 26.12). До этого кусок был запрещён, и «внутри» приходилось брать из студии",
   "spans": [[0, 1.2, "n"], [1.2, 3.4, "c"], [3.4, 4.65, "o"], [4.65, 8.15, "i"], [8.15, 8.4, "e"], [8.4, 8.95, "i"], [8.95, 9.4, "o"], [9.4, 10.6, "c"], [10.6, 11.478, "n"]],
   "shut": [9.43],
   "path": [[1.5,30,54],[2.0,33,53],[2.5,33,55],[3.0,33,56],[3.5,33,55],[4.0,34,52],[4.5,30,53],[5.0,25,68],[5.5,33,66],[6.0,33,64],[6.5,33,64],[7.0,33,75],[7.5,34,74],[8.0,33,71],[8.5,27,75],[9.0,33,70],[9.5,37,66],[10.0,20,44],[10.25,20,43],[10.5,30,48],[10.6,33,49]],
   "cuts": [
    {"start": 1.1, "end": 4.5, "note": "достаёт чехол из сумки, логотип", "vision": {"case_bbox": [0.2, 0.29, 0.56, 0.3], "setting": "pocket_bag", "action": "carry", "hero_score": 6}, "anchor": "start"},
-   {"start": 2.4, "end": 6.9, "note": "открывает, внутри видно презерватив", "vision": {"case_bbox": [0.2, 0.23, 0.76, 0.48], "setting": "hands", "hero_score": 6}},
-   {"start": 4.7, "end": 6.9, "note": "раскрыт, пальцы трогают упаковку", "vision": {"case_bbox": [0.24, 0.3, 0.74, 0.52], "setting": "hands", "action": "rotate", "hero_score": 6}},
-   {"start": 8.2, "end": 10.85, "note": "открыт → закрывает и убирает в сумку", "vision": {"case_bbox": [0.22, 0.25, 0.65, 0.5], "setting": "hands", "hero_score": 7}}
+   {"start": 2.4, "end": 8.15, "note": "открывает, внутри видно презерватив, его вытягивают из-под ремешка", "vision": {"case_bbox": [0.2, 0.23, 0.76, 0.48], "setting": "hands", "hero_score": 6}},
+   {"start": 4.7, "end": 10.85, "note": "раскрыт → презерватив вытягивают и убирают обратно → закрывает и кладёт в сумку", "vision": {"case_bbox": [0.22, 0.25, 0.7, 0.5], "setting": "hands", "hero_score": 7}}
   ]
  },
  "IMG_2012.MOV": {
@@ -140,13 +139,13 @@
   "who": "nails",
   "scene": "a white table: hands with long nails open a cognac case, condoms inside, close it and hold the logo to the camera",
   "stage": {"id": "white_table", "place": "a white table, a second case, a black one, lies behind", "open": "hands with long nails open the cognac case", "inside": "the case is held open, two condoms under the strap", "shut": "the case is shut and its logo is held up to the camera", "suits": "a small daily ritual, two colours to choose from"},
-  "note": "5,5–6,6 с — надпись чужого бренда на презервативе: запрещено в config.exclude_ranges",
-  "spans": [[0, 2.15, "c"], [2.15, 3.35, "o"], [3.35, 4.6, "i"], [4.6, 5.4, "e"], [5.4, 7.4, "i"], [7.4, 7.95, "o"], [7.95, 10.96, "c"]],
+  "note": "5,65–6,25 с — презерватив вытянут, на нём Durex: можно (владелец 26.12). Открытый чехол занимает верх кадра (6–68 %), надписи нет места: главной сценой дубль не станет",
+  "spans": [[0, 2.15, "c"], [2.15, 3.35, "o"], [3.35, 4.6, "i"], [4.6, 5.55, "e"], [5.55, 7.4, "i"], [7.4, 7.95, "o"], [7.95, 10.96, "c"]],
   "shut": [8.0],
   "path": [[0.5,24,53],[1.0,18,55],[1.5,15,56],[2.0,24,50],[2.5,25,48],[3.0,17,49],[3.5,6,65],[4.0,6,66],[4.5,6,61],[5.0,7,61],[5.5,8,58],[6.0,9,60],[6.5,8,66],[7.0,8,68],[7.5,6,62],[8.0,23,49],[8.5,20,57],[9.0,14,58],[9.5,11,58],[10.0,10,57],[10.5,12,57],[10.9,14,57]],
   "cuts": [
-   {"start": 0.8, "end": 4.9, "note": "открывает коньячный, на столе чёрный", "vision": {"case_bbox": [0.1, 0.05, 0.9, 0.57], "color": "cognac", "both_colors_in_frame": true, "hero_score": 6}},
-   {"start": 6.7, "end": 10.7, "note": "открыт → закрывает на магнит, логотип", "vision": {"case_bbox": [0.1, 0.1, 0.72, 0.58], "color": "cognac", "both_colors_in_frame": true, "hero_score": 7}},
+   {"start": 0.8, "end": 7.4, "note": "открывает коньячный, на столе чёрный; презерватив вытягивают и убирают обратно", "vision": {"case_bbox": [0.1, 0.05, 0.9, 0.57], "color": "cognac", "both_colors_in_frame": true, "hero_score": 6}},
+   {"start": 5.6, "end": 10.7, "note": "открыт, презерватив вытянут → закрывает на магнит, логотип", "vision": {"case_bbox": [0.1, 0.1, 0.72, 0.58], "color": "cognac", "both_colors_in_frame": true, "hero_score": 7}},
    {"start": 8.0, "end": 10.9, "note": "закрытый поворачивает логотипом к камере", "vision": {"case_bbox": [0.0, 0.11, 0.86, 0.45], "color": "cognac", "both_colors_in_frame": true, "hero_score": 7}}
   ]
  },

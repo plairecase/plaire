@@ -169,13 +169,11 @@ def test_recent_takes_are_known_after_a_new_cut():
     assert take_names(["y"], shots) == {"y"}
 
 
-def test_cuts_stay_clear_of_the_forbidden_seconds():
-    """Ролик 23.12: у вытянутого презерватива читалась чужая марка. Запретили секунды — планы дубля их обходят (кусок,
-    который их задевает, qc/seen.cuts выбросил бы целиком и без слов)."""
-    cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
-    assert [6.9, 8.2] in cfg["exclude_ranges"]["IMG_2007.MOV"]
-    for name, bad in cfg["exclude_ranges"].items():
-        if name.startswith("_"):
-            continue
-        for c in (seen.takes().get(name) or {}).get("cuts") or []:
-            assert not any(c["start"] < b and a < c["end"] for a, b in bad), (name, c["start"], c["end"])
+def test_a_pulled_out_condom_is_shown():
+    """Владелец 26.12: «Ничего страшного если есть логотип дюрекса». Секунды, где презерватив вытягивают из-под ремешка (на
+    фольге читается Durex), больше не запрещены: куски идут через них и продолжаются до щелчка."""
+    for name, at in (("IMG_2007.MOV", 7.5), ("-6741131299191009673.MP4", 9.6), ("IMG_2012.MOV", 6.0)):
+        t = seen.takes()[name]
+        assert next(c for a, b, c in t["spans"] if a <= at < b) == "i", name
+        whole = [c for c in t["cuts"] if c["start"] + 0.3 <= at <= c["end"] - 0.3]
+        assert len(whole) == 2 and any(c["end"] > t["shut"][0] + 0.8 for c in whole), name

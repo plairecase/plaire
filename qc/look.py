@@ -9,6 +9,9 @@
 2. куски, где створка движется, — 12 кадров в секунду: точные моменты и проверка первого ответа (модель его не видит);
    крупные кадры открытого чехла: лежат ли в нём презервативы, читается ли чужая марка.
 
+Durex на упаковке и логотип машины — не чужая марка: владелец 26.12 «Ничего страшного если есть логотип дюрекса. Также если
+есть логотип машины».
+
 Планы, путь чехла и момент щелчка (по звуку самого дубля) считает код. Ответы не сошлись или чехол пустой — главной сценой
 дубль не станет, остаётся вспомогательным, как раньше. «Одно место пустое» — только пометка в отчёте: на экзаменах 25 и
 26.12 модель так отвечала про полный чехол, и хороший дубль пропадал. Лист кадров с метками, чтобы проверить глазами, —
@@ -78,9 +81,11 @@ colour is in the picture too.
 - edited: true if this isn't raw footage: captions, stickers, a watermark or other graphics over the picture, scenes already \
 cut together.
 - faces: stretches where a person's face can be recognised, as frame numbers.
-- rivals: stretches where the name of a condom maker can be read, on a packet or a box, as frame numbers.
+- rivals: stretches where the name of a condom maker other than Durex can be read, on a packet or a box, as frame numbers. \
+Durex is fine and doesn't count.
 - labels: stretches where the name of another brand is so big and sharp that a viewer reads it at once: a bottle label, a \
-poster, a printed shopping bag. A small logo on a watch, a key, a perfume or a handbag doesn't count.
+poster, a printed shopping bag. The badge or name of a car doesn't count, however big it is. A small logo on a watch, a key, a \
+perfume or a handbag doesn't count.
 - world: gloves (white gloves, plain backdrop) | studio_paper (the case lies on plain paper, no hands) | street_hands (bare \
 hands outdoors) | packaging (the box is the subject) | lifestyle_other (indoors, table, bag, pocket, car, bar, evening).
 - setting: studio | street | indoor_lifestyle | hands (close-up in hands) | pocket_bag (into or out of a pocket or a bag) | \
@@ -120,7 +125,8 @@ OPENED = """Then {b} larger pictures of the open case. big: for every picture b 
 - holds: "filled" if foil packets lie in the case. They overlap, hide behind each other and under the strap, so one packet \
 in plain sight is "filled" too, and so is one in shadow or pushed aside by a finger; "half" only if you see both places and one \
 of them is bare lining; "empty" if there is no packet;
-- reads: any name or logo other than PLAIRE that can really be read on the packets or around, letter for letter; "" if none."""
+- reads: any name or logo that can really be read on the packets or around, letter for letter, except PLAIRE, Durex and the \
+badge of a car; "" if none."""
 
 
 def _obj(**p) -> dict:
@@ -404,6 +410,19 @@ def ours(text: str) -> bool:
     return len(t) < 3 or t in "plaire" or "plair" in t or "laire" in t
 
 
+CARS = frozenset("""acura alfa amg aston audi bentley benz bmw bugatti byd cadillac chevrolet citroen cooper cupra dacia dodge ferrari
+fiat ford honda hyundai infiniti jaguar jeep kia lamborghini lexus lincoln lucid maserati mazda mclaren mercedes mitsubishi nissan opel
+peugeot polestar porsche renault rivian rover royce skoda subaru suzuki tesla toyota volkswagen volvo vw""".split())
+
+
+def fine(text: str) -> bool:
+    """Прочитанное на кадре ролику не мешает: наша надпись, Durex на упаковке (целиком или обрывком), машина (владелец 26.12).
+    Вопрос просит их не называть, но модель забывает — а из-за одного слова ушёл бы весь миг, когда чехол открыт."""
+    words = re.findall(r"[a-z]+", str(text).lower())
+    t = "".join(words)
+    return ours(text) or t in "durex" or "durex" in t or not CARS.isdisjoint(words)
+
+
 _ONE = r"\b(?:an?|the) (?:[a-z-]+ )?(?:woman|man|girl|guy|lady|boy|person|model)"
 PLAIN = ((_ONE + r"'s\b", "the"), (_ONE + r"\b", "someone"), (r"\b(?:she|he)\b", "someone"), (r"\b(?:her|his)\b", "the"),
          (r"(?<!eco-)\bleather (?=case|wallet|flap|square|cover|goods|accessor)", "eco-leather "))
@@ -507,7 +526,7 @@ def describe(src: Path, f: dict, client, spend: llm.Spend, cfg: dict, known: dic
         if st2 is None:
             raise llm.AgentFailed("описаны не все быстрые кадры")
         holds = [x["holds"] for x in two["big"]]
-        reads = [(big[int(x["b"])][0], x["reads"]) for x in two["big"] if 0 <= int(x["b"]) < len(big) and not ours(x["reads"])]
+        reads = [(big[int(x["b"])][0], x["reads"]) for x in two["big"] if 0 <= int(x["b"]) < len(big) and not fine(x["reads"])]
         fast = list(zip(fast, clean(st2)))
         pics["fast"] = fast
     miss, of = differ([p[:2] for p in pts], fast)
