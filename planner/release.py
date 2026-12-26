@@ -135,8 +135,11 @@ def ahead(cfg: dict, days: list[dict], index: dict, shots: list[dict], day: dt.d
     """Готовые ролики рядом с этим днём, которых в памяти ещё нет: сценарий, написанный заранее, уже знает о них, как узнал бы
     накануне, — и не повторит дубли, цвет, музыку и 3D-сцену. Запись о превью лежит на Диске (drive). Ролик, который выйдет
     через N дней после этого, похож на него не меньше вышедшего за N дней до: он ложится в память на столько же дней раньше,
-    с пометкой after — когда выйдет на самом деле (25.12: 5 января собиралось, когда 6–8 января уже стояли)."""
+    с пометкой after — когда выйдет на самом деле (25.12: 5 января собиралось, когда 6–8 января уже стояли).
+    На день собрали новый ролик, а в releases ещё прежний (26.12: новые тексты на две недели, сборки подряд) — выйти может
+    любой из двух, учитываем оба."""
     have, out = {str(d.get("after") or d.get("date")) for d in days}, []
+    names = functools.cache(lambda: _notes(drive, cfg))
     for date, name in planned(cfg).items():
         gap = (dt.date.fromisoformat(date) - day).days
         if date in have or not gap or gap > AFTER:
@@ -144,15 +147,15 @@ def ahead(cfg: dict, days: list[dict], index: dict, shots: list[dict], day: dt.d
         try:
             if name in hf.FILMS:
                 m = hf.FILMS[name]
-                one = memory(m, date, takes(m, index, shots), captions(m))
+                got = [memory(m, date, takes(m, index, shots), captions(m))]
             elif drive:
-                one = ready(drive, cfg, date).memory()
+                got = [ready(drive, cfg, date, names()).memory(), *_rebuilt(drive, cfg, date, name, names())]
             else:
                 continue
         except Exception as e:                                     # noqa: BLE001 — без этой записи запуск идёт дальше
             print(f"  ролик на {date} в памяти не учтён: {_why(e)}", flush=True)
             continue
-        out.append({**one, "date": (day - dt.timedelta(days=gap)).isoformat(), "after": date} if gap > 0 else one)
+        out += [{**one, "date": (day - dt.timedelta(days=gap)).isoformat(), "after": date} if gap > 0 else one for one in got]
     return out
 
 
@@ -184,18 +187,35 @@ class Off(RuntimeError):
     """Ролик больше не выходит: владелец уже выложил его или убрал его папку с Диска. День получит другой."""
 
 
-def _note(drive, cfg: dict, name: str, date: str = "") -> dict | None:
+def _notes(drive, cfg: dict) -> list[str]:
+    """Имена записей о превью: <дата>_<номер пробы>.json."""
+    return [f["Name"] for f in drive.list_files(f"{cfg['drive']['state']}/{SEEN}", missing_ok=True)]
+
+
+def _rebuilt(drive, cfg: dict, date: str, name: str, names: list[str]) -> list[dict]:
+    """Запись о сборке новее той, что назначена на этот день. Не прочиталась — обойдёмся назначенной."""
+    n = max((int(x[11:-5]) for x in names if re.fullmatch(rf"{date}_\d+\.json", x)), default=0)
+    if n <= int(PREVIEW.fullmatch(name)[1]):
+        return []
+    try:
+        return [{**drive.read_json(f"{cfg['drive']['state']}/{SEEN}/{date}_{n}.json", None)["memory"], "date": date}]
+    except Exception as e:                                         # noqa: BLE001
+        print(f"  новая сборка на {date} в памяти не учтена: {_why(e)}", flush=True)
+        return []
+
+
+def _note(drive, cfg: dict, name: str, date: str = "", names: list[str] | None = None) -> dict | None:
     """Запись о превью (keep) — и того, что собирали на другой день: 25.12 владелец выложил ролик, стоявший на 28-е, и план дней
     сдвинулся. Номера проб не повторяются (planner/shelf), так что ищем по номеру."""
-    at = _note_at(drive, cfg, name, date)
+    at = _note_at(drive, cfg, name, date, names)
     return drive.read_json(at, None) if at else None
 
 
-def _note_at(drive, cfg: dict, name: str, date: str = "") -> str | None:
-    at, n = f"{cfg['drive']['state']}/{SEEN}", PREVIEW.fullmatch(name)[1]
-    own = sorted((f["Name"] for f in drive.list_files(at, missing_ok=True) if re.fullmatch(rf"[\d-]{{10}}_{n}\.json", f["Name"])),
+def _note_at(drive, cfg: dict, name: str, date: str = "", names: list[str] | None = None) -> str | None:
+    n = PREVIEW.fullmatch(name)[1]
+    own = sorted((x for x in (_notes(drive, cfg) if names is None else names) if re.fullmatch(rf"[\d-]{{10}}_{n}\.json", x)),
                  key=lambda x: (x[:10] == date, x))
-    return f"{at}/{own[-1]}" if own else None
+    return f"{cfg['drive']['state']}/{SEEN}/{own[-1]}" if own else None
 
 
 def _laid_out(caps: dict) -> dict:
@@ -204,8 +224,8 @@ def _laid_out(caps: dict) -> dict:
     return {**caps, **{k: text_check.short_caption(caps[k]) for k in ("tiktok", "instagram") if caps.get(k)}}
 
 
-def ready(drive, cfg: dict, date: str) -> Ready:
-    """Ролик, назначенный на этот день."""
+def ready(drive, cfg: dict, date: str, names: list[str] | None = None) -> Ready:
+    """Ролик, назначенный на этот день. names — список записей о превью, если он уже прочитан."""
     d, name = cfg["drive"], planned(cfg)[date]
     if name in hf.FILMS:
         m, caps = hf.FILMS[name], captions(hf.FILMS[name])
@@ -217,7 +237,7 @@ def ready(drive, cfg: dict, date: str) -> Ready:
             return takes(m, index, load_shots(index, cfg))
         return Ready(name, f"{d['done']}/{MADE}/hybrid_{name}.mp4", hf.total(m) / hf.FPS, [ln.text for ln in m.text], caps,
                      lambda: memory(m, date, got(), caps), lambda folder: item(m, date, folder, got(), caps))
-    p = _note(drive, cfg, name, date)
+    p = _note(drive, cfg, name, date, names)
     if not p:
         raise RuntimeError(f"записи о превью {name} нет")
     if p.get("posted", date) != date:
@@ -245,9 +265,7 @@ def seen(drive, cfg: dict) -> Callable[[dt.date, str], dict | None]:
     3D-переход и одну сцену: у проб на 28 и 29 декабря была одна песня, у 29 и 30 — один переход."""
     at = f"{cfg['drive']['state']}/{SEEN}"
 
-    @functools.cache
-    def names() -> list[str]:
-        return [f["Name"] for f in drive.list_files(at, missing_ok=True)]
+    names = functools.cache(lambda: _notes(drive, cfg))
 
     def last(day: dt.date, script_id: str) -> dict | None:
         try:

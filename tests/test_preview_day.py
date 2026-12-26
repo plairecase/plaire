@@ -133,3 +133,23 @@ def test_every_memory_window_of_the_edit_uses_that_day():
     rest = code[head + 30:]
     assert "now - dt.timedelta(days=" not in rest and rest.count("seen_on - dt.timedelta(days=") == 3
     assert "seen_on))" in rest[rest.index("story_mod.memory("):][:80]
+
+
+def test_a_new_build_waiting_for_its_line_is_a_neighbour_too(capsys):
+    """26.12: новые тексты на две недели вперёд, сборки идут подряд, а в releases на соседние дни ещё прежние ролики. Следующая
+    сборка знала только их — и могла взять песню только что собранного соседа."""
+    pv = lambda n: f"_agents_TEST/{n}"                                                                 # noqa: E731
+    disk, day = Disk(), D(2027, 1, 2)
+    cfg = {"drive": {"state": "st", "done": "Done"}, "releases": {"2026-12-30": pv(63), "2027-01-01": pv(60), "2027-01-05": pv(72)}}
+    row = {"publish": True, "duration_s": 9.0, "files": {}, "captions": {}}
+    for date, n in (("2026-12-30", 63), ("2026-12-30", 41), ("2026-12-30", 74), ("2027-01-01", 60), ("2027-01-05", 72), ("2027-01-05", 76)):
+        release.keep(disk, cfg, D.fromisoformat(date), pv(n), row, {"tracks": [f"{n}.mp3"], "caption_texts": [{}]})
+    disk.asked.clear()
+    got = evening.by_morning(disk, cfg, [], {}, SHOTS, D(2026, 12, 30), day)
+    assert [(d["date"], d.get("after"), d["tracks"]) for d in got] == [
+        ("2026-12-30", "2027-01-05", ["72.mp3"]), ("2026-12-30", "2027-01-05", ["76.mp3"]),
+        ("2026-12-30", None, ["63.mp3"]), ("2026-12-30", None, ["74.mp3"]), ("2027-01-01", None, ["60.mp3"])]        # назначенный и собранный ему на смену
+    assert sum("previews" in p for p in disk.asked) == 5                                          # проба 41 старее назначенной — её не читаем
+    assert release.ahead(cfg, got, {}, SHOTS, day, disk) == []                                    # второй раз не добавятся
+    disk.files["st/previews/2027-01-05_76.json"] = {"made": pv(76)}                               # запись испорчена — сборка идёт дальше
+    assert len(evening.by_morning(disk, cfg, [], {}, SHOTS, D(2026, 12, 30), day)) == 4 and "2027-01-05" in capsys.readouterr().out
