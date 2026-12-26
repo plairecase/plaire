@@ -195,17 +195,52 @@ def test_known_place_rests_and_known_hands_close_the_case(film):
 
 
 def test_click_is_later_than_the_flap_looks_shut(film, monkeypatch):
-    """Экзамен 25.12: на вид створка легла, а магнит щёлкнул через треть секунды — пока её прижимала рука."""
+    """Экзамен 25.12: на вид створка легла, а магнит щёлкнул через треть секунды — пока её прижимала рука. Перчатки — +0,43."""
     from audio import live_click
-    asked = []
-    monkeypatch.setattr(live_click, "find", lambda src, a, b: asked.append((a, b)) or 5.43)
+    for real in (5.29, 5.43, 5.53):
+        asked = []
+        monkeypatch.setattr(live_click, "find", lambda src, a, b: asked.append((a, b)) or (real if a < real < b - live_click.EDGE else None))
+        got, _ = look.describe(Path("x.mov"), take(), Eyes(WHOLE), spend(cfg()), cfg(), {})
+        assert got["take"]["shut"] == [real] and all(a < 5.1 - 0.2 for a, _ in asked)
+    monkeypatch.setattr(live_click, "find", lambda src, a, b: None)                              # не слышно — момент по кадрам
     got, _ = look.describe(Path("x.mov"), take(), Eyes(WHOLE), spend(cfg()), cfg(), {})
-    (a, b), = asked
-    assert got["take"]["shut"] == [5.43] and a < 5.1 - 0.2 and b - live_click.EDGE >= 5.1 + 0.6
+    assert abs(got["take"]["shut"][0] - 5.1) <= 0.09
 
 
-def test_one_condom_is_not_two(film):
+def test_louder_knock_after_the_click_is_not_the_magnet(monkeypatch):
+    """Экзамен 26.12, стол с часами: магнит щёлкнул в 5,10 с, а в 5,56 с был стук погромче — щелчок ролика опоздал бы."""
+    from audio import physics
+    sr, n = physics.SR, int(8 * physics.SR)
+    x, noise = np.zeros((n, 2)), np.random.default_rng(3).normal(0, 1, n)
+    for t, loud in ((5.10, 0.10), (5.56, 0.30)):
+        k = int(t * sr)
+        x[k:k + 480] += (loud * noise[:480] * np.exp(-np.arange(480) / 90))[:, None]
+    x += 1e-5 * noise[:, None]
+    monkeypatch.setattr(physics, "load", lambda path: x)
+    assert abs(look.click(Path("x.mov"), 4.91) - 5.10) < 0.01
+    assert look.click(Path("x.mov"), 1.0) == 1.0
+
+
+def test_case_is_closed_only_when_both_answers_say_so(film):
+    """Экзамен 26.12, терраса: пальцы легли на окошко, частые кадры назвали открытый чехол закрытым — щелчок пришёлся бы на
+    открытый чехол, а дубль распался бы на два открытия."""
+    first = [[0, 1.0, "c"], [1.0, 1.5, "o"], [1.5, 3.0, "i"], [3.0, 3.8, "o"], [3.8, 5.0, "i"], [5.0, 5.3, "o"], [5.3, 8.0, "c"]]
+    second = [[a, b, "c" if a == 3.0 else c] for a, b, c in first]
+    got, _ = look.describe(Path("x.mov"), take(), Eyes(first, fast=second), spend(cfg()), cfg(), {})
+    t = got["take"]
+    assert [c for _, _, c in t["spans"]] == ["c", "o", "i", "o", "i", "o", "c"] and len(t["shut"]) == 1 and t["shut"][0] > 5.0
+    # короткое настоящее закрытие, которое редкие кадры не застали, остаётся
+    assert look.agreed([(1.0, "i"), (1.1, "c"), (1.2, "c")], [(0.9, "i"), (1.35, "c")]) == [(1.0, "i"), (1.1, "c"), (1.2, "c")]
+
+
+def test_one_packet_in_sight_is_a_note_and_an_empty_case_is_no_scene(film):
+    """Экзамены 25 и 26.12: про полный чехол модель отвечала «один» и «одно место пустое» — хороший дубль пропадал."""
     got, _ = look.describe(Path("x.mov"), take(), Eyes(WHOLE, holds="half"), spend(cfg()), cfg(), {})
+    assert "i" in {c for _, _, c in got["take"]["spans"]} and "open" in got["take"]["stage"]
+    assert "посмотреть глазами" in look.tell("NEW_1.MOV", got) and "два внутри" not in look.tell("NEW_1.MOV", got)
+    got, _ = look.describe(Path("x.mov"), take(), Eyes(WHOLE), spend(cfg()), cfg(), {})
+    assert "два внутри" in look.tell("NEW_1.MOV", got) and "глазами" not in look.tell("NEW_1.MOV", got)
+    got, _ = look.describe(Path("x.mov"), take(), Eyes(WHOLE, holds="empty"), spend(cfg()), cfg(), {})
     assert "i" not in {c for _, _, c in got["take"]["spans"]} and "open" not in got["take"]["stage"]
 
 

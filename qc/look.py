@@ -9,8 +9,9 @@
 2. куски, где створка движется, — 12 кадров в секунду: точные моменты и проверка первого ответа (модель его не видит);
    крупные кадры открытого чехла: лежат ли в нём презервативы, читается ли чужая марка.
 
-Планы, путь чехла и момент щелчка (по звуку самого дубля) считает код. Ответы не сошлись, чехол пустой или наполовину —
-главной сценой дубль не станет, остаётся вспомогательным, как раньше. Лист кадров с метками, чтобы проверить глазами, —
+Планы, путь чехла и момент щелчка (по звуку самого дубля) считает код. Ответы не сошлись или чехол пустой — главной сценой
+дубль не станет, остаётся вспомогательным, как раньше. «Одно место пустое» — только пометка в отчёте: на экзаменах 25 и
+26.12 модель так отвечала про полный чехол, и хороший дубль пропадал. Лист кадров с метками, чтобы проверить глазами, —
 _autoedit_state/peek/look_<имя>.jpg. Описание лежит в индексе на Диске (поле look), монтажу его отдаёт seen.learn; seen.json,
 просмотренное глазами, главнее.
 
@@ -42,7 +43,7 @@ SIDE, BIG = 512, 960              # высота кадра для модели:
 MOST = 100                        # кадров в одном вопросе
 LONG = 50.0                       # с: дальше дубль не смотрим
 NEAR = 0.3                        # с: запас куска вокруг движения створки
-LATE = 0.8                        # с: магнит щёлкает и позже, чем створка легла на вид, — пока её прижимает рука (экзамен 25.12: +0,33 и +0,35)
+LATE = (0.5, 0.65, 0.8)           # с: магнит щёлкает и позже, чем створка легла на вид, — пока её прижимает рука (экзамены: +0,19…+0,43)
 SPARE = 3                         # % высоты: рамка модели гуляет на 2–6 % (тот же экзамен)
 TRIES = 3                         # столько запусков пробуем, если модель не ответила
 EST = 0.12                        # $: больше один дубль не стоит — столько должно оставаться до вопроса
@@ -117,7 +118,8 @@ move. frames: the state of the case in every frame k = 0 … {last}, as defined 
 the first frame where the flap has left the case and begins with the first frame where it lies flat again."""
 OPENED = """Then {b} larger pictures of the open case. big: for every picture b = 0 … {lastb}:
 - holds: "filled" if foil packets lie in the case. They overlap, hide behind each other and under the strap, so one packet \
-in plain sight is "filled" too; "half" only if you see both places and one of them is empty; "empty" if there is no packet;
+in plain sight is "filled" too, and so is one in shadow or pushed aside by a finger; "half" only if you see both places and one \
+of them is bare lining; "empty" if there is no packet;
 - reads: any name or logo other than PLAIRE that can really be read on the packets or around, letter for letter; "" if none."""
 
 
@@ -266,6 +268,33 @@ def differ(slow: list[tuple[float, str]], fast: list[tuple[float, str]]) -> tupl
         if abs(u - t) <= 0.6 / FAST and c in firm and d in firm:
             n, bad = n + 1, bad + (firm[c] != firm[d])
     return bad, n
+
+
+def agreed(every: list[tuple[float, str]], slow: list[tuple[float, str]]) -> list[tuple[float, str]]:
+    """«Закрыт» — только если так ответили оба раза, иначе — как в первом ответе. Экзамен 26.12, терраса, 7,9–8,8 с: пальцы
+    легли на окошко, частые кадры назвали открытый чехол закрытым, и щелчок пришёлся бы на открытый."""
+    out, i = list(every), 0
+    while i < len(out):
+        j = i
+        while j + 1 < len(out) and out[j + 1][1] == out[i][1]:
+            j += 1
+        if out[i][1] == "c":
+            first = [c for t, c in slow if out[i][0] - 0.5 / FAST <= t <= out[j][0] + 0.5 / FAST]
+            if first and "c" not in first:
+                out[i:j + 1] = [(t, max(first, key=first.count)) for t, _ in out[i:j + 1]]
+        i = j + 1
+    return out
+
+
+def click(src: Path, t: float) -> float:
+    """Щелчок магнита у закрытия, которое видно в момент t; не слышно — сам t. Сначала ищем рядом и только потом дальше:
+    через полсекунды после щелчка бывает стук погромче (экзамен 26.12, IMG_1955: магнит 5,10 с, стук 5,56 с)."""
+    from audio import live_click
+    for late in LATE:
+        x = live_click.find(src, t - live_click.NEAR, t + late)
+        if x is not None:
+            return x
+    return round(t, 3)
 
 
 def without(sp: list[list], bad: list[tuple[float, float]]) -> list[list]:
@@ -484,19 +513,15 @@ def describe(src: Path, f: dict, client, spend: llm.Spend, cfg: dict, known: dic
     miss, of = differ([p[:2] for p in pts], fast)
     if miss > max(1, 0.25 * of):
         return {**base, "doubt": f"два ответа не сошлись: чехол то открыт, то закрыт ({miss} из {of} кадров)"}, pics
-    every = sorted([p[:2] for p in pts if not any(a <= p[0] <= b for a, b in win)] + fast)
-    if "filled" not in holds:                                          # строки роликов обещают два: пустое место рядом их выдаст
+    every = agreed(sorted([p[:2] for p in pts if not any(a <= p[0] <= b for a, b in win)] + fast), [p[:2] for p in pts])
+    if not {"filled", "half"} & set(holds):
         every = [(t, "e" if c == "i" else c) for t, c in every]
     sp = spans(every, end)
     near = lambda r: (max(0.0, (r["from"] - 0.5) / fps), min(end, (r["to"] + 1.5) / fps))                    # noqa: E731
     bad = [near(r) for r in ans["faces"] + ans["rivals"] + ans["labels"]] + [(max(0.0, t - 0.6), t + 0.6) for t, _ in reads]
     bad += [(float(a), float(b)) for a, b in (cfg.get("exclude_ranges") or {}).get(f["name"]) or []]      # запреты владельца
     show = without(sp, bad)
-    from audio import live_click
-    shut = []
-    for x in turns(sp):
-        if x["shut"] is not None:
-            shut.append(live_click.find(src, x["shut"] - live_click.NEAR, x["shut"] + LATE) or round(x["shut"], 3))
+    shut = [click(src, x["shut"]) for x in turns(sp) if x["shut"] is not None]
     look = {"color": ans["color"], "world": ans["world"], "setting": ans["setting"], "hands": ans["hands"],
             "both_colors_in_frame": bool(ans["second_case"]), "hero_score": min(8, max(2, int(ans["score"])))}
     scene = plain(ans["scene"], 240)
@@ -522,11 +547,13 @@ def tell(name: str, look: dict) -> str:
     xs = turns(without(t["spans"], [tuple(b) for b in look.get("bad") or []]))
     x = next((q for q in xs if q["on"] is not None), None)
     shut = next((q["shut"] for q in xs if q["shut"] is not None), None)
+    two = "видно внутри" if "half" in (h := look.get("holds") or []) and "filled" not in h else "два внутри"
     what = "без открытия — вспомогательный план" if not x else (
-        (f"открывают {x['go']:.1f} с, " if x["c0"] is not None else "") + f"два внутри {x['on']:.1f}–{x['off']:.1f} с"
+        (f"открывают {x['go']:.1f} с, " if x["c0"] is not None else "") + f"{two} {x['on']:.1f}–{x['off']:.1f} с"
         + (f", закрыли {shut:.1f} с" if shut is not None else ", не закрывают"))
     return (f"{name}: {'чёрный' if t.get('color') == 'black' else 'коньячный'}, "
             f"«{t['stage'].get('place', '')}»; {what}; планов {len(t['cuts'])}" + ("; и задом наперёд" if t.get("back") else "")
+            + ("; похоже, внутри только один — посмотреть глазами" if x and two != "два внутри" else "")
             + (f"; лицо или чужая марка: {', '.join(f'{a:.1f}–{b:.1f} с' for a, b in look['bad'])}" if look.get("bad") else ""))
 
 
