@@ -72,6 +72,9 @@ def next_number(drive, cfg: dict, folder: str) -> int:
     """Первый свободный номер в папке запуска. Номера проб не повторяются, даже когда сами пробы уже убрали: по номеру лежат
     запись о превью (_autoedit_state/previews) и проверенная копия (film/release)."""
     d = cfg["drive"]
+    if folder == "_agents_TEST" and hasattr(drive, "soon"):                    # три ответа Диска — вместе, а не по очереди
+        drive.soon("read_json", f"{d['state']}/{NUMBERS}")
+        drive.soon("list_files", f"{d['state']}/previews", missing_ok=True)
     busy = [n for at in places(folder) for n in numbers(drive.list_dirs(f"{d['done']}/{at}")).values()] if DAY.fullmatch(folder) else \
         list(numbers(drive.list_dirs(f"{d['done']}/{folder}")).values())
     if not DAY.fullmatch(folder):

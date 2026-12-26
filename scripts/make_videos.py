@@ -939,6 +939,10 @@ def main(argv=None) -> int:
         if drive.read_json(f"{dcfg['state']}/manifests/{folder}.json", None):
             print(f"Ролики на {folder} уже есть в Done — повторно не собираю (force=true, чтобы пересобрать)")
             return 0
+    # сценарий агентов (вечерний запуск, agents/evening.py) — какого дня; «agents:2027-01-02» — названного
+    a_day = str(args.scripts).partition(":")[2] if agents_arg and ":" in str(args.scripts) else now.date().isoformat()
+    # в день, на который готов назначенный ролик, собирать нечего — там чтение начинаем после release.morning
+    early_ = read_early(cfg, a_day) if not args.local and not daily else None
     if not args.local:                                    # в releases — и то, что система назначила сама (planner/ahead)
         from planner import ahead
         cfg = ahead.load(drive, cfg)
@@ -949,9 +953,7 @@ def main(argv=None) -> int:
     if daily:                                             # ежедневно — быстрее: меньше попыток и время
         cfg.setdefault("qc", {})["max_attempts"] = cfg["qc"].get("daily_max_attempts", 3)
         cfg["qc"]["time_budget_min"] = cfg["qc"].get("daily_budget_min", 40)
-    # сценарий агентов (вечерний запуск, agents/evening.py) — какого дня; «agents:2027-01-02» — названного
-    a_day = str(args.scripts).partition(":")[2] if agents_arg and ":" in str(args.scripts) else now.date().isoformat()
-    notes_job, models_job = (None, None) if args.local else read_early(cfg, a_day)
+    notes_job, models_job = early_ or ((None, None) if args.local else read_early(cfg, a_day))
     # used.json (раздел 11): что уже было в последние дни — хуки, первые планы, отрезки
     used_all = {"days": []} if args.local else drive.read_json(f"{dcfg['state']}/used.json", {"days": []})
     # каждая запись — ролик, который видел зритель: тестовые прогоны сюда не пишут (с 18.12). Поэтому дни не отсеиваем:

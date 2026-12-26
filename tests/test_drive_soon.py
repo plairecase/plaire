@@ -103,3 +103,14 @@ def test_masks_of_a_piece():
             assert {f"{stem}.mp4", f"{stem}.mkv"} <= set(got) and len(got) % 2 == 0
         assert not front.files(name, 900.0, 901.0)
     assert front.files("нет такого.mov", 0.0, 1.0) == []
+
+
+def test_an_unreadable_take_is_not_remembered_as_having_no_case(monkeypatch):
+    """Замеры планов живут на Диске месяцами: сбой чтения кадра не должен стать «чехла тут не найти»."""
+    from planner import media
+    monkeypatch.setattr(media.subprocess, "run", lambda *a, **k: NS(returncode=1, stdout=b"", stderr=b"moov atom not found"))
+    with pytest.raises(RuntimeError, match="не прочитался"):
+        media.fg_extent(media.Path("x.mov"), 0.0, 2.0, False)
+    grey = b"\x80" * (270 * 480 * 3)                       # кадр есть, предмета на нём нет — это уже ответ
+    monkeypatch.setattr(media.subprocess, "run", lambda *a, **k: NS(returncode=0, stdout=grey, stderr=b""))
+    assert media.fg_extent(media.Path("x.mov"), 0.0, 2.0, False) is None

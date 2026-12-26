@@ -252,7 +252,7 @@ def fg_extent(src: Path, start: float, end: float, hdr: bool, n: int = 5) -> tup
     import cv2
     import numpy as np
 
-    tops, bots = [], []
+    tops, bots, read = [], [], 0
     for i in range(n):
         t = start + (end - start) * (i + 0.5) / n
         vf = (TONEMAP["mobius"] + "," if hdr else "") + "scale=270:480"
@@ -260,6 +260,7 @@ def fg_extent(src: Path, start: float, end: float, hdr: bool, n: int = 5) -> tup
                               "-vf", vf, "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], capture_output=True, timeout=60)
         if res.returncode != 0 or len(res.stdout) != 270 * 480 * 3:
             continue
+        read += 1
         img = np.frombuffer(res.stdout, np.uint8).reshape(480, 270, 3)
         lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB).astype(np.float32)
         # фон по строкам из левой и правой полос: студийный градиент сверху вниз — не помеха
@@ -279,6 +280,8 @@ def fg_extent(src: Path, start: float, end: float, hdr: bool, n: int = 5) -> tup
         if len(rows):
             tops.append(rows[0] / 480)
             bots.append(rows[-1] / 480)
+    if not read:                                         # «не измерить» запоминается надолго — сбой чтения им не считаем
+        raise RuntimeError("ни один кадр не прочитался")
     if not tops:
         return None
     return round(float(min(tops)), 3), round(float(max(bots)), 3)

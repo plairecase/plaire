@@ -60,6 +60,7 @@ jobs:
     timeout-minutes: 100
     env:
       U2NET_HOME: /home/runner/.u2net   # модели rembg для обложек v3 (кэш ниже)
+      PIP_NO_COMPILE: "1"               # байт-код — только у модулей, которые понадобятся: у torch их тысячи
     steps:
       - uses: actions/checkout@v4
 
@@ -100,11 +101,12 @@ jobs:
           HYPERFRAMES_NO_TELEMETRY: "1"
           DO_NOT_TRACK: "1"
         run: |
+          npm i -g hyperframes@0.10.10 & npm_=$!          # рядом с pip: ждать друг друга им незачем
           pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu
           # движки качества, этап C: SAM 2.1 «текст за чехлом» (Apache-2.0); веса — при запуске, в кэш
           SAM2_BUILD_CUDA=0 pip install -q --no-deps sam2==1.1.0 && pip install -q hydra-core==1.3.2 iopath==0.1.10
           pip install -q openai-whisper==20250625
-          npm i -g hyperframes@0.10.10
+          wait "$npm_"
 
       # Блок 2 (21.12): доли и сильные доли трека — Beat This! (CPJKU, код и веса MIT; пакет beat-this 1.1.0).
       # Веса final0 скачиваются здесь один раз и лежат в кэше Actions, в репозиторий не попадают.
@@ -205,7 +207,9 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python -m qc.vision_check --fixtures | tee work_qc_old.txt
 
+      # превью дня впереди ставит вечерний запуск, а он новые съёмки только что разметил: второй раз искать незачем
       - name: Разметить новые видео (только новые файлы из Videos, и подпапки)
+        if: ${{ !startsWith(inputs.scripts, 'preview:') }}
         continue-on-error: true
         timeout-minutes: 30
         env:

@@ -537,11 +537,13 @@ def by_morning(drive, cfg: dict, days: list[dict], index: dict, shots: list[dict
     drive = release.AtOnce(drive, cfg)
     out, last = [*days, *release.ahead(cfg, days, index, shots, day, drive)], release.seen(drive, cfg)
     have = {str(d.get("after") or d.get("date")) for d in out} | {d.isoformat() for d in skip}
-    for k in range((day - today).days):
-        dd = today + dt.timedelta(days=k)
-        if dd.isoformat() in have:
-            continue
-        sc = (drive.read_json(f"{cfg['drive']['state']}/agents/chosen/{dd.isoformat()}.json", None) or {}).get("script")
+    want = {dd: f"{cfg['drive']['state']}/agents/chosen/{dd.isoformat()}.json" for k in range((day - today).days)
+            if (dd := today + dt.timedelta(days=k)).isoformat() not in have}
+    if hasattr(drive, "soon"):
+        for at in want.values():
+            drive.soon("read_json", at)
+    for dd, at in want.items():
+        sc = (drive.read_json(at, None) or {}).get("script")
         if sc:
             out.append(last(dd, sc.get("id")) or as_shown(sc, shots, dd))
     return release.in_order(out)
