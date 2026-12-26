@@ -14,6 +14,7 @@ Done/2026-12-27/27 декабря/27 декабря.mp4 (shelve; имена — 
 python -m planner.release            # ночь: новые сборки — в папки своих дней (planner/ahead), ролик сегодняшнего дня — в Done, прошлые
                                      # опубликованные — в «Опубликовано»
 python -m planner.release --check    # заранее: проверить назначенные ролики, сохранить копии, разложить по дням, пробный выпуск
+                                     # --days "2026-12-27 2026-12-30" — только эти дни: сменили один ролик
 Фильм пересобран, когда прежний уже лежит в папке дня, — файл там меняется на новый, если ролик ещё не публиковали.
 """
 from __future__ import annotations
@@ -747,14 +748,18 @@ def night(drive, cfg: dict, today: dt.date, work: Path, log=print) -> int:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="проверить назначенные ролики заранее и разложить их по папкам дней")
+    ap.add_argument("--days", default="", help="с --check: только эти дни (2026-12-27 2026-12-30) — сменили один ролик, остальные уже проверены")
     a = ap.parse_args(argv)
+    only = set(a.days.replace(",", " ").split())
+    if wrong := sorted(x for x in only if not re.fullmatch(r"\d{4}-\d\d-\d\d", x)):
+        ap.error(f"--days: даты вида 2026-12-27, а не {', '.join(wrong)}")
     from analyze import drive
     from planner import ahead
     from scripts.make_videos import tallinn_now
     today, work = tallinn_now().date(), ROOT / "work" / "release"
     cfg = ahead.load(drive, json.loads((ROOT / "config.json").read_text(encoding="utf-8")))
     if a.check:
-        return 1 if check(drive, cfg, today, work) else 0
+        return 1 if check(drive, cfg, today, work, only=only or None) else 0
     return night(drive, cfg, today, work)
 
 

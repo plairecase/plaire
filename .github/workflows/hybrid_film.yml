@@ -12,6 +12,10 @@ on:
         description: "Какой ролик: two, pocket или black (render3d/hybrid_film.FILMS), all — все; check — только проверка перед выпуском"
         required: true
         default: "all"
+      days:
+        description: "Для check: только эти дни, например 2026-12-27 2026-12-30 (сменили ролик одного дня). Пусто — все впереди"
+        required: false
+        default: ""
 
 concurrency:
   group: film
@@ -144,4 +148,5 @@ jobs:
       - name: Проверка перед выпуском
         env:
           PYTHONUNBUFFERED: "1"                                     # остановили на полпути — в журнале видно, что уже разложено
-        run: python -m planner.release --check
+          DAYS: ${{ inputs.days }}
+        run: python -m planner.release --check --days "$DAYS"

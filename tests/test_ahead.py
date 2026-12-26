@@ -124,6 +124,19 @@ def test_a_day_checked_alone_still_knows_the_other_captions(laid, tmp_path, caps
     assert "Done/2026-12-30/30 декабря/30 декабря.mp4" not in laid.f and "Done/2026-12-28/28 декабря/28 декабря.mp4" in laid.f
 
 
+def test_the_check_takes_the_days_asked(laid, tmp_path, monkeypatch):  # noqa: F811
+    """Сменили ролик одного дня — остальные тринадцать не перепроверяем: при занятом Диске это час (26.12)."""
+    asked = []
+    monkeypatch.setattr(ahead, "load", lambda drive, cfg: cfg)
+    monkeypatch.setattr(release, "check", lambda *a, only=None: asked.append(only) or [])
+    assert release.main(["--check", "--days", "2026-12-27, 2026-12-30"]) == 0 and release.main(["--check", "--days", ""]) == 0
+    assert asked == [{"2026-12-27", "2026-12-30"}, None]
+    with pytest.raises(SystemExit):
+        release.main(["--check", "--days", "27.12"])
+    film = (ROOT / ".github" / "workflows" / "hybrid_film.yml").read_text(encoding="utf-8")
+    assert "DAYS: ${{ inputs.days }}" in film and '--check --days "$DAYS"' in film
+
+
 def test_the_night_asks_the_drive_little(laid, tmp_path, monkeypatch):  # noqa: F811
     """Ночью одна команда Диску — 15–20 с (25.12), на шаг 25 минут: дней впереди больше — вопросов почти столько же."""
     for k in range(2, 7):
