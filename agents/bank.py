@@ -104,7 +104,8 @@ def spots(e: dict, places: list[tuple], found: list[dict] | None, day: dt.date) 
     return out[k:] + out[:k]
 
 
-def build(cfg: dict, state: dict, day: dt.date, e: dict, places: list[tuple], found: list[dict] | None = None) -> tuple[dict, dict] | None:
+def build(cfg: dict, state: dict, day: dt.date, e: dict, places: list[tuple], found: list[dict] | None = None,
+          why: list[str] | None = None) -> tuple[dict, dict] | None:
     """Одна запись запаса в первом месте (цвет, мир, сцена), где она проходит все проверки кода. → (кандидат, сценарий)."""
     # тестовые прогоны зритель не видел: шутка, которую только проверяли, не «похожа на прошлый ролик»
     old = [r for r in state["archive"] if r.get("origin") != "test"]
@@ -114,6 +115,8 @@ def build(cfg: dict, state: dict, day: dt.date, e: dict, places: list[tuple], fo
             errs, sc = chk.check(c, script(e, c, cfg, day), cfg, state["shots"], places, old)
             if not errs:
                 return c, sc
+            if why is not None:
+                why.append(errs[0])
     return None
 
 
@@ -146,9 +149,9 @@ def choose(cfg: dict, state: dict, day: dt.date, name: str, scene: str | None = 
     else:
         places, found = anywhere(cfg, state, fm.last_color((state.get("used") or {}).get("days") or [], state["shots"], day), day)
     seen = [{**r, "hook": "", "caption_tt": ""} for r in state["archive"]]                     # развязка — всё равно не вчерашняя
-    got = build(cfg, {**state, "archive": seen}, day, e, places, found)
+    got = build(cfg, {**state, "archive": seen}, day, e, places, found, why := [])
     if not got:
-        raise ValueError(f"«{name}» не встаёт на кадры" + (f" сцены {scene}" if scene else ""))
+        raise ValueError(f"«{name}» не встаёт" + (f" в сцену {scene}" if scene else " на кадры") + (f": {why[0]}" if why else ""))
     return got[1]
 
 
