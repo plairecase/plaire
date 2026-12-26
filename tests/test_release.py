@@ -1,8 +1,10 @@
 """Готовые гибриды роликами дня (planner/release.py). Владелец 22.12: «Да, выпусти их 24, 25 и 26 декабря»."""
 import datetime as dt
+import functools
 import itertools
 import json
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -23,6 +25,23 @@ DAY = dt.date(2026, 12, 24)
 FILMS = list(hf.FILMS.values())
 
 
+def whole(cls):
+    """Команды Диска идут из нескольких потоков, но каждая — целиком."""
+    lock = threading.RLock()
+
+    def one(fn):
+        @functools.wraps(fn)
+        def run(*a, **k):
+            with lock:
+                return fn(*a, **k)
+        return run
+    for name, fn in [*vars(cls).items()]:
+        if callable(fn) and not name.startswith("__"):
+            setattr(cls, name, one(fn))
+    return cls
+
+
+@whole
 class Disk:
     """Диск в памяти — те же функции, что в analyze/drive."""
 

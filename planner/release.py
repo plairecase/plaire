@@ -28,7 +28,9 @@ import os
 import re
 import sys
 import tempfile
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -47,6 +49,7 @@ SHELF = "film/shelf.json"            # в _autoedit_state: {дата: что у�
 FORMAT, VIDEO = "hybrid_film", shelf.TEST_VIDEO
 TEXTS = {"tiktok": "caption_tiktok.txt", "instagram": "caption_instagram.txt", "pinned_comment": "pinned_comment.txt"}
 MAX_BPS = 25_000_000                 # Instagram принимает до 25 Мбит/с
+DAYS_AT_ONCE = 8                     # столько дней проверяем и раскладываем сразу: отказ Диска — это ожидание следующей минуты
 AFTER = 7                            # сколько дней после этого дня помним: соседи на неделе не повторяются (ahead)
 LUFS = (-15.0, -13.0)                # громкость роликов дня — −14
 
@@ -350,24 +353,26 @@ def _arrived(drive, folder: str, name: str, size: int) -> bool:
 
 
 def _spot(drive, cfg: dict, date: str, size: int) -> str:
-    """Папка ролика в его дне: та, что не закончил прошлый запуск (этот же ролик или пусто), или следующая свободная."""
+    """Папка ролика в его дне: та, что не закончил прошлый запуск (этот же ролик или ролика ещё нет), или следующая свободная."""
     day = f"{cfg['drive']['done']}/{date}"
     busy = shelf.numbers(drive.list_dirs(day))
     mine = (x for x, n in sorted(busy.items(), key=lambda kv: kv[1]) if x == shelf.label(date, n) and
-            (_size(drive, f"{day}/{x}", shelf.video(x)) == size or not drive.list_files(f"{day}/{x}", missing_ok=True)))
+            _size(drive, f"{day}/{x}", shelf.video(x)) in (None, size))
     return f"{date}/{next(mine, None) or shelf.label(date, max(busy.values(), default=0) + 1)}"
 
 
-def _fill(drive, src: str, size: int, out: str, caps: dict) -> None:
-    """Ролик и описания → папка out. Не долетели целиком — ошибка: следующий запуск доделает в той же папке."""
+def _fill(drive, src: str, size: int, out: str, caps: dict, made: Callable[[], None] = lambda: None) -> None:
+    """Описания, затем ролик → папка out: во вкладке карточка появляется с роликом, и описание там уже есть. made — папка
+    создана. Не долетели целиком — ошибка: следующий запуск доделает в той же папке."""
     file = shelf.video(out)
     if _size(drive, out, file) not in (None, size):
         raise RuntimeError(f"в {out} уже лежит другой ролик")
-    drive.copy(src, f"{out}/{file}")
     with tempfile.TemporaryDirectory() as td, tempfile.TemporaryDirectory() as back:
         for k, text in caps.items():
             (Path(td) / TEXTS[k]).write_text(text + "\n", encoding="utf-8")
         drive.upload_dir(Path(td), out)
+        made()
+        drive.copy(src, f"{out}/{file}")
         if not _arrived(drive, out, file, size):
             raise RuntimeError(f"{file} скопировался не целиком")
         drive.download_dir(out, Path(back), "*.txt")               # все сразу: ночью одна команда Диску — 15–20 с
@@ -457,19 +462,50 @@ def _shelf(drive, cfg: dict) -> dict:
     return drive.read_json(f"{cfg['drive']['state']}/{SHELF}", None) or {}
 
 
-def _drop(drive, cfg: dict, date: str) -> None:
+class Laid:
+    """Запись о днях, разложенных заранее (SHELF), пока их раскладывают несколько сразу: в памяти она одна, а на Диск уходит
+    вместе со всем, что накопилось, — запись на каждый день была бы очередью из ожиданий."""
+
+    def __init__(self, drive, cfg: dict):
+        self.drive, self.at, self.now = drive, f"{cfg['drive']['state']}/{SHELF}", _shelf(drive, cfg)
+        self._mem, self._disk, self._n, self._saved = threading.Lock(), threading.Lock(), 0, 0
+
+    def put(self, date: str, x: dict | None) -> None:
+        """Записать день (None — убрать). Вернулись — значит, это уже на Диске; не записалось — день остаётся прежним."""
+        def change(new: dict | None) -> None:
+            self.now = {**{k: v for k, v in self.now.items() if k != date}, **({date: new} if new else {})}
+        with self._mem:
+            old = self.now.get(date)
+            change(x)
+            self._n += 1
+            mine = self._n
+        with self._disk:
+            if self._saved >= mine:                                # ушло вместе с чужой записью
+                return
+            with self._mem:
+                now, n = self.now, self._n
+            try:
+                self.drive.write_json(self.at, now)
+                self._saved = n
+            except Exception:
+                with self._mem:
+                    change(old)
+                raise
+
+
+def _drop(drive, cfg: dict, date: str, book: Laid | None = None) -> None:
     """Папка, которую положили заранее, — в корзину Диска. Сначала запись, потом папка: оборвётся посередине — пропажу не примем
     за «владелец убрал»."""
-    laid = _shelf(drive, cfg)
-    x = laid.pop(date)
-    drive.write_json(f"{cfg['drive']['state']}/{SHELF}", laid)
+    book = book or Laid(drive, cfg)
+    x = book.now[date]
+    book.put(date, None)
     drive.remove_video_folder(f"{cfg['drive']['done']}/{x['folder']}")
 
 
-def _unshelve(drive, cfg: dict, date: str, name: str | None, log=print) -> dict | None:
+def _unshelve(drive, cfg: dict, date: str, name: str | None, log=print, book: Laid | None = None) -> dict | None:
     """Что заранее разложено в этот день (shelve). День отдали другому ролику или сняли — прежний уходит в корзину Диска, если его
     ещё не публиковали: иначе в папке дня лежали бы два. Папку убрали не мы — владелец не хочет этот ролик: он не выходит."""
-    x = _shelf(drive, cfg).get(date)
+    x = (book.now if book else _shelf(drive, cfg)).get(date)
     if not x:
         return None
     folder = f"{cfg['drive']['done']}/{x['folder']}"
@@ -480,7 +516,7 @@ def _unshelve(drive, cfg: dict, date: str, name: str | None, log=print) -> dict 
     if x["film"] == name:
         return x
     if not published(drive, folder):
-        _drop(drive, cfg, date)
+        _drop(drive, cfg, date, book)
         log(f"{x['folder']}: лежал «{x['film']}», теперь на этот день " + (f"назначен «{name}»" if name else "готового ролика нет") + " — убрал")
     return None
 
@@ -488,63 +524,80 @@ def _unshelve(drive, cfg: dict, date: str, name: str | None, log=print) -> dict 
 def shelve(drive, cfg: dict, today: dt.date, skip=(), log=print) -> list[str]:
     """Проверенные ролики лежат в папках своих дней заранее: по имени папки видно, что и когда выложить (владелец 25.12). Дальний
     день кладём первым: вкладка показывает новые папки сверху, и ближайший ролик стоит выше. В память и манифест ролик попадает
-    в свой день (put). skip — дни, чей ролик не прошёл проверку: там остаётся, что было. → что не вышло."""
+    в свой день (put). skip — дни, чей ролик не прошёл проверку: там остаётся, что было. → что не вышло.
+    Дни идут по нескольку сразу, но папки создаются строго по очереди: порядок карточек зависит от этого."""
     from planner import ahead
-    d, errs, words = cfg["drive"], [], {}
-    due_, was = planned(cfg), _shelf(drive, cfg)
-    for date in sorted((k for k in {*was, *due_} if k > today.isoformat() and k not in skip), reverse=True):
+    d, book, due_ = cfg["drive"], Laid(drive, cfg), planned(cfg)
+    was, words, errs, rare = dict(book.now), {}, {}, threading.Lock()
+    book.now = {k: v for k, v in was.items() if k >= today.isoformat()}
+    dates = sorted((k for k in {*was, *due_} if k > today.isoformat() and k not in skip), reverse=True)
+    made = {date: threading.Event() for date in dates}
+
+    def lay(date: str, turn: Callable[[], object]) -> None:
         name = due_.get(date)
         try:
-            try:
-                one = ready(drive, cfg, date) if name else None
-                x = _unshelve(drive, cfg, date, name, log)
-            except Off as e:
-                errs.append(f"{date}: {e}")
-                cfg = ahead.refuse(drive, cfg, date, name, today, log)
-                if date in was and drive.has_dir(f"{d['done']}/{was[date]['folder']}"):
-                    _unshelve(drive, cfg, date, None, log)
-                continue
-            if not one:
-                continue
-            size = _size(drive, f"{d['state']}/{KEPT}", one.kept)                                  # раскладываем только проверенное (check)
-            if not size:
-                raise RuntimeError("проверенной копии ещё нет")
-            want = {"film": name, "size": size, "said": _sign(one.caps)}
-            if x:
-                old = f"{d['done']}/{x['folder']}"
-                if {k: x.get(k) for k in want} == want and _size(drive, old, shelf.video(old)) == size:
-                    if x.get("caps") != one.caps:
-                        words[date] = one.caps
-                    continue
-                if published(drive, old):
-                    raise RuntimeError(f"{x['folder']} владелец уже выложил — там прежняя сборка")
-                _drop(drive, cfg, date)
-            folder = _spot(drive, cfg, date, size)
-            _fill(drive, f"{d['state']}/{KEPT}/{one.kept}", size, f"{d['done']}/{folder}", one.caps)
-            drive.write_json(f"{d['state']}/{SHELF}", {**{k: v for k, v in _shelf(drive, cfg).items() if k >= today.isoformat()},
-                                                       date: {**want, "folder": folder, "caps": one.caps}})
-            log(f"{folder} ← «{name}»")
+            one = ready(drive, cfg, date) if name else None
+            x = _unshelve(drive, cfg, date, name, log, book)
+        except Off as e:
+            errs[date] = str(e)
+            with rare:
+                ahead.refuse(drive, cfg, date, name, today, log)
+            if date in was and drive.has_dir(f"{d['done']}/{was[date]['folder']}"):
+                _unshelve(drive, cfg, date, None, log, book)
+            return
+        if not one:
+            return
+        size = _size(drive, f"{d['state']}/{KEPT}", one.kept)      # раскладываем только проверенное (check)
+        if not size:
+            raise RuntimeError("проверенной копии ещё нет")
+        want = {"film": name, "size": size, "said": _sign(one.caps)}
+        if x:
+            old = f"{d['done']}/{x['folder']}"
+            if {k: x.get(k) for k in want} == want and _size(drive, old, shelf.video(old)) == size:
+                if x.get("caps") != one.caps:
+                    words[date] = one.caps
+                return
+            if published(drive, old):
+                raise RuntimeError(f"{x['folder']} владелец уже выложил — там прежняя сборка")
+            _drop(drive, cfg, date, book)
+        folder = _spot(drive, cfg, date, size)
+        turn()
+        _fill(drive, f"{d['state']}/{KEPT}/{one.kept}", size, f"{d['done']}/{folder}", one.caps, made[date].set)
+        book.put(date, {**want, "folder": folder, "caps": one.caps})
+        log(f"{folder} ← «{name}»")
+
+    def one_day(date: str, turn: Callable[[], object]) -> None:
+        try:
+            lay(date, turn)
         except Exception as e:                                     # noqa: BLE001 — остальные дни раскладываем всё равно
-            errs.append(f"{date}: {_why(e)}")
+            errs[date] = _why(e)
+        finally:
+            made[date].set()                                       # следующий ждёт только папку, а не весь день
+
+    with ThreadPoolExecutor(DAYS_AT_ONCE, thread_name_prefix="day") as pool:
+        for before, date in zip([None, *dates], dates):
+            pool.submit(one_day, date, made[before].wait if before else bool)
     if words:                                                      # описания рядом: ночью новый ролик сравнят с ними без лишних запросов
-        now = _shelf(drive, cfg)
-        drive.write_json(f"{d['state']}/{SHELF}", {k: {**v, "caps": words[k]} if k in words else v for k, v in now.items()})
-    return errs
+        drive.write_json(book.at, {k: {**v, "caps": words[k]} if k in words else v for k, v in book.now.items()})
+    return [f"{date}: {errs[date]}" for date in dates if date in errs]
 
 
 def clear(drive, cfg: dict, today: dt.date, log=print) -> None:
     """Проба, которая уже лежит в папке своего дня, больше не нужна (корзина Диска): копия без даты путает — 25.12 владелец выложил
     из папки проб ролик, стоявший на 28-е."""
-    d, tests = cfg["drive"], None
-    for date, x in sorted(_shelf(drive, cfg).items()):
-        m = PREVIEW.fullmatch(str(x.get("film")))
-        if date <= today.isoformat() or not m or planned(cfg).get(date) != x["film"]:
-            continue
-        tests = drive.list_dirs(f"{d['done']}/_agents_TEST") if tests is None else tests
+    d, plan = cfg["drive"], planned(cfg)
+    dated = {date: (m[1], x) for date, x in sorted(_shelf(drive, cfg).items())
+             if date > today.isoformat() and (m := PREVIEW.fullmatch(str(x.get("film")))) and plan.get(date) == x["film"]}
+    tests = set(drive.list_dirs(f"{d['done']}/_agents_TEST")) if dated else set()
+
+    def away(n: str, x: dict) -> None:
         folder = f"{d['done']}/{x['film']}"
-        if m[1] in tests and _size(drive, f"{d['state']}/{KEPT}", f"test{m[1]}.mp4") == x["size"] and not published(drive, folder):
+        if _size(drive, f"{d['state']}/{KEPT}", f"test{n}.mp4") == x["size"] and not published(drive, folder):
             drive.remove_video_folder(folder)
             log(f"{x['film']} — уже в «{x['folder']}», проба убрана")
+    with ThreadPoolExecutor(DAYS_AT_ONCE, thread_name_prefix="day") as pool:
+        for job in [pool.submit(away, n, x) for n, x in dated.values() if n in tests]:
+            job.result()
 
 
 def put(drive, cfg: dict, day: dt.date, log=print) -> str | None:
@@ -711,7 +764,7 @@ def check(drive, cfg: dict, today: dt.date, work: Path, only=None) -> list[str]:
     если там прежняя сборка, которую ещё не публиковали), а сам ролик — в папку своего дня (shelve). В конце — пробный выпуск
     ближайшего мимо Done: те же шаги, что в сам день. only — только эти дни (night)."""
     from planner import ahead as plan, posted
-    drive = AtOnce(drive, cfg)
+    drive = AtOnce(drive, cfg).ready()
     d, errs = cfg["drive"], []
     every = {date: name for date, name in planned(cfg).items() if date >= today.isoformat()}
     left = {date: name for date, name in every.items() if only is None or date in only}
@@ -726,21 +779,35 @@ def check(drive, cfg: dict, today: dt.date, work: Path, only=None) -> list[str]:
             said.append(x["caps"] if x.get("film") == every[date] and x.get("caps") else ready(drive, cfg, date).caps)
         except Exception as e:                                     # noqa: BLE001 — сравним с остальными
             print(f"  описание ролика на {date} не прочиталось: {_why(e)}", flush=True)
+
+    def look(date: str, name: str) -> tuple[Ready, str | None, int | None, bool, list[str]]:
+        """→ (ролик; папка пробы, если владелец уже выложил его оттуда; размер сборки; проверенной копии ещё нет; что не так с файлом)"""
+        one = ready(drive, cfg, date)
+        if jid := _shown(drive, one):
+            return one, jid, None, False, []
+        size = _size(drive, *one.made.rsplit("/", 1))
+        kept = _size(drive, f"{d['state']}/{KEPT}", one.kept)
+        if not size and not kept and PREVIEW.fullmatch(name) and not drive.has_dir(one.made.rsplit("/", 1)[0]):
+            raise Off("папку пробы убрали")
+        src = one.made if size else master(drive, cfg, one)[0]
+        x = laid.get(date) or {}
+        known = bool(kept) and size in (None, kept) and (x.get("film"), x.get("size")) == (name, kept)       # этот же файл уже проверен и разложен
+        return one, None, size, bool(size) and size != kept, [] if known else bad_file(drive.download(*src.rsplit("/", 1), work / one.kept), one.long)
+
+    def spare(one: Ready, size: int) -> bool:
+        drive.copy(one.made, f"{d['state']}/{KEPT}/{one.kept}")
+        return _arrived(drive, f"{d['state']}/{KEPT}", one.kept, size)
+
+    pool = ThreadPoolExecutor(DAYS_AT_ONCE, thread_name_prefix="day")
+    looks, copies, fine = {date: pool.submit(look, date, name) for date, name in left.items()}, {}, {}
     for date, name in left.items():
         try:
-            one = ready(drive, cfg, date)
-            if jid := _shown(drive, one):
+            one, jid, size, new, got = looks[date].result()
+            if jid:
                 if at := posted.when(drive, jid):
                     posted.settle(drive, cfg, name, at.date().isoformat())       # в память — и второй раз не выйдет
                 raise Off("владелец уже выложил его из папки проб — на этот день нужен другой ролик")
-            size = _size(drive, *one.made.rsplit("/", 1))
-            kept = _size(drive, f"{d['state']}/{KEPT}", one.kept)
-            if not size and not kept and PREVIEW.fullmatch(name) and not drive.has_dir(one.made.rsplit("/", 1)[0]):
-                raise Off("папку пробы убрали")
-            src = one.made if size else master(drive, cfg, one)[0]
-            x = laid.get(date) or {}
-            known = bool(kept) and size in (None, kept) and (x.get("film"), x.get("size")) == (name, kept)       # этот же файл уже проверен и разложен
-            got = ([] if known else bad_file(drive.download(*src.rsplit("/", 1), work / one.kept), one.long)) + bad_captions(one.caps, one.screens, said)
+            got = got + bad_captions(one.caps, one.screens, said)
         except Exception as e:                                     # noqa: BLE001 — остальные ролики проверяем всё равно
             print(f"{date} «{name}»: {_why(e)}", flush=True)
             errs.append(f"{name}: {_why(e)}")
@@ -749,24 +816,34 @@ def check(drive, cfg: dict, today: dt.date, work: Path, only=None) -> list[str]:
             else:
                 bad |= {date}
             continue
-        if not got and size and size != kept:
-            drive.copy(one.made, f"{d['state']}/{KEPT}/{one.kept}")
-            if _arrived(drive, f"{d['state']}/{KEPT}", one.kept, size):
-                refresh(drive, cfg, date, one)                     # ночной запуск успел положить прежнюю сборку
-        if _out(drive, cfg, date, name):
-            recall(drive, cfg, date, one)
+        fine[date] = one
+        if not got and new:
+            copies[date] = pool.submit(spare, one, size)
         said.append(one.caps)
         print(f"{date} «{name}»: " + ("; ".join(got) or f"годится; «{one.caps['tiktok']}» · {one.caps['pinned_comment']}"), flush=True)
         if got:
             bad |= {date}
         errs += [f"{name}: {e}" for e in got]
+    for date, job in copies.items():
+        try:
+            if not job.result():
+                raise RuntimeError("проверенная копия не долетела целиком")
+        except Exception as e:                                     # noqa: BLE001 — остальные дни раскладываем всё равно
+            print(f"{date} «{left[date]}»: {_why(e)}", flush=True)
+            errs.append(f"{left[date]}: {_why(e)}")
+            bad |= {date}
+    pool.shutdown()
+    if (now := today.isoformat()) in fine and _out(drive, cfg, now, left[now]):     # ролик сегодняшнего дня уже в своей папке
+        if now in copies and now not in bad:
+            refresh(drive, cfg, now, fine[now])                    # ночной запуск успел положить прежнюю сборку
+        recall(drive, cfg, now, fine[now])
     more = shelve(drive, cfg, today, bad)
     clear(drive, cfg, today)
     for e in more:
         print(f"по дням: {e}", flush=True)
     errs += more
-    date = next((x for x, name in left.items() if not _out(drive, cfg, x, name)), None)
-    if date and not errs and only is None:
+    date = next((x for x, name in left.items() if not _out(drive, cfg, x, name)), None) if only is None and not errs else None
+    if date:
         day, trial = dt.date.fromisoformat(date), Trial(drive, f"{d['state']}/{TRIAL}")
         folder = put(trial, cfg, day)
         names = sorted(f["Name"] for f in trial.list_files(f"{d['done']}/{folder}"))

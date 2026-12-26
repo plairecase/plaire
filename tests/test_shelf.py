@@ -2,6 +2,8 @@
 видео, которое я должен выложить дату, когда выкладываю»). planner/shelf, planner/posted и раскладка в planner/release."""
 import datetime as dt
 import json
+import threading
+import time
 
 import pytest
 
@@ -224,6 +226,108 @@ def test_changed_caption_or_file_is_laid_again(laid, tmp_path):
     laid.put(at, p)
     assert release.check(laid, CFG, D27, tmp_path) == [] and laid.bin == [HOME]
     assert laid.f[f"{HOME}/caption_tiktok.txt"].decode().startswith("At your service.")
+
+
+# ------------------------------------------------------------------ несколько дней сразу
+WORDS = ("Umbrella", "Passport", "Ticket", "Lighter", "Compass", "Notebook", "Sunglasses", "Headphones", "Charger", "Wallet")
+
+
+def week(disk, first, size=60):
+    """Десять дней с 28 декабря: у каждого новая сборка (номера с first)."""
+    plan = {}
+    for k, w in enumerate(WORDS):
+        day, n = D28 + dt.timedelta(days=k), first + k
+        preview(disk, n, day, bytes([65 + k]) * size, script=f"valet{n}", color="cognac")
+        at = f"_autoedit_state/previews/{day}_{n}.json"
+        it = disk.read_json(at, None)
+        it["memory"]["caption_texts"] = [{**{k_: f"{w} plaire.eu #plaire #condomcase #edc" for k_ in ("tiktok", "instagram")}, "pinned_comment": f"{w}? 👇"}]
+        disk.put(at, it)
+        plan[day.isoformat()] = f"_agents_TEST/{n}"
+    return {**CFG, "releases": plan}
+
+
+def test_days_are_laid_together_but_cards_stay_in_order(disk, tmp_path, monkeypatch):
+    """26.12: тринадцать дней по одному раскладывались 43 минуты — каждый отказ Диска ждал начала минуты. Папки при этом создаются
+    от дальнего дня к ближнему: вкладка показывает новые сверху."""
+    assert release.check(disk, week(disk, 50), D27, tmp_path) == []
+    made, writes, busy, most, lock = [], [], [0], [0], threading.Lock()
+
+    def slow(name, note=None):
+        real = getattr(disk, name)
+
+        def run(*a, **k):
+            with lock:
+                busy[0] += 1
+                most[0] = max(most[0], busy[0])
+                if note:
+                    note(*a)
+            time.sleep(0.002)
+            try:
+                return real(*a, **k)
+            finally:
+                with lock:
+                    busy[0] -= 1
+        monkeypatch.setattr(disk, name, run)
+    monkeypatch.setattr(release, "time", type("T", (), {"sleep": staticmethod(lambda s: None)}))
+    slow("copy")
+    slow("list_files")
+    slow("upload_dir", lambda local, path: made.append(path))
+    slow("write_json", lambda path, data: writes.append(path))
+    cfg = week(disk, 70, 61)
+    disk.bin.clear()
+    assert release.check(disk, cfg, D27, tmp_path) == []
+    days = [p for p in made if p.startswith("Done/")]
+    assert len(days) == 10 and days == sorted(days, reverse=True) and most[0] >= 3
+    laid_ = disk.read_json("_autoedit_state/film/shelf.json", None)
+    assert {k: v["film"] for k, v in laid_.items()} == cfg["releases"] and {v["size"] for v in laid_.values()} == {61}
+    for k, w in enumerate(WORDS):                                                                        # в каждой папке — свой ролик и своё описание
+        day = D28 + dt.timedelta(days=k)
+        home = f"Done/{day}/{shelf.label(day)}"
+        assert disk.f[f"{home}/{shelf.label(day)}.mp4"] == bytes([65 + k]) * 61 and disk.f[f"{home}/caption_tiktok.txt"].decode().startswith(w)
+        assert disk.list_dirs(f"Done/{day}") == [shelf.label(day)]
+    assert sorted(x for x in disk.bin if "/2026-" in x or "/2027-" in x) == sorted(days)                 # прежние десять папок — в корзине
+
+
+def test_one_bad_day_does_not_hold_the_others(disk, tmp_path, monkeypatch):
+    cfg, real = week(disk, 50), disk.upload_dir
+
+    def broken(local, path):
+        if "2027-01-02" in path:
+            raise RuntimeError("Диск не ответил")
+        return real(local, path)
+    monkeypatch.setattr(disk, "upload_dir", broken)
+    errs = release.check(disk, cfg, D27, tmp_path)
+    assert len(errs) == 1 and errs[0].startswith("2027-01-02: ") and len(disk.read_json("_autoedit_state/film/shelf.json", None)) == 9
+    monkeypatch.setattr(disk, "upload_dir", real)
+    assert release.check(disk, cfg, D27, tmp_path) == [] and disk.list_dirs("Done/2027-01-02") == ["2 января"]
+
+
+def test_unfinished_folder_is_continued(disk, tmp_path):
+    """Описания легли, ролик не успел — доделываем в той же папке, а не рядом."""
+    disk.f[f"{HOME}/caption_tiktok.txt"] = b"old"
+    assert release.check(disk, CFG, D27, tmp_path) == [] and disk.list_dirs("Done/2026-12-28") == ["28 декабря"]
+    assert disk.f[f"{HOME}/28 декабря.mp4"] == b"v" * 50 and disk.f[f"{HOME}/caption_tiktok.txt"] != b"old"
+
+
+def test_the_shelf_note_is_written_for_several_days_at_once(disk, monkeypatch):
+    """Пока одна запись идёт, остальные дни складываются в следующую; не записалось — день остаётся прежним, его папку не трогаем."""
+    at, gate, real, wrote = "_autoedit_state/film/shelf.json", threading.Event(), disk.write_json, []
+    disk.put(at, {"2026-12-28": {"film": "a"}})
+    book = release.Laid(disk, CFG)
+    monkeypatch.setattr(disk, "write_json", lambda path, data: (gate.wait(5), wrote.append(sorted(data)), real(path, data)))
+    jobs = [threading.Thread(target=book.put, args=(f"2027-01-0{n}", {"film": str(n)})) for n in range(1, 9)]
+    for j in jobs:
+        j.start()
+    while len(book.now) < 9:
+        time.sleep(0.001)
+    gate.set()
+    for j in jobs:
+        j.join()
+    assert len(wrote) <= 2 and len(disk.read_json(at, None)) == 9 and disk.read_json(at, None) == book.now
+    monkeypatch.setattr(disk, "write_json", lambda *a: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        book.put("2026-12-28", None)
+    assert book.now["2026-12-28"] == {"film": "a"}
 
 
 # ------------------------------------------------------------------ владелец выложил пробу
