@@ -101,6 +101,25 @@ def test_pieces_of_one_take_join_frame_to_frame():
                 assert first[0] + clips[k - 1]["durationInFrames"] == first[1], (bpm, k)
 
 
+def test_remembered_cuts_do_not_change_the_chain(monkeypatch):
+    """26.12: подбор помнит, где в дубле видно, что внутри, и не спрашивает об этом для каждой пары «хук — закрытие». Цепочка
+    с памятью и без неё — одна: и когда всё действие в одном дубле, и когда «внутри» и закрытие берут из других."""
+    short, shut = "c" * 5 + "oo" + "i" * 6, "i" * 5 + "oo" + "c" * 9
+    sets = {"один дубль": [take("a", WHOLE), take("b", WHOLE, start=2.0), studio(), studio("st2", "i" * 16)],
+            "из разных": [take("h", short), take("k", "e" * 9 + "i" * 11, box=(0.45, 0.7)), take("m", "i" * 4 + "e" * 9 + "i" * 9), take("e", shut)]}
+    whole, got, mids = story._middle, {}, set()
+    for f in (whole, lambda *x: whole(*x[:-1])):
+        monkeypatch.setattr(story, "_middle", f)
+        for name, shots in sets.items():
+            for bpm in (104, 128):
+                c = story.cast(script(mid="Two."), shots, ctx(shots), 60 / bpm, bpm)
+                got.setdefault((name, bpm), []).append(
+                    (c["ok"], c.get("score"), [(x["shot"]["shot"]["id"], x["src_start"], x["dur"]) for x in c["chosen"]]))
+                mids |= {(name, x["join"]) for x in c["chosen"][1:2]}
+    assert all(a == b for a, b in got.values())
+    assert ("один дубль", "take") in mids and ("из разных", "cut") in mids                  # оба пути пройдены
+
+
 def test_hook_stays_where_it_was_when_the_take_starts_too_late_for_a_clean_join():
     p = build([take("a", WHOLE)])
     segs = real(p)

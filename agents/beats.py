@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+import functools
+
 # need → проверка плана индекса (shot = запись clips_index: shot["vision"])
 def _v(s: dict) -> dict:
     return s["shot"]["vision"]
@@ -158,6 +160,7 @@ _LAYOUT_FONT = {"L1": (92, 840, -0.03), "L3": (70, 840, -0.015), "L4": (76, 772,
 _FONT_CACHE: dict = {}
 
 
+@functools.lru_cache(maxsize=16384)                      # одни и те же слова меряют десятки тысяч раз на подбор
 def _text_w(s: str, px: int, track: float) -> float:
     try:
         from PIL import ImageFont

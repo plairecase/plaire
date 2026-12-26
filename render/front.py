@@ -71,12 +71,13 @@ def top(name: str, t: float) -> list[float] | None:
     return [int(row[3 * i:3 * i + 3]) / 999 for i in range(COLS)] if row else None
 
 
-def words(text: str, at: int, px: int | None = None) -> list[tuple[str, float, float, float, float]]:
+@lru_cache(maxsize=4096)
+def words(text: str, at: int, px: int | None = None) -> tuple[tuple[str, float, float, float, float], ...]:
     """Слова надписи L1 с верхом at на экране: (слово, x0, y0, x1, y1), px. px — размер букв, если он не обычный."""
     from agents.beats import screen_rows
     z = (px or PX) / PX
-    return [(w, 120 + x, at + (k * LINE + LINE_TOP) * z, 120 + x + wd, at + (k * LINE + LINE_LOW) * z)
-            for k, row in enumerate(screen_rows(text, "L1", px)) for w, x, wd in row]
+    return tuple((w, 120 + x, at + (k * LINE + LINE_TOP) * z, 120 + x + wd, at + (k * LINE + LINE_LOW) * z)
+                 for k, row in enumerate(screen_rows(text, "L1", px)) for w, x, wd in row)
 
 
 def hidden(name: str, t: float, boxes: list, k: float = 1.0, off: float = 0.0) -> list[float] | None:
@@ -89,7 +90,7 @@ def hidden(name: str, t: float, boxes: list, k: float = 1.0, off: float = 0.0) -
         fx0, fx1 = (540 + (x - 540) / k for x in (x0, x1))
         fy0, fy1 = (960 + (y - 960 - off) / k for y in (y0, y1))
         got = 0.0
-        for c in range(COLS):
+        for c in range(max(0, int(fx0 * COLS / W) - 1), min(COLS, int(fx1 * COLS / W) + 2)):     # только столбцы под словом
             w = min(fx1, (c + 1) * W / COLS) - max(fx0, c * W / COLS)
             if w > 0:
                 got += w * min(1.0, max(0.0, (fy1 - edge[c] * H) / (fy1 - fy0)))

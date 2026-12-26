@@ -153,3 +153,26 @@ def test_a_new_build_waiting_for_its_line_is_a_neighbour_too(capsys):
     assert release.ahead(cfg, got, {}, SHOTS, day, disk) == []                                    # второй раз не добавятся
     disk.files["st/previews/2027-01-05_76.json"] = {"made": pv(76)}                               # запись испорчена — сборка идёт дальше
     assert len(evening.by_morning(disk, cfg, [], {}, SHOTS, D(2026, 12, 30), day)) == 4 and "2027-01-05" in capsys.readouterr().out
+
+
+def test_the_neighbours_come_in_one_request(capsys):
+    """26.12: записи о соседних днях читались по одной — 160 с в начале каждой сборки. Одной командой приходит то же самое."""
+    pv = lambda n: f"_agents_TEST/{n}"                                                                 # noqa: E731
+    cfg = {"drive": {"state": "st", "done": "Done"}, "releases": {"2026-12-31": pv(61), "2027-01-01": pv(60), "2027-01-05": pv(72)}}
+    row = {"publish": True, "duration_s": 9.0, "files": {}, "captions": {}, "script_id": "b_black"}
+    one, two = (Disk(**{"2027-01-02": _sc("B.MOV", "b_black")}) for _ in range(2))
+    for d in (one, two):
+        for date, n in (("2026-12-31", 61), ("2027-01-01", 60), ("2027-01-01", 74), ("2027-01-02", 55), ("2027-01-05", 72)):
+            release.keep(d, cfg, D.fromisoformat(date), pv(n), row, {"tracks": [f"{n}.mp3"], "caption_texts": [{}]})
+    calls = []
+
+    def all_at_once(folder, dest, include):
+        calls.append((folder, include))
+        for p, x in two.files.items():
+            if p.rsplit("/", 1)[0] == folder:
+                (dest / p.rsplit("/", 1)[1]).write_text(json.dumps(x), encoding="utf-8")
+    two.download_dir = all_at_once
+    got = [evening.by_morning(d, cfg, [], {}, SHOTS, D(2026, 12, 31), D(2027, 1, 3)) for d in (one, two)]
+    assert got[0] == got[1] and [t for d in got[1] for t in d["tracks"]] == ["61.mp3", "72.mp3", "60.mp3", "74.mp3", "55.mp3"]
+    assert calls == [("st/previews", "*.json")] and not any("previews" in p for p in two.asked)
+    assert "по одной" in capsys.readouterr().out                                                   # у первого Диска такой команды нет

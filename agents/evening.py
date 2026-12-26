@@ -110,7 +110,7 @@ def load_state(drive, cfg: dict, day: dt.date | None = None) -> dict:
         try:
             from planner import release
             was = used.get("days") or []
-            used = {**used, "days": release.in_order([*was, *release.ahead(cfg, was, index, shots, day, drive)])}
+            used = {**used, "days": release.in_order([*was, *release.ahead(cfg, was, index, shots, day, release.AtOnce(drive, cfg))])}
         except Exception as e:                           # noqa: BLE001 — без них вечер работает как раньше
             print(f"  готовые ролики рядом с {day} не учтены: {type(e).__name__}", flush=True)
     no_case = vis.remembered_bad(drive.read_json(f"{st}/{vis.MEMORY}", {}), dt.datetime.now(dt.timezone.utc).date())
@@ -530,6 +530,7 @@ def by_morning(drive, cfg: dict, days: list[dict], index: dict, shots: list[dict
     24.12 превью на 29-е посмотрело сегодняшнюю память и взяло чужой дубль — свой «отдыхал» после фильма, а к 29-му отдохнул бы.
     skip — дни, сценарий которых сейчас меняют."""
     from planner import release
+    drive = release.AtOnce(drive, cfg)
     out, last = [*days, *release.ahead(cfg, days, index, shots, day, drive)], release.seen(drive, cfg)
     have = {str(d.get("after") or d.get("date")) for d in out} | {d.isoformat() for d in skip}
     for k in range((day - today).days):

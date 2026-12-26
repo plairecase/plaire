@@ -3051,8 +3051,10 @@ def main(argv=None) -> int:
         # до выхода «ни одного ролика»: именно такой запуск (тень 20.12) должен научить вечер не брать эти планы
         try:
             mem_path = f"{dcfg['state']}/{visible_mod.MEMORY}"
-            mem_ = visible_mod.remember(drive.read_json(mem_path, {}), vis_seen["bad"], vis_seen["ok"], now.date())
-            drive.write_json(mem_path, mem_)
+            was_ = drive.read_json(mem_path, {}) or {}
+            mem_ = visible_mod.remember(was_, vis_seen["bad"], vis_seen["ok"], now.date())
+            if mem_ != was_:
+                drive.write_json(mem_path, mem_)
             print(f"  память «чехла не видно»: в этом запуске {len(vis_seen['bad'])} планов, всего "
                   f"{len(mem_['shots'])} — вечерний запуск агентов их не берёт", flush=True)
         except Exception as e:                           # noqa: BLE001 — память не должна ронять монтаж
@@ -3074,30 +3076,32 @@ def main(argv=None) -> int:
     t = time.time()
     from covers import run as covers_run
     from planner import daily_format as dfmt
-    cov_index = (json.loads((WORK / "covers_index.json").read_text()) if (WORK / "covers_index.json").exists()
-                 else {"items": []}) if args.local else drive.read_json(f"{dcfg['state']}/covers_index.json", {"items": []})
-    cov_budget = {} if args.local else drive.read_json(f"{dcfg['state']}/agents_budget.json", {})
-    visible = {s_["id"]: (s_.get("vision") or {}).get("case_visible_ratio")
-               for f_ in index["files"].values() for s_ in f_.get("shots", [])}
-    jobs = []
-    for k_, r in enumerate(results if (cfg.get("covers") or {}).get("enabled", True) else []):
-        p = r["plan"]
-        sc_ = getattr(p, "script", None) or {}
-        ser_ = sc_.get("series")
-        jobs.append({"name": r["folder"], "segments": p.segments, "color": p.color, "world": getattr(p, "world", None),
-                     "cover": sc_["cover"] if "cover_text" in (sc_.get("cover") or {}) else dfmt.cover_block(p.color, seed + k_),
-                     "series": ser_ if isinstance(ser_, dict) and ser_.get("n") else None,
-                     "out_dir": out_root / r["folder"], "seed": seed + k_, "visible": visible})
-    cov_claude = None if args.local else covers_run.claude_for(cfg)     # нет ключа/кредита → без API (по баллам)
-    cov_res, cov_index_new, cov_budget_new = covers_run.build_all(
-        jobs, get_src=get_src, remotion=REMOTION, work=WORK, index=cov_index, budget_data=cov_budget, cfg=cfg,
-        claude=cov_claude, log=lambda m: print(m, flush=True))
-    for r, cr in zip(results, cov_res):
-        r["cover"] = cr
-        if cr.get("status") == "ok":                      # превью в отчёт (ветка отчётов — только картинки)
-            shutil.copy2(out_root / r["folder"] / "cover.jpg", WORK / f"cover_{r['folder']}.jpg")
-    if args.local:
-        (WORK / "covers_index.json").write_text(json.dumps(cov_index_new, ensure_ascii=False))
+    cov_on, cov_claude = (cfg.get("covers") or {}).get("enabled", True), None
+    if cov_on:                                           # выключены — и Диск о них не спрашиваем
+        cov_index = (json.loads((WORK / "covers_index.json").read_text()) if (WORK / "covers_index.json").exists()
+                     else {"items": []}) if args.local else drive.read_json(f"{dcfg['state']}/covers_index.json", {"items": []})
+        cov_budget = {} if args.local else drive.read_json(f"{dcfg['state']}/agents_budget.json", {})
+        visible = {s_["id"]: (s_.get("vision") or {}).get("case_visible_ratio")
+                   for f_ in index["files"].values() for s_ in f_.get("shots", [])}
+        jobs = []
+        for k_, r in enumerate(results):
+            p = r["plan"]
+            sc_ = getattr(p, "script", None) or {}
+            ser_ = sc_.get("series")
+            jobs.append({"name": r["folder"], "segments": p.segments, "color": p.color, "world": getattr(p, "world", None),
+                         "cover": sc_["cover"] if "cover_text" in (sc_.get("cover") or {}) else dfmt.cover_block(p.color, seed + k_),
+                         "series": ser_ if isinstance(ser_, dict) and ser_.get("n") else None,
+                         "out_dir": out_root / r["folder"], "seed": seed + k_, "visible": visible})
+        cov_claude = None if args.local else covers_run.claude_for(cfg)     # нет ключа/кредита → без API (по баллам)
+        cov_res, cov_index_new, cov_budget_new = covers_run.build_all(
+            jobs, get_src=get_src, remotion=REMOTION, work=WORK, index=cov_index, budget_data=cov_budget, cfg=cfg,
+            claude=cov_claude, log=lambda m: print(m, flush=True))
+        for r, cr in zip(results, cov_res):
+            r["cover"] = cr
+            if cr.get("status") == "ok":                      # превью в отчёт (ветка отчётов — только картинки)
+                shutil.copy2(out_root / r["folder"] / "cover.jpg", WORK / f"cover_{r['folder']}.jpg")
+        if args.local:
+            (WORK / "covers_index.json").write_text(json.dumps(cov_index_new, ensure_ascii=False))
     timing["обложки"] = time.time() - t
 
     # --- на Диск (Done/<дата>/<номер>)
@@ -3185,7 +3189,16 @@ def main(argv=None) -> int:
             # бриф 20.12, часть A: стиль готового ролика в цифрах — для отчёта и дрейфа (на сам ролик не влияет)
             r["style"] = style_of(src_dir / "video.mp4")
             drive.upload_dir(up, f"{dcfg['done']}/{folder}/{remote}")      # одной командой — быстрее
+            back_ = WORK / "captions_back" / remote       # и обратно — одной
+            shutil.rmtree(back_, ignore_errors=True)
+            back_.mkdir(parents=True)
+            try:
+                drive.download_dir(f"{dcfg['done']}/{folder}/{remote}", back_, "*.txt")
+            except drive.DriveError as e:
+                print(f"  подписи с Диска одной командой не пришли — по одной: {str(e)[:120]}", flush=True)
             for txt_ in sorted(up.glob("*.txt")):         # подписи на Диске — байт-в-байт как локально (эмодзи, €)
+                if (back_ / txt_.name).exists() and (back_ / txt_.name).read_bytes() == txt_.read_bytes():
+                    continue
                 try:
                     if not drive.verify_remote(txt_, f"{dcfg['done']}/{folder}/{remote}/{txt_.name}"):
                         r["errors"] = list(r.get("errors") or []) + [f"{txt_.name} на Диске не совпал байт-в-байт"]
@@ -3203,7 +3216,8 @@ def main(argv=None) -> int:
         if xl_ and not preview:                       # праздники: что реально ушло в монтаж (раздел 1)
             lp_ = f"{dcfg['state']}/holiday/xmas_2026_log.jsonl"
             drive.write_text(lp_, drive.read_text(lp_, "") + "\n".join(xl_) + "\n")
-        drive.write_json(f"{dcfg['state']}/covers_index.json", cov_index_new)
+        if cov_on:
+            drive.write_json(f"{dcfg['state']}/covers_index.json", cov_index_new)
         if cov_claude:
             drive.write_json(f"{dcfg['state']}/agents_budget.json", cov_budget_new)
         def day_record(rs: list[dict]) -> dict:

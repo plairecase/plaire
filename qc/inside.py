@@ -16,6 +16,8 @@
 """
 from __future__ import annotations
 
+import functools
+
 VERSION = 3          # 3: + st — состояние кадра (буква), для проверки «чехол в кадре» (planner/visible)
 FPS = 4
 MAP = "inside_map.json"
@@ -147,8 +149,14 @@ def p_of(entry: dict) -> list[float]:
     return [max(f, c if c is not None else 0.0) for f, c in zip(entry["full"], entry["crop"])]
 
 
-def times(entry: dict) -> list[float]:
-    return [round(entry["a"] + (i + 0.5) / entry["fps"], 3) for i in range(len(entry["full"]))]
+def times(entry: dict) -> tuple[float, ...]:
+    return _times(entry["a"], entry["fps"], len(entry["full"]))
+
+
+@functools.lru_cache(maxsize=2048)
+def _times(a: float, fps: float, n: int) -> tuple[float, ...]:
+    """Подбор цепочки спрашивает метки одного и того же дубля сотни тысяч раз (26.12: треть всего времени подбора)."""
+    return tuple(round(a + (i + 0.5) / fps, 3) for i in range(n))
 
 
 def runs(entry: dict, th: float = TH) -> list[tuple[float, float]]:

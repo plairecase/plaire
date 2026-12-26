@@ -187,6 +187,34 @@ class Off(RuntimeError):
     """Ролик больше не выходит: владелец уже выложил его или убрал его папку с Диска. День получит другой."""
 
 
+class AtOnce:
+    """Диск, с которого записи о превью приходят одной командой: по одной — секунды на каждую, а соседей у дня больше
+    десятка (26.12: 160 с в начале каждой сборки). Не вышло — читаем по одной. Остальное — тот же Диск."""
+
+    def __init__(self, drive, cfg: dict):
+        self.d, self.at = drive, f"{cfg['drive']['state']}/{SEEN}"
+
+    def __getattr__(self, name: str):
+        return getattr(self.d, name)
+
+    @functools.cached_property
+    def got(self) -> dict[str, str]:
+        try:
+            with tempfile.TemporaryDirectory(prefix="plaire_previews_") as td:
+                self.d.download_dir(self.at, Path(td), "*.json")
+                return {f.name: f.read_text(encoding="utf-8") for f in Path(td).glob("*.json")}
+        except Exception as e:                                     # noqa: BLE001
+            print(f"  записи о превью читаю по одной: {_why(e)}", flush=True)
+            return {}
+
+    def list_files(self, folder: str, missing_ok: bool = False) -> list[dict]:
+        return [{"Name": x} for x in sorted(self.got)] if folder == self.at and self.got else self.d.list_files(folder, missing_ok=missing_ok)
+
+    def read_json(self, path: str, default):
+        folder, _, name = path.rpartition("/")
+        return json.loads(self.got[name]) if folder == self.at and name in self.got else self.d.read_json(path, default)
+
+
 def _notes(drive, cfg: dict) -> list[str]:
     """Имена записей о превью: <дата>_<номер пробы>.json."""
     return [f["Name"] for f in drive.list_files(f"{cfg['drive']['state']}/{SEEN}", missing_ok=True)]
