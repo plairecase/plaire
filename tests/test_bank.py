@@ -62,6 +62,13 @@ def test_the_bank_names_the_product():
     assert all("condom" in s and ("case" in s or "eco-leather" in s) for s in said)
 
 
+def test_the_caption_is_one_phrase():
+    """В описание идёт первая фраза: у «Your phone has a case. Your condoms should too.» терялась вторая, а с ней и смысл (26.12)."""
+    from qc.text_check import caption_hook
+    cut = {x["id"]: x["caption"] for x in bank.items() if caption_hook(x["caption"]) != x["caption"].strip()}
+    assert not cut, cut
+
+
 @pytest.mark.parametrize("line,why", [("Baby steps.", "поговорка"), ("Good talk.", "поговорка"), ("Case closed.", "поговорка"), ("Better prepared.", None)])
 def test_a_saying_is_not_a_last_line(line, why):
     e = next(x for x in ITEMS if x["id"] == "newme")
