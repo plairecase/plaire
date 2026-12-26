@@ -34,10 +34,26 @@ const look = (s: TextScreen): Look => {
     lineHeight: `${Math.round((px * 104) / 92)}px`, letterSpacing: '-0.03em'}};
 };
 
+const GAP = 0.22;                 // просвет между словами, em
+/** Доля пути акцента, которая приходится на это слово, и стоит ли пара рядом в одной строке. */
+type Share = {from: number; to: number; joined: boolean};
+/** «condom case» — одно название: черта, цвет и маркер проходят оба слова одним движением, а не двумя рядом (26.12). */
+const shareOf = (m: MotionSpec, i: number, row: string[], wi: number): Share | null => {
+  const a = m.accent;
+  if (!a || a.pair === undefined || (i !== a.word && i !== a.pair)) return null;
+  const first = i === a.word, mate = row[first ? wi + 1 : wi - 1];
+  if (mate === undefined) return null;                      // пара разошлась по строкам — у каждого слова свой акцент
+  const [w1, w2] = first ? [row[wi], mate] : [mate, row[wi]];
+  const cut = (w1.length + 0.4) / (w1.length + 0.4 + w2.length);
+  return first ? {from: 0, to: cut, joined: true} : {from: cut, to: 1, joined: true};
+};
+
 const Accent: React.FC<{m: MotionSpec; frame: number; fps: number; children: React.ReactNode; base: number;
-  dark: boolean; color: string; word: string}> = ({m, frame, fps, children, base, dark, color, word}) => {
+  dark: boolean; color: string; word: string; share?: Share | null}> = ({m, frame, fps, children, base, dark, color, word, share}) => {
   const a = m.accent!;
   const p = a.preset;
+  const part = (q: number) => (share ? Math.max(0, Math.min(1, (q - share.from) / (share.to - share.from))) : q);
+  const head = share?.joined && share.from === 0, tail = share?.joined && share.from > 0;   // начало и конец общей черты
   const accentColor = dark ? palette.cognac : palette.tan;   // cognac на светлом, tan на тёмном
   if (p === 'scale_punch') {
     const sp = frame < a.start ? 0 : appleSpring({frame, fps, preset: 'snappy', delay: a.start});
@@ -51,11 +67,12 @@ const Accent: React.FC<{m: MotionSpec; frame: number; fps: number; children: Rea
   if (p === 'highlight_box') {
     // TikTok-маркер (владелец 04.12: «на текст больше анимации»): плашка цвета коньяк прорисовывается под словом
     // слева направо, слово на ней — белое. На кадре 0 хука плашки ещё нет (появляется через 0.2–0.3 с)
-    const q = prog(frame, a.start, a.land, 'enter');
+    const q = part(prog(frame, a.start, a.land, 'enter'));
     return (
       <span style={{position: 'relative', display: 'inline-block', isolation: 'isolate'}}>
-        {q > 0 ? <span aria-hidden style={{position: 'absolute', left: '-0.12em', right: '-0.12em', top: '0.06em',
-          bottom: '-0.02em', borderRadius: '0.14em', background: palette.cognac, zIndex: -1,
+        {q > 0 ? <span aria-hidden style={{position: 'absolute', left: tail ? '-0.01em' : '-0.12em', right: head ? `-${GAP}em` : '-0.12em',
+          top: '0.06em', bottom: '-0.02em', background: palette.cognac, zIndex: -1,
+          borderRadius: head ? '0.14em 0 0 0.14em' : tail ? '0 0.14em 0.14em 0' : '0.14em',
           transform: `scaleX(${q.toFixed(4)})`, transformOrigin: '0 50%'}} /> : null}
         <span style={{color: q > 0.35 ? '#ffffff' : undefined, textShadow: q > 0.35 ? 'none' : undefined}}>{children}</span>
       </span>
@@ -64,14 +81,14 @@ const Accent: React.FC<{m: MotionSpec; frame: number; fps: number; children: Rea
   if (p === 'underline_draw') {
     // черта — под самим словом, без запятой и точки; у слова с хвостами («y», «g», «p») — ниже хвостов: в ролике на
     // 1 января она шла сквозь хвост и запятую в «year,». Ширину даёт прозрачная копия слова без знака
-    const q = prog(frame, a.start, a.land, 'enter');
+    const q = part(prog(frame, a.start, a.land, 'enter'));
     const bare = word.replace(/[.,!?;:…]+$/, '');
     return (
       <span style={{position: 'relative', display: 'inline-block'}}>
         {children}
         <span aria-hidden style={{position: 'absolute', left: 0, top: 0, whiteSpace: 'nowrap', color: 'transparent', textShadow: 'none'}}>
           {bare}
-          <span style={{position: 'absolute', left: 0, right: 0, bottom: /[gjpqy]/.test(bare) ? '-0.09em' : '0.06em',
+          <span style={{position: 'absolute', left: 0, right: head ? `-${GAP + 0.01}em` : 0, bottom: /[gjpqy]/.test(bare) ? '-0.09em' : '0.06em',
             height: `max(${effects.hairline_px}px, 0.045em)`, borderRadius: 1, background: color, transform: `scaleX(${q})`, transformOrigin: '0 50%'}} />
         </span>
       </span>
@@ -80,7 +97,7 @@ const Accent: React.FC<{m: MotionSpec; frame: number; fps: number; children: Rea
   if (p === 'color_sweep') {
     // слово перекрашивается слева направо: копия цветом акцента поверх, открывается маской.
     // (не background-clip: text — он не красит буквы с собственным transform)
-    const q = prog(frame, a.start, a.land, 'move') * 100;
+    const q = part(prog(frame, a.start, a.land, 'move')) * 100;
     return (
       <span style={{position: 'relative', display: 'inline-block'}}>
         {children}
@@ -141,7 +158,7 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
   let k = 0;
   const ready = e.ready ?? e.land;                           // слова стоят; точка развязки ждёт щелчка (e.land)
   const wordStart = (i: number) => Math.max(0, ready - ef - (nWords - 1 - i) * m.stagger);
-  const renderWord = (w: string, i: number) => {
+  const renderWord = (w: string, i: number, row: string[] = [w], wi = 0) => {
     let node: React.ReactNode = w;
     let st: React.CSSProperties = {display: 'inline-block'};
     const t0 = wordStart(i);
@@ -174,7 +191,7 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
     }
     const isAccent = m.accent && (m.accent.word === i || m.accent.pair === i);
     const inner = isAccent
-      ? <Accent m={m} frame={frame} fps={fps} base={L.weight} dark={dark} color={color} word={w}>{node}</Accent>
+      ? <Accent m={m} frame={frame} fps={fps} base={L.weight} dark={dark} color={color} word={w} share={shareOf(m, i, row, wi)}>{node}</Accent>
       : node;
     return <span style={st}>{inner}</span>;
   };
@@ -199,9 +216,9 @@ export const MotionText: React.FC<{s: TextScreen}> = ({s}) => {
         <div style={lineClip}>
           {parts(ln).map((part, gi, all) => (
             <span key={gi} style={all.length > 1 ? {display: 'inline-block', whiteSpace: 'nowrap'} : undefined}>
-              {part.split(' ').filter(Boolean).map((w, wi) => {
+              {part.split(' ').filter(Boolean).map((w, wi, row) => {
                 const i = k++;
-                return <span key={wi} style={{marginRight: '0.22em', display: 'inline-block'}}>{renderWord(w, i)}</span>;
+                return <span key={wi} style={{marginRight: `${GAP}em`, display: 'inline-block'}}>{renderWord(w, i, row, wi)}</span>;
               })}
             </span>
           ))}
