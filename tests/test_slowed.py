@@ -78,6 +78,28 @@ def test_the_map_of_the_plain_take_is_enough(slow):
     assert inside.ensure(got, lambda n: calls.append(n), mp, None) == 0 and not calls                    # досчитывать нечего
 
 
+def test_the_map_is_always_in_the_seconds_of_the_source(slow, monkeypatch):
+    """27.12: новый короткий дубль система замедляет сама — карта, снятая с замедленной копии, легла бы в секунды исходника."""
+    from scripts.make_videos import load_shots
+    cfg = {**CFG, "owner_picks": {}, "exclude_sources": {}, "exclude_ranges": {}}
+    got = load_shots({"files": {"ID": {**index_file(), "path": "папка/a.mov"}}}, cfg)
+    p = seen.plain(got[0])
+    assert p["shot"]["id"] == "ID#0.00-8.00" and (p["shot"]["start"], p["shot"]["end"], p["shot"]["dur"]) == (0.0, 8.0, 8.0)
+    assert (p["file"]["name"], p["file"]["path"]) == ("a.mov", "папка/a.mov") and seen.plain(p) is p        # мерить есть что: настоящий файл
+    asked, mp = [], {}
+
+    def scan(src, sh, hdr, lab):                           # в исходнике до 5-й секунды тихо, дальше быстро
+        ts = seen._ts(sh)
+        asked.append((src, sh["start"], sh["end"]))
+        return {"v": inside.VERSION, "fps": 4, "a": sh["start"], "st": "c" * len(ts), "full": [0.0] * len(ts), "crop": [None] * len(ts),
+                "flow": [2.0 if t < 5 else 10.0 for t in ts]}
+    monkeypatch.setattr(inside, "scan", scan)
+    assert inside.ensure(got, lambda n: n, mp, None) == 1 and asked == [("a.mov", 0.0, 8.0)] and list(mp) == ["ID#0.00-8.00"]
+    inside.merge(got, mp)
+    e = got[0]["shot"]["inside"]
+    assert inside.mean_flow(e, 4.2, 5.8) == 2.0 and inside.mean_flow(e, 6.3, 8.8) == 10.0 and inside.mean_flow(e, 2.3, 3.7) == 1.0
+
+
 def test_cut_out_hands_are_found_by_the_source_seconds(slow, monkeypatch):
     rows = [f"{k:03d}" * front.COLS for k in range(80)]
     monkeypatch.setattr(front, "takes", lambda: {"a.mov": {"pieces": [["a_0.00", 0.0, 120]], "from": 0.0, "top": rows}})

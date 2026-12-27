@@ -272,6 +272,17 @@ def span(name: str, a: float, b: float) -> tuple[float, float] | None:
     return (round(min(x[1] for x in pts) / 100, 3), round(max(x[2] for x in pts) / 100, 3)) if pts else None
 
 
+def plain(s: dict) -> dict:
+    """Кусок замедленной копии — тот же кусок снятого дубля: карта движения (qc/inside) всегда в секундах исходника, копии её
+    переводит inside._made. Обычный план — он сам."""
+    f, sh = s["file"], s["shot"]
+    if not f.get("slow_of") or f.get("reverse_of"):
+        return s
+    a, b = (round(as_source(f["name"], float(sh[k])), 3) for k in ("start", "end"))
+    return {"file": f.get("whole") or {**f, "name": f["slow_of"], "slow_of": None},
+            "shot": {**sh, "id": f"{f['id']}#{a:.2f}-{b:.2f}", "start": a, "end": b, "dur": round(b - a, 3)}}
+
+
 def _ts(shot: dict, n: int | None = None) -> list[float]:
     """Моменты кадров карты плана (4 к/с, середины шагов), не дальше конца плана."""
     from qc import inside
@@ -354,7 +365,7 @@ def cuts(f: dict, ok=lambda base: True, banned=()) -> list[dict] | None:
     D, lazy = float(pr.get("duration") or 0), f"{f['name']}{SLOW}.mp4"
     s = slowed(lazy)
     if s and (not D or s[-1][1] < D):
-        vf = {**f, "name": lazy, "size": None, "path": None, "slow_of": f["name"], "shots": None,
+        vf = {**f, "name": lazy, "size": None, "path": None, "slow_of": f["name"], "whole": f, "shots": None,
               "probe": {**pr, "duration": as_take(lazy, D) if D else pr.get("duration"), "rotation": 0}}
         out = _cuts(vf, as_take(lazy, D) if D else 0.0, f, lambda x: as_source(lazy, x), ok, banned)
         picks.VIRTUAL[lazy] = {"of": f["name"], "lo": 0.0, "hi": round(D, 3) or None, "hdr": bool(pr.get("hdr")), "slow": s}

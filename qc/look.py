@@ -687,7 +687,7 @@ def maps(f: dict, flow: list[tuple[float, float]], mp: dict) -> int:
     """Карта «внутри видно / движение» для планов описанного дубля — сразу: вечером сценарист предлагает только сцены с ней."""
     import numpy as np
     n = 0
-    for s in seen.cuts(f) or []:
+    for s in map(seen.plain, seen.cuts(f) or []):
         sh, name = s["shot"], s["file"]["name"]
         ts = seen._ts(sh)
         at = [seen.as_source(name, t) for t in ts]                     # задом наперёд — те же кадры, в обратном порядке

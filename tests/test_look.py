@@ -293,6 +293,13 @@ def test_short_new_take_makes_the_whole_story(film):
     seen.learn({"files": {"1": {**f, "look": {"take": t}}}})
     lazy = seen.takes()["NEW_1.MOV~slow.mp4"]
     assert lazy["cuts"][-1]["end"] > t["cuts"][-1]["end"] + 1.5 and {s["file"]["name"] for s in seen.cuts(f)} == {"NEW_1.MOV~slow.mp4"}
+    mp = {}                                                            # движение — в секундах съёмки, копия берёт его оттуда
+    assert look.maps(f, [(k / 10, 3.0 if k < 45 else 9.0) for k in range(61)], mp) == len(mp) == len(seen.cuts(f))
+    assert max(inside.times(e)[-1] for e in mp.values()) < 6.015
+    got = seen.cuts(f)
+    assert inside.merge(got, mp) == len(got)
+    last, x = got[-1]["shot"], seen.as_take("NEW_1.MOV~slow.mp4", 4.6)
+    assert inside.mean_flow(last["inside"], x - 1.2, x - 0.4) == 3.0 and last["inside"]["flow"][-1] == 9.0
 
 
 def test_case_is_closed_only_when_both_answers_say_so(film):

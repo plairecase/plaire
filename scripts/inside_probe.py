@@ -102,7 +102,7 @@ def main(argv=None) -> int:
     work = ROOT / "work" / "inside_probe"
     work.mkdir(parents=True, exist_ok=True)
     rows = []
-    for s in shots:
+    for s in map(seen.plain, shots):                       # замедленную копию меряем по снятому дублю
         f, sh = s["file"], s["shot"]
         v = sh.get("vision") or {}
         if f.get("reverse_of") or str(f["name"]).startswith("lib3d/") or v.get("color") not in ("black", "cognac", "both"):

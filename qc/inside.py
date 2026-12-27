@@ -281,10 +281,12 @@ def ensure(shots: list[dict], get_src, mp: dict, labeler, log=print, budget_s: f
     from qc import seen
     t0, n = time.time(), 0
     for s in shots:
+        got = _made(s, mp)
+        s = seen.plain(s)                                  # замедленная копия — по снятому дублю: карта в его секундах
         f, sh = s["file"], s["shot"]
         if sh["id"] in mp and (mp[sh["id"]] or {}).get("v") == VERSION:
             continue
-        if f.get("reverse_of") or _made(s, mp) or str(f.get("name", "")).startswith("lib3d/") \
+        if f.get("reverse_of") or got or str(f.get("name", "")).startswith("lib3d/") \
                 or (sh.get("vision") or {}).get("color") not in ("black", "cognac", "both"):
             continue
         own = seen.labeler(f["name"], sh)                  # просмотрен глазами — модель не спрашиваем, считаем только поток
