@@ -49,6 +49,10 @@ NEAR = 0.3                        # с: запас куска вокруг дв�
 LATE = (0.5, 0.65, 0.8, 1.0)      # с: магнит щёлкает и позже, чем створка легла на вид, — пока её прижимает рука (экзамены: +0,19…+0,43)
 FAINT = 8.0                       # во столько раз громче найденного — значит, найденное было шорохом, а щелчок — это (click)
 SPARE = 3                         # % высоты: рамка модели гуляет на 2–6 % (тот же экзамен)
+NEED, SMOOTH = 6.9, 48.0          # с: столько дубля идёт история — хук, «внутри» и щелчок по четыре доли при 104 ударах; к/с: с
+#                                   них кусок можно пустить вдвое медленнее, ролику 30 к/с хватает настоящих кадров
+LOOK = 1.0                        # с: столько закрытый чехол виден после щелчка, чтобы его разглядели (planner/story.AFTER_S — 0,8)
+CALM = (0.2, 0.34)                # доля высоты: ровное поле сверху, под которым надпись помещается, но край его ей мешает
 TRIES = 3                         # столько запусков пробуем, если модель не ответила
 EST = 0.12                        # $: больше один дубль не стоит — столько должно оставаться до вопроса
 STATE = {"none": "n", "closed": "c", "moving": "o", "inside": "i", "empty": "e"}
@@ -320,6 +324,41 @@ def landed(sp: list[list], shut: list[tuple[float, float]]) -> list[list]:
     return out
 
 
+def easier(sp: list[list], fps: float | None) -> list[dict]:
+    """Телефоном снимают и по 6 с (владелец, 26.12): на всю историю такого дубля не хватает, и середина уходила в студию.
+    Снято на 50–60 к/с — «внутри» идёт вдвое медленнее своими же кадрами, раскрытие и щелчок — как были; закрытый чехол
+    убрали быстрее, чем зритель его разглядит (LOOK), — вдвое медленнее и он. → куски slow для qc/seen; [] — дубль и так
+    длинный, снят на 30 к/с или в нём нет открытия и закрытия подряд."""
+    x = next((q for q in turns(sp) if q["c0"] is not None and q["on"] is not None and q["shut"] is not None), None)
+    if not x or float(fps or 0) < SMOOTH:
+        return []
+    out, end = [], min(x["c1"], x["shut"] + CLOSED)
+    a, b = x["shut"] + 0.05, min(end, x["shut"] + 0.05 + LOOK)
+    if end - x["shut"] < LOOK and b - a >= 0.2:
+        out.append((a, b))
+    have = end + sum(q - p for p, q in out) - max(x["c0"], x["go"] - 0.6)          # вдвое медленнее — кусок добавляет столько, сколько длится сам
+    a, b = x["on"], min(x["off"], x["on"] + NEED - have)
+    if b - a >= 0.4:
+        out.append((a, b))
+    return [{"from": round(a, 3), "to": round(b, 3), "speed": 0.5} for a, b in sorted(out)]
+
+
+def calm(pics: list) -> float | None:
+    """Где кончается ровное поле наверху кадра (стена, небо), доля высоты: на краю монитора или полки надпись рвалась бы между
+    светлым и тёмным, поэтому ей лучше стоять выше (seen.things). None — ровного поля нет, или оно до самого чехла."""
+    import cv2
+    import numpy as np
+    ends = []
+    for fr in pics[::max(1, len(pics) // 12)]:
+        g = cv2.GaussianBlur(cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY), (5, 5), 0).astype(float)
+        h, w = g.shape
+        g, k = g[:, round(0.11 * w):round(0.89 * w)], max(2, round(0.02 * h))
+        rows = range(round(0.12 * h), round(0.45 * h))
+        ends.append(next((r / h for r in rows if (np.abs(g[r] - g[r - k]) > 28).mean() > 0.12), 1.0))
+    end = float(np.percentile(ends, 10)) if ends else 1.0
+    return round(end - 0.003, 3) if CALM[0] <= end <= CALM[1] else None
+
+
 def without(sp: list[list], bad: list[tuple[float, float]]) -> list[list]:
     """Разметка, в которой запрещённых кусков (лицо, чужая марка) как будто нет в кадре: планы режутся мимо них."""
     out = []
@@ -565,7 +604,8 @@ def describe(src: Path, f: dict, client, spend: llm.Spend, cfg: dict, known: dic
     take = {"auto": VERSION, "dur": round(D, 3), "who": whose(ans, known, f["name"]), "hands_look": plain(ans["hands_look"], 80),
             "color": ans["color"], "scene": scene, "stage": words(ans, show, known),
             "spans": sp, "shut": [real for _, real in shut], "path": path(pts, end),
-            "cuts": [{**c, "vision": {**look, **({"case_bbox": b} if (b := around(pts, c["start"], c["end"])) else {})}} for c in cuts(show, bad)]}
+            "cuts": [{**c, "vision": {**look, **({"case_bbox": b} if (b := around(pts, c["start"], c["end"])) else {})}} for c in cuts(show, bad)],
+            **({"slow": s} if (s := easier(show, pr.get("fps"))) else {}), **({"things": e} if (e := calm(slow)) else {})}
     back = None if ans["alive"] or not take["cuts"] else backwards(show, take["stage"], scene)
     if back:
         take["back"] = {**back, "vision": {**look, **({"case_bbox": b} if (b := around(pts, back["from"], back["to"])) else {})}}

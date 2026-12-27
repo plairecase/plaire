@@ -97,6 +97,12 @@ def test_long_answer_has_a_one_row_wording():
             assert checks.check(c, writer.to_script(c, CFG, DAY, 0), CFG, None, [("punchline", "black", WORLD)], [])[0] == [], e["id"]
 
 
+def test_lines_for_the_monitor_scene_are_one_row_each():
+    """Стол с монитором (27.12): над экраном стена на одну строку, и шутки там про сайт и настоящий чехол."""
+    own = [e for e in ITEMS if e.get("scenes") == ["desk_screen"]]
+    assert len(own) >= 4 and all(scenes.one_row(e[k]) for e in own for k in ("hook", "inside", "end"))
+
+
 def test_short_wording_is_used_where_the_long_one_does_not_fit(monkeypatch):
     e = next(x for x in ITEMS if x["id"] == "deserve")
     monkeypatch.setattr(bank.chk, "check", lambda c, sc, *a: (["нет кадров"] if scenes.rows(sc["beats"][1]["on_screen"]) > 1 else [], sc))

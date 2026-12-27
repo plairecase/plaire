@@ -12,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import io
 import math
+from functools import lru_cache
 
 from agents import caster
 from agents.beats import BEATS, LOOP_ALIASES, TYPES, LAYOUTS, PACES, SFX, TEXT_ANIMS, reading_s, screen_lines, unknown
@@ -222,11 +223,19 @@ def energize(clips: list[dict], three: list[dict], unit: float, fps: int, screen
             c["pushIn"] = [s0, round(s0 * E, 3)]
 
 
+@lru_cache(maxsize=4096)
+def _rows(text: str, size: int | None) -> int:
+    """Сколько строк займёт обычная надпись — по настоящей ширине букв, как её ставит браузер: «Spot the difference.» —
+    20 знаков, но одна строка, а счёт по 17 знаков отдавал ей две, и над краем монитора она не вставала (27.12)."""
+    return max(1, screen_lines(text, "L1", size))
+
+
 def _block(sc: dict) -> int:
-    """Высота блока надписи, px (оценка по числу строк раскладки)."""
+    """Высота блока надписи, px (по числу строк раскладки)."""
     layout, own = sc.get("layout", "L1"), len(sc["text"].split(" / "))
     # крупный хук (planner/rows.hooks) уже разбит на строки, которые помещаются
-    lines = own if (sc.get("size") or 0) > rows.BIG else max(1, own, math.ceil(len(sc["text"]) / (10 if layout == "L2" else 17)))
+    lines = (own if (sc.get("size") or 0) > rows.BIG else _rows(sc["text"], sc.get("size")) if layout == "L1"
+             else max(1, own, math.ceil(len(sc["text"]) / (10 if layout == "L2" else 17))))
     line_h = {"L2": 190, "L3": 80, "L4": 96}.get(layout) or round(100 * (sc.get("size") or 92) / 92)
     return lines * line_h + (48 if layout == "L4" else 0)
 

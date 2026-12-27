@@ -214,9 +214,7 @@ def _made(s: dict, mp: dict | None) -> dict | None:
     name = str(f.get("name") or "")
     if not f.get("slow_of") and not (f.get("reverse_of") and name in seen.takes()):
         return None
-    lo, hi, v = seen.slowed(name) or (0.0, 0.0, 1.0)
-    end = seen._later(hi, (lo, hi, v))
-    pts = sorted((t, x * (v if lo < t < end else 1.0)) for k, e in (mp or {}).items()
+    pts = sorted((t, x * seen.pace(name, t)) for k, e in (mp or {}).items()
                  if k.split("#")[0] == seen.base(f["id"]) and e.get("v") == VERSION
                  for t, x in zip((seen.as_take(name, t) for t in times(e)), e.get("flow") or []))
     if not pts:

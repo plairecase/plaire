@@ -163,6 +163,21 @@
    {"start": 5.4, "end": 8.6, "note": "показывает ребро, затем логотип", "vision": {"case_bbox": [0.36, 0.46, 0.32, 0.19], "shows_profile": true, "hero_score": 7}}
   ]
  },
+ "IMG_2081.MOV": {
+  "dur": 6.015,
+  "who": "screen",
+  "things": 0.207,
+  "scene": "a desk with a big monitor, the web page of the cognac condom case is open on it: two bare hands hold the real case in front of its own photo, open it, turn it to show two condoms, shut it, show the logo and take it away, the photo stays on the screen",
+  "stage": {"id": "desk_screen", "place": "a desk in front of a big monitor with the web shop page of this very case: its photo, the words Condom Case, the button Add to cart", "open": "two hands hold the cognac case in front of its own photo on the screen and open it", "inside": "the open case turns in the hands next to its photo, two condoms under the strap", "shut": "the case is shut, its logo to the camera, then the hand takes it away and its photo on the screen is left", "suits": "ordering online, the photo and the real thing, clicks and tabs, is it worth it"},
+  "note": "стол, монитор со страницей сайта (владелец, 26.12); с 5,25 с чехол убран, но «c»: закрытый он виден на фото страницы; под стеной край монитора — надпись в одну строку",
+  "slow": [{"from": 1.5, "to": 3.2, "speed": 0.5}, {"from": 4.75, "to": 5.15, "speed": 0.5}], "spans": [[0, 1.2, "c"], [1.2, 1.5, "o"], [1.5, 3.87, "i"], [3.87, 4.7, "o"], [4.7, 6.015, "c"]],
+  "shut": [4.73],
+  "path": [[0.0,54,82],[0.25,49,81],[0.5,47,76],[1.0,52,76],[1.25,52,79],[1.5,36,86],[1.75,33,88],[2.0,34,87],[2.25,36,86],[2.5,38,83],[2.75,41,83],[3.0,45,86],[3.25,45,89],[3.5,44,89],[3.75,44,83],[4.0,41,75],[4.25,43,78],[4.5,45,76],[4.75,48,74],[5.0,48,74],[5.2,41,76],[5.35,41,82],[5.5,41,62],[6.0,41,60]],
+  "cuts": [
+   {"start": 0.04, "end": 3.8, "note": "перед монитором с его же фото: держит закрытый, открывает, поворачивает — внутри два", "vision": {"color": "cognac", "world": "lifestyle_other", "setting": "hands", "hands": "bare", "both_colors_in_frame": false, "hero_score": 7, "case_bbox": [0.15, 0.33, 0.7, 0.55], "action": "open"}},
+   {"start": 1.52, "end": 6.0, "note": "раскрыт → закрывает на магнит, логотип к камере, уносит — на экране остаётся его фото", "vision": {"color": "cognac", "world": "lifestyle_other", "setting": "hands", "hands": "bare", "both_colors_in_frame": false, "hero_score": 7, "case_bbox": [0.15, 0.33, 0.7, 0.55], "action": "close"}}
+  ]
+ },
  "IMG_7021.MOV": {
   "dur": 5.233,
   "who": "club",

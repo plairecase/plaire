@@ -197,7 +197,7 @@ def test_a_caption_does_not_lie_on_things_in_the_shot(monkeypatch):
     shots = [take("a", WHOLE), studio(), studio("so", "i" * 20)]
     tops = lambda p: {s["top"] for s in p.props["screens"]}                             # noqa: E731
     assert tops(build(shots)) == {300}
-    edge = 0.234
+    edge = 0.205
     monkeypatch.setattr(seen, "things", lambda name: edge if name == "a.mov" else None)
     p = build(shots)
     assert tops(p) == {270}                                                             # одна высота у всех

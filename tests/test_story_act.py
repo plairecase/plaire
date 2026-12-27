@@ -62,7 +62,7 @@ def test_hands_open_the_case_then_3d_shuts_it_then_the_studio_carries_the_logo()
 
 def test_captions_of_the_3d_scene_keep_the_height_of_the_hook(monkeypatch):
     """Хук ушёл с вещей в кадре на 270 px — надписи в 3D-сцене стоят там же, а не на 300."""
-    monkeypatch.setattr(seen, "things", lambda name: 0.234 if name == "a.mov" else None)
+    monkeypatch.setattr(seen, "things", lambda name: 0.19 if name == "a.mov" else None)
     p = build([take("a", OPENED), studio()])
     assert acts(p) and {s["top"] for s in p.props["screens"]} == {270}
 

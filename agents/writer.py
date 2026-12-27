@@ -82,7 +82,9 @@ def scene_lines(brief: dict) -> list[str]:
         if x.get("room"):
             h, *ends = x["room"]
             out.append("What this footage has room for (a longer line is dropped by the code): "
-                       + "; ".join([f"`hook` and `hook_backup` up to {h} words on two rows, 17 characters a row at most",
+                       + "; ".join(["`hook` and `hook_backup` one row, "
+                                    f"{h} words and 18 characters with spaces at most" if h <= filmed.FLAT_WORDS else
+                                    f"`hook` and `hook_backup` up to {h} words on two rows, 17 characters a row at most",
                                     *(f"`{k}` one row, {n} characters with spaces at most" if n < 20 else f"`{k}` two rows, 17 characters a row at most"
                                       for k, n in zip(("inside", "click"), ends))]) + ".")
         elif x.get("words"):

@@ -104,8 +104,7 @@ def prepare(name: str, src: Path, out: Path) -> Path:
 
     def slower(file: Path) -> Path:
         """Кадры те же, меняется только их время: снято на 60 к/с — на половинной скорости ролику 30 к/с хватает настоящих."""
-        a, b, v = vd["slow"]
-        at = f"if(lt(T,{a:.4f}),T,if(lt(T,{b:.4f}),{a:.4f}+(T-{a:.4f})/{v:.4f},T+{(b - a) * (1 / v - 1):.4f}))"
+        at = "T" + "".join(f"+{1 / v - 1:.4f}*clip(T-{a:.4f},0,{b - a:.4f})" for a, b, v in vd["slow"])
         new = out.with_name(f"{out.stem}.slow.mp4")
         run("-i", str(file), "-map", "0:v:0", "-vf", f"setpts='({at})/TB'", "-fps_mode", "passthrough", "-an", *venc,
             "-movflags", "+faststart", str(new))

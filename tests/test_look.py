@@ -7,6 +7,7 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
+from planner import story
 from qc import inside, look, seen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -249,6 +250,49 @@ def test_flap_is_still_closing_until_the_magnet_clicks():
     assert sp[4][0] == 3.992                                         # исходная разметка не тронута
     assert look.landed(sp, [(3.992, 4.3)]) == sp                     # треть секунды прижимает рука — чехол уже закрыт
     assert look.landed(sp, [(3.992, 5.6)]) == sp                     # звук после того, как чехол убрали, — не его
+
+
+SCREEN = [[0.0, 1.241, "c"], [1.241, 1.409, "o"], [1.409, 3.909, "i"], [3.909, 4.689, "o"], [4.689, 5.25, "c"], [5.25, 6.015, "n"]]
+
+
+def test_short_take_is_stretched_by_its_own_frames():
+    """27.12: новая съёмка — 6 с на 60 к/с. Без замедления «внутри» брали из студии, а закрытый чехол убирали через полсекунды."""
+    inside_, shut = look.easier(SCREEN, 56.7)
+    assert (inside_["from"], shut["to"]) == (1.409, 5.25) and inside_["to"] < 3.909 and 4.689 < shut["from"] < 4.8
+    assert {inside_["speed"], shut["speed"]} == {0.5}                  # 60 к/с на половине — ровно 30 настоящих кадров
+    s = seen.ramps([inside_, shut])
+    assert seen._later(5.25, s) - seen._later(4.689, s) >= story.AFTER_S and seen._later(5.25, s) - 0.64 == pytest.approx(look.NEED, abs=0.01)
+    assert seen._later(1.409, s) == 1.409 and seen._later(4.689, s) - seen._later(3.909, s) == pytest.approx(0.78)       # раскрытие и щелчок — как сняты
+    assert look.easier(SCREEN, 30.0) == look.easier(SCREEN, None) == []                                       # 30 к/с — кадры бы задвоились
+    assert look.easier(SCREEN[:3], 60.0) == []                                                                # не закрывают
+    for name in ("IMG_2007.MOV", "IMG_1955.mov", "IMG_8801.MOV"):
+        assert look.easier(seen._eye()[name]["spans"], 60.0) == [], name                                      # и так хватает
+
+
+def _wall(edge, h=512, w=288):
+    rng = np.random.default_rng(5)
+    fr = np.full((h, w, 3), (40, 120, 235), np.uint8)
+    if edge < 1:
+        fr[round(edge * h):] = rng.integers(0, 255, (h - round(edge * h), w, 3), dtype=np.uint8) // 40 * 40
+        fr[round(edge * h):round(edge * h) + 12] = 20                  # рамка монитора
+    return fr
+
+
+def test_caption_stays_on_the_wall_above_the_monitor():
+    assert look.calm([_wall(0.215)] * 8) == pytest.approx(0.21, abs=0.012)
+    assert look.calm([_wall(1.0)] * 8) is None and look.calm([_wall(0.05)] * 8) is None and look.calm([_wall(0.6)] * 8) is None
+    assert look.calm([]) is None
+    assert look.calm([_wall(0.3)] * 6 + [_wall(0.215)] * 6) == pytest.approx(0.21, abs=0.012)                 # камера плывёт — по самому низкому месту
+
+
+def test_short_new_take_makes_the_whole_story(film):
+    f = take(D=6.015)
+    f["probe"]["fps"] = 56.7
+    t = look.describe(Path("x.mov"), f, Eyes(SCREEN), spend(cfg()), cfg(), {})[0]["take"]
+    assert len(t["slow"]) == 2 and "things" not in t
+    seen.learn({"files": {"1": {**f, "look": {"take": t}}}})
+    lazy = seen.takes()["NEW_1.MOV~slow.mp4"]
+    assert lazy["cuts"][-1]["end"] > t["cuts"][-1]["end"] + 1.5 and {s["file"]["name"] for s in seen.cuts(f)} == {"NEW_1.MOV~slow.mp4"}
 
 
 def test_case_is_closed_only_when_both_answers_say_so(film):

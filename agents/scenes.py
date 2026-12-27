@@ -18,6 +18,7 @@ import random
 from collections import Counter
 
 from agents import caster
+from planner import rows as typeset
 from planner import story
 from qc import inside, seen
 from render3d import day_scenes
@@ -26,8 +27,10 @@ TEMPOS = (92, 104, 116, 128)          # темпы музыки роликов: 
 PROBE = ("Where do condoms / go on dates?", "Two, to be exact.", "Now you know.")
 SHORT = ("Where do condoms / live?", *PROBE[1:])     # длинный вопрос створка закрыла бы раньше, чем его прочтут
 SHORT_WORDS = 4
+FLAT = ("Condoms, but tidy?", *PROBE[1:])            # над краем монитора или полки встаёт только одна строка (qc/seen: things)
+FLAT_WORDS = 3
 ROW, ROWS, WIDE = 16, 32, 17           # знаков с пробелами: в одну строку экрана с запасом, в две, самая длинная строка (92 px, TikTok Sans)
-TRY = ((3, "Condoms, but / tidy?"), (4, SHORT[0]), (5, "Where do condoms / go tonight?"), (6, PROBE[0])), \
+TRY = ((FLAT_WORDS, FLAT[0]), (4, SHORT[0]), (5, "Where do condoms / go tonight?"), (6, PROBE[0])), \
       ((ROW, PROBE[1]), (ROWS, "Always ready for two.")), ((ROW, "Viewing is over."), (ROWS, "And nobody ever knows."))      # вопрос — по словам
 FRESH_DAYS = 5                        # хук этого дубля уже был в последние дни — сцена отдыхает: цвет меняется через день, сцен на
 #                                       цвет по три — каждая возвращается не раньше чем через шесть дней
@@ -108,7 +111,8 @@ def ready(shots: list[dict], days: list[dict] | None = None, day: dt.date | None
     where = {s["file"]["id"]: spot(stage(s["file"]["name"])) for s in shots}
     for name, color, world in every(shots):
         three = dict.fromkeys(str(c["lib3d"][1].get("shot")) for c in story.closers(ctx, {"color": color}))
-        for act, lines, short in ((a, x, n) for a in (*three, False) for x, n in ((PROBE, None), (SHORT, SHORT_WORDS))):
+        asks = ((PROBE, None), (SHORT, SHORT_WORDS), *([(FLAT, FLAT_WORDS)] if seen.things(name) else []))
+        for act, lines, short in ((a, x, n) for a in (*three, False) for x, n in asks):
             got = chains(_script(color, lines, act), shots, ctx, [name])
             if len(got) >= len(TEMPOS) / 2:
                 break
@@ -156,11 +160,18 @@ def rows(text: str) -> int:
     return n
 
 
+def one_row(text: str) -> bool:
+    """Встаёт одной строкой обычного размера — по настоящей ширине букв: «Spot the difference.» длиннее WIDE, но помещается."""
+    got = typeset.split(text)
+    return bool(got) and "/" not in got[1]
+
+
 def over(limits: tuple[int, int, int] | None, hook: str, *ends: str) -> int:
-    """Сколько из трёх строк длиннее, чем держит сцена (room)."""
+    """Сколько из трёх строк длиннее, чем держит сцена (room); вопрос в FLAT_WORDS слова — ещё и одной строкой."""
     if not limits:
         return 0
-    return (len(hook.replace("/", " ").split()) > limits[0] or rows(hook) > 2) + sum(rows(t) > (n > ROW) + 1 for t, n in zip(ends, limits[1:]))
+    tall = not one_row(hook) if limits[0] <= FLAT_WORDS else rows(hook) > 2
+    return (len(hook.replace("/", " ").split()) > limits[0] or tall) + sum(rows(t) > (n > ROW) + 1 for t, n in zip(ends, limits[1:]))
 
 
 def fresh(found: list[dict]) -> list[dict]:

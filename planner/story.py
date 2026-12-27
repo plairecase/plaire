@@ -768,6 +768,14 @@ def loud(b: dict, s: dict, x: float, d: float, wait: float, top: int, after: lis
     return None
 
 
+def _steps(chosen: list[dict], ways: list[list[tuple]]) -> bool:
+    """На этой высоте соседние куски одного дубля можно показать разной крупностью (STEP) — все по очереди."""
+    at = {f[0] for f in ways[0]}
+    for c, fs in zip(chosen[1:3], ways[1:]):
+        at = {f[0] for f in fs if c.get("join") != "take" or any(abs(f[0] - k) >= STEP for k in at)}
+    return bool(at)
+
+
 def frame(got: dict) -> None:
     """Одна высота для всех надписей ролика (владелец 23.12: «Мне не нравится как текст уходит вниз, пусть он будет на одной
     высоте») и крупность каждого плана: надписи хватает места, а соседние куски одного дубля отличаются — видно, что это
@@ -777,7 +785,8 @@ def frame(got: dict) -> None:
     ways = {t: [places(b, s, x, d, w, t) for _, s, b, x, d, w in trio] for t in (*TOPS, low)}
     free = {t: [[f for f in fs if off_things(s["file"]["name"], _text(b), t, *f[:2])] for fs, (_, s, b, *_) in zip(got_, trio)]
             for t, got_ in ways.items()}                       # и на вещи в кадре надпись не ложится
-    top = next((t for some in (free, ways) for t in ways if all(some[t])), TOPS[-1])
+    alone = {t: got_ if all(got_) and _steps(got["chosen"], got_) else [[]] for t, got_ in free.items()}
+    top = next((t for some in (alone, free, ways) for t in ways if all(some[t])), TOPS[-1])
     prev = None
     for n, (c, s, b, x, d, w) in enumerate(trio):
         fs = free[top][n] or ways[top][n]
@@ -791,8 +800,8 @@ def frame(got: dict) -> None:
             fs = sorted(far, key=lambda f: -abs(f[0] - prev)) or fs
         k, off, under = fs[0] if fs else (1.0, 0, False)
         c["frame"], prev = (k, off, top if _text(b) else None), k
-        if _text(b) and not fs:                                # места нет ни в одном кадрировании: сценарию нужен другой дубль
-            c["crowded"] = True
+        if _text(b) and not (fs and free[top][n]):              # места нет ни в одном кадрировании — или только на краю вещей: сценарию
+            c["crowded"] = True                                #   нужен другой дубль или строка короче (agents/scenes)
         if under:                                              # сколько вопрос стоит открытым, пока его не закроет чехол
             c["under"] = round(min(d, reading_s(_text(b))), 3)
 

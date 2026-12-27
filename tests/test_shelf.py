@@ -279,12 +279,15 @@ def test_days_are_laid_together_but_cards_stay_in_order(disk, tmp_path, monkeypa
                 if note:
                     note(*a)
             time.sleep(0.002)
+            while threading.current_thread().name.startswith("day") and most[0] < 3 and time.monotonic() < until:       # машина занята — встретятся позже
+                time.sleep(0.002)
             try:
                 return real(*a, **k)
             finally:
                 with lock:
                     busy[0] -= 1
         monkeypatch.setattr(disk, name, run)
+    until = time.monotonic() + 5
     monkeypatch.setattr(release, "time", type("T", (), {"sleep": staticmethod(lambda s: None)}))
     slow("copy")
     slow("list_files")

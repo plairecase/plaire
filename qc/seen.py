@@ -23,7 +23,9 @@
 - `slow` — секунды [from, to], которые дубль, снятый на 60 к/с, идёт медленнее (speed): кадры настоящие, промежуточных никто
   не рисует. Такой дубль — `<имя>~slow.mp4`, у него своё время, и в монтаж он идёт вместо обычного; у куска задом наперёд
   (back: slow) имя прежнее. Все отметки — в секундах исходника. 25.12: у фонтана чехол открывали и закрывали так быстро,
-  что открытие попадало на 1,5 с ролика.
+  что открытие попадало на 1,5 с ролика. Кусков может быть несколько — списком (27.12: дубль на 6 с, после щелчка чехол
+  виден полсекунды).
+- `things` — доля высоты, где сверху начинаются вещи: край монитора, флаконы; надпись заканчивается выше (planner/story).
 
 - `dur` — длина файла, с: по ней видно, что это тот самый дубль, а не чужой с таким же именем.
 
@@ -48,25 +50,38 @@ def base(name: str) -> str:
     return str(name).split(REV)[0].split(SLOW)[0]
 
 
-def slowed(name: str) -> tuple[float, float, float] | None:
-    """(с, по, скорость) замедленного куска в секундах дубля до замедления; None — дубль идёт как снят."""
+Ramps = tuple[tuple[float, float, float], ...]
+
+
+def ramps(s: dict | list) -> Ramps:
+    """Запись slow — один кусок или несколько — по порядку времени: (с, по, скорость)."""
+    return tuple(sorted((float(x["from"]), float(x["to"]), float(x["speed"])) for x in (s if isinstance(s, list) else [s])))
+
+
+def slowed(name: str) -> Ramps | None:
+    """Замедленные куски — (с, по, скорость) в секундах дубля до замедления; None — дубль идёт как снят."""
     s = (takes().get(name) or {}).get("slow") if base(name) != str(name) else None
-    return (float(s["from"]), float(s["to"]), float(s["speed"])) if s else None
+    return ramps(s) if s else None
 
 
-def _later(x: float, s: tuple[float, float, float] | None) -> float:
-    """Секунда дубля до замедления s → после него."""
-    if not s or x <= s[0]:
-        return x
-    return s[0] + (x - s[0]) / s[2] if x <= s[1] else x + (s[1] - s[0]) * (1 / s[2] - 1)
+def _later(x: float, s: Ramps | None) -> float:
+    """Секунда дубля до замедлений s → после них."""
+    return x + sum((min(x, b) - a) * (1 / v - 1) for a, b, v in s or () if x > a)
 
 
-def _sooner(t: float, s: tuple[float, float, float] | None) -> float:
+def _sooner(t: float, s: Ramps | None) -> float:
     """Обратно: секунда замедленного дубля → того же дубля до замедления."""
-    if not s or t <= s[0]:
-        return t
-    end = _later(s[1], s)
-    return s[0] + (t - s[0]) * s[2] if t <= end else t - (end - s[1])
+    for a, b, v in s or ():
+        if t <= a:
+            break
+        t = a + (t - a) * v if (t - a) * v <= b - a else t - (b - a) * (1 / v - 1)
+    return t
+
+
+def pace(name: str, t: float) -> float:
+    """С какой скоростью от снятой идёт дубль в секунду t (его собственную): 1 — как снят."""
+    s = slowed(name)
+    return next((v for a, b, v in s or () if _later(a, s) < t < _later(b, s)), 1.0)
 
 
 def as_take(name: str, x: float) -> float:
@@ -98,8 +113,8 @@ def _backwards(t: dict) -> dict:
 
 def _slower(t: dict) -> dict:
     """Описание дубля с замедлением: те же отметки, секунды — его собственные."""
-    s = t["slow"]
-    at = lambda x: round(_later(float(x), (float(s["from"]), float(s["to"]), float(s["speed"]))), 3)          # noqa: E731
+    s = ramps(t["slow"])
+    at = lambda x: round(_later(float(x), s), 3)                                                           # noqa: E731
     path = []
     for p, q in zip(t.get("path") or [], [*(t.get("path") or [])[1:], None]):
         path.append([at(p[0]), p[1], p[2]])
@@ -338,7 +353,7 @@ def cuts(f: dict, ok=lambda base: True, banned=()) -> list[dict] | None:
     pr, name = f.get("probe") or {}, f"{f['name']}{REV}.mp4"
     D, lazy = float(pr.get("duration") or 0), f"{f['name']}{SLOW}.mp4"
     s = slowed(lazy)
-    if s and (not D or s[1] < D):
+    if s and (not D or s[-1][1] < D):
         vf = {**f, "name": lazy, "size": None, "path": None, "slow_of": f["name"], "shots": None,
               "probe": {**pr, "duration": as_take(lazy, D) if D else pr.get("duration"), "rotation": 0}}
         out = _cuts(vf, as_take(lazy, D) if D else 0.0, f, lambda x: as_source(lazy, x), ok, banned)

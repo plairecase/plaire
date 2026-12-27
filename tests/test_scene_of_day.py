@@ -77,6 +77,24 @@ def test_writer_knows_how_long_a_line_each_scene_can_carry(base, monkeypatch):
     assert got["scenes"] and all(s["room"] for s in got["scenes"])                         # сцену, где не встанет ничего, не предлагаем
 
 
+def test_one_row_scene_takes_only_short_questions(base, monkeypatch):
+    """27.12, стол с монитором: ровная стена — 400 px сверху, вторая строка легла бы на рамку экрана и белую страницу."""
+    monkeypatch.setattr(seen, "things", lambda name: 0.207 if name == "park.mov" else None)
+    got = {x["id"]: x for x in scenes.ready(base)}
+    assert got["park"]["words"] == scenes.FLAT_WORDS and got["park"]["whole"] and got["desk"]["words"] is None
+    x = {**got["park"], "room": scenes.room(got["park"], base)}
+    assert x["room"] == (3, scenes.ROW, scenes.ROW) and scenes.room(got["desk"], base) == (6, scenes.ROWS, scenes.ROWS)
+    text = " ".join(writer.scene_lines({"scenes": [x], "allowed": [("question_answer", x["color"], x["world"])]}))
+    assert "`hook` and `hook_backup` one row, 3 words and 18 characters" in text
+    sc = lambda *lines: {**scenes._script("cognac", lines), "take": ["park.mov"]}                        # noqa: E731
+    assert scenes.fits(sc("Spot the difference.", "Same condom case.", "Only one clicks."), base) is None
+    assert "нет кадров" in scenes.fits(sc("Where do / condoms live?", "Same condom case.", "Only one clicks."), base)
+    assert [scenes.over((3, 16, 16), h, "Two inside.", "It clicks.") for h in ("Spot the difference.", "Look / closer.", "Condoms, but organised?", "What is in here?")] == [0, 1, 1, 1]
+    for trio in (g["chosen"] for g in scenes.chains(sc("Spot the difference.", "Same condom case.", "Only one clicks."), base, scenes.context(base), ["park.mov"])):
+        ks = [c["frame"][0] for c in trio]
+        assert {c["frame"][2] for c in trio} == {270} and all(abs(a - b) >= story.STEP for a, b in zip(ks, ks[1:]))        # куски видны как куски
+
+
 def test_rows_of_a_line_are_counted_like_on_screen():
     assert [scenes.rows(t) for t in ("Two, to be exact.", "Two works, on loan", "Packing: phone, / keys, condoms.", "Packing light: / keys, phone, condoms.",
                                      "Tonight's collection is complete.")] == [1, 2, 2, 3, 3]

@@ -40,6 +40,18 @@ def test_the_take_gets_its_own_clock(slow):
     assert seen.base(NAME) == "a.mov" and seen.as_shot(NAME, 3.0, 5.0) == ("a.mov", 2.5, 4.0)
 
 
+def test_a_take_can_be_slowed_twice(monkeypatch):
+    """Дубль на 6 с (27.12): вдвое медленнее и открытый чехол, и закрытый — его убрали через полсекунды после щелчка."""
+    t = {**T, "slow": [{"from": 6.0, "to": 6.4, "speed": 0.5}, {"from": 2.0, "to": 3.0, "speed": 0.5}]}
+    monkeypatch.setattr(seen, "takes", lambda: {"a.mov": t, NAME: seen._slower(t)})
+    assert seen.slowed(NAME) == ((2.0, 3.0, 0.5), (6.0, 6.4, 0.5))
+    assert seen._slower(t)["spans"] == [[0, 1, "c"], [1, 2, "o"], [2, 6, "i"], [6, 7, "o"], [7, 9.4, "c"]] and seen._slower(t)["shut"] == [7.0]
+    for x in (0.5, 2.0, 2.7, 3.0, 5.5, 6.0, 6.2, 6.4, 7.7):
+        assert seen.as_source(NAME, seen.as_take(NAME, x)) == pytest.approx(x, abs=2e-3)
+    assert [seen.as_take(NAME, x) for x in (2.5, 5.0, 6.2, 8.0)] == [3.0, 6.0, 7.4, 9.4]
+    assert [seen.pace(NAME, x) for x in (1.0, 3.0, 5.0, 7.4, 8.5)] == [1.0, 0.5, 1.0, 0.5, 1.0] and seen.pace("a.mov", 3.0) == 1.0
+
+
 def test_it_replaces_the_plain_take_in_the_base(slow):
     from scripts.make_videos import load_shots
     f = index_file()
@@ -48,7 +60,7 @@ def test_it_replaces_the_plain_take_in_the_base(slow):
     got, = load_shots({"files": {"ID": f}}, cfg)
     assert got["file"]["name"] == NAME and got["file"]["id"] == "ID" and got["file"]["slow_of"] == "a.mov"       # тот же дубль: память одна
     assert got["shot"]["id"] == "ID#0.00-9.00" and got["file"]["probe"]["rotation"] == 0
-    assert picks.is_virtual(NAME) and picks.VIRTUAL[NAME]["slow"] == (2.0, 3.0, 0.5) and picks.VIRTUAL[NAME]["of"] == "a.mov"
+    assert picks.is_virtual(NAME) and picks.VIRTUAL[NAME]["slow"] == ((2.0, 3.0, 0.5),) and picks.VIRTUAL[NAME]["of"] == "a.mov"
     # запрет — в секундах исходника
     assert not load_shots({"files": {"ID": f}}, {**cfg, "exclude_ranges": {"a.mov": [[4.0, 4.2]]}})
 
@@ -95,7 +107,7 @@ def test_a_backwards_take_can_be_slowed_too():
     """Белые перчатки, чёрный чехол: закрытие, пущенное задом наперёд, после раскрытия идёт вдвое медленнее."""
     n = "IMG_1393.mov~rev.mp4"
     t, plain = seen.takes()[n], seen.takes()["IMG_1393.mov"]
-    lo, hi, v = seen.slowed(n)
+    (lo, hi, v), = seen.slowed(n)
     go, on = seen.reveal(n, 2.5)
     assert v == 0.5 and lo == pytest.approx(on) and hi - lo == pytest.approx(0.8)
     for x in (1.2, 2.4, 2.8, 3.2, 4.1, 5.5):
@@ -110,7 +122,7 @@ def test_a_backwards_take_can_be_slowed_too():
 def test_frames_are_real_and_only_their_time_changes(tmp_path, monkeypatch, name):
     src = tmp_path / "a.mov"
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=108x192:r=60:d=3", "-pix_fmt", "yuv420p", str(src)], check=True)
-    monkeypatch.setitem(picks.VIRTUAL, name, {"of": "a.mov", "lo": 0.0, "hi": 3.0, "hdr": False, "slow": (1.0, 2.0, 0.5)})
+    monkeypatch.setitem(picks.VIRTUAL, name, {"of": "a.mov", "lo": 0.0, "hi": 3.0, "hdr": False, "slow": ((0.4, 0.6, 0.5), (1.0, 1.8, 0.5))})
     out = picks.prepare(name, src, tmp_path / "rev" / name)
     assert [p.name for p in out.parent.iterdir()] == [name]                                    # рабочих файлов не осталось
     q = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time", "-of", "csv=p=0", str(out)],
@@ -118,4 +130,5 @@ def test_frames_are_real_and_only_their_time_changes(tmp_path, monkeypatch, name
     ts = sorted(float(x.strip(",")) for x in q)
     step = [round(b - a, 3) for a, b in zip(ts, ts[1:])]
     assert len(ts) == 180 and ts[-1] == pytest.approx(4.0 - 1 / 60, abs=0.02)                 # ни одного лишнего кадра
-    assert step[30] == pytest.approx(1 / 60, abs=0.002) and step[90] == pytest.approx(1 / 30, abs=0.002) and step[170] == pytest.approx(1 / 60, abs=0.002)
+    for k, x in {10: 60, 30: 30, 45: 60, 90: 30, 170: 60}.items():
+        assert step[k] == pytest.approx(1 / x, abs=0.002), k
