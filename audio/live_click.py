@@ -64,6 +64,18 @@ def find(path: Path, a: float, b: float) -> float | None:
     return round(max(a, 0) + (k + edge) / 1000, 3)
 
 
+def loud(path: Path, t: float) -> float:
+    """Громкость резкого звука у секунды t в той же полосе, что и find: пик по миллисекундам. Нет звука — 0."""
+    x = physics.load(path)
+    if x is None:
+        return 0.0
+    m = x[int(max(t - 0.1, 0) * physics.SR):int((t + 0.1) * physics.SR)].mean(1)
+    if len(m) < HOP:
+        return 0.0
+    hi = physics._band(m, 1500, 12000)
+    return float(np.sqrt((hi[:len(hi) // HOP * HOP].reshape(-1, HOP) ** 2).mean(1)).max())
+
+
 def build(src: Path, at: float, out: Path) -> bool:
     """Щелчок из видео src у секунды at + вес створки под ним → wav. False — резкого звука там нет."""
     real = physics.recorded_click(src, at)

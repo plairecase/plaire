@@ -46,7 +46,8 @@ SIDE, BIG = 512, 960              # высота кадра для модели:
 MOST = 100                        # кадров в одном вопросе
 LONG = 50.0                       # с: дальше дубль не смотрим
 NEAR = 0.3                        # с: запас куска вокруг движения створки
-LATE = (0.5, 0.65, 0.8)           # с: магнит щёлкает и позже, чем створка легла на вид, — пока её прижимает рука (экзамены: +0,19…+0,43)
+LATE = (0.5, 0.65, 0.8, 1.0)      # с: магнит щёлкает и позже, чем створка легла на вид, — пока её прижимает рука (экзамены: +0,19…+0,43)
+FAINT = 8.0                       # во столько раз громче найденного — значит, найденное было шорохом, а щелчок — это (click)
 SPARE = 3                         # % высоты: рамка модели гуляет на 2–6 % (тот же экзамен)
 TRIES = 3                         # столько запусков пробуем, если модель не ответила
 EST = 0.12                        # $: больше один дубль не стоит — столько должно оставаться до вопроса
@@ -294,13 +295,29 @@ def agreed(every: list[tuple[float, str]], slow: list[tuple[float, str]]) -> lis
 
 def click(src: Path, t: float) -> float:
     """Щелчок магнита у закрытия, которое видно в момент t; не слышно — сам t. Сначала ищем рядом и только потом дальше:
-    через полсекунды после щелчка бывает стук погромче (экзамен 26.12, IMG_1955: магнит 5,10 с, стук 5,56 с)."""
+    через полсекунды после щелчка бывает стук погромче (экзамен 26.12, IMG_1955: магнит 5,10 с, стук 5,56 с, вдвое громче).
+    Но рядом бывает и шорох створки, а сам щелчок дальше и громче на порядки (27.12, IMG_2081: шорох 4,10 с, щелчок 4,73 с,
+    в сто раз громче; так далеко — только вместо найденного рядом, иначе за щелчок сошёл бы стук по столу)."""
     from audio import live_click
+    got = None
     for late in LATE:
         x = live_click.find(src, t - live_click.NEAR, t + late)
-        if x is not None:
-            return x
-    return round(t, 3)
+        if x is None or x == got or (got is None and late == LATE[-1]):
+            continue
+        if got is None or live_click.loud(src, x) > FAINT * live_click.loud(src, got):
+            got = x
+    return round(t, 3) if got is None else got
+
+
+def landed(sp: list[list], shut: list[tuple[float, float]]) -> list[list]:
+    """Магнит слышно заметно позже, чем модель увидела «закрыт», — створка ещё ложилась: до щелчка чехол закрывают.
+    shut — [(закрыт на вид, щелчок)]. 27.12: «закрыт» с 3,99 с, а створка легла в 4,7 — строка под щелчок встала бы раньше."""
+    out = [list(x) for x in sp]
+    for seen_at, real in shut:
+        k = next((i for i, (a, b, c) in enumerate(out) if c == "c" and a == seen_at), None)
+        if k and out[k - 1][2] == "o" and LATE[0] < real - seen_at < out[k][1] - seen_at:
+            out[k - 1][1] = out[k][0] = round(real - 0.04, 3)
+    return out
 
 
 def without(sp: list[list], bad: list[tuple[float, float]]) -> list[list]:
@@ -539,14 +556,15 @@ def describe(src: Path, f: dict, client, spend: llm.Spend, cfg: dict, known: dic
     near = lambda r: (max(0.0, (r["from"] - 0.5) / fps), min(end, (r["to"] + 1.5) / fps))                    # noqa: E731
     bad = [near(r) for r in ans["faces"] + ans["rivals"] + ans["labels"]] + [(max(0.0, t - 0.6), t + 0.6) for t, _ in reads]
     bad += [(float(a), float(b)) for a, b in (cfg.get("exclude_ranges") or {}).get(f["name"]) or []]      # запреты владельца
+    shut = [(x["shut"], click(src, x["shut"])) for x in turns(sp) if x["shut"] is not None]
+    sp = landed(sp, shut)
     show = without(sp, bad)
-    shut = [click(src, x["shut"]) for x in turns(sp) if x["shut"] is not None]
     look = {"color": ans["color"], "world": ans["world"], "setting": ans["setting"], "hands": ans["hands"],
             "both_colors_in_frame": bool(ans["second_case"]), "hero_score": min(8, max(2, int(ans["score"])))}
     scene = plain(ans["scene"], 240)
     take = {"auto": VERSION, "dur": round(D, 3), "who": whose(ans, known, f["name"]), "hands_look": plain(ans["hands_look"], 80),
             "color": ans["color"], "scene": scene, "stage": words(ans, show, known),
-            "spans": sp, "shut": shut, "path": path(pts, end),
+            "spans": sp, "shut": [real for _, real in shut], "path": path(pts, end),
             "cuts": [{**c, "vision": {**look, **({"case_bbox": b} if (b := around(pts, c["start"], c["end"])) else {})}} for c in cuts(show, bad)]}
     back = None if ans["alive"] or not take["cuts"] else backwards(show, take["stage"], scene)
     if back:

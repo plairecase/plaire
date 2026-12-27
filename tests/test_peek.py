@@ -40,8 +40,8 @@ def test_done_path_cannot_climb_out(monkeypatch):
 
 
 def test_moments_names_with_minus_and_cuts():
-    assert ps.moments("IMG_1955.mov@1.5+2.9, -674.MP4@6.5+0.3-3.3") == [
-        ("IMG_1955.mov", [1.5, 2.9], []), ("-674.MP4", [6.5], [(0.3, 3.3)])]
+    assert ps.moments("IMG_1955.mov@1.5+2.9, -674.MP4@6.5+0.3-3.3+0=3") == [
+        ("IMG_1955.mov", [1.5, 2.9], [], []), ("-674.MP4", [6.5], [(0.3, 3.3)], [(0.0, 3.0)])]
 
 
 def test_pieces_go_only_to_the_state_folder(monkeypatch, tmp_path):
@@ -64,7 +64,8 @@ def test_pieces_go_only_to_the_state_folder(monkeypatch, tmp_path):
     monkeypatch.setattr(ps.subprocess, "run", run)
     import json
     cfg = json.loads((Path(__file__).resolve().parents[1] / "config.json").read_text())
-    assert ps.pieces("A.MOV@1.5+2-4,нет.MOV@1", cfg) == 0
+    assert ps.pieces("A.MOV@1.5+2-4+0=3,нет.MOV@1", cfg) == 0
     st = cfg["drive"]["state"]
-    assert up == [f"{st}/peek/full_A.MOV_1.50.jpg", f"{st}/peek/cut_A.MOV_2.00.mp4"]
+    assert up == [f"{st}/peek/full_A.MOV_1.50.jpg", f"{st}/peek/cut_A.MOV_2.00.mp4", f"{st}/peek/raw_A.MOV_0.00.mov"]
     assert cmds[1][cmds[1].index("-t") + 1] == "2.000"
+    assert "copy" in cmds[2] and "-vf" not in cmds[2]                # как снято: ни пересжатия, ни перевода из HDR

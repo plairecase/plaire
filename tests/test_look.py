@@ -221,6 +221,36 @@ def test_louder_knock_after_the_click_is_not_the_magnet(monkeypatch):
     assert look.click(Path("x.mov"), 1.0) == 1.0
 
 
+def _sounds(monkeypatch, *hits):
+    """Дорожка, где слышно только hits: [(секунда, громкость)]."""
+    from audio import physics
+    sr, n = physics.SR, int(8 * physics.SR)
+    x, noise = np.zeros((n, 2)), np.random.default_rng(3).normal(0, 1, n)
+    for t, loud in hits:
+        k = int(t * sr)
+        x[k:k + 480] += (loud * noise[:480] * np.exp(-np.arange(480) / 90))[:, None]
+    x += 1e-5 * noise[:, None]
+    monkeypatch.setattr(physics, "load", lambda path: x)
+
+
+def test_faint_rustle_of_the_flap_is_not_the_magnet(monkeypatch):
+    """27.12, первая новая съёмка владельца: модель увидела «закрыт» в 3,99 с, в 4,10 с створка шуршит, магнит щёлкает в 4,73 с —
+    в сто раз громче. Щелчок ролика встал бы на полуоткрытый чехол."""
+    _sounds(monkeypatch, (4.10, 0.002), (4.73, 0.20))
+    assert abs(look.click(Path("x.mov"), 3.992) - 4.73) < 0.01
+    _sounds(monkeypatch, (4.95, 0.20))                               # рядом тихо, а стук почти через секунду — не щелчок
+    assert look.click(Path("x.mov"), 4.0) == 4.0
+
+
+def test_flap_is_still_closing_until_the_magnet_clicks():
+    sp = [[0.0, 1.2, "c"], [1.2, 1.4, "o"], [1.4, 3.9, "i"], [3.9, 3.992, "o"], [3.992, 5.25, "c"], [5.25, 6.0, "n"]]
+    got = look.landed(sp, [(3.992, 4.73)])
+    assert got[3] == [3.9, 4.69, "o"] and got[4] == [4.69, 5.25, "c"] and got[:3] == sp[:3] and got[5] == sp[5]
+    assert sp[4][0] == 3.992                                         # исходная разметка не тронута
+    assert look.landed(sp, [(3.992, 4.3)]) == sp                     # треть секунды прижимает рука — чехол уже закрыт
+    assert look.landed(sp, [(3.992, 5.6)]) == sp                     # звук после того, как чехол убрали, — не его
+
+
 def test_case_is_closed_only_when_both_answers_say_so(film):
     """Экзамен 26.12, терраса: пальцы легли на окошко, частые кадры назвали открытый чехол закрытым — щелчок пришёлся бы на
     открытый чехол, а дубль распался бы на два открытия."""

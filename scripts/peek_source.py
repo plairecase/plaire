@@ -10,6 +10,7 @@
     python scripts/peek_source.py "IMG_1948.MOV,IMG_8801.MOV"    # несколько исходников — так же
     python scripts/peek_source.py "IMG_1955.mov@1.5+2.9,IMG_8801.MOV@2.6"   # отдельные кадры 1080 px → peek/full_<имя>_<с>.jpg
     python scripts/peek_source.py "IMG_1955.mov@0.3-3.3"         # кусок дубля, лёгкая копия 540 px → peek/cut_<имя>_<с>.mp4
+    python scripts/peek_source.py "IMG_2081.MOV@0=3"             # кусок как снят, без пересжатия → peek/raw_<имя>_<с>.mov
 
 «*» и список — для разметки глазами (qc/seen.json, 22.12): карту кадров размечала дешёвая модель, и в дубле
 6796620381629818176.MP4 она приняла раскрытый чехол за закрытый — под него встала бы «Shuts with a click».
@@ -76,25 +77,27 @@ def many(names: list[str] | None, a, cfg: dict) -> int:
     return 0 if done else 1
 
 
-def moments(text: str) -> list[tuple[str, list[float], list[tuple[float, float]]]]:
-    """«A.mov@1.5+2.9,B.MOV@0.3-3.3» → [(имя, [кадры, с], [(с, по)])]. Имя исходника может начинаться с «-»."""
+def moments(text: str) -> list[tuple[str, list[float], list[tuple[float, float]], list[tuple[float, float]]]]:
+    """«A.mov@1.5+2.9,B.MOV@0.3-3.3+0=3» → [(имя, [кадры, с], [(с, по)] лёгких копий, [(с, по)] кусков как снято)].
+    Имя исходника может начинаться с «-»."""
     out = []
     for x in (x.strip() for x in text.split(",")):
         name, _, when = x.rpartition("@")
-        stills, cuts = [], []
+        stills, cuts, raws = [], [], []
         for w in when.split("+"):
-            a, dash, b = w.partition("-")
-            cuts.append((float(a), float(b))) if dash else stills.append(float(a))
-        out.append((name, stills, cuts))
+            a, how, b = w.partition("=" if "=" in w else "-")
+            (raws if how == "=" else cuts).append((float(a), float(b))) if how else stills.append(float(a))
+        out.append((name, stills, cuts, raws))
     return out
 
 
 def pieces(text: str, cfg: dict) -> int:
-    """Отдельные кадры во всю ширину и лёгкие куски дублей: рассмотреть материал (фольга, 22.12) и примерить монтаж."""
+    """Отдельные кадры во всю ширину и лёгкие куски дублей: рассмотреть материал (фольга, 22.12) и примерить монтаж. Кусок как
+    снят — сверить цвет: лёгкая копия уже переведена из HDR (27.12, комната с тёплой лампой: руки вышли рыжими)."""
     dcfg = cfg["drive"]
     index = drive.read_json(f"{dcfg['state']}/clips_index.json", {})
     work, done = ROOT / "work" / "peek", 0
-    for name, stills, cuts in moments(text):
+    for name, stills, cuts, raws in moments(text):
         f = next((x for x in (index.get("files") or {}).values() if x.get("name") == name and not x.get("deleted")), None)
         if not f:
             print(f"нет такого исходника в индексе: {name}")
@@ -106,6 +109,8 @@ def pieces(text: str, cfg: dict) -> int:
         jobs += [(work / f"cut_{name}_{a:.2f}.mp4", ["-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", str(src), "-vf",
                                                      f"{tm}scale=540:-2,fps=30,format=yuv420p", "-c:v", "libx264", "-crf", "23",
                                                      "-preset", "medium", "-c:a", "aac", "-b:a", "96k"]) for a, b in cuts]
+        jobs += [(work / f"raw_{name}_{a:.2f}.mov", ["-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", str(src), "-map", "0:v:0", "-map",
+                                                     "0:a:0?", "-c", "copy"]) for a, b in raws]
         for out, args in jobs:
             r = subprocess.run(["ffmpeg", "-v", "error", "-y", *args, str(out)], capture_output=True, text=True)
             if r.returncode != 0 or not out.exists():
@@ -113,7 +118,7 @@ def pieces(text: str, cfg: dict) -> int:
                 continue
             drive.upload(out, f"{dcfg['state']}/peek/{out.name}")
             done += 1
-        print(f"{name}: кадров {len(stills)}, кусков {len(cuts)}")
+        print(f"{name}: кадров {len(stills)}, кусков {len(cuts) + len(raws)}")
         src.unlink(missing_ok=True)
     return 0 if done else 1
 
