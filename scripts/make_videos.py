@@ -344,8 +344,9 @@ def glow_tone(words: list) -> dict | None:
     dark, worst = float((every < 0.35).mean()), max(float((v < 0.35).mean()) for v in lum)
     if every.mean() < GLOW_LUM or dark > GLOW_DARK or worst > GLOW_WORD:
         return None
-    wall = np.median(np.concatenate(px)[every >= max(0.55, float(np.median(every)))], axis=0) if (every >= 0.55).any() \
-        else np.array([240.0, 244.0, 245.0])
+    lit = every >= max(0.55, float(np.median(every)))
+    # 27.12: оранжевая стена за монитором — светлее 0,55 ни точки; белый запасной ореол светился вокруг букв наклейкой
+    wall = np.median(np.concatenate(px)[lit if lit.any() else every >= np.median(every)], axis=0)
     mid = float((every < 0.62).mean())
     return {"color": "ink", "scrim": False, "glow": [*(int(round(v)) for v in wall[::-1]), round(min(0.9, 0.5 + mid), 2)],
             "measured": {"lum": round(float(every.mean()), 2), "dark": round(dark, 2), "mid": round(mid, 2)}}
@@ -356,17 +357,17 @@ def glow_tone(words: list) -> dict | None:
 ACCENT_MIN, ACCENT_LOST = {"tan": 2.5, "cognac": 4.0}, 0.15
 
 
-def accent_lost(px, alpha: float, color: str = "tan", glow: float = 0.0) -> float:
+def accent_lost(px, alpha: float, color: str = "tan", glow=None) -> float:
     """Доля фона, на которой слово цвета акцента (palette.tan — на белой надписи, cognac — на тёмной) сливается с картинкой.
-    px — пиксели BGR под словом; alpha — сила мягкой тени вокруг букв (Shade.tsx: у букв от неё остаётся 0,9); glow — сила
-    ореола."""
+    px — пиксели BGR под словом; alpha — сила мягкой тени вокруг букв (Shade.tsx: у букв от неё остаётся 0,9); glow — ореол
+    [r, g, b, сила], как у надписи."""
     import numpy as np
     def lum(v):
         v = np.where(v > 0.04045, ((v + 0.055) / 1.055) ** 2.4, v / 12.92)
         return v @ np.array([0.0722, 0.7152, 0.2126])
     px = np.asarray(px, dtype=float) / 255.0
-    if glow:                                                # у самой буквы ореол светлит фон примерно наполовину
-        px = px + (np.percentile(px, 85) - px).clip(0) * 0.5 * glow
+    if glow:                                                # у самой буквы ореол светлит фон примерно наполовину — до цвета стены
+        px = px + (np.array(glow[2::-1]) / 255 - px).clip(0) * 0.5 * glow[3]
     bg = lum(px * (1 - 0.9 * alpha))
     tan = json.loads((ROOT / "brand.json").read_text())["palette"][color]
     tan = float(lum(np.array([int(tan[i:i + 2], 16) / 255 for i in (5, 3, 1)])))
@@ -497,7 +498,7 @@ def text_colors(p, read=None) -> None:
                 sc.pop("scrimAlpha", None)
         acc = (sc.get("motion") or {}).get("accent") or {}
         flat = [(w, k) for k, row in enumerate(words) for w in row]
-        if acc.get("preset") == "color_sweep" and (sc["color"] == "white" or sc.get("glow")) and acc.get("word", 99) < len(flat):
+        if acc.get("preset") == "color_sweep" and acc.get("word", 99) < len(flat):
             lost = 0.0
             for n_ in (acc["word"], *([acc["pair"]] if acc.get("pair", 99) < len(flat) else [])):       # «condom case» — оба слова
                 (_, x_, w_), k = flat[n_]
@@ -505,7 +506,7 @@ def text_colors(p, read=None) -> None:
                     x_ += (840 - words[k][-1][1] - words[k][-1][2]) / 2
                 lost = max(lost, *(accent_lost(under(top + k * step + 12, top + k * step + 96, 120 + x_, 120 + x_ + w_, i=i),
                                                (sc.get("scrimAlpha") or 0.38) if sc.get("scrim") else 0.0,
-                                               *(("cognac", sc["glow"][3]) if sc.get("glow") else ())) for i in range(len(frs))))
+                                               "cognac" if sc["color"] == "ink" else "tan", sc.get("glow")) for i in range(len(frs))))
             if lost > ACCENT_LOST:
                 # цвет акцента сливается с фоном — слово остаётся как все, под ним чертится линия (та же система)
                 acc.update(preset="underline_draw",

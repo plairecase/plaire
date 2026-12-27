@@ -217,7 +217,30 @@ def test_accent_word_that_turns_pale_later_gets_a_line_instead(monkeypatch):
 
 def test_brown_word_over_a_gold_bottle_stays_black():
     """Ролик 23.12: «condoms.» цвета cognac стояло на золотом флаконе — слово терялось; на стене цвет остаётся."""
-    word = np.zeros((84, 320, 3)) + np.array([225, 230, 235])
-    assert accent_lost(word, 0.0, "cognac", 0.6) == 0.0
+    word, glow = np.zeros((84, 320, 3)) + np.array([225, 230, 235]), [235, 230, 225, 0.6]
+    assert accent_lost(word, 0.0, "cognac", glow) == 0.0
     word[20:, 30:290] = GOLD
-    assert accent_lost(word, 0.0, "cognac", 0.6) > ACCENT_LOST
+    assert accent_lost(word, 0.0, "cognac", glow) > ACCENT_LOST
+
+
+def test_words_on_an_orange_wall_stay_black_and_do_not_shine(monkeypatch):
+    """Проба 27.12, стена за монитором под тёплой лампой (яркость 0,54): «condom case» стояло коричневым на оранжевом, а вокруг
+    «Only one clicks.» светился белый ореол — свой цвет стены брали только там, где светлее 0,55."""
+    from types import SimpleNamespace as NS
+    from scripts import make_videos as mv
+    monkeypatch.setattr(mv, "told", lambda p: True)
+
+    def text(wall, words, word, **kw):
+        sc = {"text": words, "from": 0, "durationInFrames": 60, "top": 270, "layout": "L1", "size": 92,
+              "motion": {"accent": {"preset": "color_sweep", "word": word, "start": 5, "land": 20, **kw}}}
+        p = NS(props={"fps": 30, "clips": [{"from": 0, "durationInFrames": 60, "src": "x"}], "screens": [sc]}, segments=[], cast=[])
+        mv.text_colors(p, lambda c, f: np.zeros((1920, 1080, 3), np.uint8) + np.array(wall, np.uint8))
+        return sc
+    orange = (0, 123, 220)
+    sc = text(orange, "Same condom case.", 1, pair=2)
+    assert sc["color"] == "ink" and not sc["scrim"] and sc["glow"][:3] == [220, 123, 0]
+    assert sc["motion"]["accent"]["preset"] == "underline_draw" and sc["motion"]["accent"]["pair"] == 2             # одна черта на оба слова
+    assert accent_lost(np.zeros((9, 9, 3)) + orange, 0.0, "cognac", [245, 244, 240, 0.9]) == 0.0                   # так и просмотрели
+    assert text(WALL, "Same condom case.", 1, pair=2)["motion"]["accent"]["preset"] == "color_sweep"
+    sand = text((110, 160, 190), "Same condom case.", 1, pair=2)                     # светло и без ореола, но для коричневого темновато
+    assert sand["color"] == "ink" and not sand.get("glow") and sand["motion"]["accent"]["preset"] == "underline_draw"
