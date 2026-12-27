@@ -1189,6 +1189,8 @@ def main(argv=None) -> int:
                     continue
                 if getattr(tr_, "steady", None) is False:
                     print(f"  трек {name}: ровного куска без «тормоза» нет — беру самый яркий", flush=True)
+                if (getattr(tr_, "swell", None) or 0) > music_mod.SWELL_DB:
+                    print(f"  трек {name}: начинается тише середины на {tr_.swell:.0f} дБ — громкого начала не нашлось", flush=True)
                 if spans:
                     print(f"  трек {name}: вокал {len(spans)} фраз(ы); кусок без слов: "
                           f"{'да, с ' + format(tr_.start_s, '.1f') + ' с' if tr_.vocal_free else 'нет'}", flush=True)

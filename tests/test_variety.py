@@ -141,6 +141,28 @@ def test_short_sound_plays_once_and_never_loops(tmp_path):
     assert not tr.looped and 8.4 <= tr.room_s <= 11.9 and tr.beats[0] == 0 and tr.start_s + tr.beats[-1] <= 11.9
 
 
+def test_song_opens_at_full_voice_not_in_its_swell(tmp_path):
+    """27.12: ролик на 10 января шёл с самого начала песни, а она там полсекунды только нарастает."""
+    pytest.importorskip("librosa")
+    sf = pytest.importorskip("soundfile")
+    from audio import music
+
+    def song(name, dur, voice, sr=22050):                         # 120 BPM: удары поверх ровной ноты, громкость — voice(t)
+        y, _ = music.load(_beat(tmp_path / name, bpm=120, dur=dur))
+        t = np.arange(len(y)) / sr
+        sf.write(tmp_path / name, (y + 0.2 * np.sin(2 * np.pi * 220 * t)) * voice(t), sr)
+        beats = [round(0.5 * i, 3) for i in range(int(dur * 2) - 1)]
+        return lambda seed=0, **kw: music.analyze(tmp_path / name, 11.5, random.Random(seed), neural=True, cache={
+            "engine": "beat_this", "beats": beats, "downbeats": beats[::4]}, **kw)
+    slow = lambda t: np.where(t < 0.9, 0.3, 1.0)                   # noqa: E731
+    tr = song("w.wav", 15.0, slow)(once=True)
+    assert tr.start_s == pytest.approx(2.0, abs=0.05) and tr.swell <= music.SWELL_DB and tr.room_s >= 11.5 and tr.beats[0] == 0
+    k = song("k.wav", 12.0, slow)(once=True)
+    assert k.start_s < 0.1 and k.swell > music.SWELL_DB           # после громкой доли музыки на ролик не хватит — как раньше
+    g = song("g.wav", 60.0, lambda t: np.where(t % 4 < 0.6, 0.2, np.where((t > 16) & (t < 40), 1.0, 0.5)))
+    assert all(g(i).swell <= music.SWELL_DB and g(i).start_s % 4 == pytest.approx(2.0, abs=0.05) for i in range(4))
+
+
 BANK = {"id": "x", "max_s": 10.5, "beats": [
     {"n": 1, "role": "hook", "beats": [1, 5], "on_screen": "Now you see condoms."}, {"n": 2, "role": "open_inside", "beats": [6, 9], "on_screen": "Both of them."},
     {"n": 3, "role": "close_click", "beats": [10, 14], "on_screen": "Now you don't."}, {"n": 4, "role": "loop", "beats": [15, 16], "on_screen": ""}]}

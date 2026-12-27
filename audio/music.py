@@ -32,6 +32,7 @@ class Track:
     steady: bool | None = None         # в куске ролика ровный темп, без «тормоза» и провала громкости
     rough: bool = False                # доли рваные, и ровной сетки в звуке нет: склейки не попадут в удар
     even: bool = False                 # нейросеть сбилась, доли — ровная сетка по самому звуку (beat_grid.even)
+    swell: float | None = None         # на сколько дБ начало куска тише его середины (больше SWELL_DB — песня только нарастает)
 
 
 def candidates(listing: list[dict], recent: set[str] | None = None) -> list[str]:
@@ -40,6 +41,10 @@ def candidates(listing: list[dict], recent: set[str] | None = None) -> list[str]
     return fresh or names
 
 
+# ролик открывает звук в полный голос (владелец 24.12: «давай добавим сильный хук вначале ролика»): первые 0.3 с куска не
+# тише его середины больше чем на 3 дБ. Замер 27.12 по 14 роликам: у тринадцати не тише чем на 1.9 дБ, а 10 января песня
+# шла с самого начала, где она полсекунды только нарастает, — тише на 4.9 дБ
+SWELL_S, SWELL_DB = 0.3, 3.0
 SHORT_S = 9.0              # трек короче length_s, но хотя бы такой: звучит с первой доли один раз, если ролик не длиннее
 
 
@@ -64,7 +69,7 @@ def analyze(path: Path, length_s: float, rng: random.Random,
             avoid: list[tuple[float, float]] | None = None, max_s: float | None = None,
             cache: dict | None = None, neural: bool = False, heard: list[float] | None = None,
             once: bool = False, never: list[tuple[float, float]] | None = None) -> Track:
-    """BPM, доли и отрезок трека с наибольшей энергией (обычно припев/дроп).
+    """BPM, доли и отрезок трека с наибольшей энергией (обычно припев/дроп), который сразу звучит в полный голос.
 
     heard — с каких секунд трек уже звучал в роликах: в другой раз берём другой кусок (владелец 22.12), нет его —
     самый яркий, как раньше. once — короткий звук (от SHORT_S) годится, если ролик уместится в него без повтора: длину
@@ -111,17 +116,28 @@ def analyze(path: Path, length_s: float, rng: random.Random,
     t_rms = librosa.frames_to_time(np.arange(len(rms)), sr=sr)
     need = length_s + 1.0
     ib = float(np.median(np.diff(beats))) if len(beats) > 2 else 60.0 / max(bpm, 60.0)
+
+    def swell(s):
+        """На сколько дБ первые мгновения куска тише его середины."""
+        head, body = rms[(t_rms >= s) & (t_rms < s + SWELL_S)], rms[(t_rms >= s) & (t_rms < s + need)]
+        if not head.size:
+            return 0.0
+        return round(20 * float(np.log10(max(float(np.median(body)), 1e-6) / max(float(np.sqrt(np.mean(head ** 2))), 1e-6))), 1)
     if once and dur >= SHORT_S and dur < need + 3.0 + 4 * ib:
         # короткий звук, выбирать кусок не из чего: один раз от первой сильной доли до конца. Ролик длиннее — трек не
-        # подойдёт, это сверит script_video.build
-        first = next((float(b) for b in (downs if downs is not None and len(downs) else beats)), 0.0)
+        # подойдёт, это сверит script_video.build. Песня с неё только нарастает — от первой громкой сильной доли, если
+        # музыки после неё хватит на самый длинный ролик
+        strong = [float(b) for b in (downs if downs is not None and len(downs) else beats[::4])] or [0.0]
+        first = strong[0]
+        if swell(first) > SWELL_DB:
+            first = next((b for b in strong if room(b) >= length_s and swell(b) <= SWELL_DB), first)
         if room(first) >= SHORT_S - 0.6:
             rel = [round(max(0.0, float(b) - first), 3) for b in beats if b >= first - 0.02]
             marks = downs if downs is not None and len(downs) else beats[int(np.searchsorted(beats, first - 0.02))::4]
             return Track(file=path.name, title=Path(path.name).stem, bpm=round(bpm, 1), start_s=round(first, 3), beats=rel,
                          downbeats=[round(max(0.0, float(d) - first), 3) for d in marks if d >= first - 0.02],
                          vocal_free=None if avoid is None else not any(b > first for _, b in avoid), grid=grid,
-                         room_s=round(room(first), 2), **how)
+                         room_s=round(room(first), 2), swell=swell(first), **how)
     if dur < need + 0.5:
         # короткий звук (например, из TikTok): играем с начала по кругу, сетку продлеваем ровным шагом
         base = list(beats) or [0.0]
@@ -179,6 +195,7 @@ def analyze(path: Path, length_s: float, rng: random.Random,
     fresh = [s for s in starts if all(abs(s - h) >= 0.6 * need for h in heard or ())]
     if fresh:
         starts = fresh                                    # этот кусок зрители ещё не слышали
+    starts = [s for s in starts if swell(s) <= SWELL_DB] or starts
     def energy(s):
         m = (t_rms >= s) & (t_rms < s + need)
         return float(rms[m].mean()) if m.any() else 0.0
@@ -192,13 +209,13 @@ def analyze(path: Path, length_s: float, rng: random.Random,
         down = [round(max(0.0, float(d) - start), 3) for d in downs if start - 0.02 <= d < start + need]
         return Track(file=path.name, title=Path(path.name).stem, bpm=round(bpm, 1), start_s=round(start, 3),
                      beats=rel, downbeats=down, vocal_free=vocal_free, steady=bool(calm), grid=grid,
-                     room_s=round(room(start), 2), **how)
+                     room_s=round(room(start), 2), swell=swell(start), **how)
     rel = [round(float(b) - start, 3) for b in beats if start <= b < start + need]
     first_idx = int(np.argmin(np.abs(beats - start))) if len(beats) else 0
     down = [round(float(b) - start, 3) for i, b in enumerate(beats) if start <= b < start + need and (i - first_idx) % 4 == 0]
     return Track(file=path.name, title=Path(path.name).stem, bpm=round(bpm, 1), start_s=round(start, 2),
                  beats=rel, downbeats=down, vocal_free=vocal_free, steady=bool(calm), grid=grid,
-                 room_s=round(room(start), 2))
+                 room_s=round(room(start), 2), swell=swell(start))
 
 
 # ролик начинается с сильной доли в полный голос (владелец 24.12: «давай добавим сильный хук вначале ролика»): раньше музыка
