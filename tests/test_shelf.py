@@ -364,6 +364,21 @@ def test_video_posted_from_the_tests_never_comes_again(disk, tmp_path):
     assert len(disk.days()) == n                                                                         # в памяти — один раз
 
 
+def test_another_build_of_a_posted_video_never_comes(disk, tmp_path):
+    """27.12: владелец выложил пробу 84, а на 4 января стояла 87 — те же три строки с другой песней."""
+    preview(disk, 41, dt.date(2027, 1, 4), b"o" * 40)                                                    # прежняя сборка тех же строк
+    preview(disk, 45, dt.date(2027, 1, 5), b"w" * 30)
+    other = disk.read_json("_autoedit_state/previews/2027-01-05_45.json", None)
+    other["item"]["on_screen"] = ["We need to talk.", "About your condoms.", "They need a case."]
+    disk.put("_autoedit_state/previews/2027-01-05_45.json", other)
+    publish(disk, "Done/_agents_TEST/41", "2026-12-26T12:51:00+00:00")
+    assert posted.put_away(disk, CFG, D27) == ["2026-12-26/26 декабря"]
+    note = lambda x: disk.read_json(f"_autoedit_state/previews/{x}.json", None).get("posted")            # noqa: E731
+    assert (note("2027-01-04_41"), note("2026-12-28_44"), note("2027-01-05_45")) == ("2026-12-26", "2026-12-26", None)
+    with pytest.raises(release.Off):
+        release.put(disk, CFG, D28)
+
+
 def test_laid_copy_of_a_posted_test_goes_away(laid, tmp_path):
     preview(laid)                                                                                        # проба ещё лежит — из неё и выложили
     publish(laid, f"Done/{PV}")

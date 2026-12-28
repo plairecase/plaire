@@ -65,6 +65,22 @@ def remembered(it: dict, date: str, tracks: list[str] = ()) -> dict:
             "scenes3d": [re.sub(r"_(cognac|black)$", "", x) for x in lib], "tr3d": []}
 
 
+def _lines(p: dict) -> list[str]:
+    return [" ".join(re.findall(r"[\w']+", str(x).lower())) for x in (p.get("item") or {}).get("on_screen") or []]
+
+
+def _same(drive, cfg: dict, name: str, p: dict, date: str, log=print) -> None:
+    """Другие сборки того же ролика — с теми же строками на экране — тоже вышли: 27.12 владелец выложил пробу 84, а на
+    4 января стояла 87, она же с другой песней и концовкой. День такой сборки освободится (release.Off)."""
+    from planner import release
+    said, box = _lines(p), release.AtOnce(drive, cfg)
+    for f in box.list_files(at := f"{cfg['drive']['state']}/{release.SEEN}", missing_ok=True) if said else []:
+        x = box.read_json(f"{at}/{f['Name']}", None) or {}
+        if _lines(x) == said and not x.get("posted") and not str(x.get("made", "")).endswith("/" + name):
+            drive.write_json(f"{at}/{f['Name']}", {**x, "posted": date})
+            log(f"{f['Name'][:-5]}: тот же ролик, что {name}, — второй раз не выйдет")
+
+
 def settle(drive, cfg: dict, name: str, date: str, item: dict | None = None, log=print) -> None:
     """Проба name («_agents_TEST/53») вышла в день date: в память роликов — как обычный ролик дня, в запись о превью — когда
     вышла, чтобы planner/release не выпустил её ещё раз. item — её строка манифеста: записи о превью может и не быть."""
@@ -75,6 +91,7 @@ def settle(drive, cfg: dict, name: str, date: str, item: dict | None = None, log
     if p and p.get("posted") != date:
         drive.write_json(at, {**p, "posted": date})
     if p:
+        _same(drive, cfg, name, p, date, log)
         new = p["memory"]
     elif item:
         new = remembered(item, date, [f["Name"] for f in drive.list_files(d.get("music", "Music"), missing_ok=True)])
