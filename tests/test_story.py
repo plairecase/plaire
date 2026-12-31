@@ -233,6 +233,23 @@ def test_every_video_ends_with_the_logo(past):
         assert end["from"] - p.props["clips"][-1]["from"] >= 30 * story.CARD_WAIT[0] - 1
 
 
+def test_the_case_ends_up_where_it_was_closed(monkeypatch):
+    """30.12 владелец снял пары: чехол закрывают за рулём — и он лежит на консоли той же машины, 2,6 с. День студии за
+    3D-переходом — ролик кончается там же; закрытый чехол из чужого места под логотип не идёт."""
+    home = take("h", "c" * 10, box=(0.42, 0.66), world="lifestyle_other", hands="none", action="static")
+    shots, at = [take("a", WHOLE), home, studio()], {"a.mov": "car", "h.mov": "car"}
+    monkeypatch.setattr(story, "_spot", at.get)
+    ends = []
+    for bpm in (86, 100, 104, 112, 120, 128, 140):
+        t = Track("x", "x", 60.0, 0.0, [round(i * 60 / bpm, 3) for i in range(int(bpm))])
+        p = script_video.build(ctx(shots, past=(None, None)), script(), t, motion_on=True)
+        ends.append(p.segments[-1].name)
+        assert p.props["endFrame"]["card"] and p.segments[-1].src_start + p.segments[-1].src_dur <= 2.52
+    assert set(ends) == {"h.mov"}
+    at["h.mov"] = "a mossy rock"
+    assert script_video.build(ctx(shots, past=(None, None)), script(), TRACK, motion_on=True).segments[-1].name == "st.mov"
+
+
 # ---------------------------------------------------------------- склейка внутри дубля
 def test_cut_inside_the_take_is_a_soft_move_without_its_own_whoosh():
     p = build([take("a", WHOLE)])

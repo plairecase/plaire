@@ -880,6 +880,10 @@ def night(drive, cfg: dict, today: dt.date, work: Path, log=print) -> int:
     from planner import ahead, posted
     bad = 0
     try:
+        cfg = posted.early(drive, cfg, today, log)
+    except Exception as e:                                         # noqa: BLE001 — папка дня останется, где лежит
+        log(f"выложенные раньше срока не разобраны — {_why(e)}")
+    try:
         cfg = settle(drive, cfg, today, work, log)
     except Exception as e:                                         # noqa: BLE001 — разложим следующей ночью
         log(f"дни впереди не разложены — {_why(e)}")
@@ -918,6 +922,8 @@ def main(argv=None) -> int:
         return 0
     cfg = ahead.load(drive, cfg)
     if a.check:
+        from planner import posted
+        cfg = posted.early(drive, cfg, today)
         return 1 if check(drive, cfg, today, work, only=only or None) else 0
     return night(drive, cfg, today, work)
 

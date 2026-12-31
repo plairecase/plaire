@@ -368,6 +368,9 @@ def test_another_build_of_a_posted_video_never_comes(disk, tmp_path):
     """27.12: владелец выложил пробу 84, а на 4 января стояла 87 — те же три строки с другой песней."""
     preview(disk, 41, dt.date(2027, 1, 4), b"o" * 40)                                                    # прежняя сборка тех же строк
     preview(disk, 45, dt.date(2027, 1, 5), b"w" * 30)
+    short = disk.read_json("_autoedit_state/previews/2026-12-28_44.json", None)                          # та же шутка, середина короче
+    short["item"]["on_screen"][1] = "Two."
+    disk.put("_autoedit_state/previews/2026-12-28_44.json", short)
     other = disk.read_json("_autoedit_state/previews/2027-01-05_45.json", None)
     other["item"]["on_screen"] = ["We need to talk.", "About your condoms.", "They need a case."]
     disk.put("_autoedit_state/previews/2027-01-05_45.json", other)
@@ -377,6 +380,34 @@ def test_another_build_of_a_posted_video_never_comes(disk, tmp_path):
     assert (note("2027-01-04_41"), note("2026-12-28_44"), note("2027-01-05_45")) == ("2026-12-26", "2026-12-26", None)
     with pytest.raises(release.Off):
         release.put(disk, CFG, D28)
+
+
+@pytest.mark.parametrize("today, when", [(D27, "2026-12-26T18:00:00+00:00"), (D28, "2026-12-27T18:00:00+00:00")])
+def test_video_posted_before_its_date_frees_the_day(laid, monkeypatch, tmp_path, today, when):
+    """28 и 30.12 владелец выложил ролики на 31 декабря и 2 января — и в эти дни выкладывать стало нечего."""
+    laid.f["Done/Опубликовано/2026-12-26/26 декабря/26 декабря.mp4"] = laid.f["Done/2026-12-27/27 декабря/27 декабря.mp4"] = b"x"
+    publish(laid, HOME, when)
+    jid = laid.folder_ids("Done/2026-12-28")["28 декабря"]
+    said = []
+    assert release.night(laid, CFG, today, tmp_path, said.append) == 0
+    was, name = ("2026-12-26", "26 декабря 2") if today == D27 else ("2026-12-27", "27 декабря 2")
+    assert laid.f[f"Done/Опубликовано/{was}/{name}/{name}.mp4"] == b"v" * 50 and not laid.list_dirs("Done/2026-12-28")
+    assert laid.folder_ids(f"Done/Опубликовано/{was}")[name] == jid                                      # вкладка помнит, что вышел
+    assert [(d["date"], d.get("film")) for d in laid.days()][-1] == (was, PV) and not laid.bin
+    note = laid.read_json("_autoedit_state/manifests/_agents_TEST_44_manual.json", None)["items"][0]
+    assert note["files"]["music"] == f"{was}/{name}/{name}.mp4"
+    from planner import ahead
+    free = ahead.load(laid, CFG)
+    assert not release.planned(free) and any("день свободен" in x for x in said)
+    preview(laid, 46, D28, b"n" * 70)                                                                    # на свободный день — другой
+    assert release.check(laid, {**CFG, "releases": {"2026-12-28": "_agents_TEST/46"}}, D27, tmp_path) == []
+    assert laid.f[f"{HOME}/28 декабря.mp4"] == b"n" * 70
+
+
+def test_video_posted_on_its_date_stays_till_night(laid, tmp_path):
+    release.put(laid, CFG, D28)
+    publish(laid, HOME, "2026-12-28T10:00:00+00:00")
+    assert posted.early(laid, CFG, D28) == CFG and laid.list_dirs("Done/2026-12-28") == ["28 декабря"]
 
 
 def test_laid_copy_of_a_posted_test_goes_away(laid, tmp_path):
@@ -460,6 +491,7 @@ def test_the_night_run_puts_away_even_when_the_day_failed(monkeypatch, capsys):
     did = []
     monkeypatch.setattr("planner.ahead.load", lambda drive, cfg: cfg)
     monkeypatch.setattr(release, "settle", lambda drive, cfg, *a: cfg)
+    monkeypatch.setattr(posted, "early", lambda drive, cfg, *a: cfg)
     monkeypatch.setattr(release, "put", lambda *a, **k: 1 / 0)
     monkeypatch.setattr(posted, "put_away", lambda *a, **k: did.append(a[2]))
     assert release.main([]) == 1 and len(did) == 1 and "не вышел" in capsys.readouterr().out

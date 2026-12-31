@@ -70,8 +70,8 @@ LIB: dict = {}               # 3D-библиотека для вечерних �
 ONE = ("The video is one action in time order, cut from one continuous take on purpose: the case is opened with two "
        "condoms inside, stays open, is closed with a click, then a packshot of the closed case carries the logo. Cuts "
        "inside the take jump slightly closer: the same place and hands in consecutive shots are intended — do not call "
-       "them a repeated shot. The only change of place is the packshot at the end: a rendered 3D scene or a studio "
-       "shot of the same case. Do not fail one_location, one_colour or shots_feel_continuous for it. ")
+       "them a repeated shot. The only change of place is the packshot at the end: a rendered 3D scene, a studio shot of "
+       "the same case or the closed case lying in the same place. Do not fail one_location, one_colour or shots_feel_continuous for it. ")
 ACT = ("The video is one action in time order, real → 3D → real on purpose: in the first shot hands open the case with two "
        "condoms inside; the middle is one continuous rendered 3D scene of the same case: {scene}; then a real studio shot of "
        "the closed case carries the logo. Do not call the scene another location, another product or a mistake, do not fail "
@@ -391,11 +391,11 @@ def _tight(b: dict, s: dict, x: float, d: float, wait: float = 0.0) -> bool:
     return bool(_text(b)) and not any(places(b, s, x, d, wait, top) for top in (*TOPS, *_under(b, s, x, d, wait)))
 
 
-def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bool = False, only=None, acts=None) -> dict:
+def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bool = False, only=None, acts=None, pack_s: float = 99.0) -> dict:
     """Подобрать цепочку: длины битов, дубль, куски. → как agents/caster.cast: {"ok", "why", "color", "world", "chosen",
     "loop", "score", "pack": шагов упаковки, "never": цепочки нет ни на каком треке}. only — хук только из этих дублей
     (проба сцены вечером, agents/scenes); сцену, под которую писал сценарист (script["take"]), берём, если она собирается.
-    acts — планы closers: «внутри» и щелчок показывает 3D-сцена, а не дубль."""
+    acts — планы closers: «внутри» и щелчок показывает 3D-сцена, а не дубль. pack_s — упаковка не длиннее."""
     bad = getattr(ctx, "bad_shots", None) or set()
     C, sid, take = script.get("color"), str(script.get("id") or ""), script.get("take") or ()
     own = [s for s in shots if s["shot"]["id"] not in bad and caster.v(s).get("color") == C and s["shot"].get("inside")
@@ -412,6 +412,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
                                             + ("открывают и что внутри" if not hooks else "закрывают")}
     text_min = float((getattr(ctx, "block2", None) or {}).get("text_min_s") or 0.0)
     lay = layouts(script, unit, bpm, text_min, real, bool(getattr(ctx, "end_card", None)), bool(acts))
+    lay = [x for x in lay if x[1][3] * unit <= pack_s + 1e-6]
     if not lay:
         return {**no, "why": f"длина: на {bpm:.0f} BPM тексты и такты не складываются"}
     world, memo = script.get("world"), {}
@@ -600,25 +601,43 @@ def _closed(ctx, s: dict, color: str | None) -> bool:
         and vis.get("world") == "studio_paper" and vis.get("start_state") == vis.get("end_state") == "closed"
 
 
+def _spot(name: str) -> str | None:
+    """Где снят дубль; у снятых в одном месте — одинаково (qc/seen: stage)."""
+    st = (seen.takes().get(name) or {}).get("stage") or {}
+    return st.get("spot") or st.get("place")
+
+
+def _home(ctx, s: dict, got: dict) -> bool:
+    """Закрытый чехол лежит там же, где его только что закрыли: на консоли той же машины, на камне у того же ручья
+    (владелец снял такие пары 30.12). Такая концовка ближе к истории, чем студия."""
+    vis, at = caster.v(s), _spot(s["file"]["name"])
+    return bool(at) and s["shot"]["id"] not in (getattr(ctx, "bad_shots", None) or ()) and vis.get("color") == got["color"] \
+        and vis.get("hands") == "none" and vis.get("start_state") == vis.get("end_state") == "closed" \
+        and at == _spot(got["chosen"][-1]["shot"]["file"]["name"])
+
+
 def _pack_real(ctx, shots: list[dict], got: dict, dur: float, card_s: float) -> dict | None:
-    """Студийный план закрытого чехла того же цвета: чехол целиком, логотипу есть место."""
+    """План закрытого чехла того же цвета — там же, где шла история, или студийный: чехол целиком, логотипу есть место."""
     from planner import script_video as sv
     used = {c["shot"]["shot"]["id"] for c in got["chosen"]}
     best = None
     for s in shots:
-        vis = caster.v(s)
-        if s["shot"]["id"] in used or not _closed(ctx, s, got["color"]):
+        vis, home = caster.v(s), _home(ctx, s, got)
+        if s["shot"]["id"] in used or not (home or _closed(ctx, s, got["color"])):
             continue
-        lo, hi = s["shot"]["start"] + caster.EDGE, s["shot"]["end"] - caster.EDGE - dur
+        edge = 0.0 if home else caster.EDGE                          # у снятого глазами края точные, а дубль короткий
+        lo, hi = s["shot"]["start"] + edge, s["shot"]["end"] - edge - dur
         for k in range(int(max(-1.0, hi - lo) / 0.25) + 1 if hi >= lo else 0):
             x = lo + 0.25 * k
             box = sv.win_box(s, x + dur - card_s, x + dur)
-            spot = sv.card_spot(*(960 + (y * 1920 - 960) * 1.04 for y in box), plain=True)
-            sc = (spot is not None) * 4 + float(vis.get("hero_score") or 0) / 3 - 0.2 * k \
+            spot = sv.card_spot(*(960 + (y * 1920 - 960) * 1.04 for y in box), plain=not home)
+            if home and spot is None:                                # поле сверху не ровное — сдвинуть кадр нельзя
+                continue
+            sc = (spot is not None) * 4 + 3 * home + float(vis.get("hero_score") or 0) / 3 - 0.2 * k \
                 - 0.7 * caster.overlap(ctx, s, x, x + dur) - 2 * (s["shot"]["id"] in ctx.recent_shots)
             if best is None or sc > best[0] + 1e-6:
                 best = (sc, s, x)
-    return {"shot": best[1], "src_start": round(best[2], 3), "need": "hero_closed",
+    return {"shot": best[1], "src_start": round(best[2], 3), "need": "hero_closed", "home": _home(ctx, best[1], got),
             "fresh_overlap": round(caster.overlap(ctx, best[1], best[2], best[2] + dur), 2)} if best else None
 
 
@@ -650,7 +669,7 @@ def pack(ctx, script: dict, got: dict, unit: float, bpm: float, real: bool) -> t
         cs = card(wait)
         return {**room, "beat": {**beat, "shot_need": {"need": "hero_closed"}, **({"card_s": cs} if cs else {})},
                 "dur": round(d, 3), "preroll": 0.0, "guest": True, "locked": True, "claim_win": True, "pack": True}, cs, \
-            f"упаковка — студия, {room['shot']['file']['name']}"
+            f"упаковка — {'то же место' if room['home'] else 'студия'}, {room['shot']['file']['name']}"
     if not scene:
         return None, 0.0, "упаковки нет: ни сцены, ни студийного плана"
     cid, e = scene
@@ -676,6 +695,11 @@ def build(ctx, script: dict, unit: float, bpm: float) -> tuple[dict, dict, float
     real = want_real(ctx, sc.get("color"))
     got = pick(sc, ctx.shots, ctx, unit, bpm, real)
     act = bool(got["ok"] and got["chosen"][1].get("lib3d"))
+    if real and got["ok"] and not act:                       # концовку снимают коротко: 2,6 с в машине
+        long = max((s["shot"]["end"] - s["shot"]["start"] for s in ctx.shots if _home(ctx, s, got)), default=0.0)
+        if long and got["pack"] * unit > long:
+            less = cast(sc, ctx.shots, ctx, unit, bpm, True, pack_s=long)
+            got = less if less["ok"] and not less["elsewhere"] and any(_home(ctx, s, less) for s in ctx.shots) else got
     if not got["ok"]:
         if got.get("never"):
             return None

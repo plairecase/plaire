@@ -178,6 +178,68 @@
    {"start": 1.52, "end": 6.0, "note": "раскрыт → закрывает на магнит, логотип к камере, уносит — на экране остаётся его фото", "vision": {"color": "cognac", "world": "lifestyle_other", "setting": "hands", "hands": "bare", "both_colors_in_frame": false, "hero_score": 7, "case_bbox": [0.15, 0.33, 0.7, 0.55], "action": "close"}}
   ]
  },
+ "IMG_2150.MOV": {
+  "dur": 7.707,
+  "who": "wheel",
+  "scene": "behind the wheel of a car: a bare hand turns an open cognac case, a condom shows under the strap, shuts it and holds the logo up in front of the steering wheel",
+  "stage": {"id": "car", "place": "the driver's seat of a car, a steering wheel with a star badge behind the case", "inside": "the open case turns in the hand in front of the steering wheel, a condom under the strap", "shut": "the case is shut and its logo is held up in front of the steering wheel", "suits": "driving, a spare, going out, being ready on the go"},
+  "note": "машина (владелец, 30.12); звезда на руле — логотип машины, можно (владелец 26.12). Дубль начинается с раскрытого чехла: открытие — задом наперёд. Модель записала «пусто»: под ремешком блестит край фантика, на полном кадре его видно",
+  "spans": [[0, 2.0, "i"], [2.0, 2.42, "o"], [2.42, 7.707, "c"]],
+  "shut": [2.415],
+  "path": [[0.0,30,78],[0.25,30,78],[0.5,28,78],[0.75,26,78],[1.0,24,77],[1.25,25,81],[1.5,29,85],[1.75,27,80],[2.0,34,72],[2.25,43,67],[2.5,44,64],[2.75,38,65],[3.0,37,64],[3.25,42,68],[3.5,42,71],[3.75,43,69],[4.0,42,67],[4.5,40,67],[5.0,37,67],[5.5,36,62],[6.0,33,66],[6.5,34,66],[7.0,37,63],[7.5,37,62],[7.7,37,62]],
+  "back": {"slow": {"from": 0.4, "to": 2.45, "speed": 0.5}, "from": 0.1, "to": 5.0, "note": "закрытие задом наперёд — открытие: в самом дубле чехол уже раскрыт",
+   "scene": "behind the wheel of a car: a bare hand opens a cognac case in front of the steering wheel, a condom shows under the strap",
+   "stage": {"id": "car", "place": "the driver's seat of a car, a steering wheel with a star badge behind the case", "open": "a bare hand opens the cognac case in front of the steering wheel", "inside": "the open case turns in the hand in front of the steering wheel, a condom under the strap", "suits": "driving, a spare, going out, being ready on the go"},
+   "vision": {"color": "cognac", "world": "lifestyle_other", "setting": "hands", "hands": "bare", "both_colors_in_frame": false, "hero_score": 7, "case_bbox": [0.1, 0.27, 0.75, 0.5], "action": "open"}},
+  "cuts": [
+   {"start": 0.0, "end": 2.1, "note": "за рулём: раскрытый поворачивает, внутри виден презерватив", "vision": {"color": "cognac", "world": "lifestyle_other", "setting": "hands", "hands": "bare", "both_colors_in_frame": false, "hero_score": 7, "case_bbox": [0.1, 0.27, 0.8, 0.52]}},
+   {"start": 0.8, "end": 7.6, "note": "раскрыт → закрывает на магнит, логотип к камере", "vision": {"color": "cognac", "world": "lifestyle_other", "setting": "hands", "hands": "bare", "both_colors_in_frame": false, "hero_score": 7, "case_bbox": [0.2, 0.36, 0.6, 0.32], "action": "close"}}
+  ]
+ },
+ "IMG_2146.MOV": {
+  "dur": 6.757,
+  "who": "creek",
+  "scene": "a woodland creek: a bare hand holds an open cognac case, a condom shows under the strap, folds it shut, shows the logo and turns the closed case over",
+  "stage": {"id": "creek", "place": "a mossy bank of a fast woodland creek, bare trees, daylight", "inside": "the open case in the hand above the bank, a condom under the strap", "shut": "the case is folded shut and its logo turns to the camera", "suits": "a weekend trip, packing light, being offline"},
+  "note": "у ручья (владелец, 30.12). Дубль начинается с раскрытого чехла: открытие — задом наперёд; с 0,95 с створка уже закрывает карман. На траве кротовина — внизу кадра",
+  "spans": [[0, 0.95, "i"], [0.95, 2.17, "o"], [2.17, 6.757, "c"]],
+  "shut": [2.173],
+  "path": [[0.0,39,69],[0.25,37,69],[0.5,35,69],[0.75,34,69],[1.0,34,72],[1.25,44,76],[1.5,47,76],[1.75,49,77],[2.0,53,76],[2.25,58,80],[2.5,55,76],[2.75,43,66],[3.0,42,64],[3.25,43,65],[3.5,42,65],[3.75,42,65],[4.0,45,66],[4.25,49,60],[4.5,50,60],[4.75,48,60],[5.0,43,65],[5.25,42,66],[5.5,44,69],[6.0,50,72],[6.5,50,73],[6.7,50,73]],
+  "back": {"slow": {"from": 0.0, "to": 1.1, "speed": 0.5}, "from": 0.1, "to": 3.6, "note": "закрытие задом наперёд — открытие: в самом дубле чехол уже раскрыт",
+   "scene": "a woodland creek: a bare hand unfolds a cognac case, a condom shows under the strap",
+   "stage": {"id": "creek", "place": "a mossy bank of a fast woodland creek, bare trees, daylight", "open": "a bare hand unfolds the cognac case above the mossy bank", "inside": "the open case in the hand above the bank, a condom under the strap", "suits": "a weekend trip, packing light, being offline"},
+   "vision": {"color": "cognac", "world": "street_hands", "setting": "street", "hands": "bare", "both_colors_in_frame": false, "hero_score": 6, "case_bbox": [0.2, 0.37, 0.6, 0.36], "action": "open"}},
+  "cuts": [
+   {"start": 0.0, "end": 1.0, "note": "у ручья: раскрыт, внутри виден презерватив", "vision": {"color": "cognac", "world": "street_hands", "setting": "street", "hands": "bare", "both_colors_in_frame": false, "hero_score": 6, "case_bbox": [0.17, 0.35, 0.65, 0.35]}},
+   {"start": 0.0, "end": 6.7, "note": "раскрыт → закрывает на магнит, логотип, поворачивает ребром", "vision": {"color": "cognac", "world": "street_hands", "setting": "street", "hands": "bare", "both_colors_in_frame": false, "hero_score": 6, "case_bbox": [0.3, 0.42, 0.45, 0.24], "action": "close", "shows_profile": true}}
+  ]
+ },
+ "IMG_2147.MOV": {
+  "dur": 4.02,
+  "who": "creek_rock",
+  "scene": "the closed cognac case stands on a mossy rock by the creek, the camera slowly goes round it",
+  "stage": {"id": "mossy_rock", "place": "a mossy rock by the creek", "spot": "a mossy bank of a fast woodland creek, bare trees, daylight", "suits": "a weekend trip, packing light, being offline"},
+  "note": "концовка для истории у ручья (IMG_2146): чехол уже закрыт и стоит там же",
+  "spans": [[0, 4.02, "c"]],
+  "shut": [],
+  "path": [[0.0,41,59],[0.5,41,58],[1.0,41,58],[1.5,40,58],[2.0,39,58],[2.5,38,58],[3.0,38,58],[3.5,38,59],[4.0,38,59]],
+  "cuts": [
+   {"start": 0.0, "end": 4.0, "note": "закрытый на мшистом камне, камера идёт вокруг", "vision": {"color": "cognac", "world": "lifestyle_other", "setting": "street", "hands": "none", "both_colors_in_frame": false, "hero_score": 7, "case_bbox": [0.42, 0.39, 0.32, 0.2], "action": "static", "start_state": "closed", "end_state": "closed"}}
+  ]
+ },
+ "IMG_2148.MOV": {
+  "dur": 2.583,
+  "who": "console",
+  "scene": "the closed cognac case lies on the glossy console of the car, the camera comes closer",
+  "stage": {"id": "car_console", "place": "the glossy console of a car", "spot": "the driver's seat of a car, a steering wheel with a star badge behind the case", "suits": "driving, being ready on the go"},
+  "note": "концовка для истории за рулём (IMG_2150): чехол уже закрыт и лежит в той же машине",
+  "spans": [[0, 2.583, "c"]],
+  "shut": [],
+  "path": [[0.0,41,60],[0.5,39,60],[1.0,38,62],[1.5,37,64],[2.0,35,65],[2.5,33,64]],
+  "cuts": [
+   {"start": 0.0, "end": 2.55, "note": "закрытый на консоли машины, камера приближается", "vision": {"color": "cognac", "world": "lifestyle_other", "setting": "other", "hands": "none", "both_colors_in_frame": false, "hero_score": 7, "case_bbox": [0.25, 0.37, 0.5, 0.25], "action": "static", "start_state": "closed", "end_state": "closed"}}
+  ]
+ },
  "IMG_7021.MOV": {
   "dur": 5.233,
   "who": "club",

@@ -895,7 +895,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                   "whip_blur": {"type": "whip_blur", "frames": 7, "dir": 1 if (i // 2) % 2 else -1}}.get(
                 tin, {"type": "cut", "frames": 0})
         ov = tr["frames"] / fps if tr and tr["type"] in ("zoom", "whip") else 0.0
-        segments.append(seg(s, max(s["shot"]["start"] + (0.0 if ch.get("frame") else caster.EDGE),
+        segments.append(seg(s, max(s["shot"]["start"] + (0.0 if ch.get("frame") or ch.get("home") else caster.EDGE),
                                    ch["src_start"] - ov), d + ov))
         if (b.get("shot_need") or {}).get("align") or (b.get("shot_need") or {}).get("case_optional") \
                 or (i == 0 and ch.get("preroll")) or ch.get("proof") or ch.get("claim_win") or ch.get("locked"):

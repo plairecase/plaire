@@ -128,6 +128,7 @@ def test_the_check_takes_the_days_asked(laid, tmp_path, monkeypatch):  # noqa: F
     """Сменили ролик одного дня — остальные тринадцать не перепроверяем: при занятом Диске это час (26.12)."""
     asked = []
     monkeypatch.setattr(ahead, "load", lambda drive, cfg: cfg)
+    monkeypatch.setattr("planner.posted.early", lambda drive, cfg, today: cfg)
     monkeypatch.setattr(release, "check", lambda *a, only=None: asked.append(only) or [])
     assert release.main(["--check", "--days", "2026-12-27, 2026-12-30"]) == 0 and release.main(["--check", "--days", ""]) == 0
     assert asked == [{"2026-12-27", "2026-12-30"}, None]
@@ -202,10 +203,12 @@ def test_a_removed_preview_frees_its_day(disk, tmp_path):
 
 def test_night_steps_do_not_hold_each_other(monkeypatch, tmp_path):
     did, log = [], []
+    monkeypatch.setattr("planner.posted.early", lambda *a: 1 / 0)
     monkeypatch.setattr(release, "settle", lambda *a: 1 / 0)
     monkeypatch.setattr(release, "put", lambda *a: 1 / 0)
     monkeypatch.setattr("planner.posted.put_away", lambda *a, **k: did.append(a[2]))
-    assert release.night(None, CFG, D28, tmp_path, log.append) == 1 and did == [D28] and "не разложены" in log[0] and "не вышел" in log[1]
+    assert release.night(None, CFG, D28, tmp_path, log.append) == 1 and did == [D28] and \
+        all(x in y for x, y in zip(("раньше срока", "не разложены", "не вышел"), log))
 
 
 # ------------------------------------------------------------------ вечерние агенты

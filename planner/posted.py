@@ -3,6 +3,8 @@
 Вкладка «Публикации» пишет ответ в _publish/done/<номер папки на Диске>.json (папку _publish только читаем). По этим ответам ночной
 запуск (planner/release.main):
 * ролик прошлого дня, который вышел, → Done/Опубликовано/<дата>/…: в Done остаётся то, что ещё выкладывать;
+* ролик, выложенный раньше даты на папке, → туда же, под датой выхода, а его день свободен и получит другой (early): 28 и
+  30 декабря владелец выложил ролики на 31 декабря и 2 января, и в эти дни выкладывать стало нечего;
 * ролик, выложенный прямо из папки проб, → туда же, под датой выхода, и в память роликов: 24 и 25 декабря владелец выложил две
   пробы, память о них не знала, и план дней почти повторил обе.
 Номер папки на Диске при переносе прежний — вкладка помнит, что ролик вышел. Удалять здесь нечего.
@@ -13,6 +15,7 @@ import datetime as dt
 import json
 import re
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -69,14 +72,20 @@ def _lines(p: dict) -> list[str]:
     return [" ".join(re.findall(r"[\w']+", str(x).lower())) for x in (p.get("item") or {}).get("on_screen") or []]
 
 
+def _joke(p: dict) -> list[str]:
+    """Чем начинается и чем кончается ролик: середина у сборок одной шутки бывает и короче («My condom case.»)."""
+    said = _lines(p)
+    return [said[0], said[-1]] if said else []
+
+
 def _same(drive, cfg: dict, name: str, p: dict, date: str, log=print) -> None:
     """Другие сборки того же ролика — с теми же строками на экране — тоже вышли: 27.12 владелец выложил пробу 84, а на
     4 января стояла 87, она же с другой песней и концовкой. День такой сборки освободится (release.Off)."""
     from planner import release
-    said, box = _lines(p), release.AtOnce(drive, cfg)
+    said, box = _joke(p), release.AtOnce(drive, cfg)
     for f in box.list_files(at := f"{cfg['drive']['state']}/{release.SEEN}", missing_ok=True) if said else []:
         x = box.read_json(f"{at}/{f['Name']}", None) or {}
-        if _lines(x) == said and not x.get("posted") and not str(x.get("made", "")).endswith("/" + name):
+        if _joke(x) == said and not x.get("posted") and not str(x.get("made", "")).endswith("/" + name):
             drive.write_json(f"{at}/{f['Name']}", {**x, "posted": date})
             log(f"{f['Name'][:-5]}: тот же ролик, что {name}, — второй раз не выйдет")
 
@@ -100,8 +109,9 @@ def settle(drive, cfg: dict, name: str, date: str, item: dict | None = None, log
     mem = f"{d['state']}/used.json"
     used = drive.read_json(mem, {"days": []})
     days = used.get("days") or []
-    if any(x.get("film") == name for x in days):
+    if any((x.get("film"), x.get("date")) == (name, date) for x in days):
         return
+    days = [x for x in days if x.get("film") != name]              # записан под днём с папки, а вышел раньше
     days = sorted([*days, {**new, "date": date, "film": name}], key=lambda x: str(x.get("date", "")))
     drive.write_json(mem, {**used, "days": days[-400:]})
     log(f"{name}: вышел {date} — теперь в памяти роликов")
@@ -149,22 +159,56 @@ def sweep(drive, cfg: dict, boxes=None) -> None:
             drive.remove_empty(at)
 
 
+def early(drive, cfg: dict, today: dt.date, log=print) -> dict:
+    """Ролик из папки сегодняшнего или будущего дня владелец выложил раньше этого дня: он — ролик того дня, когда вышел
+    (память, «Опубликовано»), а день на папке свободен — ночью соберём другой. → настройки без него."""
+    from planner import ahead, release
+    done, now = cfg["drive"]["done"], today.isoformat()
+    laid = {x["folder"]: (date, x["film"]) for date, x in release._shelf(drive, cfg).items() if date >= now}
+    said = {f["Name"][:-5] for f in drive.list_files("_publish/done", missing_ok=True) if f["Name"].endswith(".json")} if laid else set()
+    here = set(drive.list_dirs(done)) if said else set()
+    boxes = sorted({f.split("/")[0] for f in laid} & here)
+    with ThreadPoolExecutor(release.DAYS_AT_ONCE, thread_name_prefix="day") as pool:
+        ids = dict(zip(boxes, pool.map(lambda b: drive.folder_ids(f"{done}/{b}"), boxes)))
+    out = []
+    for path, (date, film) in sorted(laid.items()):
+        box, folder = path.split("/")
+        jid = ids.get(box, {}).get(folder)
+        if jid in said and (at := when(drive, jid)) and at.date().isoformat() < box:
+            out.append((at, box, folder, date, film))
+    for at, box, folder, date, film in sorted(out):
+        settle(drive, cfg, film, at.date().isoformat(), log=log)         # память и запись о превью: второй раз не выйдет
+        _away(drive, cfg, [(at, box, folder)], log, film)
+        release.Laid(drive, cfg).put(date, None)
+        if release.planned(cfg).get(date) == film:
+            cfg = ahead.refuse(drive, cfg, date, film, today, log)
+    return cfg
+
+
 def put_away(drive, cfg: dict, until: dt.date, log=print) -> list[str]:
     """Вышедшие ролики → Done/Опубликовано/<дата>. until — до какого дня (сам он не входит). → что перенесено."""
+    return _away(drive, cfg, found(drive, cfg, until), log)
+
+
+def _away(drive, cfg: dict, got: list[tuple[dt.datetime, str, str]], log=print, film: str | None = None) -> list[str]:
+    """got — как у found. Дата в «Опубликовано» — день папки, а вышел раньше — день, когда вышел: и на папке, и на файле. film —
+    проба, из которой этот ролик: манифест знает его по ней, пока его день не настал."""
     done, plan, taken = cfg["drive"]["done"], [], {}
-    for at, box, folder in found(drive, cfg, until):
-        day = box if shelf.DAY.fullmatch(box) else at.date().isoformat()
+    for at, box, folder in got:
+        day = box if shelf.DAY.fullmatch(box) and box <= at.date().isoformat() else at.date().isoformat()
         if day not in taken:
             taken[day] = {p: set(drive.list_dirs(f"{done}/{p}")) for p in shelf.places(day)}
         here, there = taken[day][day], taken[day][f"{shelf.PUBLIC}/{day}"]
         if box == day:
             here.discard(folder)
         busy = set(shelf.numbers(here | there).values())
-        own = folder if shelf.LABEL.fullmatch(folder) and folder not in there else \
+        own = folder if shelf.LABEL.fullmatch(folder) and folder not in there and box == day else \
             shelf.label(day, next(n for n in range(1, 1000) if n not in busy))
         there.add(own)
         plan.append((box, folder, day, own))
     where = {f"{box}/{folder}": f"{day}/{own}" for box, folder, day, own in plan if (box, folder) != (day, own)}
+    if film:
+        where[film] = "/".join(plan[0][2:])
     items = _manifests(drive, cfg, where) if where else {}                # сначала записи: прервёмся — следующий запуск перенесёт папку
     for box, folder, day, own in plan:
         src, dst = f"{done}/{box}/{folder}", f"{done}/{shelf.PUBLIC}/{day}/{own}"
@@ -174,8 +218,8 @@ def put_away(drive, cfg: dict, until: dt.date, log=print) -> list[str]:
         if drive.has_dir(dst):
             raise RuntimeError(f"{shelf.PUBLIC}/{day}/{own} уже занята")
         drive.move_video_folder(src, dst)
-        if any(f["Name"] == shelf.TEST_VIDEO for f in drive.list_files(dst, missing_ok=True)):
-            drive.rename_video(dst, shelf.TEST_VIDEO, shelf.video(own))
+        for old in ({shelf.TEST_VIDEO, shelf.video(folder)} - {shelf.video(own)}) & {f["Name"] for f in drive.list_files(dst, missing_ok=True)}:
+            drive.rename_video(dst, old, shelf.video(own))
         same = drive.folder_ids(f"{done}/{shelf.PUBLIC}/{day}").get(own) == jid
         log(f"{box}/{folder} → {shelf.PUBLIC}/{day}/{own}" + ("" if same else " — номер папки сменился, вкладка сочтёт ролик новым"))
     sweep(drive, cfg, {box for box, *_ in plan})
