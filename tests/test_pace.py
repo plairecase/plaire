@@ -9,7 +9,7 @@ import pytest
 from audio import accents, pace, sfx_plan, variety
 from planner import motion, tune
 from tests.test_accents import CFG, SR, song, track, tuned
-from tests.test_story import WHOLE, script, studio, take
+from tests.test_story import studio, take
 
 ST = tune.settings({"music": {"accents": {"enabled": True}, "pace": CFG["music"]["pace"] | {"enabled": True}}})
 FEEL = {"calm": -0.8, "medium": 0.0, "energetic": 0.9}

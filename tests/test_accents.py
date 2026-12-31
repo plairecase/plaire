@@ -1,7 +1,6 @@
 """Музыка под переходы (audio/accents, planner/tune): владелец 31.12 «хочу чтобы музыка попадала под переходы»."""
 import copy
 import json
-import random
 from pathlib import Path
 
 import numpy as np
@@ -138,6 +137,23 @@ def test_only_trials_use_it_until_the_owner_says_so():
     one = copy.deepcopy(off)
     one["music"]["accents"]["enabled"] = True                                        # включаются по отдельности
     assert tune.settings(one) == {"weight": m["accent_weight"], "pace": None}
+
+
+def test_a_trial_plays_only_the_music_it_asked_for():
+    y, beats = song(drop=12.0)
+    tr = track(accents.chart(y, SR, beats), 5.0, feel={"hits": 1.0, "bpm": 80, "score": -0.9})
+    st = tune.settings(CFG, True)
+    assert [i for i, _ in tune.asked(tr, {**st, "only": "calm"})] == [0] == [i for i, _ in tune.asked(tr, st)]
+    with pytest.raises(script_video.ScriptError, match="не того характера"):
+        tuned([take("a", WHOLE), studio()], tr, {**st, "only": "energetic"})
+
+
+def test_a_short_track_gets_a_video_that_fits():
+    y, beats = song(drop=12.0)
+    tr = track(accents.chart(y, SR, beats), 5.0)
+    tr.room_s = 8.6
+    p = tuned([take("a", WHOLE), studio()], tr, ONLY)
+    assert p.tuned and p.duration_s <= 8.7
 
 
 def test_a_trial_is_one_script_on_several_tracks():

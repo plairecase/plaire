@@ -40,12 +40,13 @@ def settings(cfg: dict, trial: bool = False) -> dict | None:
 
 
 def of(piece, st: dict | None) -> dict | None:
-    """Кусок трека → чем он ведёт подбор: {"marks", "weight", "kind", "rules"}. None — карты нет или выключено."""
+    """Кусок трека → чем он ведёт подбор: {"marks", "weight", "kind", "rules", "room"}. None — карты нет или выключено."""
     if not st or piece is None or not getattr(piece, "marks", None):
         return None
     p = st.get("pace")
     kind = pace.kind(getattr(piece, "feel", None), p["edges"]) if p else None
-    return {"marks": piece.marks, "weight": st.get("weight") or 0.0, "kind": kind, "rules": dict(p[kind]) if p else {}}
+    return {"marks": piece.marks, "weight": st.get("weight") or 0.0, "kind": kind, "rules": dict(p[kind]) if p else {},
+            "room": getattr(piece, "room_s", None)}
 
 
 def pieces(track) -> list:
@@ -54,10 +55,10 @@ def pieces(track) -> list:
 
 
 def asked(track, st: dict) -> list[tuple[int, object]]:
-    """Они же с номерами; проба просит музыку одного характера — её куски, если в треке такие есть."""
+    """Они же с номерами; проба просит музыку одного характера — только такие куски (нет ни одного — пусто)."""
     all_ = list(enumerate(pieces(track)))
     same = [x for x in all_ if pace.kind(getattr(x[1], "feel", None), (st.get("pace") or {}).get("edges") or pace.EDGES) == st.get("only")]
-    return same if st.get("only") and same else all_
+    return same if st.get("only") else all_
 
 
 def use(track, piece) -> None:

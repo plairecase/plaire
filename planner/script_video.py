@@ -809,7 +809,10 @@ def _tuned(ctx, script: dict, track, pace: str) -> tuple[tuple, float, float] | 
         return None
     card, text_min, rated = bool(getattr(ctx, "end_card", None)), float((getattr(ctx, "block2", None) or {}).get("text_min_s") or 0.0), []
     real = story_mod.want_real(ctx, sc.get("color"))
-    for i, p in tune.asked(track, ctx.tune):
+    ready = tune.asked(track, ctx.tune)
+    if not ready:
+        raise ValueError(f"музыка не того характера: в треке нет куска {ctx.tune.get('only')}")
+    for i, p in ready:
         t = tune.of(p, ctx.tune)
         unit, bpm = grid_unit(p.beats, pace)
         lay = story_mod.layouts(sc, unit, bpm, text_min, real, card, False, t) if t else []

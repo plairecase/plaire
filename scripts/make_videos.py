@@ -2882,7 +2882,7 @@ def main(argv=None) -> int:
                 built = script_video.build(ctx, sc_, track, motion_on=motion_on)
             except script_video.ScriptError as e:
                 # сетка зависит от темпа трека: текст не успевают прочитать / длина вне рамок → другой трек
-                timing_ = any(w in str(e) for w in ("читается", "длина", "короче"))
+                timing_ = any(w in str(e) for w in ("читается", "длина", "короче", "не того характера"))
                 if looked:                                # уже есть собранный: ещё трек или лучший из просмотренных
                     since += 1
                     if len(looked) + since < tune_mod.TRACKS and k_ + 1 < tries:
