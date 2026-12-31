@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CFG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
 ITEMS = bank.items()
 E = {e["id"]: e for e in ITEMS}
+CFG["voice"]["engine"] = "live"          # включён ИИ-голос (tests/test_voice), живой — запасной
 DAY = dt.date(2027, 1, 20)
 ST = voice.settings(CFG)
 
