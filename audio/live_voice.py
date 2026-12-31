@@ -140,6 +140,11 @@ def lines_of(items: list[dict]) -> list[str]:
     return [e[k] for e in items for k in ("hook", "inside", "inside_short", "end") if e.get(k)]
 
 
+def _named(drive, folder: str) -> str | None:
+    """Папка, названная чуть иначе: Диск различает «Voice» и «voice», а человек — нет."""
+    return next((x for x in drive.list_dirs("") if x != folder and x.strip().lower() in (folder.lower(), "голос")), None)
+
+
 def sync(drive, cfg: dict, items: list[dict], log=print, listen=hear) -> dict:
     """Прочитать папку Voice: новые записи послушать, строки запомнить. → индекс (он же остаётся в модуле для speak и has).
     Без новых файлов — одно чтение списка. Сломанный файл не мешает остальным."""
@@ -147,7 +152,10 @@ def sync(drive, cfg: dict, items: list[dict], log=print, listen=hear) -> dict:
     folder, at = cfg["drive"].get("voice") or "Voice", f"{cfg['drive']['state']}/voice/index.json"
     old, files = drive.read_json(at, {}) or {}, {}
     try:
-        there = [f for f in drive.list_files(folder, missing_ok=True) if str(f["Name"]).lower().endswith(SOUND)]
+        there = drive.list_files(folder, missing_ok=True)
+        if not there and (other := _named(drive, folder)):
+            folder, there = other, drive.list_files(other, missing_ok=True)
+        there = [f for f in there if str(f["Name"]).lower().endswith(SOUND)]
     except Exception as e:                                    # noqa: BLE001 — Диск занят: работаем по тому, что уже знаем
         log(f"  живой голос: папка {folder} не прочиталась ({type(e).__name__})")
         _index = old

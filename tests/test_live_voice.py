@@ -94,13 +94,17 @@ def test_phrases_are_cut_at_the_silence():
 
 class Disk:
     def __init__(self, files=()):
-        self.files, self.json, self.asked = list(files), {}, []
+        self.files, self.json, self.asked, self.name = list(files), {}, [], "Voice"
 
     def list_files(self, folder, missing_ok=False):
-        assert folder == "Voice" and missing_ok
-        return self.files
+        assert missing_ok
+        return self.files if folder == self.name else []
+
+    def list_dirs(self, folder):
+        return ["Music", self.name] if folder == "" else []
 
     def download(self, folder, name, dest, file_id=None):
+        assert folder == self.name
         self.asked.append(name)
         return dest
 
@@ -127,6 +131,15 @@ def test_a_recording_is_listened_to_once(monkeypatch):
     d.files = [{**f, "Size": 11}]                                                             # запись заменили — слушаем заново
     live.sync(d, CFG, ITEMS, log.append, listen)
     assert len(d.asked) == 2
+
+
+@pytest.mark.parametrize("name", ["voice", "VOICE", "Голос"])
+def test_the_folder_may_be_spelled_differently(monkeypatch, name):
+    monkeypatch.setattr(live, "pcm", lambda path, *a, **k: tone([(1, 2)], 4))
+    d = Disk([{"Name": "a.m4a", "Size": 10, "ModTime": "2027-01-02", "ID": "x"}])
+    d.name = name
+    live.sync(d, CFG, ITEMS, lambda m: None, lambda x, spans: said(*three(E["guess"])))
+    assert live.recorded(E["guess"]) and d.asked == ["a.m4a"]
 
 
 def test_a_broken_file_or_no_folder_does_not_stop_the_day(monkeypatch):
