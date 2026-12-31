@@ -3496,8 +3496,8 @@ def main(argv=None) -> int:
                 (up / "pinned_comment.txt").write_text(caps["pinned_comment"] + "\n", encoding="utf-8")
             if voice_mod.synthetic(getattr(r["plan"], "voice", None)):   # вкладка публикаций и scripts/publish узнают голос по нему
                 (up / voice_mod.MARK).write_text(voice_mod.LABEL + "\n", encoding="utf-8")
-                if (src_dir / voice_mod.PLAIN).exists():
-                    shutil.copy2(src_dir / voice_mod.PLAIN, up / voice_mod.PLAIN)
+            if (src_dir / voice_mod.PLAIN).exists():                     # проба :pair — тот же ролик без голоса
+                shutil.copy2(src_dir / voice_mod.PLAIN, up / voice_mod.PLAIN)
             if r["errors"]:                               # причины — только в отчёте и манифесте (файла qc.txt нет)
                 print(f"  {folder}/{remote}: {'; '.join(r['errors'])}", flush=True)
             if r.get("no_publish"):
