@@ -32,12 +32,12 @@ def speech(sec, seed=1):
     return 0.2 * env * sum(np.sin(2 * np.pi * 190 * k * t + rng.uniform(0, 6)) / k for k in range(1, 9))
 
 
-def said(lens=(1.2, 1.0, 0.9), st=ST, lines=LINES):
+def said(lens=(1.2, 1.0, 0.9), st=ST, lines=LINES, last=0.93):
     asked = []
 
     def speak(text, name, speed):
         asked.append((text, name, speed))
-        return speech(lens[[sound.clean(x, st["say"]) for x in lines].index(text)] / speed)
+        return speech((last if text == st["cta"] else lens[[sound.clean(x, st["say"]) for x in lines].index(text)]) / speed)
     t = voice.Take(list(lines), st, speak)
     t.asked = asked
     return t
@@ -105,6 +105,30 @@ def test_it_says_the_screen_word_for_word():
         voice.timeline(props, sfx, said(), ST)
     assert sound.clean("POV: you're / a condom.", {"_note": "x", "POV": "P O V"}) == "P O V: you're a condom."
     assert sound.clean("Stop calling / it a wallet.") == "Stop calling it a wallet."
+
+
+def finish(props, card=7.4, cta="Link in bio"):
+    """Карточка конца: логотип и кнопка с card секунд до конца ролика."""
+    f = props["fps"]
+    return {**props, "endFrame": {"card": True, "cta": cta, "from": round(card * f), "durationInFrames": props["durationInFrames"] - round(card * f)}}
+
+
+def test_the_last_words_are_link_in_bio():
+    """Владелец 31.12: «пусть под конец голос говорит "link in bio"» — вместе с кнопкой, после развязки, до конца ролика."""
+    (props, sfx), last = plan(), CFG["voice"]["cta"]
+    assert last == "Link in bio."
+    got = voice.timeline(finish(props), sfx, t := said(), ST)
+    ph = got["phrases"]
+    assert [p["text"] for p in ph] == [*LINES, last] and ph[3]["t"] == pytest.approx(7.4 + 0.2 + voice.CTA_S, abs=0.01)
+    assert ph[3]["t"] + ph[3]["dur"] <= 9.0 - voice.CTA_END_S and len(voice.cues(got, t, ST)["phrases"]) == 4
+    assert "«Link in bio.»" in voice.line({"on": True, "name": "live", "why": "-", "line": got})
+    late = voice.timeline(finish(props, 5.0), sfx, said(), ST)["phrases"]                 # кнопка раньше развязки — ждём её
+    assert late[3]["t"] == pytest.approx(late[2]["t"] + late[2]["dur"] + voice.GAP_S, abs=0.01)
+    with pytest.raises(ValueError, match="призыв"):
+        voice.timeline(finish(props), sfx, said(last=1.7), ST)
+    for p, st in ((props, ST), (finish(props, cta=None), ST), (finish(props), {**ST, "cta": ""})):   # нет кнопки или выключен
+        got = voice.timeline(p, sfx, t := said(st=st), st)
+        assert len(got["phrases"]) == len(voice.cues(got, t, st)["phrases"]) == 3
 
 
 def test_the_cut_leaves_room_for_the_words():

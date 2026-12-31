@@ -31,7 +31,8 @@ SAME = 0.86                  # насколько услышанное долж�
 PAUSE_S = 0.25               # тишина не короче — граница фразы
 INNER_S = 1.0                # пауза внутри одной строки не длиннее
 PAD_S = (0.05, 0.08)         # запас до и после фразы: тихие согласные ниже порога
-PROMPT = "A condom case. My condom case. Eco-leather. Cognac or black?"
+CTA = "Link in bio."         # последняя фраза ролика (config.voice.cta): её ищем в каждой записи вместе со строками запаса
+PROMPT = "A condom case. My condom case. Eco-leather. Cognac or black? Link in bio."
 MAX_S = 1800.0
 CLEAN = "highpass=f=70,afftdn=nr=8:nf=-45:tn=1"          # гул и ровный шум комнаты — слегка
 _model = None
@@ -136,6 +137,10 @@ def hear(x: np.ndarray, spans: list[list[float]]) -> list[dict]:
     return out
 
 
+def cta(cfg: dict) -> str:
+    return str((cfg.get("voice") or {}).get("cta") or CTA)
+
+
 def lines_of(items: list[dict]) -> list[str]:
     return [e[k] for e in items for k in ("hook", "inside", "inside_short", "end") if e.get(k)]
 
@@ -160,7 +165,7 @@ def sync(drive, cfg: dict, items: list[dict], log=print, listen=hear) -> dict:
         log(f"  живой голос: папка {folder} не прочиталась ({type(e).__name__})")
         _index = old
         return _index
-    known, all_lines = old.get("files") or {}, lines_of(items)
+    known, all_lines = old.get("files") or {}, [*lines_of(items), cta(cfg)]
     for f in sorted(there, key=lambda f: str(f.get("ModTime") or "")):
         was, mark = known.get(f["Name"]) or {}, {"size": f.get("Size"), "time": f.get("ModTime"), "v": V}
         heard = was.get("heard") if all(was.get(k) == x for k, x in mark.items()) else None
@@ -175,7 +180,7 @@ def sync(drive, cfg: dict, items: list[dict], log=print, listen=hear) -> dict:
             files[f["Name"]] = {**mark, "heard": heard, "quality": was.get("quality") or {}, "lines": match(heard, all_lines)}
         except Exception as e:                                # noqa: BLE001
             log(f"  живой голос: «{f['Name']}» не разобран ({type(e).__name__}: {str(e)[:120]})")
-    _index = {"files": files}
+    _index = {"folder": folder, "files": files}
     if _index != old:
         drive.write_json(at, _index)
     return _index
@@ -212,7 +217,7 @@ def recorded(e: dict) -> bool:
 def fetch(drive, cfg: dict, name: str) -> np.ndarray:
     if name not in _sound:
         with tempfile.TemporaryDirectory() as td:
-            path = drive.download(cfg["drive"].get("voice") or "Voice", name, Path(td) / f"voice{Path(name).suffix.lower()}")
+            path = drive.download(_index.get("folder") or cfg["drive"].get("voice") or "Voice", name, Path(td) / f"voice{Path(name).suffix.lower()}")
             _sound[name] = pcm(path)
     return _sound[name]
 
@@ -230,7 +235,7 @@ def cut(x: np.ndarray, a: float, b: float) -> np.ndarray:
 
 
 def pick(at: dict[str, list[list[float]]], lines: list[str], hooks: set[str]) -> list[list[float]]:
-    """Где в записи три строки этого ролика. Хук — последний раз, как сказан; ответ и развязка — те, что сказаны следом за ним, до
+    """Где в записи строки этого ролика (три и, если записан, призыв). Хук — последний раз, как сказан; ответ и развязка — те, что сказаны следом за ним, до
     хука другого ролика (сбились и повторили — последний раз): «A condom case.» звучит в записи много раз и каждый раз по-своему."""
     one, *rest = map(key, lines)
     start = at[one][-1]
@@ -250,10 +255,13 @@ def faster(x: np.ndarray, speed: float) -> np.ndarray:
 
 
 def speaker(drive, cfg: dict, lines: list[str]):
-    """Чем говорит этот ролик: speak(текст, имя, скорость) — как у движка (audio/voice.speak). ValueError — строки не записаны."""
+    """Чем говорит этот ролик: speak(текст, имя, скорость) — как у движка (audio/voice.speak). ValueError — строки не записаны;
+    KeyError у самого speak — призыва в записи нет, ролик обойдётся тремя фразами."""
     from agents import bank
     name = source(lines)
     if not name:
         raise ValueError("живым голосом эти строки ещё не начитаны")
-    where = dict(zip(map(key, lines), pick(_index["files"][name]["lines"], lines, {key(e["hook"]) for e in bank.items()})))
+    at = _index["files"][name]["lines"]
+    lines = [*lines, *([cta(cfg)] if key(cta(cfg)) in at else [])]
+    where = dict(zip(map(key, lines), pick(at, lines, {key(e["hook"]) for e in bank.items()})))
     return lambda text, _voice=None, speed=1.0: faster(cut(fetch(drive, cfg, name), *where[key(text)]), float(speed))

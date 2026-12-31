@@ -5,14 +5,17 @@
 * решают сценарист и критик в своих обычных вызовах (agents/writer: voice.use, agents/critic: voice_fit 0–3). Код добавляет
   только границы: не больше трёх озвученных роликов за 7 дней и не два дня подряд; сценариям про сам щелчок голос закрыт в
   запасе ("voice": false), любому дню или шутке — в config.voice.skip;
-* голос говорит ровно три надписи ролика, слово в слово: надпись работает субтитром;
+* голос говорит три надписи ролика, слово в слово: надпись работает субтитром;
 * он подстраивается под монтаж: хук — с первых мгновений, ответ — вместе со своей надписью, развязка — после щелчка. Щелчок
   голос не накрывает никогда. Не помещается — скорость до speed_max, потом другой трек, потом ролик без голоса;
 * музыка — спокойная или средняя и без пения: голос поверх чужого голоса не ставим.
 
-* говорить может и человек (engine: "live", audio/live_voice; запасной — владелец 31.12: «Сделай сам голос»): голос получают шутки запаса,
-  которые начитаны на диктофон и лежат в папке Voice. Сценариев сценариста в записи нет — они без голоса, и агентов о голосе не
-  спрашиваем. Метка ИИ таким роликам не нужна (synthetic). Прочие правила — те же.
+* в самом конце голос говорит ещё одну фразу — призыв (config.voice.cta, владелец 31.12: «пусть под конец голос говорит "link in
+  bio"»): вместе с кнопкой «Link in bio» на карточке конца;
+* говорит человек (engine: "live", audio/live_voice; владелец 31.12: «Я не хочу ставить ИИ метку» — без метки площадки разрешают
+  только живой голос): голос получают шутки запаса, которые начитаны на диктофон и лежат в папке Voice. Сценариев сценариста в
+  записи нет — они без голоса, и агентов о голосе не спрашиваем. Прочие правила — те же. ИИ-голос (engine: "kokoro") остаётся для
+  проб; ролик с ним всегда идёт с меткой (synthetic, MARK).
 
 Звук — audio/voice. Включается в config.json → voice (enabled — ролики по датам, preview — только пробы preview:try:…:voice).
 """
@@ -35,9 +38,10 @@ OVER_S = 0.15                # ответ договаривают не даль
 BEFORE_S, ON_S = 0.10, 0.10  # вокруг щелчка голоса нет: до него и после
 AFTER_S = (0.12, 0.25)       # пауза между щелчком и развязкой
 END_S = 0.4                  # голос заканчивается раньше ролика на столько
+CTA_S, CTA_END_S = 0.05, 0.12          # призыв: после появления кнопки; до конца ролика — короче, иначе ему не хватает карточки
 STEP = 0.04                  # шаг скорости
 MIN_S = 9.0                  # кусок без пения не короче ролика
-NEVER = re.compile(r"plaire|\.eu\b|€|\beuros?\b|\blink in\b|\bbio\b", re.I)          # сайт, бренд, цену и ссылку голос не произносит
+NEVER = re.compile(r"plaire|\.eu\b|€|\beuros?\b|\blink in\b|\bbio\b", re.I)          # в трёх строках этого нет: ссылку голос говорит один раз, в конце (cta)
 LABEL = "Есть ИИ-голос: включи метку AI-generated content"
 MARK = "ai_voice.txt"        # файл в папке ролика: по нему метку видят вкладка публикаций и scripts/publish
 PLAIN = "video_without_voice.mp4"                         # проба «:pair»: тот же ролик без голоса
@@ -49,7 +53,7 @@ def settings(cfg: dict, trial: bool = False) -> dict | None:
     if not pace.on(v, trial):
         return None
     base = {"name": sound.NAME, "speed": 1.0, "speed_max": 1.12, "min_fit": 2, "max_per_7_days": 3, "max_in_row": 1,
-            "music_under_db": -9, "after_click_s": 0.18, "say": {}, "skip": []}
+            "music_under_db": -9, "after_click_s": 0.18, "say": {}, "skip": [], "cta": ""}
     st = {**base, **{k: x for k, x in v.items() if not k.startswith("_") and x is not None}}
     return {**st, "name": live_voice.NAME, "say": {}} if live(st) else st             # человек сам знает, как читать
 
@@ -164,12 +168,12 @@ def _words(text: str) -> list[str]:
 
 
 class Take:
-    """Три фразы ролика: движок считает каждую один раз на скорость."""
+    """Три фразы ролика и призыв в конце: движок считает каждую один раз на скорость."""
 
     def __init__(self, lines: list[str], st: dict, speak=None):
         if len(lines) != 3 or not all(_words(t) for t in lines):
             raise ValueError("в ролике не три строки")
-        self.lines, self.st, self.speak, self._made = lines, st, speak or sound.speak, {}
+        self.lines, self.st, self.speak, self._made, self._last = lines, st, speak or sound.speak, {}, {}
 
     def speeds(self) -> list[float]:
         lo, hi = float(self.st["speed"]), float(self.st["speed_max"])
@@ -182,6 +186,16 @@ class Take:
 
     def lens(self, speed: float) -> list[float]:
         return [len(x) / sound.physics.SR for x in self.at(speed)]
+
+    def last(self, speed: float):
+        """Призыв в конце: звук или None — его нет в настройках или человек его не записал."""
+        text = str(self.st.get("cta") or "").strip()
+        if speed not in self._last:
+            try:
+                self._last[speed] = self.speak(sound.clean(text, self.st["say"]), self.st["name"], speed) if text else None
+            except KeyError:                                  # живая запись без этой фразы (audio/live_voice.speaker)
+                self._last[speed] = None
+        return self._last[speed]
 
     def need(self) -> dict:
         """Чего голос просит у длин планов (planner/story.layouts)."""
@@ -229,6 +243,7 @@ def clicks(sfx: list[dict]) -> list[float]:
 
 def timeline(props: dict, sfx: list[dict], take: Take, st: dict) -> dict:
     """Готовый план → {"speed", "click", "phrases": [{"t", "dur", "text"}]}. ValueError — не помещается, с причиной."""
+    from planner.script_video import CTA_AT
     fps, total = props["fps"], props["durationInFrames"] / props["fps"]
     scs = _screens(props)
     if [_words(sc["text"]) for sc in scs] != [_words(t) for t in take.lines]:
@@ -241,6 +256,8 @@ def timeline(props: dict, sfx: list[dict], take: Take, st: dict) -> dict:
         raise ValueError("щелчка в ролике нет — развязке не за чем встать")
     word = lambda sc: (sc["from"] + ((sc.get("motion") or {}).get("enter") or {}).get("start", 0)) / fps            # noqa: E731
     want2, after = word(scs[1]) + WITH_S, min(max(float(st["after_click_s"]), AFTER_S[0]), AFTER_S[1])
+    end = props.get("endFrame") or {}
+    button = end["from"] / fps + CTA_AT if end.get("card") and end.get("cta") else None       # нет кнопки — нет и призыва голосом
     why = ""
     for speed in take.speeds():
         d = take.lens(speed)
@@ -248,21 +265,26 @@ def timeline(props: dict, sfx: list[dict], take: Take, st: dict) -> dict:
         t2 = max(want2, t1 + d[0] + GAP_S)
         t3 = main + after
         got = [(t1, d[0]), (t2, d[1]), (t3, d[2])]
+        cta = take.last(speed) if button is not None else None
+        if cta is not None:
+            got.append((max(button + CTA_S, t3 + d[2] + GAP_S), len(cta) / sound.physics.SR))
         over = next((f"щелчок на {x:.2f} с" for x in every for t, n in got if t - ON_S < x < t + n + BEFORE_S), "")
         why = ("вопрос длиннее своего плана" if t2 > want2 + LATE_S else
                "ответ не успевает до щелчка" if t2 + d[1] > main - BEFORE_S or t2 + d[1] + GAP_S > t3 else
                "ответ заходит на развязку" if t2 + d[1] > a + OVER_S else
                "развязка не успевает до конца" if t3 + d[2] > total - END_S else
+               "призыв не успевает после развязки" if cta is not None and sum(got[3]) > total - CTA_END_S else
                f"фраза ложится на {over}" if over else "")
         if not why:
             return {"speed": speed, "click": round(main, 3), "phrases": [{"t": round(t, 3), "dur": round(n, 3), "text": s}
-                                                                         for (t, n), s in zip(got, take.lines)]}
+                                                                         for (t, n), s in zip(got, [*take.lines, str(st.get("cta") or "").strip()])]}
     raise ValueError(why)
 
 
 def cues(line: dict, take: Take, st: dict) -> dict:
     """Фразы для сведения (audio/music.render)."""
-    return {"phrases": [{"t": p["t"], "x": x} for p, x in zip(line["phrases"], take.at(line["speed"]))],
+    said = [*take.at(line["speed"]), take.last(line["speed"])]
+    return {"phrases": [{"t": p["t"], "x": x} for p, x in zip(line["phrases"], said)],
             "under_db": float(st["music_under_db"])}
 
 

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CFG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
 ITEMS = bank.items()
 E = {e["id"]: e for e in ITEMS}
-CFG["voice"]["engine"] = "live"          # включён ИИ-голос (tests/test_voice), живой — запасной
+CFG["voice"]["engine"] = "live"          # ИИ-голос — tests/test_voice
 DAY = dt.date(2027, 1, 20)
 ST = voice.settings(CFG)
 
@@ -141,6 +141,24 @@ def test_the_folder_may_be_spelled_differently(monkeypatch, name):
     d.name = name
     live.sync(d, CFG, ITEMS, lambda m: None, lambda x, spans: said(*three(E["guess"])))
     assert live.recorded(E["guess"]) and d.asked == ["a.m4a"]
+    live.speaker(d, CFG, three(E["guess"]))(E["guess"]["hook"])                               # и звук берём из неё же
+    assert d.asked == ["a.m4a"] * 2
+
+
+def test_the_last_words_come_from_the_same_recording(monkeypatch):
+    """Владелец 31.12: «пусть под конец голос говорит "link in bio"» — призыв ищем в той же записи; нет его — три фразы."""
+    monkeypatch.setattr(live, "fetch", lambda drive, cfg, name: np.arange(60 * physics.SR) / physics.SR)
+    monkeypatch.setattr(live, "cut", lambda x, a, b: a)
+    a, b, last = E["guess"], E["didntknow"], CFG["voice"]["cta"]
+    heard = said(*three(a), "Link in bio", *three(b), "link in bio.")
+    lines = [*live.lines_of(ITEMS), live.cta(CFG)]
+    live.use({"files": {"a.m4a": {"time": "1", "lines": live.match(heard, lines)}}})
+    assert [live.speaker(None, CFG, three(e))(last) for e in (a, b)] == [7.0, 15.0]           # у каждого ролика — свой раз
+    live.use({"files": {"a.m4a": {"time": "1", "lines": live.match(said(*three(b), *three(a), "Link in bio"), lines)}}})
+    assert live.speaker(None, CFG, three(b))(last) == 13.0                                    # сказали один раз — он на все ролики
+    live.use(index("guess"))
+    take = voice.Take(three(a), ST, live.speaker(None, CFG, three(a)))
+    assert take.last(1.0) is None and take.at(1.0) == [1.0, 3.0, 5.0]
 
 
 def test_a_broken_file_or_no_folder_does_not_stop_the_day(monkeypatch):
