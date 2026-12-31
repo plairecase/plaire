@@ -255,6 +255,14 @@ def test_the_case_ends_up_where_it_was_closed(monkeypatch):
     assert script_video.build(ctx(shots, past=(None, None)), script(), TRACK, motion_on=True).segments[-1].name == "st.mov"
 
 
+def test_the_hook_keeps_away_from_the_edge_of_motion(monkeypatch):
+    """31.12: подбор взял хук на самой границе движения, раскладка по кадрам сдвинула его на 0,04 с — и ворота запретили ролик."""
+    start = lambda: build([take("a", WHOLE), studio()]).segments[0].src_start                    # noqa: E731
+    edge = start() + 0.03
+    monkeypatch.setattr(inside, "hook_flow", lambda sh, x, d: 5.0 if x <= edge else 3.0)
+    assert start() + story.NUDGE_S <= edge + 1e-6
+
+
 # ---------------------------------------------------------------- склейка внутри дубля
 def test_cut_inside_the_take_is_a_soft_move_without_its_own_whoosh():
     p = build([take("a", WHOLE)])

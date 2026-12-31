@@ -41,6 +41,7 @@ BEFORE_S = (0.3, 1.7)        # сколько видно, как чехол за
 AFTER_S = 0.8                # и закрытым — после
 HALF = 1.5                   # склейка, когда чехол ещё несут в сумку: действие брошено на полпути (25.12, дубли с сумками)
 LEAD_S = (0.3, inside.FIRST_BY)     # от первого кадра до «внутри видно»
+NUDGE_S = 0.07               # на столько начало куска сдвигается при раскладке по кадрам
 GO_S = (0.5, 0.95)                  # лучше всего — столько: створка пошла с первого кадра (у каждого дубля открытие своей длины)
 LATE_S, LATE = 1.25, 6.0            # позже — хук уже не хук: лучше середина из студии, чем закрытый чехол полторы секунды
 OPEN_SHARE = 0.5             # доля кадров «внутри видно» в бите 2
@@ -308,8 +309,10 @@ def _hook_at(b1: dict, s: dict, pr: dict, x: float, a: float, relaxed: bool) -> 
         return False
     if min(x + a, pr["off"], x + inside.WINDOW) - pr["on"] < min(inside.MIN_RUN, a - lead) - 1e-6 or "n" in _states(s, x, a)[:2]:
         return False
-    flow = inside.hook_flow(s["shot"], x, a)
-    return relaxed or (flow is not None and flow >= inside.FLOW_MIN)
+    # начало потом ложится на целый кадр (до NUDGE_S позже), а карта движения — 4 кадра в секунду: на самой границе ворота
+    # видели уже соседний отсчёт и запретили ролик, который подбор считал годным (31.12: 4,2 % при подборе, 3,7 % в готовом)
+    flows = [inside.hook_flow(s["shot"], x + n, a) for n in (0.0, NUDGE_S)]
+    return relaxed or all(f is not None and f >= inside.FLOW_MIN for f in flows)
 
 
 def _opens(s: dict, pr: dict) -> tuple[float, float]:
