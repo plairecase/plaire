@@ -113,6 +113,18 @@ Use the recent-video patterns only to avoid repeating them; never copy a recent 
   the hook word for word and do not start with "Plaire".
 - pinned_comment: one short question to the viewer that is easy to answer, ending with " 👇".
 
+<!-- voice -->
+## Voice (`voice`)
+A calm voice can read your three lines aloud, word for word, over quiet music: `hook` from the first second, `inside` with its
+caption, `click` just after the magnet has clicked. The owner wants it "not in every video, only in those where it makes the most
+sense", so most candidates stay silent. Decide for each one: `voice.use`, and `voice.why` in one short line, in Russian.
+- Yes: the line is a reply, an argument, a question or a confession that a person would say aloud ("Stop calling it a wallet.");
+  a POV or a line that talks straight to the viewer; a last line that is funnier after the pause of the click.
+- No: the click itself is the hero ("Turn the sound on", "Wait for the click", "Put your headphones on"); a list or a caption that
+  sounds like a telegram when spoken ("Slim. Magnetic. Ready."); the idea rests on the picture, a 3D scene or the drop of the music.
+Do not bend a line to get a voice, and do not write a line that only works when heard: many people watch without sound.
+<!-- /voice -->
+
 If a trend suggests a technique or a scene the editor does not have yet, do not write it — put it in `ideas_for_editor`.
 
 Answer with JSON only, following the schema.

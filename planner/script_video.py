@@ -815,7 +815,7 @@ def _tuned(ctx, script: dict, track, pace: str) -> tuple[tuple, float, float] | 
     for i, p in ready:
         t = tune.of(p, ctx.tune)
         unit, bpm = grid_unit(p.beats, pace)
-        lay = story_mod.layouts(sc, unit, bpm, text_min, real, card, False, t) if t else []
+        lay = story_mod.layouts(sc, unit, bpm, text_min, real, card, False, t, ctx.story.get("voice")) if t else []
         if lay:
             rated.append((-lay[0][0], i, p, t, unit, bpm))
     if not rated:

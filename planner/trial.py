@@ -4,7 +4,10 @@
 сценарием». Запуск: «Ролики (вручную)», поле scripts — `preview:try:<шутка запаса>[@сцена]:calm,medium,energetic`. Вместо
 характера можно назвать кусок имени файла музыки.
 
-Только здесь действует `preview: true` у новых возможностей (music.accents, music.pace): остальные превью собирают ролики,
+Пробы озвучки: `preview:try:<шутка>[@сцена],<шутка>[@сцена]…:voice` — критик ставит шуткам voice_fit (один вызов на все), и голос
+получают только те, где он уместен (planner/voice); `:pair` — то же, и рядом с озвученным роликом лежит он же без голоса.
+
+Только здесь действует `preview: true` у новых возможностей (music.accents, music.pace, voice — если о голосе просили): остальные превью собирают ролики,
 которые потом выходят в свой день, и там новое включает только `enabled`. Проба ложится в Done/_agents_TEST, дня у неё нет,
 в память роликов она не пишется.
 """
@@ -16,15 +19,20 @@ GROUP = "try"              # пробы — не ролики одного дн�
 
 
 def parse(arg) -> dict | None:
-    """«try:phone@black_desk:calm,energetic» → {"bank", "scene", "tracks"}; None — это не проба."""
+    """«try:phone@black_desk:calm,energetic» → {"bank", "scene", "tracks"}; «try:notawallet,pov:voice» → {"voice", "pair", "jokes"}.
+    None — это не проба."""
     head, _, rest = str(arg or "").partition(":")
     if head != "try":
         return None
-    what, _, tracks = rest.partition(":")
-    name, _, scene = what.partition("@")
-    if not name.strip():
-        raise ValueError("проба: какая шутка? preview:try:<id из agents/bank.json>[@сцена]:calm,medium,energetic")
-    return {"bank": name.strip(), "scene": scene.strip() or None, "tracks": [x.strip() for x in tracks.split(",") if x.strip()] or list(pace.KINDS)}
+    what, _, how = rest.partition(":")
+    jokes = [(n.strip(), s.strip() or None) for n, _, s in (x.partition("@") for x in what.split(",")) if n.strip()]
+    said = how.strip() in ("voice", "pair")
+    if not jokes or (len(jokes) > 1 and not said):
+        raise ValueError("проба: какая шутка? preview:try:<id из agents/bank.json>[@сцена]:calm,medium,energetic или "
+                         "preview:try:<id>[@сцена],<id>[@сцена]:voice")
+    if said:
+        return {"voice": True, "pair": how.strip() == "pair", "jokes": jokes}
+    return {"bank": jokes[0][0], "scene": jokes[0][1], "tracks": [x.strip() for x in how.split(",") if x.strip()] or list(pace.KINDS)}
 
 
 def scripts(t: dict, sc: dict) -> list[dict]:

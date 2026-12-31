@@ -18,7 +18,7 @@ import json
 from pathlib import Path
 
 from agents import formats as fm
-from agents import llm
+from agents import critic, llm
 from agents import scenes as filmed
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,7 +46,7 @@ def schema(cfg: dict) -> dict:
         "hook": s(), "hook_backup": s(), "inside": s(), "click": s(), "inside_short": s(), "click_short": s(),
         "pace": {"type": "string", "enum": list(PACES)},
         "captions": obj({"tiktok": s(), "instagram": s(), "pinned_comment": s()}),
-        "why": s(),
+        "why": s(), **({"voice": obj({"use": {"type": "boolean"}, "why": s()})} if critic.voiced(cfg) else {}),
     })
     return obj({"candidates": {"type": "array", "items": cand},
                 "ideas_for_editor": {"type": "array", "items": s()}})
@@ -64,7 +64,7 @@ def static_prompt(cfg: dict, brand: dict, n: int = 3) -> str:
     for fid, f in visible(cfg).items():
         ws = "any scene" if "any" in (f.get("worlds") or ["any"]) else "only " + ", ".join(fm.WORLD_EN.get(w, w) for w in f["worlds"])
         lines.append(f"- {fid} ({ws}): {f.get('how', '')}")
-    tmpl = (ROOT / "agents/prompts/writer.md").read_text(encoding="utf-8")
+    tmpl = llm.section((ROOT / "agents/prompts/writer.md").read_text(encoding="utf-8"), "voice", critic.voiced(cfg))
     return tmpl.format(n=n, facts=facts, forbidden=", ".join(brand["forbidden_phrases"]),
                        unverified=", ".join(brand["unverified_claims"]),
                        forbidden_tags=", ".join(brand["forbidden_hashtags"]), formats="\n".join(lines))
@@ -257,6 +257,8 @@ def to_script(c: dict, cfg: dict, day: dt.date, idx: int) -> dict:
         sc["act3d"] = c.get("act3d") or False           # середину показывает эта 3D-сцена — строки 2 и 3 написаны под неё
     if c.get("story"):
         sc["story_line"] = c["story"]
+    if isinstance(c.get("voice"), dict):                  # озвучить ли: сценарист предлагает, решает оценка критика (planner/voice)
+        sc["voice"] = {"use": bool(c["voice"].get("use")), "writer": str(c["voice"].get("why") or "")}
     if beats and beats[0].get("on_screen"):
         beats[0]["on_screen"] = sc["hook"]["text"][0]
     return sc

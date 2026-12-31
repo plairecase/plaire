@@ -50,4 +50,15 @@ concrete change requests for the writer in `asks` (e.g. "Line 3: answer the hook
 otherwise leave `asks` empty. Never ask for facts that are not in the script already, for prices, discounts, reviews or
 numbers written as digits.
 
+<!-- voice -->
+A separate mark, `voice_fit`, for every candidate (it does not count in the total and never changes the winner): would this video be
+better if a calm voice read these three lines aloud, word for word, over quiet music, the last one just after the click? The owner
+wants the voice "not in every video, only in those where it makes the most sense", so be strict: most scripts are 0 or 1.
+3 = made to be spoken: a reply, an argument, a question or a confession that a person would say aloud ("Stop calling it a wallet."),
+and the last line is funnier after the pause of the click; 2 = it speaks to the viewer (a POV, a direct address) and all three lines
+sound natural aloud; 1 = it can be read aloud, but nothing is gained; 0 = the click itself is the hero ("Turn the sound on", "Wait for
+the click", "Put your headphones on"), a line is a list or a caption that sounds like a telegram ("Slim. Magnetic. Ready."), or the idea
+rests on the picture, a 3D scene or the drop of the music.
+<!-- /voice -->
+
 Answer with JSON only, following the schema. Reasons in Russian, quotes of on-screen text in English.

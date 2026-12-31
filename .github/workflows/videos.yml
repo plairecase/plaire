@@ -19,7 +19,7 @@ on:
         options: [all, premium, promote]
         default: all
       scripts:
-        description: "Сценарии: файл (agents/scripts/….json), agents:ГГГГ-ММ-ДД — сценарий ИИ-агентов (с vision=true — режиссёр), xmas:ГГГГ-ММ-ДД:id; preview: впереди — предпросмотр (Done/_xmas_TEST, без used.json); preview:try:шутка[@сцена]:calm,medium,energetic — пробы на разной музыке"
+        description: "Сценарии: файл (agents/scripts/….json), agents:ГГГГ-ММ-ДД — сценарий ИИ-агентов (с vision=true — режиссёр), xmas:ГГГГ-ММ-ДД:id; preview: впереди — предпросмотр (Done/_xmas_TEST, без used.json); preview:try:шутка[@сцена]:calm,medium,energetic — пробы на разной музыке; preview:try:шутка,шутка:voice — пробы голоса (:pair — и тот же ролик без голоса)"
         required: false
         default: ""
       motion:
@@ -221,6 +221,29 @@ jobs:
         if: ${{ inputs.calibrate }}
         timeout-minutes: 30
         run: python -m scripts.quality_calibrate --limit 40
+
+      # Голос (бриф владельца 31.12): движок ставим, только если в этом запуске есть ролик с голосом. Kokoro-82M — веса Apache-2.0,
+      # модель — из релиза kokoro-onnx с проверкой суммы, лежит в кэше Actions, в репозиторий не попадает.
+      # Не встало — ролик выйдет без голоса, с пометкой в отчёте
+      - name: Нужен ли голос
+        id: voice
+        continue-on-error: true
+        env:
+          IN_SCRIPTS: ${{ inputs.scripts }}
+        run: python -m planner.voice need "$IN_SCRIPTS"
+
+      - name: Кеш движка голоса
+        if: ${{ steps.voice.outputs.need == 'true' }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/kokoro
+          key: kokoro-v1.0-onnx-1
+
+      - name: Голос (Kokoro)
+        if: ${{ steps.voice.outputs.need == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: python -m audio.voice
 
       - name: Собрать ролики
         if: ${{ !inputs.calibrate }}

@@ -69,7 +69,9 @@ def title_of(caption: str) -> str:
     return t if len(t) <= 95 else t[:94].rsplit(" ", 1)[0] + "…"
 
 
-def publish(video: Path, caption: str, jid: str, work: Path) -> dict:
+def publish(video: Path, caption: str, jid: str, work: Path, voice: bool = False) -> dict:
+    """voice — в ролике голос ИИ: Make получает поле contains_synthetic_media (в YouTube — status.containsSyntheticMedia). Сценарий
+    Make, где это поле не подключено, его не заметит."""
     hook = (os.environ.get("MAKE_YOUTUBE_WEBHOOK") or "").strip()
     if not hook.startswith("https://"):
         return {"ok": False, "error": "YouTube не подключён: нет секрета MAKE_YOUTUBE_WEBHOOK (адрес вебхука Make)"}
@@ -85,7 +87,8 @@ def publish(video: Path, caption: str, jid: str, work: Path) -> dict:
         if not info:
             raise RuntimeError("копия не появилась на Диске")
         payload = {"file_id": info[0]["ID"], "file_name": f"{jid}.mp4", "title": title_of(caption),
-                   "description": caption.strip(), "privacy": os.environ.get("YOUTUBE_PRIVACY") or "public"}
+                   "description": caption.strip(), "privacy": os.environ.get("YOUTUBE_PRIVACY") or "public",
+                   **({"contains_synthetic_media": True} if voice else {})}
         req = urllib.request.Request(hook, data=json.dumps(payload, ensure_ascii=False).encode(), method="POST",
                                      headers={"Content-Type": "application/json; charset=UTF-8"})
         try:

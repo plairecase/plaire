@@ -287,14 +287,17 @@ def master(src: Path, out: Path, target: float = -14.0, ceil: float = -2.0) -> d
 
 
 def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], sfx_dir: Path,
-           duration: float, out: Path, duck: list[tuple[float, float]] | None = None) -> dict:
+           duration: float, out: Path, duck: list[tuple[float, float]] | None = None, voice: dict | None = None) -> dict:
     """Музыка (полный звук с первого кадра — FADE_IN, в конце затихает 0.8 с, дальше ровно) + SFX (громкость из плана), затем
     −14 LUFS / −2 dBTP.
-    duck — окна «резкой остановки» (Apple motion §4.3): музыка на −6 дБ."""
+    duck — окна «резкой остановки» (Apple motion §4.3): музыка на −6 дБ.
+    voice — {"phrases": [{"t", "x"}], "under_db"}: голос (audio/voice), музыка под ним ровно тише с первого кадра до затухания."""
     from audio import live_click, mix, physics
 
     if not track or not track_path:
         return mix.render(sfx_cues, sfx_dir, duration, out)
+    from audio import voice as voice_mod
+    said_at: dict = {}
     out.parent.mkdir(parents=True, exist_ok=True)
     music = out.with_name(out.stem + "_music.wav")
     run_ff(["ffmpeg", "-v", "error", "-y", "-stream_loop", "-1", "-ss", f"{track.start_s:.3f}",
@@ -323,6 +326,8 @@ def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], s
             # с плавающей точкой: трек с пиками у потолка + щелчок в 16 битах обрезались бы
             run_ff(cmd + ["-filter_complex", fc, "-map", "[out]", "-c:a", "pcm_f32le", str(both)], check=True)
         after = master(both, out)
+        if voice:
+            said_at.update(even=voice_mod.even(physics.load(both), physics.load(out), [c["t"] for c in cues if c.get("shut")]))
         both.unlink(missing_ok=True)
         return after
 
@@ -332,16 +337,19 @@ def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], s
     plan = [{**c, "gain_db": c.get("gain_db", -6)} for c in sfx_cues]
     # щелчок на закрытии чехла громче музыки на любом треке (владелец 22.12), удар 3D-сцены — вровень с ней:
     # громкость — от музыки в этот миг
-    stem = None
+    stem = said = None
+    if voice:
+        stem, said, plan = voice_mod.together(physics.load(music), voice["phrases"], plan, sfx_dir, float(voice["under_db"]))
+        _write_f32(stem + said, music)
     try:
-        if any(c.get("shut") or c.get("accent") is not None for c in sfx_cues):
+        if stem is None and any(c.get("shut") or c.get("accent") is not None for c in sfx_cues):
             stem = physics.load(music)
     except Exception as e:                                # noqa: BLE001
         print(f"  громкость щелчка: музыка не прочитана ({type(e).__name__}: {str(e)[:80]})", flush=True)
     after, clicks, more = None, [], {}
     for take in range(4 if stem is not None else 0):
         try:
-            loud, bed = live_click.over_music(plan, stem, sfx_dir, more=more, log=print if not take else lambda *_: None)
+            loud, bed = live_click.over_music(plan, stem, sfx_dir, more=more, voice=said, log=print if not take else lambda *_: None)
             dipped = music.with_name(music.stem + "_dip.wav")
             _write_f32(bed, dipped)
             after = mixdown(loud, dipped)
@@ -359,5 +367,6 @@ def render(track: Track | None, track_path: Path | None, sfx_cues: list[dict], s
         after = mixdown(plan, music)
     music.unlink(missing_ok=True)
     return {"silent": False, "lufs": float(after["input_i"]), "true_peak": float(after["input_tp"]), "clicks": clicks,
+            **({"voice": {"under_db": float(voice["under_db"]), "even": said_at.get("even", 0.0)}} if voice else {}),
             "music": {"file": track.file, "title": track.title, "bpm": track.bpm, "start_s": track.start_s,
                       "lyrics": getattr(track, "lyrics", None), "why": getattr(track, "why", None)}}

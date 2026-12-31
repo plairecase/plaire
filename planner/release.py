@@ -35,7 +35,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from planner import shelf
+from planner import shelf, voice
 from qc import captions as capqc, text_check
 from render3d import hybrid_film as hf
 
@@ -47,7 +47,8 @@ SEEN = "previews"                    # в _autoedit_state: <дата>_<номе�
 TRIAL = "film/trial"                 # в _autoedit_state: пробный выпуск
 SHELF = "film/shelf.json"            # в _autoedit_state: {дата: что уже лежит в папке этого будущего дня} (shelve)
 FORMAT, VIDEO = "hybrid_film", shelf.TEST_VIDEO
-TEXTS = {"tiktok": "caption_tiktok.txt", "instagram": "caption_instagram.txt", "pinned_comment": "pinned_comment.txt"}
+TEXTS = {"tiktok": "caption_tiktok.txt", "instagram": "caption_instagram.txt", "pinned_comment": "pinned_comment.txt",
+         "ai_voice": voice.MARK}     # последнее — только у озвученного ролика: по нему вкладка напоминает про метку TikTok
 MAX_BPS = 25_000_000                 # Instagram принимает до 25 Мбит/с
 DAYS_AT_ONCE = 8                     # столько дней проверяем и раскладываем сразу: отказ Диска — это ожидание следующей минуты
 LUFS = (-15.0, -13.0)                # громкость роликов дня — −14
@@ -298,8 +299,9 @@ def ready(drive, cfg: dict, date: str, names: list[str] | None = None) -> Ready:
                 **({"captions": {k: caps[k] for k in ("tiktok", "instagram")}} if it.get("captions") else {}),
                 **({"pinned_comment": caps["pinned_comment"]} if it.get("pinned_comment") else {}),
                 "files": {k: f"{folder}/{shelf.video(folder) if k == 'music' else v.rsplit('/', 1)[1]}" for k, v in it["files"].items()}}
+    said = {"ai_voice": voice.LABEL} if (it.get("voice") or {}).get("on") else {}
     return Ready(name, f"{d['done']}/{name}/{VIDEO}", it["duration_s"], list(it.get("on_screen") or []),
-                 caps, lambda: {**p["memory"], "caption_texts": [caps], "date": date, "film": name}, row)
+                 {**caps, **said}, lambda: {**p["memory"], "caption_texts": [caps], "date": date, "film": name}, row)
 
 
 def keep(drive, cfg: dict, day: dt.date, folder: str, it: dict, mem: dict) -> None:
@@ -863,7 +865,7 @@ def check(drive, cfg: dict, today: dt.date, work: Path, only=None) -> list[str]:
         day, trial = dt.date.fromisoformat(date), Trial(drive, f"{d['state']}/{TRIAL}")
         folder = put(trial, cfg, day)
         names = sorted(f["Name"] for f in trial.list_files(f"{d['done']}/{folder}"))
-        if names != sorted([shelf.video(folder), *TEXTS.values()]) or put(trial, cfg, day) is not None:
+        if names != sorted([shelf.video(folder), *(TEXTS[k] for k in ready(drive, cfg, date).caps)]) or put(trial, cfg, day) is not None:
             errs.append(f"пробный выпуск: в папке {names}")
         print("пробный выпуск: " + ("; ".join(errs) or f"{folder} — {', '.join(names)}; второй раз не кладётся"), flush=True)
     return errs

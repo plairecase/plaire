@@ -156,7 +156,8 @@ def match(posts: list[dict], archive: list[dict]) -> list[dict]:
         if cands:
             r = cands[-1]
             out.append({**p, "video": r.get("id"), "video_date": r.get("date"), "format": r.get("format"),
-                        "mechanic": r.get("hook_mechanic"), "hook": r.get("hook") or ""})
+                        "mechanic": r.get("hook_mechanic"), "hook": r.get("hook") or "",
+                        **({"voice": bool(r["voice"].get("on"))} if r.get("voice") else {}), **({"pace": r["pace"]} if r.get("pace") else {})})
     return out
 
 
@@ -179,7 +180,8 @@ def brief_lines(matched: list[dict], top: int = 3) -> list[str]:
         if m.get("saves"):
             bits.append(f"{m['saves']:.0f} saves")
         return (f"- {m.get('video_date') or '?'} {m.get('platform') or ''} | {m.get('format') or '-'} | "
-                f"{m.get('mechanic') or '-'} | hook pattern «{sim.construction(m.get('hook') or '')}» → "
+                f"{m.get('mechanic') or '-'} | hook pattern «{sim.construction(m.get('hook') or '')}»"
+                + (" | read aloud by a voice" if m.get("voice") else "") + (f" | {m['pace']} music" if m.get("pace") else "") + " → "
                 + ", ".join(bits))
     best = rows[:top]
     worst = [m for m in rows[-top:] if m not in best]

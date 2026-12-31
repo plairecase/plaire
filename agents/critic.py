@@ -14,11 +14,17 @@ ROOT = Path(__file__).resolve().parent.parent
 CRITERIA = ("hook", "clarity", "novelty", "rhythm", "text", "captions", "story")
 
 
-def schema() -> dict:
+def voiced(cfg: dict) -> bool:
+    """Спрашивать ли про озвучку (planner/voice): поле voice_fit в том же вызове, в сумму не входит."""
+    from planner import voice
+    return voice.settings(cfg) is not None
+
+
+def schema(voice: bool = False) -> dict:
     item = {"type": "object", "properties": {"score": {"type": "integer"}, "why": {"type": "string"}},
             "required": ["score", "why"], "additionalProperties": False}
-    row = {"type": "object", "properties": {"id": {"type": "string"}, **{k: item for k in CRITERIA}},
-           "required": ["id", *CRITERIA], "additionalProperties": False}
+    row = {"type": "object", "properties": {"id": {"type": "string"}, **{k: item for k in (*CRITERIA, *(["voice_fit"] if voice else []))}},
+           "required": ["id", *CRITERIA, *(["voice_fit"] if voice else [])], "additionalProperties": False}
     return {"type": "object", "properties": {"scores": {"type": "array", "items": row}, "winner": {"type": "string"},
                                              "asks": {"type": "array", "items": {"type": "string"}}},
             "required": ["scores", "winner", "asks"], "additionalProperties": False}
@@ -56,10 +62,10 @@ def params(cfg: dict, scripts: list[dict], recent_lines: list[str]) -> dict:
             + "\n\n".join(brief_line(s) for s in scripts))
     return {"model": ac.get("critic_model", "claude-sonnet-5-5"),
             "max_tokens": int((ac.get("max_tokens") or {}).get("critic", 5000)),
-            "system": llm.system_blocks((ROOT / "agents/prompts/critic.md").read_text(encoding="utf-8")),
+            "system": llm.system_blocks(llm.section((ROOT / "agents/prompts/critic.md").read_text(encoding="utf-8"), "voice", voiced(cfg))),
             "messages": [{"role": "user", "content": user}],
             "output_config": {"effort": (ac.get("effort") or {}).get("critic", "low"),
-                              "format": {"type": "json_schema", "schema": schema()}}}
+                              "format": {"type": "json_schema", "schema": schema(voiced(cfg))}}}
 
 
 def total(row: dict) -> int:
