@@ -19,7 +19,7 @@ from agents.beats import BEATS, LOOP_ALIASES, TYPES, LAYOUTS, PACES, SFX, TEXT_A
 from planner.templates import Plan, Segment, bbox, beat_step, brand, framing, frames, seg
 from planner.worlds import COMPAT, TRANS3D, _transition, v
 from planner import block2 as block2_mod
-from planner import media, rows
+from planner import media, rows, tune
 from planner import story as story_mod
 from qc import claims as claims_mod
 from qc import numbers
@@ -801,6 +801,45 @@ def _arrange(ctx, script: dict, unit: float, bpm: float, mode: str, track) -> tu
     return script, cast, card_s, sb_note, cut_note, claims_off, b2_dropped, snapped
 
 
+def _tuned(ctx, script: dict, track, pace: str) -> tuple[tuple, float, float] | None:
+    """Цепочка под музыку (planner/tune): по долям и ударам отбираем лучшие куски трека, по кадрам — из них. Трек дальше
+    играет с выбранного. → (цепочка, шаг сетки, BPM); None — карты ударов нет или цепочка не собирается ни на чём."""
+    ctx.story["tune"], sc = None, story_mod.shape(script)
+    if sc is None:
+        return None
+    card, text_min, rated = bool(getattr(ctx, "end_card", None)), float((getattr(ctx, "block2", None) or {}).get("text_min_s") or 0.0), []
+    real = story_mod.want_real(ctx, sc.get("color"))
+    for i, p in tune.asked(track, ctx.tune):
+        t = tune.of(p, ctx.tune)
+        unit, bpm = grid_unit(p.beats, pace)
+        lay = story_mod.layouts(sc, unit, bpm, text_min, real, card, False, t) if t else []
+        if lay:
+            rated.append((-lay[0][0], i, p, t, unit, bpm))
+    if not rated:
+        return None
+    best, why = None, None
+    for _, _, p, t, unit, bpm in sorted(rated, key=lambda x: x[:2])[:tune.BEST]:
+        ctx.story["tune"] = t
+        try:
+            told = story_mod.build(ctx, script, unit, bpm)
+        except ValueError as e:
+            why = why or e
+            continue
+        if told is None:
+            break
+        if p.room_s and sum(c["dur"] for c in told[1]["chosen"]) > p.room_s + 0.05:
+            continue
+        if best is None or told[1]["score"] > best[0] + 1e-6:
+            best = (told[1]["score"], told, unit, bpm, p, t)
+    ctx.story["tune"] = best[-1] if best else None
+    if best is None:
+        if why:
+            raise why
+        return None
+    tune.use(track, best[4])
+    return best[1:4]
+
+
 def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     fps = ctx.fps
     script = numbers.script(script)                        # владелец 22.12: «Не надо цифры!» — числа словами
@@ -820,7 +859,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         # владелец 22.12: «Надо придумать логическую цепочку видео… И видео должны тоже идти по логике» — один дубль по
         # порядку действия, в конце закрытый чехол с логотипом (planner/story)
         try:
-            told = story_mod.build(ctx, script, unit, bpm)
+            got_ = _tuned(ctx, script, track, pace) if getattr(ctx, "tune", None) else None
+            told, unit, bpm = got_ or (story_mod.build(ctx, script, unit, bpm), unit, bpm)
         except ValueError as e:
             raise ScriptError(f"одна история: {e}") from None
     if told:
@@ -1019,6 +1059,9 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                 placed.append((screens[-1], box_, clips[-1]))
         t += d
     to_frames(clips, segments, fps)
+    tuned = (getattr(ctx, "story", None) or {}).get("tune") if told else None
+    if tuned:                                               # склейки — под характер музыки (planner/tune)
+        tune.dress(clips, sfx, tuned["rules"], str(script.get("id") or ""))
     if b2 and placed:
         level(placed, asked)
 
@@ -1256,6 +1299,9 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                  for ch in cast["chosen"]]
     plan.missing = []
     plan.checks = checks(plan, unit)
+    if tuned:
+        plan.tuned = tuned
+        plan.extra = tune.extra(cast["chosen"], clips, tuned, fps, 60.0 / bpm, cast.get("shut"))
     return plan
 
 

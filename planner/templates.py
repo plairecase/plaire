@@ -93,6 +93,7 @@ class Ctx:
     lessons: dict = field(default_factory=dict)  # доля ошибок проверки Claude в последних роликах (agents/lessons)
     bad_shots: set = field(default_factory=set)  # планы, где чехла не видно (planner/visible + CLIP) — не брать
     lib3d: dict = field(default_factory=dict)    # 3D-библиотека Blender (этап E): id клипа → запись manifest.json
+    tune: dict | None = None                     # музыка ведёт монтаж: удары под склейками, темп по характеру (planner/tune)
 
 
 # ------------------------------------------------------------------ помощники
