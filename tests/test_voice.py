@@ -194,7 +194,8 @@ def test_the_writer_proposes():
 
 # ---------------------------------------------------------------- выключено и сломалось
 def test_off_means_exactly_as_before():
-    assert CFG["voice"]["enabled"] is False and voice.settings(CFG) is None and voice.settings(CFG, True)      # только пробы
+    off = {**CFG, "voice": {**CFG["voice"], "enabled": False}}
+    assert voice.settings(off) is None and voice.settings(off, True) and voice.settings(CFG)                  # включено 31.12 по слову владельца
     assert voice.settings({}) is None and not critic.voiced({})
     a, b = build([take("a", WHOLE), studio()]), build([take("a", WHOLE), studio()])
     assert a.props == b.props and a.sfx == b.sfx

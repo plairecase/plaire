@@ -142,7 +142,7 @@ DAY = dt.date(2026, 12, 18)
 def test_writer_schema_is_strict_and_lists_formats():
     s = writer.schema(CFG)
     cand = s["properties"]["candidates"]["items"]
-    assert cand["additionalProperties"] is False and set(cand["required"]) == set(cand["properties"]) == set(WRITTEN)
+    assert cand["additionalProperties"] is False and set(cand["required"]) == set(cand["properties"]) == set(WRITTEN) | {"voice"}
     # только форматы, под которые есть кадры; все они — одна цепочка: открыли → внутри два → щелчок
     ids = cand["properties"]["format"]["enum"]
     assert set(ids) == set(writer.visible(CFG)) < set(fm.catalogue(CFG)) and {"studio3d", "punchline"} <= set(ids)
