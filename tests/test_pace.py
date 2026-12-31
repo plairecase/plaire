@@ -71,6 +71,15 @@ def test_energetic_has_more_shots_and_cuts_sooner_than_calm():
         assert p.checks["reading_time_ok"]
 
 
+def test_an_early_first_cut_beats_one_more_hit():
+    """Проба 31.12: ради одного удара энергичный ролик начинал резать на 2,8 с — позже спокойного."""
+    marks = [(5.08, 1.0, "H"), (7.40, 1.0, "H")]
+    t = {"marks": marks, "weight": 1.0, "kind": "energetic", "rules": dict(pace.RULES["energetic"]), "room": None}
+    unit = 0.4622
+    late, early = (tune.layout(t, unit, p, 2, 4) for p in ((6, 5, 5, 4), (4, 5, 7, 4)))
+    assert early > late
+
+
 def test_added_cuts_keep_the_action_and_the_click():
     p, _ = video("energetic")
     whole = [(c["from"], c["from"] + c["durationInFrames"]) for c in p.props["clips"]]
