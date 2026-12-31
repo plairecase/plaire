@@ -25,6 +25,7 @@ MANY = 6                     # столько годных кусков трек
 OFF_TOTAL, OFF_FIRST = 1.5, 1.2                      # секунда мимо длины ролика или первой склейки (правила характера)
 BAR = 0.8                    # спокойный: склейка на первой доле такта
 PART_S, BEFORE_S, AFTER_S = 0.9, 0.3, 0.5            # добавленная склейка: кусок не короче, не ближе к щелчку до и после
+PUNCH = 0.07                 # и крупность на ней меняется хотя бы настолько
 ROOM = 0.5                   # план, который можно разрезать, энергичному ролику нужнее
 CUT_IN, CUT_OUT = 7, 5       # наезд со смазом на упаковку, кадров
 SOUNDS = ("whoosh", "shutter", "flicker", "hit")     # звуки склеек: у спокойного ролика их нет
@@ -214,7 +215,8 @@ def extra(chosen: list[dict], clips: list[dict], t: dict, fps: int, ib: float, s
             score = accents.at(t["marks"], t0 + x, accents.NEAR_S)[0]
             if j % 2 and score < accents.STRONG:                                # между долями — только на настоящий удар
                 continue
-            f = _closer(story, chosen[k - 1], ch, chosen[k + 1] if k + 1 < len(chosen) else None, x)
+            s0, s1 = c.get("pushIn") or [1.0, 1.0]
+            f = _closer(story, chosen[k - 1], ch, chosen[k + 1] if k + 1 < len(chosen) else None, x, 1 + (s1 / s0 - 1) * x * fps / n)
             if f:
                 ways.append((round(score, 3), -abs(x - n / fps / 2),
                              {"clip": k, "at": round(x * fps), "k": f[1][0], "off": f[1][1], "first": f[0]}))
@@ -231,9 +233,12 @@ def extra(chosen: list[dict], clips: list[dict], t: dict, fps: int, ib: float, s
     return sorted(out, key=lambda w: w["clip"])
 
 
-def _closer(story, before: dict, ch: dict, after: dict | None, x: float) -> tuple[tuple[float, int], tuple[float, int]] | None:
+def _closer(story, before: dict, ch: dict, after: dict | None, x: float,
+            grown: float = 1.0) -> tuple[tuple[float, int], tuple[float, int]] | None:
     """Крупность половин плана, разрезанного в x: [(крупность, сдвиг)] первой и второй. Соседние куски одного дубля отличаются
-    на STEP, вторая — лучше ближе. Надпись свободна в обеих, на вещи в кадре не ложится."""
+    на STEP, вторая — лучше ближе. Надпись свободна в обеих, на вещи в кадре не ложится. grown — во сколько раз кадр уже вырос
+    наездом к этой секунде: на самой склейке крупность меняется хотя бы на PUNCH, иначе это не склейка, а дрожь (проба 31.12: было
+    2–4 %)."""
     b, s, wait = {**ch["beat"], "n": 0}, ch["shot"], ch.get("wait") or 0.0
     text, top = b.get("on_screen") or "", ch["frame"][2] if ch["frame"][2] is not None else story.TOPS[0]
 
@@ -247,8 +252,8 @@ def _closer(story, before: dict, ch: dict, after: dict | None, x: float) -> tupl
     one = [f for f in ways(ch["src_start"], ch["dur"], wait) if f[0] == ch["frame"][0] or apart(f, before, ch.get("join") == "take")]
     two = [f for f in ways(ch["src_start"] + x, ch["dur"] - x, max(0.0, wait - x))
            if not after or apart(f, after, after.get("join") == "take", skip)]
-    pairs = [(f, g) for f in one for g in two if abs(f[0] - g[0]) >= story.STEP - 1e-6]
-    return min(pairs, key=lambda p: (p[1][0] < p[0][0], p[0][0] != ch["frame"][0], p[1][0] - p[0][0]), default=None)
+    pairs = [(f, g) for f in one for g in two if abs(g[0] / (f[0] * grown) - 1) >= PUNCH - 1e-6]
+    return min(pairs, key=lambda p: (p[1][0] < p[0][0], p[0][0] != ch["frame"][0], -abs(p[1][0] - p[0][0])), default=None)
 
 
 def split(props: dict, cuts: list[dict] | None) -> int:
@@ -267,7 +272,7 @@ def split(props: dict, cuts: list[dict] | None) -> int:
         a.pop("transitionOut", None)
         a["pushIn"] = [s0, round(s0 + (s1 - s0) * share, 3)]
         b.update(pushIn=[w["k"], round(w["k"] * (1 + (s1 / s0 - 1) * (1 - share)), 3)], same=True, part=True,
-                 transitionIn={"type": "snap", "frames": 6})
+                 transitionIn={"type": "cut", "frames": 0})                       # сразу, на ударе: подъезд за 6 кадров смазывал удар
         b.pop("opens", None)
         b.pop("offsetY", None)
         if w["off"]:

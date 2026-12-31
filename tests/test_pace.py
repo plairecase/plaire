@@ -87,7 +87,8 @@ def test_added_cuts_keep_the_action_and_the_click():
         assert b["src"] == a["src"] if "src" in a else True
         assert b["startFrom"] == a["durationInFrames"] and b["same"]                                    # тот же дубль, дальше по времени
         assert min(a["durationInFrames"], b["durationInFrames"]) >= tune.PART_S * 30 - 1
-        assert abs(b["pushIn"][0] / a["pushIn"][0] - 1) >= 0.02
+        assert abs(b["pushIn"][0] / a["pushIn"][1] - 1) >= tune.PUNCH - 0.002                              # видно склейку, а не дрожь
+        assert b["transitionIn"]["type"] == "cut"
         at = b["from"] / 30
         assert not shut - tune.BEFORE_S + 0.02 < at < shut + tune.AFTER_S - 0.02
 
