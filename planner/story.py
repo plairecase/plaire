@@ -26,7 +26,7 @@ import zlib
 
 from agents import caster
 from agents.beats import BEATS, LOOP_ALIASES, reading_s
-from planner import lines, rows
+from planner import lines, rows, tune
 from qc import claims as claims_mod
 from qc import inside, seen
 from render import front, stretch
@@ -167,9 +167,10 @@ def shape(script: dict) -> dict | None:
 
 
 def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool = False, card: bool = False,
-            plain: bool = False) -> list[tuple[float, tuple]]:
+            plain: bool = False, tuned: dict | None = None) -> list[tuple[float, tuple]]:
     """Длины (хук, внутри, щелчок, упаковка) в шагах сетки: ролик — целые такты, склейки на долях, лучше на 1-й и 3-й.
     card — в упаковке стоит логотип, ему нужно CARD_S; plain — перед студией нет 3D-перехода, он встаёт раньше.
+    tuned — музыка ведёт монтаж (planner/tune): склейки ищут удары, длины — под характер куска.
     → [(оценка, (a, b, c, d))], лучшие — первыми."""
     ib = 60.0 / bpm
     step, half = max(1, round(ib / unit)), max(1, round(2 * ib / unit))          # доля и полтакта в шагах сетки
@@ -179,10 +180,15 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
     need = lambda b, lo, n: max(lo, reading_s(_text(b)), lines.need_s(n, _text(b)) - SLACK_S, text_min if _text(b) else 0.0)   # noqa: E731
     lo_a, lo_b = need(b1, HOOK_S[0], 1), need(b2, INSIDE_S[0], 2)
     lo_c = max(SHUT_S[0], reading_s(_text(b3)), text_min if _text(b3) else 0.0)
-    top = min(TOTAL_S[1], float(script.get("max_s") or 99) + 0.1)
+    top = min(TOTAL_S[1], float(script.get("max_s") or 99) + 0.1, float((tuned or {}).get("room") or 99) + 0.04)     # кусок трека короткий
     rng = lambda lo, hi: range(math.ceil(lo / unit / step - 1e-6) * step, int((hi + SLACK_S) / unit + 1e-6) + 1, step)      # noqa: E731
-    out = []
-    for n in range(bar, int(top / unit + 1e-6) + 1, bar):
+    out, by, rules = [], bar, (tuned or {}).get("rules") or {}
+    best_s, late_s = BEST_S, 2.4
+    if rules.get("total_s"):                                  # ролик нужной длины в целые такты не всегда встаёт — можно и полтакта
+        by, best_s = half, sum(rules["total_s"]) / 2
+    if rules.get("first_s"):
+        late_s = rules["first_s"][1]
+    for n in range(by, int(top / unit + 1e-6) + 1, by):
         if n * unit < TOTAL_S[0] - 1e-6:
             continue
         for d in rng(max(PACK_S[0], CARD_WAIT[real and not plain] + CARD_S - SLACK_S if card else 0.0),
@@ -195,8 +201,10 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
                     at = a + b + c
                     sc = 0.6 * (a % half == 0) + 0.6 * ((a + b) % half == 0) \
                         + (1.2 if at % bar == 0 else 0.7 if at % half == 0 else 0.0) \
-                        - 0.35 * abs(n * unit - BEST_S) - 0.5 * abs(d * unit - PACK_BEST_S) - 0.4 * max(0.0, a * unit - 2.4) \
+                        - 0.35 * abs(n * unit - best_s) - 0.5 * abs(d * unit - PACK_BEST_S) - 0.4 * max(0.0, a * unit - late_s) \
                         - (1.5 * max(0.0, CARD_WAIT[real and not plain] + CARD_GOOD_S - d * unit) if card else 0.0)
+                    if tuned:
+                        sc += tune.layout(tuned, unit, (a, b, c, d), half, bar) - 0.2 * (n % bar != 0)
                     out.append((round(sc, 3), (a, b, c, d)))
     return sorted(out, key=lambda x: (-x[0], x[1]))
 
@@ -415,7 +423,8 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
         return {**no, "never": True, "why": f"{C}: нет дубля, где видно, как чехол "
                                             + ("открывают и что внутри" if not hooks else "закрывают")}
     text_min = float((getattr(ctx, "block2", None) or {}).get("text_min_s") or 0.0)
-    lay = layouts(script, unit, bpm, text_min, real, bool(getattr(ctx, "end_card", None)), bool(acts))
+    tuned = (getattr(ctx, "story", None) or {}).get("tune")
+    lay = layouts(script, unit, bpm, text_min, real, bool(getattr(ctx, "end_card", None)), bool(acts), tuned)
     lay = [x for x in lay if x[1][3] * unit <= pack_s + 1e-6]
     if not lay:
         return {**no, "why": f"длина: на {bpm:.0f} BPM тексты и такты не складываются"}
@@ -439,7 +448,8 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
     # больше этого к оценке длин не прибавится. До 25.12 здесь стояло 14, а своя сцена одна даёт 12: подбор кончался на
     # первой же подошедшей длине, и открытие опаздывало, хотя с хуком на долю короче всё сходилось
     near = max(WEIGHT["take"], WEIGHT["back"] + max(0.0, *plain.values()))
-    most = max(first.values()) + 0.15 + (0.0 if acts else 2 * near + 0.6)
+    most = max(first.values()) + 0.15 + (0.0 if acts else 2 * near + 0.6) + (tune.click_most(tuned) if tuned else 0.0)
+    beat = lambda t: tune.click(tuned, t, ib) if tuned else 0.0                     # щелчок в секунду t ролика — в удар  # noqa: E731
     best = None
     for lsc, (a, b, c, d) in lay:
         da, db, dc = a * unit, b * unit, c * unit
@@ -454,7 +464,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
                                           lambda: _closings(b3, e, dc, ib, j in ("take", "back"))):
                         if j == "take" and xc < xa + da - LAP_S:
                             continue                                      # назад по времени дубля не идём
-                        s3 = top + WEIGHT[j] + esc \
+                        s3 = top + WEIGHT[j] + esc + beat(da + db + t - xc) \
                             - NO_ROOM * crowd(b3, e, dc, xc, lines.wait_s(t - xc, dc, _text(b3))) \
                             + (0.0 if j == "take" else plain[e["shot"]["id"]] - busy(e, xc, dc))
                         got = _middle(b2, h, (xa, da), e, xc, own, db, crowd, plain, busy, chains, once)
@@ -462,8 +472,9 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
                             best = (s3 + got[0], (a, b, c, d), (h, xa), got[1:], (e, xc, t))
                 for e in acts or ():
                     got = once(("S", e["shot"]["id"], b, c), lambda: _acts(e, b2, b3, db, dc, ib))
-                    if got and (best is None or top + got[0] > best[0] + 1e-6):
-                        best = (top + got[0], (a, b, c, d), (h, xa), (e, got[1]), (e, got[2], got[3]))
+                    s3 = top + got[0] + beat(da + db + got[3] - got[2]) if got else 0.0
+                    if got and (best is None or s3 > best[0] + 1e-6):
+                        best = (s3, (a, b, c, d), (h, xa), (e, got[1]), (e, got[2], got[3]))
     if best is None:
         return {**no, "why": f"длина: на {bpm:.0f} BPM ни один дубль {C} не даёт открыли → внутри → закрыли"}
     score, (a, b, c, d), (h, xa), (m, xb), (e, xc, t) = best

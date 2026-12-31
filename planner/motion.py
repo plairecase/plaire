@@ -412,12 +412,13 @@ def holds(c: dict, drift: tuple[float, float], fps: int) -> bool:
     return True
 
 
-def camera(clips: list[dict], flows: list[dict], fps: int, rng, style: str = "apple") -> list[dict]:
+def camera(clips: list[dict], flows: list[dict], fps: int, rng, style: str = "apple", most: float | None = None) -> list[dict]:
     """Виртуальная камера на реальных планах: наезд 1.00 → 1.06–1.075 (кривая move) и движение за план — проезд
     ≤ 3 % кадра и/или поворот ≤ 1.2° (camera.pan / camera.roll), в сторону движения конца прошлого плана, если оно
     было; иначе — по палитре MOVES. Кадр к концу плана крупнее ровно настолько, чтобы края не открылись.
     Не трогает луп, стоп-кадр, медленный показ детали, кадр на поле (offsetY / fill) и 3D-сцены: у них своя камера.
-    flows[i] = {"start": (dx, dy), "end": (dx, dy)} в % кадра/с. → проверки склеек: [{"cut": i, "angle": град | None}]."""
+    flows[i] = {"start": (dx, dy), "end": (dx, dy)} в % кадра/с. most — наезд за план не больше (спокойная музыка, audio/pace).
+    → проверки склеек: [{"cut": i, "angle": град | None}]."""
     tm = TOKENS["timing"]
     lo, hi = tm["camera_push"]
     vmax = tm["drift_max_pct_per_s"]
@@ -446,7 +447,7 @@ def camera(clips: list[dict], flows: list[dict], fps: int, rng, style: str = "ap
                     drift = (round(drift[0] * vmax / n, 3), round(drift[1] * vmax / n, 3))
         if i > 0 and not c.get("detailPull"):
             # наезд не у плана 0: его масштаб на кадре 0 = кадр лупа; у «детали → целого» свой отъезд
-            c["pushIn"] = [round(s0, 3), round(s0 * rng.uniform(lo + 0.04, hi), 3)]
+            c["pushIn"] = [round(s0, 3), round(s0 * min(rng.uniform(lo + 0.04, hi), most or 9.0), 3)]
         moving = not (c.get("detailPull") or c.get("offsetY") or c.get("fill") or c.get("fillColor")
                       or s0 < 1.0 or (i == 0 and has_loop))
         T = max(1, c["durationInFrames"]) / fps
@@ -465,7 +466,7 @@ def camera(clips: list[dict], flows: list[dict], fps: int, rng, style: str = "ap
                 # надпись у самого чехла (planner/story) — вверх-вниз кадр не едет; над упаковкой стоят логотип и сайт —
                 # вверх не едет (26.12, проба на 4 января: угол чехла закрыл «plaire.eu»)
                 dx, dy = (1.0 if dx >= 0 else -1.0), 0.0
-            s1 = max((c.get("pushIn") or [s0, s0])[1], round(s0 * rng.uniform(*PUSH_MOVE), 3))
+            s1 = max((c.get("pushIn") or [s0, s0])[1], round(s0 * min(rng.uniform(*PUSH_MOVE), most or 9.0), 3))
             c["pushIn"] = [round(s0, 3), round(s1, 3)]
             a = PAN_PCT
             while a > 0.4 and cover(a * dx, a * dy, roll) > s1 - 0.005:
@@ -569,11 +570,12 @@ def qc(props: dict, fps: int, unit: float, text_motion: list[str], cut_angles: l
     # склейка в 3D-сцену гибрида или из неё: под сценой (Stage на весь кадр) реальный план не виден, своё движение
     # у Blender-клипа — угол по потоку исходника там ничего не значит (19.12: «угол 160°» на входе в финал)
     covered = [(st["from"], st["from"] + st["durationInFrames"]) for st in props.get("stages") or []]
+    whole = [c for c in clips if not c.get("part")]        # склейки, добавленные внутри дубля (planner/tune), — не планы
 
     def hidden(k: int) -> bool:
-        if not 0 <= k < len(clips):
+        if not 0 <= k < len(whole):
             return False
-        c = clips[k]
+        c = whole[k]
         a0, a1 = c["from"], c["from"] + c["durationInFrames"]
         return bool(c.get("lib3d")) or any(x0 <= a0 + 1 and a1 - 1 <= x1 for x0, x1 in covered)
 

@@ -19,6 +19,8 @@ LAST = 4                   # с несколькими последними тр
 FADE = 0.35                # на столько за каждый шаг назад сходство простительнее
 AGE = 0.15                 # плюс за каждый ролик, пока трек ждёт: по кругу проходят все, а не только самые непохожие
 NEVER = 0.6                # и ещё плюс треку, который не звучал ни разу
+WISH = 0.2                 # и треку того характера, который просит сценарий (audio/pace): меньше полутора роликов ожидания —
+#                            непохожий отдохнувший трек из-за темпа не проигрывает (бриф 31.12: «Разнообразие важнее»)
 MIN_S = 9.0                # короче ролик не бывает
 FILMS = "film/heard.json"  # в _autoedit_state: музыка фильмов, пишет сборка фильма
 # разброс признаков у 19 треков владельца — расстояние в этих единицах
@@ -96,11 +98,13 @@ def usable(entry: dict, words: bool = True) -> bool:
     return _gap(dur, busy) >= MIN_S - 1e-6
 
 
-def order(names: list[str], heard: list[dict], entries: dict[str, dict], words: bool = True) -> tuple[list[str], dict[str, str]]:
+def order(names: list[str], heard: list[dict], entries: dict[str, dict], words: bool = True, wish: str | None = None,
+          kinds: dict[str, str | None] | None = None) -> tuple[list[str], dict[str, str]]:
     """Очередь треков — первый лучше всех — и пояснение к каждому, кто готов: {имя: текст} для отчёта.
 
     Половина треков, звучавших последними, отдыхает. Из остальных первым идёт самый непохожий на последние (LAST), и чем
-    дольше трек ждёт, тем он выше. Дальше — отдыхающие, начиная с самого давнего; в конце — негодные (usable)."""
+    дольше трек ждёт, тем он выше. Дальше — отдыхающие, начиная с самого давнего; в конце — негодные (usable).
+    wish — какой характер музыки просит сценарий, kinds — характер каждого трека (audio/pace.of_track): небольшая прибавка WISH."""
     last: dict[str, int] = {}
     for i, h in enumerate(heard):
         last[h["track"]] = i
@@ -111,7 +115,8 @@ def order(names: list[str], heard: list[dict], entries: dict[str, dict], words: 
 
     def fresh(n: str) -> float:
         far = min((distance(sound(n), sound(h)) + FADE * i for i, h in enumerate(recent[:LAST])), default=1.0)
-        return far + (AGE * recent.index(n) if n in last else AGE * max(len(good), len(recent)) + NEVER)
+        return far + (AGE * recent.index(n) if n in last else AGE * max(len(good), len(recent)) + NEVER) \
+            + (WISH if wish and (kinds or {}).get(n) == wish else 0.0)
     ready = sorted((n for n in good if n not in resting), key=lambda n: (-fresh(n), n))
     waits = sorted(resting, key=lambda n: last[n])
     rest = sorted((n for n in names if n not in good), key=lambda n: (last.get(n, -1), n))

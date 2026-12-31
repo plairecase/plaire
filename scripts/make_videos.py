@@ -30,7 +30,8 @@ from agents import bank as bank_mod            # noqa: E402
 from analyze import drive                      # noqa: E402
 from analyze.index import sharp_enough, thresholds, usable   # noqa: E402
 from audio import mix                          # noqa: E402
-from audio import live_click, lyrics as lyrics_mod, music as music_mod, scene_sound, sfx_plan, variety  # noqa: E402
+from audio import accents as accents_mod, live_click, lyrics as lyrics_mod, music as music_mod, pace as pace_mod  # noqa: E402
+from audio import scene_sound, sfx_plan, variety  # noqa: E402
 from planner import block2 as block2_mod        # noqa: E402
 from planner import media                      # noqa: E402
 from planner import picks as picks_mod      # noqa: E402
@@ -45,6 +46,8 @@ from planner import lines as lines_mod       # noqa: E402
 from render import front as front_mod           # noqa: E402
 from render import stretch as stretch_mod       # noqa: E402
 from planner import story as story_mod         # noqa: E402
+from planner import trial as trial_mod         # noqa: E402
+from planner import tune as tune_mod           # noqa: E402
 from planner.templates import BUILDERS, Ctx    # noqa: E402
 from render3d import leather as leather_mod    # noqa: E402
 from planner import worlds                     # noqa: E402
@@ -93,9 +96,10 @@ def format_colours(scripts_arg) -> list[str]:
 
 def agents_source(scripts_arg) -> str | None:
     """Откуда сценарий ИИ-агентов: «agents» и «agents:2026-12-18» → "day" (chosen/<дата>.json), «agents/scripts/x.json[:id]» →
-    "file". 23.12: файл из папки agents/ понимался как «agents:» без даты, и проба падала — «нет сценария на сегодня»."""
+    "file"; «try:шутка:треки» (planner/trial) → "try". 23.12: файл из папки agents/ понимался как «agents:» без даты, и проба
+    падала — «нет сценария на сегодня»."""
     s = str(scripts_arg or "")
-    return "day" if s.partition(":")[0] == "agents" else "file" if s.startswith("agents/") else None
+    return {"agents": "day", "try": "try"}.get(s.partition(":")[0], "file" if s.startswith("agents/") else None)
 
 
 def preview_day(scripts_arg) -> dt.date | None:
@@ -695,6 +699,11 @@ def told(p) -> bool:
     return bool((getattr(p, "script", None) or {}).get("story"))
 
 
+def tune_rules(p) -> dict:
+    """Правила темпа под характер музыки (audio/pace), с которыми собран ролик; пусто — как всегда."""
+    return (getattr(p, "tuned", None) or {}).get("rules") or {}
+
+
 def moves_place(p) -> bool:
     """Смена места в ролике задумана — «одно место» и «планы продолжают друг друга» не требуем."""
     return told(p) or proof_jump(p) or guest_shot(p) or cut_scene(p)
@@ -939,6 +948,8 @@ def main(argv=None) -> int:
     agents_cfg = cfg.get("agents") or {}
     agents_src = agents_source(args.scripts)
     agents_arg = agents_src == "day"
+    trial = trial_mod.parse(args.scripts)                  # пробы на разной музыке: только в них действует preview новых правил
+    tune = tune_mod.settings(cfg, bool(trial))             # музыка ведёт монтаж (бриф 31.12); None — всё как раньше
     if agents_src and not (daily and agents_cfg.get("enabled")):
         folder = "_agents_TEST"
     # режиссёр: ежедневный запуск со включёнными агентами, ручной «agents:<дата>» с vision=true или --director
@@ -1117,14 +1128,22 @@ def main(argv=None) -> int:
                                                                    size=msizes.get(name_), file_id=mids.get(name_))
     for name_ in tracks_pool:
         ent_ = mentry(name_)
-        if (ent_.get("sound") or {}).get("v") == variety.V and ent_.get("dur"):
+        told_ = (ent_.get("sound") or {}).get("v") == variety.V and ent_.get("dur")
+        # карта ударов каждого трека — чтобы знать его характер ещё до выбора (audio/accents, audio/pace)
+        blank_ = bool(tune and ent_.get("beats") and (ent_.get("accents") or {}).get("v") != accents_mod.V)
+        if told_ and not blank_:
             continue
         try:
             y_, sr_ = music_mod.load(mfile(name_))
             b_ = ent_.get("beats") or []
             if b_:                                       # сбитая сетка врёт и про темп
                 from audio import beat_grid
-                b_ = beat_grid.smooth(y_, sr_, b_, ent_.get("downbeats") or [])[0]
+                b_ = [float(x_) for x_ in beat_grid.smooth(y_, sr_, b_, ent_.get("downbeats") or [])[0]]
+            if blank_:
+                ent_["accents"] = accents_mod.chart(y_, sr_, b_)
+                mcache_dirty[0] = True
+            if told_:
+                continue
             step_ = sorted(q - p for p, q in zip(b_, b_[1:]))
             ent_.update(dur=round(len(y_) / sr_, 2),
                         sound=variety.describe(y_, sr_, 60.0 / step_[len(step_) // 2] if step_ else None))
@@ -1146,6 +1165,27 @@ def main(argv=None) -> int:
         drive.soon("download", dcfg["music"], n_, music_dir / n_, size=msizes.get(n_), file_id=mids.get(n_))
     for n_ in queue_[:4]:
         print(f"  очередь музыки: {n_} — {why_track.get(n_, 'звучал недавно или не подходит')}", flush=True)
+
+    edges_ = ((tune or {}).get("pace") or {}).get("edges") or pace_mod.EDGES
+    kinds_ = {n_: pace_mod.of_track(mentry(n_), edges_) for n_ in tracks_pool} if tune else {}
+
+    def line_up(sc_: dict) -> None:
+        """Очередь треков под этот ролик: проба — трек того характера, который просили; ролик по сценарию — темп сценария
+        (visual_pack.pace) чуть поднимает подходящие треки, разнообразие важнее (audio/variety.WISH)."""
+        want_ = sc_.get("try_track")
+        if want_:
+            ctx.tune = {**tune, "only": want_ if want_ in pace_mod.KINDS else None} if tune else None
+            ready_ = trial_mod.queue(want_, queue_, kinds_)
+            print(f"  проба «{want_}»: треков {len(ready_)}", flush=True)
+            tracks_pool[:] = [n_ for n_ in ready_ if n_ not in broken][::-1]
+        elif tune and tune.get("pace"):
+            wish_ = pace_mod.WISH.get((sc_.get("visual_pack") or {}).get("pace"))
+            left_, why_ = variety.order(list(tracks_pool), heard_, {n_: mentry(n_) for n_ in tracks_pool}, words_ok, wish_, kinds_)
+            tracks_pool[:] = left_[::-1]
+            why_track.update(why_)
+            if wish_:
+                print(f"  сценарий просит темп {sc_['visual_pack']['pace']}: очередь — "
+                      + ", ".join(f"{n_} ({kinds_.get(n_) or '?'})" for n_ in left_[:3]), flush=True)
 
     def least_words():
         """Трек со словами — только если без слов не нашлось: тот, где в куске ролика меньше всего слов."""
@@ -1179,7 +1219,7 @@ def main(argv=None) -> int:
                 spans = lyrics_mod.spans(info)
                 tr_ = music_mod.analyze(path, length, rng, avoid=spans, max_s=120.0, cache=ent_,
                                         neural=bool(b2_music), heard=variety.starts(heard_, name), once=once,
-                                        never=lyrics_mod.slurs(info))
+                                        never=lyrics_mod.slurs(info), many=tune_mod.MANY if ctx.tune else 0)
                 tr_.why = why_track.get(name)
                 if json.dumps(ent_, sort_keys=True) != before_:
                     mcache_dirty[0] = True
@@ -1205,6 +1245,9 @@ def main(argv=None) -> int:
                     print(f"  трек {name}: вокал {len(spans)} фраз(ы); кусок без слов: "
                           f"{'да, с ' + format(tr_.start_s, '.1f') + ' с' if tr_.vocal_free else 'нет'}", flush=True)
                 tr_.lyrics = lyrics_mod.piece(info, tr_.start_s, min(length + 1.0, tr_.room_s or 99.0))
+                for o_ in tr_.others:                    # другие годные куски: какой заиграет, решит монтаж (planner/tune)
+                    o_.lyrics = lyrics_mod.piece(info, o_.start_s, min(length + 1.0, o_.room_s or 99.0))
+                tr_.others = [o_ for o_ in tr_.others if words_ok or not o_.lyrics.get("vocals") or tr_.lyrics.get("vocals")]
                 # 16.12: «под рекламу — инструментал» — из-за этого в ротации оставалась половина папки. Владелец 22.12
                 # «Используй более разнообразную музыку», «Музыка может быть с матом»: песни играют наравне
                 # (config.music.words; false — только если без слов ничего нет)
@@ -1680,7 +1723,7 @@ def main(argv=None) -> int:
                 except Exception as e:                   # noqa: BLE001
                     print(f"  оптический поток {clip['src']}: {e}", flush=True)
                     flows.append({})
-            p.cut_angles = motion_mod.camera(p.props["clips"], flows, fps_, rng, p.motion_style)
+            p.cut_angles = motion_mod.camera(p.props["clips"], flows, fps_, rng, p.motion_style, tune_rules(p).get("push"))
         look_ = lambda c_, f_: pose3d.read_frame(REMOTION / "public" / c_["src"], f_ + (c_.get("startFrom") or 0))  # noqa: E731
         try:                                             # камера посчитана — карточка конца встаёт по настоящему краю чехла
             from planner.script_video import settle_card
@@ -1772,6 +1815,7 @@ def main(argv=None) -> int:
         p.sfx = sfx_plan.enrich(p.props, p.sfx, p.props.get("fps", 30), hard_stop=duck_[0] if duck_ else None)
         # владелец 17.12: звук на каждой склейке — чаще «вжух», иногда затвор / флеш
         p.sfx = sfx_plan.transitions(p.props, p.sfx, p.props.get("fps", 30), hard_stop=duck_[0] if duck_ else None)
+        p.sfx = tune_mod.hush(p.sfx, tune_rules(p))         # спокойная музыка — склейки без «вжуха»
         if getattr(p, "block2", False):
             # Блок 2: звук только на событиях (склейка, щелчок/магнит, 3D-переход, карточка), не больше sfx_max
             n0_ = len(p.sfx)
@@ -1822,6 +1866,9 @@ def main(argv=None) -> int:
                     f"{dcfg['state']}/{front_mod.FOLDER}", f, WORK / front_mod.FOLDER / f), lambda f: get_src(f"lib3d/{f}"))
             except Exception as e:                       # noqa: BLE001 — без вырезки надпись просто поверх чехла
                 print(f"  надпись за чехлом: нет ({str(e)[:120]})", flush=True)
+        more_ = tune_mod.split(p.props, getattr(p, "extra", None))
+        if more_:
+            print(f"  энергичная музыка: добавлено склеек внутри дубля — {more_}", flush=True)
         silent = render(p.props, COMP_ID[p.template], d / "_silent.mp4", cfg)
         timing["рендер"] = timing.get("рендер", 0) + time.time() - t1
         p.quality = {"engines": [], "clips": p.quality_clips}
@@ -1927,6 +1974,21 @@ def main(argv=None) -> int:
                 print(f"  щелчок на {c_['t']:.2f} с: в готовом звуке {c_['over']:+.1f} дБ к самому громкому удару "
                       f"музыки рядом", flush=True)
         final = mix.mux(silent, d / "_audio.wav", d / "video.mp4")
+        if getattr(p, "tuned", None):
+            # по готовому файлу, а не по плану: сведение и AAC могли сдвинуть звук
+            late_ = None
+            try:
+                y_, sr_ = music_mod.load(p.track_path)
+                late_ = accents_mod.lag(final, y_, sr_, p.track.start_s, p.duration_s)
+            except Exception as e:                       # noqa: BLE001 — замер не держит ролик
+                print(f"  музыка и переходы: звук файла не сверен ({type(e).__name__}: {str(e)[:80]})", flush=True)
+            p.hits = tune_mod.hits(p.props, p.track.marks, p.sfx, p.props.get("fps", 30), late_ or 0.0)
+            p.tune_lines = [tune_mod.line(p.hits) + (f"; звук в файле {late_ * 1000:+.0f} мс к плану" if late_ is not None else "; по плану, файл не сверен")] \
+                if p.tuned["weight"] else []
+            if p.tuned["kind"]:
+                p.tune_lines.append(tune_mod.pace_line(p.track.feel, p.tuned, p.props, p.props.get("fps", 30)))
+            for x_ in p.tune_lines:
+                print(f"  {x_}", flush=True)
         errs = probe_ok(final, "promote" if p.purpose == "promote" else p.template)
         errs += tail_black(final)
         fps_ = p.props.get("fps", 30)
@@ -2555,6 +2617,7 @@ def main(argv=None) -> int:
                 "weak": sc_.get("weak"), "ad_policy_check": p.purpose == "promote",
                 "pinned_comment": ((sc_.get("captions") or {}).get("pinned_comment") or "").strip() or None,
                 "motion_style": getattr(p, "motion_style", None), "text_motion": getattr(p, "text_motion", None),
+                **tune_mod.brief(getattr(p, "hits", None), (getattr(p, "tuned", None) or {}).get("kind")),
                 "beats_timeline": [{"role": c.get("role"), "from_s": round(c["from"] / p.props["fps"], 2),
                                     "dur_s": round(c["durationInFrames"] / p.props["fps"], 2),
                                     # видимая склейка (у наезда/свайпа с перекрытием — в конце перекрытия): калибровка
@@ -2650,7 +2713,14 @@ def main(argv=None) -> int:
             if agents_arg:
                 raise SystemExit(f"Нет сценария агентов на {a_day} (_autoedit_state/agents/chosen/{a_day}.json)")
         print(f"  ИИ-агенты: {agents_note}", flush=True)
-    if args.scripts and not fmt_manual and not agents_arg:   # «файл» или «файл:id1,id2» — только эти сценарии
+    if trial:                                             # одна шутка запаса — на нескольких треках (planner/trial)
+        try:
+            sc_t = bank_mod.choose(cfg, {"shots": shots, "used": used_all, "archive": [], "bank": {}}, now.date(), trial["bank"], trial["scene"])
+        except ValueError as e:
+            raise SystemExit(f"Проба: {e}") from None
+        scripts, motion_on = trial_mod.scripts(trial, sc_t), True
+        print(f"  проба: {sc_t['id']}, сцена {sc_t.get('scene') or '—'}, треки: {', '.join(trial['tracks'])}", flush=True)
+    if args.scripts and not trial and not fmt_manual and not agents_arg:   # «файл» или «файл:id1,id2» — только эти сценарии
         sp_, _, ids_ = str(args.scripts).partition(":")
         scripts = json.loads(Path(sp_).read_text(encoding="utf-8"))["scripts"]
         if ids_:
@@ -2789,6 +2859,7 @@ def main(argv=None) -> int:
         pick_framings()
         tries = max(1, len(all_tracks)) if mode_ == "music" else 1
         keep = None                                       # повтор из-за кадров — трек тот же
+        looked, since = [], 0                             # музыка ведёт: что собралось на просмотренных треках
         for k_ in range(tries):
             # 17.12: на каждый повтор подбора кадров брался новый трек — треки без слов ушли на неудачные попытки,
             # ролик вышел с треком со словами. Новый трек — только когда мешает сам трек (темп, длина)
@@ -2811,7 +2882,12 @@ def main(argv=None) -> int:
                 built = script_video.build(ctx, sc_, track, motion_on=motion_on)
             except script_video.ScriptError as e:
                 # сетка зависит от темпа трека: текст не успевают прочитать / длина вне рамок → другой трек
-                timing_ = any(w in str(e) for w in ("читается", "длина", "короче"))
+                timing_ = any(w in str(e) for w in ("читается", "длина", "короче", "не того характера"))
+                if looked:                                # уже есть собранный: ещё трек или лучший из просмотренных
+                    since += 1
+                    if len(looked) + since < tune_mod.TRACKS and k_ + 1 < tries:
+                        continue
+                    break
                 # длина бита = доли × темп: на медленном треке кадр может не хватить по длине → другой трек
                 # (не больше 6 попыток — если кадра такого вида нет вовсе, дальше перебирать бессмысленно)
                 # сценарий агентов: темп трека решает, влезет ли бит в план (замер 17.12) — до 5 треков, потом запасной
@@ -2882,7 +2958,17 @@ def main(argv=None) -> int:
                       f"подбираю кадры без этих планов", flush=True)
                 keep = (track, tpath)
                 continue
+            if getattr(built, "tuned", None) and built.tuned["weight"]:
+                hit_ = tune_mod.hits(built.props, track.marks, built.sfx, ctx.fps)
+                looked.append((tune_mod.rank(hit_), -len(looked), built, track, tpath))
+                print(f"  {track.title}: {tune_mod.line(hit_)}", flush=True)
+                if not tune_mod.met(hit_) and len(looked) + since < tune_mod.TRACKS and k_ + 1 < tries:
+                    continue                              # склейки не легли на удары — следующий трек, не больше трёх
             break
+        if looked:
+            _, _, built, track, tpath = max(looked, key=lambda x_: x_[:2])
+            if not tune_mod.met(tune_mod.hits(built.props, track.marks, built.sfx, ctx.fps)):
+                built.notes.append(f"музыка: склейки не легли на акценты ни на одном из {len(looked)} треков — лучший из них")
         built.track, built.track_path = track, tpath
         if hybrid_on:
             from planner import hybrid as hybrid_mod
@@ -2893,6 +2979,8 @@ def main(argv=None) -> int:
             for st_ in built.props.get("stages") or []:
                 if st_.get("logo") and hybrid_logo:
                     st_["logoAspect"] = hybrid_logo["aspect"]
+            if tune_rules(built).get("blur") is False:    # спокойный ролик: и под 3D-переходом склейка простая
+                tune_mod.dress(built.props["clips"], built.sfx, tune_rules(built))
         if ctx.gates:
             # Блок 1: ворота — по готовому плану (3D-слои и сцены гибрида поверх кадра не считаются)
             from planner import proof as proof_mod
@@ -2926,6 +3014,10 @@ def main(argv=None) -> int:
 
     tr_past = tr3d_mod.history(used_all.get("days", []))       # виды 3D-переходов прошлых роликов (planner/tr3d)
     tr_cfg = tr3d_mod.settings(cfg)
+    ctx.tune = tune
+    if tune:
+        print("  музыка ведёт монтаж: " + ", ".join(x_ for x_ in ("склейки под удары" if tune["weight"] else "", "темп по характеру трека" if tune["pace"] else "") if x_),
+              flush=True)
     # одна история на ролик (владелец 22.12 «все в кучу… логическую цепочку»): дубль по порядку действия, planner/story
     ctx.story = story_mod.settings(cfg, preview)
     if ctx.story is not None:
@@ -2963,7 +3055,7 @@ def main(argv=None) -> int:
     def remember_run(p) -> None:
         """Ролик готов — следующий ролик запуска берёт другие дубли, другой мир хука и другой 3D-приём
         (владелец 17.12 вечер: «3 уникальных видео»; у 17.12/4 и /5 были те же первые два плана и та же рука)."""
-        clips_, stg_ = p.props.get("clips") or [], p.props.get("stages") or []
+        clips_, stg_ = [c_ for c_ in p.props.get("clips") or [] if not c_.get("part")], p.props.get("stages") or []   # по планам
 
         def shown(i: int) -> bool:                        # план под 3D-сценой гибрида зритель не видит — не считаем
             if i >= len(clips_):
@@ -3009,6 +3101,8 @@ def main(argv=None) -> int:
         tried: list[str] = []
         attempt = 0
         director_redo = False                             # следующая попытка — пересборка по правкам режиссёра
+        if scripts and tune:
+            line_up(scripts[vi])
         for attempt in range(max_att):
             if attempt and out_of_time(time.time() - t0, budget_s, hard_s, director_redo):
                 print(f"  время на попытки вышло ({budget_s // 60} мин) — берём лучшую", flush=True)
@@ -3128,6 +3222,8 @@ def main(argv=None) -> int:
             finalize(best, best["base"], tried)
             best["framings"] = note_framings(best["plan"])
             results.append(best)
+            if trial:                                     # те же кадры и слова нужны и следующей пробе
+                continue
             ctx.avoid_first.add(best["plan"].first_shot)
             remember_run(best["plan"])
             ctx.avoid_hooks.add(best["plan"].hook_id)        # хук ролика дня не повторяется в следующем
@@ -3329,7 +3425,8 @@ def main(argv=None) -> int:
                 "tracks": [Path(str(getattr(r["plan"], "track_path", None))).name for r in rs
                            if getattr(r["plan"], "track_path", None)],
                 # с какой секунды звучал трек: в другой раз — другой его кусок (audio/variety, владелец 22.12)
-                "music": [{"track": Path(str(r["plan"].track_path)).name, "start": r["plan"].track.start_s} for r in rs
+                "music": [{"track": Path(str(r["plan"].track_path)).name, "start": r["plan"].track.start_s,
+                           **tune_mod.brief(getattr(r["plan"], "hits", None), (getattr(r["plan"], "tuned", None) or {}).get("kind"))} for r in rs
                           if getattr(r["plan"], "track_path", None) and getattr(r["plan"], "track", None)],
                 "framings": [x for r in rs for x in r.get("framings", [])],
                 "segments": [f"{sg.file_id}#{sg.src_start:.2f}-{sg.src_start + sg.src_dur:.2f}"
@@ -3472,6 +3569,7 @@ def main(argv=None) -> int:
                f"раскладка {p.script.get('visual_pack', {}).get('layout')}, анимация {p.script.get('visual_pack', {}).get('text_anim')}, "
                f"звук {p.audio_mode}" + (f"; замечания монтажа: {'; '.join(p.notes)}" if p.notes else "")),
               f"- исходники: " + ", ".join(sorted({s.name for s in p.segments})),
+              *(f"- {x_}" for x_ in getattr(p, "tune_lines", None) or []),
               "- чехол в кадре: " + ("; ".join(getattr(p, "visible_notes", None) or []) or "во всех планах ✅"),
               f"- звук: {snd}; SFX: " + (", ".join(f"{c['kind']} «{c['file']}» {c['t']:.1f} с" for c in p.sfx) or "нет"),
               *(["- щелчок на закрытии: " + ", ".join(f"{c_['t']:.1f} с ({c_['over']:+.1f} дБ к музыке рядом)"
