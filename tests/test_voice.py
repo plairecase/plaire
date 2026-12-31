@@ -305,6 +305,23 @@ def test_the_finished_sound(tmp_path):
     assert win(4.6) > 1.2 * max(win(t) for t in (4.0, 4.5, 6.5))
 
 
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="нужен ffmpeg")
+def test_a_scene_hit_under_the_voice_does_not_press_the_music(tmp_path):
+    """Глухой удар открытия приходится на первую фразу: место под потолком пиков делят он и голос, музыка не проседает (проба 31.12)."""
+    from audio import music, scene_sound
+    physics.write(tune_music(20.0), tmp_path / "m.wav")
+    physics.write(scene_sound.opening(0.95, 3), tmp_path / "open.wav")
+    tr = music.Track(str(tmp_path / "m.wav"), "m", 120.0, 0.0, [k / 2 for k in range(24)], [k * 2.0 for k in range(6)], room_s=20.0)
+    cues = [{"t": 0.0, "kind": "scene", "file": "open.wav", "gain_db": -9.0, "accent": 0.95, "over": 12.0, "force": True}]
+    got = music.render(tr, tmp_path / "m.wav", cues, tmp_path, 8.0, tmp_path / "v.wav",
+                       voice={"phrases": [{"t": 0.15, "x": speech(1.4)}, {"t": 3.0, "x": speech(1.1, 2)}], "under_db": -9})
+    x = physics.load(tmp_path / "v.wav")
+    assert got["voice"]["even"] <= 0.5 and 20 * np.log10(sound._tops(x).max()) <= -1.9
+    b = physics._band(x.mean(1), 40, 120)                                                                          # удар слышно
+    e = lambda t: (b[int((t - 0.02) * physics.SR):int((t + 0.12) * physics.SR)] ** 2).mean()                      # noqa: E731
+    assert e(0.97) > 2 * np.median([e(t) for t in np.arange(1.6, 6.5, 0.1)])
+
+
 # ---------------------------------------------------------------- пробы, метка, отчёт
 def test_trials():
     t = trial.parse("try:notawallet@desk,pov:voice")

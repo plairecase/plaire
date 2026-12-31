@@ -40,6 +40,7 @@ TURN_HZ = (180.0, 320.0)     # поворот фазы: у голоса пики
 CREST = 8.5                  # дБ: пик фразы над её громкостью
 PEAK = -2.7                  # дБTP: голос вместе с музыкой в готовом ролике не выше. Иначе общий ограничитель (music.master, потолок
 #                              −2 dBTP) прижимал бы под словами и музыку — на 2–4 дБ, те самые «волны» (замер 31.12)
+FLOOR, SPARE = 0.25, 0.45    # доля потолка, которая остаётся голосу под пиком музыки / под ударом 3D-сцены
 SFX_UNDER = 3.0              # дБ: любой звук, кроме щелчка, тише голоса хотя бы на столько
 _engine = None
 
@@ -189,7 +190,7 @@ def join(music: np.ndarray, phrases: list[dict], under_db: float, target: float 
         top = 10 ** ((PEAK - (target - physics.lufs(bed + track()))) / 20)
         for g in got:
             at, x = g
-            free = np.maximum(top - high[at:at + len(x)], 0.25 * top)
+            free = np.maximum(top - high[at:at + len(x)], FLOOR * top)
             g[1] = _limit(x * 10 ** ((level - loud(x)) / 20), free)
     return bed, track()
 
@@ -223,10 +224,11 @@ def under(cues: list[dict], sfx_dir: Path, said: np.ndarray, under_db: float) ->
 
 def together(music: np.ndarray, phrases: list[dict], cues: list[dict], sfx_dir: Path, under_db: float):
     """Всё, что звучит под голосом, по местам: (музыка, дорожка голоса, звуки с новой громкостью)."""
-    from audio import mix
+    from audio import live_click, mix
     _, said = join(music, phrases, under_db)
     cues, others = under(cues, sfx_dir, said, under_db), np.zeros_like(music)
-    for c in cues:
+    # громкость удара 3D-сцены — от музыки: место под потолком пиков оставляем уже под неё, иначе удару пришлось бы стать тише
+    for c in live_click.over_music(cues, music * 10 ** (under_db / 20), sfx_dir, voice=said, room=1 - SPARE, log=lambda *_: None)[0]:
         x = None if c.get("shut") else physics.load(Path(sfx_dir) / (c.get("wav") or c["file"]))
         if x is None:
             continue
