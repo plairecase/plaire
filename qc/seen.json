@@ -237,7 +237,7 @@
   "shut": [],
   "path": [[0.0,41,60],[0.5,39,60],[1.0,38,62],[1.5,37,64],[2.0,35,65],[2.5,33,64]],
   "cuts": [
-   {"start": 0.0, "end": 2.55, "note": "закрытый на консоли машины, камера приближается", "vision": {"color": "cognac", "world": "lifestyle_other", "setting": "other", "hands": "none", "both_colors_in_frame": false, "hero_score": 7, "case_bbox": [0.25, 0.37, 0.5, 0.25], "action": "static", "start_state": "closed", "end_state": "closed"}}
+   {"start": 0.0, "end": 2.58, "note": "закрытый на консоли машины, камера приближается", "vision": {"color": "cognac", "world": "lifestyle_other", "setting": "other", "hands": "none", "both_colors_in_frame": false, "hero_score": 7, "case_bbox": [0.25, 0.37, 0.5, 0.25], "action": "static", "start_state": "closed", "end_state": "closed"}}
   ]
  },
  "IMG_7021.MOV": {

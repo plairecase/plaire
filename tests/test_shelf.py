@@ -404,6 +404,21 @@ def test_video_posted_before_its_date_frees_the_day(laid, monkeypatch, tmp_path,
     assert laid.f[f"{HOME}/28 декабря.mp4"] == b"n" * 70
 
 
+def test_the_day_whose_video_went_out_earlier_takes_another_one(laid, tmp_path):
+    """31.12: ролик этого дня вышел 28-го, а манифест дня уже был — новый ролик лёг бы только завтра."""
+    publish(laid, HOME, "2026-12-26T18:00:00+00:00")
+    release.put(laid, CFG, D28)
+    posted.early(laid, CFG, D28)
+    note = laid.read_json("_autoedit_state/manifests/2026-12-28.json", None)["items"][0]
+    assert note["files"]["music"] == "2026-12-26/26 декабря/26 декабря.mp4"
+    preview(laid, 46, D28, b"n" * 70, scene="sc_st_dock")
+    new = {**CFG, "releases": {"2026-12-28": "_agents_TEST/46"}}
+    assert release.check(laid, new, D28, tmp_path) == []
+    assert release.have(laid, new, D28, tmp_path / "r.md") and laid.f[f"{HOME}/28 декабря.mp4"] == b"n" * 70
+    assert [(d["date"], d.get("film")) for d in laid.days()][-2:] == [("2026-12-26", PV), ("2026-12-28", "_agents_TEST/46")]
+    assert release.put(laid, new, D28) is None and release.have(laid, new, D28, tmp_path / "r.md")       # второй раз не кладётся
+
+
 def test_video_posted_on_its_date_stays_till_night(laid, tmp_path):
     release.put(laid, CFG, D28)
     publish(laid, HOME, "2026-12-28T10:00:00+00:00")

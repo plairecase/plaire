@@ -107,6 +107,14 @@ def preview_day(scripts_arg) -> dt.date | None:
         return None
 
 
+def shown_on(pv_day: dt.date | None, today: dt.date, daily: bool) -> dt.date | None:
+    """В какой день выйдет то, что собираем: превью — в свой, ролик дня — сегодня; None — просто проба или прошедший день.
+    На этот день и считаем память — вместе с готовыми роликами, что выйдут вскоре после: 31.12 ролик на тот же день о них не
+    спросил и взял песню и 3D-сцену, которые уже стояли на 1 и 3 января."""
+    day = pv_day or (today if daily else None)
+    return day if day and day >= today else None
+
+
 def read_early(cfg: dict, day: str):
     """Всё, что сборка читает с Диска в начале, — сразу, а не по очереди (analyze/drive.soon): 26.12 на ожидание ушло семь минут
     из двенадцати. → (записи о превью соседних дней, 3D-модели) — тоже в фоне."""
@@ -937,7 +945,9 @@ def main(argv=None) -> int:
     use_director = bool(args.director or (daily and agents_cfg.get("enabled")) or (agents_src and not args.no_vision))
     manifest_name = folder if daily else f"{folder}_{now:%H%M}_manual"
     if daily and not args.local and not args.force:
-        if drive.read_json(f"{dcfg['state']}/manifests/{folder}.json", None):
+        from planner import release as release_mod
+        man_ = drive.read_json(f"{dcfg['state']}/manifests/{folder}.json", None)
+        if release_mod.taken(man_, folder):
             print(f"Ролики на {folder} уже есть в Done — повторно не собираю (force=true, чтобы пересобрать)")
             return 0
     # сценарий агентов (вечерний запуск, agents/evening.py) — какого дня; «agents:2027-01-02» — названного
@@ -971,14 +981,14 @@ def main(argv=None) -> int:
     shots = load_shots(index, cfg)
     seen_on = now.date()                                  # каким днём меряем память роликов
     pv_day = preview_day(args.scripts) if preview and not args.local else None
-    if pv_day and pv_day > seen_on:                       # превью будущего дня: память — какой она будет в его утро
+    if (day_ := None if args.local else shown_on(pv_day, seen_on, daily)):        # память — какой она будет в его утро
         try:
             from agents import evening as evening_p
-            used_all = {**used_all, "days": evening_p.by_morning(notes_job.result(), cfg, used_all.get("days", []), index, shots, seen_on, pv_day)}
-            seen_on = pv_day
-            print(f"  превью на {pv_day}: память роликов — на его утро, вместе с тем, что выйдет до него", flush=True)
-        except Exception as e:                           # noqa: BLE001 — превью соберётся и на сегодняшней памяти
-            print(f"  память на {pv_day} не посчиталась ({type(e).__name__}) — превью на сегодняшней", flush=True)
+            used_all = {**used_all, "days": evening_p.by_morning(notes_job.result(), cfg, used_all.get("days", []), index, shots, seen_on, day_)}
+            seen_on = day_
+            print(f"  ролик на {day_}: память роликов — на его утро, вместе с готовыми рядом", flush=True)
+        except Exception as e:                           # noqa: BLE001 — соберётся и на сегодняшней памяти
+            print(f"  память на {day_} не посчиталась ({type(e).__name__}) — собираю на сегодняшней", flush=True)
     recent = [d for d in used_all.get("days", []) if d.get("date", "") >= f"{seen_on - dt.timedelta(days=3)}"]
     from planner import xmas as xmas_mod
     xmas_state: dict = {}

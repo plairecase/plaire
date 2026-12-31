@@ -124,7 +124,8 @@ def _repath(it: dict, where: dict[str, str]) -> dict | None:
     if not src:
         return None
     to = where[src]
-    return {**it, "files": {k: (f"{to}/{shelf.video(to) if v.endswith('/' + shelf.TEST_VIDEO) else v[len(src) + 1:]}"
+    video = {shelf.TEST_VIDEO, shelf.video(src)}
+    return {**it, "files": {k: (f"{to}/{shelf.video(to) if v[len(src) + 1:] in video else v[len(src) + 1:]}"
                                 if isinstance(v, str) and v.startswith(src + "/") else v) for k, v in files.items()}}
 
 

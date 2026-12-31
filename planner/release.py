@@ -603,6 +603,19 @@ def clear(drive, cfg: dict, today: dt.date, log=print) -> None:
             job.result()
 
 
+def taken(man: dict | None, date: str) -> bool:
+    """У этого дня уже есть свой ролик (манифест дня)."""
+    return bool(man) and (bool(_items(man, date)) or not man.get("items"))
+
+
+def _items(man: dict, date: str) -> list[dict]:
+    """Ролики этого дня по его манифесту. Выложенный раньше срока живёт под днём выхода (posted.early): этот день он не занимает."""
+    def gone(i: dict) -> bool:
+        box = str((i.get("files") or {}).get("music") or "").split("/")[0]
+        return bool(shelf.DAY.fullmatch(box)) and box < date
+    return [i for i in man.get("items") or [] if not gone(i)]
+
+
 def put(drive, cfg: dict, day: dt.date, log=print) -> str | None:
     """Готовый ролик этого дня → Done. → «дата/папка»; None — на этот день его нет или он уже вышел. Прерванный запуск
     повторить безопасно: манифест пишется последним, до него всё ложится на те же места."""
@@ -612,7 +625,7 @@ def put(drive, cfg: dict, day: dt.date, log=print) -> str | None:
         _unshelve(drive, cfg, date, None, log)
         return None
     man = drive.read_json(at, None) or {}
-    if name not in hf.FILMS and man.get("items"):                  # превью выходит вместо сборки дня, а не вдобавок к ней
+    if name not in hf.FILMS and _items(man, date):                  # превью выходит вместо сборки дня, а не вдобавок к ней
         log(f"ролик на {date} уже в Done")
         return None
     try:
@@ -675,7 +688,7 @@ def have(drive, cfg: dict, day: dt.date, report: Path) -> bool:
     Запасной запуск узнавал это после восьми минут установки, и всё это время стояла общая очередь (26.12)."""
     from planner import ahead
     try:
-        if drive.read_json(f"{cfg['drive']['state']}/manifests/{day}.json", None):
+        if taken(drive.read_json(f"{cfg['drive']['state']}/manifests/{day}.json", None), day.isoformat()):
             return True
         return morning(drive, ahead.load(drive, cfg), day, report)
     except Exception as e:                                         # noqa: BLE001 — не прочиталось: разберётся сборка, как раньше

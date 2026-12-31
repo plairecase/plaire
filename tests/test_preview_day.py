@@ -39,6 +39,14 @@ def test_the_day_is_read_from_the_command():
         assert mv.preview_day(x) is None
 
 
+def test_a_video_for_today_knows_its_neighbours_too():
+    """31.12: ролик на сегодня взял песню, которая уже стояла на 1 января."""
+    d = D(2026, 12, 31)
+    assert mv.shown_on(D(2027, 1, 2), d, False) == D(2027, 1, 2) and mv.shown_on(d, d, False) == d
+    assert mv.shown_on(None, d, True) == d                                 # ролик дня
+    assert mv.shown_on(None, d, False) is None and mv.shown_on(D(2026, 12, 30), d, False) is None
+
+
 def test_memory_has_what_comes_out_before_that_day():
     disk = Disk(**{"2026-12-27": _sc("A.MOV", "n_cognac"), "2026-12-28": _sc("B.MOV", "b_black", "sc_st_lid"), "2026-12-29": _sc("A.MOV", "o_cognac")})
     was = [{"date": "2026-12-24", "first_shots": ["A#1"]}]

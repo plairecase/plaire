@@ -106,7 +106,7 @@
     {"id": "ring", "mechanic": "question", "hook": "It's not / a ring.", "inside": "Just a condom case.", "inside_short": "A condom case.", "end": "Say yes anyway.",
      "caption": "One knee not required.", "tag": "#datenight", "pinned": "Would you say yes? 👇",
      "scenes": ["gloves"], "angle": "opened like a ring box, and still worth a yes"},
-    {"id": "spare", "mechanic": "objection", "hook": "Never drive / without a spare.", "inside": "My condom case / holds two.", "inside_short": "My condom case.", "end": "Spare included.",
+    {"id": "spare", "mechanic": "objection", "hook": "Never drive / without a spare.", "accent": "spare", "inside": "My condom case / holds two.", "inside_short": "My condom case.", "end": "Spare included.",
      "caption": "Better to have it and not need it.", "tag": "#everydaycarry", "pinned": "Always prepared or always lucky? 👇",
      "scenes": ["car"], "angle": "behind the wheel: a spare wheel is standard, and so is a condom case that holds two"},
     {"id": "seatbelt", "mechanic": "pov", "hook": "Seatbelt: check. / Mirrors: check.", "accent": "check", "inside": "My condom case.", "end": "Now we drive.",
