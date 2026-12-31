@@ -18,6 +18,7 @@ from tests.test_story import WHOLE, build, ctx, script, studio, take
 
 ROOT = Path(__file__).resolve().parents[1]
 CFG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+CFG["voice"]["engine"] = "kokoro"        # с вечера 31.12 говорит человек (tests/test_live_voice); здесь — ИИ-голос, он остался запасным
 ON = {**CFG, "voice": {**CFG["voice"], "enabled": True}}
 ST = voice.settings(ON)
 DAY = dt.date(2027, 1, 20)
@@ -334,6 +335,9 @@ def test_trials():
 
 def test_the_engine_is_installed_only_when_needed(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
+    voice.main(["need", "preview:try:guess:voice"])                                  # говорит человек — движок ИИ не нужен
+    assert capsys.readouterr().out.strip() == "need=false" and not (tmp_path / "out").write_text("")
+    monkeypatch.setattr(voice, "live", lambda st: False)
     for what, need in (("preview:try:guess:voice", "true"), ("preview:try:guess:calm", "false"), ("preview:agents:2027-01-20", "false"), ("", "false")):
         voice.main(["need", what])                                                   # голос выключен: ролик по дате движка не просит
         assert capsys.readouterr().out.strip() == f"need={need}"

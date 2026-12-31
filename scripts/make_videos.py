@@ -994,6 +994,11 @@ def main(argv=None) -> int:
         from planner import release                       # на сегодня назначен готовый гибрид (config.releases) — он и есть ролик дня
         if release.morning(drive, cfg, now.date(), WORK / "videos_report.md"):
             return 0
+    if voice_mod.live(say):                               # живой голос: что начитано и лежит в папке Voice
+        from audio import live_voice
+        if not args.local:
+            live_voice.sync(drive, cfg, bank_mod.items(), log=lambda m: print(m, flush=True))
+        say["speaker"] = lambda lines_: live_voice.speaker(drive, cfg, lines_)
     if daily:                                             # ежедневно — быстрее: меньше попыток и время
         cfg.setdefault("qc", {})["max_attempts"] = cfg["qc"].get("daily_max_attempts", 3)
         cfg["qc"]["time_budget_min"] = cfg["qc"].get("daily_budget_min", 40)
@@ -2773,7 +2778,8 @@ def main(argv=None) -> int:
         state_t = {"shots": shots, "used": used_all, "archive": [], "bank": {}}
         try:
             scripts, motion_on = [bank_mod.choose(cfg, state_t, now.date(), *j_) for j_ in trial["jokes"]], True
-            scripts = voice_mod.ask(scripts, cfg, now.date(), log=lambda m: print(m, flush=True))
+            if not voice_mod.live(say):
+                scripts = voice_mod.ask(scripts, cfg, now.date(), log=lambda m: print(m, flush=True))
         except ValueError as e:
             raise SystemExit(f"Проба: {e}") from None
     elif trial and trial.get("voice"):
@@ -3488,7 +3494,7 @@ def main(argv=None) -> int:
             (up / "caption_instagram.txt").write_text(caps["instagram"] + "\n", encoding="utf-8")
             if caps.get("pinned_comment"):
                 (up / "pinned_comment.txt").write_text(caps["pinned_comment"] + "\n", encoding="utf-8")
-            if (getattr(r["plan"], "voice", None) or {}).get("on"):      # вкладка публикаций и scripts/publish узнают голос по нему
+            if voice_mod.synthetic(getattr(r["plan"], "voice", None)):   # вкладка публикаций и scripts/publish узнают голос по нему
                 (up / voice_mod.MARK).write_text(voice_mod.LABEL + "\n", encoding="utf-8")
                 if (src_dir / voice_mod.PLAIN).exists():
                     shutil.copy2(src_dir / voice_mod.PLAIN, up / voice_mod.PLAIN)
@@ -3701,7 +3707,7 @@ def main(argv=None) -> int:
                f"звук {p.audio_mode}" + (f"; замечания монтажа: {'; '.join(p.notes)}" if p.notes else "")),
               f"- исходники: " + ", ".join(sorted({s.name for s in p.segments})),
               *(f"- {x_}" for x_ in getattr(p, "tune_lines", None) or []),
-              *([f"- {voice_mod.line(p.voice)}"] + ([f"- **{voice_mod.LABEL}** (в TikTok — при публикации черновика)"] if p.voice.get("on") else [])
+              *([f"- {voice_mod.line(p.voice)}"] + ([f"- **{voice_mod.LABEL}** (в TikTok — при публикации черновика)"] if voice_mod.synthetic(p.voice) else [])
                 if getattr(p, "voice", None) else []),
               "- чехол в кадре: " + ("; ".join(getattr(p, "visible_notes", None) or []) or "во всех планах ✅"),
               f"- звук: {snd}; SFX: " + (", ".join(f"{c['kind']} «{c['file']}» {c['t']:.1f} с" for c in p.sfx) or "нет"),

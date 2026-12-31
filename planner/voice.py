@@ -10,6 +10,10 @@
   голос не накрывает никогда. Не помещается — скорость до speed_max, потом другой трек, потом ролик без голоса;
 * музыка — спокойная или средняя и без пения: голос поверх чужого голоса не ставим.
 
+* с вечера 31.12 говорит человек (владелец: «Живой голос, без метки»; engine: "live", audio/live_voice): голос получают шутки запаса,
+  которые начитаны на диктофон и лежат в папке Voice. Сценариев сценариста в записи нет — они без голоса, и агентов о голосе не
+  спрашиваем. Метка ИИ таким роликам не нужна (synthetic). Прочие правила — те же.
+
 Звук — audio/voice. Включается в config.json → voice (enabled — ролики по датам, preview — только пробы preview:try:…:voice).
 """
 from __future__ import annotations
@@ -18,7 +22,7 @@ import copy
 import datetime as dt
 import re
 
-from audio import pace, voice as sound
+from audio import live_voice, pace, voice as sound
 from audio.variety import _gap
 
 KINDS = ("calm", "medium")   # под энергичную музыку голос не ставим
@@ -46,7 +50,28 @@ def settings(cfg: dict, trial: bool = False) -> dict | None:
         return None
     base = {"name": sound.NAME, "speed": 1.0, "speed_max": 1.12, "min_fit": 2, "max_per_7_days": 3, "max_in_row": 1,
             "music_under_db": -9, "after_click_s": 0.18, "say": {}, "skip": []}
-    return {**base, **{k: x for k, x in v.items() if not k.startswith("_") and x is not None}}
+    st = {**base, **{k: x for k, x in v.items() if not k.startswith("_") and x is not None}}
+    return {**st, "name": live_voice.NAME, "say": {}} if live(st) else st             # человек сам знает, как читать
+
+
+def live(st: dict | None) -> bool:
+    """Говорит человек, а не ИИ."""
+    return (st or {}).get("engine") == live_voice.NAME
+
+
+def synthetic(v: dict | None) -> bool:
+    """В ролике голос ИИ — площадкам нужна метка."""
+    return bool((v or {}).get("on")) and v.get("name") != live_voice.NAME
+
+
+def turn(cfg: dict, days: list[dict], day: dt.date):
+    """Очередь запаса при живом голосе: e → 0 — начитана, и голосу в этот день есть место; 2 — начитана, но день без голоса (запись не
+    тратим); 1 — остальные."""
+    st = settings(cfg)
+    if not live(st):
+        return lambda e: 1
+    free = day.isoformat() not in st["skip"] and not full(st, dates(days), day)
+    return lambda e: 1 if e.get("voice") is False or e["id"] in st["skip"] or not live_voice.recorded(e) else 0 if free else 2
 
 
 def judged(script: dict, row: dict | None) -> dict:
@@ -84,6 +109,10 @@ def decide(script: dict, st: dict, said: set[str], day: dt.date) -> tuple[bool, 
         return False, "выключен для этого ролика (config.voice.skip)"
     if v.get("ban"):
         return False, "сценарий про сам звук — в запасе голос закрыт"
+    if live(st):
+        if not name or not live_voice.source(texts(script)):
+            return False, "живым голосом этот текст не начитан"
+        return (False, over) if (over := full(st, said, day)) else (True, "текст начитан живым голосом")
     if v.get("fit") is None:
         return False, "критик этот сценарий не оценивал"
     if v["fit"] < int(st["min_fit"]):
@@ -100,7 +129,7 @@ def decide(script: dict, st: dict, said: set[str], day: dt.date) -> tuple[bool, 
 def needed(script: dict | None, st: dict | None) -> bool:
     """Ставить ли движок перед сборкой (workflow): оценки хватает. Даты проверит сама сборка."""
     v = (script or {}).get("voice") or {}
-    return bool(st and script and not v.get("ban") and (v.get("fit") or 0) >= int(st["min_fit"]) and (script.get("bank") or v.get("use")))
+    return bool(st and script and not live(st) and not v.get("ban") and (v.get("fit") or 0) >= int(st["min_fit"]) and (script.get("bank") or v.get("use")))
 
 
 def ask(scripts: list[dict], cfg: dict, day: dt.date, log=print) -> list[dict]:
@@ -166,9 +195,12 @@ def cast(script: dict, st: dict, said: set[str], day: dt.date, log=print) -> tup
     if not on:
         return None, why
     try:
-        if not (sound.ready() or sound.setup(log)):
+        if live(st):
+            take = Take(texts(script), st, st["speaker"](texts(script)))
+        elif not (sound.ready() or sound.setup(log)):
             return None, "движок голоса не встал"
-        take = Take(texts(script), st)
+        else:
+            take = Take(texts(script), st)
         take.need()
         return take, why
     except Exception as e:                                    # noqa: BLE001 — голос — дополнение: день из-за него не теряем
@@ -288,7 +320,8 @@ def line(v: dict) -> str:
     got = v.get("line") or {}
     say = " · ".join(f"{num(p['t'])} с «{p['text'].replace(' / ', ' ')}»" for p in got.get("phrases") or [])
     mix = v.get("mix") or {}
-    return (f"голос: {v['name']}, скорость {num(got.get('speed') or 1.0)} — {say}; щелчок {num(got.get('click') or 0)} с; {v['why']}"
+    who = "живой" if v["name"] == live_voice.NAME else v["name"]
+    return (f"голос: {who}, скорость {num(got.get('speed') or 1.0)} — {say}; щелчок {num(got.get('click') or 0)} с; {v['why']}"
             + (f"; музыка на {num(-mix['under_db']).rstrip('0').rstrip(',')} дБ тише голоса, ровная (±{num(mix['even'] / 2)} дБ)" if mix else ""))
 
 
@@ -309,8 +342,8 @@ def main(argv=None) -> int:
         t = trial.parse(rest)
         st = settings(cfg, bool(t and t.get("voice")))
         if t:
-            need = bool(st and t.get("voice"))
-        elif st:                                              # по сценарию этого дня, записанному вечером
+            need = bool(st and t.get("voice") and not live(st))
+        elif st and not live(st):                             # по сценарию этого дня, записанному вечером
             from analyze import drive
             day = rest.partition(":")[2] if rest.startswith("agents:") else dt.datetime.now(ZoneInfo("Europe/Tallinn")).date().isoformat()
             need = needed((drive.read_json(f"{cfg['drive']['state']}/agents/chosen/{day}.json", None) or {}).get("script"), st)

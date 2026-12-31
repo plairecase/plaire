@@ -97,11 +97,13 @@ def in_season(e: dict, day: dt.date) -> bool:
     return a <= f"{day:%m-%d}" <= b
 
 
-def queue(mem: dict, day: dt.date, days: list[dict] | None = None) -> list[dict]:
-    """Ещё не показанные и уместные в этот день: сначала те, что реже предлагали; дальше — порядок файла."""
-    used, seen = {**(mem.get("used") or {}), **shown(days or [], day)}, mem.get("offered") or {}
-    return [e for _, _, e in sorted(((seen.get(e["id"], 0), i, e) for i, e in enumerate(items())
-                                     if used.get(e["id"]) in (None, day.isoformat()) and in_season(e, day)), key=lambda x: x[:2])]
+def queue(mem: dict, day: dt.date, days: list[dict] | None = None, cfg: dict | None = None) -> list[dict]:
+    """Ещё не показанные и уместные в этот день: сначала те, что реже предлагали; дальше — порядок файла. Начитанные живым голосом —
+    первыми, когда голосу в этот день есть место, и последними, когда нет (planner/voice.turn)."""
+    from planner import voice
+    used, seen, turn = {**(mem.get("used") or {}), **shown(days or [], day)}, mem.get("offered") or {}, voice.turn(cfg or {}, days or [], day)
+    return [e for *_, e in sorted(((turn(e), seen.get(e["id"], 0), i, e) for i, e in enumerate(items())
+                                     if used.get(e["id"]) in (None, day.isoformat()) and in_season(e, day)), key=lambda x: x[:3])]
 
 
 def spots(e: dict, places: list[tuple], found: list[dict] | None, day: dt.date) -> list[tuple]:
@@ -138,7 +140,7 @@ def offer(cfg: dict, state: dict, day: dt.date, allowed: list[tuple], n: int, fo
     places, out = [tuple(a) for a in allowed if a[0] == FORMAT], []
     if not places or n <= 0:
         return []
-    for e in queue(state.get("bank") or {}, day, (state.get("used") or {}).get("days")):
+    for e in queue(state.get("bank") or {}, day, (state.get("used") or {}).get("days"), cfg):
         got = build(cfg, state, day, e, places, found)
         if got:
             out.append(got)

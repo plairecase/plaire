@@ -28,6 +28,8 @@ from agents import bank, critic, formats as fm, llm, writer  # noqa: E402
 from agents import checks as chk  # noqa: E402
 from agents import scenes as scenes_mod  # noqa: E402
 from agents import similarity as sim  # noqa: E402
+from audio import live_voice  # noqa: E402
+from planner import voice  # noqa: E402
 
 
 def inventory(shots: list[dict], recent_files: set) -> dict:
@@ -119,6 +121,8 @@ def load_state(drive, cfg: dict, day: dt.date | None = None) -> dict:
         except Exception as e:                           # noqa: BLE001 — без них вечер работает как раньше
             print(f"  готовые ролики рядом с {day} не учтены: {type(e).__name__}", flush=True)
     no_case = vis.remembered_bad(drive.read_json(f"{st}/{vis.MEMORY}", {}), dt.datetime.now(dt.timezone.utc).date())
+    if voice.live(voice.settings(cfg)):                  # какие шутки запаса начитаны живым голосом
+        live_voice.load(drive, cfg)
     n_all = len(shots)
     # Блок 1: карта кадров «внутри видно / движение» (её считает утренний монтаж) — для проверки хука-доказательства.
     # По её меткам чехол в плане виден (≥ 90 % кадров) — план годен, даже если цветовой детектор раньше его не
@@ -320,7 +324,6 @@ def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.
     s_win = {**s_win, "critic_scores": {k: (v or {}).get("score") for k, v in dec["scores"][dec["winner"]].items()
                                         if k in critic.CRITERIA},
              "novelty_score": ((dec["scores"][dec["winner"]].get("novelty") or {}).get("score"))}
-    from planner import voice
     s_win = voice.judged(s_win, dec["scores"][dec["winner"]])                  # озвучить ли: решает утренняя сборка (planner/voice)
     out.update(winner=s_win["id"], script=s_win)
     return out

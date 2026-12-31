@@ -299,7 +299,7 @@ def ready(drive, cfg: dict, date: str, names: list[str] | None = None) -> Ready:
                 **({"captions": {k: caps[k] for k in ("tiktok", "instagram")}} if it.get("captions") else {}),
                 **({"pinned_comment": caps["pinned_comment"]} if it.get("pinned_comment") else {}),
                 "files": {k: f"{folder}/{shelf.video(folder) if k == 'music' else v.rsplit('/', 1)[1]}" for k, v in it["files"].items()}}
-    said = {"ai_voice": voice.LABEL} if (it.get("voice") or {}).get("on") else {}
+    said = {"ai_voice": voice.LABEL} if voice.synthetic(it.get("voice")) else {}
     return Ready(name, f"{d['done']}/{name}/{VIDEO}", it["duration_s"], list(it.get("on_screen") or []),
                  {**caps, **said}, lambda: {**p["memory"], "caption_texts": [caps], "date": date, "film": name}, row)
 

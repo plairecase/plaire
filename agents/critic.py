@@ -17,7 +17,8 @@ CRITERIA = ("hook", "clarity", "novelty", "rhythm", "text", "captions", "story")
 def voiced(cfg: dict) -> bool:
     """Спрашивать ли про озвучку (planner/voice): поле voice_fit в том же вызове, в сумму не входит."""
     from planner import voice
-    return voice.settings(cfg) is not None
+    st = voice.settings(cfg)
+    return st is not None and not voice.live(st)              # живым голосом начитан запас: спрашивать не о чем
 
 
 def schema(voice: bool = False) -> dict:
