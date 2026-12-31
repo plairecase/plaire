@@ -214,8 +214,8 @@ def test_jokes_are_told_where_they_belong(base):
     o = fm.options(CFG, base, [], DAY)
     got = dict((s["bank"], s) for _, s in bank.offer(CFG, _state(base), DAY, o["allowed"], len(bank.items()), o["scenes"]))
     assert len(got) > 20 and all(s["take"] in (["park.mov"], ["desk.mov"]) and s["scene"] in ("park", "desk") for s in got.values())
-    assert not {"bagmatch", "ring", "citybreak"} & set(got) and got["pocketdump"]["scene"] == "desk"      # сумки и перчаток здесь нет, часы — на столе
-    assert got["tuxedo"]["color"] == "black"
+    assert not {"bagmatch", "whitegloves", "citybreak"} & set(got) and got["essentials"]["scene"] == "desk"      # сумки и перчаток здесь нет, часы — на столе
+    assert got["blackcase"]["color"] == "black"
     # запасной выход: места — из сцен, цвет — не вчерашний
     places, found = bank.anywhere(CFG, _state(base), "black", DAY)
     assert {p[1] for p in places} == {"cognac"} and {x["id"] for x in found} == {"park", "desk"}

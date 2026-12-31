@@ -54,6 +54,37 @@ def test_nothing_ready_to_run_has_it():
     assert not {k: t for k, texts in said.items() for t in texts if text_check.meaning(t)}
 
 
+# ---------------------------------------------------------------- 31.12 «judge me точно странный… делай нормальный текст уже»
+ODD = ["I carry condoms. / Judge me.", "Thought so.", "Say yes anyway.", "It's not / a ring.", "No signal, / no problem.", "Works offline.",
+       "No regrets.", "The bar / is low.", "Bar raised. Raising the bar.", "Need a wingman?", "What makes / a keeper?", "My plus one / for tonight:",
+       "Chivalry / isn't dead.", "Zero fuss.", "My condoms dress / better than me.", "POV: you're / a condom.", "Change my mind.", "Thank me later."]
+PLAIN = ["Stop calling / it a wallet.", "Your phone / has a case.", "So do my condoms.", "Need a / gift idea?", "Look closer.", "Turn the / sound on.",
+         "Hear me out:", "Red flag / or green flag?", "One case. / Two condoms.", "A better place / for condoms."]
+
+
+@pytest.mark.parametrize("text", ODD)
+def test_odd_phrases_are_refused(text):
+    assert checks.odd(text)
+
+
+@pytest.mark.parametrize("text", PLAIN)
+def test_plain_words_pass(text):
+    assert not checks.odd(text)
+
+
+def test_an_odd_line_stops_the_script_and_nothing_ready_has_one():
+    e = next(x for x in ITEMS if x["id"] == "phone")
+    errs = lambda **k: [x for x in checks.message_errors(writer.to_script(bank.raw({**e, **k}, CFG, "black", WORLD), CFG, DAY, 0))   # noqa: E731
+                        if "понятные с первого чтения" in x]
+    assert errs(hook="I carry condoms. / Judge me.") and errs(end="Thought so.") and not errs()
+    ready = [e[k] for e in ITEMS for k in ("hook", "inside", "inside_short", "end", "caption", "pinned") if e.get(k)]
+    ready += [s for k in ("HOOKS", "STORY_LINES", "FACTS", "PAYOFFS", "PINNED") for s in _strings(getattr(daily_format, k))]
+    assert not {t: checks.odd(t) for t in ready if checks.odd(t)}
+    w = writer.static_prompt(CFG, json.loads((ROOT / "brand.json").read_text(encoding="utf-8")), 3)
+    c = (ROOT / "agents/prompts/critic.md").read_text(encoding="utf-8")
+    assert all("judge me" in t.lower() and "learned English at school" in t for t in (w, c)) and "a little witty" not in w + c
+
+
 def _strings(x):
     if isinstance(x, str):
         yield x

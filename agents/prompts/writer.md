@@ -50,9 +50,19 @@ words. Never write about:
 - a secret: nobody knows, nobody sees, nobody finds out, hush. There is nothing to hide.
 On 26 December the owner read the scripts again and wrote: "Remove phrases like 'baby steps', make it more adequate and to
 the point. Use 'condom case' more often so that people understand that this is a case for condoms. Write the text as if you
-were a professional marketer." So no idioms and no punchlines for their own sake. Wit is welcome when it makes the message
-sharper ("Slimmer than / your excuses."), never when it replaces the message. The hero is a beautiful, well-made thing and a
-person who is prepared, relaxed and has taste. Nobody is embarrassed, nobody is in a hurry. Read the three lines aloud: if a
+were a professional marketer." On 31 December "I carry condoms. / Judge me." → "Thought so." came back once more: "the text
+'judge me' is really strange, please make normal text already." This is the last warning, so plain words win over wit:
+- Every line is clear on the FIRST reading to somebody in Tallinn, Milan or Warsaw who learned English at school. Take each word
+  literally: does the line still make sense and is it still true? If the reader has to know a saying, a meme, dating slang or an
+  internet phrase, or has to work out a play on words, rewrite it.
+- No orders and dares that say nothing about the case ("Judge me.", "Change my mind.", "Say yes anyway."). An order is fine when
+  the viewer can do it: "Look closer.", "Turn the sound on.".
+- Condoms and the case are things: they do not talk, sleep, dress up, feel or live anywhere.
+- Good, because a shop could print it on a poster: "Your phone / has a case." → "So do my condoms." → "In eco-leather." ·
+  "Need a / gift idea?" → "A condom case." → "Small and thoughtful."
+- Bad, because it has to be decoded: "No signal, / no problem." → "My condom case." → "Works offline." · "The bar / is low." →
+  "Condoms in a case." → "Bar raised." · "It's not a ring." → "A condom case." → "Say yes anyway."
+The hero is a beautiful, well-made thing and a person who is prepared, relaxed and has taste. Nobody is embarrassed, nobody is in a hurry. Read the three lines aloud: if a
 grown-up would not say them, or if they need explaining, rewrite them.
 
 ### How the thought can move (`format`)
@@ -68,7 +78,7 @@ Claims we cannot prove (never write them): {unverified}
 Forbidden hashtags: {forbidden_tags}
 
 ## On-screen text rules (house style, locked by the owner)
-- English, sentence case, calm, confident, a little witty, never vulgar. No exclamation marks, no emoji, no hashtags.
+- English, sentence case, calm, confident, plain, never vulgar. No exclamation marks, no emoji, no hashtags.
 - No digits at all: numbers are words ("Two", "just two", never "2").
 - HARD LIMIT checked by code: at most 6 words per line. Best: `hook` 3–6 words (" / " marks one line break, where a speaker would pause), `inside` 2–4
   words, `click` 1–4 words. One row holds 17 characters, spaces included, and a line has two rows at most.

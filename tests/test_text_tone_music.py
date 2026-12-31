@@ -244,3 +244,34 @@ def test_words_on_an_orange_wall_stay_black_and_do_not_shine(monkeypatch):
     assert text(WALL, "Same condom case.", 1, pair=2)["motion"]["accent"]["preset"] == "color_sweep"
     sand = text((110, 160, 190), "Same condom case.", 1, pair=2)                     # светло и без ореола, но для коричневого темновато
     assert sand["color"] == "ink" and not sand.get("glow") and sand["motion"]["accent"]["preset"] == "underline_draw"
+
+
+# ---------------------------------------------------------------- чёрный шрифт — только в студии (владелец 31.12)
+@pytest.mark.parametrize("name, world, lib, color", [
+    ("IMG_2146.MOV", "street_hands", False, "white"), ("-6741131299191009673.MP4", "street_hands", False, "white"),
+    ("IMG_2081.MOV", "lifestyle_other", False, "white"), ("IMG_2007.MOV", "lifestyle_other", False, "white"),
+    ("IMG_2150.MOV", "lifestyle_other", False, "white"), ("новый.MOV", "lifestyle_other", False, "white"),
+    ("IMG_1440.MOV", "studio_paper", False, "ink"), ("IMG_1278.mov", "gloves", False, "ink"),
+    ("IMG_1955.mov", "lifestyle_other", False, "ink"), ("lib3d/sc_st_pile.mp4", "", True, "ink")])
+@pytest.mark.parametrize("story", [True, False])
+def test_dark_letters_only_in_the_studio(monkeypatch, name, world, lib, color, story):
+    """«в лесных кадрах убери черный шрифт, используй его только в студии» — даже там, где под надписью светлое небо."""
+    from types import SimpleNamespace as NS
+    from scripts import make_videos as mv
+    monkeypatch.setattr(mv, "told", lambda p: story)
+    sc = {"text": "Holds two.", "from": 0, "durationInFrames": 60, "top": 300, "layout": "L1", "color": "ink",
+          "motion": {"accent": {"preset": "color_sweep", "word": 1, "start": 5, "land": 20}}}
+    clip = {"from": 0, "durationInFrames": 60, "src": "x", **({"lib3d": "sc_st_pile"} if lib else {})}
+    seg = NS(name=name, world=world, shot_id="lib3d:sc_st_pile" if lib else f"{name}#1")
+    p = NS(props={"fps": 30, "clips": [clip], "screens": [sc], "endFrame": {"card": True, "logo": "x", "from": 0, "durationInFrames": 60}},
+           segments=[seg], cast=[])
+    light = lambda c, f: np.zeros((1920, 1080, 3), np.uint8) + np.array(WALL, np.uint8)                     # noqa: E731
+    mv.text_colors(p, light)
+    assert sc["color"] == color and bool(sc.get("glow")) is False
+    assert mv.card_tone(p.props, light, mv.in_studio(p, 0)) == color
+    sc["color"] = "ink"
+
+    def broken(c, f):
+        raise OSError("кадр не прочитался")
+    mv.text_colors(p, broken)
+    assert sc["color"] == color

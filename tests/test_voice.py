@@ -130,7 +130,7 @@ def sc(fit=3, use=True, **k):
 
 @pytest.mark.parametrize("script_,on", [
     (sc(), True), (sc(2), True), (sc(1), False), (sc(use=False), False), (script(), False),
-    ({**sc(use=False), "bank": "pov"}, True), ({**script(), "bank": "soundon", "voice": {"ban": True, "fit": 3}}, False),
+    ({**sc(use=False), "bank": "phone"}, True), ({**script(), "bank": "soundon", "voice": {"ban": True, "fit": 3}}, False),
     (sc(beats=[{"on_screen": "Condoms?"}, {"on_screen": "Plaire has a case."}, {"on_screen": "Now."}]), False)])
 def test_who_gets_a_voice(script_, on):
     got, why = voice.decide(script_, ST, set(), DAY)
@@ -157,13 +157,13 @@ def test_a_ready_video_counts_on_its_real_date():
 
 
 def test_the_owner_can_forbid_it():
-    for skip in ("2027-01-20", "pov"):
-        assert not voice.decide({**sc(), "bank": "pov"}, {**ST, "skip": [skip]}, set(), DAY)[0]
+    for skip in ("2027-01-20", "phone"):
+        assert not voice.decide({**sc(), "bank": "phone"}, {**ST, "skip": [skip]}, set(), DAY)[0]
 
 
 def test_the_click_jokes_are_closed_for_the_voice():
     mute = {e["id"] for e in bank.items() if e.get("voice") is False}
-    assert mute == {"soundon", "waitclick", "headphoneson", "quietluxury", "onecase", "taporder"}
+    assert mute == {"soundon", "waitclick", "headphoneson", "taporder"}
     e = next(e for e in bank.items() if e["id"] == "soundon")
     assert bank.script(e, bank.raw(e, CFG, "black", "studio_paper"), CFG, DAY)["voice"] == {"ban": True}
 
@@ -325,8 +325,8 @@ def test_a_scene_hit_under_the_voice_does_not_press_the_music(tmp_path):
 
 # ---------------------------------------------------------------- пробы, метка, отчёт
 def test_trials():
-    t = trial.parse("try:notawallet@desk,pov:voice")
-    assert t == {"voice": True, "pair": False, "jokes": [("notawallet", "desk"), ("pov", None)]}
+    t = trial.parse("try:notawallet@desk,guess:voice")
+    assert t == {"voice": True, "pair": False, "jokes": [("notawallet", "desk"), ("guess", None)]}
     assert trial.parse("try:whycase:pair")["pair"] and trial.parse("try:phone@black_desk:calm")["tracks"] == ["calm"]
     with pytest.raises(ValueError):
         trial.parse("try:a,b:calm")                                                  # разная музыка — для одной шутки
@@ -334,7 +334,7 @@ def test_trials():
 
 def test_the_engine_is_installed_only_when_needed(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
-    for what, need in (("preview:try:pov:voice", "true"), ("preview:try:pov:calm", "false"), ("preview:agents:2027-01-20", "false"), ("", "false")):
+    for what, need in (("preview:try:guess:voice", "true"), ("preview:try:guess:calm", "false"), ("preview:agents:2027-01-20", "false"), ("", "false")):
         voice.main(["need", what])                                                   # голос выключен: ролик по дате движка не просит
         assert capsys.readouterr().out.strip() == f"need={need}"
     assert (tmp_path / "out").read_text().splitlines()[0] == "need=true"

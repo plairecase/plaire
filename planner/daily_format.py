@@ -18,22 +18,22 @@ import datetime as dt
 from planner.worlds import DAILY3D
 from qc.text_check import short_caption
 
-HOOKS = ["Your condoms deserve better.", "Condoms, well dressed.", "Condoms, carried right.",
-         "Your wallet crushes condoms.", "Stop carrying condoms loose.", "A home for your condoms.",
+HOOKS = ["Your condoms deserve better.", "Condoms can look stylish.", "Condoms, carried right.",
+         "Your wallet crushes condoms.", "Stop carrying condoms loose.", "A better place for condoms.",
          "Your condoms need a case."]
-HOOK_ACCENT = {"Your condoms deserve better.": "better", "Condoms, well dressed.": "dressed",
+HOOK_ACCENT = {"Your condoms deserve better.": "better", "Condoms can look stylish.": "stylish",
                "Condoms, carried right.": "right", "Your wallet crushes condoms.": "crushes",
-               "Stop carrying condoms loose.": "loose", "A home for your condoms.": "home",
+               "Stop carrying condoms loose.": "loose", "A better place for condoms.": "better",
                "Your condoms need a case.": "case"}
 # 22.12 «чтобы видео имело смысл»: в ролике одной историей под каждый хук — свой ответ (чехол открыт, внутри два) и своя
 # последняя строка на щелчок (planner/story.shape); факты и подписи шаблона остаются для описания. 26.12 — как у
 # маркетолога: вещь названа, в конце польза, а не поговорка
 STORY_LINES = {"Your condoms deserve better.": ("A condom case.", "Much better."),
-               "Condoms, well dressed.": ("In an eco-leather case.", "That's the look."),
+               "Condoms can look stylish.": ("In an eco-leather case.", "Soft and slim."),
                "Condoms, carried right.": ("In a condom case.", "And in style."),
                "Your wallet crushes condoms.": ("Get a condom case.", "Wallets are for cash."),
                "Stop carrying condoms loose.": ("Get a condom case.", "Everything in place."),
-               "A home for your condoms.": ("The condom case.", "Shuts with a click."),
+               "A better place for condoms.": ("The condom case.", "Shuts with a click."),
                "Your condoms need a case.": ("Here it is. Holds two.", "Slim. Magnetic. Ready.")}
 FACTS = ["Looks like a mini wallet.", "Ultra-slim eco-leather.", "{colour} eco-leather.", "Hidden magnetic closure."]
 PAYOFFS = ["Holds two.", "Two condoms. One slim case.", "Holds two. Hidden magnet."]

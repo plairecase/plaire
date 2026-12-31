@@ -69,6 +69,13 @@ def texts_errors(script: dict) -> list[str]:
     return errs
 
 
+def odd(text: str) -> str:
+    """Почему строка странная: сленг, мем, игра слов, пустой приказ зрителю, чехол-человек (brand.json: odd_phrases). "" — обычная."""
+    from qc.text_check import brand
+    t = re.sub(r"\s+", " ", str(text or "").replace("’", "'").replace("/", " ")).lower()
+    return next((p["why"] for p in (brand().get("odd_phrases") or {}).get("patterns") or [] if re.search(p["re"], t)), "")
+
+
 def message_errors(script: dict) -> list[str]:
     """Владелец 26.12: «убери фразы по типу "baby steps", сделай что-то более адекватное и в тему; используй иногда больше condom
     case, чтобы человек понял, что это кейс для презервативов». Вещь названа на экране словами, а последняя строка —
@@ -81,6 +88,12 @@ def message_errors(script: dict) -> list[str]:
     errs = []
     if "condom" in " ".join(lines) and not re.search(r"\bcases?\b|\becoleather\b", " ".join(lines)):
         errs.append("на экране есть «condom», но не сказано, что это чехол: нужно «condom case» (или «case», «eco-leather»)")
+    said = [b.get("on_screen") or "" for b in script["beats"][:3]]
+    for t in said + [" ".join(said)]:                       # 31.12 «judge me точно странный… делай нормальный текст уже»
+        why = odd(t)
+        if why:
+            errs.append(f"«{t}»: {why} — нужны простые слова, понятные с первого чтения")
+            break
     if lines[-1] in brand()["empty_closers"]["lines"]:
         errs.append(f"экран 3 «{script['beats'][2]['on_screen']}»: поговорка, а не сообщение — нужна польза, факт о чехле или выбор")
     return errs

@@ -332,10 +332,27 @@ def text_tone(g, ink_ok: bool = True) -> dict:
     return out
 
 
-def rows_tone(rows: list) -> dict:
+# студия: ровный светлый фон без предметов под надписью. Владелец 31.12 о ролике у ручья: «в лесных кадрах убери черный шрифт,
+# используй его только в студии»
+STUDIO_WORLDS, STUDIO_STAGES = ("studio_paper", "gloves"), ("desk", "white_table")
+
+
+def in_studio(p, k: int) -> bool:
+    """План k снят в студии (или это 3D-сцена) — чёрная надпись возможна. Улица, лес, машина, сумка, экран — только белая."""
+    from agents import scenes
+    clips, segs = p.props.get("clips") or [], getattr(p, "segments", None) or []
+    if not segs or (0 <= k < len(clips) and clips[k].get("lib3d")):
+        return True
+    if not 0 <= k < len(segs):
+        return False
+    return str(segs[k].shot_id).startswith("lib3d:") or (getattr(segs[k], "world", "") or "") in STUDIO_WORLDS \
+        or scenes.stage(segs[k].name).get("id") in STUDIO_STAGES
+
+
+def rows_tone(rows: list, ink_ok: bool = True) -> dict:
     """Тон надписи из нескольких строк — по худшей строке. Прогон 22.12: у «Now you see / condoms.» мерили только
     первую строку (тёмные деревья), а вторая легла на светлый песок без затемнения — слово терялось."""
-    tones = [text_tone(g) for g in rows]
+    tones = [text_tone(g, ink_ok) for g in rows]
     if len(tones) == 1 or all(t["color"] == "ink" for t in tones):
         return tones[0]
     return max((text_tone(g, ink_ok=False) for g in rows), key=lambda t: t.get("scrimAlpha", 0.0))
@@ -399,13 +416,13 @@ def logo_contrast(g) -> dict:
     return {"ink": float((np.percentile(v, 3) + 0.05) / 0.056), "white": float(1.05 / (np.percentile(v, 97) + 0.05))}
 
 
-def card_tone(props: dict, read) -> str | None:
+def card_tone(props: dict, read, ink_ok: bool = True) -> str | None:
     """Цвет логотипа и сайта на карточке конца. На светлом ровном фоне (студия) — тёмные и без затемнения: белый
     логотип требовал серой тени на полкадра, светлый фон от неё грязнел (проба 22.12). Иначе — белые с тенью, как было.
     Сцена Blender: тот цвет, который виднее в худшем месте, и без тени, если контраста хватает, — от тени тускнела вся
     светлая сцена (ролик 23.12, круглый стол).
     Смотрим полосу под логотипом, его подписью, кнопкой и сайтом в трёх кадрах; выше края съехавшей картинки — поле цвета её верхних строк.
-    read(клип, кадр) → кадр BGR. → "ink" / "white" или None (карточки нет)."""
+    read(клип, кадр) → кадр BGR. ink_ok=False — план не студийный: логотип белый. → "ink" / "white" или None (карточки нет)."""
     import cv2
     ef, clips = props.get("endFrame") or {}, props.get("clips") or []
     if not ef.get("card") or not clips or not clips[-1].get("src"):
@@ -425,10 +442,10 @@ def card_tone(props: dict, read) -> str | None:
         x0, x1 = (int(540 + d * (w / 2 + 20) / k) for d in (-1, 1))
         fr = read(c, f)
         g = cv2.cvtColor(fr[max(0, int(a)):max(16, int(b)), x0:x1], cv2.COLOR_BGR2GRAY)
-        tone = text_tone(g)
+        tone = text_tone(g, ink_ok)
         ink, shade = ink and tone["color"] == "ink", shade or bool(tone.get("scrim"))
         worst = {k_: min(v, worst[k_]) for k_, v in logo_contrast(g).items()}
-    best = max(worst, key=worst.get)
+    best = max(worst, key=worst.get) if ink_ok else "white"
     if ink or ef.get("fixed") and best == "ink" and worst[best] >= LOGO_MIN:
         ef.update(color="ink", scrim=False)
         ef.pop("deep", None)
@@ -445,7 +462,7 @@ def push_scale(clip: dict, f: int) -> float:
 
 def text_colors(p, read=None) -> None:
     """Цвет текста — по кадру, который реально будет под текстом (после кадрирования и стабилизации):
-    ink только на светлом спокойном фоне, иначе белый с тенью (fix-01 §3, fix-03)."""
+    ink только в студии (in_studio) на светлом спокойном фоне, иначе белый с тенью (fix-01 §3, fix-03; владелец 31.12)."""
     import cv2
     from agents.beats import screen_rows
     read = read or (lambda c, f: pose3d.read_frame(REMOTION / "public" / c["src"], f))
@@ -489,18 +506,21 @@ def text_colors(p, read=None) -> None:
             spots += [under(top + k * step + 12, top + k * step + 96, 120 + x_, 120 + x_ + w_, i=i)
                       for k, row in enumerate(words) for _, x_, w_ in row]
         bands = [b for b in bands if b.shape[0] >= 10]
+        k_ = p.props["clips"].index(clip)
+        dark_ = in_studio(p, k_)
         if not bands:
+            if not dark_:
+                sc.update(color="white", scrim=True)
             continue
         for key in ("scrimAlpha", "glow"):
             sc.pop(key, None)
-        sc.update(rows_tone([cv2.cvtColor(b, cv2.COLOR_BGR2GRAY).astype(float) for b in bands]))
-        if sc["color"] == "white" and sc.get("scrim") and sc.get("motion") and (sc.get("layout") or "L1") == "L1":
+        sc.update(rows_tone([cv2.cvtColor(b, cv2.COLOR_BGR2GRAY).astype(float) for b in bands], dark_))
+        if dark_ and sc["color"] == "white" and sc.get("scrim") and sc.get("motion") and (sc.get("layout") or "L1") == "L1":
             sc.update(glow_tone(spots) or {})
             if sc.get("glow"):
                 sc.pop("scrimAlpha", None)
         # план масштаба владельца (IMG_1951): над чехлами растение и предметы — места без пестроты в безопасной
         # зоне нет; ролик x21a: «растение перекрывает текст, читаемость падает» → тёмная подложка под надписью
-        k_ = p.props["clips"].index(clip)
         if sc.get("layout", "L1") == "L1" and sc.get("scrim") and k_ < len(p.segments) \
                 and p.segments[k_].shot_id in size_ids:
             if getattr(p, "block2", False):
@@ -1781,7 +1801,7 @@ def main(argv=None) -> int:
         fill_colors(p)
         text_colors(p)
         try:
-            tone_ = card_tone(p.props, look_)
+            tone_ = card_tone(p.props, look_, in_studio(p, len(p.props.get("clips") or []) - 1))
             if tone_:
                 print("  карточка конца: " + ("фон светлый — логотип тёмный, без затемнения" if tone_ == "ink"
                                               else "логотип белый с затемнением"), flush=True)

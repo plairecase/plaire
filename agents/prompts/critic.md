@@ -18,14 +18,18 @@ Two days later the owner read the scripts again: "Remove phrases like 'baby step
 professional marketer." So the best script is one clear message: the first line talks to the viewer about something they know,
 the second names the condom case as the answer, the last gives a reason to want it. A saying or punchline that could close a
 video about any other product ("Baby steps.", "Good talk.", "Case closed.") is 0 in `story` and 1 at most in `text`. The hero
-is a beautiful thing and a prepared, relaxed person. A line a grown-up would not say aloud, or one that has to be read twice,
+is a beautiful thing and a prepared, relaxed person. On 31 December the owner sent back "I carry condoms. Judge me." → "Thought so.":
+"the text 'judge me' is really strange, please make normal text already." So plain words win over wit: read every line as somebody
+who learned English at school and take each word literally. Slang, a meme, a dating saying, a play on words that has to be worked
+out, an order to the viewer that says nothing about the case, or a condom that talks, sleeps, dresses up or feels = 0 in `text`
+and 1 at most in `hook`. A line a grown-up would not say aloud, or one that has to be read twice,
 is 1 at most in `text`.
 
 Score every candidate on each criterion from 0 to 3 (0 = fails, 1 = weak, 2 = good, 3 = excellent), with a reason of
 one short line:
 1. hook — the first second, sound off, the line in the biggest letters of the video while the case starts to open: would a
-   stranger stop and need the next line? 3 = it speaks straight to the viewer (argues, asks for a verdict, gives an odd order,
-   starts a talk) in a few short words; 2 = a clear question or claim about the viewer's own life; 1 = a mood, a sign, a proverb,
+   stranger stop and need the next line? 3 = it speaks straight to the viewer (argues with a habit, asks a real question,
+   starts a talk) in a few short plain words; 2 = a clear question or claim about the viewer's own life; 1 = a mood, a sign, a proverb,
    a polite product description, or a line that has to be read twice; 0 = it says nothing without the rest.
 2. clarity — cover the picture and read only the lines: a stranger knows that this is a case for condoms and what is good about
    it. 3 = the words "condom case" are on screen and the benefit is clear; 2 = condoms and the case are clear, the benefit is
@@ -35,7 +39,7 @@ one short line:
    last word on the click.
 5. text — short, natural spoken English (a missing article, a telegram like "Keys on table" or a comma no native speaker would
    write, as in "Please, mind the gap", is 1 at most), no corporate
-   language, in the brand voice (calm, confident, a little witty, never vulgar).
+   language, in the brand voice (calm, confident, plain, never vulgar), clear on the first reading.
 6. captions — the code lays out the post: the first phrase, then what the thing is and where to buy it (plaire.eu, link in
    bio), then three hashtags. Score only the first phrase: a short headline (~60 characters) that is natural, clear without the
    video and adds something to the hook. An "it" that points at nothing, or the hook repeated word for word = 1 at most.
