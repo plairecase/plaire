@@ -236,8 +236,12 @@ def shuts(name: str) -> list[float] | None:
 
 def away(name: str, t: float) -> float | None:
     """Чехол закрыли в t и сразу убирают — в сумку, в карман: секунда, когда его уже не видно (конец действия, до него и надо
-    показывать). None — остаётся в руках или убирают нескоро."""
-    sp = (takes().get(name) or {}).get("spans") or []
+    показывать). Или ещё поворачивают логотипом к камере — секунда, когда его уже успели прочесть (done). None — остаётся в
+    руках как есть или убирают нескоро."""
+    take = takes().get(name) or {}
+    sp, done = take.get("spans") or [], take.get("done")
+    if done and t < done:
+        return float(done)
     return next((float(b) for (a, b, c), z in zip(sp, sp[1:]) if c == "c" and a - 0.1 <= t < b and z[2] == "n" and b - t <= AWAY_S), None)
 
 

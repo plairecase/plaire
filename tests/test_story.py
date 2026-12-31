@@ -162,6 +162,8 @@ def test_seen_away_is_the_end_of_the_same_action():
     ends = {n: seen.away(n, t["shut"][0]) for n, t in seen.takes().items() if t.get("shut")}
     assert ends["-6741131299191009673.MP4"] == 13.65 and ends["IMG_2007.MOV"] == 10.6                  # кладут в сумку
     assert ends["IMG_8801.MOV"] is None and ends["IMG_1945.mov"] is None                                # остаётся в руках
+    # 31.12: в машине чехол после щелчка поворачивают логотипом к камере — склейка была раньше, чем логотип виден
+    assert ends["IMG_2150.MOV"] == 4.4
 
 
 def test_length_is_whole_bars_inside_the_limits():
