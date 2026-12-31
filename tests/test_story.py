@@ -246,7 +246,12 @@ def test_the_case_ends_up_where_it_was_closed(monkeypatch):
         ends.append(p.segments[-1].name)
         assert p.props["endFrame"]["card"] and p.segments[-1].src_start + p.segments[-1].src_dur <= 2.52
     assert set(ends) == {"h.mov"}
+    # 3D-переход был позавчера: студии ещё рано, а своему месту — в самый раз; вчера — рано и ему
+    for past, end in ((("tr_slam", None), "h.mov"), ((None, "tr_slam"), "lib3d/")):
+        p = script_video.build(ctx(shots, past=past), script(), TRACK, motion_on=True)
+        assert p.segments[-1].name.startswith(end) and p.props["endFrame"]["card"]
     at["h.mov"] = "a mossy rock"
+    assert script_video.build(ctx(shots, past=("tr_slam", None)), script(), TRACK, motion_on=True).segments[-1].name.startswith("lib3d/")
     assert script_video.build(ctx(shots, past=(None, None)), script(), TRACK, motion_on=True).segments[-1].name == "st.mov"
 
 

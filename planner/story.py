@@ -65,6 +65,7 @@ AGAIN = 4.0                  # в хуке и сразу за ним один и
 OWN_SCENE = 12.0             # тексты написаны под эту сцену (agents/scenes): другая — только если в этой нет места
 BEAT_N = 9                   # номер последнего плана для режиссёра: «заменить план 9» меняет только его
 REAL_EVERY = 3               # студия за 3D-переходом — каждый третий ролик, иначе сцена Blender
+HOME_EVERY = 2               # закрытый чехол снят там же, где шла история, — и через день: такие концовки все разные
 PACK_REST = 3                # студийный дубль под логотипом отдыхает столько дней: у каждого цвета он один (26.12)
 LIB: dict = {}               # 3D-библиотека для вечерних проверок (agents/evening): у утреннего монтажа своя, ctx.lib3d
 ONE = ("The video is one action in time order, cut from one continuous take on purpose: the case is opened with two "
@@ -578,16 +579,16 @@ def _middle(b2: dict, h: dict, a: tuple[float, float], e: dict, xc: float, own: 
 
 
 # ------------------------------------------------------------------ упаковка: закрытый чехол, логотип, сайт
-def want_real(ctx, color: str | None = None) -> bool:
+def want_real(ctx, color: str | None = None, every: int | None = None) -> bool:
     """Сегодня упаковка — студия за 3D-переходом? Каждый real_every-й ролик («иногда переходы с 3д моделью», владелец
     22.12); остальные дни — сцена Blender. Соседи считаются по дням, с обеих сторон (lately). И не тогда, когда этот же
     студийный дубль стоит под логотипом рядом: с 29 декабря по 8 января все шесть роликов с коричневым чехлом кончались
-    одним и тем же кадром."""
+    одним и тем же кадром. every — своя частота (HOME_EVERY)."""
     st = getattr(ctx, "story", None) or {}
     past = st.get("tr3d")
     if past is None:
         return False
-    n = int(st.get("real_every") or REAL_EVERY)
+    n = int(every or st.get("real_every") or REAL_EVERY)
     if len(past) < n - 1 or any(past[-(n - 1):] if n > 1 else []) or any(age < n for age in st.get("swept") or ()):
         return False
     mine = {s["file"]["id"] for s in ctx.shots if _closed(ctx, s, color)} if color else set()
@@ -616,14 +617,15 @@ def _home(ctx, s: dict, got: dict) -> bool:
         and at == _spot(got["chosen"][-1]["shot"]["file"]["name"])
 
 
-def _pack_real(ctx, shots: list[dict], got: dict, dur: float, card_s: float) -> dict | None:
-    """План закрытого чехла того же цвета — там же, где шла история, или студийный: чехол целиком, логотипу есть место."""
+def _pack_real(ctx, shots: list[dict], got: dict, dur: float, card_s: float, own: bool = False) -> dict | None:
+    """План закрытого чехла того же цвета — там же, где шла история, или студийный: чехол целиком, логотипу есть место. own —
+    студия не подходит."""
     from planner import script_video as sv
     used = {c["shot"]["shot"]["id"] for c in got["chosen"]}
     best = None
     for s in shots:
         vis, home = caster.v(s), _home(ctx, s, got)
-        if s["shot"]["id"] in used or not (home or _closed(ctx, s, got["color"])):
+        if s["shot"]["id"] in used or not (home or not own and _closed(ctx, s, got["color"])):
             continue
         edge = 0.0 if home else caster.EDGE                          # у снятого глазами края точные, а дубль короткий
         lo, hi = s["shot"]["start"] + edge, s["shot"]["end"] - edge - dur
@@ -647,7 +649,7 @@ def pack_segment(cid: str, e: dict, d: float, color: str, beat: float):
     return lib3d_segment(cid, e, d, color, beat, stretch.MORE, CARD_GOOD_S + 0.05)
 
 
-def pack(ctx, script: dict, got: dict, unit: float, bpm: float, real: bool) -> tuple[dict | None, float, str]:
+def pack(ctx, script: dict, got: dict, unit: float, bpm: float, real: bool, own: bool = False) -> tuple[dict | None, float, str]:
     """Последний план и его карточка. → (элемент подбора, длина карточки с, замечание в отчёт)."""
     from planner import cutaway, hybrid
     d = got["pack"] * unit
@@ -664,7 +666,7 @@ def pack(ctx, script: dict, got: dict, unit: float, bpm: float, real: bool) -> t
     scene = cutaway._scene(getattr(ctx, "lib3d", None) or {}, got["color"], d - stretch.MORE, str(script.get("id") or ""),
                            getattr(ctx, "recent_scenes", None) or {}, set(hybrid.OPEN_SCENES) | bad) \
         if d <= PACK_S[1] + 0.03 else None
-    room = _pack_real(ctx, ctx.shots, got, d, card(wait)) if real or not scene else None
+    room = _pack_real(ctx, ctx.shots, got, d, card(wait), own) if real or not scene else None
     if room:
         cs = card(wait)
         return {**room, "beat": {**beat, "shot_need": {"need": "hero_closed"}, **({"card_s": cs} if cs else {})},
@@ -710,7 +712,16 @@ def build(ctx, script: dict, unit: float, bpm: float) -> tuple[dict, dict, float
         # на другом треке встанет — если есть и сцена, и студия под логотип (режиссёр мог забраковать любую из них)
         if script.get("act3d") and not act and closers(ctx, script) and any(_closed(ctx, s, sc.get("color")) for s in ctx.shots):
             raise ValueError(f"длина: на {bpm:.0f} BPM не встаёт 3D-сцена, под которую написаны строки")
-    end, card_s, note = pack(ctx, sc, got, unit, bpm, real or act)
+    end = None
+    if not real and not act and want_real(ctx, None, HOME_EVERY):       # закрытый чехол там же, где история, — и через день
+        long = max((s["shot"]["end"] - s["shot"]["start"] for s in ctx.shots if _home(ctx, s, got)), default=0.0)
+        less = cast(sc, ctx.shots, ctx, unit, bpm, True, pack_s=long) if long else {"ok": False}
+        if less["ok"] and not less["elsewhere"]:
+            end, card_s, note = pack(ctx, sc, less, unit, bpm, True, own=True)
+            got = less if end and end.get("home") and card_s else got
+            end = end if got is less else None
+    if end is None:
+        end, card_s, note = pack(ctx, sc, got, unit, bpm, real or act)
     if end is None and real:                                 # студии этого цвета и длины нет — сцена Blender
         got = cast(sc, ctx.shots, ctx, unit, bpm, False)
         if not got["ok"]:
