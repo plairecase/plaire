@@ -320,6 +320,8 @@ def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.
     s_win = {**s_win, "critic_scores": {k: (v or {}).get("score") for k, v in dec["scores"][dec["winner"]].items()
                                         if k in critic.CRITERIA},
              "novelty_score": ((dec["scores"][dec["winner"]].get("novelty") or {}).get("score"))}
+    from planner import voice
+    s_win = voice.judged(s_win, dec["scores"][dec["winner"]])                  # озвучить ли: решает утренняя сборка (planner/voice)
     out.update(winner=s_win["id"], script=s_win)
     return out
 

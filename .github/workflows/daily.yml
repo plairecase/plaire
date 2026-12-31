@@ -233,6 +233,27 @@ jobs:
           GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
         run: bash scripts/setup_rclone.sh
 
+      # Голос (бриф владельца 31.12): движок ставим, только если в этом запуске есть ролик с голосом. Kokoro-82M — веса Apache-2.0,
+      # модель — из релиза kokoro-onnx с проверкой суммы, лежит в кэше Actions, в репозиторий не попадает.
+      # Не встало — ролик выйдет без голоса, с пометкой в отчёте
+      - name: Нужен ли голос
+        id: voice
+        continue-on-error: true
+        run: python -m planner.voice need
+
+      - name: Кеш движка голоса
+        if: ${{ steps.voice.outputs.need == 'true' }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/kokoro
+          key: kokoro-v1.0-onnx-1
+
+      - name: Голос (Kokoro)
+        if: ${{ steps.voice.outputs.need == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: python -m audio.voice
+
       - name: Собрать ролики
         id: build
         continue-on-error: true

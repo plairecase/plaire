@@ -185,6 +185,12 @@ def call(client, spend: Spend, who: str, params: dict, est_usd: float, batch: bo
     return msg, via
 
 
+def section(text: str, name: str, on: bool) -> str:
+    """Раздел промпта между «<!-- имя -->» и «<!-- /имя -->»: on — остаётся без пометок, иначе его нет — текст ровно прежний."""
+    import re
+    return re.sub(rf"<!-- {name} -->\n(.*?)<!-- /{name} -->\n\n", (lambda m: m[1] + "\n") if on else "", text, flags=re.S)
+
+
 def system_blocks(static_text: str, ttl: str = "1h") -> list[dict]:
     """Неизменная часть промпта — один блок с кэшем (чтение кэша в 10–20 раз дешевле входа)."""
     return [{"type": "text", "text": static_text, "cache_control": {"type": "ephemeral", "ttl": ttl}}]

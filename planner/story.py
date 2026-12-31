@@ -167,10 +167,11 @@ def shape(script: dict) -> dict | None:
 
 
 def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool = False, card: bool = False,
-            plain: bool = False, tuned: dict | None = None) -> list[tuple[float, tuple]]:
+            plain: bool = False, tuned: dict | None = None, voice: dict | None = None) -> list[tuple[float, tuple]]:
     """Длины (хук, внутри, щелчок, упаковка) в шагах сетки: ролик — целые такты, склейки на долях, лучше на 1-й и 3-й.
     card — в упаковке стоит логотип, ему нужно CARD_S; plain — перед студией нет 3D-перехода, он встаёт раньше.
     tuned — музыка ведёт монтаж (planner/tune): склейки ищут удары, длины — под характер куска.
+    voice — строки ещё и произносят (planner/voice): хук и ответ успевают прозвучать на своих планах.
     → [(оценка, (a, b, c, d))], лучшие — первыми."""
     ib = 60.0 / bpm
     step, half = max(1, round(ib / unit)), max(1, round(2 * ib / unit))          # доля и полтакта в шагах сетки
@@ -180,6 +181,11 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
     need = lambda b, lo, n: max(lo, reading_s(_text(b)), lines.need_s(n, _text(b)) - SLACK_S, text_min if _text(b) else 0.0)   # noqa: E731
     lo_a, lo_b = need(b1, HOOK_S[0], 1), need(b2, INSIDE_S[0], 2)
     lo_c = max(SHUT_S[0], reading_s(_text(b3)), text_min if _text(b3) else 0.0)
+    say = (0.0, 0.0)
+    if voice:
+        from planner import voice as voice_mod
+        least, say = voice_mod.room(voice)
+        lo_a, lo_b = max(lo_a, least[0]), max(lo_b, least[1])
     top = min(TOTAL_S[1], float(script.get("max_s") or 99) + 0.1, float((tuned or {}).get("room") or 99) + 0.04)     # кусок трека короткий
     rng = lambda lo, hi: range(math.ceil(lo / unit / step - 1e-6) * step, int((hi + SLACK_S) / unit + 1e-6) + 1, step)      # noqa: E731
     out, by, rules = [], bar, (tuned or {}).get("rules") or {}
@@ -202,7 +208,8 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
                     sc = 0.6 * (a % half == 0) + 0.6 * ((a + b) % half == 0) \
                         + (1.2 if at % bar == 0 else 0.7 if at % half == 0 else 0.0) \
                         - 0.35 * abs(n * unit - best_s) - 0.5 * abs(d * unit - PACK_BEST_S) - 0.4 * max(0.0, a * unit - late_s) \
-                        - (1.5 * max(0.0, CARD_WAIT[real and not plain] + CARD_GOOD_S - d * unit) if card else 0.0)
+                        - (1.5 * max(0.0, CARD_WAIT[real and not plain] + CARD_GOOD_S - d * unit) if card else 0.0) \
+                        - 2.0 * (max(0.0, say[0] - a * unit) + max(0.0, say[1] - b * unit))        # тесно — голосу пришлось бы спешить
                     if tuned:
                         sc += tune.layout(tuned, unit, (a, b, c, d), half, bar) - 0.2 * (n % bar != 0)
                     out.append((round(sc, 3), (a, b, c, d)))
@@ -423,8 +430,8 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
         return {**no, "never": True, "why": f"{C}: нет дубля, где видно, как чехол "
                                             + ("открывают и что внутри" if not hooks else "закрывают")}
     text_min = float((getattr(ctx, "block2", None) or {}).get("text_min_s") or 0.0)
-    tuned = (getattr(ctx, "story", None) or {}).get("tune")
-    lay = layouts(script, unit, bpm, text_min, real, bool(getattr(ctx, "end_card", None)), bool(acts), tuned)
+    tuned, say = ((getattr(ctx, "story", None) or {}).get(k) for k in ("tune", "voice"))
+    lay = layouts(script, unit, bpm, text_min, real, bool(getattr(ctx, "end_card", None)), bool(acts), tuned, say)
     lay = [x for x in lay if x[1][3] * unit <= pack_s + 1e-6]
     if not lay:
         return {**no, "why": f"длина: на {bpm:.0f} BPM тексты и такты не складываются"}

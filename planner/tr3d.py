@@ -49,6 +49,12 @@ def resting(past: list, rest_after: int = REST_AFTER) -> bool:
     return len(last) == rest_after and all(last)
 
 
+def clicking() -> list[str]:
+    """Виды, в которых чехол закрывается со щелчком: в ролике с голосом их не ставим — развязка договаривает рядом с этой
+    склейкой, а щелчок голос не накрывает (planner/voice)."""
+    return [s for s in tr.SHOTS if tr.sound(s, "black")["clicks"]]
+
+
 def queue(lib: dict, color: str, past: list, sid: str, allow_open: bool = True, skip=()) -> list[str]:
     """Виды по очереди: дольше всех не бывший — первый; раскрытие чехла — только когда можно (раз в неделю); skip —
     виды, которые режиссёр попросил заменить в этом ролике."""

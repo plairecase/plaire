@@ -74,6 +74,7 @@ def script(e: dict, c: dict, cfg: dict, day: dt.date) -> dict:
     from agents import writer
     sc = writer.to_script(c, cfg, day, 0)
     return {**sc, "id": f"{day.isoformat()}_bank_{e['id']}_{c['color']}", "bank": e["id"],
+            **({"voice": {"ban": True}} if e.get("voice") is False else {}),       # герой — сам щелчок: голос закрыт (planner/voice)
             "beats": [{**b, "shows": ["shut"]} if b["role"] == "close_click" else
                       # слово, на котором стоит вся строка («…it a wallet.»); без него код берёт самое длинное
                       {**b, "accent": e["accent"]} if k == 0 and e.get("accent") else b for k, b in enumerate(sc["beats"])]}
@@ -196,7 +197,8 @@ def fallback(cfg: dict, state: dict, day: dt.date, out: dict, log: list[str]) ->
     if not got:
         log.append("Запас сценариев: ни один не подошёл — утром шаблон daily_format")
         return out
-    sc = got[0]
+    from planner import voice
+    sc = voice.judged(got[0], rows.get(got[0]["id"]))          # критик его не видел — ролик без голоса
     log.append(f"Запас сценариев: победителя нет ({out.get('why') or '—'}) — берём «{sc['bank']}»: "
                + " → ".join(f"«{x['on_screen']}»" for x in sc["beats"] if x.get("on_screen")))
     return {**out, "winner": sc["id"], "script": sc, "from_bank": sc["bank"]}
@@ -214,7 +216,7 @@ def alternate(cfg: dict, state: dict, day: dt.date, sc: dict) -> dict:
         return chk.recolour(sc, cfg, state["shots"], "cognac" if prev == "black" else "black") or sc
     places, found = anywhere(cfg, state, prev, day)
     got = build(cfg, state, day, e, [a for a in places if a[1] != prev], found)
-    return {**got[1], **{k: sc[k] for k in ("critic_scores", "novelty_score") if k in sc}} if got else sc
+    return {**got[1], **{k: sc[k] for k in ("critic_scores", "novelty_score", "voice") if k in sc}} if got else sc
 
 
 def spare(cfg: dict, state: dict, day: dt.date, sc: dict) -> dict | None:

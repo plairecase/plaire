@@ -130,6 +130,8 @@ def from_manifest(man: dict, src: str, texts: dict, folder_ids: dict, published:
             "clips": it.get("source_clips") or [], "music": (it.get("music") or {}).get("title"),
             # ИИ-агенты (задание 17.12 §2.5): формат ролика — для ротации и новизны
             "format": _format(it),
+            # бриф 31.12: характер музыки, склейки на ударах, был ли голос и почему — сравнить с удержанием (agents/stats)
+            **{k: it[k] for k in ("pace", "accents", "voice") if it.get(k)},
             "first_frame_phash": None, "folder": folder, "folder_id": fid, "file": music.rsplit("/", 1)[-1], "source": src,
         }
         out.append(rec)

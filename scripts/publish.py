@@ -180,26 +180,37 @@ def cover_public_url(cover_id: str, jid: str) -> str | None:
 from qc.text_check import short_caption  # noqa: E402
 
 
-def ig_publish(video: Path, caption: str, cover_url: str | None = None) -> dict:
+def ig_publish(video: Path, caption: str, cover_url: str | None = None, voice: bool = False) -> dict:
     try:
-        return _ig_publish(video, caption, cover_url)
+        return _ig_publish(video, caption, cover_url, voice)
     except ApiError as e:
         if not cover_url:
             raise
         log(f"  Instagram с обложкой не прошёл ({str(e)[:200]}) — публикую без своей обложки")
-        r = _ig_publish(video, caption, None)
+        r = _ig_publish(video, caption, None, voice)
         r["cover"] = "не принята Instagram"
         return r
 
 
-def _ig_publish(video: Path, caption: str, cover_url: str | None) -> dict:
+def _ig_publish(video: Path, caption: str, cover_url: str | None, voice: bool = False) -> dict:
     token, base, user = ig_conf()
     size = video.stat().st_size
     form = {"media_type": "REELS", "upload_type": "resumable", "caption": caption[:2200],
             "share_to_feed": "true", "access_token": token}
     if cover_url:
         form["cover_url"] = cover_url
-    c = http("POST", f"{base}/{IG_VER}/{user}/media", form=form)
+    c, label = None, {}
+    if voice:
+        # голос в ролике — ИИ (planner/voice): ставим метку «AI info» — параметр is_ai_generated (Meta, июнь 2026). Не примет —
+        # публикуем без неё и пишем об этом
+        try:
+            c = http("POST", f"{base}/{IG_VER}/{user}/media", form={**form, "is_ai_generated": "true"})
+            label = {"ai_label": "поставлена"}
+        except ApiError as e:
+            log(f"  Instagram: метку «ИИ» не принял ({str(e)[:200]}) — публикую без неё")
+            label = {"ai_label": "Instagram не принял — поставьте её в приложении"}
+    if c is None:
+        c = http("POST", f"{base}/{IG_VER}/{user}/media", form=form)
     cid, uri = c.get("id"), c.get("uri") or f"https://rupload.facebook.com/ig-api-upload/{IG_VER}/{c.get('id')}"
     if not cid:
         raise ApiError(f"Instagram не создал контейнер: {c}")
@@ -224,7 +235,7 @@ def _ig_publish(video: Path, caption: str, cover_url: str | None) -> dict:
         link = http("GET", f"{base}/{IG_VER}/{mid}", params={"fields": "permalink", "access_token": token}).get("permalink")
     except ApiError:
         pass
-    return {"ok": True, "media_id": mid, "url": link, "cover": "своя" if cover_url else "кадр из видео"}
+    return {"ok": True, "media_id": mid, "url": link, "cover": "своя" if cover_url else "кадр из видео", **label}
 
 
 # ---------------- TikTok ----------------
@@ -417,7 +428,7 @@ def run(publish_all: bool) -> int:
             log(f"  описание испорчено ({', '.join(bad_caps)}) — не публикую")
             video.unlink(missing_ok=True) if video else None
             video = None
-        cover_url = None
+        cover_url, voice = None, bool(job.get("voice"))     # voice: true ставит вкладка, если в папке ролика есть ai_voice.txt
         if video and job.get("cover_id") and "instagram" in (job.get("platforms") or []):
             try:
                 cover_url = cover_public_url(job["cover_id"], jid)
@@ -428,18 +439,21 @@ def run(publish_all: bool) -> int:
             for p in job.get("platforms") or []:
                 try:
                     if p == "instagram":
-                        results[p] = ig_publish(video, short_caption(job.get("caption_instagram") or ""), cover_url)
+                        results[p] = ig_publish(video, short_caption(job.get("caption_instagram") or ""), cover_url, voice)
                     elif p == "tiktok":
                         results[p] = tiktok(video, short_caption(job.get("caption_tiktok") or ""))
+                        if voice:                          # в черновик метку по API не передать — ставит человек при публикации
+                            results[p]["ai_label"] = "Есть ИИ-голос: включи метку AI-generated content"
                     elif p == "youtube":
                         from scripts import youtube
                         results[p] = youtube.publish(video, short_caption(job.get("caption_youtube") or job.get("caption_tiktok") or ""),
-                                                     jid, WORK)
+                                                     jid, WORK, voice=voice)
                     else:
                         results[p] = {"ok": False, "error": "неизвестная площадка"}
                 except Exception as e:
                     results[p] = {"ok": False, "error": str(e)[:600]}
-                log(f"  {p}: {'OK' if results[p].get('ok') else 'ошибка — ' + results[p].get('error', '')}")
+                log(f"  {p}: {'OK' if results[p].get('ok') else 'ошибка — ' + results[p].get('error', '')}"
+                    + (f"; метка ИИ: {results[p]['ai_label']}" if results[p].get("ai_label") else ""))
             video.unlink(missing_ok=True)
         ok = bool(results) and all(r.get("ok") for r in results.values())
         failed += 0 if ok else 1
