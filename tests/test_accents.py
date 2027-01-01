@@ -170,6 +170,10 @@ def test_a_trial_is_one_script_on_several_tracks():
     kinds = {"a.mp3": "energetic", "b song.mp3": "calm", "c.mp3": "calm"}
     assert trial.queue("calm", list(kinds), kinds) == ["b song.mp3", "c.mp3"]
     assert trial.queue("Song", list(kinds), kinds) == ["b song.mp3"]
+    assert trial.pinned("Song", ["b song.mp3"]) == ["b song.mp3"]                     # назвали трек — играет он, и только он
+    assert trial.pinned("calm", ["b song.mp3", "c.mp3"]) == [] == trial.pinned(None, [])
+    with pytest.raises(ValueError, match="нет"):
+        trial.pinned("nope", [])
 
 
 def test_the_file_is_checked_not_the_plan(tmp_path):

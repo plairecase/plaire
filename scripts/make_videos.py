@@ -1212,13 +1212,17 @@ def main(argv=None) -> int:
     edges_ = ((tune or {}).get("pace") or {}).get("edges") or pace_mod.EDGES
     kinds_ = {n_: pace_mod.of_track(mentry(n_), edges_) for n_ in tracks_pool} if tune else {}
 
+    pinned_: list[str] = []                              # проба на названном треке: другие не берём
+
     def line_up(sc_: dict) -> None:
         """Очередь треков под этот ролик: проба — трек того характера, который просили; ролик по сценарию — темп сценария
         (visual_pack.pace) чуть поднимает подходящие треки, разнообразие важнее (audio/variety.WISH)."""
         want_ = sc_.get("try_track")
+        pinned_.clear()
         if want_:
             ctx.tune = {**tune, "only": want_ if want_ in pace_mod.KINDS else None} if tune else None
             ready_ = trial_mod.queue(want_, queue_, kinds_)
+            pinned_.extend(trial_mod.pinned(want_, ready_))
             print(f"  проба «{want_}»: треков {len(ready_)}", flush=True)
             tracks_pool[:] = [n_ for n_ in ready_ if n_ not in broken][::-1]
         elif tune and tune.get("pace"):
@@ -1242,7 +1246,7 @@ def main(argv=None) -> int:
             return least_words()
         vocal_seen = 0                                   # треков со словами за этот вызов
         if not tracks_pool and not quiet_:               # треков меньше, чем роликов — повторяем
-            tracks_pool.extend(t for t in all_tracks if t not in broken)
+            tracks_pool.extend(t for t in all_tracks if t not in broken and (not pinned_ or t in pinned_))
         while tracks_pool:
             name = tracks_pool.pop()
             try:
@@ -2995,6 +2999,7 @@ def main(argv=None) -> int:
         tries = max(1, len(all_tracks) if room is None else len(tracks_pool)) if mode_ == "music" else 1
         keep = None                                       # повтор из-за кадров — трек тот же
         looked, since, built = [], 0, None                # музыка ведёт: что собралось на просмотренных треках
+        many_ = min(tune_mod.TRACKS, len(pinned_) or tune_mod.TRACKS)
         for k_ in range(tries):
             # 17.12: на каждый повтор подбора кадров брался новый трек — треки без слов ушли на неудачные попытки,
             # ролик вышел с треком со словами. Новый трек — только когда мешает сам трек (темп, длина)
@@ -3024,7 +3029,7 @@ def main(argv=None) -> int:
                     tried.append(str(e)[:160])
                 if looked:                                # уже есть собранный: ещё трек или лучший из просмотренных
                     since += 1
-                    if len(looked) + since < tune_mod.TRACKS and k_ + 1 < tries:
+                    if len(looked) + since < many_ and k_ + 1 < tries:
                         continue
                     break
                 # длина бита = доли × темп: на медленном треке кадр может не хватить по длине → другой трек
@@ -3110,7 +3115,7 @@ def main(argv=None) -> int:
                 hit_ = tune_mod.hits(built.props, track.marks, built.sfx, ctx.fps)
                 looked.append((tune_mod.rank(hit_), -len(looked), built, track, tpath))
                 print(f"  {track.title}: {tune_mod.line(hit_)}", flush=True)
-                if not tune_mod.met(hit_) and len(looked) + since < tune_mod.TRACKS and k_ + 1 < tries:
+                if not tune_mod.met(hit_) and len(looked) + since < many_ and k_ + 1 < tries:
                     continue                              # склейки не легли на удары — следующий трек, не больше трёх
             break
         if room is not None and not looked and (track is None or built is None):

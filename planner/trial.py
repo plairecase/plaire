@@ -56,6 +56,16 @@ def scripts(t: dict, sc: dict) -> list[dict]:
     return [{**sc, "id": f"{sc['id']}_{i}", "take_id": sc["id"], "compare_group": GROUP, "try_track": x} for i, x in enumerate(t["tracks"], 1)]
 
 
+def pinned(want: str | None, ready: list[str]) -> list[str]:
+    """Треки, которыми проба и ограничена: назвали кусок имени файла — другая музыка не заиграет, даже если склейки легли мимо
+    ударов (1.01: пару «старое начало — новое» собрало на двух разных песнях). Просили характер или день — не ограничиваем."""
+    if not want or want in pace.KINDS:
+        return []
+    if not ready:
+        raise ValueError(f"проба: трека с «{want}» в имени в папке Music нет")
+    return list(ready)
+
+
 def queue(want: str, names: list[str], kinds: dict[str, str | None]) -> list[str]:
     """Треки этой пробы по порядку очереди: нужного характера или с таким куском имени."""
     return [n for n in names if (kinds.get(n) == want if want in pace.KINDS else want.lower() in n.lower())]
