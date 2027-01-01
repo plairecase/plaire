@@ -215,7 +215,7 @@ def load_shots(index: dict, cfg: dict) -> list[dict]:
             continue                                      # тот же файл под другим именем (… 2.MP4)
         seen_sig.add(sig)
         cut_ranges = [*((cfg.get("exclude_ranges") or {}).get(f["name"]) or []), *(saw.get("bad") or [])]
-        if scheme_mod.on():                               # с чего ещё может начаться ролик (planner/scheme)
+        if scheme_mod.on() or (cfg.get("schemes") or {}).get("enabled"):     # с чего ещё может начаться ролик (planner/scheme)
             out += seen_mod.openings(f, cut_ranges)
         # дубль просмотрен глазами (22.12, qc/seen.json) — планы по действиям вместо кусков равной длины
         mine = seen_mod.cuts(f, lambda b_: sharp_enough(b_, th), cut_ranges)

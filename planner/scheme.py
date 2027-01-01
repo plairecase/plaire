@@ -19,7 +19,7 @@ from __future__ import annotations
 from qc import inside, seen
 
 OPEN, TAKEN, SHOWN = "open", "taken", "shown"
-STATE = {"on": False}
+STATE = {"on": False, "rest_days": 0}
 OUT_S = (0.25, 0.9)          # taken: от первого кадра до чехла в кадре — рука успевает войти в карман, но не тянет
 OUT_BEST = 0.5
 LIFT_S = (0.15, 0.9)         # taken: сколько во втором плане видно, как чехол открывают, до «внутри видно»
@@ -41,11 +41,23 @@ def use(cfg: dict, trial: bool = False) -> bool:
     """Включить схемы для этого запуска: config.schemes.enabled, а в пробе — и preview."""
     c = (cfg or {}).get("schemes") or {}
     STATE["on"] = bool(c.get("enabled") or (trial and c.get("preview")))
+    STATE["rest_days"] = int(c.get("rest_days") or 0)
     return STATE["on"]
 
 
 def on() -> bool:
     return bool(STATE["on"])
+
+
+def rest_days(usual: int) -> int:
+    """Сколько дней не начинать ролик с той же съёмки (владелец 01.01: «не повторял начало две недели»)."""
+    return max(usual, STATE["rest_days"]) if on() else usual
+
+
+def awake(found: list[dict]) -> list[dict]:
+    """Сцены дня (agents/scenes.ready), с которых ролик давно не начинался. Чёрных начал меньше, чем коньячных: если весь цвет
+    отдыхает, цвет через день уступает — повтор начала заметнее. Отдыхают все — выбирают как раньше, самую давнюю."""
+    return on() and [x for x in found if not x["rest"] and x["joined"]] or found
 
 
 def of(script: dict | None) -> str:
@@ -157,4 +169,4 @@ def fond(kind: str, h: dict, e: dict) -> float:
     return SAME * (kind == SHOWN and seen.who(e["file"]["name"]) in (h["shot"]["mark"].get("then") or ()))
 
 
-__all__ = ["OPEN", "TAKEN", "SHOWN", "use", "on", "of", "plain", "heads", "window", "note", "starts", "middles", "closing", "joined", "fond"]
+__all__ = ["OPEN", "TAKEN", "SHOWN", "use", "on", "rest_days", "awake", "of", "plain", "heads", "window", "note", "starts", "middles", "closing", "joined", "fond"]

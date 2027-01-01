@@ -3,6 +3,7 @@
 Владелец 01.01 «Начинай с 1,2,3»: причина купить, цена в конце, меньше повторов. Пока всё это — только в пробах.
 """
 import copy
+import datetime as dt
 import json
 import random
 from pathlib import Path
@@ -24,9 +25,9 @@ TABLE = {"scheme": "shown", "start": 0.0, "end": 6.0, "hook": [0.0, 6.0], "speed
 
 @pytest.fixture(autouse=True)
 def switched_on():
-    scheme.STATE["on"] = True
+    scheme.STATE.update(on=True, rest_days=14)
     yield
-    scheme.STATE["on"] = False
+    scheme.STATE.update(on=False, rest_days=0)
 
 
 def start(fid, letters, mark, color, box=(0.55, 0.75), flow=8.0, **k):
@@ -153,7 +154,7 @@ def test_trial_texts_wait_for_the_owner():
     for k in ("walletbends", "openclosed"):
         assert rows[k]["trial"] is True and len(rows[k]["scenes"]) == 1
     state = {"archive": [], "used": {"days": []}, "bank": {}}
-    assert not {e["id"] for e in bank.queue(state, __import__("datetime").date(2027, 1, 12))} & {"walletbends", "openclosed"}
+    assert not {e["id"] for e in bank.queue(state, dt.date(2027, 1, 12))} & {"walletbends", "openclosed"}
 
 
 def test_scene_of_the_day_offers_the_scheme_only_when_it_is_on(monkeypatch):
@@ -183,6 +184,22 @@ def test_price_stands_in_the_rows_the_card_already_has():
     assert brand["price"] == "€29" and brand["shipping_short"] == "Free EU shipping"
     tsx = (Path(__file__).parents[1] / "remotion/src/components/EndFrame.tsx").read_text(encoding="utf-8")
     assert "${spec.what} · ${spec.cost}" in tsx and "${spec.site} · ${spec.ship}" in tsx
+
+
+def test_the_same_footage_does_not_open_two_videos_in_two_weeks():
+    day = dt.date(2027, 1, 20)
+    days = [{"date": "2027-01-08", "first_shots": ["F~rev#0.10-4.60"], "segments": ["F~rev#0.10-4.60"]}]
+    far = story.memory(days, day)
+    assert far["hooks"] == [(12, {"F~rev"})] and story._began("F", {"F~rev"}) and not story._began("G", {"F~rev"})
+    assert story.memory(days, day + dt.timedelta(days=2))["hooks"][0][0] == 14 and not story.memory(days, day + dt.timedelta(days=2))["chains"]
+    assert not story.memory(days, day + dt.timedelta(days=3))["hooks"]
+    rows = [{"id": i, "color": c, "rest": r, "joined": j} for i, c, r, j in
+            (("a", "black", True, True), ("b", "cognac", False, True), ("c", "black", False, False))]
+    assert [x["id"] for x in scheme.awake(rows)] == ["b"]                                       # весь чёрный отдыхает — цвет уступает
+    assert scheme.awake(rows[:1]) == rows[:1]                                                   # отдыхают все — выбирают как раньше
+    scheme.STATE["on"] = False
+    assert scheme.awake(rows) == rows and scheme.rest_days(5) == 5 and not story._began("F", {"F~rev"})
+    assert CFG["schemes"]["rest_days"] == 14
 
 
 def test_random_is_not_needed():

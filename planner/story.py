@@ -120,9 +120,11 @@ def memory(days: list[dict], today) -> dict:
     from planner import hybrid
     from render3d import transitions as tr
     out = {"hooks": [], "chains": [], "opens": [], "swept": []}
-    for d in lately(days, today, MEMORY_DAYS):
+    for d in lately(days, today, scheme.rest_days(MEMORY_DAYS)):
         age = _age(d, today)
         out["hooks"].append((age, {str(x).split("#")[0] for x in d.get("first_shots") or []}))
+        if age > MEMORY_DAYS:                                # дальше помним только начала
+            continue
         out["chains"].append((age, [str(x).split("#")[0] for x in d.get("segments") or []]))
         if any(set(d.get(k) or []) & set(opening) for k, opening in
                (("scenes3d", hybrid.OPEN_SCENES), ("mid3d", hybrid.OPEN_MID), ("tr3d", tr.OPENING))):
@@ -388,6 +390,11 @@ def _open_at(s: dict, x: float, d: float, same: bool) -> float | None:
 
 
 # ------------------------------------------------------------------ подбор цепочки
+def _began(fid: str | None, ids) -> bool:
+    """С этого дубля уже начинали; включены схемы (planner/scheme) — и с него же задом наперёд: съёмка та же."""
+    return fid in ids or bool(fid) and scheme.on() and seen.base(fid) in {seen.base(x) for x in ids}
+
+
 def _worth(s: dict, ctx, first: bool, sid: str) -> float:
     """Чего стоит дубль сам по себе: красота, уроки проверок, давно ли был. Случайности нет — при равенстве id сценария."""
     from agents.lessons import shot_bonus
@@ -403,8 +410,9 @@ def _worth(s: dict, ctx, first: bool, sid: str) -> float:
     if first:
         sc -= 6 * caster.worn_first(ctx, s)
         for age, ids in (getattr(ctx, "story", None) or {}).get("hooks") or []:
-            if s["file"]["id"] in ids and 0 < age <= MEMORY_DAYS:
-                sc -= 8 * (1 - age / (MEMORY_DAYS + 1))
+            far = scheme.rest_days(MEMORY_DAYS)
+            if _began(s["file"]["id"], ids) and 0 < age <= far:
+                sc -= 8 * (1 - age / (far + 1))
     return sc
 
 

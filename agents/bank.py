@@ -181,9 +181,10 @@ def anywhere(cfg: dict, state: dict, avoid: str | None, day: dt.date) -> tuple[l
     """Где формат запаса вообще собирается — для запасного выхода: без ротации форматов, но цвет — не вчерашний.
     → (места (формат, цвет, мир), сцены дня — пусто, если дубли глазами не просмотрены)."""
     from agents import scenes
+    from planner import scheme
     fmt, found = fm.catalogue(cfg)[FORMAT], []
     if scenes.on(cfg, state["shots"]):
-        found = scenes.ready(state["shots"], (state.get("used") or {}).get("days") or [], day)
+        found = scheme.awake(scenes.ready(state["shots"], (state.get("used") or {}).get("days") or [], day))
         found = [x for c in scenes.RU for x in scenes.fresh([y for y in found if y["color"] == c])]
     ok = scenes.places(found, {FORMAT: fmt}) or [(FORMAT, c, w) for c in ("cognac", "black") for w in fm.worlds_of(fmt)
                                                  if fm.feasible(state["shots"], FORMAT, fmt, c, w)[0]]

@@ -29,7 +29,7 @@ from agents import checks as chk  # noqa: E402
 from agents import scenes as scenes_mod  # noqa: E402
 from agents import similarity as sim  # noqa: E402
 from audio import live_voice  # noqa: E402
-from planner import voice  # noqa: E402
+from planner import scheme, voice  # noqa: E402
 
 
 def inventory(shots: list[dict], recent_files: set) -> dict:
@@ -101,6 +101,7 @@ def load_state(drive, cfg: dict, day: dt.date | None = None) -> dict:
         for name in ("clips_index.json", "3d_library/manifest.json", "used.json", vis.MEMORY, inside.MAP, "editor_lessons.json",
                      "agents/trends.json", "agents/reference_notes.json", "agents_budget.json", bank.MEMORY, "calendar.json"):
             drive.soon("read_json", f"{st}/{name}")
+    scheme.use(cfg)                                      # с чего ролик может начаться — как утром
     index = drive.read_json(f"{st}/clips_index.json", {})
     shots = load_shots(index, cfg) if index else []
     try:                                                 # 3D-сцены, которые бывают серединой ролика, — те же, что утром

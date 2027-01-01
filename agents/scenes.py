@@ -129,7 +129,7 @@ def ready(shots: list[dict], days: list[dict] | None = None, day: dt.date | None
         # щелчок — в тех же руках, что открывали; иначе это другое место, и ролик «в куче»
         joined = sum(scheme.joined(kind, g["chosen"][0]["shot"], g["chosen"][2]["shot"]) != "other" for g in got) >= len(TEMPOS) / 2
         st, see = stage(name) if kind == scheme.OPEN else seen.opening(name, kind)["stage"], day_scenes.SEE.get(act, {}) if act else {}
-        shown = [age for age, ids in hooks if _id(shots, name) in ids]
+        shown = [age for age, ids in hooks if story._began(_id(shots, name), ids)]
         near = [age for age, ids in hooks if any(where.get(k) == spot(st) for k in ids)]
         same = [s for s in shots if caster.v(s).get("color") == color]
         looks = [see.get(k) or stage(n).get(k) or d for n, k, d in zip(names, ("open", "inside", "shut"), DEFAULT)]
@@ -140,7 +140,7 @@ def ready(shots: list[dict], days: list[dict] | None = None, day: dt.date | None
                     "act3d": act, "whole": len({seen.base(n) for n in names}) == 1, "joined": joined, "score": round(max(g["score"] for g in got), 2), "words": short,
                     "lone": bool(act) and kind == scheme.OPEN and not shown and not story.closes(got[0]["chosen"][0]["shot"], same),
                     "age": min(shown, default=None), "new": seen.auto(name) and not shown,
-                    "rest": any(age <= FRESH_DAYS for age in shown) or any(age <= PLACE_DAYS for age in near)})
+                    "rest": any(age <= scheme.rest_days(FRESH_DAYS) for age in shown) or any(age <= PLACE_DAYS for age in near)})
     return sorted(out, key=lambda x: (x["rest"], not x["joined"], -x["score"], x["id"]))
 
 
@@ -192,7 +192,7 @@ def fresh(found: list[dict]) -> list[dict]:
     for ok in (lambda x: x.get("new") and x["joined"] and not x["rest"], lambda x: x.get("lone"), lambda x: not x["rest"] and x["joined"], lambda x: not x["rest"]):
         if any(ok(x) for x in found):
             return [x for x in found if ok(x)]
-    ago = lambda x: FRESH_DAYS + 1 if x.get("age") is None else x["age"]                                  # noqa: E731
+    ago = lambda x: scheme.rest_days(FRESH_DAYS) + 1 if x.get("age") is None else x["age"]                                  # noqa: E731
     return [x for x in found if ago(x) == max(map(ago, found))]
 
 
