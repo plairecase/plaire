@@ -205,7 +205,18 @@ def test_the_label_is_only_for_a_machine_voice():
     assert "живой" in voice.line({"on": True, "name": "live", "why": "-"})
     from planner import release
     src = (ROOT / "scripts/make_videos.py").read_text(encoding="utf-8")
-    assert src.count("voice_mod.LABEL") == src.count("voice_mod.synthetic(") == 2 and "voice.synthetic(" in Path(release.__file__).read_text(encoding="utf-8")
+    assert src.count("voice_mod.label(") == 2 and "voice_mod.LABEL" not in src and "voice.label(" in Path(release.__file__).read_text(encoding="utf-8")
+
+
+def test_the_owner_decides_about_the_label():
+    """01.01: «Включи тот голос, который был до этого. Просто я не буду ставить ИИ метку»."""
+    real = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+    ai, man = {"on": True, "name": "af_heart"}, {"on": True, "name": "live"}
+    assert real["voice"]["enabled"] and not voice.live(voice.settings(real)) and voice.settings(real)["name"] == "af_heart"
+    assert real["voice"]["label"] is False and voice.label(real, ai) == ""
+    on = {**real, "voice": {k: x for k, x in real["voice"].items() if k != "label"}}                # не сказано — метка нужна
+    assert voice.label(on, ai) == voice.LABEL and voice.label(on, man) == voice.label(on, {"on": False}) == voice.label(on, None) == ""
+    assert "af_heart" in voice.line({**ai, "why": "-"})                         # в отчёте голос назван, как есть
 
 
 def test_agents_are_not_asked_about_a_voice_they_cannot_give():

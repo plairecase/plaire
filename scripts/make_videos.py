@@ -3494,8 +3494,8 @@ def main(argv=None) -> int:
             (up / "caption_instagram.txt").write_text(caps["instagram"] + "\n", encoding="utf-8")
             if caps.get("pinned_comment"):
                 (up / "pinned_comment.txt").write_text(caps["pinned_comment"] + "\n", encoding="utf-8")
-            if voice_mod.synthetic(getattr(r["plan"], "voice", None)):   # вкладка публикаций и scripts/publish узнают голос по нему
-                (up / voice_mod.MARK).write_text(voice_mod.LABEL + "\n", encoding="utf-8")
+            if label_ := voice_mod.label(cfg, getattr(r["plan"], "voice", None)):   # вкладка публикаций и scripts/publish узнают голос по нему
+                (up / voice_mod.MARK).write_text(label_ + "\n", encoding="utf-8")
             if (src_dir / voice_mod.PLAIN).exists():                     # проба :pair — тот же ролик без голоса
                 shutil.copy2(src_dir / voice_mod.PLAIN, up / voice_mod.PLAIN)
             if r["errors"]:                               # причины — только в отчёте и манифесте (файла qc.txt нет)
@@ -3707,7 +3707,7 @@ def main(argv=None) -> int:
                f"звук {p.audio_mode}" + (f"; замечания монтажа: {'; '.join(p.notes)}" if p.notes else "")),
               f"- исходники: " + ", ".join(sorted({s.name for s in p.segments})),
               *(f"- {x_}" for x_ in getattr(p, "tune_lines", None) or []),
-              *([f"- {voice_mod.line(p.voice)}"] + ([f"- **{voice_mod.LABEL}** (в TikTok — при публикации черновика)"] if voice_mod.synthetic(p.voice) else [])
+              *([f"- {voice_mod.line(p.voice)}"] + ([f"- **{label_}** (в TikTok — при публикации черновика)"] if (label_ := voice_mod.label(cfg, p.voice)) else [])
                 if getattr(p, "voice", None) else []),
               "- чехол в кадре: " + ("; ".join(getattr(p, "visible_notes", None) or []) or "во всех планах ✅"),
               f"- звук: {snd}; SFX: " + (", ".join(f"{c['kind']} «{c['file']}» {c['t']:.1f} с" for c in p.sfx) or "нет"),
