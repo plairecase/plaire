@@ -200,7 +200,8 @@ def test_the_same_footage_does_not_open_two_videos_in_two_weeks():
     rows = [{"id": i, "color": c, "rest": r, "joined": j} for i, c, r, j in
             (("a", "black", True, True), ("b", "cognac", False, True), ("c", "black", False, False))]
     assert [x["id"] for x in scheme.awake(rows)] == ["b"]                                       # весь чёрный отдыхает — цвет уступает
-    assert scheme.awake(rows[:1]) == rows[:1]                                                   # отдыхают все — выбирают как раньше
+    old = [{"id": i, "rest": True, "joined": j, "age": n} for i, j, n in (("w", True, 7), ("x", True, 14), ("y", False, 13), ("z", True, 9), ("v", True, 3))]
+    assert [x["id"] for x in scheme.awake(old)] == ["x", "z", "w"] and scheme.awake(rows[2:]) == rows[2:]        # отдыхают все — самые давние
     scheme.STATE["on"] = False
     assert scheme.awake(rows) == rows and scheme.rest_days(5) == 5 and not story._began("F", {"F~rev"})
     assert CFG["schemes"]["rest_days"] == 14

@@ -22,6 +22,7 @@ OPEN, TAKEN, SHOWN = "open", "taken", "shown"
 STATE = {"on": False, "rest_days": 0}
 OUT_S = (0.25, 0.9)          # taken: от первого кадра до чехла в кадре — рука успевает войти в карман, но не тянет
 OUT_BEST = 0.5
+OLDEST = 3                   # отдыхают все сцены — из стольких самых давних выбирают цвет и текст
 LIFT_S = (0.15, 0.9)         # taken: сколько во втором плане видно, как чехол открывают, до «внутри видно»
 WINDOW = {TAKEN: 4.0}        # «внутри видно» ≥ 1 с — в первые столько секунд: сначала чехол ещё надо достать
 SAME = 6.0                   # shown: закрывают руки, которые подходят к первому плану (openings: then)
@@ -56,8 +57,12 @@ def rest_days(usual: int) -> int:
 
 def awake(found: list[dict]) -> list[dict]:
     """Сцены дня (agents/scenes.ready), с которых ролик давно не начинался. Чёрных начал меньше, чем коньячных: если весь цвет
-    отдыхает, цвет через день уступает — повтор начала заметнее. Отдыхают все — выбирают как раньше, самую давнюю."""
-    return on() and [x for x in found if not x["rest"] and x["joined"]] or found
+    отдыхает, цвет через день уступает — повтор начала заметнее. Отдыхают все (1.01 годных начал 11, а отдых — 14 дней) —
+    OLDEST самых давних: иначе ради цвета через день брали сумку недельной давности, когда машина стояла две недели."""
+    if not on():
+        return found
+    got = [x for x in found if not x["rest"] and x["joined"]]
+    return got or sorted((x for x in found if x["joined"]), key=lambda x: -(x.get("age") or 0))[:OLDEST] or found
 
 
 def of(script: dict | None) -> str:
