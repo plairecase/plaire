@@ -514,7 +514,9 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
     for bt, s, x, n in zip(beats, (h, m, e), (xa, xb, xc), (a, b, c)):
         n_s = n * unit
         chosen.append({"beat": bt, "shot": s, "src_start": round(x, 3), "dur": round(n_s, 3), "preroll": 0.0,
-                       "need": caster.need_of(bt), "claim_win": True, "guest": link(h, s) in ("studio", "other"),
+                       "need": caster.need_of(bt), "claim_win": True,
+                       # 3D-сцена только под щелчок — задуманная смена места, как и студия (проба 1.01: «world_consistency»)
+                       "guest": link(h, s) in ("studio", "other") or bool(s.get("lib3d") and not m.get("lib3d")),
                        "fresh_overlap": round(caster.overlap(ctx, s, x, x + n_s), 2), "locked": True,
                        **({"proof": True} if prev is None else
                           # взгляд внутрь — в студии, потом снова те же руки: это склейка, а не продолжение кадра

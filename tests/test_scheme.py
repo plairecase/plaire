@@ -87,6 +87,8 @@ def test_case_is_taken_out_then_opened_in_the_same_take_and_snaps_shut_in_3d():
     assert abs(beat - round(beat)) * 0.5 <= 0.05                                                                    # щелчок — в долю
     assert c2["act"] == "shut" and not tune.hidden(c2)                                                              # склейка перед 3D видна
     assert p.props["clips"][3].get("pack")
+    p.script = {**sc, "proof": "hook"}
+    assert script_video.checks(p, 0.5)["world_consistency"]                                                         # 3D под щелчок задумано
 
 
 def test_proof_window_is_longer_while_the_case_is_still_in_the_pocket():
