@@ -46,6 +46,7 @@ from planner import lines as lines_mod       # noqa: E402
 from render import front as front_mod           # noqa: E402
 from render import stretch as stretch_mod       # noqa: E402
 from planner import story as story_mod         # noqa: E402
+from planner import scheme as scheme_mod       # noqa: E402
 from planner import trial as trial_mod         # noqa: E402
 from planner import tune as tune_mod           # noqa: E402
 from planner import voice as voice_mod         # noqa: E402
@@ -214,6 +215,8 @@ def load_shots(index: dict, cfg: dict) -> list[dict]:
             continue                                      # тот же файл под другим именем (… 2.MP4)
         seen_sig.add(sig)
         cut_ranges = [*((cfg.get("exclude_ranges") or {}).get(f["name"]) or []), *(saw.get("bad") or [])]
+        if scheme_mod.on():                               # с чего ещё может начаться ролик (planner/scheme)
+            out += seen_mod.openings(f, cut_ranges)
         # дубль просмотрен глазами (22.12, qc/seen.json) — планы по действиям вместо кусков равной длины
         mine = seen_mod.cuts(f, lambda b_: sharp_enough(b_, th), cut_ranges)
         if mine is not None:
@@ -678,6 +681,8 @@ CARD_NOTE = ("The last ~1.5-2.4 s is the brand end card on purpose: the PLAIRE l
              "over the last shot (on dark footage with a soft dark gradient at the top); the case stays visible below. The owner "
              "asked for this call to action. The loop back to the first shot was removed on purpose (the owner disliked the start "
              "repeating at the end).")
+PRICE_NOTE = ("The end card also gives the price and the shipping ({cost}, {ship}): both are true and approved by the owner. They are the only "
+              "numbers allowed on screen.")
 
 
 def has_card(p) -> bool:
@@ -734,13 +739,16 @@ def shot_notes(p) -> list[str]:
     """Что в ролике задумано — режиссёру и простой проверке: смены места, 3D, карточка конца, мало надписей."""
     if told(p):
         act = next((str(c.get("lib3d")) for c in p.props.get("clips") or [] if c.get("act")), None)
-        out = [story_mod.act_note(act.rsplit("_", 1)[0]) if act else story_mod.NOTE]
+        out = [story_mod.act_note(act.rsplit("_", 1)[0] if act else None, getattr(p, "script", None))]
     else:
         out = [n for ok, n in ((proof_jump(p), PROOF_NOTE), (guest_shot(p), PLACE_NOTE), (cut_scene(p), cutaway_mod.NOTE)) if ok]
     if tr3d_mod.busy(p.props):
         out.append(tr3d_mod.NOTE)
     if has_card(p):
         out.append(CARD_NOTE)
+        ef = p.props["endFrame"]
+        if ef.get("cost"):
+            out.append(PRICE_NOTE.format(cost=ef["cost"], ship=ef.get("ship")))
     if getattr(p, "block2", False):
         out.append(block2_mod.TEXT_NOTE)
     return out
@@ -971,6 +979,8 @@ def main(argv=None) -> int:
     agents_arg = agents_src == "day"
     trial = trial_mod.parse(args.scripts)                  # пробы на разной музыке: только в них действует preview новых правил
     tune = tune_mod.settings(cfg, bool(trial))             # музыка ведёт монтаж (бриф 31.12); None — всё как раньше
+    if scheme_mod.use(cfg, bool(trial)):
+        print("  схемы ролика: включены — чехол открывают, достают или он раскрыт с первого кадра", flush=True)
     say = voice_mod.settings(cfg, bool(trial and trial.get("voice")))      # озвучка (бриф 31.12, planner/voice); None — её нет
     if agents_src and not (daily and agents_cfg.get("enabled")):
         folder = "_agents_TEST"
@@ -1729,7 +1739,7 @@ def main(argv=None) -> int:
                 media.cut(src_, sg.src_start, sg.src_dur, REMOTION / "public" / rel,
                           cfg["render"]["fps"], cfg["render"]["crf"], sg.hdr, sg.bbox, cfg["render"]["hdr_tonemap"],
                           stabilize=stab_, reverse=sg.reverse, zoom=sg.zoom, quality=q_, info=info_,
-                          exposure=sg.exposure)
+                          exposure=sg.exposure, speed=max(1.0, getattr(sg, "slow", 1.0) or 1.0))
                 qa_add(time.time() - ta_) if q_ else None
             if q_ is not None:
                 p.quality_clips.append({"clip": rel.split("/")[-1].split(".")[0], "shot": sg.shot_id.split("@")[-1],
@@ -2511,12 +2521,16 @@ def main(argv=None) -> int:
         if card_logo is None and not args.local and hyb_cfg.get("logo_url"):
             from render import logo as logo_mod
             card_logo = logo_mod.fetch(hyb_cfg["logo_url"], REMOTION / "public" / "brand_logo" / "plaire.png")
-        ctx.end_card = {"site": (json.loads((ROOT / "brand.json").read_text()).get("product") or {}).get("site") or "",
+        brand_ = json.loads((ROOT / "brand.json").read_text()).get("product") or {}
+        cost_ = card_cfg.get("price") or {}               # цена и доставка (владелец 01.01): пока — только в пробах
+        cost_ = bool(cost_.get("enabled") or (trial and cost_.get("preview")))
+        ctx.end_card = {"site": brand_.get("site") or "", **({"cost": brand_["price"], "ship": brand_["shipping_short"]} if cost_ else {}),
                         "logo": "brand_logo/plaire.png" if card_logo else None,
                         "aspect": (card_logo or {}).get("aspect"), "what": card_cfg.get("what") or None,
                         "cta": card_cfg.get("cta") or None}
         print(f"  карточка конца: включена; логотип — {'файл владельца' if card_logo else 'векторный PLAIRE'}"
-              + "".join(f"; {name_} «{card_cfg[k_]}»" for k_, name_ in (("what", "под ним"), ("cta", "кнопка")) if card_cfg.get(k_)), flush=True)
+              + "".join(f"; {name_} «{card_cfg[k_]}»" for k_, name_ in (("what", "под ним"), ("cta", "кнопка")) if card_cfg.get(k_))
+              + (f"; цена {brand_['price']}, {brand_['shipping_short']}" if cost_ else ""), flush=True)
     # Блок 2 (критик 21.12): 2–3 надписи, одна система шрифта, звук только на событиях — block2.enabled для роликов
     # дня, block2.preview — только в тестовых прогонах (preview:…), пока не проверено
     ctx.block2 = block2_mod.settings(cfg, preview)

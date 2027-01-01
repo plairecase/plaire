@@ -90,6 +90,8 @@ def seek(start: float, fps: int, speed: float = 1.0) -> tuple[float, str, str]:
     if speed < 0.999:                                    # слоумо само ставит первый кадр в ноль
         return start, "", f"fps={fps}"
     at = round(max(0.0, start - LEAD_S), 3)
+    if speed > 1.001:                                    # быстрее снятого (planner/scheme): кадры те же, идут чаще
+        return at, f"setpts=(PTS-({start - at - TIE / fps:.5f})/TB)/{speed:.4f},", f"fps={fps}:start_time=0"
     return at, f"setpts=PTS-({start - at - TIE / fps:.5f})/TB,", f"fps={fps}:start_time=0"
 
 

@@ -114,8 +114,9 @@ def test_entries_are_all_different():
     assert len(ITEMS) >= 30
     for k in ("id", "hook", "caption", "pinned"):
         assert len({e[k].lower() for e in ITEMS}) == len(ITEMS), k
-    seen, texts = [], [e["hook"].replace(" / ", " ") for e in ITEMS]
-    for e in ITEMS:                                                          # и не похожи по правилу архива
+    row = [e for e in ITEMS if not e.get("trial")]                          # текст пробы в очереди не стоит: рядом с похожим не выйдет
+    seen, texts = [], [e["hook"].replace(" / ", " ") for e in row]
+    for e in row:                                                            # и не похожи по правилу архива
         t = e["hook"].replace(" / ", " ")
         assert checks.similar(t, seen, CFG["agents"]["similarity"]["hook_tfidf"], None, texts) is None, t
         seen.append((e["id"], t))

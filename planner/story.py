@@ -26,7 +26,7 @@ import zlib
 
 from agents import caster
 from agents.beats import BEATS, LOOP_ALIASES, reading_s
-from planner import lines, rows, tune
+from planner import lines, rows, scheme, tune
 from qc import claims as claims_mod
 from qc import inside, seen
 from render import front, stretch
@@ -85,10 +85,12 @@ WORDS = ("The captions never move: every caption stands at the same height, its 
 NOTE = ONE + WORDS                                             # режиссёру: что задумано (scripts/make_videos: shot_notes)
 
 
-def act_note(shot: str) -> str:
-    """Режиссёру про ролик с 3D-серединой: что происходит именно в этой сцене."""
+def act_note(shot: str | None, script: dict | None = None) -> str:
+    """Режиссёру, что задумано: ролик с 3D-серединой — что происходит именно в этой сцене, другая схема — с чего он
+    начинается (planner/scheme)."""
     from render3d import day_scenes
-    return ACT.format(scene=day_scenes.SHOWN[shot]) + WORDS
+    scene = day_scenes.SHOWN[shot] if shot else None
+    return (scheme.note(script, scene) or (ACT.format(scene=scene) if scene else ONE)) + WORDS
 
 
 def settings(cfg: dict, preview: bool = False) -> dict | None:
@@ -227,10 +229,11 @@ def closers(ctx, script: dict) -> list[dict]:
     """Сцены библиотеки (render3d/day_scenes), где раскрытый чехол этого цвета сам закрывается, — в виде планов. Руки
     открывают чехол в съёмке, дальше «внутри» и щелчок идут одним куском 3D, в конце — снова съёмка.
     script["act3d"] — как решил вечер (agents/scenes): имя сцены, под которую написаны строки, или False — под съёмку; не
-    решено — сцена отдыхает, если раскрытый чехол в 3D был в последние SCENE_DAYS дней."""
+    решено — сцена отдыхает, если раскрытый чехол в 3D был в последние SCENE_DAYS дней (у схемы taken 3D показывает только
+    щелчок — не отдыхает: снятых закрытий рядом с карманом нет)."""
     say = script.get("act3d")
     opens = (getattr(ctx, "story", None) or {}).get("opens") or ()
-    if say is False or (say is None and any(age < SCENE_DAYS for age in opens)):
+    if say is False or (say is None and scheme.of(script) != scheme.TAKEN and any(age < SCENE_DAYS for age in opens)):
         return []
     C, bad = script.get("color"), {str(x) for x in getattr(ctx, "bad_shots", None) or ()}
     recent = getattr(ctx, "recent_scenes", None) or {}
@@ -270,7 +273,7 @@ def shuts(s: dict) -> list[float]:
 
 def closes(h: dict, shots: list[dict]) -> bool:
     """Закрывают ли чехол в съёмке те же руки, что открыли его в плане h (этот дубль или другой)."""
-    return any(shuts(s) and link(h, s) in ("take", "back", "hands") for s in shots)
+    return any(shuts(s) and link(h, s) in ("take", "back", "hands") for s in scheme.plain(shots))
 
 
 def _span(s: dict) -> tuple[float, float]:
@@ -417,13 +420,15 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
     acts — планы closers: «внутри» и щелчок показывает 3D-сцена, а не дубль. pack_s — упаковка не длиннее."""
     bad = getattr(ctx, "bad_shots", None) or set()
     C, sid, take = script.get("color"), str(script.get("id") or ""), script.get("take") or ()
-    own = [s for s in shots if s["shot"]["id"] not in bad and caster.v(s).get("color") == C and s["shot"].get("inside")
-           and caster.v(s).get("focus_ok") is not False and caster.case_big(s)]
+    fine = lambda s: s["shot"]["id"] not in bad and caster.v(s).get("color") == C and s["shot"].get("inside")     # noqa: E731
+    own = [s for s in scheme.plain(shots) if fine(s) and caster.v(s).get("focus_ok") is not False and caster.case_big(s)]
+    kind = scheme.of(script)                                  # с чего ролик начинается (planner/scheme)
     relaxed = bool((getattr(ctx, "gates", None) or {}).get("relaxed"))
     ib = 60.0 / bpm
     b1, b2, b3 = script["beats"][:3]
     hooks = [s for s in own if (pr := inside.proof(s["shot"]["inside"])) and pr["open"] and not s["shot"].get("no_hook")
-             and (not only or s["file"]["name"] in only)]
+             and (not only or s["file"]["name"] in only)] if kind == scheme.OPEN else \
+        [s for s in scheme.heads(shots, kind) if fine(s) and (not only or s["file"]["name"] in only)]
     ends = [s for s in own if shuts(s)]
     no = {"ok": False, "chosen": [], "color": C}
     if not hooks or not (acts or ends):
@@ -454,8 +459,8 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
     chains = (getattr(ctx, "story", None) or {}).get("chains") or []
     # больше этого к оценке длин не прибавится. До 25.12 здесь стояло 14, а своя сцена одна даёт 12: подбор кончался на
     # первой же подошедшей длине, и открытие опаздывало, хотя с хуком на долю короче всё сходилось
-    near = max(WEIGHT["take"], WEIGHT["back"] + max(0.0, *plain.values()))
-    most = max(first.values()) + 0.15 + (0.0 if acts else 2 * near + 0.6) + (tune.click_most(tuned) if tuned else 0.0)
+    near = max(WEIGHT["take"], WEIGHT["back"] + max((0.0, *plain.values())))
+    most = max(first.values()) + 0.15 + scheme.SAME * (kind == scheme.SHOWN) + (0.0 if acts else 2 * near + 0.6) + (tune.click_most(tuned) if tuned else 0.0)
     beat = lambda t: tune.click(tuned, t, ib) if tuned else 0.0                     # щелчок в секунду t ролика — в удар  # noqa: E731
     best = None
     for lsc, (a, b, c, d) in lay:
@@ -463,21 +468,29 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
         if best and lsc + most < best[0]:
             break
         for h in hooks:
-            for hsc, xa in once(("A", h["shot"]["id"], a), lambda: _hooks(b1, h, da, ib, relaxed)):
+            for hsc, xa in once(("A", h["shot"]["id"], a), lambda: _hooks(b1, h, da, ib, relaxed) if kind == scheme.OPEN
+                                else scheme.starts(kind, b1, h, da, relaxed)):
                 top = lsc + first[h["shot"]["id"]] + hsc - NO_ROOM * crowd(b1, h, da, xa) - busy(h, xa, da)
                 for e in ends if not acts else ():
-                    j = link(h, e)
+                    j = scheme.joined(kind, h, e)
                     for esc, xc, t in once(("C", e["shot"]["id"], c, j in ("take", "back")),
                                           lambda: _closings(b3, e, dc, ib, j in ("take", "back"))):
                         if j == "take" and xc < xa + da - LAP_S:
                             continue                                      # назад по времени дубля не идём
-                        s3 = top + WEIGHT[j] + esc + beat(da + db + t - xc) \
+                        s3 = top + WEIGHT[j] + scheme.fond(kind, h, e) + esc + beat(da + db + t - xc) \
                             - NO_ROOM * crowd(b3, e, dc, xc, lines.wait_s(t - xc, dc, _text(b3))) \
                             + (0.0 if j == "take" else plain[e["shot"]["id"]] - busy(e, xc, dc))
-                        got = _middle(b2, h, (xa, da), e, xc, own, db, crowd, plain, busy, chains, once)
+                        got = _middle(b2, h, (xa, da), e, xc, own, db, crowd, plain, busy, chains, once) if kind == scheme.OPEN \
+                            else _second(kind, b2, h, xa, da, e, xc, db, crowd)
                         if got and (best is None or s3 + got[0] > best[0] + 1e-6):
                             best = (s3 + got[0], (a, b, c, d), (h, xa), got[1:], (e, xc, t))
-                for e in acts or ():
+                for e in acts if acts and kind == scheme.TAKEN else ():     # «внутри» показали руки, 3D — только закрытие
+                    end = once(("E", e["shot"]["id"], c), lambda: scheme.closing(e, b3, dc, ib))
+                    mid = _second(kind, b2, h, xa, da, e, 99.0, db, crowd) if end else None
+                    s3 = top + mid[0] + end[0] + beat(da + db + end[2] - end[1]) if mid else 0.0
+                    if mid and (best is None or s3 > best[0] + 1e-6):
+                        best = (s3, (a, b, c, d), (h, xa), mid[1:], (e, end[1], end[2]))
+                for e in acts if acts and kind != scheme.TAKEN else ():
                     got = once(("S", e["shot"]["id"], b, c), lambda: _acts(e, b2, b3, db, dc, ib))
                     s3 = top + got[0] + beat(da + db + got[3] - got[2]) if got else 0.0
                     if got and (best is None or s3 > best[0] + 1e-6):
@@ -505,11 +518,15 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
            # на этом темпе или с такими строками не встало: сцена не та, под которую они написаны, или щелчок снят в
            # другом месте, хотя эти же руки чехол закрывают
            "elsewhere": (h["file"]["name"] not in take and any(s["file"]["name"] in take for s in hooks) if take else False)
-           or (link(h, e) == "other" and any(link(h, x) != "other" for x in ends))}
+           or (scheme.joined(kind, h, e) == "other" and any(scheme.joined(kind, h, x) != "other" for x in ends))}
     chosen[2]["wait"] = lines.wait_s(t - xc, c * unit, _text(b3))                      # развязка — вместе со щелчком
     _flow(chosen, relaxed)
     # миг, когда видно, что внутри: на нём кончается отъезд камеры и стоит удар (script_video.reveal, audio/scene_sound.opening)
-    chosen[0]["opens"] = round(_opens(h, inside.proof(h["shot"]["inside"]))[1] - chosen[0]["src_start"], 3)
+    on = _opens(h, inside.proof(h["shot"]["inside"]))[1] if kind == scheme.OPEN else h["shot"]["mark"].get("hit")
+    if on:                                                    # у раскрытого с первого кадра такого мига нет
+        chosen[0]["opens"] = round(on - chosen[0]["src_start"], 3)
+    if kind != scheme.OPEN:
+        chosen[0]["speed"] = scheme.speed(h, chosen[0]["src_start"], chosen[0]["dur"])
     frame(got)
     return got
 
@@ -525,6 +542,8 @@ def _flow(chosen: list[dict], relaxed: bool) -> None:
         if not (a["shot"].get("lib3d") or b["shot"].get("lib3d")) and link(a["shot"], b["shot"]) == "take" \
                 and -JUMP_S <= to[k - 1] + a["dur"] - to[k] <= 2 * LAP_S:
             to[k - 1] = round(to[k] - a["dur"], 3)
+    if chosen[0]["shot"]["shot"].get("scheme"):              # другая схема: встык стоят «внутри» и закрытие, а перед ними — склейка
+        return
     (h, m), pr = chosen[:2], inside.proof(chosen[0]["shot"]["shot"].get("inside"))
     ok = (to[0] == h["src_start"] or bool(pr) and _hook_at(h["beat"], h["shot"], pr, to[0], h["dur"], relaxed)
           and not _tight(h["beat"], h["shot"], to[0], h["dur"])) \
@@ -542,6 +561,10 @@ def pick(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
         got = cast(script, shots, ctx, unit, bpm, True, only, acts)
         if got["ok"] and not got["elsewhere"] and _pack_real(ctx, shots, got, got["pack"] * unit, CARD_S):
             return got
+        if scheme.of(script) == scheme.TAKEN:             # «достали» и «открыли» сняты, в 3D — только щелчок: логотип может быть и там же
+            got = cast(script, shots, ctx, unit, bpm, False, only, acts)
+            if got["ok"] and not got["elsewhere"]:
+                return got
     return cast(script, shots, ctx, unit, bpm, real, only)
 
 
@@ -599,6 +622,12 @@ def _middle(b2: dict, h: dict, a: tuple[float, float], e: dict, xc: float, own: 
     return best
 
 
+def _second(kind: str, b2: dict, h: dict, xa: float, da: float, e: dict, xc: float, db: float, crowd):
+    """Бит «внутри» у другой схемы (planner/scheme): → (оценка, план, начало) или None."""
+    return max(((sc - NO_ROOM * crowd(b2, s, db, x), s, x) for sc, s, x in scheme.middles(kind, b2, h, xa, da, e, xc, db)),
+               key=lambda o: o[0], default=None)
+
+
 # ------------------------------------------------------------------ упаковка: закрытый чехол, логотип, сайт
 def want_real(ctx, color: str | None = None, every: int | None = None) -> bool:
     """Сегодня упаковка — студия за 3D-переходом? Каждый real_every-й ролик («иногда переходы с 3д моделью», владелец
@@ -619,7 +648,7 @@ def want_real(ctx, color: str | None = None, every: int | None = None) -> bool:
 def _closed(ctx, s: dict, color: str | None) -> bool:
     """Студийный план закрытого чехла этого цвета (годится под логотип)."""
     vis = caster.v(s)
-    return s["shot"]["id"] not in (getattr(ctx, "bad_shots", None) or ()) and vis.get("color") == color \
+    return not s["shot"].get("scheme") and s["shot"]["id"] not in (getattr(ctx, "bad_shots", None) or ()) and vis.get("color") == color \
         and vis.get("world") == "studio_paper" and vis.get("start_state") == vis.get("end_state") == "closed"
 
 
@@ -633,7 +662,7 @@ def _home(ctx, s: dict, got: dict) -> bool:
     """Закрытый чехол лежит там же, где его только что закрыли: на консоли той же машины, на камне у того же ручья
     (владелец снял такие пары 30.12). Такая концовка ближе к истории, чем студия."""
     vis, at = caster.v(s), _spot(s["file"]["name"])
-    return bool(at) and s["shot"]["id"] not in (getattr(ctx, "bad_shots", None) or ()) and vis.get("color") == got["color"] \
+    return bool(at) and not s["shot"].get("scheme") and s["shot"]["id"] not in (getattr(ctx, "bad_shots", None) or ()) and vis.get("color") == got["color"] \
         and vis.get("hands") == "none" and vis.get("start_state") == vis.get("end_state") == "closed" \
         and at == _spot(got["chosen"][-1]["shot"]["file"]["name"])
 
@@ -717,7 +746,7 @@ def build(ctx, script: dict, unit: float, bpm: float) -> tuple[dict, dict, float
         return None
     real = want_real(ctx, sc.get("color"))
     got = pick(sc, ctx.shots, ctx, unit, bpm, real)
-    act = bool(got["ok"] and got["chosen"][1].get("lib3d"))
+    act = bool(got["ok"] and got["chosen"][2].get("lib3d"))
     if real and got["ok"] and not act:                       # концовку снимают коротко: 2,6 с в машине
         long = max((s["shot"]["end"] - s["shot"]["start"] for s in ctx.shots if _home(ctx, s, got)), default=0.0)
         if long and got["pack"] * unit > long:

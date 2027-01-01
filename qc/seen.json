@@ -258,6 +258,23 @@
  "IMG_1386.MOV": {
   "dur": 6.19,
   "stage": {"id": "studio_black", "place": "a light studio table", "inside": "close-up on a light studio table: the open black case turns, two condoms under the strap"},
-  "note": "студия, раскрытый чехол крутится — автоматика размечает верно, глазами только карман"
+  "note": "студия, раскрытый чехол крутится — автоматика размечает верно, глазами только карман",
+  "spans": [[0, 6.19, "i"]],
+  "path": [[0.0, 22, 71], [0.5, 22, 71], [1.0, 23, 71], [1.5, 23, 70], [2.0, 26, 71], [2.5, 28, 72], [3.0, 30, 71], [3.5, 32, 70], [4.0, 34, 69], [4.5, 36, 67], [5.0, 37, 64], [5.5, 37, 63], [6.0, 38, 63], [6.19, 38, 63]],
+  "openings": [{"scheme": "shown", "start": 2.0, "end": 6.19, "hook": [2.1, 6.15], "speed": 2.0, "then": ["flatlay"],
+   "note": "раскрыт с первого кадра, крутится; до 2,1 с верхний угол занимает место надписи; speed — снято медленно, в ролике идёт живее",
+   "stage": {"id": "studio_black_open", "place": "a light studio table", "open": "close-up on a light studio table: the open black case turns, two condoms under the strap", "suits": "what the thing is, open against closed, a plain fact"}}]
+ },
+ "IMG_7027.MOV": {
+  "dur": 9.832,
+  "who": "club_glass",
+  "scene": "a nightclub: a hand takes a cognac case out of a trouser pocket, next to a glass, and opens it: two condoms inside",
+  "note": "клуб, в другой руке стакан: рука лезет в карман белых брюк, чехол виден с 1,9 с, вышел к 2,95, поднят к стакану к 3,4; открывают 4,53–4,68; внутри двое до 6,62; с 6,8 — лица людей, не брать (владелец 21.12 «тут хороший момент доставания из кармана»)",
+  "spans": [[0, 1.9, "n"], [1.9, 4.53, "c"], [4.53, 4.68, "o"], [4.68, 6.62, "i"], [6.62, 6.8, "o"]],
+  "path": [[1.9, 60, 72], [2.3, 62, 72], [2.5, 65, 74], [2.85, 62, 73], [3.0, 58, 68], [3.1, 52, 63], [3.2, 45, 55], [3.3, 38, 48], [3.4, 35, 47], [3.6, 36, 48], [3.8, 40, 50], [4.1, 43, 55], [4.4, 48, 60], [4.6, 49, 62], [4.8, 49, 62], [5.0, 50, 65], [5.2, 50, 67], [5.5, 50, 69], [5.8, 49, 70], [6.1, 47, 71], [6.3, 47, 69], [6.5, 50, 68], [6.62, 52, 67]],
+  "openings": [{"scheme": "taken", "start": 1.2, "end": 6.6, "hook": [1.2, 3.75], "out": 1.9, "hit": 2.95, "open": [4.53, 4.68, 6.6],
+   "note": "рука в кармане → чехол вышел → второй план: открыли, внутри двое",
+   "vision": {"color": "cognac", "world": "lifestyle_other", "setting": "pocket_bag", "background": "other", "hands": "bare", "case_bbox": [0.18, 0.35, 0.54, 0.37], "hero_score": 6},
+   "stage": {"id": "club_pocket", "place": "a night club, a glass in the other hand", "open": "a hand goes into the pocket of white trousers and takes out the cognac case", "inside": "the same hand opens it next to the glass, two condoms under the strap", "suits": "where people carry condoms, pocket against wallet, a night out"}}]
  }
 }

@@ -113,7 +113,7 @@ def layout(t: dict, unit: float, parts: tuple[int, int, int, int], half: int, ba
 # ------------------------------------------------------------------ готовый план: что легло на удары
 def hidden(c: dict) -> bool:
     """Щелчок в 3D-сцене: второй бит того же куска, склейки перед ним нет."""
-    return bool(c.get("act")) and c.get("role") == "close_click"
+    return c.get("act") is True and c.get("role") == "close_click"
 
 
 def hits(props: dict, marks: list | None, sfx: list[dict], fps: int, late: float = 0.0) -> dict:

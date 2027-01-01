@@ -183,7 +183,7 @@ def test_on_a_scene_day_the_take_that_never_shuts_comes_first():
 
 def test_evening_gives_the_scene_day_to_the_take_without_an_ending(monkeypatch):
     from agents import scenes
-    monkeypatch.setattr(scenes, "every", lambda shots: [("a.mov", "black", "street_hands"), ("b.mov", "black", "gloves")])
+    monkeypatch.setattr(scenes, "every", lambda shots: [("a.mov", "black", "street_hands", "open"), ("b.mov", "black", "gloves", "open")])
     monkeypatch.setattr(scenes, "stage", lambda name: {"id": name[0], "place": "a place", "open": "hands open it"} if name in ("a.mov", "b.mov") else {})
     shots = [take("a", WHOLE), take("b", OPENED, world="gloves"), studio()]
     day31 = dt.date(2026, 12, 31)
@@ -294,7 +294,7 @@ def test_sound_of_the_scene_follows_its_motion():
 # ---------------------------------------------------------------- вечер: сценарист знает, что под строками будет 3D
 def test_evening_offers_the_scene_and_the_morning_gets_the_same(monkeypatch):
     from agents import bank, scenes, writer
-    monkeypatch.setattr(scenes, "every", lambda shots: [("a.mov", "black", "street_hands")])
+    monkeypatch.setattr(scenes, "every", lambda shots: [("a.mov", "black", "street_hands", "open")])
     monkeypatch.setattr(scenes, "stage", lambda name: {"id": "knee", "place": "a street bench", "open": "hands open it",
                                                        "inside": "real inside", "shut": "real shut"} if name == "a.mov" else {})
     shots = [take("a", WHOLE), studio()]
@@ -325,7 +325,7 @@ def test_evening_offers_the_scene_and_the_morning_gets_the_same(monkeypatch):
 def test_two_scenes_take_turns_and_the_morning_shows_the_one_the_lines_were_written_for(monkeypatch):
     """Сцены чередуются: вечером берём ту, что была давно; строка под волчок не попадёт на шаги."""
     from agents import scenes
-    monkeypatch.setattr(scenes, "every", lambda shots: [("a.mov", "black", "street_hands")])
+    monkeypatch.setattr(scenes, "every", lambda shots: [("a.mov", "black", "street_hands", "open")])
     monkeypatch.setattr(scenes, "stage", lambda name: {"id": "knee", "place": "a bench", "open": "hands open it"} if name == "a.mov" else {})
     walk = {**SCENE, "file": f"{OTHER}_black_v3.mp4", "shot": OTHER}
     shots, both = [take("a", WHOLE), studio()], {CID: SCENE, f"{OTHER}_black": walk}

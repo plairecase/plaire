@@ -101,12 +101,14 @@ def act3d(chosen: list[dict], i: int, t: float, clips: list, segments: list, scr
         nx = chosen[i + 1]
         hit = frames(t + ch["dur"] + float(e["shut"]) - nx["src_start"], fps)            # кадр ролика, на котором щелчок
         first = round(float(e["shut"]) * fps) - (hit - c["from"])
+    elif not chosen[i - 1].get("act"):                     # «внутри» показали руки, в 3D — только закрытие (planner/scheme)
+        first = round(float(e["shut"]) * fps) - (frames(t + float(e["shut"]) - ch["src_start"], fps) - c["from"])
     else:
         first = media.first_frame(segments[-2].src_start, fps) + clips[-2]["durationInFrames"]
     # чуть раньше кадра и чуть длиннее: нарезка берёт ровно эти кадры, ни один на стыке не пропал и не повторился
     sg.src_start = round((max(0, first) - 0.3) / fps, 4) if first > 0 else 0.0
     sg.src_dur = round((c["durationInFrames"] + 0.1) / fps, 4)
-    c["act"] = True
+    c["act"] = True if i == 1 or chosen[i - 1].get("act") else "shut"      # shut — сцена только под щелчок: перед ней склейка
     if e.get("matte"):
         c["mask"] = e["matte"]
     click = (round(float(e["shut"]) * fps) - max(0, first)) / fps
@@ -327,6 +329,7 @@ CARD_SLIDE_S = 0.6          # за сколько картинка съезжа�
 CARD_NUDGE = 90             # на столько px картинка съезжает охотнее, чем карточка становится меньше
 CARD_LOOKS = 8              # во стольких кадрах под карточкой смотрим, где чехол (settle_card)
 CARD_HALF = 190             # половина ширины строк карточки под логотипом, px
+CARD_WIDE = 290             # то же, когда в них стоят цена и доставка (end_card.price)
 CARD_COVER = 0.003          # чехол закрыл больше этой доли карточки — брак (card_covered)
 
 
@@ -455,7 +458,7 @@ def card_covered(frames: list, ef: dict | None, color: str) -> list[str]:
     from planner import visible
     if not (ef or {}).get("card") or ef.get("deep") or color not in ("cognac", "black"):
         return []                                             # deep — места нет, кадр под карточкой нарочно притушен
-    y0, y1, half = ef["top"], ef["top"] + CARD_H * ef["size"], CARD_HALF * ef["size"]
+    y0, y1, half = ef["top"], ef["top"] + CARD_H * ef["size"], (CARD_WIDE if ef.get("ship") else CARD_HALF) * ef["size"]
     most = 0.0
     for m in filter(lambda x: x is not None, (visible.blob(fr, color) for fr in frames)):
         h, w = m.shape[:2]
@@ -901,7 +904,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                 act3d(cast["chosen"], i, t, clips, segments, screens, sfx, fps, unit)
                 if script.get("type_px") and b.get("on_screen"):
                     screens[-1]["size"] = script["type_px"]
-            if ch.get("act") != "close_click":              # второй бит сцены — тот же кусок дальше, склейки нет
+            if not (ch.get("act") and clips[-2].get("act")):  # второй бит сцены — тот же кусок дальше, склейки нет
                 sfx.append({"t": round(max(0.0, t - 0.08), 2), "kind": "whoosh", "gain_db": -13,
                             "prefer": ("soft", "swish", "air", "slide")})
             t += d
@@ -940,6 +943,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         ov = tr["frames"] / fps if tr and tr["type"] in ("zoom", "whip") else 0.0
         segments.append(seg(s, max(s["shot"]["start"] + (0.0 if ch.get("frame") or ch.get("home") else caster.EDGE),
                                    ch["src_start"] - ov), d + ov))
+        segments[-1].slow = ch.get("speed") or 1.0
         if (b.get("shot_need") or {}).get("align") or (b.get("shot_need") or {}).get("case_optional") \
                 or (i == 0 and ch.get("preroll")) or ch.get("proof") or ch.get("claim_win") or ch.get("locked"):
             # посадка 3D / луп-разбег / план без чехла по сценарию / хук-доказательство (отрезок — по карте кадров) /
@@ -1117,7 +1121,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             sc_["durationInFrames"] = f0 - sc_["from"]          # надпись последнего бита уходит до карточки
         end_frame = {"from": f0, "durationInFrames": frames(total, fps) - f0, "color": "white", "card": True,
                      "scrim": True, "eyebrow": "", "price": "", "shipping": "", "site": card.get("site") or "",
-                     "logo": card.get("logo"), "logoAspect": card.get("aspect"), "what": card.get("what") or None, "cta": card.get("cta") or None}
+                     "logo": card.get("logo"), "logoAspect": card.get("aspect"), "what": card.get("what") or None, "cta": card.get("cta") or None,
+                     **{k: card[k] for k in ("cost", "ship") if card.get(k)}}
         last_ = cast["chosen"][-1]
         end_ = last_["src_start"] + last_["dur"]
         if last_.get("lib3d"):

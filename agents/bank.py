@@ -66,7 +66,7 @@ def raw(e: dict, cfg: dict, color: str, world: str, scene: dict | None = None) -
             "visual_pack": {**VISUAL, "cut_style": ("zoom_blur", "zoom_spin")[sum(map(ord, e["id"])) % 2]}, "captions": captions(e),
             "why": f"запас «{e['id']}»", "story": e["angle"],
             **({"scene": scene["id"], "take": scene["take"], "place": scene["place"], "see": scene["see"],
-                "act3d": scene.get("act3d") or False} if scene else {})}
+                "act3d": scene.get("act3d") or False, "scheme": scene.get("scheme")} if scene else {})}
 
 
 def script(e: dict, c: dict, cfg: dict, day: dt.date) -> dict:
@@ -103,7 +103,7 @@ def queue(mem: dict, day: dt.date, days: list[dict] | None = None, cfg: dict | N
     from planner import voice
     used, seen, turn = {**(mem.get("used") or {}), **shown(days or [], day)}, mem.get("offered") or {}, voice.turn(cfg or {}, days or [], day)
     return [e for *_, e in sorted(((turn(e), seen.get(e["id"], 0), i, e) for i, e in enumerate(items())
-                                     if used.get(e["id"]) in (None, day.isoformat()) and in_season(e, day)), key=lambda x: x[:3])]
+                                     if not e.get("trial") and used.get(e["id"]) in (None, day.isoformat()) and in_season(e, day)), key=lambda x: x[:3])]
 
 
 def spots(e: dict, places: list[tuple], found: list[dict] | None, day: dt.date) -> list[tuple]:

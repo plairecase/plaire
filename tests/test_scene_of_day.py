@@ -222,7 +222,7 @@ def test_jokes_are_told_where_they_belong(base):
 
 
 def test_every_scene_named_in_the_bank_is_described():
-    named = {x["stage"]["id"]: x["stage"] for x in seen.takes().values() if x.get("stage")}
+    named = {x["stage"]["id"]: x["stage"] for t in seen.takes().values() for x in (t, *(t.get("openings") or ())) if x.get("stage")}
     assert all(i in named for e in bank.items() for i in e.get("scenes") or [])
     for st in named.values():                                      # текст — для модели: по-английски, без цифр
         assert all(v.isascii() and not any(ch.isdigit() for ch in v) for v in st.values()), st

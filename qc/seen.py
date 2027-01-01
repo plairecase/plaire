@@ -27,6 +27,9 @@
   виден полсекунды).
 - `things` — доля высоты, где сверху начинаются вещи: край монитора, флаконы; надпись заканчивается выше (planner/story).
 
+- `openings` — начала других схем ролика (planner/scheme): scheme, start, end — план; hook [с, по] — где может стоять хук;
+  out — чехол показался из кармана, hit — вышел целиком, open [створка пошла, видно внутри, закрывают] (taken); then — чьи
+  руки закрывают его дальше, speed — во сколько раз быстрее снятого, не больше (shown); stage — что видно под строками. В обычный подбор эти планы не идут;
 - `dur` — длина файла, с: по ней видно, что это тот самый дубль, а не чужой с таким же именем.
 
 Главнее автоматики, но не владельца: его кадры (config.owner_picks) и запреты (exclude_sources / exclude_ranges) — как были.
@@ -387,6 +390,31 @@ def cuts(f: dict, ok=lambda base: True, banned=()) -> list[dict] | None:
                                    **({"slow": slowed(name)} if slowed(name) else {})}
             out += got
     return out
+
+
+def openings(f: dict, banned=()) -> list[dict]:
+    """Планы файла f, с которых ролик начинается по другой схеме (planner/scheme): выбраны глазами, поэтому мимо фильтра
+    качества — как кадры владельца."""
+    from planner.picks import base_shot
+    from qc import inside
+    out = []
+    for m in (takes().get(f["name"]) or {}).get("openings") or []:
+        a, b = float(m["start"]), float(m["end"])
+        if any(a < y and x < b for x, y in banned):
+            continue
+        near = base_shot(f, a, b)
+        shot = {"id": f"{f['id']}#{a:.2f}-{b:.2f}", "start": a, "end": b, "dur": round(b - a, 3), "scheme": m["scheme"], "mark": m,
+                "metrics": dict(near.get("metrics") or {}), "eye": True, "anchor": None, "frame": "full", "no_hook": True}
+        was = {**(near.get("vision") or {}), "focus_ok": True, "vision_error": None}
+        st = states(f["name"], _ts(shot))
+        shot["vision"] = {**was, **(labels(st, inside.FPS, was) if st else {}), **(m.get("vision") or {})}
+        out.append({"shot": shot, "file": f})
+    return out
+
+
+def opening(name: str, kind: str) -> dict:
+    """Разметка начала схемы kind у дубля name; пусто — такого начала у него нет."""
+    return next((m for m in (takes().get(name) or {}).get("openings") or [] if m["scheme"] == kind), {})
 
 
 def _cuts(f: dict, D: float, whole: dict, src, ok, banned) -> list[dict]:

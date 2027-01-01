@@ -94,6 +94,8 @@ export type EndFrameSpec = {
   logo?: string | null;     // файл логотипа владельца (public/brand_logo); нет — векторный PLAIRE
   logoAspect?: number;      // высота / ширина файла логотипа
   what?: string | null;     // что это за вещь — строкой под логотипом («The condom case»)
+  cost?: string | null;     // цена — в строке с названием вещи («The condom case · €29»); владелец 01.01 «Начинай с 1,2,3»
+  ship?: string | null;     // доставка — в строке с адресом («plaire.eu · Free EU shipping»)
   cta?: string | null;      // призыв кнопкой под логотипом («Link in bio»); нет — логотип и сайт
   top?: number;             // верх карточки, px: там, где нет чехла (planner/script_video.card_spot); обычно 300
   size?: number;            // 1 — обычная; 0.82 — поменьше, чтобы не лечь на чехол

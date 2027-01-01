@@ -19,7 +19,7 @@ from collections import Counter
 
 from agents import caster
 from planner import rows as typeset
-from planner import story
+from planner import scheme, story
 from qc import inside, seen
 from render3d import day_scenes
 
@@ -77,24 +77,30 @@ def chains(script: dict, shots: list[dict], ctx, take: list[str] | None = None) 
         unit, _ = sv.grid_unit([k * 60.0 / bpm for k in range(64)], "medium")
         with contextlib.redirect_stdout(io.StringIO()):                                  # пробные подборы в журнал не пишем
             got = story.pick(sc, shots, ctx, unit, bpm, only=take)
-        if got["ok"] and bool(got["chosen"][1].get("lib3d")) == bool(script.get("act3d")) and not any(c.get("crowded") for c in got["chosen"]):
+        if got["ok"] and bool(got["chosen"][2].get("lib3d")) == bool(script.get("act3d")) and not any(c.get("crowded") for c in got["chosen"]):
             out.append(got)
     return out
 
 
-def _script(color: str, lines=PROBE, act: str | bool = False) -> dict:
+def _script(color: str, lines=PROBE, act: str | bool = False, kind: str = scheme.OPEN) -> dict:
     roles = ("a_introducing_open", "open_inside", "close_click")
-    return {"id": "probe", "color": color, "act3d": act, "hook": {"text": [lines[0]]},
+    return {"id": "probe", "color": color, "act3d": act, "scheme": kind, "hook": {"text": [lines[0]]},
             "beats": [{"n": i + 1, "beats": [4 * i + 1, 4 * i + 4], "role": r, "on_screen": t} for i, (r, t) in enumerate(zip(roles, lines))]}
 
 
-def every(shots: list[dict]) -> list[tuple[str, str, str]]:
-    """Описанные дубли, где видно, как чехол открывают и что внутри: [(дубль, цвет, мир)]."""
+def every(shots: list[dict]) -> list[tuple[str, str, str, str]]:
+    """Описанные дубли, где видно, как чехол открывают и что внутри: [(дубль, цвет, мир, схема)]; включены схемы — и
+    начала других (planner/scheme)."""
     out = {}
     for s in shots:
+        if s["shot"].get("scheme"):
+            k, v = s["shot"]["scheme"], caster.v(s)
+            if scheme.on() and s["shot"].get("inside"):
+                out.setdefault((s["file"]["name"], k), (s["file"]["name"], v["color"], v.get("world"), k))
+            continue
         n, v, pr = s["file"]["name"], caster.v(s), inside.proof(s["shot"].get("inside"))
         if stage(n).get("open") and pr and pr["open"] and not s["shot"].get("no_hook") and v.get("color") in RU:
-            out.setdefault(n, (n, v["color"], v.get("world")))
+            out.setdefault(n, (n, v["color"], v.get("world"), scheme.OPEN))
     return list(out.values())
 
 
@@ -109,26 +115,30 @@ def ready(shots: list[dict], days: list[dict] | None = None, day: dt.date | None
     hooks = (getattr(ctx, "story", None) or {}).get("hooks") or []
     spot = lambda st: st.get("spot") or st.get("place")                                                   # noqa: E731 — новый дубль снят там же (qc/look)
     where = {s["file"]["id"]: spot(stage(s["file"]["name"])) for s in shots}
-    for name, color, world in every(shots):
-        three = dict.fromkeys(str(c["lib3d"][1].get("shot")) for c in story.closers(ctx, {"color": color}))
+    for name, color, world, kind in every(shots):
+        # начали с раскрытого чехла крупно — дальше настоящие руки, 3D была бы вторым таким же планом без рук
+        three = dict.fromkeys(str(c["lib3d"][1].get("shot")) for c in story.closers(ctx, {"color": color, "scheme": kind})) if kind != scheme.SHOWN else {}
         asks = ((PROBE, None), (SHORT, SHORT_WORDS), *([(FLAT, FLAT_WORDS)] if seen.things(name) else []))
         for act, lines, short in ((a, x, n) for a in (*three, False) for x, n in asks):
-            got = chains(_script(color, lines, act), shots, ctx, [name])
+            got = chains(_script(color, lines, act, kind), shots, ctx, [name])
             if len(got) >= len(TEMPOS) / 2:
                 break
         else:
             continue
         names = [Counter(g["chosen"][k]["shot"]["file"]["name"] for g in got).most_common(1)[0][0] for k in range(3)]
         # щелчок — в тех же руках, что открывали; иначе это другое место, и ролик «в куче»
-        joined = sum(story.link(g["chosen"][0]["shot"], g["chosen"][2]["shot"]) != "other" for g in got) >= len(TEMPOS) / 2
-        st, see = stage(name), day_scenes.SEE.get(act, {}) if act else {}
+        joined = sum(scheme.joined(kind, g["chosen"][0]["shot"], g["chosen"][2]["shot"]) != "other" for g in got) >= len(TEMPOS) / 2
+        st, see = stage(name) if kind == scheme.OPEN else seen.opening(name, kind)["stage"], day_scenes.SEE.get(act, {}) if act else {}
         shown = [age for age, ids in hooks if _id(shots, name) in ids]
         near = [age for age, ids in hooks if any(where.get(k) == spot(st) for k in ids)]
         same = [s for s in shots if caster.v(s).get("color") == color]
+        looks = [see.get(k) or stage(n).get(k) or d for n, k, d in zip(names, ("open", "inside", "shut"), DEFAULT)]
+        if kind != scheme.OPEN:
+            looks = [st.get(k) or x for k, x in zip(("open", "inside"), looks)] + looks[2:]
         out.append({"id": st["id"], "take": [name], "color": color, "world": world, "place": st["place"], "suits": st.get("suits") or "",
-                    "see": [see.get(k) or stage(n).get(k) or d for n, k, d in zip(names, ("open", "inside", "shut"), DEFAULT)],
+                    "see": looks, **({"scheme": kind} if kind != scheme.OPEN else {}),
                     "act3d": act, "whole": len({seen.base(n) for n in names}) == 1, "joined": joined, "score": round(max(g["score"] for g in got), 2), "words": short,
-                    "lone": bool(act) and not shown and not story.closes(got[0]["chosen"][0]["shot"], same),
+                    "lone": bool(act) and kind == scheme.OPEN and not shown and not story.closes(got[0]["chosen"][0]["shot"], same),
                     "age": min(shown, default=None), "new": seen.auto(name) and not shown,
                     "rest": any(age <= FRESH_DAYS for age in shown) or any(age <= PLACE_DAYS for age in near)})
     return sorted(out, key=lambda x: (x["rest"], not x["joined"], -x["score"], x["id"]))
@@ -138,7 +148,8 @@ def room(x: dict, shots: list[dict]) -> tuple[int, int, int] | None:
     """Что ещё встаёт под каждую строку этой сцены, вместе и так, чтобы закрывали те же руки: слов в вопросе, знаков во
     «внутри» и в развязке (ROW — только одна строка экрана). 23.12: сценарист писал длиннее, чем держит снятое, и все его
     сценарии на 27.12 выбыли («нет кадров»). None — сцена не держит и самых коротких."""
-    ok = lambda n: fits({**_script(x["color"], [t[k][1] for t, k in zip(TRY, n)], x.get("act3d") or False), "take": x.get("take")}, shots) is None   # noqa: E731
+    ok = lambda n: fits({**_script(x["color"], [t[k][1] for t, k in zip(TRY, n)], x.get("act3d") or False, x.get("scheme") or scheme.OPEN),
+                         "take": x.get("take")}, shots) is None   # noqa: E731
     n = next((k for k in ([1, 0, 0], [0, 0, 0]) if ok(k)), None)
     if n is None:
         return None

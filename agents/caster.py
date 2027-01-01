@@ -226,7 +226,7 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, colors: list[str]) -
 
     # владелец 16.12: «чехол в каждом плане» — планы, где проверка кадров (цвет + CLIP) не нашла чехла, не берём
     bad = getattr(ctx, "bad_shots", None) or set()
-    shots = [s for s in shots if s["shot"]["id"] not in bad]
+    shots = [s for s in shots if s["shot"]["id"] not in bad and not s["shot"].get("scheme")]
     beats = [b for b in script["beats"] if b["role"] != "loop"]
     loop = next((b for b in script["beats"] if b["role"] == "loop"), None)
     loop_s = (loop["beats"][1] - loop["beats"][0] + 1) * unit if loop else 0.0

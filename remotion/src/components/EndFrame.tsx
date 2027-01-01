@@ -11,7 +11,7 @@ import {Wordmark} from './Wordmark';
  * «используй иногда больше condom case, чтобы человек понял, что это кейс для презервативов»), кнопка с призывом (24.12:
  * «под конец CTA в последние секунды по типу "link in bio"») в стиле кнопок сайта и адрес поверх живого последнего плана. Всё
  * только проявляется — без наезда, сдвига и размытия (владелец 19.12: «без наезда на логотип»). Под белым логотипом мягкое
- * затемнение; чехол в кадре ниже остаётся виден. Высота — CARD_H в planner/script_video.py. */
+ * затемнение; чехол в кадре ниже остаётся виден. Цена и доставка (01.01) стоят в тех же строках — карточка не выше. Высота — CARD_H в planner/script_video.py. */
 const EndCard: React.FC<{spec: EndFrameSpec}> = ({spec}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -55,7 +55,7 @@ const EndCard: React.FC<{spec: EndFrameSpec}> = ({spec}) => {
         <div style={{position: 'absolute', top: top + logoH + px(whatRow.top), left: 0, width: W, textAlign: 'center',
           opacity: mark, fontFamily: FONT, fontWeight: 600, fontSize: px(whatRow.px), lineHeight: `${px(whatRow.line)}px`,
           letterSpacing: '-0.01em', color: c, textShadow: shadowOf(spec.color)}}>
-          {spec.what}
+          {spec.cost ? `${spec.what} · ${spec.cost}` : spec.what}
         </div>
       ) : null}
       {spec.cta ? (
@@ -71,8 +71,8 @@ const EndCard: React.FC<{spec: EndFrameSpec}> = ({spec}) => {
       {spec.site ? (
         <div style={{position: 'absolute', top: top + logoH + px(siteTop), left: 0, width: W, textAlign: 'center',
           opacity: site, fontFamily: FONT, fontWeight: 600, fontSize: px(sitePx), lineHeight: `${px(siteLine)}px`,
-          letterSpacing: '0.03em', color: c, textShadow: shadowOf(spec.color)}}>
-          {spec.site}
+          letterSpacing: spec.ship ? '0' : '0.03em', color: c, textShadow: shadowOf(spec.color)}}>
+          {spec.ship ? `${spec.site} · ${spec.ship}` : spec.site}
         </div>
       ) : null}
     </>

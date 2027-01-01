@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import math
 
+from planner import scheme
 from qc import inside
 
 FREE_ROLES = ("loop", "a_hard_stop_loop")
@@ -115,7 +116,7 @@ def measure(plan, shots_by_id: dict, fps: int) -> dict:
     """Готовый план → {"inside_s": секунд «внутри видно» в первые 3 с, "first_s": первый такой момент,
     "hook_flow": движение хука, "ok", "why"} (кадры карты qc/inside; 3D поверх кадра — не видно)."""
     clips = (plan.props or {}).get("clips") or []
-    cov = _covered(plan.props or {}, fps)
+    cov, window = _covered(plan.props or {}, fps), scheme.window(getattr(plan, "script", None))        # чехол ещё достают — секундой дольше
     step = 1.0 / inside.FPS
     seen, first = 0.0, None
     for k, sg in enumerate(plan.segments):
@@ -123,13 +124,13 @@ def measure(plan, shots_by_id: dict, fps: int) -> dict:
             continue
         c = clips[k]
         t0 = c["from"] / fps
-        if t0 >= inside.WINDOW:
+        if t0 >= window:
             break
         sh = shots_by_id.get(sg.shot_id) or {}
         e = sh.get("inside")
         if not e:
             continue
-        t1 = min((c["from"] + c["durationInFrames"]) / fps, inside.WINDOW)
+        t1 = min((c["from"] + c["durationInFrames"]) / fps, window)
         for ts, p in zip(inside.times(e), inside.p_of(e)):
             tv = t0 + (ts - sg.src_start)                 # момент ролика
             if p < inside.TH or not (t0 - 1e-6 <= tv < t1 - 1e-6):
@@ -139,17 +140,19 @@ def measure(plan, shots_by_id: dict, fps: int) -> dict:
             seen += step
             first = tv if first is None else min(first, tv)
     for a, b in _middle(clips, fps):
-        shown = [f / fps for f in range(round(a * fps), round(min(b, inside.WINDOW) * fps))
+        shown = [f / fps for f in range(round(a * fps), round(min(b, window) * fps))
                  if not any(x <= f / fps < y for x, y in cov)]
         if shown:
             seen += len(shown) / fps
             first = shown[0] if first is None else min(first, shown[0])
     s0 = plan.segments[0] if plan.segments else None
     sh0 = shots_by_id.get(s0.shot_id) if s0 else None
-    flow = inside.hook_flow(sh0, s0.src_start, s0.src_dur) if sh0 and sh0.get("inside") else None
+    fast = max(1.0, getattr(s0, "slow", 1.0) or 1.0) if s0 else 1.0
+    flow = inside.hook_flow(sh0, s0.src_start, s0.src_dur * fast) if sh0 and sh0.get("inside") else None
+    flow = flow and round(flow * fast, 2)                      # план идёт быстрее снятого — и чехол в нём движется быстрее
     why = []
     if seen < inside.MIN_RUN - 1e-6:
-        why.append(f"внутри чехла видно {seen:.2f} с в первые {inside.WINDOW:.0f} с (нужно ≥ {inside.MIN_RUN:.0f} с)")
+        why.append(f"внутри чехла видно {seen:.2f} с в первые {window:.0f} с (нужно ≥ {inside.MIN_RUN:.0f} с)")
     if flow is not None and flow < inside.FLOW_MIN:
         why.append(f"хук без движения: поток {flow:.1f} % кадра/с < {inside.FLOW_MIN:.1f}")
     return {"inside_s": round(seen, 2), "first_s": None if first is None else round(first, 2),
