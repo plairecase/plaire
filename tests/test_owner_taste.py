@@ -57,9 +57,11 @@ def test_nothing_ready_to_run_has_it():
 # ---------------------------------------------------------------- 31.12 «judge me точно странный… делай нормальный текст уже»
 ODD = ["I carry condoms. / Judge me.", "Thought so.", "Say yes anyway.", "It's not / a ring.", "No signal, / no problem.", "Works offline.",
        "No regrets.", "The bar / is low.", "Bar raised. Raising the bar.", "Need a wingman?", "What makes / a keeper?", "My plus one / for tonight:",
-       "Chivalry / isn't dead.", "Zero fuss.", "My condoms dress / better than me.", "POV: you're / a condom.", "Change my mind.", "Thank me later."]
+       "Chivalry / isn't dead.", "Zero fuss.", "My condoms dress / better than me.", "POV: you're / a condom.", "Change my mind.", "Thank me later.",
+       "Creased wrappers / in your bag?", "Tired of / bent wrappers?", "Loose wrappers / get creased.", "Magnet closure."]
 PLAIN = ["Stop calling / it a wallet.", "Your phone / has a case.", "So do my condoms.", "Need a / gift idea?", "Look closer.", "Turn the / sound on.",
-         "Hear me out:", "Red flag / or green flag?", "One case. / Two condoms.", "A better place / for condoms."]
+         "Hear me out:", "Red flag / or green flag?", "One case. / Two condoms.", "A better place / for condoms.",
+         "No more foil / in your pockets.", "Closes with a magnet.", "Flat and neat."]
 
 
 @pytest.mark.parametrize("text", ODD)

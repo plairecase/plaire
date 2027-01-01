@@ -275,7 +275,7 @@ def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.
     log.append(f"Проверки кода: прошли {len(passed)} из {len(out['candidates'])}")
     # запас готовых сценариев (agents/bank): до двух — к критику вместе с кандидатами сценариста, в том же вызове
     b_cfg = bank.settings(cfg)
-    stock = bank.offer(cfg, state, day, brief["allowed"], int(b_cfg.get("per_day", 2)), opts["scenes"]) if b_cfg else []
+    stock = bank.offer(cfg, state, day, bank.where(brief["allowed"]), int(b_cfg.get("per_day", 2)), opts["scenes"]) if b_cfg else []
     for c, sc in stock:
         out["candidates"].append({"id": sc["id"], "format": c["format"], "color": c["color"], "world": c["world"],
                                   "hook": sc["hook"]["text"][0], "mechanic": c["hook_mechanic"], "passed": True,

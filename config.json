@@ -304,7 +304,7 @@
         "how": "a question the viewer has really asked himself → the answer is in the case → what follows from it, on the click",
         "skeleton": [["question_hook", ["open_action", "in_hand", "hero_closed"]], ["open_inside", ["open_inside"]], ["close_click", ["close_click"]], ["loop", []]]},
       "problem_solution": {"name": "Проблема → решение → чем кончается теперь", "worlds": ["any"], "type": "problem_solution",
-        "how": "an everyday nuisance the viewer knows (a full wallet, a pocket, a flattened wrapper) → what is different here → how it ends now, on the click",
+        "how": "an everyday nuisance the viewer knows (a full wallet, a messy bag, loose foil in a pocket) → what is different here → how it ends now, on the click",
         "skeleton": [["problem_hook", ["open_action", "in_hand", "hero_closed"]], ["open_inside", ["open_inside"]], ["close_click", ["close_click"]], ["loop", []]]},
       "street_pov": {"name": "POV на улице: ты в этой ситуации", "worlds": ["street_hands"], "type": "premium_product",
         "how": "POV: a small situation the viewer knows, said in one line → the condom case answers it → what it feels like to be prepared, on the click",

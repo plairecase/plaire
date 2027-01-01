@@ -135,6 +135,13 @@ def build(cfg: dict, state: dict, day: dt.date, e: dict, places: list[tuple], fo
     return None
 
 
+def where(allowed: list[tuple]) -> list[tuple[str, str, str]]:
+    """Где завтра звучат шутки запаса: в тех же цветах и мирах, что и всё остальное, но без отдыха самого формата — каждая и так
+    выходит один раз. 1.01: десять роликов подряд были из запаса, формат «отдыхал», и вместо вычитанной шутки ролик на 11 января
+    получил «Creased wrappers / in your bag?» → «Magnet closure.»."""
+    return list(dict.fromkeys((FORMAT, c, w) for _, c, w in allowed))
+
+
 def offer(cfg: dict, state: dict, day: dt.date, allowed: list[tuple], n: int, found: list[dict] | None = None) -> list[tuple[dict, dict]]:
     """До n сценариев запаса, прошедших все проверки кода на этот день. found — сцены дня. → [(кандидат, сценарий)]."""
     places, out = [tuple(a) for a in allowed if a[0] == FORMAT], []

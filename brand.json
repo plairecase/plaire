@@ -84,7 +84,9 @@
       {"why": "приказ или вызов зрителю, который ничего не говорит о чехле", "re": "\\bjudge (?:me|us|it)\\b|\\bfight me\\b|\\bchange my mind\\b|\\bthought so\\b|\\bsay yes\\b|\\bthank me later\\b|\\bdeal with it\\b|\\bdon'?t @ me\\b|\\bask me why\\b"},
       {"why": "сленг или мем: надо знать, чтобы понять", "re": "\\bno cap\\b|\\brizz\\b|\\bslay(?:s|ing)?\\b|\\bvibes?\\b|\\bit'?s giving\\b|\\biykyk\\b|\\bmain character\\b|\\bglow[- ]?up\\b|\\bdrip\\b|\\bflex(?:ing)?\\b|\\brent[- ]free\\b|\\bunderstood the assignment\\b|\\badulting\\b|\\badult(?:ing)? thing\\b|\\bstarter pack\\b|\\bwingman\\b|\\bplus[- ]one\\b|\\ba keeper\\b|\\blove language\\b|\\bspoiler\\b|\\bchivalry\\b|\\bneat freaks?\\b|\\bthe bar (?:is|was)\\b|\\brais(?:e|es|ing) the bar\\b"},
       {"why": "игра слов: работает только после разгадки", "re": "\\bworks offline\\b|\\bno signal\\b|\\bno regrets\\b|\\bzero fuss\\b|\\bnot a ring\\b|\\btabs? (?:open|closed)\\b|\\bopen tabs?\\b|\\bfoil isn'?t\\b|\\bblack[- ]tie\\b|\\bdate material\\b"},
-      {"why": "презерватив или чехол как человек", "re": "\\byou(?:'re| are) a condom\\b|\\bcondoms?(?: case)? (?:sleeps?|dress(?:es)?|says?|thinks?|feels?|wants?|knows?|lives?|moves? in|dreams?|asked|deserves? a day off)\\b|\\b(?:happy|sad|lonely|jealous|sleepy|bored) condoms?\\b"}
+      {"why": "презерватив или чехол как человек", "re": "\\byou(?:'re| are) a condom\\b|\\bcondoms?(?: case)? (?:sleeps?|dress(?:es)?|says?|thinks?|feels?|wants?|knows?|lives?|moves? in|dreams?|asked|deserves? a day off)\\b|\\b(?:happy|sad|lonely|jealous|sleepy|bored) condoms?\\b"},
+      {"why": "мятая упаковка: на съёмке золотая обёртка в чехле сама мятая — кадр спорит с текстом", "re": "\\b(?:creased?|crumpled|crinkled|wrinkled|bent|flattened|squashed|crushed|battered|worn(?:[- ]out)?)\\b.{0,25}\\b(?:wrappers?|foils?|packets?|condoms?)\\b|\\b(?:wrappers?|foils?|packets?|condoms?)\\b.{0,25}\\b(?:creased?|crumpled?|crinkled?|wrinkled?|bent|flattened|squashed|crushed|battered|worn(?:[- ]out)?)\\b"},
+      {"why": "так по-английски не говорят: «magnetic closure» или «closes with a magnet»", "re": "\\bmagnet closure\\b"}
     ]
   },
   "banned_meanings": [

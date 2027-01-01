@@ -1023,7 +1023,8 @@ plaire-autoedit/
   шкала) даёт правки swap_shot / extend_beat / move_text / shorten_text / change_transition (`agents/fixes.py`),
   ≤ 1 перерендер; не прошёл дважды — ошибка `_CHECK:` в манифесте, ролик в Done. Разведчик (`agents/scout.py`, Haiku +
   веб-поиск ≤ 5) — раз в 14 дней → `agents/trends.json`, плюс разбор новых файлов Reference (2 кадра по 384 px,
-  кэш навсегда). Форматы — `config.agents.formats` (каркасы битов), ротация — `agents/formats.py`.
+  кэш навсегда). Форматы — `config.agents.formats` (каркасы битов), ротация — `agents/formats.py`. Запас шуток от ротации
+  форматов не зависит (`bank.where`, 1.01): иначе после недели роликов из запаса он молча выпадал из отбора.
   Каждый вызов — через `covers/budget` (`who=`) и лимиты агентов `budget_usd_month`; журнал `agents_budget.json`.
   Тест: `agents_evening.yml` mode=measure (сценарий на завтра + разведчик, если пора), затем `videos.yml`
   scripts=`agents:<дата>` vision=true → `Done/_agents_TEST`. Архив (`agents/archivist.py`) читает и ролики по

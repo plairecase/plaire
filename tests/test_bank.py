@@ -133,8 +133,22 @@ def test_offer_is_deterministic_and_never_repeats():
     # предлагали и не выбрали — в конец очереди
     st = _state(bank={"offered": {ITEMS[0]["id"]: 1}})
     assert bank.offer(CFG, st, DAY, ALLOWED, 1)[0][1]["bank"] == ITEMS[1]["id"]
-    # формат закрыт ротацией — ничего
+    # не его формат — ничего; места для запаса собирает bank.where
     assert bank.offer(CFG, _state(), DAY, [("street_pov", "black", WORLD)], 2) == []
+
+
+def test_the_stock_never_rests_as_a_format():
+    """1.01: десять роликов подряд вышли из запаса, ротация закрыла его формат, и запас к критику не попал: ролик на 11 января
+    получил «Creased wrappers / in your bag?» → «Give condoms / a case.» → «Magnet closure.»."""
+    assert bank.where([("street_pov", "black", WORLD), ("gloves_story", "black", "gloves"), ("question_answer", "black", WORLD)]) == \
+        [("punchline", "black", WORLD), ("punchline", "black", "gloves")]
+    days = [{"date": (DAY - dt.timedelta(days=k)).isoformat(), "formats": ["punchline"], "worlds": ["gloves"], "shots": []} for k in range(1, 8)]
+    assert "punchline" in fm.options(CFG, _shots(), days, DAY)["blocked"]
+    sid = f"{DAY.isoformat()}_bank_{ITEMS[0]['id']}_black"
+    c = _client([_msg({"candidates": [], "ideas_for_editor": []}),
+                 _msg({"scores": [_row(sid, [3, 3, 3, 3, 3, 3, 3])], "winner": sid, "asks": []})])
+    out = evening.run_writer_critic(c, _spend(), CFG, _state(used={"days": days}), DAY, False, [])
+    assert out["winner"] == sid and ITEMS[0]["id"] in out["bank_offered"]
 
 
 def test_colour_only_jokes_respect_the_colour():
