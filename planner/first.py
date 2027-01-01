@@ -171,17 +171,18 @@ def worth(s: dict, tired: bool) -> float:
 
 
 def awake(found: list[dict], got: list[dict], oldest: int) -> list[dict]:
-    """Сцены дня (planner/scheme.awake): got — те, что не отдыхают, съёмка из жизни первой. Остались одни перчатки или они на этой
-    неделе уже были — самые давние сцены из жизни."""
+    """Сцены дня (planner/scheme.awake): got — те, что не отдыхают, съёмка из жизни первой, перчатки и студия — раз в неделю. Из
+    жизни не отдохнула ни одна — перчатки, если на этой неделе их не было, и самые давние сцены из жизни."""
     if not on():
         return got
     life = [x for x in got if not dull(x["id"])]
+    rare = [x for x in got if dull(x["id"]) and not any(y.get("tired") for y in got)]
     if life:
-        return life + [x for x in got if dull(x["id"]) and not any(y.get("tired") for y in got)]
+        return life + rare
     alive = sorted((x for x in found if x["joined"] and not dull(x["id"])), key=lambda x: -(x.get("age") or 0))[:oldest]
     for x in alive:
         x["early"] = True                                    # ещё отдыхает: взяли вместо перчаток — строка в отчёт
-    return alive or got
+    return rare + alive or got
 
 
 # ------------------------------------------------------------------ длина

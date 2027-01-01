@@ -129,6 +129,7 @@ def test_hand_takes_the_case_out_sooner(on):
     first.STATE["on"] = False
     old = scheme.starts("taken", b1, s, 2.0, False)
     assert new and max(POCKET["out"] - x for _, x in new) <= 0.6 + 1e-6 < max(POCKET["out"] - x for _, x in old)
+    assert new[0][1] == max(x for _, x in new) > old[0][1]                      # чем раньше чехол в руке, тем лучше
 
 
 # ------------------------------------------------------------------ готовый план
@@ -234,8 +235,11 @@ def test_gloves_are_not_taken_twice_a_week_when_there_is_another_scene(on):
         both = [scene("gloves", tired=True), scene("car")]
         assert [x["id"] for x in scheme.awake(both)] == ["car"]
         assert [x["id"] for x in scheme.awake([scene("gloves"), scene("car")])] == ["car", "gloves"]     # на этой неделе ещё не были: можно, но после
-        # отдохнули одни перчатки — берём самую давнюю сцену из жизни и пишем об этом
-        got = scheme.awake([scene("gloves"), scene("desk", age=3, rest=True), scene("creek", age=9, rest=True)])
+        # из жизни не отдохнул никто: перчатки — только если на этой неделе их не было, и самая давняя сцена из жизни (строка в отчёт)
+        early = [scene("desk", age=3, rest=True), scene("creek", age=9, rest=True)]
+        got = scheme.awake([scene("gloves"), *early])
+        assert [x["id"] for x in got][:2] == ["gloves", "creek"] and got[1]["early"]
+        got = scheme.awake([scene("gloves", tired=True), *early])
         assert got[0]["id"] == "creek" and got[0]["early"] and "gloves" not in [x["id"] for x in got]
         assert [x["id"] for x in scheme.awake([scene("gloves", tired=True)])] == ["gloves"]              # больше ничего нет
     finally:
