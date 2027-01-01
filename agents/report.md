@@ -3,71 +3,79 @@
 - Разрешено на 2027-01-11: 4 сочетаний формат/цвет/мир; заблокировано ротацией: punchline
 - Сцены на завтра: gloves_black (black)
 - Сценарист: кандидатов 3 за 62 с (batch)
-- 2027-01-11_ai1_gloves_story_black: взяты его запасные строки «Why so much care?» → «A condom case.» → «Eco-leather, / ultra-slim.» (как написано — похожесть хука: «Why the white / gloves?» похож на ролик 2026-12-31 «White gloves / for a reason.» (TF-IDF 0.57, эмб 0.92))
-- Проверки кода: прошли 3 из 3
-- Критик: победитель 2027-01-11_ai3_problem_solution_black — 18 из 21 за 82 с (batch)
-- Стиль: источник Reference — роликов 7, ссылок « style» 0; замерено новых 0, не вышло 0; профиль: ok (7 шт.) за 3 с
+- 2027-01-11_ai1_gloves_story_black: взяты его запасные строки «Why so careful / with this one?» → «A condom case, / holds two.» → «Eco-leather, / ultra-slim.» (как написано — похожесть хука: «Why white / gloves?» похож на ролик 2026-12-31 «White gloves / for a reason.» (TF-IDF 0.61, эмб 0.93))
+- Проверки кода: прошли 2 из 3
+- Из запаса — к критику: «inwallet», «whycase», «madefor»
+- Критик: победитель 2027-01-11_bank_whycase_black — 18 из 21 за 82 с (batch)
 
 ## Расход
 
 | агент | модель | режим | вход | кэш чтение | кэш запись | выход | поиски | $ |
 |---|---|---|---|---|---|---|---|---|
-| writer | claude-sonnet-5-5 | batch | 4035 | 0 | 5484 | 1263 | 0 | 0.0213 |
-| critic | claude-sonnet-5-5 | batch | 2093 | 0 | 2919 | 1094 | 0 | 0.0134 |
-| scout | claude-haiku-5-5 | direct | 104 | 20555 | 12404 | 3846 | 5 | 0.0537 |
+| writer | claude-sonnet-5-5 | batch | 4352 | 0 | 5486 | 1283 | 0 | 0.0217 |
+| critic | claude-sonnet-5-5 | batch | 2995 | 0 | 2919 | 1845 | 0 | 0.0181 |
 
-Claude: за этот запуск $0.088; сегодня $0.088; за месяц $0.09 из $10.00 (writer $0.021, critic $0.013, scout $0.054)
+Claude: за этот запуск $0.040; сегодня $0.141; за месяц $0.14 из $10.00 (writer $0.043, critic $0.031, director $0.013, scout $0.054)
 
 ## Победитель
 
-**2027-01-11_ai3_problem_solution_black** · формат problem_solution · black · сцена gloves_black · 18 из 21
+**2027-01-11_bank_whycase_black** · формат punchline · black · сцена gloves_black · 18 из 21 · из запаса «whycase»
 
-Хук (pain): «Creased wrappers / in your bag?»
+Хук (question): «Why a case / for condoms?»
 
-1. problem_hook [open_action, 5 долей]: «Creased wrappers / in your bag?»
-2. open_inside [open_inside, 4 долей]: «Give condoms / a case.»
-3. close_click [close_click, 5 долей]: «Magnet closure.»
+1. a_introducing_open [open_action, 5 долей]: «Why a case / for condoms?»
+2. open_inside [open_inside, 4 долей]: «Keeps them / neat and flat.»
+3. close_click [close_click, 5 долей]: «And it looks good.»
 4. loop [луп, 2 долей]
 
 TikTok:
 ```
-Keep two condoms flat with a magnetic closure.
+A small case that makes a lot of sense.
 
 An eco-leather condom case with a hidden magnet.
-Pick your colour at plaire.eu. Link in bio.
+Order yours at plaire.eu. Link in bio.
 
-#plaire #condomcase #giftforhim
+#plaire #condomcase #mensfashion
 ```
 Instagram:
 ```
-Keep two condoms flat with a magnetic closure.
+A small case that makes a lot of sense.
 
 An eco-leather condom case with a hidden magnet.
-Pick your colour at plaire.eu. Link in bio.
+Order yours at plaire.eu. Link in bio.
 
-#plaire #condomcase #eco
+#plaire #condomcase #mensfashion
 ```
-Закреплённый: Do you carry condoms loose or in a case? 👇
+Закреплённый: Foil or eco-leather? 👇
 
 ## Оценки критика
 
 | кандидат | hook | clarity | novelty | rhythm | text | captions | story | сумма |
 |---|---|---|---|---|---|---|---|---|
-| 2027-01-11_ai1_gloves_story_black | 2 | 2 | 2 | 3 | 2 | 2 | 1 | 14 |
-| 2027-01-11_ai2_question_answer_black | 1 | 3 | 2 | 3 | 1 | 1 | 1 | 12 |
-| 2027-01-11_ai3_problem_solution_black | 3 | 3 | 3 | 3 | 2 | 2 | 2 | 18 |
+| 2027-01-11_ai1_gloves_story_black | 2 | 2 | 3 | 2 | 1 | 2 | 1 | 13 |
+| 2027-01-11_ai3_studio3d_black | 1 | 3 | 2 | 3 | 1 | 2 | 1 | 13 |
+| 2027-01-11_bank_inwallet_black | 2 | 3 | 3 | 2 | 1 | 2 | 2 | 15 |
+| 2027-01-11_bank_whycase_black | 3 | 2 | 2 | 3 | 3 | 2 | 3 | 18 |
+| 2027-01-11_bank_madefor_black | 2 | 3 | 2 | 2 | 1 | 2 | 1 | 13 |
 
-**2027-01-11_ai1_gloves_story_black**: hook — «Why so much care?» — ясный вопрос, но он про перчатки в кадре, а не про жизнь зрителя.; clarity — «A condom case.» есть на экране, выгода (тонкий, эко-кожа) лишь намёком.; novelty — Вопрос-ответ уже был, но формулировка «Why so much care?» новая.; rhythm — Три короткие строки, последняя ложится на щелчок.; text — Простые слова, но «Eco-leather, ultra-slim.» — телеграфный список без глагола.; captions — «A condom case made with care, in eco-leather.» естественно и понятно без видео.; story — Последняя строка — перечень характеристик, не отвечает на «care»; вопрос про заботу не закрыт смыслом.
+**2027-01-11_ai1_gloves_story_black**: hook — Вопрос «Why so careful with this one?» цепляет, но говорит о перчатках, а не о жизни зрителя.; clarity — «A condom case, holds two» понятно, но выгода лишь перечислена: материал и размер.; novelty — Механика «музейная бережность» новая, в архиве её нет.; rhythm — Строки короткие, но последняя — просто два признака, без точки.; text — «Why so careful with this one?» и «Eco-leather, ultra-slim.» — это телеграфный список без артиклей.; captions — «A condom case made with the care of a small treasure.» ясно, но слегка высокопарно.; story — Вопрос про осторожность не получает ответа: строки 2 и 3 — перечень характеристик.
 
-**2027-01-11_ai2_question_answer_black**: hook — «Look how slim it is.» — приказ и описание, «it» указывает в никуда без картинки.; clarity — «A condom case for two.» на экране, выгода — тонкость.; novelty — Фактическая подача, в архиве такой механики нет.; rhythm — Строки короткие, «Ultra-slim.» ложится на щелчок.; text — «Look how slim it is.» — приказ зрителю; «Ultra-slim.» — обрывок.; captions — «Two condoms in a case that stays truly flat.» — ясно, но слабо и дублирует смысл хука.; story — Тема общая (тонкость), но «Ultra-slim.» подошла бы под любой хук.
+**2027-01-11_ai3_studio3d_black**: hook — «No button. No zip.» — описание вещи, без обращения к зрителю, непонятно без продолжения.; clarity — «This condom case holds two» и «A hidden magnet» — ясно, что это и чем хорошо.; novelty — Отрицательный приём «No… No…» свежий, хотя тема магнита знакома.; rhythm — Короткие строки, последняя «A hidden magnet.» попадает на щелчок.; text — «No button. No zip.» — телеграфный стиль, без подлежащего, неясно, о чём речь.; captions — «This condom case closes with a hidden magnet.» понятно и добавляет деталь.; story — Это список свойств; строка 3 про магнит не отвечает на строку 1 и подошла бы к любому кейсу.
 
-**2027-01-11_ai3_problem_solution_black**: hook — «Creased wrappers in your bag?» — прямой вопрос о привычке зрителя, простые слова.; clarity — «Give condoms a case.» и «Magnet closure.» — ясно, что это футляр и чем хорош.; novelty — Механика боли про мятые упаковки новая по сравнению с архивом.; rhythm — Две-три короткие строки, последняя на щелчок.; text — Просто и естественно, но «Give condoms a case.» чуть неловко, без слов «condom case».; captions — «Keep two condoms flat with a magnetic closure.» понятно, добавляет пользу.; story — Вопрос про помятые упаковки → футляр → магнит; последняя строка про кейс, но не закрывает боль.
+**2027-01-11_bank_inwallet_black**: hook — «Coins, receipts, condoms?» — ясный вопрос из жизни зрителя, но слегка похож на пункт перечня.; clarity — «Give condoms a case» и в подписи condom case; причина понятна: место отдельно от мелочи.; novelty — Новая механика: кошелёк с мелочью против отдельного кейса, в архиве её нет.; rhythm — Строки короткие, но «Like this one.» на щелчке слабовата.; text — «Give condoms a case.» звучит как приказ и странный оборот, слово «case» без «condom».; captions — «Your wallet has enough to carry.» естественно, но без видео не ясно, о чём речь.; story — Вопрос, ответ «case» и указание на кейс связаны, но строка 3 не даёт причины, просто указывает.
+
+**2027-01-11_bank_whycase_black**: hook — «Why a case for condoms?» — прямой простой вопрос, спорит с привычкой зрителя, плюс «condoms» сразу.; clarity — Понятно, что кейс для презервативов, и есть польза: аккуратно и плоско, но «condom case» не произнесено.; novelty — Вопрос «зачем» уже был в архиве («why a X for X»), но формулировка иная.; rhythm — Три короткие строки, вторая читается быстро, последняя завершает на щелчке.; text — Простой разговорный английский, спокойный тон, понятно с первого раза.; captions — «A small case that makes a lot of sense.» естественно, но не называет condom case.; story — Вопрос, ответ про аккуратность, причина «looks good» — единое сообщение, хочется такой кейс.
+
+**2027-01-11_bank_madefor_black**: hook — «Made only for condoms.» ясное утверждение, но не обращено к зрителю.; clarity — «This condom case» на экране и польза «только для презервативов», плюс свойства.; novelty — Формулировка «made for» свежая, но заявление-утверждение знакомо.; rhythm — Строка 2 очень короткая, строка 3 — три слова-прилагательных, ритм ровный.; text — «Slim. Soft. Magnetic.» — телеграфный список, без связи.; captions — «A proper case instead of a wallet pocket.» понятно и добавляет мысль.; story — Строка 3 — перечень свойств, подошла бы к любому кейсу; вопроса нет.
 
 ## Кандидаты
 
-- 2027-01-11_ai1_gloves_story_black — gloves_story, black, gloves, question: «Why so much care?» — прошёл проверки кода
-- 2027-01-11_ai2_question_answer_black — question_answer, black, gloves, fact: «Look how slim it is.» — прошёл проверки кода
-- 2027-01-11_ai3_problem_solution_black — problem_solution, black, gloves, pain: «Creased wrappers / in your bag?» — прошёл проверки кода
+- 2027-01-11_ai1_gloves_story_black — gloves_story, black, gloves, question: «Why so careful / with this one?» — прошёл проверки кода
+- 2027-01-11_ai2_problem_solution_black — problem_solution, black, gloves, pain: «Loose foil / gets crumpled.» — выбыл: «Loose foil / gets crumpled.»: мятая упаковка: на съёмке золотая обёртка в чехле сама мятая — кадр спорит с текстом — нужны простые слова, понятные с первого чтения; экран 3 «Two, ultra-slim.»: чехол уже закрыт, а строка про то, что внутри
+- 2027-01-11_ai3_studio3d_black — studio3d, black, gloves, fact: «No button. / No zip.» — прошёл проверки кода
+- 2027-01-11_bank_inwallet_black — punchline, black, gloves, pain: «Coins, receipts, / condoms?» — прошёл проверки кода
+- 2027-01-11_bank_whycase_black — punchline, black, gloves, question: «Why a case / for condoms?» — прошёл проверки кода
+- 2027-01-11_bank_madefor_black — punchline, black, gloves, bold_claim: «Made only / for condoms.» — прошёл проверки кода
 
 ## Для форматов не хватает кадров — снять
 
@@ -75,22 +83,5 @@ Pick your colour at plaire.eu. Link in bio.
 
 ## Идеи сценариста для монтажёра (пока не умеет)
 
-- Split screen: a loose wrapper creased in a pocket next to the flat case
-- Close-up of the magnet pulling the lid shut, with a soft sound cue on the beat
-
-## Разведчик
-
-- Визуальный прерыватель скролла: резкое действие в первом кадре (открытие кейса, пальцы тянут молнию или клапан) вместо логотипа и медленного вступления · 0–1,5 с кадр действия → 1,5–3 с короткий текст-проблема на кадре → демонстрация открытия/закрытия → финал с логотипом · Крупная типографика на кадре с синхронным «вжух»-SFX на первом движении; быстрый наезд на руку — Первый кадр с движением останавливает палец быстрее, чем любая вступительная заставка. (умеем; https://focusee.imobie.com/product-demo/product-demo-videos-for-tiktok.htm)
-- Хук-противопоставление старой привычке: «это сообщение для всех громоздких кошельков» · Хук с текстом «старый способ» (кадр тяжёлого кошелька с пухлым карманом) → переход → Plaire в руке как ответ → луп · Раскладка текста L1 поверх кадра старого предмета, Apple-проявление слов на ответе, склейка на долю музыки — Сравнение с известной болью понятно без слов и сразу задаёт позиционирование «тонкий против громоздкого». (умеем; https://selzee.com/blog/video-ad-examples)
-- Контринтуитивный хук «перестань делать X»: зрителя цепляет несогласие с его привычкой · Хук «Перестань носить это в кармане джинсов» (0–2 с) → почему плохо (2–5 с) → Plaire как замена (5–8 с) → CTA-текст в финале · Текст-хук крупным шрифтом на первых 1,5 с, далее вопрос→ответ с чередованием кадров студии на бумаге и улицы — Противоречие с привычкой заставляет досмотреть до объяснения, а не листать дальше. (умеем; https://ugccopilot.ai/blog/viral-hooks-that-convert/)
-- Демонстрация скрытого механизма как «вау»: магнитный клапан или скрытое открытие показывается крупным планом · Закрытый кейс в руке → медленный макро-наезд на край → открытие (щелчок) → показ внутреннего отсека → финальный кадр · Тёмная 3D-вставка на цветном поле с макро-наездом и SFX «щелчок» на стыке; без речи, музыка без слов — Механика, которую видно руками, объясняется быстрее текста и снимает вопрос «как это работает». (умеем; https://marketingfodder.beehiiv.com/p/best-ads-issue-seven)
-- Хук с конкретной бытовой проблемой (узнавание ситуации по первой фразе) · Хук «Когда нужно быстро достать то, что не должно быть на виду» (0–3 с) → сцена проблемы в кармане (3–6 с) → открытие Plaire (6–9 с) → луп на первый кадр · Реальный план «в руке» и «улица» с текстом на кадре, луп через склейку последнего кадра с первым — Узнаваемая ситуация превращает продукт в решение, а не в предмет витрины. (умеем; https://eliivator.com/blog/tiktok-product-videos-that-convert-mp0fvtd4)
-- Жёсткий тайминг: хук 0–3 с, тело с доказательством, короткий CTA в последние 5–10 с · Хук 0–3 с → проблема/агитация 3–7 с → решение и демонстрация 7–12 с → CTA 10–12 с текстом и голосом за кадром (или текстом) · Разметка таймкодов под 6–10 с: хук на первом биту музыки, смена плана на сильной доле, CTA на последнем такте — Фиксированный каркас позволяет делать много вариантов одного ролика, меняя только хук. (умеем; https://www.z.media/insights/tiktok-shop-script-structure-hook-body-cta)
-- Эстетика минимализма: ролик про предмет как дизайн-объект, без хука-скидки · Тихий стартовый кадр на цветном поле → медленный поворот 3D-чехла → открытие → короткий текст-характеристика → финальный логотип · 3D-чехол на цветном поле, финал с логотипом, музыка без слов, плавный свайп между ракурсами — Для EDC-аудитории ценность в дизайне и материале, поэтому спокойный темп работает как сигнал качества. (умеем; https://v4v.ai/blog/ecommerce-product-video-2026/)
-- Разделённый экран «до/после» для сравнения двух вариантов ношения · Левая половина: объёмный кошелёк → правая: Plaire → общий текст-вывод → финал · Split-screen с синхронным таймингом двух видео в одном кадре (сейчас в редакторе такого шаблона нет) — Сравнение двух объектов в одном кадре даёт мгновенный вывод без слов. (не умеем; https://selzee.com/blog/video-ad-examples)
-
-Доработки монтажёра (решает владелец):
-- Разделённый экран (split-screen) для сравнения двух объектов или состояний в одном кадре, с синхронным таймингом обеих половин
-- Проверить по полным статьям: снимки сделаны по поисковым сниппетам, а не по полным текстам, поэтому цифры и формулировки хуков требуют перепроверки перед продакшном
-
-Reference: новых разобрано 0, всего в кэше 7
+- Add a macro shot of the magnet edge just before the click.
+- Try a split screen of a crumpled foil and the flat case.
