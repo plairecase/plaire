@@ -59,6 +59,8 @@ def test_club_take_fills_open_inside_and_pocket_beats():
     f["name"] = "IMG_7027.MOV"
     got = [s for s in load_shots(idx, {**CFG, "exclude_sources": {}, "exclude_ranges": {}})
            if s["file"]["name"] == "IMG_7027.MOV"]
+    assert [s["shot"]["scheme"] for s in got if s["shot"].get("scheme")] == ["taken"]                 # начало «достают из кармана» — отдельный план
+    got = [s for s in got if not s["shot"].get("scheme")]
     assert len(got) == 2 and all(s["shot"]["owner_pick"] for s in got)
     pull, opening = sorted(got, key=lambda s: s["shot"]["start"])
     assert NEEDS["pocket"](pull) and not NEEDS["open_inside"](pull)

@@ -186,6 +186,7 @@ def make_brief(cfg: dict, state: dict, day: dt.date) -> tuple[dict, dict]:
     last = int((cfg.get("agents") or {}).get("archive_last", 30))
     brief = {"date": day.isoformat(), "weekday": day.strftime("%A"), "allowed": opts["allowed"],
              "hook_words": hook_words(state["archive"], last),
+             "problem": bank.problem_turn(cfg, state.get("bank") or {}, days, day),          # каждый второй — с проблемы зрителя
              "need_studio3d": opts["need_studio3d"], "blocked": opts["blocked"], "avoid_world": opts["avoid_world"],
              # что показать завтра: сцены (agents/scenes); дубли не просмотрены — места из разрешённых, без дубля
              "scenes": opts["scenes"] or scenes_mod.plain(opts["allowed"], fm.WORLD_EN),
@@ -285,6 +286,11 @@ def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.
     if stock:
         out["bank_offered"] = [sc["bank"] for _, sc in stock]
         log.append("Из запаса — к критику: " + ", ".join(f"«{sc['bank']}»" for _, sc in stock))
+    if brief["problem"] is not None:                     # чей сегодня день: роликов с проблемы или остальных (bank.problem_turn)
+        own = [x for x in passed if bool(x[1].get("problem")) == brief["problem"]]
+        log.append(("Сегодня очередь ролика, который начинается с проблемы" if brief["problem"] else "Прошлый ролик начинался с проблемы — сегодня другой")
+                   + (f": к критику {len(own)} из {len(passed)}" if own else " — таких сценариев нет, выбираем из всех"))
+        passed = own or passed
     if not passed:
         out["why"] = "все кандидаты выбыли на проверках кода — завтра шаблон daily_format"
         return out

@@ -15,6 +15,7 @@ CFG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
 ITEMS = bank.items()
 E = {e["id"]: e for e in ITEMS}
 CFG["voice"]["engine"] = "live"          # ИИ-голос — tests/test_voice
+CFG["agents"]["bank"]["problem_every"] = 0          # здесь — только очередь голоса; «каждый второй с проблемы» — tests/test_bank
 DAY = dt.date(2027, 1, 20)
 ST = voice.settings(CFG)
 

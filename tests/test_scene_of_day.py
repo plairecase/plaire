@@ -204,7 +204,8 @@ def test_lines_written_for_a_scene_do_not_move_to_another_case(base):
     errs, sc = _check(_written(), base)
     assert errs == [] and checks.recolour(sc, CFG, base, "black") is None              # строки написаны под свою сцену
     # шутка из запаса — другое дело: ей ищут сцену с другим чехлом
-    joke = next(s for _, s in bank.offer(CFG, _state(base), DAY, [("punchline", "cognac", "street_hands")], 1))
+    joke = next(s for _, s in bank.offer(CFG, _state(base), DAY, [("punchline", "cognac", "street_hands")], len(bank.items()))
+                if not next(e for e in bank.items() if e["id"] == s["bank"]).get("scenes"))                       # не привязана к одной съёмке
     days = [{"date": (DAY - dt.timedelta(days=1)).isoformat(), "shots": ["park#0"], "hooks": ["x_cognac:hook"]}]
     got = bank.alternate(CFG, _state(base, used={"days": days}), DAY, joke)
     assert got["bank"] == joke["bank"] and got["color"] == "black" and got["scene"] == "desk"

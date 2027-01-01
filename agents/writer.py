@@ -70,6 +70,14 @@ def static_prompt(cfg: dict, brand: dict, n: int = 3) -> str:
                        forbidden_tags=", ".join(brand["forbidden_hashtags"]), formats="\n".join(lines))
 
 
+# владелец 01.01: «Ни один ролик не называет проблему…» → «Начинай с 1,2,3», «Включить новое»
+PROBLEM = ("\n## Tomorrow's video starts with the viewer's problem\nThe owner wants every second video to give a reason to buy. In ALL candidates "
+           "`hook_mechanic` is pain and the three lines are: `hook` — a habit that is bad for condoms (\"Condoms in / your wallet?\"); `inside` — what "
+           "is wrong with it, in plain words (\"Wallets bend them.\"); `click` — the case as the answer (\"Give them a case.\"). Pick another "
+           "habit than the example. True, everyday reasons only: a tight pocket, sharp keys, a hot car, a thick wallet, loose foil in a bag. "
+           "Never say that the case protects condoms or makes them safer, and never say that the foil is creased.")
+
+
 def scene_lines(brief: dict) -> list[str]:
     """Сцены завтрашнего дня: место, что видно под каждой из трёх строк, какие форматы можно."""
     out, al = [], brief.get("allowed") or []
@@ -98,6 +106,8 @@ def scene_lines(brief: dict) -> list[str]:
 def dynamic_prompt(brief: dict, n: int = 3) -> str:
     """Меняющаяся часть: данные дня (инвентарь, архив, уроки, тренды, ротация)."""
     L = [f"Tomorrow: {brief['date']} ({brief.get('weekday', '')}). Write {n} candidates."]
+    if brief.get("problem"):
+        L.append(PROBLEM)
     L.append("\n## Scenes that can be shown tomorrow (`scene` is the id)")
     L += scene_lines(brief) or ["- (none)"]
     if brief.get("blocked"):
@@ -250,6 +260,7 @@ def to_script(c: dict, cfg: dict, day: dt.date, idx: int) -> dict:
                      # сценарист пишет первую фразу и тег; что это и где купить, ставит код (владелец 26.12)
                      **{k_: short_caption((c.get("captions") or {}).get(k_, "")) for k_ in ("tiktok", "instagram")}},
         "agent": {"writer_why": c.get("why", "")},
+        "problem": c.get("hook_mechanic") == "pain",       # ролик начинается с проблемы зрителя (agents/bank.problem_turn)
     }
     # сцена, под которую написаны строки: утром монтаж берёт её дубль (planner/story), критик видит, что в кадре
     sc.update({k_: c[k_] for k_ in ("scene", "take", "place", "see", "scheme", "story_line") if c.get(k_)})

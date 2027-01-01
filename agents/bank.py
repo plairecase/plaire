@@ -8,7 +8,7 @@
 
 Каждый сценарий показывается один раз: память `_autoedit_state/agents/bank.json` {"used": {id: дата}, "offered":
 {id: сколько раз предлагали}} и ролики из used.json (id сценария — `<дата>_bank_<id>_<цвет>`). Выбор не случайный: порядок
-файла, предложенные и не выбранные — в конец очереди; сцена (agents/scenes), а с ней цвет и мир, — из разрешённых на день
+файла, предложенные и не выбранные — в конец очереди; тексты с проблемы зрителя (problem) — через день (problem_turn); сцена (agents/scenes), а с ней цвет и мир, — из разрешённых на день
 (ротация, цвет через день); проверки кода — те же, что у сценариста (agents/checks).
 """
 from __future__ import annotations
@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FILE = ROOT / "agents/bank.json"
 MEMORY = "agents/bank.json"          # в _autoedit_state на Диске
 FORMAT = "punchline"
+KEEP = 30                            # сколько последних дней помним, начинался ли ролик с проблемы
 ID = re.compile(r"_bank_([a-z0-9]+)_")   # id сценария из запаса — <дата>_bank_<id>_<цвет>
 UNITS = (5, 4, 5, 2)                 # хук, внутри, развязка (с карточкой конца), луп — 16 долей
 # проверкам готового ролика: три строки — одно сообщение, хук намеренно не договаривает
@@ -73,7 +74,7 @@ def script(e: dict, c: dict, cfg: dict, day: dt.date) -> dict:
     """Сценарий монтажа из записи запаса. В последнем бите закрытие чехла обязано быть в кадре (qc/claims.of_beat)."""
     from agents import writer
     sc = writer.to_script(c, cfg, day, 0)
-    return {**sc, "id": f"{day.isoformat()}_bank_{e['id']}_{c['color']}", "bank": e["id"],
+    return {**sc, "id": f"{day.isoformat()}_bank_{e['id']}_{c['color']}", "bank": e["id"], "problem": bool(e.get("problem")),
             **({"voice": {"ban": True}} if e.get("voice") is False else {}),       # герой — сам щелчок: голос закрыт (planner/voice)
             "beats": [{**b, "shows": ["shut"]} if b["role"] == "close_click" else
                       # слово, на котором стоит вся строка («…it a wallet.»); без него код берёт самое длинное
@@ -97,13 +98,31 @@ def in_season(e: dict, day: dt.date) -> bool:
     return a <= f"{day:%m-%d}" <= b
 
 
+def problem_turn(cfg: dict | None, mem: dict, days: list[dict] | None, day: dt.date) -> bool | None:
+    """Ролику этого дня начинаться с проблемы зрителя? Владелец 01.01 («Начинай с 1,2,3», «Включить новое»): так — примерно каждый
+    второй (agents.bank.problem_every). Смотрим ролики перед этим днём, вышедшие и назначенные: есть среди последних
+    problem_every - 1 такой — сегодня другой. None — правило выключено."""
+    n = int(((settings(cfg) if cfg else None) or {}).get("problem_every") or 0)
+    if n < 2:
+        return None
+    ids, was = {e["id"] for e in items() if e.get("problem")}, {k: bool(v) for k, v in (mem.get("problem") or {}).items()}
+    for d in days or []:                                                       # какой ролик вышел на самом деле — важнее сценария
+        got = [m[1] in ids for h in d.get("hooks") or [] if (m := ID.search(str(h or "")))]
+        at = str(d.get("after") or d.get("date") or "")[:10]
+        if at and (got or at not in was):
+            was[at] = any(got)
+    return not any(was[k] for k in sorted(k for k in was if k < day.isoformat())[-(n - 1):])
+
+
 def queue(mem: dict, day: dt.date, days: list[dict] | None = None, cfg: dict | None = None) -> list[dict]:
     """Ещё не показанные и уместные в этот день: сначала те, что реже предлагали; дальше — порядок файла. Начитанные живым голосом —
-    первыми, когда голосу в этот день есть место, и последними, когда нет (planner/voice.turn)."""
+    первыми, когда голосу в этот день есть место, и последними, когда нет (planner/voice.turn). Прежде всего — чей сегодня день:
+    текстов с проблемы зрителя или остальных (problem_turn)."""
     from planner import voice
     used, seen, turn = {**(mem.get("used") or {}), **shown(days or [], day)}, mem.get("offered") or {}, voice.turn(cfg or {}, days or [], day)
-    return [e for *_, e in sorted(((turn(e), seen.get(e["id"], 0), i, e) for i, e in enumerate(items())
-                                     if not e.get("trial") and used.get(e["id"]) in (None, day.isoformat()) and in_season(e, day)), key=lambda x: x[:3])]
+    pain = problem_turn(cfg, mem, days, day)
+    return [e for *_, e in sorted(((pain is not None and bool(e.get("problem")) != pain, turn(e), seen.get(e["id"], 0), i, e) for i, e in enumerate(items())
+                                     if not e.get("trial") and used.get(e["id"]) in (None, day.isoformat()) and in_season(e, day)), key=lambda x: x[:4])]
 
 
 def spots(e: dict, places: list[tuple], found: list[dict] | None, day: dt.date) -> list[tuple]:
@@ -240,8 +259,10 @@ def spare(cfg: dict, state: dict, day: dt.date, sc: dict) -> dict | None:
 
 
 def remember(mem: dict, offered: list[str] | None, script: dict | None, day: dt.date) -> dict:
-    """Память после запуска: кого предлагали критику и по какому сценарию выйдет ролик этого дня."""
-    mem = {"used": dict(mem.get("used") or {}), "offered": dict(mem.get("offered") or {})}
+    """Память после запуска: кого предлагали критику, по какому сценарию выйдет ролик этого дня и начинается ли он с проблемы."""
+    mem = {"used": dict(mem.get("used") or {}), "offered": dict(mem.get("offered") or {}), "problem": dict(mem.get("problem") or {})}
+    if script:                                                         # и у сценариста бывает ролик с проблемы: по id его не узнать
+        mem["problem"] = dict(sorted({**mem["problem"], day.isoformat(): bool(script.get("problem"))}.items())[-KEEP:])
     for i in offered or []:
         mem["offered"][i] = mem["offered"].get(i, 0) + 1
     won = (script or {}).get("bank")

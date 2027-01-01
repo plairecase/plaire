@@ -118,11 +118,21 @@ def test_entries_are_all_different():
     seen, texts = [], [e["hook"].replace(" / ", " ") for e in row]
     for e in row:                                                            # и не похожи по правилу архива
         t = e["hook"].replace(" / ", " ")
-        assert checks.similar(t, seen, CFG["agents"]["similarity"]["hook_tfidf"], None, texts) is None, t
+        # вопросы про кошелёк похожи одним этим словом: рядом их не поставит та же проверка по вышедшим роликам (agents/checks)
+        near = [x for x in seen if not ("wallet" in t.lower() and "wallet" in x[1].lower())]
+        assert checks.similar(t, near, CFG["agents"]["similarity"]["hook_tfidf"], None, texts) is None, t
         seen.append((e["id"], t))
 
 
+def _plain():
+    """Без правила «каждый второй — с проблемы»: порядок файла."""
+    cfg = copy.deepcopy(CFG)
+    cfg["agents"]["bank"]["problem_every"] = 0
+    return cfg
+
+
 def test_offer_is_deterministic_and_never_repeats():
+    CFG = _plain()
     a = bank.offer(CFG, _state(), DAY, ALLOWED, 2)
     assert [s["bank"] for _, s in a] == [ITEMS[0]["id"], ITEMS[1]["id"]]
     assert a[0][1]["id"] == f"{DAY.isoformat()}_bank_{ITEMS[0]['id']}_black" and a[0][1]["format"] == "punchline"
@@ -266,7 +276,7 @@ def test_spare_for_the_morning_has_the_same_colour():
 def test_director_cannot_shorten_a_finished_joke():
     sc = bank.offer(CFG, _state(), DAY, ALLOWED, 1)[0][1]
     new, _, notes = fixes.apply(sc, [{"op": "shorten_text", "beat": 1}])
-    assert new["beats"][0]["on_screen"] == ITEMS[0]["hook"] and "шутка" in " ".join(notes)
+    assert new["beats"][0]["on_screen"].replace(" / ", " ") == ITEMS[0]["hook"].replace(" / ", " ") and "шутка" in " ".join(notes)
 
 
 def _props(click_scr=(60, 90), text="Now you don't."):
@@ -316,3 +326,55 @@ def test_a_joke_that_was_only_tested_is_still_new():
     old = {"date": "2026-12-17", "id": "t", "hook": ITEMS[0]["hook"].replace(" / ", " "), "caption_tt": "", "origin": "test"}
     assert bank.offer(CFG, _state(archive=[old]), DAY, ALLOWED, 1)[0][1]["bank"] == ITEMS[0]["id"]
     assert bank.offer(CFG, _state(archive=[{**old, "origin": "daily"}]), DAY, ALLOWED, 1)[0][1]["bank"] != ITEMS[0]["id"]
+
+
+# ---------------------------------------------------------------- 01.01.2027 «Начинай с 1,2,3», «Включить новое»: причина купить
+def _was(name, back=1, **kw):
+    d = (DAY - dt.timedelta(days=back)).isoformat()
+    return {"date": d, "hooks": [f"{d}_bank_{name}_black:hook"], **kw}
+
+
+def test_every_second_video_starts_with_the_viewers_problem():
+    pain, calm = (next(e["id"] for e in ITEMS if bool(e.get("problem")) == k) for k in (True, False))
+    turn = lambda days, mem=None: bank.problem_turn(CFG, mem or {}, days, DAY)                                       # noqa: E731
+    assert CFG["agents"]["bank"]["problem_every"] == 2
+    assert turn([]) is True and turn([_was(calm)]) is True and turn([_was(pain)]) is False
+    assert turn([_was(pain, 2), _was(calm)]) is True                                          # считается последний ролик, а не вся неделя
+    assert turn([_was(pain), {**_was(calm, -3), "after": (DAY + dt.timedelta(days=3)).isoformat()}]) is False         # что выйдет после — не прошлый
+    yesterday = (DAY - dt.timedelta(days=1)).isoformat()
+    assert turn([], {"problem": {yesterday: True}}) is False                                  # сценарист: по id не видно, помнит память
+    assert turn([_was(calm)], {"problem": {yesterday: True}}) is True                         # вышел другой ролик — верим ролику
+    assert turn([{"date": yesterday, "hooks": [f"{yesterday}_ai1_punchline_black:hook"]}], {"problem": {yesterday: True}}) is False
+    assert bank.problem_turn(_plain(), {}, [], DAY) is None
+
+
+def test_the_queue_gives_the_day_to_its_kind():
+    pain, calm = (next(e["id"] for e in ITEMS if bool(e.get("problem")) == k) for k in (True, False))
+    first = bank.queue({}, DAY, [_was(calm)], CFG)
+    other = bank.queue({}, DAY, [_was(pain)], CFG)
+    n = sum(bool(e.get("problem")) for e in first)
+    assert all(e.get("problem") for e in first[:n]) and not any(e.get("problem") for e in first[n:]) and n >= 14
+    assert not any(e.get("problem") for e in other[:-n + 1]) and len(other) == len(ITEMS) - 1 - sum(not bank.in_season(e, DAY) for e in ITEMS)
+    sc = bank.offer(CFG, _state(), DAY, ALLOWED, 1)[0][1]
+    assert sc["problem"] is True and bank.remember({}, None, sc, DAY)["problem"] == {DAY.isoformat(): True}
+
+
+def test_problem_texts_name_the_answer_and_promise_no_protection():
+    """Проблема → почему плохо → чехол. Что он защищает презервативы, не обещаем: таких данных нет."""
+    for e in (x for x in ITEMS if x.get("problem")):
+        said = " ".join((e["hook"], e["inside"], e["end"], e["caption"])).lower()
+        assert "case" in " ".join((e["inside"], e["end"])).lower(), e["id"]
+        assert not re.search(r"protect|safe|secure|prevent|damage|break", said), e["id"]
+
+
+def test_critic_sees_only_the_kind_of_the_day():
+    sid = f"{DAY.isoformat()}_bank_{ITEMS[0]['id']}_black"
+    c = _client([_msg({"candidates": [], "ideas_for_editor": []}),
+                 _msg({"scores": [_row(sid, [3, 3, 3, 3, 3, 3, 3])], "winner": sid, "asks": []})])
+    log = []
+    evening.run_writer_critic(c, _spend(), CFG, _state(), DAY, False, log)
+    assert any("начинается с проблемы" in x for x in log)
+    brief, _ = evening.make_brief(CFG, _state(), DAY)
+    assert brief["problem"] is True and "starts with the viewer's problem" in writer.dynamic_prompt(brief)
+    brief, _ = evening.make_brief(CFG, _state(used={"days": [_was(ITEMS[0]["id"])]}), DAY)
+    assert brief["problem"] is False and "starts with the viewer's problem" not in writer.dynamic_prompt(brief)

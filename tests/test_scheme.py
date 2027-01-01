@@ -1,6 +1,6 @@
 """Схемы ролика (planner/scheme): чехол открывают, достают из кармана или он раскрыт с первого кадра; цена в конце.
 
-Владелец 01.01 «Начинай с 1,2,3»: причина купить, цена в конце, меньше повторов. Пока всё это — только в пробах.
+Владелец 01.01 «Начинай с 1,2,3»: причина купить, цена в конце, меньше повторов; посмотрел две пробы — «Включить новое».
 """
 import copy
 import datetime as dt
@@ -53,11 +53,12 @@ def made(shots, sc, lib=None, **k):
     return script_video.build(c, sc, copy.deepcopy(TRACK), motion_on=True)
 
 
-def test_off_by_default_and_only_in_trials():
-    assert CFG["schemes"]["enabled"] is False and CFG["schemes"]["preview"] is True
-    assert CFG["end_card"]["price"]["enabled"] is False and CFG["end_card"]["price"]["preview"] is True
-    assert scheme.use(CFG) is False and scheme.on() is False
-    assert scheme.use(CFG, trial=True) is True and scheme.on() is True
+def test_on_in_daily_videos_since_the_owner_said_yes():
+    """01.01.2027: две пробы показаны, ответ владельца — «Включить новое»."""
+    assert CFG["schemes"]["enabled"] is True and CFG["end_card"]["price"]["enabled"] is True
+    assert scheme.use(CFG) is True and scheme.on() is True
+    off = {"schemes": {"enabled": False, "preview": True}}
+    assert scheme.use(off) is False and scheme.use(off, trial=True) is True and scheme.use({}) is False
 
 
 def test_ordinary_script_never_sees_the_other_openings():
@@ -151,12 +152,13 @@ def test_openings_become_shots_past_the_quality_filter():
     assert seen.openings(f, [(1.0, 2.0)]) == [] and seen.openings({**f, "name": "nothing.mov"}) == []
 
 
-def test_trial_texts_wait_for_the_owner():
+def test_approved_texts_stand_in_the_queue_and_a_trial_one_waits(monkeypatch):
     rows = {e["id"]: e for e in bank.items()}
-    for k in ("walletbends", "openclosed"):
-        assert rows[k]["trial"] is True and len(rows[k]["scenes"]) == 1
-    state = {"archive": [], "used": {"days": []}, "bank": {}}
-    assert not {e["id"] for e in bank.queue(state, dt.date(2027, 1, 12))} & {"walletbends", "openclosed"}
+    day, state = dt.date(2027, 1, 12), {}
+    assert not any(rows[k].get("trial") for k in ("walletbends", "openclosed")) and rows["walletbends"]["problem"] is True
+    assert {"walletbends", "openclosed"} <= {e["id"] for e in bank.queue(state, day)}
+    monkeypatch.setattr(bank, "items", lambda: [{**rows["openclosed"], "trial": True}, rows["walletbends"]])
+    assert [e["id"] for e in bank.queue(state, day)] == ["walletbends"]
 
 
 def test_scene_of_the_day_offers_the_scheme_only_when_it_is_on(monkeypatch):

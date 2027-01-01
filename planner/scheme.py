@@ -12,7 +12,7 @@
 Какой дубль на что годится, размечено глазами: qc/seen.json → openings. План такого начала (shot["scheme"]) берёт только
 сценарий своей схемы — остальным подборам его как будто нет.
 
-config.json → schemes: enabled — для роликов дня, preview — только в пробах (planner/trial), пока владелец не посмотрел.
+config.json → schemes: enabled — для роликов дня (с 01.01.2027, владелец: «Включить новое»), preview — в пробах (planner/trial).
 """
 from __future__ import annotations
 
