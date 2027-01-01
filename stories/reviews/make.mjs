@@ -72,6 +72,7 @@ try {
     const fontCss = [[500, 'Medium'], [600, 'SemiBold'], [700, 'Bold']]
       .map(([w, name]) => `@font-face{font-family:Poppins;font-weight:${w};src:url(${font(name)})}`).join('');
     const css = fontCss + readFileSync(join(here, 'story.css'), 'utf8');
+    const back = `data:image/jpeg;base64,${readFileSync(join(here, 'background.jpg')).toString('base64')}`;   // главное фото сайта, размывает story.css
     const logoUrl = new URL(logo);
     if (!local) logoUrl.searchParams.set('width', '800');
     const logoData = image(logoUrl.href);
@@ -81,30 +82,31 @@ try {
       if (!r) throw new Error(`Отзыва № ${n} нет, всего ${reviews.length}.`);
       const chosen = has('--photos') ? opt('--photos').split(',').map(i => r.photos[i - 1]).filter(Boolean).slice(0, 2) : r.photos.slice(0, 2);
       await page.setContent(`<!doctype html><meta charset="utf-8"><style>${css}</style>
-        <main><div class="photos"></div><div class="copy"><div class="stars"></div><blockquote></blockquote><p class="who"><b></b><span></span></p></div></main>
-        <footer><img alt=""><span>plaire.eu/pages/reviews</span></footer>`);
+        <div class="back" style="background-image:url(${back})"></div>
+        <main><div class="photos"></div><div class="copy"><div class="stars"></div><blockquote></blockquote><p class="who"><b></b><span></span></p></div>
+        <footer><img alt=""><span>plaire.eu/pages/reviews</span></footer></main>`);
       const fit = await page.evaluate(async ({ r, photos, logo, focus }) => {
         const $ = s => document.querySelector(s);
         const plain = !photos.length;
-        document.body.className = ['plain', 'single', 'pair'][photos.length];
+        const kind = document.body.className = ['plain', 'single', 'pair'][photos.length];
         document.body.style.setProperty('--focus', focus);
         // Текст отзыва пришёл извне: только textContent, никакого innerHTML
         $('blockquote').textContent = r.body;
         $('.who b').textContent = r.name;
         $('.who span').textContent = r.color;
-        $('.stars').textContent = '★'.repeat(r.stars) + '☆'.repeat(5 - r.stars);
+        $('.stars').innerHTML = [1, 2, 3, 4, 5].map(i => `<svg viewBox="0 0 24 24"${i > r.stars ? ' class="off"' : ''}><path d="M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5L7 14.3l-5.3-5 7.2-.9z"/></svg>`).join('');
         $('footer img').src = logo;
         for (const src of photos) { const img = new Image(); img.src = src; $('.photos').append(img); }
         await document.fonts.ready;
         await Promise.all([...document.images].map(img => img.decode()));
-        // Самый крупный кегль, при котором текст помещается, а фото остаётся крупным
-        const box = $('main').getBoundingClientRect();
-        const ok = () => plain
-          ? $('.stars').getBoundingClientRect().top >= 230 && $('.who').getBoundingClientRect().bottom <= 1440
-          : $('.photos').clientHeight >= (photos.length > 1 ? 600 : 760) && $('.photos').getBoundingClientRect().top >= box.top - 1 && $('.copy').getBoundingClientRect().bottom <= box.bottom + 1;
-        for (let size = { plain: 78, single: 60, pair: 72 }[document.body.className]; size >= 36; size -= 2) {
-          document.body.style.setProperty('--size', size + 'px');
-          if (ok() && $('blockquote').scrollWidth <= $('blockquote').clientWidth) return size;
+        // Самый крупный кегль, при котором карточка помещается под именем профиля. Фото уменьшаем, только если иначе никак
+        const heights = { plain: [0], single: [800, 680, 560], pair: [600, 520, 440] }[kind];   // 600 = родная пропорция 3:4
+        for (const height of heights) {
+          document.body.style.setProperty('--photo', height + 'px');
+          for (let size = { plain: 72, single: 58, pair: 68 }[kind]; size >= (height === heights.at(-1) ? 36 : 46); size -= 2) {
+            document.body.style.setProperty('--size', size + 'px');
+            if ($('main').getBoundingClientRect().top >= 150 && $('blockquote').scrollWidth <= $('blockquote').clientWidth) return size;
+          }
         }
         return 0;
       }, { r, photos: chosen.map(image), logo: logoData, focus });
