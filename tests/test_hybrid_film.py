@@ -190,12 +190,13 @@ def test_transitions_fit_between_their_neighbours(m):
 
 @film
 def test_real_click_lands_on_the_beat(m):
-    """Щелчок — в миг, когда в кадре владельца створка легла на магнит (qc/seen.json), и этот миг стоит на доле."""
+    """Щелчок — в миг, когда в кадре владельца створка легла на магнит, и этот миг стоит на доле. Фильмы вышли 24–26.12 с
+    отметкой по кадрам; с 01.01.2027 в qc/seen.json стоит слышимый щелчок, он рядом, но не дальше 0,16 с."""
     got = [c for c in hf.timing(m) if c["shot"].shut is not None]
     assert len(got) == 1
     for c in got:
         s, at = c["shot"], hf.moment(c["shot"], c["shot"].shut)
-        assert min(abs(s.shut - x) for x in seen.shuts(s.src)) <= 0.02, s
+        assert min(abs(s.shut - x) for x in seen.shuts(s.src)) <= 0.16, s
         beat = hf.beat_of(m, c["from"] + at * 30)
         assert abs(beat - round(beat)) * m.beat <= 0.03, (s.src, beat)
         assert 0.4 < at < c["n"] / 30 - 0.2                                         # видно и как закрывают, и что закрыт
