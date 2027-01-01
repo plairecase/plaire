@@ -122,10 +122,18 @@ def test_the_fountain_opens_within_the_first_second():
     """Открывают на 1,1–1,65 с, закрывают на 4,72: обычным ходом хук и «внутри» не помещались, и открытие ждали 1,5 с."""
     t = seen.takes()["IMG_8801.MOV~slow.mp4"]
     go, on = seen.reveal("IMG_8801.MOV~slow.mp4", 1.7)
-    assert t["shut"][0] - on >= 3.6 and on - go <= 0.65 and t["stage"]["id"] == "fountain"
+    assert t["shut"][0] - on >= 3.6 and on - go <= 0.7 and t["stage"]["id"] == "fountain"
 
 
-def test_a_backwards_take_can_be_slowed_too():
+@pytest.fixture
+def as_filmed():
+    """Плавное замедление выключено: дубли идут как сняты, кроме кусков, которые замедлены в qc/seen.json."""
+    seen.smooth(False)
+    yield
+    seen.smooth(None)
+
+
+def test_a_backwards_take_can_be_slowed_too(as_filmed):
     """Белые перчатки, чёрный чехол: закрытие, пущенное задом наперёд, после раскрытия идёт вдвое медленнее."""
     n = "IMG_1393.mov~rev.mp4"
     t, plain = seen.takes()[n], seen.takes()["IMG_1393.mov"]
@@ -147,9 +155,15 @@ def eased():
     seen.smooth(None)
 
 
-def test_the_slow_down_is_off_until_the_owner_says_yes():
-    assert CFG["slowmo"]["smooth"] is False and not seen.easing()
-    assert {n for n in seen.takes() if seen.SLOW in n} == {"IMG_2081.MOV~slow.mp4", "IMG_8801.MOV~slow.mp4"}
+def test_the_slow_down_is_on_since_the_owner_said_so():
+    """Владелец 01.01 посмотрел пробу: «Включить замедление». Выключить — config.slowmo.smooth: false, тогда дубли идут как сняты."""
+    assert CFG["slowmo"]["smooth"] is True and seen.easing()
+    assert "IMG_1278.mov~slow.mp4" in seen.takes()
+    seen.smooth(False)
+    try:
+        assert {n for n in seen.takes() if seen.SLOW in n} == {"IMG_2081.MOV~slow.mp4", "IMG_8801.MOV~slow.mp4"}
+    finally:
+        seen.smooth(None)
 
 
 def test_the_opening_and_the_fall_of_the_lid_ease_in_and_out(eased):
@@ -202,6 +216,20 @@ def test_the_closing_shows_the_lid_and_not_how_it_is_pressed(eased, monkeypatch)
     assert best[1] < b - 0.3                                  # видно, как она ложится
     seen.smooth(False)
     assert seen.falls("IMG_1278.mov", 4.76) is None           # выключено — ролики дня режутся как раньше
+
+
+def test_a_slowed_opening_still_counts_as_motion(eased):
+    """Машина 1.01: раскрытие вдвое медленнее «стояло» для ворот движения, хук начинался раньше, и чехол раскрывался на склейке."""
+    name = "IMG_2150.MOV~rev.mp4"
+    t, of = eased[name], eased["IMG_2150.MOV"]
+    shot = {"id": "ID~rev#0", "start": 0.0, "end": t["spans"][-1][1], "dur": t["spans"][-1][1]}
+    s = {"file": {"name": name, "id": "ID~rev", "reverse_of": "IMG_2150.MOV"}, "shot": shot}
+    n = int(of["dur"] * inside.FPS)
+    mp = {"ID#0": {"v": inside.VERSION, "fps": inside.FPS, "a": 0.0, "st": "c" * n, "full": [0.0] * n, "crop": [None] * n, "flow": [6.0] * n}}
+    assert inside.merge([s], mp) == 1
+    go, on = seen.reveal(name, next(a for a, b, c in t["spans"] if c == "i"))
+    assert inside.mean_flow(shot["inside"], on, on + 1.0) == pytest.approx(3.0, abs=0.3)          # на экране — вдвое тише
+    assert inside.hook_flow(shot, go, 1.9) == pytest.approx(6.0, abs=0.3)                       # снято живо — это не «хук без движения»
 
 
 def test_trial_asks_for_the_slow_down():

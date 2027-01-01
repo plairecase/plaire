@@ -285,7 +285,15 @@ def test_caption_stays_on_the_wall_above_the_monitor():
     assert look.calm([_wall(0.3)] * 6 + [_wall(0.215)] * 6) == pytest.approx(0.21, abs=0.012)                 # камера плывёт — по самому низкому месту
 
 
-def test_short_new_take_makes_the_whole_story(film):
+@pytest.fixture
+def as_filmed():
+    """Без плавного замедления: скорости — только те, что дал сам дубль (плавное — tests/test_slowed.py)."""
+    seen.smooth(False)
+    yield
+    seen.smooth(None)
+
+
+def test_short_new_take_makes_the_whole_story(film, as_filmed):
     f = take(D=6.015)
     f["probe"]["fps"] = 56.7
     t = look.describe(Path("x.mov"), f, Eyes(SCREEN), spend(cfg()), cfg(), {})[0]["take"]

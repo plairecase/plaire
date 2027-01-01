@@ -222,7 +222,7 @@ def _made(s: dict, mp: dict | None) -> dict | None:
     import numpy as np
     ts = seen._ts(s["shot"])
     return {"v": VERSION, "fps": FPS, "a": round(float(s["shot"]["start"]), 3), "st": "n" * len(ts), "full": [0.0] * len(ts),
-            "crop": [None] * len(ts), "flow": [round(float(x), 2) for x in np.interp(ts, *zip(*pts))]}
+            "crop": [None] * len(ts), "flow": [round(float(x), 2) for x in np.interp(ts, *zip(*pts))], "pace": [seen.pace(name, t) for t in ts]}
 
 
 def merge(shots: list[dict], mp: dict | None) -> int:
@@ -260,8 +260,12 @@ def proof_src(shot: dict, d: float, edge: float = 0.15) -> float | None:
 
 
 def hook_flow(shot: dict, src: float, d: float) -> float | None:
-    """Измеренное движение хука: средний поток первых HOOK_FLOW_S с отрезка; None — карты нет."""
-    return mean_flow(shot.get("inside"), src, src + min(d, HOOK_FLOW_S))
+    """Измеренное движение хука: средний поток первых HOOK_FLOW_S с отрезка; None — карты нет. Замедлено нарочно — движение
+    считаем снятое: иначе раскрытие, которое показали медленнее, «стояло» бы, и хук начинался бы на секунду раньше (1.01, машина)."""
+    e = shot.get("inside")
+    if e and e.get("pace") and len(e["pace"]) == len(e["flow"]):
+        e = {**e, "flow": [f / max(v, 0.1) for f, v in zip(e["flow"], e["pace"])]}
+    return mean_flow(e, src, src + min(d, HOOK_FLOW_S))
 
 
 def visible_s(entry: dict | None, a: float, b: float, th: float = TH) -> float:
