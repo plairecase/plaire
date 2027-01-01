@@ -981,7 +981,7 @@ def main(argv=None) -> int:
     tune = tune_mod.settings(cfg, bool(trial))             # музыка ведёт монтаж (бриф 31.12); None — всё как раньше
     if scheme_mod.use(cfg, bool(trial)):
         print("  схемы ролика: включены — чехол открывают, достают или он раскрыт с первого кадра", flush=True)
-    say = voice_mod.settings(cfg, bool(trial and trial.get("voice")))      # озвучка (бриф 31.12, planner/voice); None — её нет
+    say = trial_mod.voice(cfg, trial)                      # озвучка (бриф 31.12, planner/voice); None — её нет
     if agents_src and not (daily and agents_cfg.get("enabled")):
         folder = "_agents_TEST"
     # режиссёр: ежедневный запуск со включёнными агентами, ручной «agents:<дата>» с vision=true или --director

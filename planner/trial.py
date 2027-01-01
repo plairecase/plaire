@@ -35,6 +35,13 @@ def parse(arg) -> dict | None:
     return {"bank": jokes[0][0], "scene": jokes[0][1], "tracks": [x.strip() for x in how.split(",") if x.strip()] or list(pace.KINDS)}
 
 
+def voice(cfg: dict, t: dict | None) -> dict | None:
+    """Озвучка этого запуска (planner/voice.settings). Проба на музыке — без голоса, хотя в роликах дня он включён: 1.01 такая
+    проба упала, потому что искала несколько шуток для голоса."""
+    from planner import voice as v
+    return v.settings(cfg, bool(t and t.get("voice"))) if not t or t.get("voice") else None
+
+
 def scripts(t: dict, sc: dict) -> list[dict]:
     """Один сценарий — столько роликов, сколько названо треков."""
     return [{**sc, "id": f"{sc['id']}_{i}", "take_id": sc["id"], "compare_group": GROUP, "try_track": x} for i, x in enumerate(t["tracks"], 1)]

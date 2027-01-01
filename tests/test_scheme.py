@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from agents import bank, caster, scenes
-from planner import media, proof, scheme, script_video, story, tune
+from planner import media, proof, scheme, script_video, story, trial, tune
 from qc import inside, seen
 from tests.test_story import LIB, TRACK, WHOLE, ctx, script, studio, take
 
@@ -200,6 +200,14 @@ def test_the_same_footage_does_not_open_two_videos_in_two_weeks():
     scheme.STATE["on"] = False
     assert scheme.awake(rows) == rows and scheme.rest_days(5) == 5 and not story._began("F", {"F~rev"})
     assert CFG["schemes"]["rest_days"] == 14
+
+
+def test_music_trial_is_silent_although_daily_videos_speak():
+    assert CFG["voice"]["enabled"] is True
+    assert trial.voice(CFG, trial.parse("try:walletbends@club_pocket:energetic")) is None
+    assert trial.voice(CFG, trial.parse("try:walletbends:voice")) and trial.voice(CFG, None)
+    src = (Path(__file__).parents[1] / "scripts/make_videos.py").read_text(encoding="utf-8")
+    assert "say = trial_mod.voice(cfg, trial)" in src
 
 
 def test_random_is_not_needed():
