@@ -212,6 +212,33 @@ def test_hybrid_keeps_claim_beats_on_real_footage():
     assert any("3D-финал" in n for n in notes)
 
 
+@pytest.mark.parametrize("text,where,lacks", [
+    ("Slim in the pocket.", "a plain grey background, white gloves", ["карман"]),         # 2 января: кармана в ролике нет
+    ("Slim in the pocket.", "the case comes out of a trouser pocket", []),
+    ("Loose in / your pocket?", "a plain grey background", []),                           # вопрос о привычке — не про кадр
+    ("Stop bending them / in your pocket.", "a desk", []),                                 # и совет о ней
+    ("Fits your pocket.", "a desk", ["карман"]), ("Pocket-proof / condom storage.", "a desk", []),
+    ("In my bag.", "a table with a black handbag on it", []),
+    ("Waits in the car.", "a watch and a car key in a row", ["машину"]),                       # ключ от машины — ещё не машина
+    ("Looks like a wallet.", "a desk", []), ("Your phone / has a case.", "a desk", []),   # сравнения
+    ("My watch, my case.", "a desk", ["часы"]), ("Watch this.", "a desk", []),
+    ("Slim in the pocket.", "", [])])                                                     # съёмка не описана — не судим
+def test_a_line_names_only_what_the_footage_shows(text, where, lacks):
+    assert claims.absent(text, where) == lacks
+
+
+def test_a_film_without_a_pocket_does_not_speak_of_one(monkeypatch):
+    from qc import seen
+    sh, sc = shots(), script3d()
+    sc["beats"][1]["on_screen"] = "Slim in the pocket."
+    p = script_video.build(gctx(sh), sc, TRACK)
+    by = {s["shot"]["id"]: s["shot"] for s in sh}
+    monkeypatch.setattr(seen, "about", lambda name: "a white desk, two hands")
+    assert any("карман" in b for b in claims.check(p, by, 30))
+    monkeypatch.setattr(seen, "about", lambda name: "a hand takes the case out of a pocket")
+    assert not any("карман" in b for b in claims.check(p, by, 30))
+
+
 def test_check_flags_a_claim_on_a_3d_insert():
     sh = shots()
     sc = script3d()

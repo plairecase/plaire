@@ -102,7 +102,7 @@ def message_errors(script: dict) -> list[str]:
 def story_errors(script: dict, archive: list[dict]) -> list[str]:
     """Три строки — одна история (владелец 22.12): каждая — про то, что в кадре в эту секунду, развязка — не вчерашняя."""
     from planner import story
-    from qc import claims
+    from qc import claims, seen
     if not story.units_ok(script):
         return []
     errs, (one, two, three) = [], [b.get("on_screen") or "" for b in script["beats"][:3]]
@@ -113,6 +113,10 @@ def story_errors(script: dict, archive: list[dict]) -> list[str]:
         errs.append(f"экран 2 «{two}»: чехол ещё открыт, а строка про закрытие")
     if "inside" in claims.claims(three):
         errs.append(f"экран 3 «{three}»: чехол уже закрыт, а строка про то, что внутри")
+    where = " ".join(filter(None, (*map(str, (script.get("place"), *(script.get("see") or ()))), *map(seen.about, script.get("take") or ()))))
+    if script.get("scene"):                                  # сцена выбрана: вещь, которую называет строка, в ней есть
+        errs += [f"экран {n} «{t}»: строка называет {x}, а в сцене {script['scene']} этого не видно"
+                 for n, t in enumerate((one, two, three), 1) for x in claims.absent(t, where)]
     real = [r for r in archive if r.get("origin") != "test"]                             # пробы зритель не видел
     same = [r.get("date", "?") for r in real[-CLOSERS:] if three.strip() and _bare(three) == _bare((r.get("on_screen") or [""])[-1])]
     if same:

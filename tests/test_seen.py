@@ -177,3 +177,21 @@ def test_a_pulled_out_condom_is_shown():
         assert next(c for a, b, c in t["spans"] if a <= at < b) == "i", name
         whole = [c for c in t["cuts"] if c["start"] + 0.3 <= at <= c["end"] - 0.3]
         assert len(whole) == 2 and any(c["end"] > t["shut"][0] + 0.8 for c in whole), name
+
+
+def test_fingers_over_the_condoms_are_marked():
+    """Чехол открыт, а презервативы закрыли пальцы — «внутри» не видно: строка ждёт (planner/lines), кусок хуже (planner/story)."""
+    for n, t in seen.takes().items():
+        for a, b in t.get("hidden") or []:
+            assert a < b and seen.letter(n, (a + b) / 2) in "ioe", (n, a, b)
+            assert seen.sees(n, (a + b) / 2) is False
+    assert seen.sees("IMG_2007.MOV", 5.2) and not seen.sees("IMG_2007.MOV", 6.2) and seen.sees("IMG_2007.MOV", 7.5)
+    assert seen.sees("нет такого.mov", 1.0) is None
+    back = next(n for n in seen.takes() if n.startswith("IMG_1393") and seen.REV in n)            # в дубле задом наперёд — там же
+    at = seen.as_take(back, 2.3)
+    assert seen.sees(back, at) is False
+
+
+def test_the_description_of_a_take_names_what_is_in_it():
+    assert "pocket" in seen.about("IMG_7027.MOV") and "handbag" in seen.about("IMG_2007.MOV")
+    assert "pocket" not in seen.about("IMG_1278.mov") and seen.about("нет такого.mov") == ""

@@ -16,6 +16,8 @@
   anchor, no_hook, note — как у кадров владельца (planner/picks.py);
 - `who` — чьи руки и где: дубли с одной меткой в ролике можно ставить рядом (planner/story); `scene` — что в дубле
   происходит, по-английски: сценарист пишет надписи под настоящее действие (agents/writer).
+- `hidden` — [[с, по], …]: чехол открыт, но пальцы закрыли презервативы почти целиком; строка про содержимое ждёт, пока их
+  видно (planner/lines, владелец 01.01 «Делай 3,4 пункт»: слова точно под кадр);
 - `back` — кусок [from, to] дубля, который можно пустить задом наперёд («сделай reverse и будет самое то», владелец 21.12):
   закрытие становится открытием, открытие — закрытием. Для монтажа это ещё один дубль, `<имя>~rev.mp4`, со своим
   временем (от конца куска); shut — секунды исходника, когда створка отходит от магнита (задом наперёд — ложится на него).
@@ -107,7 +109,7 @@ def _backwards(t: dict) -> dict:
     out = {"of": [lo, hi], "who": t.get("who"), "scene": b["scene"], "stage": b.get("stage") or {},
            "spans": [[at(min(z, hi)), at(max(a, lo)), c] for a, z, c in reversed(t["spans"]) if a < hi and lo < z],
            "shut": [at(x) for x in reversed(b.get("shut") or [])],
-           "hand": [[at(min(z, hi)), at(max(a, lo))] for a, z in reversed(t.get("hand") or []) if a < hi and lo < z],
+           **{k: [[at(min(z, hi)), at(max(a, lo))] for a, z in reversed(t.get(k) or []) if a < hi and lo < z] for k in ("hand", "hidden")},
            "path": [[at(x), y0, y1] for x, y0, y1 in reversed(t.get("path") or []) if lo <= x <= hi],
            "cuts": [{"start": at(b["to"]), "end": at(b["from"]), "note": b.get("note"), "vision": b.get("vision") or {}}]}
     s = b.get("slow")
@@ -126,7 +128,7 @@ def _slower(t: dict) -> dict:
     return {**{k: x for k, x in t.items() if k != "back"},
             "spans": [[at(a), at(b), c] for a, b, c in t["spans"]], "path": path,
             **({"shut": [at(x) for x in t["shut"]]} if t.get("shut") is not None else {}),
-            **({"hand": [[at(a), at(b)] for a, b in t["hand"]]} if t.get("hand") else {}),
+            **{k: [[at(a), at(b)] for a, b in t[k]] for k in ("hand", "hidden") if t.get(k)},
             "cuts": [{**c, "start": at(c["start"]), "end": at(c["end"])} for c in t.get("cuts") or []]}
 
 
@@ -195,6 +197,21 @@ def who(name: str) -> str | None:
 def hands(name: str) -> list[tuple[float, float]]:
     """Секунды дубля, когда пальцы лежат поверх презервативов."""
     return [(float(a), float(b)) for a, b in (takes().get(name) or {}).get("hand") or []]
+
+
+def sees(name: str, t: float) -> bool | None:
+    """Видны ли в секунду t дубля презервативы: чехол открыт и пальцы их не закрыли. None — дубль глазами не размечен."""
+    c = letter(name, t)
+    return None if c is None else c == "i" and not any(float(a) <= t < float(b) for a, b in (takes().get(name) or {}).get("hidden") or [])
+
+
+def about(name: str) -> str:
+    """Что в дубле снято, по-английски: место, действие под каждой строкой, сцена (suits — о чём она, а не что в кадре). По этим
+    словам видно, есть ли в кадре вещь, которую называет надпись (qc/claims.absent); пусто — не описан."""
+    t = takes().get(name) or {}
+    told = [t.get("scene"), *((t.get("stage") or {}).get(k) for k in ("place", "spot", "open", "inside", "shut")),
+            *((m.get("stage") or {}).get(k) for m in t.get("openings") or [] for k in ("place", "open", "inside"))]
+    return " ".join(x for x in told if x)
 
 
 def things(name: str) -> float | None:

@@ -82,6 +82,46 @@ def test_the_dot_or_the_last_word_lands_exactly_on_the_click(end, dot):
     assert sc["motion"]["exit"] is None                                                # развязка стоит до склейки
 
 
+def test_the_key_word_of_the_question_is_coloured_when_the_case_opens():
+    """Владелец 01.01 «Делай 3,4 пункт» — слова точно под кадр: слово докрашивается в ту секунду, когда видно, что внутри."""
+    p, _, _ = timed()
+    hook, clip = p.props["screens"][0], p.props["clips"][0]
+    clip["opens"] = 0.9
+    lines.assign(p.props, p.segments, p.sfx, BPM)
+    a, gone = hook["motion"]["accent"], hook["motion"]["exit"]["start"]
+    assert a["land"] == round(0.9 * FPS) and 0 <= a["start"] < a["land"] < gone
+    clip["opens"] = gone / FPS                                                         # открыли под самый уход — слово не ждёт
+    lines.assign(p.props, p.segments, p.sfx, BPM)
+    assert hook["motion"]["accent"]["land"] == round(0.9 * FPS)
+
+
+@pytest.mark.parametrize("closed", [0.0, 0.3, 0.6])
+def test_the_answer_waits_until_the_condoms_are_seen(monkeypatch, closed):
+    p, _, _ = timed()
+    seg, sc = p.segments[1], p.props["screens"][1]
+    monkeypatch.setattr(lines.seen, "sees", lambda name, t: t >= seg.src_start + closed)
+    lines.assign(p.props, p.segments, p.sfx, BPM)
+    m, n = sc["motion"], lines.words(sc["text"])
+    first = m["enter"]["land"] - m["enter"]["frames"] - m["stagger"] * (n - 1)
+    land = sc["from"] + m["enter"]["land"]
+    left = sc["from"] + m["exit"]["start"] - land - HALF                               # на полдоли позже — не успеть прочесть
+    assert (first + m["enter"]["frames"] / 2) / FPS >= closed - 0.04 or left / FPS < reading_s(sc["text"]) - lines.SEEN_S
+    assert abs(land / HALF - round(land / HALF)) <= 1.0 / HALF                         # и последнее всё равно в долю
+    assert (m["exit"]["start"] - m["enter"]["land"]) / FPS >= reading_s(sc["text"]) - lines.SEEN_S - 0.25
+
+
+def test_closed_is_said_on_the_click_itself():
+    end = "Closed, / it looks like a wallet."
+    p, click, notes = timed(script(end=end))
+    sc = p.props["screens"][2]
+    m, e = sc["motion"], sc["motion"]["enter"]
+    first = e["ready"] - m["stagger"] * (lines.words(end) - 1)                         # к этому кадру стоит слово «Closed,»
+    assert abs(sc["from"] + first - click * FPS) <= 1.0 and not e["dot"] and "на щелчок" in notes[2]
+    assert (sc["durationInFrames"] - e["ready"]) / FPS >= reading_s(end) - lines.SEEN_S - 0.5
+    assert lines.on_click("Shut. Nobody sees it.", 2.5) and not lines.on_click(end, 0.8)        # прочесть не успеть — слова заранее
+    assert not lines.on_click("Slim when closed.", 2.5) and not lines.on_click("Closed.", 2.5)
+
+
 def test_captions_pass_the_motion_checks_and_stand_still():
     p, _, _ = timed()
     kinds = lines.presets(p.props)

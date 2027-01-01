@@ -62,6 +62,7 @@ CARD_WAIT = (0.35, 0.6)      # логотип: через сколько пос�
 CARD_S, CARD_GOOD_S = 1.5, 1.9          # и сколько он стоит: кнопка видна целиком через полсекунды, её читают секунду и больше
 CARD_MAX, CARD_SHARE = 2.4, 0.3          # и не больше: дальше ролик просто стоит
 NO_ROOM = 20.0               # надпись легла бы на чехол: такой кусок — только когда другого нет
+HIDDEN = 3.0                 # «внутри» — кусок, где презервативы закрыты пальцами: за всё время куска столько (владелец 01.01, слова под кадр)
 AGAIN = 4.0                  # в хуке и сразу за ним один и тот же жест или те же секунды (вперёд и задом наперёд)
 OWN_SCENE = 12.0             # тексты написаны под эту сцену (agents/scenes): другая — только если в этой нет места
 BEAT_N = 9                   # номер последнего плана для режиссёра: «заменить план 9» меняет только его
@@ -376,7 +377,8 @@ def _closings(b3: dict, s: dict, c: float, ib: float, same: bool) -> list[tuple[
                 continue
             # закрыли и сразу кладут в сумку — склейка после того, как чехол в ней, а не на полпути
             half = x + c < (seen.away(s["file"]["name"], t) or 0.0) - 0.05
-            out.append((-0.7 * abs(lead - 0.75) - 0.6 * max(0.0, 1.3 - (x + c - t)) - 0.5 * (k % 2) - HALF * half, round(x, 3), t))
+            late = bool(lines.SHUT_WORD.match(_text(b3))) and not lines.on_click(_text(b3), x + c - t)      # «Closed, …» — после щелчка
+            out.append((-0.7 * abs(lead - 0.75) - 0.6 * max(0.0, 1.3 - (x + c - t)) - 0.5 * (k % 2) - HALF * (half + late), round(x, 3), t))
     return sorted(out, reverse=True)[:4]
 
 
@@ -387,6 +389,12 @@ def _open_at(s: dict, x: float, d: float, same: bool) -> float | None:
     if not st or set(st) & set("cn") or st.count("i") < OPEN_SHARE * len(st) or (not same and "o" in st):
         return None
     return st.count("i") / len(st)
+
+
+def _hidden(s: dict, x: float, d: float) -> float:
+    """Доля куска, где чехол открыт, а презервативов не видно: их закрыли пальцы (qc/seen: hidden)."""
+    n = max(1, round(d * 10))
+    return sum(seen.sees(s["file"]["name"], x + (k + 0.5) * d / n) is False for k in range(n)) / n
 
 
 # ------------------------------------------------------------------ подбор цепочки
@@ -625,7 +633,7 @@ def _middle(b2: dict, h: dict, a: tuple[float, float], e: dict, xc: float, own: 
         for x, share, tight, was in good:
             if fid(e) == fid(s) and x + db > xc + LAP_S / 2 + 1e-3:
                 continue
-            sc = WEIGHT[j] + 0.6 * share - NO_ROOM * tight - was - old \
+            sc = WEIGHT[j] + 0.6 * share - NO_ROOM * tight - was - old - HIDDEN * once(("hid", sid(s), x, db), lambda: _hidden(s, x, db)) \
                 + (0.0 if j == "take" else plain[sid(s)]) - AGAIN * once(("again", sid(h), a, sid(s), x, db), lambda: _again(h, a, s, (x, db)))
             if best is None or sc > best[0] + 1e-6:
                 best = (sc, s, x)

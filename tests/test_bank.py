@@ -380,3 +380,20 @@ def test_critic_sees_only_the_kind_of_the_day():
     assert brief["problem"] is True and "starts with the viewer's problem" in writer.dynamic_prompt(brief)
     brief, _ = evening.make_brief(CFG, _state(used={"days": [_was(ITEMS[0]["id"])]}), DAY)
     assert brief["problem"] is False and "starts with the viewer's problem" not in writer.dynamic_prompt(brief)
+
+
+def test_every_line_has_a_scene_that_shows_what_it_names():
+    """Владелец 01.01 «Делай 3,4 пункт»: «Slim in the pocket», а кармана в кадре нет. Вещь названа — у текста есть сцена, где она
+    видна, и в scenes стоят только такие."""
+    from qc import claims, seen
+    where = {}
+    for n, t in seen.takes().items():
+        for st in (t.get("stage") or {}, *(m.get("stage") or {} for m in t.get("openings") or [])):
+            if st.get("id"):
+                where[st["id"]] = seen.about(n)
+    for e in ITEMS:
+        lacks = lambda w: [x for k in ("hook", "inside", "inside_short", "end") for x in claims.absent(e.get(k) or "", w)]      # noqa: E731
+        if e.get("scenes"):
+            assert not {i: lacks(where[i]) for i in e["scenes"] if i in where and lacks(where[i])}, e["id"]
+        else:
+            assert not lacks("the case in the hand"), (e["id"], "назвать сцены, где это видно")

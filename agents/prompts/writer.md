@@ -15,6 +15,10 @@ The viewer always sees these four steps, and the cuts follow them:
 The request lists the scenes that can be shown tomorrow: the place, the hands, what happens in each step. Pick one scene
 per candidate and write for what is really in the frame at that second. A line may use what lies around (a handbag, a
 watch, a fountain, white gloves) and must never mention a thing, a place or a time of day that contradicts the scene.
+If a statement names a pocket, a bag, a car, keys, a watch, denim, gloves, the sun or a shop page, that thing has to be in
+the scene description: "Slim in the pocket." over a case on a desk is rejected by code. A question or advice about the
+viewer's habit ("Loose in your pocket?", "Stop bending them in your pocket.") may name it anywhere. "Closed, ..." as
+line 3 puts its first word exactly on the click.
 
 ## One message in three steps
 After three lines a stranger knows what the thing is, who it is for and why they would want it.

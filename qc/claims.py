@@ -43,6 +43,35 @@ RU = {"inside": "что внутри", "box": "коробку", "size": "раз�
       "click": "щелчок (открытие / закрытие)", "shut": "закрытие чехла"}
 
 
+# Вещь или место, которые строка называет, а зритель ждёт в кадре (владелец 01.01 «Делай 3,4 пункт»: 2 января стояло «Slim in the
+# pocket», а кармана в ролике нет): слова строки → слова описания съёмки (qc/seen.about). Кошелёк, телефон, визитница — сравнение,
+# их не ждут
+THINGS = {
+    "карман": (r"pockets?", r"pockets?"),
+    "сумку": (r"(?:hand)?bags?|purses?|backpacks?|suitcases?|luggage", r"(?:hand)?bags?|purses?|backpacks?|suitcases?|luggage"),
+    "машину": (r"cars?|driv(?:e|es|ing)|seat\s?belts?|mirrors?|steering|dashboard", r"cars?(?!\s+key)|steering"),
+    "ключи": (r"keys?", r"keys?"),
+    "часы": (r"watch(?=\s*,|\s+and\b)|(?:my|your|a|the)\s+watch", r"watch"),
+    "джинсы": (r"denim|jeans", r"denim|jeans"),
+    "перчатки": (r"gloves?", r"gloves?"),
+    "солнце": (r"sunny|sunshine|sunlight", r"sunny|sunshine|sunlight"),
+    "экран с магазином": (r"carts?|tap to order|seen online", r"web shop|screen"),
+}
+THINGS = {k: tuple(re.compile(rf"(?i)\b(?:{x})\b(?!-)") for x in v) for k, v in THINGS.items()}      # «pocket-proof» — свойство, а не карман
+
+
+HABIT = re.compile(r"(?i)^(stop|don.?t|never|no more)\b")        # совет зрителю о его привычке, как и вопрос, — не про кадр
+
+
+def absent(text: str, where: str) -> list[str]:
+    """Что строка называет, а в съёмке (where — её описание) этого нет. О привычке зрителя («Loose in your pocket?», «Stop bending
+    them in your pocket.») — не про кадр; съёмка не описана — не судим."""
+    t = (text or "").replace(" / ", " ").strip()
+    if not where or t.endswith("?") or HABIT.match(t):
+        return []
+    return [k for k, (said, seen_) in THINGS.items() if said.search(t) and not seen_.search(where)]
+
+
 def claims(text: str) -> list[str]:
     return [k for k, rx in CLAIMS.items() if rx.search(text or "")]
 
@@ -153,7 +182,10 @@ def check(plan, shots_by_id: dict, fps: int) -> list[str]:
     props = plan.props or {}
     clips = props.get("clips") or []
     stages = props.get("stages") or []
-    bad = []
+    from qc import seen
+    where = " ".join(dict.fromkeys(filter(None, (seen.about(sg.name) for sg in plan.segments or []))))
+    bad = [f"«{t}» — надпись называет {x}, а в ролике этого не видно" for sc in props.get("screens") or [] if sc.get("role") != "loop"
+           for t in [(sc.get("text") or "").replace(" / ", " ")] for x in absent(t, where)]
     for sc in props.get("screens") or []:
         txt = (sc.get("text") or "").replace(" / ", " ")
         cl = claims(txt)
