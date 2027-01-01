@@ -139,6 +139,64 @@ def test_a_backwards_take_can_be_slowed_too():
     assert "".join(c for *_, c in t["spans"]) == "coi" and seen.states(n, [0.5, 2.0, 3.0, 5.4]) == "coii"
 
 
+@pytest.fixture
+def eased():
+    """Плавное замедление включено — как в пробе (владелец 01.01 «Делай 3,4 пункт»)."""
+    seen.smooth(True)
+    yield seen.takes()
+    seen.smooth(None)
+
+
+def test_the_slow_down_is_off_until_the_owner_says_yes():
+    assert CFG["slowmo"]["smooth"] is False and not seen.easing()
+    assert {n for n in seen.takes() if seen.SLOW in n} == {"IMG_2081.MOV~slow.mp4", "IMG_8801.MOV~slow.mp4"}
+
+
+def test_the_opening_and_the_fall_of_the_lid_ease_in_and_out(eased):
+    names = [n for n in eased if seen.slowed(n)]
+    assert len(names) >= 11 and not any("-674" in n or "7027" in n for n in names)        # снято на 30 к/с — как снято
+    for n in names:
+        raw = lambda x: seen._sooner(x, seen.slowed(n))                                # noqa: E731
+        end = eased[n]["spans"][-1][1]
+        pace = [round((raw(t + .02) - raw(t)) / .02, 3) for t in (k * .02 for k in range(int(end / .02) - 2))]
+        assert min(pace) >= 0.49, n                                                     # вдвое, не больше: каждый кадр настоящий
+        assert max(abs(a - b) for a, b in zip(pace, pace[1:])) <= 0.4, n                # скорость меняется плавно, а не рывком
+        for x in (0.7, 1.9, 3.3, 4.6):
+            assert seen.as_source(n, seen.as_take(n, x)) == pytest.approx(x, abs=3e-3)
+
+
+@pytest.mark.parametrize("name", ["IMG_1278.mov", "IMG_1955.mov", "IMG_2007.MOV", "IMG_2012.MOV"])
+def test_slow_when_it_opens_and_sharp_when_it_clicks(eased, name):
+    plain, lazy = eased[name], f"{name}{seen.SLOW}.mp4"
+    on, shut = next(a for a, b, c in plain["spans"] if c == "i"), plain["shut"][0]
+    at = lambda x: seen.pace(lazy, seen.as_take(lazy, x) + 1e-3)                         # noqa: E731
+    assert at(on + 0.1) == 0.5 and at(shut - 0.2) == 0.5                                # раскрылся и падает — медленно
+    assert at(on - 0.5) == at(on + 1.0) == at(shut - 0.7) == at(shut + 0.02) == at(shut + 0.5) == 1.0         # щелчок — обычным ходом
+    assert eased[lazy]["shut"] == [pytest.approx(seen.as_take(lazy, shut), abs=2e-3)]
+    assert 0.8 <= eased[lazy]["spans"][-1][1] - plain["spans"][-1][1] <= 1.2             # история длиннее всего на секунду
+
+
+def test_trial_asks_for_the_slow_down():
+    from planner import trial
+    assert trial.parse("try:softtouch@gloves:calm:smooth") == {"smooth": True, "bank": "softtouch", "scene": "gloves", "tracks": ["calm"]}
+    assert "smooth" not in trial.parse("try:softtouch@gloves:calm") and trial.parse("try:softtouch:smooth")["tracks"] == ["calm", "medium", "energetic"]
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="нет ffmpeg")
+def test_eased_frames_keep_their_order_and_number(tmp_path, monkeypatch):
+    src = tmp_path / "a.mov"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=108x192:r=60:d=4", "-pix_fmt", "yuv420p", str(src)], check=True)
+    s = seen.ramps(seen.ease({"spans": [[0, .8, "c"], [.8, 1.2, "o"], [1.2, 2.4, "i"], [2.4, 3.2, "o"], [3.2, 4, "c"]], "shut": [3.3]}))
+    monkeypatch.setitem(picks.VIRTUAL, NAME, {"of": "a.mov", "lo": 0.0, "hi": 4.0, "hdr": False, "slow": s})
+    out = picks.prepare(NAME, src, tmp_path / "rev" / NAME)
+    q = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time", "-of", "csv=p=0", str(out)],
+                       capture_output=True, text=True, check=True).stdout.split()
+    ts = sorted(float(x.strip(",")) for x in q)
+    step = [b - a for a, b in zip(ts, ts[1:])]
+    assert len(ts) == 240 and ts[-1] == pytest.approx(seen._later(4 - 1 / 60, s), abs=0.02)
+    assert min(step) >= 1 / 60 - 0.002 and max(step) <= 1 / 30 + 0.002                  # ролику 30 к/с хватает настоящих кадров
+
+
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="нет ffmpeg")
 @pytest.mark.parametrize("name", [NAME, "a.mov~rev.mp4"])
 def test_frames_are_real_and_only_their_time_changes(tmp_path, monkeypatch, name):

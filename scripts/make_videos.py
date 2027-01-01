@@ -978,6 +978,9 @@ def main(argv=None) -> int:
     agents_src = agents_source(args.scripts)
     agents_arg = agents_src == "day"
     trial = trial_mod.parse(args.scripts)                  # пробы на разной музыке: только в них действует preview новых правил
+    if trial and trial.get("smooth"):                      # плавное замедление раскрытия и щелчка (qc/seen.ease): в ролики дня — config.slowmo.smooth
+        seen_mod.smooth(True)
+        print("  плавное замедление: раскрытие и падение створки", flush=True)
     tune = tune_mod.settings(cfg, bool(trial))             # музыка ведёт монтаж (бриф 31.12); None — всё как раньше
     if scheme_mod.use(cfg, bool(trial)):
         print("  схемы ролика: включены — чехол открывают, достают или он раскрыт с первого кадра", flush=True)

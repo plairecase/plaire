@@ -27,6 +27,8 @@
   (back: slow) имя прежнее. Все отметки — в секундах исходника. 25.12: у фонтана чехол открывали и закрывали так быстро,
   что открытие попадало на 1,5 с ролика. Кусков может быть несколько — списком (27.12: дубль на 6 с, после щелчка чехол
   виден полсекунды).
+- `fps` — с какой частотой снято: от 50 к/с раскрытие и закрытие могут идти плавным замедлением (ease, владелец 01.01 «Делай 3,4
+  пункт»); включает config.slowmo.smooth, в пробах — «:smooth» (planner/trial).
 - `things` — доля высоты, где сверху начинаются вещи: край монитора, флаконы; надпись заканчивается выше (planner/story).
 
 - `openings` — начала других схем ролика (planner/scheme): scheme, start, end — план; hook [с, по] — где может стоять хук;
@@ -61,6 +63,61 @@ Ramps = tuple[tuple[float, float, float], ...]
 def ramps(s: dict | list) -> Ramps:
     """Запись slow — один кусок или несколько — по порядку времени: (с, по, скорость)."""
     return tuple(sorted((float(x["from"]), float(x["to"]), float(x["speed"])) for x in (s if isinstance(s, list) else [s])))
+
+
+EASE: bool | None = None     # плавное замедление: None — как в config.slowmo.smooth; smooth(True) — в этом запуске
+EASE_FPS, EASE_V = 50.0, 0.5                 # снято от стольких к/с — вдвое медленнее без дорисовки: ролик 30 к/с берёт каждый кадр
+IN_S, OUT_S, GRID_S = 0.2, 0.3, 1 / 30       # с исходника: замедляется, возвращается; шаг, на котором меняется скорость
+REVEAL_S = (-0.05, 0.3)      # раскрытие: медленно с этого до этого от секунды, когда стало видно
+FALL_S, TOUCH_S = 0.4, 0.05  # закрытие: створка падает медленно, а магнит схватывает обычным ходом — щелчок остаётся резким
+
+
+def smooth(on: bool | None) -> None:
+    """Включить или выключить плавное замедление в этом запуске (до загрузки дублей); None — как в настройках."""
+    global EASE
+    EASE = on
+    takes.cache_clear()
+
+
+def easing() -> bool:
+    if EASE is not None:
+        return EASE
+    cfg = json.loads((FILE.parents[1] / "config.json").read_text(encoding="utf-8"))
+    return bool((cfg.get("slowmo") or {}).get("smooth"))
+
+
+def ease(t: dict) -> list[dict]:
+    """Плавное замедление дубля t (время — его, до замедления): на раскрытии, на падении створки и там, где кусок и так идёт
+    медленнее (slow). Скорость меняется ступеньками по два кадра съёмки — на глаз непрерывно. → куски slow."""
+    holds = [(a, b, IN_S, OUT_S, v) for a, b, v in (ramps(t["slow"]) if t.get("slow") else ())]
+    sp, end = t["spans"], float(t["spans"][-1][1])
+    holds += [(float(b[0]) + REVEAL_S[0], float(b[0]) + REVEAL_S[1], IN_S, OUT_S, EASE_V) for a, b in zip(sp, sp[1:]) if a[2] == "o" and b[2] == "i"]
+    for x in t.get("shut") or []:
+        fall = next((float(a) for a, b, c in sp if c == "o" and a < x <= b + 0.3), None)
+        if fall is not None and x - TOUCH_S - max(fall, x - FALL_S) >= 0.1:
+            holds.append((max(fall, x - FALL_S), x - TOUCH_S, IN_S, TOUCH_S, EASE_V))
+
+    def speed(x: float) -> float:
+        out = 1.0
+        for a, b, i, o, v in holds:
+            k = min(1.0, max(0.0, (x - a + i) / i if x < a else (b + o - x) / o if x > b else 1.0))
+            out = min(out, 1 - (1 - v) * k * k * (3 - 2 * k))
+        return out
+    got: list[list[float]] = []
+    for n in range(int(end / GRID_S)):
+        a, b = n * GRID_S, (n + 1) * GRID_S
+        v = round(speed((a + b) / 2), 2)
+        if got and got[-1][2] == v:
+            got[-1][1] = b
+        else:
+            got.append([a, b, v])
+    return [{"from": round(a, 4), "to": round(b, 4), "speed": v} for a, b, v in got if v < 0.99]
+
+
+def _eased(t: dict, fps: float) -> dict:
+    """Описание дубля с плавным замедлением, если оно включено и снято достаточно часто."""
+    s = ease(t) if easing() and fps >= EASE_FPS and t.get("spans") else []
+    return {**t, "slow": s} if s else t
 
 
 def slowed(name: str) -> Ramps | None:
@@ -113,7 +170,8 @@ def _backwards(t: dict) -> dict:
            "path": [[at(x), y0, y1] for x, y0, y1 in reversed(t.get("path") or []) if lo <= x <= hi],
            "cuts": [{"start": at(b["to"]), "end": at(b["from"]), "note": b.get("note"), "vision": b.get("vision") or {}}]}
     s = b.get("slow")
-    return _slower({**out, "slow": {**s, "from": at(s["to"]), "to": at(s["from"])}}) if s else out
+    out = _eased({**out, **({"slow": {**s, "from": at(s["to"]), "to": at(s["from"])}} if s else {})}, float(t.get("fps") or 0))
+    return _slower(out) if out.get("slow") else out
 
 
 def _slower(t: dict) -> dict:
@@ -186,7 +244,7 @@ def auto(name: str) -> bool:
 def takes() -> dict:
     out = {**_eye(), **AUTO}
     return {**out, **{f"{k}{REV}.mp4": _backwards(x) for k, x in out.items() if x.get("back")},
-            **{f"{k}{SLOW}.mp4": _slower(x) for k, x in out.items() if x.get("slow")}}
+            **{f"{k}{SLOW}.mp4": _slower(x) for k, x in ((k, _eased(x, float(x.get("fps") or 0))) for k, x in out.items()) if x.get("slow")}}
 
 
 def who(name: str) -> str | None:

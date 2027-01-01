@@ -605,7 +605,7 @@ def describe(src: Path, f: dict, client, spend: llm.Spend, cfg: dict, known: dic
             "color": ans["color"], "scene": scene, "stage": words(ans, show, known),
             "spans": sp, "shut": [real for _, real in shut], "path": path(pts, end),
             "cuts": [{**c, "vision": {**look, **({"case_bbox": b} if (b := around(pts, c["start"], c["end"])) else {})}} for c in cuts(show, bad)],
-            **({"slow": s} if (s := easier(show, pr.get("fps"))) else {}), **({"things": e} if (e := calm(slow)) else {})}
+            **({"slow": s} if (s := easier(show, pr.get("fps"))) else {}), **({"fps": round(float(pr["fps"]), 2)} if pr.get("fps") else {}), **({"things": e} if (e := calm(slow)) else {})}
     back = None if ans["alive"] or not take["cuts"] else backwards(show, take["stage"], scene)
     if back:
         take["back"] = {**back, "vision": {**look, **({"case_bbox": b} if (b := around(pts, back["from"], back["to"])) else {})}}

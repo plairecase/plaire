@@ -7,6 +7,9 @@
 Пробы озвучки: `preview:try:<шутка>[@сцена],<шутка>[@сцена]…:voice` — критик ставит шуткам voice_fit (один вызов на все), и голос
 получают только те, где он уместен (planner/voice); `:pair` — то же, и рядом с озвученным роликом лежит он же без голоса.
 
+Проба плавного замедления (qc/seen.ease, владелец 01.01 «Делай 3,4 пункт»): `:smooth` в конце — `preview:try:<шутка>[@сцена]:<трек>:smooth`;
+тот же запуск без него — тот же ролик обычным ходом.
+
 Только здесь действует `preview: true` у новых возможностей (music.accents, music.pace, voice — если о голосе просили): остальные превью собирают ролики,
 которые потом выходят в свой день, и там новое включает только `enabled`. Проба ложится в Done/_agents_TEST, дня у неё нет,
 в память роликов она не пишется.
@@ -24,15 +27,16 @@ def parse(arg) -> dict | None:
     head, _, rest = str(arg or "").partition(":")
     if head != "try":
         return None
-    what, _, how = rest.partition(":")
+    lazy = rest.endswith(":smooth")
+    what, _, how = rest.removesuffix(":smooth").partition(":")
     jokes = [(n.strip(), s.strip() or None) for n, _, s in (x.partition("@") for x in what.split(",")) if n.strip()]
     said = how.strip() in ("voice", "pair")
     if not jokes or (len(jokes) > 1 and not said):
         raise ValueError("проба: какая шутка? preview:try:<id из agents/bank.json>[@сцена]:calm,medium,energetic или "
                          "preview:try:<id>[@сцена],<id>[@сцена]:voice")
     if said:
-        return {"voice": True, "pair": how.strip() == "pair", "jokes": jokes}
-    return {"bank": jokes[0][0], "scene": jokes[0][1], "tracks": [x.strip() for x in how.split(",") if x.strip()] or list(pace.KINDS)}
+        return {"voice": True, "pair": how.strip() == "pair", "jokes": jokes, **({"smooth": True} if lazy else {})}
+    return {**({"smooth": True} if lazy else {}), "bank": jokes[0][0], "scene": jokes[0][1], "tracks": [x.strip() for x in how.split(",") if x.strip()] or list(pace.KINDS)}
 
 
 def voice(cfg: dict, t: dict | None) -> dict | None:
