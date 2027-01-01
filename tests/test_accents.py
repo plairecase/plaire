@@ -9,7 +9,7 @@ import pytest
 from audio import accents, pace
 from audio.music import Track
 from planner import script_video, trial, tune
-from tests.test_story import WHOLE, ctx, script, studio, take
+from tests.test_story import WHOLE, build, ctx, script, studio, take
 
 CFG = json.loads((Path(__file__).resolve().parents[1] / "config.json").read_text(encoding="utf-8"))
 SR = 22050
@@ -174,6 +174,17 @@ def test_a_trial_is_one_script_on_several_tracks():
     assert trial.pinned("calm", ["b song.mp3", "c.mp3"]) == [] == trial.pinned(None, [])
     with pytest.raises(ValueError, match="нет"):
         trial.pinned("nope", [])
+
+
+def test_a_trial_stays_in_the_scene_it_names():
+    """1.01: пара «машина, старое начало — машина, новое» собралась в машине и у экрана."""
+    assert all(x["stay"] for x in trial.scripts({"scene": "car", "tracks": ["calm"]}, {"id": "s"}))
+    assert "stay" not in trial.scripts({"scene": None, "tracks": ["calm"]}, {"id": "s"})[0]
+    shots = [take("car", WHOLE, box=(0.02, 0.9)), take("desk", WHOLE), studio()]              # в машине надписи тесно
+    hook = lambda **k: build(shots, script(take=["car.mov"], **k)).segments[0].name                               # noqa: E731
+    assert hook() == "desk.mov" and hook(stay=True) == "car.mov"
+    with pytest.raises(script_video.ScriptError, match="нет дубля"):
+        build(shots[1:], script(take=["car.mov"], stay=True))
 
 
 def test_the_file_is_checked_not_the_plan(tmp_path):
