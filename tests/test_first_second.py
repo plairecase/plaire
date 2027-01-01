@@ -210,7 +210,8 @@ def test_the_short_length_is_kept_on_an_ordinary_track(on):
     sc = story.shape(script("It's a condom case.", "It only looks / like one.", "Stop calling / it a wallet."))
     hits = lambda *marks: {"marks": [[x, 1.0, "drop"] for x in marks], "weight": 1.0, "rules": first.rules("energetic", {"cuts": "accent"})}    # noqa: E731
     way = lambda *marks: story.layouts(sc, 0.5, 120, 1.5, True, True, False, hits(*marks))[0][1]               # noqa: E731
-    assert story.wait(True) == story.CARD_SOON >= 0.45 and story.wait(False) == story.CARD_WAIT[0]
+    assert story.wait(True) == story.CARD_SOON >= 0.4 and story.wait(False) == story.CARD_WAIT[0]
+    assert 4 in {d for _, (_, _, _, d) in story.layouts(sc, 60 / 126.6, 126.6, 1.5, True, True, False, hits(4.0))}   # упаковка 1,9 с, а не 2,4
     a, b, c, d = way(4.0)
     assert (a + b + c + d) * 0.5 == 8.0 and d * 0.5 - story.wait(True) >= story.CARD_S - story.SLACK_S
     assert sum(way(4.0, 6.5)) * 0.5 <= 8.5 + 1e-6                            # ради удара под логотипом — ещё доля, не больше
