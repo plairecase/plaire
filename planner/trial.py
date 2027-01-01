@@ -52,8 +52,10 @@ def voice(cfg: dict, t: dict | None) -> dict | None:
 
 
 def scripts(t: dict, sc: dict) -> list[dict]:
-    """Один сценарий — столько роликов, сколько названо треков."""
-    return [{**sc, "id": f"{sc['id']}_{i}", "take_id": sc["id"], "compare_group": GROUP, "try_track": x} for i, x in enumerate(t["tracks"], 1)]
+    """Один сценарий — столько роликов, сколько названо треков. Названа и сцена — проба остаётся в ней (story.cast): 1.01 машину
+    только что показывали, подбор ушёл к столу с экраном, и сравнивать старое начало с новым стало не на чем."""
+    return [{**sc, "id": f"{sc['id']}_{i}", "take_id": sc["id"], "compare_group": GROUP, "try_track": x,
+             **({"stay": True} if t.get("scene") else {})} for i, x in enumerate(t["tracks"], 1)]
 
 
 def pinned(want: str | None, ready: list[str]) -> list[str]:

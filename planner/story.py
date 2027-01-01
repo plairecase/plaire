@@ -472,10 +472,12 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
     hooks = [s for s in own if (pr := inside.proof(s["shot"]["inside"])) and pr["open"] and not s["shot"].get("no_hook")
              and (not only or s["file"]["name"] in only)] if kind == scheme.OPEN else \
         [s for s in scheme.heads(shots, kind) if fine(s) and (not only or s["file"]["name"] in only)]
+    if script.get("stay"):                                    # проба в названной сцене (planner/trial): не встала — ошибка, а не другое место
+        hooks = [s for s in hooks if s["file"]["name"] in take]
     ends = [s for s in own if shuts(s)]
     no = {"ok": False, "chosen": [], "color": C}
     if not hooks or not (acts or ends):
-        return {**no, "never": True, "why": f"{C}: нет дубля, где видно, как чехол "
+        return {**no, "never": not script.get("stay"), "why": f"{C}: нет дубля, где видно, как чехол "
                                             + ("открывают и что внутри" if not hooks else "закрывают")}
     text_min = float((getattr(ctx, "block2", None) or {}).get("text_min_s") or 0.0)
     tuned, say = ((getattr(ctx, "story", None) or {}).get(k) for k in ("tune", "voice"))
