@@ -1,10 +1,13 @@
-/* Сзади размытое главное фото сайта, сверху карточка отзыва как на plaire.eu/pages/reviews: белая, скруглённая, Poppins, чёрные звёзды.
+/* Сзади белая фотостудия в размытии: свет слева сверху, мягкие тени, плавный переход стены в пол. Сверху карточка отзыва как на plaire.eu/pages/reviews: белая, скруглённая, Poppins, чёрные звёзды.
    Текст отзыва держим ниже y = 230, выше y = 1440 и левее x = 940: сверху имя профиля, ниже поле ответа TikTok, справа кнопки. Логотип внизу карточки декоративный. */
 *{box-sizing:border-box;margin:0}
-body{width:1080px;height:1920px;position:relative;overflow:hidden;background:#cfc3b4;color:#121212;font-family:Poppins,"Noto Color Emoji",sans-serif;font-weight:500}
-.back{position:absolute;inset:-120px;background-size:cover;background-position:58% 50%;filter:blur(44px) saturate(1.1) brightness(1.07)}
+body{width:1080px;height:1920px;position:relative;overflow:hidden;background:#f3f3f2;color:#121212;font-family:Poppins,"Noto Color Emoji",sans-serif;font-weight:500}
+.back{position:absolute;inset:-160px;filter:blur(46px);background:
+  linear-gradient(112deg,transparent 30%,rgba(255,255,255,.95) 38% 47%,transparent 54%,rgba(255,255,255,.8) 60% 66%,transparent 73%),
+  linear-gradient(180deg,#eeeeed 0%,#e6e6e4 52%,#d9d9d7 70%,#efefee 79%,#fafafa 100%)}
+.grain{position:absolute;inset:0;opacity:.07;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E")}   /* против полос на плавном сером */
 main{position:absolute;left:56px;right:56px;bottom:348px;padding:20px;border-radius:72px;background:#fff;
-  box-shadow:0 2px 4px rgba(60,40,25,.06),0 40px 90px rgba(60,40,25,.26)}
+  box-shadow:0 1px 3px rgba(20,20,24,.07),0 16px 40px rgba(20,20,24,.07),0 60px 120px rgba(20,20,24,.17)}
 .photos{display:flex;gap:12px}
 .photos img{display:block;flex:1 1 0;min-width:0;height:var(--photo);object-fit:cover;object-position:50% var(--focus);border-radius:52px}
 .pair .photos img{border-radius:12px}

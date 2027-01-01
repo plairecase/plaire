@@ -72,7 +72,6 @@ try {
     const fontCss = [[500, 'Medium'], [600, 'SemiBold'], [700, 'Bold']]
       .map(([w, name]) => `@font-face{font-family:Poppins;font-weight:${w};src:url(${font(name)})}`).join('');
     const css = fontCss + readFileSync(join(here, 'story.css'), 'utf8');
-    const back = `data:image/jpeg;base64,${readFileSync(join(here, 'background.jpg')).toString('base64')}`;   // главное фото сайта, размывает story.css
     const logoUrl = new URL(logo);
     if (!local) logoUrl.searchParams.set('width', '800');
     const logoData = image(logoUrl.href);
@@ -82,7 +81,7 @@ try {
       if (!r) throw new Error(`Отзыва № ${n} нет, всего ${reviews.length}.`);
       const chosen = has('--photos') ? opt('--photos').split(',').map(i => r.photos[i - 1]).filter(Boolean).slice(0, 2) : r.photos.slice(0, 2);
       await page.setContent(`<!doctype html><meta charset="utf-8"><style>${css}</style>
-        <div class="back" style="background-image:url(${back})"></div>
+        <div class="back"></div><div class="grain"></div>
         <main><div class="photos"></div><div class="copy"><div class="stars"></div><blockquote></blockquote><p class="who"><b></b><span></span></p></div>
         <footer><img alt=""><span>plaire.eu/pages/reviews</span></footer></main>`);
       const fit = await page.evaluate(async ({ r, photos, logo, focus }) => {
@@ -105,7 +104,10 @@ try {
           document.body.style.setProperty('--photo', height + 'px');
           for (let size = { plain: 72, single: 58, pair: 68 }[kind]; size >= (height === heights.at(-1) ? 36 : 46); size -= 2) {
             document.body.style.setProperty('--size', size + 'px');
-            if ($('main').getBoundingClientRect().top >= 150 && $('blockquote').scrollWidth <= $('blockquote').clientWidth) return size;
+            const top = $('main').getBoundingClientRect().top;
+            if (top < 150 || $('blockquote').scrollWidth > $('blockquote').clientWidth) continue;
+            $('main').style.transform = `translateY(${-Math.max(0, Math.round((top - 190) / 2))}px)`;   // короткую карточку поднимаем к центру
+            return size;
           }
         }
         return 0;
