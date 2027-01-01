@@ -1,4 +1,3 @@
 # ИИ-агенты: сценарии из запаса, выбранные руками
 
-- ✅ 2027-01-12: cognac, сцена club_pocket, середина в 3D: «Condoms / in your wallet?» → «Wallets bend them.» → «Give them a case.»
-- ✅ 2027-01-13: black, сцена studio_black_open: «Open, / it's a condom case.» → «Keeps two / condoms flat.» → «Closed, / it looks like a wallet.»
+- ✅ 2027-01-02: cognac, сцена gloves: «Soft to the touch.» → «A condom case.» → «Slim when closed.» (было «Packing light?»); выйдет готовый «_agents_TEST/115», пока его строку в releases не заменить
