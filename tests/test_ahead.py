@@ -38,6 +38,10 @@ def test_the_last_good_build_of_the_day_comes_out(disk):
     for n in (51, 52):
         ahead.assign(disk, CFG, day(2), f"_agents_TEST/{n}", D28, print)
     assert release.due(ahead.load(disk, CFG), day(2)) == "_agents_TEST/52"
+    said = []                                   # в журнале — то, что будет: прежняя сборка — не назначение человека (1.01)
+    ahead.assign(disk, ahead.load(disk, CFG), day(2), "_agents_TEST/53", D28, said.append)
+    ahead.assign(disk, ahead.load(disk, CFG), D28, "_agents_TEST/54", D28, said.append)
+    assert said == ["2026-12-30: выйдет _agents_TEST/53", f"2026-12-28: _agents_TEST/54 прошёл ворота; назначен «{PV}»"]
 
 
 def test_a_refused_video_never_returns(disk):

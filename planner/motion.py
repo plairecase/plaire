@@ -83,8 +83,18 @@ def words_of(text: str) -> list[str]:
 # слова без смысла сами по себе: цветом не выделяем (проба 27.12: в «Right here, two.» горело «Right»)
 PLAIN = set("a an the it its this that these those your you my me we our us he she his her they them their i is are am was were be been do does "
             "did has have had will would can could should may might in of to on at by for from with into out up as and or but if so not why how "
-            "what when where who which than then now here there right just only even still also too very about any some all get got".split())
+            "what when where who which than then now here there right just only even still also too very about any some all get got like".split())
 NUMBERS = {"one", "two", "both", "three", "zero", "pair", "double"}
+# и слабые: сами по себе почти ничего не говорят, берём, когда рядом нет слова сильнее (1.01: в «Keeps them neat and flat.» горело «Keeps»,
+# а не «flat», в «Takes almost no space.» — «almost»)
+WEAK = set("keep keeps look looks looking take takes give gives make makes come comes close closes shut shuts leave leaves let without "
+           "almost either way every everything own always actually ahead thing things".split())
+PRONOUNS = set("it its you your i me my we our us he she him his her they them their yourself itself".split())
+
+
+def _weight(word: str) -> int:
+    """Сколько слово говорит само: 3 — значимое, 2 — слабое, 1 — служебное, 0 — местоимение."""
+    return 0 if word in PRONOUNS else 1 if word in PLAIN else 2 if word in WEAK else 3
 
 
 def pick_accent(text: str, wanted: str | None) -> int | None:
@@ -99,8 +109,10 @@ def pick_accent(text: str, wanted: str | None) -> int | None:
                 return i
     if not ws:
         return None
-    return max(range(len(ws)), key=lambda i: (ws[i] in ("condom", "condoms"), ws[i] in NUMBERS, ws[i] in ("case", "cases"),
-                                              root[i] not in PLAIN, len(ws[i]), i))
+    # «Like this one.» — не число, а «такой»: числом «one» считается перед словом
+    count = [w in NUMBERS and not (w == "one" and (i + 1 == len(ws) or words_of(text)[i][-1] in ".,:;?!")) for i, w in enumerate(ws)]
+    return max(range(len(ws)), key=lambda i: (ws[i] in ("condom", "condoms"), count[i], ws[i] in ("case", "cases"),
+                                              _weight(root[i]) if ws[i] != "one" else 1, len(ws[i]), i))
 
 
 def name_pair(text: str, i: int | None) -> int | None:

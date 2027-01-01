@@ -211,7 +211,9 @@ def test_the_accent_word_carries_the_meaning():
     for text, word in (("Park date: where / is the condom?", "condom?"), ("Right here, two.", "two."), ("Nobody will / know.", "Nobody"),
                        ("New office. Fits two.", "two."), ("Both of them.", "Both"), ("That's a plan.", "plan."), ("That’s the look.", "look."),
                        ("Now you don't.", "don't."), ("Shuts by magnet.", "magnet."), ("Not from here.", "here."),
-                       ("Finally, / your own case.", "case."), ("They need a case.", "case.")):                    # 26.12: горит вещь, а не «Finally»
+                       ("Finally, / your own case.", "case."), ("They need a case.", "case."),
+                       ("Keeps them / neat and flat.", "flat."), ("And it looks good.", "good."), ("Takes almost / no space.", "space."),
+                       ("Now you do.", "Now"), ("Like this one.", "this"), ("One case.", "One"), ("That's all it takes.", "takes.")):                    # 26.12: горит вещь, а не «Finally»
         assert motion.words_of(text)[motion.pick_accent(text, None)] == word, text
     assert motion.pick_accent("", None) is None
 

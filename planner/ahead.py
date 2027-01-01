@@ -40,7 +40,7 @@ def load(drive, cfg: dict) -> dict:
     """Настройки, где в releases есть и то, что система назначила сама. Строка из config главнее; снятый ролик не выходит."""
     got = _read(drive, cfg)
     live = lambda rows: {d: x for d, x in rows.items() if x not in got["off"].get(d, [])}                 # noqa: E731
-    return {**cfg, "releases": {**live(got["days"]), **live(cfg.get("releases") or {})}}
+    return {**cfg, "releases": {**live(got["days"]), **live(cfg.get("releases") or {})}, "releases_own": live(cfg.get("releases") or {})}
 
 
 def assign(drive, cfg: dict, day: dt.date, film: str, today: dt.date, log=print) -> None:
@@ -48,7 +48,7 @@ def assign(drive, cfg: dict, day: dt.date, film: str, today: dt.date, log=print)
     got = _read(drive, cfg)
     got["days"][day.isoformat()] = film
     _write(drive, cfg, got, today)
-    own = (cfg.get("releases") or {}).get(day.isoformat())
+    own = (cfg.get("releases_own", cfg.get("releases")) or {}).get(day.isoformat())            # строка человека, а не прежняя сборка (1.01)
     log(f"{day}: выйдет {film}" if own in (None, film) else f"{day}: {film} прошёл ворота; назначен «{own}»")
 
 
@@ -59,7 +59,8 @@ def refuse(drive, cfg: dict, date: str, film: str, today: dt.date, log=print) ->
     got["off"][date] = sorted({*got["off"].get(date, []), film})
     _write(drive, cfg, got, today)
     log(f"{date}: «{film}» больше не выходит — день свободен, ночью соберём другой")
-    return {**cfg, "releases": {d: x for d, x in (cfg.get("releases") or {}).items() if (d, x) != (date, film)}}
+    rows = {k: {d: x for d, x in (cfg.get(k) or {}).items() if (d, x) != (date, film)} for k in ("releases", "releases_own") if k in cfg}
+    return {**cfg, "releases": {}, **rows}
 
 
 def failed(drive, cfg: dict, day: dt.date) -> list[str]:
