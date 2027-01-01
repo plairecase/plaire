@@ -12,12 +12,16 @@ Shares, Saves, Average watch time, Watched full video) — заголовки н
 from __future__ import annotations
 
 import csv
+import datetime as dt
 import io
 import re
+import statistics
 from pathlib import Path
 
 FOLDER = "Статистика"
 OUT = "stats.json"
+GROUP = 5                    # роликов в группе, меньше — это ещё не вывод (бриф 01.01.2027 §11)
+AGE_D, SETTLED_D = 7, 3      # сравниваем цифры через столько дней после выхода (ближе всего к неделе), раньше трёх — рано
 # заголовки выгрузок (TikTok Studio, Meta Business Suite; английский и русский интерфейс) → поле
 COLS = {
     "date": ("publish time", "post time", "date posted", "posted", "create time", "время публикации",
@@ -157,7 +161,11 @@ def match(posts: list[dict], archive: list[dict]) -> list[dict]:
             r = cands[-1]
             out.append({**p, "video": r.get("id"), "video_date": r.get("date"), "format": r.get("format"),
                         "mechanic": r.get("hook_mechanic"), "hook": r.get("hook") or "",
-                        **({"voice": bool(r["voice"].get("on"))} if r.get("voice") else {}), **({"pace": r["pace"]} if r.get("pace") else {})})
+                        **({"voice": bool(r["voice"].get("on"))} if r.get("voice") else {}), **({"pace": r["pace"]} if r.get("pace") else {}),
+                        # первая секунда (planner/first): начало по новым правилам или по старым; записи нет — ролик старше правил
+                        "start": "new" if (r.get("first") or {}).get("on") else "old",
+                        **({k: r["first"].get(k) for k in ("inside_at_s", "place", "hook_kind", "length_s")} if r.get("first") else {}),
+                        **({"promote": True} if r.get("purpose") == "promote" else {})})
     return out
 
 
@@ -191,6 +199,42 @@ def brief_lines(matched: list[dict], top: int = 3) -> list[str]:
     return out
 
 
+def _age(m: dict) -> int | None:
+    """Сколько дней ролик уже вышел, когда владелец выгрузил цифры."""
+    try:
+        return (dt.date.fromisoformat(str(m["taken"])[:10]) - dt.date.fromisoformat(str(m.get("date"))[:10])).days
+    except (KeyError, ValueError):
+        return None
+
+
+def starts(matched: list[dict]) -> list[str]:
+    """Старое начало ролика против нового (planner/first): медианы среднего времени просмотра и досмотра, по площадкам. Один ролик —
+    одна строка: цифры через неделю после выхода или ближайшие к ней; рекламные ролики не в счёт. Новые ролики короче, и досмотр
+    вырастет уже от этого — главное здесь секунды. Меньше GROUP роликов в группе — так и говорим, без вывода."""
+    got: dict = {}
+    for m in matched:
+        age = _age(m)
+        if m.get("promote") or m.get("watch_s") is None or age is None or age < SETTLED_D:
+            continue
+        key = (m.get("platform") or "", m.get("start") or "old", m.get("video"))
+        if key not in got or abs(age - AGE_D) < abs(_age(got[key]) - AGE_D):
+            got[key] = m
+    out, ru = [], lambda v, n=1: f"{v:.{n}f}".replace(".", ",")                       # noqa: E731
+    for plat in sorted({k[0] for k in got}):
+        rows = {s: [m for (p, x, _), m in got.items() if (p, x) == (plat, s)] for s in ("old", "new")}
+        if not rows["new"]:
+            continue
+        bits = []
+        for s, name in (("old", "старое начало"), ("new", "новое начало")):
+            full = [m["full"] for m in rows[s] if m.get("full") is not None and m["full"] <= 1]
+            bits.append(f"{name} — " + (f"{ru(statistics.median(m['watch_s'] for m in rows[s]))} с в среднем"
+                                        + (f", досмотр {ru(100 * statistics.median(full))} %" if full else "") + f" (роликов {len(rows[s])})"
+                                        if rows[s] else "роликов нет"))
+        few = min(len(x) for x in rows.values()) < GROUP
+        out.append(f"{plat or 'площадка не названа'}: " + "; ".join(bits) + (f" — рано судить, нужно хотя бы {GROUP} в каждой группе" if few else ""))
+    return out
+
+
 def collect(drive, cfg: dict, archive: list[dict], work: Path) -> dict:
     """Папка «Статистика» на Диске → stats.json (посты, сопоставленные с роликами). Папки нет — пусто."""
     folder = (cfg.get("drive") or {}).get("stats") or FOLDER
@@ -201,10 +245,10 @@ def collect(drive, cfg: dict, archive: list[dict], work: Path) -> dict:
         try:
             path = drive.download(folder, f["Name"], work / "stats" / f["Name"], size=f.get("Size"),
                                   file_id=f.get("ID"))
-            posts += parse(f["Name"], path.read_bytes())
+            posts += [{**p, **({"taken": str(f["ModTime"])[:10]} if f.get("ModTime") else {})} for p in parse(f["Name"], path.read_bytes())]
         except Exception as e:                            # noqa: BLE001 — битый файл не роняет вечер
             print(f"  статистика: {f['Name']} не прочитался ({str(e)[:80]})", flush=True)
     matched = match(posts, archive)
     return {"v": 1, "files": sorted(f["Name"] for f in files), "posts": len(posts),
             "matched": [{k: v for k, v in m.items() if k != "hook"} for m in matched],
-            "brief": brief_lines(matched)}
+            "brief": brief_lines(matched), "starts": starts(matched)}

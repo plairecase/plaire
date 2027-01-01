@@ -196,11 +196,10 @@ def options(cfg: dict, shots: list[dict], days: list[dict], today: dt.date, near
     hist = history(days, today)
     rot = rotation(cfg, hist, today)
     from agents import scenes
-    from planner import scheme
     allowed, shoot, found = [], [], []
     if scenes.on(cfg, shots):
         # одна история (22.12): что можно завтра, решают сцены — дубли, где действие видно целиком и по порядку
-        found = scheme.awake(scenes.ready(shots, days, today))
+        found = scenes.awake(shots, days, today)
         allowed, shoot = scenes.places(found, catalogue(cfg), rot["blocked"]), scenes.wanted(found)
         found = found if allowed else []
     for fid, fmt in catalogue(cfg).items():

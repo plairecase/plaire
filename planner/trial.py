@@ -10,6 +10,8 @@
 Проба плавного замедления (qc/seen.ease, владелец 01.01 «Делай 3,4 пункт»): `:smooth` в конце — `preview:try:<шутка>[@сцена]:<трек>:smooth`;
 тот же запуск без него — тот же ролик обычным ходом.
 
+Проба первой секунды (planner/first, бриф 01.01.2027): `:first` в конце, можно вместе с `:smooth`; без него — старое начало.
+
 Только здесь действует `preview: true` у новых возможностей (music.accents, music.pace, voice — если о голосе просили): остальные превью собирают ролики,
 которые потом выходят в свой день, и там новое включает только `enabled`. Проба ложится в Done/_agents_TEST, дня у неё нет,
 в память роликов она не пишется.
@@ -18,6 +20,7 @@ from __future__ import annotations
 
 from audio import pace
 
+TAILS = ("smooth", "first")   # что ещё включить в этой пробе: хвосты после треков
 GROUP = "try"              # пробы — не ролики одного дня: на «одинаковые кадры» друг с другом не сверяются
 
 
@@ -27,16 +30,18 @@ def parse(arg) -> dict | None:
     head, _, rest = str(arg or "").partition(":")
     if head != "try":
         return None
-    lazy = rest.endswith(":smooth")
-    what, _, how = rest.removesuffix(":smooth").partition(":")
+    extra = {}
+    while (tail := rest.rpartition(":"))[2] in TAILS:
+        rest, extra = tail[0], {tail[2]: True, **extra}
+    what, _, how = rest.partition(":")
     jokes = [(n.strip(), s.strip() or None) for n, _, s in (x.partition("@") for x in what.split(",")) if n.strip()]
     said = how.strip() in ("voice", "pair")
     if not jokes or (len(jokes) > 1 and not said):
         raise ValueError("проба: какая шутка? preview:try:<id из agents/bank.json>[@сцена]:calm,medium,energetic или "
                          "preview:try:<id>[@сцена],<id>[@сцена]:voice")
     if said:
-        return {"voice": True, "pair": how.strip() == "pair", "jokes": jokes, **({"smooth": True} if lazy else {})}
-    return {**({"smooth": True} if lazy else {}), "bank": jokes[0][0], "scene": jokes[0][1], "tracks": [x.strip() for x in how.split(",") if x.strip()] or list(pace.KINDS)}
+        return {"voice": True, "pair": how.strip() == "pair", "jokes": jokes, **extra}
+    return {**extra, "bank": jokes[0][0], "scene": jokes[0][1], "tracks": [x.strip() for x in how.split(",") if x.strip()] or list(pace.KINDS)}
 
 
 def voice(cfg: dict, t: dict | None) -> dict | None:

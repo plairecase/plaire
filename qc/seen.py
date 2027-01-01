@@ -29,6 +29,8 @@
   виден полсекунды).
 - `fps` — с какой частотой снято: от 50 к/с раскрытие и закрытие могут идти плавным замедлением (ease, владелец 01.01 «Делай 3,4
   пункт»); включает config.slowmo.smooth, в пробах — «:smooth» (planner/trial).
+- `zero` — [с, по]: с какой по какую секунду исходника ролик можно начинать с этого дубля в режиме первой секунды (planner/first): на
+  таком первом кадре понятно, что это за вещь и что её открывают; у куска задом наперёд — внутри back.
 - `things` — доля высоты, где сверху начинаются вещи: край монитора, флаконы; надпись заканчивается выше (planner/story).
 
 - `openings` — начала других схем ролика (planner/scheme): scheme, start, end — план; hook [с, по] — где может стоять хук;
@@ -351,6 +353,13 @@ def reveal(name: str, near: float) -> tuple[float, float] | None:
     sp = (takes().get(name) or {}).get("spans") or []
     return next(((float(p[0]), float(q[0])) for p, q in zip(sp, sp[1:])
                  if p[2] == "o" and q[2] == "i" and abs(float(q[0]) - near) <= 0.3), None)
+
+
+def zero(name: str) -> list[float] | None:
+    """С какой по какую секунду исходника ролик можно начинать с этого дубля: на таком первом кадре понятно, что это за вещь и
+    что её открывают (planner/first, бриф 01.01.2027). Пусто — ни с какой; None — глазами не смотрели."""
+    t = takes().get(base(name)) or {}
+    return ((t.get("back") or {}) if (takes().get(name) or {}).get("of") else t).get("zero")
 
 
 def span(name: str, a: float, b: float) -> tuple[float, float] | None:

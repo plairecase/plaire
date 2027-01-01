@@ -46,6 +46,7 @@ from planner import lines as lines_mod       # noqa: E402
 from render import front as front_mod           # noqa: E402
 from render import stretch as stretch_mod       # noqa: E402
 from planner import story as story_mod         # noqa: E402
+from planner import first as first_mod         # noqa: E402
 from planner import scheme as scheme_mod       # noqa: E402
 from planner import trial as trial_mod         # noqa: E402
 from planner import tune as tune_mod           # noqa: E402
@@ -984,6 +985,8 @@ def main(argv=None) -> int:
     tune = tune_mod.settings(cfg, bool(trial))             # музыка ведёт монтаж (бриф 31.12); None — всё как раньше
     if scheme_mod.use(cfg, bool(trial)):
         print("  схемы ролика: включены — чехол открывают, достают или он раскрыт с первого кадра", flush=True)
+    if first_mod.use(cfg, bool(trial and trial.get("first"))):       # бриф 01.01.2027: событие с первого кадра, место, строка, короче
+        print(f"  первая секунда: внутри видно не позже {first_mod.get('inside_by_s')} с, ролик {first_mod.get('total_s')} с", flush=True)
     say = trial_mod.voice(cfg, trial)                      # озвучка (бриф 31.12, planner/voice); None — её нет
     if agents_src and not (daily and agents_cfg.get("enabled")):
         folder = "_agents_TEST"
@@ -2696,6 +2699,7 @@ def main(argv=None) -> int:
                 "motion_style": getattr(p, "motion_style", None), "text_motion": getattr(p, "text_motion", None),
                 **tune_mod.brief(getattr(p, "hits", None), (getattr(p, "tuned", None) or {}).get("kind")),
                 **({"voice": voice_mod.brief(p.voice)} if getattr(p, "voice", None) else {}),
+                **({"first": first_mod.record(p, p.props["fps"])} if getattr(p, "script", None) else {}),
                 "beats_timeline": [{"role": c.get("role"), "from_s": round(c["from"] / p.props["fps"], 2),
                                     "dur_s": round(c["durationInFrames"] / p.props["fps"], 2),
                                     # видимая склейка (у наезда/свайпа с перекрытием — в конце перекрытия): калибровка
@@ -3168,7 +3172,7 @@ def main(argv=None) -> int:
     ctx.story = story_mod.settings(cfg, preview)
     if ctx.story is not None:
         ctx.story.update(tr3d=tr_past if tr_cfg["enabled"] and hybrid_on else None,
-                         **story_mod.memory(used_all.get("days", []), seen_on))
+                         **story_mod.memory(used_all.get("days", []), seen_on, shots))
         print("  одна история: включена — открывают → внутри → щелчок → упаковка с логотипом", flush=True)
 
     def tr3d_day(built) -> dict | None:
@@ -3241,6 +3245,7 @@ def main(argv=None) -> int:
     models_all = ctx.models
     for vi, (style, purpose) in enumerate(want):
         ctx.models = models_all                           # 3D-модель могла быть снята падением рендера прошлого слота
+        first_mod.again()                                 # прошлый ролик мог отступить к старым правилам начала
         render_fail = 0
         ctx.force3d = force_slots[vi] if vi < len(force_slots) else (force_slots[-1] if force_slots else [])
         best = None
@@ -3266,6 +3271,12 @@ def main(argv=None) -> int:
                 print(f"  план {scripts[vi]['id']} упал: {crash_note(ex)}", flush=True)
                 scripts[vi] = after_crash(scripts[vi], render_fail)
                 continue
+            if not p and scripts and best is None and first_mod.on():
+                # ворот первой секунды не прошёл ни один сценарий цепочки — этот ролик по старым правилам: день без ролика хуже
+                first_mod.retreat(str(([*skipped, *gate_skips] or ["нет кадров"])[-1])[:200])
+                scripts[vi] = head_scripts[vi]
+                print(f"  первая секунда: не вышло — собираю {scripts[vi]['id']} по старым правилам ({first_mod.why()})", flush=True)
+                p = make_script_plan(vi)
             if not p and scripts and ctx.gates and not ctx.gates.get("relaxed") and gate_skips:
                 # Блок 1: ни один сценарий цепочки не прошёл ворота (нет хука-доказательства / хука с движением) —
                 # лучше ролик с пометкой «не публиковать», чем день без ролика
@@ -3286,6 +3297,7 @@ def main(argv=None) -> int:
                         best["errors"].append("_CHECK: " + ("; ".join(vb_.get("issues", [])[:3]) or "посмотреть ролик"))
                         no_publish(best, "режиссёр ❌, пересборка по его правкам не собралась")
                 break
+            first_mod.mark(p)
             wname = f"{len(results) + 1:02d}_{p.template}_{p.purpose}__a{attempt + 1}"
             tried.append(wname)
             if render_fail:
@@ -3582,6 +3594,8 @@ def main(argv=None) -> int:
                 # был ли голос и почему: потолок за неделю (planner/voice.full) и сравнение удержания (agents/stats)
                 **({"voice": [voice_mod.brief(r["plan"].voice) for r in rs if getattr(r["plan"], "voice", None)]}
                    if any(getattr(r["plan"], "voice", None) for r in rs) else {}),
+                # первая секунда: место хука (перчатки и студия — раз в неделю) и старое начало против нового (agents/stats)
+                **({"first": first_mod.record(rs[0]["plan"], rs[0]["plan"].props["fps"])} if rs and getattr(rs[0]["plan"], "script", None) else {}),
                 "framings": [x for r in rs for x in r.get("framings", [])],
                 "segments": [f"{sg.file_id}#{sg.src_start:.2f}-{sg.src_start + sg.src_dur:.2f}"
                              for r in rs for sg in r["plan"].segments],
@@ -3743,6 +3757,7 @@ def main(argv=None) -> int:
               "- визуально (Claude): " + ("—" if not r.get("visual") else
                                           ("✅" if r["visual"]["pass"] else "❌ " + ", ".join(r["visual"]["failed"]))
                                           + ("; " + "; ".join(r["visual"].get("issues", [])[:3]) if r["visual"].get("issues") else "")),
+              *(f"- {x_}" for x_ in first_mod.report(p, p.props["fps"])),
               *([f"- ворота (Блок 1): внутри чехла видно {p.proof['inside_s']} с в первые 3 с (с {p.proof['first_s']} с), "
                  f"движение хука {p.proof['hook_flow']} % кадра/с — " + ("✅" if p.proof["ok"] else "❌ " + str(p.proof["why"]))]
                 if getattr(p, "proof", None) else []),

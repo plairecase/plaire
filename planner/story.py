@@ -26,6 +26,7 @@ import zlib
 
 from agents import caster
 from agents.beats import BEATS, LOOP_ALIASES, reading_s
+from planner import first as first_mod
 from planner import lines, rows, scheme, tune
 from qc import claims as claims_mod
 from qc import inside, seen
@@ -115,9 +116,10 @@ def lately(days: list[dict], today, n: int) -> list[dict]:
     return [d for d in days or [] if 0 < (_age(d, today) or 0) <= n]
 
 
-def memory(days: list[dict], today) -> dict:
+def memory(days: list[dict], today, shots: list[dict] | None = None) -> dict:
     """used.json → {"hooks": [(сколько дней назад, id файлов первых планов)], "chains": [(дней назад, id файлов
-    ролика по порядку)], "opens": [сколько дней назад в ролике был раскрытый чехол в 3D], "swept": [… был 3D-переход]}."""
+    ролика по порядку)], "opens": [сколько дней назад в ролике был раскрытый чехол в 3D], "swept": [… был 3D-переход]};
+    в режиме первой секунды ещё "tired": перчатки или студия в хуке на этой неделе уже есть (shots — все планы)."""
     from planner import hybrid
     from render3d import transitions as tr
     out = {"hooks": [], "chains": [], "opens": [], "swept": []}
@@ -132,6 +134,8 @@ def memory(days: list[dict], today) -> dict:
             out["opens"].append(age)
         if d.get("tr3d"):
             out["swept"].append(age)
+    if first_mod.on() and shots:
+        out["tired"] = first_mod.worn(days, shots, today)
     return out
 
 
@@ -193,12 +197,14 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
         lo_a, lo_b = max(lo_a, least[0]), max(lo_b, least[1])
     top = min(TOTAL_S[1], float(script.get("max_s") or 99) + 0.1, float((tuned or {}).get("room") or 99) + 0.04)     # кусок трека короткий
     rng = lambda lo, hi: range(math.ceil(lo / unit / step - 1e-6) * step, int((hi + SLACK_S) / unit + 1e-6) + 1, step)      # noqa: E731
-    out, by, rules = [], bar, (tuned or {}).get("rules") or {}
+    out, by, rules = [], bar, (tuned or {}).get("rules") or first_mod.rules(None, {})
     best_s, late_s = BEST_S, 2.4
     if rules.get("total_s"):                                  # ролик нужной длины в целые такты не всегда встаёт — можно и полтакта
         by, best_s = half, sum(rules["total_s"]) / 2
     if rules.get("first_s"):
         late_s = rules["first_s"][1]
+    short = first_mod.on()                                    # первая секунда: ролик и упаковка короче, текст — как читался
+    pack_s, good_s = (sum(first_mod.get("pack_s")) / 2, CARD_S) if short else (PACK_BEST_S, CARD_GOOD_S)
     for n in range(by, int(top / unit + 1e-6) + 1, by):
         if n * unit < TOTAL_S[0] - 1e-6:
             continue
@@ -212,11 +218,14 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
                     at = a + b + c
                     sc = 0.6 * (a % half == 0) + 0.6 * ((a + b) % half == 0) \
                         + (1.2 if at % bar == 0 else 0.7 if at % half == 0 else 0.0) \
-                        - 0.35 * abs(n * unit - best_s) - 0.5 * abs(d * unit - PACK_BEST_S) - 0.4 * max(0.0, a * unit - late_s) \
-                        - (1.5 * max(0.0, CARD_WAIT[real and not plain] + CARD_GOOD_S - d * unit) if card else 0.0) \
+                        - 0.35 * abs(n * unit - best_s) - 0.5 * abs(d * unit - pack_s) - 0.4 * max(0.0, a * unit - late_s) \
+                        - (1.5 * max(0.0, CARD_WAIT[real and not plain] + good_s - d * unit) if card else 0.0) \
                         - 2.0 * (max(0.0, say[0] - a * unit) + max(0.0, say[1] - b * unit))        # тесно — голосу пришлось бы спешить
                     if tuned:
                         sc += tune.layout(tuned, unit, (a, b, c, d), half, bar) - 0.2 * (n % bar != 0)
+                    if short:                                 # за длину ролика tune.layout уже вычел
+                        sc -= first_mod.OFF_PACK * first_mod.off(d * unit, first_mod.get("pack_s")) \
+                            + first_mod.OFF_TOTAL * (0.0 if tuned else first_mod.off(n * unit, rules["total_s"]))
                     out.append((round(sc, 3), (a, b, c, d)))
     return sorted(out, key=lambda x: (-x[0], x[1]))
 
@@ -325,10 +334,16 @@ def _states(s: dict, x: float, d: float) -> str:
 
 def _hook_at(b1: dict, s: dict, pr: dict, x: float, a: float, relaxed: bool) -> bool:
     """Хук длиной a может начаться в x: «внутри» видно вовремя и достаточно долго, чехол в кадре сразу, движение есть."""
-    lead = pr["on"] - x
-    if not LEAD_S[0] <= lead <= LEAD_S[1] or not _in(s, x, a) or not _true(b1, s, x, a):
+    on, eps = pr["on"], 0.0
+    if first_mod.on():                                        # первая секунда: по точным отметкам дубля, а не по карте в 0,25 с
+        two = seen.reveal(s["file"]["name"], on)
+        if not two or first_mod.moving(s["file"]["name"], x, *two):
+            return False
+        on, eps = two[1], 1e-6
+    lead = on - x
+    if not LEAD_S[0] - eps <= lead <= LEAD_S[1] or not _in(s, x, a) or not _true(b1, s, x, a):
         return False
-    if min(x + a, pr["off"], x + inside.WINDOW) - pr["on"] < min(inside.MIN_RUN, a - lead) - 1e-6 or "n" in _states(s, x, a)[:2]:
+    if min(x + a, pr["off"], x + inside.WINDOW) - on < min(inside.MIN_RUN, a - lead) - 1e-6 or "n" in _states(s, x, a)[:2]:
         return False
     # начало потом ложится на целый кадр (до NUDGE_S позже), а карта движения — 4 кадра в секунду: на самой границе ворота
     # видели уже соседний отсчёт и запретили ролик, который подбор считал годным (31.12: 4,2 % при подборе, 3,7 % в готовом)
@@ -349,6 +364,10 @@ def _hooks(b1: dict, s: dict, a: float, ib: float, relaxed: bool) -> list[tuple[
     if not pr or not pr["open"] or s["shot"].get("no_hook"):
         return []
     go, on = _opens(s, pr)
+    if first_mod.on():                                        # начало с движения: и в середине открытия, и мимо полудоли
+        got = [(sc, round(on - lead, 3)) for lead, sc in first_mod.leads(ib / 2, go, on)
+               if _hook_at(b1, s, pr, round(on - lead, 3), a, relaxed)]
+        return sorted(got, reverse=True)[:6]
     out, best = [], min(GO_S[1], max(GO_S[0], on - go))
     for k in range(1, int(LEAD_S[1] / (ib / 2)) + 1):
         lead = k * ib / 2
@@ -470,8 +489,10 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
 
     def busy(s, x, d):
         return 0.7 * caster.overlap(ctx, s, x, x + d)
+    tired = bool((getattr(ctx, "story", None) or {}).get("tired"))      # перчатки в хуке на этой неделе уже были (planner/first)
     first = {s["shot"]["id"]: _worth(s, ctx, True, sid) - 1.5 * bool(world and caster.v(s).get("world") != world)
              + OWN_SCENE * (s["file"]["name"] in take)
+             + (first_mod.worth(s, tired and s["file"]["name"] not in take) if first_mod.on() else 0.0)
              + LONE * bool(acts and not closes(s, ends)) for s in hooks}
     plain = {s["shot"]["id"]: 0.5 * _worth(s, ctx, False, sid) for s in own}
     chains = (getattr(ctx, "story", None) or {}).get("chains") or []
@@ -716,7 +737,7 @@ def _pack_real(ctx, shots: list[dict], got: dict, dur: float, card_s: float, own
 def pack_segment(cid: str, e: dict, d: float, color: str, beat: float):
     """Кусок 3D-сцены под логотип: удар в бит, после него — место карточке, хвост сцены можно продлить (render/stretch)."""
     from planner.script_video import lib3d_segment
-    return lib3d_segment(cid, e, d, color, beat, stretch.MORE, CARD_GOOD_S + 0.05)
+    return lib3d_segment(cid, e, d, color, beat, stretch.MORE, (CARD_S if first_mod.on() else CARD_GOOD_S) + 0.05)
 
 
 def pack(ctx, script: dict, got: dict, unit: float, bpm: float, real: bool, own: bool = False) -> tuple[dict | None, float, str]:

@@ -21,7 +21,7 @@ import math
 import re
 
 from agents.beats import reading_s
-from planner import block2
+from planner import block2, first
 from qc import seen
 from render import front
 
@@ -139,6 +139,8 @@ def assign(props: dict, segments: list, sfx: list[dict], bpm: float) -> list[str
             gone, a, on = m["exit"]["start"], m.get("accent"), round(float(c.get("opens") or 0) * fps) - rel
             if a and a["land"] - a["start"] <= on <= gone - VIEW_S * fps:            # слово докрасилось — и видно, что внутри
                 a["start"], a["land"] = a["start"] + on - a["land"], on
+            elif a and first.on() and first.LAND_F <= on < a["land"]:                # открывают сразу — слово докрашивается быстрее
+                a["start"], a["land"] = 0, on
             if a and a["land"] > gone - 2:                     # слово докрашивается до того, как вопрос начнёт гаснуть
                 a["start"], a["land"] = max(0, a["start"] - (a["land"] - (gone - 2))), gone - 2
             notes.append(f"«{text}» с первого кадра" + (", чехол проходит перед буквами" if since is not None else "")

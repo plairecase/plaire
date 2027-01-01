@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 
 from agents import llm
+from planner import first
 
 ROOT = Path(__file__).resolve().parent.parent
 CRITERIA = ("hook", "clarity", "novelty", "rhythm", "text", "captions", "story")
@@ -84,6 +85,12 @@ def refused(row: dict) -> bool:
     return any(int((row.get(k) or {}).get("score", 0)) <= 0 for k in ("text", "story"))
 
 
+def dull(row: dict | None) -> bool:
+    """Первая секунда (planner/first): хук слабее hook_min_score — сценарий не побеждает, сколько бы ни набрал остальным. Критик
+    его не видел — не отказ."""
+    return bool(first.on() and row) and int((row.get("hook") or {}).get("score", 0)) < first.get("hook_min_score")
+
+
 def decide(cfg: dict, res: dict, ids: list[str]) -> dict:
     """Ответ критика → {"winner": id | None, "total", "weak": [пункты < 2], "asks", "scores": {id: row}}.
     Победитель — с наибольшей суммой с форой запаса (выбор модели — при равенстве) из тех, чья сумма без форы не ниже
@@ -93,7 +100,7 @@ def decide(cfg: dict, res: dict, ids: list[str]) -> dict:
     if not rows:
         return {"winner": None, "best": None, "total": 0, "weak": [], "asks": [], "scores": {},
                 "why": "критик не оценил кандидатов"}
-    fits = {i: total(r) >= th and not refused(r) for i, r in rows.items()}
+    fits = {i: total(r) >= th and not refused(r) and not dull(r) for i, r in rows.items()}
     best = max(rows, key=lambda i: (fits[i], total(rows[i]) + bonus(cfg, i), i == res.get("winner")))
     t = total(rows[best])
     weak = [k for k in CRITERIA if int((rows[best].get(k) or {}).get("score", 0)) < 2]
@@ -103,7 +110,8 @@ def decide(cfg: dict, res: dict, ids: list[str]) -> dict:
     if not fits[best]:
         # ниже порога: одна доработка лучшего (если есть пункты < 2), потом повторная оценка; иначе — шаблон
         return {"winner": None, "best": best, "total": t, "weak": weak, "asks": asks, "scores": rows,
-                "why": f"лучший кандидат {best}: {t} из 21 " + (f"< порога {th}" if t < th else "— ноль за текст или историю")
+                "why": f"лучший кандидат {best}: {t} из 21 " + (f"< порога {th}" if t < th else "— слабый хук" if dull(rows[best]) and not refused(rows[best])
+                                                                                   else "— ноль за текст или историю")
                        + " — завтра шаблон daily_format"}
     return {"winner": best, "best": best, "total": t, "weak": weak, "asks": asks, "scores": rows, "why": ""}
 

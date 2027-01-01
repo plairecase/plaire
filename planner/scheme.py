@@ -16,6 +16,7 @@ config.json → schemes: enabled — для роликов дня (с 01.01.2027
 """
 from __future__ import annotations
 
+from planner import first
 from qc import inside, seen
 
 OPEN, TAKEN, SHOWN = "open", "taken", "shown"
@@ -62,6 +63,8 @@ def awake(found: list[dict]) -> list[dict]:
     if not on():
         return found
     got = [x for x in found if not x["rest"] and x["joined"]]
+    if first.on():                                            # в хуке — съёмка из жизни, перчатки — раз в неделю
+        got = first.awake(found, got, OLDEST)
     return got or sorted((x for x in found if x["joined"]), key=lambda x: -(x.get("age") or 0))[:OLDEST] or found
 
 
@@ -119,7 +122,7 @@ def starts(kind: str, b1: dict, s: dict, a: float, relaxed: bool) -> list[tuple[
         st = story._states(s, x, a)
         if kind == TAKEN:
             wait = m["out"] - x
-            if OUT_S[0] <= wait <= OUT_S[1] and not set(st) & set("ie"):
+            if OUT_S[0] <= wait <= (first.get("taken_out_by_s") + 1e-6 if first.on() else OUT_S[1]) and not set(st) & set("ie"):
                 out.append((-1.5 * abs(wait - OUT_BEST), x))
         elif st and set(st) == {"i"}:
             v = speed(s, x, a)                                                              # чехол живее — начало сильнее

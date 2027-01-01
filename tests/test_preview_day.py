@@ -141,7 +141,7 @@ def test_every_memory_window_of_the_edit_uses_that_day():
     head = code.index("seen_on = now.date()")
     rest = code[head + 30:]
     assert "now - dt.timedelta(days=" not in rest and rest.count("seen_on - dt.timedelta(days=") == 3
-    assert "seen_on))" in rest[rest.index("story_mod.memory("):][:80]
+    assert "seen_on, shots))" in rest[rest.index("story_mod.memory("):][:80]
 
 
 def test_a_new_build_waiting_for_its_line_is_a_neighbour_too(capsys):
