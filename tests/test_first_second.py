@@ -204,6 +204,20 @@ def test_shorter_video_shorter_packshot(monkeypatch):
         assert s["durationInFrames"] / 30 >= 1.5 - 0.05                         # надпись успевают прочитать, как и раньше
 
 
+def test_the_short_length_is_kept_on_an_ordinary_track(on):
+    """Проба 1.01 на 120 BPM вышла 8,9 с: логотип за 3D-переходом ждал 0,6 с, и двух секунд на упаковку не хватало, длина росла
+    только по полтакта, а удары музыки были дороже лишней секунды."""
+    sc = story.shape(script("It's a condom case.", "It only looks / like one.", "Stop calling / it a wallet."))
+    hits = lambda *marks: {"marks": [[x, 1.0, "drop"] for x in marks], "weight": 1.0, "rules": first.rules("energetic", {"cuts": "accent"})}    # noqa: E731
+    way = lambda *marks: story.layouts(sc, 0.5, 120, 1.5, True, True, False, hits(*marks))[0][1]               # noqa: E731
+    assert story.wait(True) == story.CARD_SOON >= 0.45 and story.wait(False) == story.CARD_WAIT[0]
+    a, b, c, d = way(4.0)
+    assert (a + b + c + d) * 0.5 == 8.0 and d * 0.5 - story.wait(True) >= story.CARD_S - story.SLACK_S
+    assert sum(way(4.0, 6.5)) * 0.5 <= 8.5 + 1e-6                            # ради удара под логотипом — ещё доля, не больше
+    first.STATE["on"] = False
+    assert story.wait(True) == story.CARD_WAIT[1] and way(4.0)[3] * 0.5 >= 2.5 and sum(way(4.0)) % 2 == 0
+
+
 def test_calm_music_has_its_own_limit(on):
     usual = {"total_s": [9.5, 10.9], "first_s": [2.4, 3.2], "cuts": "bar"}
     assert first.rules("calm", usual) == {**usual, "total_s": [7.2, 9.0]}

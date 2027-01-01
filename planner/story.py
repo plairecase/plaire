@@ -61,6 +61,7 @@ STEP = 0.05                  # меньшую разницу крупности 
 THING_GAP = 20               # от надписи до вещи, которая лежит в кадре, px
 PAD = 0.012                  # запас между надписью и чехлом сверх зазора, доля высоты: кадр в плане почти стоит
 CARD_WAIT = (0.35, 0.6)      # логотип: через сколько после склейки — сцена Blender, студия за 3D-переходом
+CARD_SOON = 0.46             # за переходом в коротком ролике (planner/first): место логотипа свободно через 0,2–0,53 с, сам он виден с 0,08
 CARD_S, CARD_GOOD_S = 1.5, 1.9          # и сколько он стоит: кнопка видна целиком через полсекунды, её читают секунду и больше
 CARD_MAX, CARD_SHARE = 2.4, 0.3          # и не больше: дальше ролик просто стоит
 NO_ROOM = 20.0               # надпись легла бы на чехол: такой кусок — только когда другого нет
@@ -176,6 +177,11 @@ def shape(script: dict) -> dict | None:
     return {**script, "beats": beats, "proof": "hook", "story": True}
 
 
+def wait(cut3d: bool) -> float:
+    """Через сколько после склейки появляется логотип; cut3d — склейку закрывает 3D-переход."""
+    return CARD_SOON if cut3d and first_mod.on() else CARD_WAIT[bool(cut3d)]
+
+
 def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool = False, card: bool = False,
             plain: bool = False, tuned: dict | None = None, voice: dict | None = None, late: float = 0.0) -> list[tuple[float, tuple]]:
     """Длины (хук, внутри, щелчок, упаковка) в шагах сетки: ролик — целые такты, склейки на долях, лучше на 1-й и 3-й.
@@ -202,17 +208,17 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
     rng = lambda lo, hi: range(math.ceil(lo / unit / step - 1e-6) * step, int((hi + SLACK_S) / unit + 1e-6) + 1, step)      # noqa: E731
     out, by, rules = [], bar, (tuned or {}).get("rules") or first_mod.rules(None, {})
     best_s, late_s = BEST_S, 2.4
+    short = first_mod.on()                                    # первая секунда: ролик и упаковка короче, текст — как читался
     if rules.get("total_s"):                                  # ролик нужной длины в целые такты не всегда встаёт — можно и полтакта
-        by, best_s = half, sum(rules["total_s"]) / 2
+        by, best_s = step if short else half, sum(rules["total_s"]) / 2            # а короткому хватит и целых долей
     if rules.get("first_s"):
         late_s = rules["first_s"][1]
     late_s += late / 2
-    short = first_mod.on()                                    # первая секунда: ролик и упаковка короче, текст — как читался
     pack_s, good_s = (sum(first_mod.get("pack_s")) / 2, CARD_S) if short else (PACK_BEST_S, CARD_GOOD_S)
     for n in range(by, int(top / unit + 1e-6) + 1, by):
         if n * unit < TOTAL_S[0] - 1e-6:
             continue
-        for d in rng(max(PACK_S[0], CARD_WAIT[real and not plain] + CARD_S - SLACK_S if card else 0.0),
+        for d in rng(max(PACK_S[0], wait(real and not plain) + CARD_S - SLACK_S if card else 0.0),
                      PACK_REAL_S if real else PACK_S[1]):
             for a in rng(lo_a, lo_a + 0.5 if late else max(HOOK_S[1], lo_a + 0.4)):     # кошелёк секунду уже занял
                 for b in rng(lo_b, max(INSIDE_S[1], lo_b + 0.4)):
@@ -223,13 +229,13 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
                     sc = 0.6 * (a % half == 0) + 0.6 * ((a + b) % half == 0) \
                         + (1.2 if at % bar == 0 else 0.7 if at % half == 0 else 0.0) \
                         - 0.35 * abs(n * unit - best_s) - 0.5 * abs(d * unit - pack_s) - 0.4 * max(0.0, a * unit - late_s) \
-                        - (1.5 * max(0.0, CARD_WAIT[real and not plain] + good_s - d * unit) if card else 0.0) \
+                        - (1.5 * max(0.0, wait(real and not plain) + good_s - d * unit) if card else 0.0) \
                         - 2.0 * (max(0.0, say[0] - a * unit) + max(0.0, say[1] - b * unit))        # тесно — голосу пришлось бы спешить
                     if tuned:
                         sc += tune.layout(tuned, unit, (a, b, c, d), half, bar) - 0.2 * (n % bar != 0)
-                    if short:                                 # за длину ролика tune.layout уже вычел; с кошельком лишнего набегает больше — вычитаем ещё раз
+                    if short:                                 # за длину ролика tune.layout тоже вычел: удары музыки этого не перевесят
                         sc -= first_mod.OFF_PACK * first_mod.off(d * unit, first_mod.get("pack_s")) \
-                            + first_mod.OFF_TOTAL * (0.0 if tuned and not late else first_mod.off(n * unit, rules["total_s"]))
+                            + first_mod.OFF_TOTAL * first_mod.off(n * unit, rules["total_s"])
                     out.append((round(sc, 3), (a, b, c, d)))
     return sorted(out, key=lambda x: (-x[0], x[1]))
 
@@ -764,7 +770,7 @@ def pack(ctx, script: dict, got: dict, unit: float, bpm: float, real: bool, own:
     """Последний план и его карточка. → (элемент подбора, длина карточки с, замечание в отчёт)."""
     from planner import cutaway, hybrid
     d = got["pack"] * unit
-    wait = CARD_WAIT[not got["chosen"][-1].get("lib3d")]         # после 3D-середины студия встаёт простой склейкой
+    rest = wait(not got["chosen"][-1].get("lib3d"))              # после 3D-середины студия встаёт простой склейкой
     total = length(got["chosen"]) + d
     n = sum(b["beats"][1] - b["beats"][0] + 1 for b in got["beats"])
     beat = {"n": BEAT_N, "role": "endcard", "on_screen": None, "beats": [n + 1, n + got["pack"]]}
@@ -777,9 +783,9 @@ def pack(ctx, script: dict, got: dict, unit: float, bpm: float, real: bool, own:
     scene = cutaway._scene(getattr(ctx, "lib3d", None) or {}, got["color"], d - stretch.MORE, str(script.get("id") or ""),
                            getattr(ctx, "recent_scenes", None) or {}, set(hybrid.OPEN_SCENES) | bad) \
         if d <= PACK_S[1] + 0.03 else None
-    room = _pack_real(ctx, ctx.shots, got, d, card(wait), own) if real or not scene else None
+    room = _pack_real(ctx, ctx.shots, got, d, card(rest), own) if real or not scene else None
     if room:
-        cs = card(wait)
+        cs = card(rest)
         return {**room, "beat": {**beat, "shot_need": {"need": "hero_closed"}, **({"card_s": cs} if cs else {})},
                 "dur": round(d, 3), "preroll": 0.0, "guest": True, "locked": True, "claim_win": True, "pack": True}, cs, \
             f"упаковка — {'то же место' if room['home'] else 'студия'}, {room['shot']['file']['name']}"
