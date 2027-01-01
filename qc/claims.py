@@ -183,7 +183,8 @@ def check(plan, shots_by_id: dict, fps: int) -> list[str]:
     clips = props.get("clips") or []
     stages = props.get("stages") or []
     from qc import seen
-    where = " ".join(dict.fromkeys(filter(None, (seen.about(sg.name) for sg in plan.segments or []))))
+    op = (getattr(plan, "opener", None) or {}).get("mark") or {}           # первая секунда — кошелёк (planner/problem): его кадр ещё не в clips
+    where = " ".join(dict.fromkeys(filter(None, (*(seen.about(sg.name) for sg in plan.segments or []), op.get("see"), *(op.get("what") or ())))))
     bad = [f"«{t}» — надпись называет {x}, а в ролике этого не видно" for sc in props.get("screens") or [] if sc.get("role") != "loop"
            for t in [(sc.get("text") or "").replace(" / ", " ")] for x in absent(t, where)]
     for sc in props.get("screens") or []:
@@ -193,7 +194,7 @@ def check(plan, shots_by_id: dict, fps: int) -> list[str]:
             continue
         f0, f1 = sc["from"], sc["from"] + sc["durationInFrames"]
         mid = (f0 + f1) / 2
-        k = next((i for i, c in enumerate(clips) if c["from"] <= mid < c["from"] + c["durationInFrames"]), None)
+        k = next((i for i, c in enumerate(clips) if (c["from"] if i else 0) <= mid < c["from"] + c["durationInFrames"]), None)
         if k is None or k >= len(plan.segments):
             continue
         st = next((x for x in stages if x["from"] <= mid < x["from"] + x["durationInFrames"]), None)
@@ -207,7 +208,7 @@ def check(plan, shots_by_id: dict, fps: int) -> list[str]:
                 ok, what = three_ok(c, kd), f"3D ({kd})"
             else:
                 sh = shots_by_id.get(sg.shot_id.split("#loop")[0]) or {}
-                a = sg.src_start + (f0 - clips[k]["from"]) / fps
+                a = sg.src_start + max(0, f0 - clips[k]["from"]) / fps
                 b = sg.src_start + (min(f1, clips[k]["from"] + clips[k]["durationInFrames"]) - clips[k]["from"]) / fps
                 if c in ("click", "shut", "magnet"):         # развязка приходит вместе со щелчком — движение с начала плана
                     a = sg.src_start

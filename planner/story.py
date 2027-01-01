@@ -27,6 +27,7 @@ import zlib
 from agents import caster
 from agents.beats import BEATS, LOOP_ALIASES, reading_s
 from planner import first as first_mod
+from planner import problem
 from planner import lines, rows, scheme, tune
 from qc import claims as claims_mod
 from qc import inside, seen
@@ -92,7 +93,7 @@ def act_note(shot: str | None, script: dict | None = None) -> str:
     начинается (planner/scheme)."""
     from render3d import day_scenes
     scene = day_scenes.SHOWN[shot] if shot else None
-    return (scheme.note(script, scene) or (ACT.format(scene=scene) if scene else ONE)) + WORDS
+    return problem.note(script) + (scheme.note(script, scene) or (ACT.format(scene=scene) if scene else ONE)) + WORDS
 
 
 def settings(cfg: dict, preview: bool = False) -> dict | None:
@@ -176,11 +177,12 @@ def shape(script: dict) -> dict | None:
 
 
 def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool = False, card: bool = False,
-            plain: bool = False, tuned: dict | None = None, voice: dict | None = None) -> list[tuple[float, tuple]]:
+            plain: bool = False, tuned: dict | None = None, voice: dict | None = None, late: float = 0.0) -> list[tuple[float, tuple]]:
     """Длины (хук, внутри, щелчок, упаковка) в шагах сетки: ролик — целые такты, склейки на долях, лучше на 1-й и 3-й.
     card — в упаковке стоит логотип, ему нужно CARD_S; plain — перед студией нет 3D-перехода, он встаёт раньше.
     tuned — музыка ведёт монтаж (planner/tune): склейки ищут удары, длины — под характер куска.
     voice — строки ещё и произносят (planner/voice): хук и ответ успевают прозвучать на своих планах.
+    late — столько секунд хука занимает кошелёк (planner/problem), чехол появляется после него.
     → [(оценка, (a, b, c, d))], лучшие — первыми."""
     ib = 60.0 / bpm
     step, half = max(1, round(ib / unit)), max(1, round(2 * ib / unit))          # доля и полтакта в шагах сетки
@@ -195,6 +197,7 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
         from planner import voice as voice_mod
         least, say = voice_mod.room(voice)
         lo_a, lo_b = max(lo_a, least[0]), max(lo_b, least[1])
+    lo_a = max(lo_a, late + problem.CASE_S) if late else lo_a
     top = min(TOTAL_S[1], float(script.get("max_s") or 99) + 0.1, float((tuned or {}).get("room") or 99) + 0.04)     # кусок трека короткий
     rng = lambda lo, hi: range(math.ceil(lo / unit / step - 1e-6) * step, int((hi + SLACK_S) / unit + 1e-6) + 1, step)      # noqa: E731
     out, by, rules = [], bar, (tuned or {}).get("rules") or first_mod.rules(None, {})
@@ -203,6 +206,7 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
         by, best_s = half, sum(rules["total_s"]) / 2
     if rules.get("first_s"):
         late_s = rules["first_s"][1]
+    late_s += late / 2
     short = first_mod.on()                                    # первая секунда: ролик и упаковка короче, текст — как читался
     pack_s, good_s = (sum(first_mod.get("pack_s")) / 2, CARD_S) if short else (PACK_BEST_S, CARD_GOOD_S)
     for n in range(by, int(top / unit + 1e-6) + 1, by):
@@ -210,7 +214,7 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
             continue
         for d in rng(max(PACK_S[0], CARD_WAIT[real and not plain] + CARD_S - SLACK_S if card else 0.0),
                      PACK_REAL_S if real else PACK_S[1]):
-            for a in rng(lo_a, max(HOOK_S[1], lo_a + 0.4)):
+            for a in rng(lo_a, lo_a + 0.5 if late else max(HOOK_S[1], lo_a + 0.4)):     # кошелёк секунду уже занял
                 for b in rng(lo_b, max(INSIDE_S[1], lo_b + 0.4)):
                     c = n - d - a - b
                     if c % step or not lo_c - 1e-6 <= c * unit <= max(SHUT_S[1], lo_c + 0.4) + SLACK_S:
@@ -223,9 +227,9 @@ def layouts(script: dict, unit: float, bpm: float, text_min: float, real: bool =
                         - 2.0 * (max(0.0, say[0] - a * unit) + max(0.0, say[1] - b * unit))        # тесно — голосу пришлось бы спешить
                     if tuned:
                         sc += tune.layout(tuned, unit, (a, b, c, d), half, bar) - 0.2 * (n % bar != 0)
-                    if short:                                 # за длину ролика tune.layout уже вычел
+                    if short:                                 # за длину ролика tune.layout уже вычел; с кошельком лишнего набегает больше — вычитаем ещё раз
                         sc -= first_mod.OFF_PACK * first_mod.off(d * unit, first_mod.get("pack_s")) \
-                            + first_mod.OFF_TOTAL * (0.0 if tuned else first_mod.off(n * unit, rules["total_s"]))
+                            + first_mod.OFF_TOTAL * (0.0 if tuned and not late else first_mod.off(n * unit, rules["total_s"]))
                     out.append((round(sc, 3), (a, b, c, d)))
     return sorted(out, key=lambda x: (-x[0], x[1]))
 
@@ -469,11 +473,19 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
     ends = [s for s in own if shuts(s)]
     no = {"ok": False, "chosen": [], "color": C}
     if not hooks or not (acts or ends):
-        return {**no, "never": True, "why": f"{C}: нет дубля, где видно, как чехол "
+        return {**no, "never": not script.get("opener"), "why": f"{C}: нет дубля, где видно, как чехол "
                                             + ("открывают и что внутри" if not hooks else "закрывают")}
     text_min = float((getattr(ctx, "block2", None) or {}).get("text_min_s") or 0.0)
     tuned, say = ((getattr(ctx, "story", None) or {}).get(k) for k in ("tune", "voice"))
-    lay = layouts(script, unit, bpm, text_min, real, bool(getattr(ctx, "end_card", None)), bool(acts), tuned, say)
+    try:
+        op = problem.lead(script, shots, ib, bad)               # первая секунда — кошелёк (planner/problem), чехол после склейки
+    except ValueError as e:
+        return {**no, "why": str(e)}
+    late = op["s"] if op else 0.0
+    hooks = [s for s in hooks if not first_mod.plain(s)] if op else hooks          # над кошельком надпись белая — дальше съёмка из жизни
+    if not hooks:
+        return {**no, "why": f"{C}: после кошелька нужна съёмка из жизни, а не перчатки и студия"}
+    lay = layouts(script, unit, bpm, text_min, real, bool(getattr(ctx, "end_card", None)), bool(acts), tuned, say, late)
     lay = [x for x in lay if x[1][3] * unit <= pack_s + 1e-6]
     if not lay:
         return {**no, "why": f"длина: на {bpm:.0f} BPM тексты и такты не складываются"}
@@ -501,26 +513,34 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
     near = max(WEIGHT["take"], WEIGHT["back"] + max((0.0, *plain.values())))
     most = max(first.values()) + 0.15 + scheme.SAME * (kind == scheme.SHOWN) + (0.0 if acts else 2 * near + 0.6) + (tune.click_most(tuned) if tuned else 0.0)
     beat = lambda t: tune.click(tuned, t, ib) if tuned else 0.0                     # щелчок в секунду t ролика — в удар  # noqa: E731
+
+    def begins(h, va):
+        """Начала хука: чехол в нём виден va секунд, а до него ещё мог стоять кошелёк — «внутри» не позже problem.INSIDE_S."""
+        if kind != scheme.OPEN:
+            return scheme.starts(kind, b1, h, va, relaxed)
+        got = _hooks(b1, h, va, ib, relaxed)
+        on = _opens(h, inside.proof(h["shot"]["inside"]))[1] if op else 0.0
+        return [(sc, x) for sc, x in got if late + on - x <= problem.INSIDE_S + 1e-6] if op else got
     best = None
     for lsc, (a, b, c, d) in lay:
         da, db, dc = a * unit, b * unit, c * unit
+        va = da - late                                       # сколько в хуке виден чехол
         if best and lsc + most < best[0]:
             break
         for h in hooks:
-            for hsc, xa in once(("A", h["shot"]["id"], a), lambda: _hooks(b1, h, da, ib, relaxed) if kind == scheme.OPEN
-                                else scheme.starts(kind, b1, h, da, relaxed)):
-                top = lsc + first[h["shot"]["id"]] + hsc - NO_ROOM * crowd(b1, h, da, xa) - busy(h, xa, da)
+            for hsc, xa in once(("A", h["shot"]["id"], a), lambda: begins(h, va)):
+                top = lsc + first[h["shot"]["id"]] + hsc - NO_ROOM * crowd(b1, h, va, xa) - busy(h, xa, va)
                 for e in ends if not acts else ():
                     j = scheme.joined(kind, h, e)
                     for esc, xc, t in once(("C", e["shot"]["id"], c, j in ("take", "back")),
                                           lambda: _closings(b3, e, dc, ib, j in ("take", "back"))):
-                        if j == "take" and xc < xa + da - LAP_S:
+                        if j == "take" and xc < xa + va - LAP_S:
                             continue                                      # назад по времени дубля не идём
                         s3 = top + WEIGHT[j] + scheme.fond(kind, h, e) + esc + beat(da + db + t - xc) \
                             - NO_ROOM * crowd(b3, e, dc, xc, lines.wait_s(t - xc, dc, _text(b3))) \
                             + (0.0 if j == "take" else plain[e["shot"]["id"]] - busy(e, xc, dc))
-                        got = _middle(b2, h, (xa, da), e, xc, own, db, crowd, plain, busy, chains, once) if kind == scheme.OPEN \
-                            else _second(kind, b2, h, xa, da, e, xc, db, crowd)
+                        got = _middle(b2, h, (xa, va), e, xc, own, db, crowd, plain, busy, chains, once) if kind == scheme.OPEN \
+                            else _second(kind, b2, h, xa, va, e, xc, db, crowd)
                         if got and (best is None or s3 + got[0] > best[0] + 1e-6):
                             best = (s3 + got[0], (a, b, c, d), (h, xa), got[1:], (e, xc, t))
                 for e in acts if acts and kind == scheme.TAKEN else ():     # «внутри» показали руки, 3D — только закрытие
@@ -543,13 +563,13 @@ def cast(script: dict, shots: list[dict], ctx, unit: float, bpm: float, real: bo
         at += n
     chosen, prev = [], None
     for bt, s, x, n in zip(beats, (h, m, e), (xa, xb, xc), (a, b, c)):
-        n_s = n * unit
+        n_s = n * unit - (0.0 if prev else late)
         chosen.append({"beat": bt, "shot": s, "src_start": round(x, 3), "dur": round(n_s, 3), "preroll": 0.0,
                        "need": caster.need_of(bt), "claim_win": True,
                        # 3D-сцена только под щелчок — задуманная смена места, как и студия (проба 1.01: «world_consistency»)
                        "guest": link(h, s) in ("studio", "other") or bool(s.get("lib3d") and not m.get("lib3d")),
                        "fresh_overlap": round(caster.overlap(ctx, s, x, x + n_s), 2), "locked": True,
-                       **({"proof": True} if prev is None else
+                       **({"proof": True, **({"lead": late, "opener": op} if op else {})} if prev is None else
                           # взгляд внутрь — в студии, потом снова те же руки: это склейка, а не продолжение кадра
                           {"lib3d": s["lib3d"], "act": bt["role"], "join": "scene"} if s.get("lib3d") else
                           {"join": "take" if _twins(prev, s) else "cut"})})
@@ -745,7 +765,7 @@ def pack(ctx, script: dict, got: dict, unit: float, bpm: float, real: bool, own:
     from planner import cutaway, hybrid
     d = got["pack"] * unit
     wait = CARD_WAIT[not got["chosen"][-1].get("lib3d")]         # после 3D-середины студия встаёт простой склейкой
-    total = sum(c["dur"] for c in got["chosen"]) + d
+    total = length(got["chosen"]) + d
     n = sum(b["beats"][1] - b["beats"][0] + 1 for b in got["beats"])
     beat = {"n": BEAT_N, "role": "endcard", "on_screen": None, "beats": [n + 1, n + got["pack"]]}
     has_card = bool(getattr(ctx, "end_card", None))
@@ -825,8 +845,15 @@ def build(ctx, script: dict, unit: float, bpm: float) -> tuple[dict, dict, float
     one = len(set(names)) == 1
     note = ("одна история: " + (f"{names[0]} одним дублем" if one else " → ".join(dict.fromkeys(names)))
             + f", щелчок через {got['shut']:.1f} с после склейки, в удар музыки; {note}")
+    if got["chosen"][0].get("opener"):
+        note = f"начало — {got['chosen'][0]['opener']['id']}, {got['chosen'][0]['lead']:.2f} с, потом чехол; " + note
     vp = {**(sc.get("visual_pack") or {}), "transition_3d": None}
     return {**sc, "beats": beats, "visual_pack": vp}, got, card_s, note
+
+
+def length(chosen: list[dict]) -> float:
+    """Сколько длятся подобранные планы, с — вместе с кошельком перед чехлом (planner/problem)."""
+    return sum(c["dur"] + (c.get("lead") or 0.0) for c in chosen)
 
 
 def framings(text: str, box: tuple[float, float], top: int, px: int | None = None) -> list[tuple[float, int]]:
@@ -882,12 +909,15 @@ def places(b: dict, s: dict, x: float, d: float, wait: float, top: int, px: int 
     return [(k, off, True) for k, off in ways if front.since(name, x, x + read, text, top, k, off, px=px) is not None]
 
 
-def loud(b: dict, s: dict, x: float, d: float, wait: float, top: int, after: list | None) -> tuple[int, str, tuple] | None:
+def loud(b: dict, s: dict, x: float, d: float, wait: float, top: int, after: list | None, before: dict | None = None) -> tuple[int, str, tuple] | None:
     """Хук — самыми крупными буквами, которым в кадре есть место (владелец 24.12: «давай добавим сильный хук»): (px, строки,
-    кадрирование). after — чем можно показать следующий кусок того же дубля: он должен отличаться крупностью."""
+    кадрирование). after — чем можно показать следующий кусок того же дубля: он должен отличаться крупностью. before — кошелёк
+    перед чехлом (planner/problem): та же надпись стоит и над ним."""
     if s.get("lib3d") or not _text(b):
         return None
     for px, text in rows.hooks(_text(b)):
+        if before and not problem.places(before["mark"], text, top, px):
+            continue
         for f in places({**b, "on_screen": text}, s, x, d, wait, top, px):
             if off_things(s["file"]["name"], text, top, *f[:2], px) and (not after or any(abs(g[0] - f[0]) >= STEP for g in after)):
                 return px, text, f
@@ -911,13 +941,17 @@ def frame(got: dict) -> None:
     ways = {t: [places(b, s, x, d, w, t) for _, s, b, x, d, w in trio] for t in (*TOPS, low)}
     free = {t: [[f for f in fs if off_things(s["file"]["name"], _text(b), t, *f[:2])] for fs, (_, s, b, *_) in zip(got_, trio)]
             for t, got_ in ways.items()}                       # и на вещи в кадре надпись не ложится
+    op = got["chosen"][0].get("opener")
+    if op:                                                     # над кошельком та же надпись: высота — где ей хватает места и там
+        ways = {t: w for t, w in ways.items() if problem.places(op["mark"], _text(trio[0][2]), t)} or ways
+        free = {t: free[t] for t in ways}
     alone = {t: got_ if all(got_) and _steps(got["chosen"], got_) else [[]] for t, got_ in free.items()}
-    top = next((t for some in (alone, free, ways) for t in ways if all(some[t])), TOPS[-1])
+    top = next((t for some in (alone, free, ways) for t in ways if all(some[t])), TOPS[-1] if TOPS[-1] in ways else next(iter(ways)))
     prev = None
     for n, (c, s, b, x, d, w) in enumerate(trio):
         fs = free[top][n] or ways[top][n]
         if n == 0 and fs:
-            big = loud(b, s, x, d, w, top, (free[top][1] or ways[top][1]) if trio[1][0].get("join") == "take" else None)
+            big = loud(b, s, x, d, w, top, (free[top][1] or ways[top][1]) if trio[1][0].get("join") == "take" else None, op)
             if big:
                 c["type"], fs = big[:2], [big[2]]
         if c.get("join") == "take" and prev:
@@ -928,6 +962,10 @@ def frame(got: dict) -> None:
         c["frame"], prev = (k, off, top if _text(b) else None), k
         if _text(b) and not (fs and free[top][n]):              # места нет ни в одном кадрировании — или только на краю вещей: сценарию
             c["crowded"] = True                                #   нужен другой дубль или строка короче (agents/scenes)
+        if n == 0 and op:
+            way = problem.places(op["mark"], c["type"][1] if c.get("type") else _text(b), top, c["type"][0] if c.get("type") else None)
+            op["frame"] = way[0] if way else (1.0, 0)
+            c["crowded"] = c.get("crowded") or not way
         if under:                                              # сколько вопрос стоит открытым, пока его не закроет чехол
             c["under"] = round(min(d, reading_s(_text(b))), 3)
 

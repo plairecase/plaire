@@ -30,7 +30,7 @@ from agents import scenes as scenes_mod  # noqa: E402
 from agents import similarity as sim  # noqa: E402
 from audio import live_voice  # noqa: E402
 from planner import first as first_mod  # noqa: E402
-from planner import scheme, voice  # noqa: E402
+from planner import problem, scheme, voice  # noqa: E402
 
 
 def inventory(shots: list[dict], recent_files: set) -> dict:
@@ -186,9 +186,14 @@ def make_brief(cfg: dict, state: dict, day: dt.date) -> tuple[dict, dict]:
             recent_files |= {by_id.get(str(x).split("#")[0]) for x in d.get("shots", [])} - {None}
     opts = fm.options(cfg, state["shots"], days, day, state.get("near"))
     last = int((cfg.get("agents") or {}).get("archive_last", 30))
-    brief = {"date": day.isoformat(), "weekday": day.strftime("%A"), "allowed": opts["allowed"],
+    pain = bank.problem_turn(cfg, state.get("bank") or {}, days, day)
+    # первая секунда — кошелёк (planner/problem): день выпал на него — агенты видят отдохнувшие начала, в остальные дни их как будто нет
+    openers, calm = problem.offer(days, day, pain, state.get("bank")), problem.scenes(opts["scenes"])
+    if openers and calm:
+        opts = {**opts, "scenes": calm}
+    brief = {"date": day.isoformat(), "weekday": day.strftime("%A"), "allowed": opts["allowed"], "openers": openers if calm else [],
              "hook_words": hook_words(state["archive"], last),
-             "problem": bank.problem_turn(cfg, state.get("bank") or {}, days, day),          # каждый второй — с проблемы зрителя
+             "problem": pain,                            # каждый второй — с проблемы зрителя
              "need_studio3d": opts["need_studio3d"], "blocked": opts["blocked"], "avoid_world": opts["avoid_world"],
              # что показать завтра: сцены (agents/scenes); дубли не просмотрены — места из разрешённых, без дубля
              "scenes": opts["scenes"] or scenes_mod.plain(opts["allowed"], fm.WORLD_EN),
@@ -231,7 +236,7 @@ def settle(raw: dict, cfg: dict, state: dict, brief: dict, day: dt.date, i: int)
     limits = next((x.get("room") for x in brief["scenes"] if x["id"] == str(raw.get("scene") or "").strip()), None)
     first, tries = None, 0
     for w in writer.wordings(raw, limits):
-        c = writer.expand(w, cfg, brief["scenes"])
+        c = problem.settled(writer.expand(w, cfg, brief["scenes"]), brief.get("openers"))
         errs, sc = chk.check(c, writer.to_script(c, cfg, day, i), cfg, state["shots"], brief["allowed"], state["archive"])
         if not errs:
             return [], c, sc, "; ".join(first[0][:2]) if first else ""
@@ -248,6 +253,7 @@ def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.
     from analyze.vision import VisionError  # noqa: F401
     brand = json.loads((ROOT / "brand.json").read_text(encoding="utf-8"))
     brief, opts = make_brief(cfg, state, day)
+    state = {**state, "openers": brief["openers"]}
     log.append(f"Разрешено на {day}: {len(brief['allowed'])} сочетаний формат/цвет/мир; "
                f"заблокировано ротацией: {', '.join(brief['blocked']) or 'нет'}"
                + ("; нужен studio3d (не было неделю)" if brief["need_studio3d"] else ""))
@@ -298,6 +304,11 @@ def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.
         own = [x for x in passed if bool(x[1].get("problem")) == brief["problem"]]
         log.append(("Сегодня очередь ролика, который начинается с проблемы" if brief["problem"] else "Прошлый ролик начинался с проблемы — сегодня другой")
                    + (f": к критику {len(own)} из {len(passed)}" if own else " — таких сценариев нет, выбираем из всех"))
+        passed = own or passed
+    if brief["openers"]:                                 # и чья первая секунда: кошелька — если под него есть что показать
+        own = [x for x in passed if x[1].get("opener")]
+        log.append("Первая секунда — кошелёк: начала " + ", ".join(problem.name(x["id"]) for x in brief["openers"])
+                   + (f"; к критику {len(own)} из {len(passed)}" if own else " — ни один сценарий под них не встал, ролик обычный"))
         passed = own or passed
     if not passed:
         out["why"] = "все кандидаты выбыли на проверках кода — завтра шаблон daily_format"
@@ -548,6 +559,7 @@ def as_shown(sc: dict, shots: list[dict], day: dt.date) -> dict:
     """Ролика ещё нет, но его дубль и 3D-середина уже заняты: запись дня для памяти, чтобы следующий день их не повторил."""
     ids = [s["shot"]["id"] for s in shots if s["file"]["name"] in (sc.get("take") or [])][:1]
     return {"date": day.isoformat(), "shots": ids, "segments": ids, "first_shots": ids, "hooks": [f"{sc['id']}:hook"],
+            **({"first": {"opener": sc["opener"], "place": sc.get("scene") or ""}} if sc.get("opener") else {}),       # planner/problem
             "scenes3d": [sc["act3d"]] if sc.get("act3d") else [], "tr3d": []}
 
 
@@ -708,6 +720,8 @@ def main(argv=None) -> int:
                     prev = {**(prev or {}), "winner": None}
                 if a.mode == "evening" and not (prev or {}).get("winner"):
                     out = bank.fallback(cfg, state, day, out, log)     # лучше запас, чем одинаковый шаблон
+                if problem.live() and out.get("script"):               # чем начинается и сколько начал осталось
+                    log.append(problem.tell(out["script"], state["used"].get("days"), day, state.get("bank")))
                 if a.mode == "evening" and bank.settings(cfg):
                     drive.write_json(f"{st}/{bank.MEMORY}", bank.remember(
                         state.get("bank") or {}, out.get("bank_offered"),

@@ -25,7 +25,8 @@ import datetime as dt
 from qc import seen
 
 DEFAULT = {"inside_by_s": 0.7, "closed_max_s": 0.1, "taken_out_by_s": 0.6, "plain_hook_days": 7, "hook_min_score": 2,
-           "total_s": [7.2, 8.2], "calm_max_s": 9.0, "pack_s": [1.9, 2.2]}
+           "total_s": [7.2, 8.2], "calm_max_s": 9.0, "pack_s": [1.9, 2.2],
+           "problem_share": 0.0, "problem_max_7_days": 3}          # кошелёк → чехол (planner/problem)
 STATE: dict = {"on": False, "why": None, "set": dict(DEFAULT)}
 SOON_S = 0.3                 # раньше этого «внутри» не показываем: удар звука и отъезд камеры не успевают разойтись
 WHOLE_S = 0.65               # открывают не дольше — показываем всё движение, дольше — начинаем с его середины
@@ -203,7 +204,7 @@ def off(x: float, lo_hi) -> float:
 # ------------------------------------------------------------------ готовый план
 def check(plan, fps: int) -> dict:
     """Первая секунда готового плана, по кадрам. → {"ok", "why", "kind", "at": когда видно внутри (у taken — когда чехол
-    в кадре), "place", "plain"}."""
+    в кадре), "place", "plain"}. Чехол появляется после кошелька (planner/problem) — секунды считаем от склейки, "cut" — когда она."""
     from planner import scheme
     script, sg = getattr(plan, "script", None) or {}, plan.segments[0] if plan.segments else None
     kind = scheme.of(script)
@@ -225,7 +226,8 @@ def check(plan, fps: int) -> dict:
         at = 0.0
         bad = None if seen.letter(sg.name, x) == "i" else "в первом кадре чехол не раскрыт"
     bad = bad or early(plan)
-    return {"ok": not bad, "why": bad, "kind": kind, "at": None if at is None else round(at / fast, 2), "place": where, "plain": dull(where)}
+    return {"ok": not bad, "why": bad, "kind": kind, "at": None if at is None else round(at / fast, 2), "place": where, "plain": dull(where),
+            **({"opener": op["id"], "cut": round(op["s"], 2)} if (op := getattr(plan, "opener", None)) else {})}
 
 
 def early(plan) -> str | None:
@@ -262,6 +264,10 @@ def line(got: dict) -> str:
     ru = lambda v: f"{v:.1f}".replace(".", ",")               # noqa: E731
     at = got.get("at")
     say = "" if at is None or got["kind"] == "shown" else f", {'чехол в кадре' if got['kind'] == 'taken' else 'внутри видно'} с {ru(at)} с"
+    if got.get("opener"):
+        from planner import problem
+        say = f", с {ru(got['cut'])} с чехол — его уже открывают, внутри видно с {ru(got['cut'] + (at or 0.0))} с"
+        return f"первая секунда: кадр 0 — {problem.name(got['opener'])}{say}, место — {spot(got['place'])} " + ("✅" if got["ok"] else f"❌ ({got['why']})")
     return (f"первая секунда: кадр 0 — {LOOK.get(got['kind'], got['kind'])}{say}, место — {spot(got['place'])} "
             + ("✅" if got["ok"] else f"❌ ({got['why']})"))
 
@@ -270,13 +276,16 @@ def record(plan, fps: int) -> dict:
     """В память ролика (used.json, манифест, архив) — сравнить старое начало с новым по статистике (agents/stats)."""
     got, script = check(plan, fps), getattr(plan, "script", None) or {}
     n = (getattr(plan, "props", None) or {}).get("durationInFrames")
-    return {"on": bool((getattr(plan, "first", None) or {}).get("on")), "inside_at_s": got["at"] if got["kind"] != "taken" else opened(plan, fps), "place": got["place"], "scheme": got["kind"],
+    at = opened(plan, fps) if got["kind"] == "taken" else round(got["at"] + got.get("cut", 0.0), 2) if got["at"] is not None else None
+    return {"on": bool((getattr(plan, "first", None) or {}).get("on")), "inside_at_s": at, "place": got["place"], "scheme": got["kind"],
+            **({"opener": got["opener"]} if got.get("opener") else {}),                   # кошелёк отдыхает и не стоит два дня подряд (planner/problem)
             "hook_kind": script.get("hook_kind"), "length_s": round(n / fps, 2) if n else None}
 
 
 def opened(plan, fps: int) -> float | None:
     """Когда в готовом ролике впервые видно, что внутри, с: по отметкам дублей."""
-    for c, sg in zip((plan.props or {}).get("clips") or [], plan.segments):
+    whole = [c for c in (plan.props or {}).get("clips") or [] if not c.get("part")]        # склейки внутри дубля и кошелёк — не планы
+    for c, sg in zip(whole, plan.segments):
         if str(sg.name).startswith("lib3d/"):
             continue
         fast = getattr(sg, "slow", 1.0) or 1.0

@@ -108,7 +108,7 @@ def behind(c: dict, sg, sc: dict, a: int, b: int, fps: int) -> int | None:
 
 
 def _clip_of(clips: list[dict], sc: dict) -> int | None:
-    return next((k for k, c in enumerate(clips) if c["from"] <= sc["from"] < c["from"] + c["durationInFrames"]), None)
+    return next((k for k, c in enumerate(clips) if (c["from"] if k else 0) <= sc["from"] < c["from"] + c["durationInFrames"]), None)      # вопрос стоит и над кошельком до чехла
 
 
 def _fade(end: int, fps: int) -> dict:
@@ -129,8 +129,8 @@ def assign(props: dict, segments: list, sfx: list[dict], bpm: float) -> list[str
         gaps, word = max(1, words(text) - 1), round(WORD_S * fps)
         read, clear = (reading_s(text) - SEEN_S) * fps, n - smear(c, "transitionOut")
         if k == 0:                                             # вопрос: прочли — может пройти чехол, к склейке погас
-            late = min(clear - out, int(c.get("under") or clear))                     # с этого кадра его может закрыть створка
-            since = behind(c, sg, sc, rel, rel + max(round(read), late), fps) if clear - out >= round(read) else None
+            late = min(clear - out, int(c["under"]) - rel if c.get("under") else clear)          # с этого кадра его может закрыть створка
+            since = behind(c, sg, sc, max(0, rel), rel + max(round(read), late), fps) if clear - out >= round(read) else None
             m["exit"] = _fade(clear if since is not None else n, fps)
             if since is not None:
                 c.update(front=True, matteFrom=since)

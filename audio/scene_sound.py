@@ -210,18 +210,18 @@ def opening(at: float, seed: int = 3) -> np.ndarray:
     return 0.89 * x / np.abs(x).max()
 
 
-def hook(cues: list[dict], clips: list[dict], sfx_dir: Path, tag: str = "", log=print) -> str | None:
-    """Звук открытия — в хук: с первого кадра и до мига, когда видно, что внутри (clip["opens"], planner/story). Громкость —
+def hook(cues: list[dict], clips: list[dict], sfx_dir: Path, tag: str = "", log=print, fps: int = 30) -> str | None:
+    """Звук открытия — в хук: с первого кадра чехла и до мига, когда видно, что внутри (clip["opens"], planner/story). Громкость —
     от музыки в этот миг, как у главного удара 3D-сцены (audio/live_click)."""
-    at = (clips[0] if clips else {}).get("opens")
+    at, t0 = (clips[0] if clips else {}).get("opens"), clips[0]["from"] / fps if clips else 0.0
     if not at or at < 0.2:
         return None
     x, name = opening(float(at), zlib.crc32(str(tag).encode()) % 9973), f"open_{tag or 'v'}.wav"
     Path(sfx_dir).mkdir(parents=True, exist_ok=True)
     physics.write(x, Path(sfx_dir) / name)
-    cues.append({"t": 0.0, "kind": KIND, "gain_db": -12.0, "force": True, "file": name, "len": round(len(x) / physics.SR, 3),
+    cues.append({"t": round(t0, 3), "kind": KIND, "gain_db": -12.0, "force": True, "file": name, "len": round(len(x) / physics.SR, 3),
                  "accent": round(float(at), 3), "over": OPEN_OVER})
-    log(f"  звук открытия в хуке: разгон {at:.2f} с и мягкий удар")
+    log(f"  звук открытия в хуке: разгон {at:.2f} с и мягкий удар" + (f", с {t0:.2f} с" if t0 else ""))
     return name
 
 

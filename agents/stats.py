@@ -164,7 +164,7 @@ def match(posts: list[dict], archive: list[dict]) -> list[dict]:
                         **({"voice": bool(r["voice"].get("on"))} if r.get("voice") else {}), **({"pace": r["pace"]} if r.get("pace") else {}),
                         # первая секунда (planner/first): начало по новым правилам или по старым; записи нет — ролик старше правил
                         "start": "new" if (r.get("first") or {}).get("on") else "old",
-                        **({k: r["first"].get(k) for k in ("inside_at_s", "place", "hook_kind", "length_s")} if r.get("first") else {}),
+                        **({k: r["first"].get(k) for k in ("inside_at_s", "place", "hook_kind", "length_s", "opener") if k != "opener" or r["first"].get(k)} if r.get("first") else {}),
                         **({"promote": True} if r.get("purpose") == "promote" else {})})
     return out
 

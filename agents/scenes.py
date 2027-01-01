@@ -19,7 +19,7 @@ from collections import Counter
 
 from agents import caster
 from planner import rows as typeset
-from planner import first, scheme, story
+from planner import first, problem, scheme, story
 from qc import inside, seen
 from render3d import day_scenes
 
@@ -93,6 +93,8 @@ def every(shots: list[dict]) -> list[tuple[str, str, str, str]]:
     начала других (planner/scheme)."""
     out = {}
     for s in shots:
+        if s["shot"].get("scheme") == problem.SCHEME:            # кошелёк: чехла в нём нет, это не сцена
+            continue
         if s["shot"].get("scheme"):
             k, v = s["shot"]["scheme"], caster.v(s)
             if scheme.on() and s["shot"].get("inside"):

@@ -122,7 +122,8 @@ def hits(props: dict, marks: list | None, sfx: list[dict], fps: int, late: float
     дубля, "pack", "click"}. late — насколько музыка в готовом файле звучит позже плана, с."""
     look = lambda x: accents.at(marks, x - late, accents.FRAME_S)                          # noqa: E731
     out = {"cuts": [], "more": [], "pack": False, "click": None}
-    for c in (props.get("clips") or [])[1:]:
+    clips = props.get("clips") or []
+    for c in clips[0 if clips and clips[0]["from"] else 1:]:       # перед чехлом ещё встанет кошелёк (planner/problem)
         if hidden(c):                                      # 3D-сцена идёт дальше — склейки не видно
             continue
         x = c["from"] / fps

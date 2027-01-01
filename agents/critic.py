@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 
 from agents import llm
-from planner import first
+from planner import first, problem
 
 ROOT = Path(__file__).resolve().parent.parent
 CRITERIA = ("hook", "clarity", "novelty", "rhythm", "text", "captions", "story")
@@ -45,7 +45,10 @@ def brief_line(sc: dict) -> str:
             + f" · hook mechanic {(sc.get('hook') or {}).get('mechanic')} · angle: {sc.get('angle', '')}")
     if told:
         see = sc.get("see") or [""] * 3
-        body = [f"  line {k + 1}, {w}" + (f" ({x})" if x else "") + f": «{b.get('on_screen') or ''}»"
+        op = problem.of(sc) if first.on() else None
+        body = ([f"  the first second, line 1 is on screen: real footage of the viewer's problem, no case yet on purpose: {op['see']}; then a hard cut to the case"]
+                if op else []) + [
+                f"  line {k + 1}, {w}" + (f" ({x})" if x else "") + f": «{b.get('on_screen') or ''}»"
                 for k, (w, x, b) in enumerate(zip(WHEN, see, sc["beats"]))]
         if sc.get("story_line"):
             body.append(f"  the thought: {sc['story_line']}")
