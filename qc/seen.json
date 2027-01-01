@@ -66,7 +66,7 @@
  },
  "-6741131299191009673.MP4": {
   "dur": 16.167,
-  "who": "nails",
+  "who": "nails_terrace",
   "scene": "a sunny terrace with palm trees and towers, a tan handbag on the table: hands with long white nails open a cognac case, two condoms inside, shut it and drop it into the handbag",
   "stage": {"id": "terrace", "place": "a sunny terrace with palm trees and towers, a tan handbag on the table", "open": "a hand with long white nails holds the cognac case next to the handbag and lifts the flap", "inside": "the case lies open in the hand, two condoms under the strap", "shut": "the flap clicks shut and the hand drops the closed case into the handbag", "suits": "out of office, a weekend away, what lives in a handbag"},
   "note": "7,8–8,95 с пальцы закрывают окошко, 8,95–10,35 с презерватив вытянут и виден целиком, на нём Durex: можно (владелец 26.12; до этого кусок был запрещён). Магнит — 12,09 с по звуку: на вид створка лежит уже с 11,74, её прижимает рука. С 12,6 с чехол несут в сумку, с 13,65 его не видно",
@@ -96,9 +96,9 @@
  },
  "IMG_1948.MOV": {
   "dur": 32.9,
-  "who": "gloves",
+  "who": "gloves_plant",
   "scene": "white gloves on grey unpack a new cognac case",
-  "stage": {"id": "unpacked", "place": "a plain grey background, white gloves", "shut": "white gloves shut the cognac case"},
+  "stage": {"id": "unpacked", "place": "a light table, green leaves and a gold perfume behind, white gloves", "shut": "white gloves shut the cognac case"},
   "note": "распаковка; жёлтое внутри — ремешок пустого чехла, не презерватив",
   "spans": [[0, 14.65, "n"], [14.65, 19.1, "c"], [19.1, 19.8, "o"], [19.8, 23.9, "e"], [23.9, 25.65, "o"], [25.65, 32.9, "c"]],
   "fps": 60,

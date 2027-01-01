@@ -195,3 +195,11 @@ def test_fingers_over_the_condoms_are_marked():
 def test_the_description_of_a_take_names_what_is_in_it():
     assert "pocket" in seen.about("IMG_7027.MOV") and "handbag" in seen.about("IMG_2007.MOV")
     assert "pocket" not in seen.about("IMG_1278.mov") and seen.about("нет такого.mov") == ""
+
+
+def test_another_place_is_not_taken_for_the_same_hands():
+    """Проба 1.01: открыли на сером фоне, а щёлкнули у растения — руки в перчатках те же, место другое."""
+    takes = json.loads((ROOT / "qc/seen.json").read_text(encoding="utf-8"))
+    assert takes["IMG_1278.mov"]["who"] == takes["IMG_1393.mov"]["who"] != takes["IMG_1948.MOV"]["who"]
+    assert "leaves" in takes["IMG_1948.MOV"]["stage"]["place"]
+    assert takes["IMG_2012.MOV"]["who"] != takes["-6741131299191009673.MP4"]["who"]          # белый стол и терраса
