@@ -70,6 +70,7 @@ EASE_FPS, EASE_V = 50.0, 0.5                 # снято от стольких 
 IN_S, OUT_S, GRID_S = 0.2, 0.3, 1 / 30       # с исходника: замедляется, возвращается; шаг, на котором меняется скорость
 REVEAL_S = (-0.05, 0.3)      # раскрытие: медленно с этого до этого от секунды, когда стало видно
 FALL_S, TOUCH_S = 0.4, 0.05  # закрытие: створка падает медленно, а магнит схватывает обычным ходом — щелчок остаётся резким
+LID_S, PRESS_S = 3.0, 0.3    # створка этого щелчка легла не раньше, чем за столько до него; дольше её прижимать — уже пауза
 
 
 def smooth(on: bool | None) -> None:
@@ -92,8 +93,14 @@ def ease(t: dict) -> list[dict]:
     holds = [(a, b, IN_S, OUT_S, v) for a, b, v in (ramps(t["slow"]) if t.get("slow") else ())]
     sp, end = t["spans"], float(t["spans"][-1][1])
     holds += [(float(b[0]) + REVEAL_S[0], float(b[0]) + REVEAL_S[1], IN_S, OUT_S, EASE_V) for a, b in zip(sp, sp[1:]) if a[2] == "o" and b[2] == "i"]
+    lid = [(float(a), float(b)) for a, b in t.get("lid") or []]
     for x in t.get("shut") or []:
         fall = next((float(a) for a, b, c in sp if c == "o" and a < x <= b + 0.3), None)
+        own = [(a, b) for a, b in lid if x - LID_S <= a < x]
+        if own:                                               # створка ложится раньше, до щелчка её только прижимают:
+            a, b = own[-1]                                    # прижимают долго — и замедленное падение, и щелчок в план
+            holds += [(a, b, IN_S / 2, IN_S / 2, EASE_V)] if x - b <= PRESS_S else []           # не войдут: идёт как снято
+            continue
         if fall is not None and x - TOUCH_S - max(fall, x - FALL_S) >= 0.1:
             holds.append((max(fall, x - FALL_S), x - TOUCH_S, IN_S, TOUCH_S, EASE_V))
 
@@ -186,7 +193,7 @@ def _slower(t: dict) -> dict:
     return {**{k: x for k, x in t.items() if k != "back"},
             "spans": [[at(a), at(b), c] for a, b, c in t["spans"]], "path": path,
             **({"shut": [at(x) for x in t["shut"]]} if t.get("shut") is not None else {}),
-            **{k: [[at(a), at(b)] for a, b in t[k]] for k in ("hand", "hidden") if t.get(k)},
+            **{k: [[at(a), at(b)] for a, b in t[k]] for k in ("hand", "hidden", "lid") if t.get(k)},
             "cuts": [{**c, "start": at(c["start"]), "end": at(c["end"])} for c in t.get("cuts") or []]}
 
 
@@ -261,6 +268,12 @@ def sees(name: str, t: float) -> bool | None:
     """Видны ли в секунду t дубля презервативы: чехол открыт и пальцы их не закрыли. None — дубль глазами не размечен."""
     c = letter(name, t)
     return None if c is None else c == "i" and not any(float(a) <= t < float(b) for a, b in (takes().get(name) or {}).get("hidden") or [])
+
+
+def falls(name: str, t: float) -> tuple[float, float] | None:
+    """Когда ложится створка, если до щелчка t её потом ещё прижимают (qc/seen: lid). Только при плавном замедлении."""
+    lid = (takes().get(name) or {}).get("lid") or [] if easing() else []
+    return next(((float(a), float(b)) for a, b in lid if t - LID_S <= a < t), None)
 
 
 def about(name: str) -> str:

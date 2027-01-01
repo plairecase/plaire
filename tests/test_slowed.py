@@ -165,7 +165,7 @@ def test_the_opening_and_the_fall_of_the_lid_ease_in_and_out(eased):
             assert seen.as_source(n, seen.as_take(n, x)) == pytest.approx(x, abs=3e-3)
 
 
-@pytest.mark.parametrize("name", ["IMG_1278.mov", "IMG_1955.mov", "IMG_2007.MOV", "IMG_2012.MOV"])
+@pytest.mark.parametrize("name", ["IMG_2007.MOV", "IMG_2012.MOV"])
 def test_slow_when_it_opens_and_sharp_when_it_clicks(eased, name):
     plain, lazy = eased[name], f"{name}{seen.SLOW}.mp4"
     on, shut = next(a for a, b, c in plain["spans"] if c == "i"), plain["shut"][0]
@@ -174,6 +174,34 @@ def test_slow_when_it_opens_and_sharp_when_it_clicks(eased, name):
     assert at(on - 0.5) == at(on + 1.0) == at(shut - 0.7) == at(shut + 0.02) == at(shut + 0.5) == 1.0         # щелчок — обычным ходом
     assert eased[lazy]["shut"] == [pytest.approx(seen.as_take(lazy, shut), abs=2e-3)]
     assert 0.8 <= eased[lazy]["spans"][-1][1] - plain["spans"][-1][1] <= 1.2             # история длиннее всего на секунду
+
+
+def test_the_lid_that_is_pressed_for_long_falls_as_filmed(eased):
+    """Проба 1.01: в перчатках створка ложится за полсекунды до щелчка — замедлялось то, как её прижимают, и кадр стоял."""
+    pace = lambda n, x: seen.pace(f"{n}{seen.SLOW}.mp4", seen.as_take(f"{n}{seen.SLOW}.mp4", x) + 1e-3)        # noqa: E731
+    gloves, desk = eased["IMG_1278.mov"], eased["IMG_1955.mov"]
+    (a, b), t = gloves["lid"][0], gloves["shut"][0]
+    assert t - b > seen.PRESS_S and {pace("IMG_1278.mov", a + k * (t - a) / 20) for k in range(21)} == {1.0}
+    (a, b), t = desk["lid"][0], desk["shut"][0]
+    assert t - b <= seen.PRESS_S and pace("IMG_1955.mov", (a + b) / 2) == 0.5 and pace("IMG_1955.mov", t - 0.05) == 1.0
+
+
+def test_the_closing_shows_the_lid_and_not_how_it_is_pressed(eased, monkeypatch):
+    """Кусок закрытия начинается, пока створка ещё падает, — если до щелчка её потом прижимают."""
+    from planner import story
+    name = f"IMG_1278.mov{seen.SLOW}.mp4"
+    t = eased[name]["shut"][0]
+    a, b = seen.falls(name, t)
+    assert a < b < t and seen.falls(f"IMG_2012.MOV{seen.SLOW}.mp4", eased[f"IMG_2012.MOV{seen.SLOW}.mp4"]["shut"][0]) is None
+    monkeypatch.setattr(story, "shuts", lambda s: [t])
+    monkeypatch.setattr(story, "_in", lambda *x: True)
+    monkeypatch.setattr(story, "_true", lambda *x: True)
+    monkeypatch.setattr(story, "_states", lambda s, x, d: "".join(seen.letter(name, x + k * 0.1) or "c" for k in range(max(1, int(d / 0.1)))))
+    s, text = {"file": {"name": name}, "shot": {"id": "x"}}, {"n": 3, "screen_text": "Slim when closed."}
+    best = story._closings(text, s, 1.92, 0.48, True)[0]
+    assert best[1] < b - 0.3                                  # видно, как она ложится
+    seen.smooth(False)
+    assert seen.falls("IMG_1278.mov", 4.76) is None           # выключено — ролики дня режутся как раньше
 
 
 def test_trial_asks_for_the_slow_down():
@@ -212,3 +240,31 @@ def test_frames_are_real_and_only_their_time_changes(tmp_path, monkeypatch, name
     assert len(ts) == 180 and ts[-1] == pytest.approx(4.0 - 1 / 60, abs=0.02)                 # ни одного лишнего кадра
     for k, x in {10: 60, 30: 30, 45: 60, 90: 30, 170: 60}.items():
         assert step[k] == pytest.approx(1 / x, abs=0.002), k
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="нет ffmpeg")
+def test_slowing_down_does_not_recode_the_pictures(tmp_path, monkeypatch):
+    """Проба 1.01: 4K пережималось по десять минут на дубль, два дубля из трёх падали по времени."""
+    src = tmp_path / "a.mov"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=108x192:r=60:d=2", "-c:v", "libx264", "-bf", "3", "-g", "60",
+                    "-pix_fmt", "yuv420p", str(src)], check=True)
+    monkeypatch.setitem(picks.VIRTUAL, NAME, {"of": "a.mov", "lo": 0.0, "hi": 2.0, "hdr": False, "slow": ((0.5, 1.0, 0.5),)})
+    out = picks.prepare(NAME, src, tmp_path / "rev" / NAME)
+
+    def look(f, *a):
+        return subprocess.run(["ffmpeg", "-v", "error", *a, "-i", str(f), "-fps_mode", "passthrough", "-f", "framemd5", "-"],
+                              capture_output=True, text=True, check=True).stdout.splitlines()
+    pics = [[x.split(",")[-1] for x in look(f) if not x.startswith("#")] for f in (src, out)]
+    assert pics[0] == pics[1] and len(pics[0]) == 120
+    at = [x.split(",")[-1] for x in look(out, "-ss", "1.0", "-t", "0.02") if not x.startswith("#")]      # нарезка с середины дубля
+    assert at and at[0] == pics[0][45]
+
+
+def test_a_copy_slowed_in_another_way_is_kept_apart(tmp_path, monkeypatch):
+    """Кэш исходников общий: плавно замедленный в пробе дубль не должен попасть в ролик дня под тем же именем."""
+    v = {"of": "a.mov", "lo": 0.0, "hi": 4.0, "hdr": False}
+    at = []
+    for slow in (((1.0, 2.0, 0.5),), ((0.9, 1.0, 0.8), (1.0, 2.0, 0.5)), ((1.0, 2.0, 0.5),)):
+        monkeypatch.setitem(picks.VIRTUAL, NAME, {**v, "slow": slow})
+        at.append(picks.place(NAME, tmp_path))
+    assert at[0] == at[2] != at[1] and {x.name for x in at} == {NAME}

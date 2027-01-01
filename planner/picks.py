@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import subprocess
@@ -87,6 +88,13 @@ def _parts(src: Path, lo: float, hi: float) -> list[tuple[float, float]]:
     return [(x, y - x) for x, y in reversed(list(zip(at, at[1:])))]
 
 
+def place(name: str, root: Path) -> Path:
+    """Где лежит файл виртуального дубля. Кусок и замедление — в имени папки: файлы живут в кэше между сборками, и дубль,
+    замедленный по-другому (проба), не должен попасть в ролик дня."""
+    vd = VIRTUAL[name]
+    return root / hashlib.sha1(repr([vd["of"], vd["lo"], vd["hi"], vd.get("slow")]).encode()).hexdigest()[:10] / name
+
+
 def prepare(name: str, src: Path, out: Path) -> Path:
     """Виртуальный дубль: кусок [lo, hi] исходника задом наперёд (видео и звук) или весь дубль с замедленным куском (slow, без
     звука), цвет не трогаем."""
@@ -103,10 +111,12 @@ def prepare(name: str, src: Path, out: Path) -> Path:
             raise RuntimeError(f"дубль {name}: {(r.stderr or '')[-400:]}")
 
     def slower(file: Path) -> Path:
-        """Кадры те же, меняется только их время: снято на 60 к/с — на половинной скорости ролику 30 к/с хватает настоящих."""
-        at = "T" + "".join(f"+{1 / v - 1:.4f}*clip(T-{a:.4f},0,{b - a:.4f})" for a, b, v in vd["slow"])
+        """Кадры те же, меняется только их время: снято на 60 к/с — на половинной скорости ролику 30 к/с хватает настоящих.
+        Сжатые кадры переписываем как есть и правим им время: пережимать 4K — по десять минут на дубль (проба 1.01)."""
+        def at(x):
+            return x + "".join(f"+{1 / v - 1:.4f}*clip({x}*TB-{a:.4f},0,{b - a:.4f})/TB" for a, b, v in vd["slow"])
         new = out.with_name(f"{out.stem}.slow.mp4")
-        run("-i", str(file), "-map", "0:v:0", "-vf", f"setpts='({at})/TB'", "-fps_mode", "passthrough", "-an", *venc,
+        run("-i", str(file), "-map", "0:v:0", "-an", "-c:v", "copy", "-bsf:v", f"setts=pts='{at('PTS')}':dts='{at('DTS')}'",
             "-movflags", "+faststart", str(new))
         return new
     if vd.get("slow") and REV not in name:

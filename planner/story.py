@@ -378,7 +378,9 @@ def _closings(b3: dict, s: dict, c: float, ib: float, same: bool) -> list[tuple[
             # закрыли и сразу кладут в сумку — склейка после того, как чехол в ней, а не на полпути
             half = x + c < (seen.away(s["file"]["name"], t) or 0.0) - 0.05
             late = bool(lines.SHUT_WORD.match(_text(b3))) and not lines.on_click(_text(b3), x + c - t)      # «Closed, …» — после щелчка
-            out.append((-0.7 * abs(lead - 0.75) - 0.6 * max(0.0, 1.3 - (x + c - t)) - 0.5 * (k % 2) - HALF * (half + late), round(x, 3), t))
+            lid = seen.falls(s["file"]["name"], t)                    # видно, как створка ложится, а не только как её прижимают
+            miss = min(1.0, max(0.0, (x - lid[0]) / (lid[1] - lid[0]))) if lid else 0.0
+            out.append((-0.7 * abs(lead - 0.75) - 0.6 * max(0.0, 1.3 - (x + c - t)) - 0.5 * (k % 2) - HALF * (half + late) - miss, round(x, 3), t))
     return sorted(out, reverse=True)[:4]
 
 

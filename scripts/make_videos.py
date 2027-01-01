@@ -1087,7 +1087,7 @@ def main(argv=None) -> int:
             # кадр владельца задом наперёд: кусок исходника, перевёрнутый заранее (planner/picks.py); или дубль с замедлением
             of = picks_mod.VIRTUAL[name]["of"]
             print(f"  исходник {name}: {of} " + ("задом наперёд" if picks_mod.REV in name else "с замедлением"), flush=True)
-            local_src[name] = picks_mod.prepare(name, get_src(of), src_dir / "rev" / name)
+            local_src[name] = picks_mod.prepare(name, get_src(of), picks_mod.place(name, src_dir / "rev"))
         if name not in local_src:
             print(f"  исходник {name}", flush=True)
             local_src[name] = (args.local / name) if args.local else drive.download(*src_at(name))
