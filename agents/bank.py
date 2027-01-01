@@ -101,7 +101,7 @@ def in_season(e: dict, day: dt.date) -> bool:
 def problem_turn(cfg: dict | None, mem: dict, days: list[dict] | None, day: dt.date) -> bool | None:
     """Ролику этого дня начинаться с проблемы зрителя? Владелец 01.01 («Начинай с 1,2,3», «Включить новое»): так — примерно каждый
     второй (agents.bank.problem_every). Смотрим ролики перед этим днём, вышедшие и назначенные: есть среди последних
-    problem_every - 1 такой — сегодня другой. None — правило выключено."""
+    problem_every - 1 такой — сегодня другой. И назначенные сразу после: освободился день посреди готовых — с соседом не совпадёт. None — правило выключено."""
     n = int(((settings(cfg) if cfg else None) or {}).get("problem_every") or 0)
     if n < 2:
         return None
@@ -111,7 +111,8 @@ def problem_turn(cfg: dict | None, mem: dict, days: list[dict] | None, day: dt.d
         at = str(d.get("after") or d.get("date") or "")[:10]
         if at and (got or at not in was):
             was[at] = any(got)
-    return not any(was[k] for k in sorted(k for k in was if k < day.isoformat())[-(n - 1):])
+    near = {*sorted(k for k in was if k < day.isoformat())[-(n - 1):], *((day + dt.timedelta(days=i)).isoformat() for i in range(1, n))}
+    return not any(was.get(k) for k in near)
 
 
 def queue(mem: dict, day: dt.date, days: list[dict] | None = None, cfg: dict | None = None) -> list[dict]:

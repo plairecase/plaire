@@ -37,10 +37,13 @@ def _write(drive, cfg: dict, got: dict, today: dt.date) -> None:
 
 
 def load(drive, cfg: dict) -> dict:
-    """Настройки, где в releases есть и то, что система назначила сама. Строка из config главнее; снятый ролик не выходит."""
+    """Настройки, где в releases есть и то, что система назначила сама. Строка из config главнее: поставили ролик на
+    другой день — на своём прежнем он не останется. Снятый ролик не выходит."""
     got = _read(drive, cfg)
     live = lambda rows: {d: x for d, x in rows.items() if x not in got["off"].get(d, [])}                 # noqa: E731
-    return {**cfg, "releases": {**live(got["days"]), **live(cfg.get("releases") or {})}, "releases_own": live(cfg.get("releases") or {})}
+    own = live(cfg.get("releases") or {})
+    auto = {d: x for d, x in live(got["days"]).items() if x not in own.values()}
+    return {**cfg, "releases": {**auto, **own}, "releases_own": own}
 
 
 def assign(drive, cfg: dict, day: dt.date, film: str, today: dt.date, log=print) -> None:
@@ -63,20 +66,21 @@ def refuse(drive, cfg: dict, date: str, film: str, today: dt.date, log=print) ->
     return {**cfg, "releases": {}, **rows}
 
 
-def failed(drive, cfg: dict, day: dt.date) -> list[str]:
-    """Сценарии этого дня, сборка которых не прошла ворота качества."""
+def built(drive, cfg: dict, day: dt.date) -> list[tuple[str, bool]]:
+    """Сценарии, по которым на этот день уже собирали ролик: [(сценарий, прошёл ли ворота качества)]."""
     from planner import release
     at, out = f"{cfg['drive']['state']}/{release.SEEN}", []
     for f in drive.list_files(at, missing_ok=True):
         if re.fullmatch(rf"{day}_\d+\.json", f["Name"]):
             it = (drive.read_json(f"{at}/{f['Name']}", None) or {}).get("item") or {}
-            if not it.get("publish"):
-                out.append(str(it.get("script_id")))
+            out.append((str(it.get("script_id")), bool(it.get("publish"))))
     return out
 
 
 def next_day(drive, cfg: dict, today: dt.date) -> tuple[dt.date, bool] | None:
-    """Ролик на сегодня готов — какой день собирать этой ночью: → (день, писать ли сценарий заново). None — все дни впереди
+    """Ролик на сегодня готов — какой день собирать этой ночью: → (день, писать ли сценарий заново). Заново — когда по
+    прежнему ролик уже собирали: он не прошёл ворота, или прошёл, но день всё равно свободен, — владелец выложил его раньше,
+    убрал папку, или ролик стоит на другом дне (1.01: 11 января вышло 1 января, и ночью собрался бы его двойник). None — все дни впереди
     заняты или выключено. Дважды не вышло — день оставляем человеку, а без него ролик соберёт обычный ночной запуск."""
     from planner import release
     a = cfg.get("ahead") or {}
@@ -84,11 +88,11 @@ def next_day(drive, cfg: dict, today: dt.date) -> tuple[dt.date, bool] | None:
         day = today + dt.timedelta(days=k)
         if release.due(cfg, day):
             continue
-        bad = failed(drive, cfg, day)
-        if len(bad) >= int(a.get("tries", 2)):
+        was = built(drive, cfg, day)
+        if sum(not ok for _, ok in was) >= int(a.get("tries", 2)):
             continue
         have = drive.read_json(f"{cfg['drive']['state']}/agents/chosen/{day}.json", None) or {}
         if not have.get("winner") and int(have.get("attempts") or 0) >= int(a.get("tries", 2)):
             continue
-        return day, bool(have.get("winner")) and have["winner"] in bad
+        return day, bool(have.get("winner")) and have["winner"] in {x for x, _ in was}
     return None

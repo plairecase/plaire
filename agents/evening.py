@@ -647,7 +647,7 @@ def main(argv=None) -> int:
             if not go:
                 return 0
             (day, a.force), early = go, True
-            print(f"Собираю заранее: первый свободный день — {day}" + (", прежний сценарий ворота не прошёл — пишу новый" if a.force else ""), flush=True)
+            print(f"Собираю заранее: первый свободный день — {day}" + (", по прежнему сценарию ролик уже собирали — пишу новый" if a.force else ""), flush=True)
         # сценарий на этот день уже написан (запуск вручную раньше расписания) — второй раз не платим
         have = drive.read_json(f"{st}/agents/chosen/{day.isoformat()}.json", None)
         if have and have.get("winner") and not a.force:
@@ -696,7 +696,7 @@ def main(argv=None) -> int:
                     log.append(f"Сценарист/критик не сработали: {e} — завтра шаблон daily_format")
                     out = {"date": day.isoformat(), "winner": None, "why": str(e)}
                 prev = drive.read_json(f"{st}/agents/chosen/{day.isoformat()}.json", None)
-                if early and a.force:                    # по прежнему ролик уже собрали, и он не прошёл ворота: запасным он не будет
+                if early and a.force:                    # по прежнему ролик уже собирали (ahead.next_day): запасным он не будет
                     prev = {**(prev or {}), "winner": None}
                 if a.mode == "evening" and not (prev or {}).get("winner"):
                     out = bank.fallback(cfg, state, day, out, log)     # лучше запас, чем одинаковый шаблон

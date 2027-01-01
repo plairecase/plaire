@@ -341,6 +341,8 @@ def test_every_second_video_starts_with_the_viewers_problem():
     assert turn([]) is True and turn([_was(calm)]) is True and turn([_was(pain)]) is False
     assert turn([_was(pain, 2), _was(calm)]) is True                                          # считается последний ролик, а не вся неделя
     assert turn([_was(pain), {**_was(calm, -3), "after": (DAY + dt.timedelta(days=3)).isoformat()}]) is False         # что выйдет после — не прошлый
+    tomorrow = lambda e: {**_was(e, -1), "after": (DAY + dt.timedelta(days=1)).isoformat()}                          # noqa: E731
+    assert turn([_was(calm), tomorrow(pain)]) is False and turn([_was(calm), tomorrow(calm)]) is True         # день освободился посреди готовых
     yesterday = (DAY - dt.timedelta(days=1)).isoformat()
     assert turn([], {"problem": {yesterday: True}}) is False                                  # сценарист: по id не видно, помнит память
     assert turn([_was(calm)], {"problem": {yesterday: True}}) is True                         # вышел другой ролик — верим ролику

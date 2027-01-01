@@ -102,6 +102,24 @@ def test_failed_build_gets_another_script_and_then_a_human(disk):
     assert ahead.next_day(disk, cfg, D28) == (day(3), False)
 
 
+def test_film_moved_by_hand_leaves_its_old_day(disk):
+    """Человек поставил собранный ролик на другой день: прежний день свободен, дважды он не выходит."""
+    ahead.assign(disk, CFG, day(4), "_agents_TEST/70", D28, print)
+    ahead.assign(disk, CFG, day(5), "_agents_TEST/71", D28, print)
+    got = ahead.load(disk, {**CFG, "releases": {day(2).isoformat(): "_agents_TEST/70"}})["releases"]
+    assert got == {day(2).isoformat(): "_agents_TEST/70", day(5).isoformat(): "_agents_TEST/71"}
+
+
+def test_freed_day_does_not_get_the_same_script_again(disk):
+    """Ролик прошёл ворота, а день снова свободен: его выложили раньше или поставили на другой день — второй такой же не нужен."""
+    cfg = {**CFG, "releases": {}}
+    disk.put(CHOSEN.format(day(1)), {"winner": "one"})
+    release.keep(disk, cfg, day(1), "_agents_TEST/70", {"script_id": "one", "publish": True}, {})
+    assert ahead.next_day(disk, cfg, D28) == (day(1), True)
+    disk.put(CHOSEN.format(day(1)), {"winner": "two"})
+    assert ahead.next_day(disk, cfg, D28) == (day(1), False)                                       # новый написан — собрать
+
+
 # ------------------------------------------------------------------ ночь: разложить новое, выпустить сегодняшний
 def test_the_night_lays_new_days_before_the_video_of_today(laid, tmp_path, monkeypatch):  # noqa: F811
     """Папка дня впереди появилась бы позже сегодняшней — и во вкладке стояла бы над ней."""
