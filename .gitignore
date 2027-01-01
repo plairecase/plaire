@@ -22,3 +22,6 @@ reports_preview/
 
 # обложки v3: временные фоны для CoverStill
 remotion/public/covers/
+
+# сторис из отзывов: фото покупателей и готовые картинки
+stories/reviews/out/
