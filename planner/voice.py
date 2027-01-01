@@ -123,6 +123,8 @@ def decide(script: dict, st: dict, said: set[str], day: dt.date) -> tuple[bool, 
         if not name or not live_voice.source(texts(script)):
             return False, "живым голосом этот текст не начитан"
         return (False, over) if (over := full(st, said, day)) else (True, "текст начитан живым голосом")
+    if v.get("hand"):                                         # шутку и голос выбрали руками (agents/evening --pick «…:voice»)
+        return (False, over) if (over := full(st, said, day)) else (True, "выбран руками")
     if v.get("fit") is None:
         return False, "критик этот сценарий не оценивал"
     if v["fit"] < int(st["min_fit"]):
@@ -139,7 +141,7 @@ def decide(script: dict, st: dict, said: set[str], day: dt.date) -> tuple[bool, 
 def needed(script: dict | None, st: dict | None) -> bool:
     """Ставить ли движок перед сборкой (workflow): оценки хватает. Даты проверит сама сборка."""
     v = (script or {}).get("voice") or {}
-    return bool(st and script and not live(st) and not v.get("ban") and (v.get("fit") or 0) >= int(st["min_fit"]) and (script.get("bank") or v.get("use")))
+    return bool(st and script and not live(st) and not v.get("ban") and (v.get("hand") or (v.get("fit") or 0) >= int(st["min_fit"]) and (script.get("bank") or v.get("use"))))
 
 
 def ask(scripts: list[dict], cfg: dict, day: dt.date, log=print) -> list[dict]:

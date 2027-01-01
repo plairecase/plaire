@@ -27,7 +27,7 @@ on:
         type: boolean
         default: false
       pick:
-        description: "Поставить сценарии из запаса руками, бесплатно: 2026-12-27=nice@fountain 2026-12-28=dressed (mode и day не важны)"
+        description: "Поставить сценарии из запаса руками, бесплатно: 2026-12-27=nice@fountain 2026-12-28=dressed:voice (:voice — озвучить; mode и day не важны)"
         required: false
         default: ""
 

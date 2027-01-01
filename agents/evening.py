@@ -516,12 +516,17 @@ def picks(text: str) -> list[tuple[dt.date, str, str | None]]:
     """«2026-12-27=nice@fountain 2026-12-28=dressed» → [(день, сценарий запаса, сцена | None)] по датам."""
     out = []
     for part in text.replace(",", " ").split():
-        day, _, what = part.partition("=")
+        day, _, what = part.removesuffix(":voice").partition("=")
         name, _, scene = what.partition("@")
         if not name:
             raise ValueError(f"«{part}»: нужно ДАТА=сценарий или ДАТА=сценарий@сцена")
         out.append((dt.date.fromisoformat(day), name, scene or None))
     return sorted(out)
+
+
+def aloud(text: str) -> set[dt.date]:
+    """Дни, где у сценария стоит «:voice» — голос выбран руками: 2026-12-27=nice@fountain:voice."""
+    return {dt.date.fromisoformat(x.partition("=")[0]) for x in text.replace(",", " ").split() if x.endswith(":voice")}
 
 
 def as_shown(sc: dict, shots: list[dict], day: dt.date) -> dict:
@@ -554,10 +559,11 @@ def by_morning(drive, cfg: dict, days: list[dict], index: dict, shots: list[dict
     return release.in_order(out)
 
 
-def pick(drive, cfg: dict, wanted: list[tuple[dt.date, str, str | None]]) -> list[str]:
+def pick(drive, cfg: dict, wanted: list[tuple[dt.date, str, str | None]], voiced=()) -> list[str]:
     """Сценарии из запаса, выбранные руками, — на названные дни: без критика и без API. Вечерний запуск такой день уже не
     переписывает (победитель есть). На дне уже стоит готовый ролик (config.releases) — сценарий для нового превью взамен:
-    старый выходит, пока строку не сменили. Одно не встало — остальные всё равно ставим. → строки отчёта."""
+    старый выходит, пока строку не сменили. Одно не встало — остальные всё равно ставим. voiced — дни, где ролик озвучиваем
+    (aloud): критик шутку не видел, его оценку заменяет выбор руками. → строки отчёта."""
     from planner import release
     st, log = cfg["drive"]["state"], []
     state = load_state(drive, cfg, max(d for d, _, _ in wanted))
@@ -573,6 +579,8 @@ def pick(drive, cfg: dict, wanted: list[tuple[dt.date, str, str | None]]) -> lis
         except ValueError as e:
             log.append(f"❌ {day}: {e}")
             continue
+        if day in voiced and not (sc.get("voice") or {}).get("ban"):
+            sc = {**sc, "voice": {**(sc.get("voice") or {}), "hand": True}}
         path = f"{st}/agents/chosen/{day.isoformat()}.json"
         was = ((drive.read_json(path, None) or {}).get("script") or {}).get("hook") or {}
         drive.write_json(path, {"date": day.isoformat(), "created": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
@@ -580,7 +588,8 @@ def pick(drive, cfg: dict, wanted: list[tuple[dt.date, str, str | None]]) -> lis
                                 "refined": False, "from_bank": sc["bank"], "picked": True, "attempts": 1})
         mem, days = bank.remember(mem, None, sc, day), [*days, as_shown(sc, state["shots"], day)]
         drive.write_json(f"{st}/{bank.MEMORY}", mem)
-        log.append(f"✅ {day}: {sc['color']}, сцена {sc.get('scene') or '—'}{', середина в 3D' if sc.get('act3d') else ''}: "
+        log.append(f"✅ {day}: {sc['color']}, сцена {sc.get('scene') or '—'}{', середина в 3D' if sc.get('act3d') else ''}"
+                   + (", с голосом: " if (sc.get("voice") or {}).get("hand") else ": ")
                    + " → ".join(f"«{b['on_screen']}»" for b in sc["beats"][:3])
                    + (f" (было «{was['text'][0]}»)" if was.get("text") else "")
                    + (f"; выйдет готовый «{release.due(cfg, day)}», пока его строку в releases не заменить" if release.due(cfg, day) else ""))
@@ -594,14 +603,14 @@ def main(argv=None) -> int:
     ap.add_argument("--day", help="дата сценария (по умолчанию завтра по UTC)")
     ap.add_argument("--no-batch", action="store_true", help="без пакетного режима (дороже вдвое)")
     ap.add_argument("--force", action="store_true", help="писать сценарий, даже если на этот день он уже есть")
-    ap.add_argument("--pick", default="", help="сценарии из запаса руками: «ДАТА=id@сцена ДАТА=id» — без API")
+    ap.add_argument("--pick", default="", help="сценарии из запаса руками: «ДАТА=id@сцена ДАТА=id:voice» (:voice — озвучить) — без API")
     a = ap.parse_args(argv)
     cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
     if a.pick.strip():
         from analyze import drive
         from planner import ahead
         WORK.mkdir(exist_ok=True)
-        log = pick(drive, ahead.load(drive, cfg), picks(a.pick))
+        log = pick(drive, ahead.load(drive, cfg), picks(a.pick), aloud(a.pick))
         md = "# ИИ-агенты: сценарии из запаса, выбранные руками\n\n" + "".join(f"- {x}\n" for x in log)
         (WORK / "agents_report.md").write_text(md, encoding="utf-8")
         print(md, flush=True)

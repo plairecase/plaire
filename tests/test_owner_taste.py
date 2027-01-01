@@ -172,7 +172,7 @@ def _pick(monkeypatch, wanted, releases=None, state=None):
     cfg["drive"]["state"] = "_autoedit_state"
     monkeypatch.setattr(evening, "load_state", lambda drive, c, day=None: state or _state())
     disk = Disk(**{"_autoedit_state/agents/chosen/2026-12-27.json": {"winner": "old", "script": {"hook": {"text": ["Old hook"]}}}})
-    return evening.pick(disk, cfg, evening.picks(wanted)), disk.files
+    return evening.pick(disk, cfg, evening.picks(wanted), evening.aloud(wanted)), disk.files
 
 
 def test_picked_script_is_the_script_of_the_day(monkeypatch):
@@ -184,6 +184,18 @@ def test_picked_script_is_the_script_of_the_day(monkeypatch):
     assert set(files[f"_autoedit_state/{bank.MEMORY}"]["used"]) == {"guess", "phone"}
     assert [x[0] for x in log] == ["✅", "❌", "✅"] and "было «Old hook»" in log[0] and "нет «nosuch»" in log[1]
     assert "_autoedit_state/agents/chosen/2026-12-28.json" not in files
+
+
+def test_a_picked_script_may_speak(monkeypatch):
+    """01.01 «Включи тот голос»: критик шутку, выбранную руками, не видел — голос ей даёт «:voice»."""
+    from planner import voice
+    log, files = _pick(monkeypatch, "2026-12-27=guess:voice 2026-12-28=phone 2026-12-29=soundon:voice")
+    of = lambda d: files[f"_autoedit_state/agents/chosen/2026-12-{d}.json"]["script"]                        # noqa: E731
+    st = voice.settings(CFG)
+    assert "с голосом" in log[0] and "с голосом" not in log[1] + log[2]                                     # «Turn the sound on» — герой щелчок
+    assert [voice.decide(of(d), st, set(), dt.date(2026, 12, d))[0] for d in (27, 28, 29)] == [True, False, False]
+    assert [voice.needed(of(d), st) for d in (27, 28, 29)] == [True, False, False]
+    assert not voice.decide(of(27), st, {"2026-12-26"}, dt.date(2026, 12, 27))[0]                           # не два дня подряд — и для него
 
 
 def test_a_day_with_a_ready_film_gets_a_script_for_a_new_preview(monkeypatch):

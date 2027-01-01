@@ -1262,8 +1262,8 @@ plaire-autoedit/
   `brand.json: empty_closers` + `agents/checks.message_errors` (там же: на экране сказано «condom» и «case» или «eco-leather»). То же
   словами — в `writer.md` и `critic.md`. Новое «не нравится» — сначала сюда и в эти списки (слова владельца — в `said`), потом
   переписать готовые сценарии дней (`--pick`) и пересобрать ролики.
-- **Сценарий дня рукой (24.12):** `agents_evening.yml`, вход `pick` = `2026-12-27=nice@fountain 2026-12-28=butler@gloves_black`
-  (`python -m agents.evening --pick`): шутка запаса в названной сцене пишется в `chosen/<день>.json` (`picked`), без API; ни отдых
+- **Сценарий дня рукой (24.12):** `agents_evening.yml`, вход `pick` = `2026-12-27=nice@fountain 2026-12-28=butler@gloves_black:voice`
+  (`python -m agents.evening --pick`): шутка запаса в названной сцене пишется в `chosen/<день>.json` (`picked`), без API (`:voice` — ролик озвучиваем, потолок голоса действует); ни отдых
   сцены, ни похожесть на архив не мешают, а кадры, место под строку и запрет смысла проверяются. Отчёт — в ветке отчётов
   (`agents/report_*.md`): ❌ с причиной. На дне уже стоит готовый ролик — пишет сценарий для нового превью, а выходит прежний, пока
   его строку в `releases` не сменили.
