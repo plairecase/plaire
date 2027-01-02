@@ -3,7 +3,6 @@
 Бриф владельца 01.01.2027 «Plaire автомонтаж: первая секунда»: «Most viewers stopped watching at 0:01», а самое интересное
 начиналось на 1,2–1,4 с.
 """
-import copy
 import datetime as dt
 import json
 from pathlib import Path
@@ -21,14 +20,7 @@ from tests.test_story import WHOLE, ctx, script, studio, take
 CFG = json.loads((Path(__file__).parents[1] / "config.json").read_text(encoding="utf-8"))
 DAY = dt.date(2027, 1, 20)
 NEW = {"first_second": {**CFG["first_second"], "enabled": True}}
-
-
-@pytest.fixture(autouse=True)
-def as_it_was():
-    was = copy.deepcopy(first.STATE)
-    yield
-    first.STATE.clear()
-    first.STATE.update(was)
+OLD = {"first_second": {**CFG["first_second"], "enabled": False}}
 
 
 @pytest.fixture
@@ -49,9 +41,11 @@ def hooks(s, a=2.0, ib=0.5):
 
 
 # ------------------------------------------------------------------ включено ли
-def test_off_until_the_owner_says_so():
-    assert CFG["first_second"]["enabled"] is False and CFG["first_second"]["preview"] is True
-    assert first.use(CFG) is False and first.use(CFG, trial=True) is True
+def test_on_by_the_owners_word():
+    """Владелец 02.01.2027: «Включи»."""
+    assert CFG["first_second"]["enabled"] is True and CFG["first_second"]["preview"] is True
+    assert first.use(CFG) is True and first.use(CFG, trial=True) is True
+    assert first.use(OLD) is False and first.use(OLD, trial=True) is True
     assert first.use({}) is False and first.use({}, trial=True) is False
     assert first.get("inside_by_s") == 0.7 and first.get("pack_s") == [1.9, 2.2] and first.get("calm_max_s") == 9.0
 
@@ -375,9 +369,9 @@ def test_old_rules_are_back_word_for_word(monkeypatch):
     same = lambda p: json.dumps([p.props, p.sfx, [(s.name, s.src_start, s.src_dur) for s in p.segments]], sort_keys=True, default=str)  # noqa: E731
     first.use({})
     bare = same(made(shots, script()))
-    first.use(CFG)
+    first.use(OLD)
     assert same(made(shots, script())) == bare
     first.use(NEW)
     assert same(made(shots, script())) != bare
-    first.use(CFG)
+    first.use(OLD)
     assert same(made(shots, script())) == bare
