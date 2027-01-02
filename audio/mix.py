@@ -345,11 +345,23 @@ def normalize(raw: Path, out: Path) -> dict:
     return {"silent": False, "lufs": float(after.get("input_i", "nan")), "true_peak": float(after.get("input_tp", "nan"))}
 
 
+MUX_BPS = 256_000            # меньше — брак (make_videos.audio_ok, release.bad_file)
+
+
 def mux(video: Path, audio: Path, out: Path) -> Path:
-    # длина = длина видео: короткий звук добиваем тишиной, длинный обрезаем
+    """Картинка + звук → ролик. Длина — по видео: короткий звук добиваем тишиной, длинный обрезаем.
+
+    Кодировщик AAC просим о 320 кбит/с, но на мягкой музыке он останавливается раньше: 2 января ролик вышел с 252 при пороге 256,
+    и в папку своего дня его бы не пустили. Второй режим (fast) доводит до 280–330 и на таких треках ближе к исходному звуку
+    (на 4–12 дБ), а на плотных обычно дальше (на 10–18 дБ), поэтому он — только когда первому битов не понадобилось."""
     dur = run_ff(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(video)],
                          capture_output=True, text=True).stdout.strip()
-    run_ff(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(audio), "-map", "0:v", "-map", "1:a",
-                    "-c:v", "copy", "-af", "apad", "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-t", dur,
-                    "-movflags", "+faststart", str(out)], check=True)
+    for how in ((), ("-aac_coder", "fast")):
+        run_ff(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(audio), "-map", "0:v", "-map", "1:a",
+                        "-c:v", "copy", "-af", "apad", "-c:a", "aac", "-b:a", "320k", *how, "-ar", "48000", "-t", dur,
+                        "-movflags", "+faststart", str(out)], check=True)
+        got = run_ff(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=bit_rate", "-of", "csv=p=0", str(out)],
+                     capture_output=True, text=True).stdout.strip()
+        if not got.isdigit() or int(got) >= MUX_BPS:
+            break
     return out
