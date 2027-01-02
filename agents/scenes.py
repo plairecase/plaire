@@ -19,7 +19,7 @@ from collections import Counter
 
 from agents import caster
 from planner import rows as typeset
-from planner import scheme, story
+from planner import first, problem, scheme, story
 from qc import inside, seen
 from render3d import day_scenes
 
@@ -61,7 +61,7 @@ def context(shots: list[dict], days: list[dict] | None = None, day: dt.date | No
     ctx.recent_shots = {x for d in since(2) for k in ("shots", "segments") for x in d.get(k) or []}
     ctx.avoid_first = {x for d in since(3) for x in d.get("first_shots") or []}
     ctx.recent_files, ctx.first_files = files(ctx.recent_shots), files(ctx.avoid_first)
-    ctx.story = story.memory(days, day)
+    ctx.story = story.memory(days, day, shots)
     ctx.recent_scenes = {x: i for i, d in enumerate(days) for x in d.get("scenes3d") or []}       # какая 3D-сцена была давно
     return ctx
 
@@ -93,6 +93,8 @@ def every(shots: list[dict]) -> list[tuple[str, str, str, str]]:
     начала других (planner/scheme)."""
     out = {}
     for s in shots:
+        if s["shot"].get("scheme") == problem.SCHEME:            # кошелёк: чехла в нём нет, это не сцена
+            continue
         if s["shot"].get("scheme"):
             k, v = s["shot"]["scheme"], caster.v(s)
             if scheme.on() and s["shot"].get("inside"):
@@ -118,7 +120,7 @@ def ready(shots: list[dict], days: list[dict] | None = None, day: dt.date | None
     for name, color, world, kind in every(shots):
         # начали с раскрытого чехла крупно — дальше настоящие руки, 3D была бы вторым таким же планом без рук
         three = dict.fromkeys(str(c["lib3d"][1].get("shot")) for c in story.closers(ctx, {"color": color, "scheme": kind})) if kind != scheme.SHOWN else {}
-        asks = ((PROBE, None), (SHORT, SHORT_WORDS), *([(FLAT, FLAT_WORDS)] if seen.things(name) else []))
+        asks = ((PROBE, None), (SHORT, SHORT_WORDS), *([(FLAT, FLAT_WORDS)] if seen.things(name) or first.on() else []))
         for act, lines, short in ((a, x, n) for a in (*three, False) for x, n in asks):
             got = chains(_script(color, lines, act, kind), shots, ctx, [name])
             if len(got) >= len(TEMPOS) / 2:
@@ -139,9 +141,20 @@ def ready(shots: list[dict], days: list[dict] | None = None, day: dt.date | None
                     "see": looks, **({"scheme": kind} if kind != scheme.OPEN else {}),
                     "act3d": act, "whole": len({seen.base(n) for n in names}) == 1, "joined": joined, "score": round(max(g["score"] for g in got), 2), "words": short,
                     "lone": bool(act) and kind == scheme.OPEN and not shown and not story.closes(got[0]["chosen"][0]["shot"], same),
+                    **({"tired": first.dull(st["id"]) and bool((getattr(ctx, "story", None) or {}).get("tired"))} if first.on() else {}),
                     "age": min(shown, default=None), "new": seen.auto(name) and not shown,
                     "rest": any(age <= scheme.rest_days(FRESH_DAYS) for age in shown) or any(age <= PLACE_DAYS for age in near)})
     return sorted(out, key=lambda x: (x["rest"], not x["joined"], -x["score"], x["id"]))
+
+
+def awake(shots: list[dict], days: list[dict] | None = None, day: dt.date | None = None) -> list[dict]:
+    """Сцены дня, которые уже отдохнули (planner/scheme.awake). В режиме первой секунды не годится ни одна — этот день собираем по
+    старым правилам: без ролика хуже."""
+    found = scheme.awake(ready(shots, days, day))
+    if not found and first.on():
+        first.retreat("ни в одной сцене дня чехол не открывают с первого кадра")
+        found = scheme.awake(ready(shots, days, day))
+    return found
 
 
 def room(x: dict, shots: list[dict]) -> tuple[int, int, int] | None:
@@ -217,7 +230,9 @@ def fits(script: dict, shots: list[dict]) -> str | None:
 
 
 def wanted(found: list[dict]) -> list[str]:
-    """Что снять: сцен этого цвета мало, и ролики повторяют места."""
+    """Что снять: сцен этого цвета мало, и ролики повторяют места. В режиме первой секунды — список из брифа владельца."""
+    if first.on():
+        return first.shoot()
     out = []
     for color, ru in RU.items():
         n = sum(x["color"] == color for x in found)

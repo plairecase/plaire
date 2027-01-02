@@ -16,6 +16,7 @@ config.json → schemes: enabled — для роликов дня (с 01.01.2027
 """
 from __future__ import annotations
 
+from planner import first
 from qc import inside, seen
 
 OPEN, TAKEN, SHOWN = "open", "taken", "shown"
@@ -62,6 +63,8 @@ def awake(found: list[dict]) -> list[dict]:
     if not on():
         return found
     got = [x for x in found if not x["rest"] and x["joined"]]
+    if first.on():                                            # в хуке — съёмка из жизни, перчатки — раз в неделю
+        got = first.awake(found, got, OLDEST)
     return got or sorted((x for x in found if x["joined"]), key=lambda x: -(x.get("age") or 0))[:OLDEST] or found
 
 
@@ -113,14 +116,15 @@ def starts(kind: str, b1: dict, s: dict, a: float, relaxed: bool) -> list[tuple[
     from planner import story
     m, out = s["shot"]["mark"], []
     lo, hi = m["hook"]
-    for x in _grid(lo, hi - a):
+    least, most, best = (*OUT_S, OUT_BEST) if not first.on() else (0.0, first.get("taken_out_by_s"), 0.0)   # первая секунда: чем раньше чехол в руке
+    for x in sorted({*_grid(lo, hi - a), *([round(hi - a, 3)] if first.on() and hi - a >= lo else [])}):
         if not story._true(b1, s, x, a) or _still(s, x, a, relaxed):
             continue
         st = story._states(s, x, a)
         if kind == TAKEN:
             wait = m["out"] - x
-            if OUT_S[0] <= wait <= OUT_S[1] and not set(st) & set("ie"):
-                out.append((-1.5 * abs(wait - OUT_BEST), x))
+            if least - 1e-6 <= wait <= most + 1e-6 and not set(st) & set("ie"):
+                out.append((-1.5 * abs(wait - best), x))
         elif st and set(st) == {"i"}:
             v = speed(s, x, a)                                                              # чехол живее — начало сильнее
             out.append((0.08 * v * (inside.hook_flow(s["shot"], x, a * v) or 0.0), x))

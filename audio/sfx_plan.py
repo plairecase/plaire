@@ -37,7 +37,7 @@ def transitions(props: dict, cues: list[dict], fps: int, hard_stop: tuple[float,
     # отъезд камеры на старте хука (script_video.HOOK_REVEAL) — мягкий «вжух», пик к посадке кадра (~0.3 с)
     if clips and (clips[0].get("transitionIn") or {}).get("reveal") and not any(c["t"] < 0.3 for c in out):
         out.append({"t": 0.0, "kind": "whoosh", "gain_db": -14, "force": True, "cut": 0, "soft": True, "prefer": SWISH})
-    for i in range(1, len(clips)):
+    for i in range(0 if clips and clips[0]["from"] else 1, len(clips)):          # перед первым планом ещё встанет кошелёк (planner/problem)
         f = clips[i]["from"]
         t = f / fps_
         if hard_stop and hard_stop[0] - 0.1 <= t <= hard_stop[1]:

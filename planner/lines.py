@@ -21,7 +21,7 @@ import math
 import re
 
 from agents.beats import reading_s
-from planner import block2
+from planner import block2, first
 from qc import seen
 from render import front
 
@@ -108,7 +108,7 @@ def behind(c: dict, sg, sc: dict, a: int, b: int, fps: int) -> int | None:
 
 
 def _clip_of(clips: list[dict], sc: dict) -> int | None:
-    return next((k for k, c in enumerate(clips) if c["from"] <= sc["from"] < c["from"] + c["durationInFrames"]), None)
+    return next((k for k, c in enumerate(clips) if (c["from"] if k else 0) <= sc["from"] < c["from"] + c["durationInFrames"]), None)      # вопрос стоит и над кошельком до чехла
 
 
 def _fade(end: int, fps: int) -> dict:
@@ -129,8 +129,8 @@ def assign(props: dict, segments: list, sfx: list[dict], bpm: float) -> list[str
         gaps, word = max(1, words(text) - 1), round(WORD_S * fps)
         read, clear = (reading_s(text) - SEEN_S) * fps, n - smear(c, "transitionOut")
         if k == 0:                                             # вопрос: прочли — может пройти чехол, к склейке погас
-            late = min(clear - out, int(c.get("under") or clear))                     # с этого кадра его может закрыть створка
-            since = behind(c, sg, sc, rel, rel + max(round(read), late), fps) if clear - out >= round(read) else None
+            late = min(clear - out, int(c["under"]) - rel if c.get("under") else clear)          # с этого кадра его может закрыть створка
+            since = behind(c, sg, sc, max(0, rel), rel + max(round(read), late), fps) if clear - out >= round(read) else None
             m["exit"] = _fade(clear if since is not None else n, fps)
             if since is not None:
                 c.update(front=True, matteFrom=since)
@@ -139,6 +139,8 @@ def assign(props: dict, segments: list, sfx: list[dict], bpm: float) -> list[str
             gone, a, on = m["exit"]["start"], m.get("accent"), round(float(c.get("opens") or 0) * fps) - rel
             if a and a["land"] - a["start"] <= on <= gone - VIEW_S * fps:            # слово докрасилось — и видно, что внутри
                 a["start"], a["land"] = a["start"] + on - a["land"], on
+            elif a and first.on() and first.LAND_F <= on < a["land"]:                # открывают сразу — слово докрашивается быстрее
+                a["start"], a["land"] = 0, on
             if a and a["land"] > gone - 2:                     # слово докрашивается до того, как вопрос начнёт гаснуть
                 a["start"], a["land"] = max(0, a["start"] - (a["land"] - (gone - 2))), gone - 2
             notes.append(f"«{text}» с первого кадра" + (", чехол проходит перед буквами" if since is not None else "")

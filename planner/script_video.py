@@ -833,7 +833,7 @@ def _tuned(ctx, script: dict, track, pace: str) -> tuple[tuple, float, float] | 
             continue
         if told is None:
             break
-        if p.room_s and sum(c["dur"] for c in told[1]["chosen"]) > p.room_s + 0.05:
+        if p.room_s and story_mod.length(told[1]["chosen"]) > p.room_s + 0.05:
             continue
         if best is None or told[1]["score"] > best[0] + 1e-6:
             best = (told[1]["score"], told, unit, bpm, p, t)
@@ -874,7 +874,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
         errs = validate(script, unit, True)
         if errs:
             raise ScriptError("; ".join(errs))
-        have, room = sum(c["dur"] for c in cast["chosen"]), getattr(track, "room_s", None)
+        have, room = story_mod.length(cast["chosen"]), getattr(track, "room_s", None)
         if room and have > room + 0.05:                       # короткий звук по кругу не играет (владелец 19.12)
             raise ScriptError(f"длина {have:.1f} с > {room:.1f} с музыки — короткий трек")
         vp, sb_note, claims_off, b2_dropped, snapped = script.get("visual_pack") or {}, None, [], [], 0
@@ -891,6 +891,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
     t = 0.0
     for i, ch in enumerate(cast["chosen"]):
         b, s, d = ch["beat"], ch["shot"], ch["dur"]
+        t += ch.get("lead") or 0.0                          # до чехла — кошелёк: его кадры встанут перед рендером (planner/problem)
         if ch.get("lib3d"):                                 # сцена Blender: чистые склейки, у клипа своя камера
             segments.append(story_mod.pack_segment(*ch["lib3d"], d, C, 60.0 / bpm) if ch.get("pack")
                             else lib3d_segment(*ch["lib3d"], d, C, 60.0 / bpm))
@@ -931,7 +932,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
             # владелец 17.12: хук — реальный кадр без 3D, и он не должен стоять. Первые кадры — отъезд камеры
             # 112 % → 100 % (быстро в начале, мягкая посадка): ролик стартует с движения. Без лупа — иначе шов
             # конец → кадр 0 прыгал бы по масштабу. Посадка за 0.33 с — к надписи кадр уже в покое
-            tr = reveal(ch.get("opens"), fps)
+            tr = reveal(ch.get("opens"), fps) if not ch.get("lead") else {"type": "cut", "frames": 0}
         if i > 0:
             tr = {"cut_on_beat": {"type": "cut", "frames": 0}, "cut": {"type": "cut", "frames": 0},
                   "punch": {"type": "punch", "frames": 4}, "zoom": {"type": "zoom", "frames": 6},
@@ -1027,7 +1028,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                 lay = "L1"                                  # «субтитры» не на хуке
             if b2:
                 lay = "L1"                                  # Блок 2: одна раскладка, без плашек и «субтитров»
-            t_in = t + (ch.get("wait") or 0.0)
+            t_in = t + (ch.get("wait") or 0.0) - (ch.get("lead") or 0.0)             # вопрос стоит и над кошельком
             screens.append({"from": frames(t_in, fps), "durationInFrames": frames(t + d, fps) - frames(t_in, fps),
                             "text": txt, "eyebrow": None, "animateIn": i > 0, "role": b["role"],
                             "shot": s["shot"]["id"], "layout": lay,
@@ -1060,7 +1061,7 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                 else:
                     screens[-1]["top"] = want_
                     asked.append(want_)
-            if i == 0 and getattr(ctx, "text_behind", None):
+            if i == 0 and getattr(ctx, "text_behind", None) and not ch.get("lead"):
                 _text_behind(screens[-1], s, segments[-1], clips, c_before, d, ctx.text_behind)
             if not ch.get("frame") and not screens[-1].get("behind"):
                 placed.append((screens[-1], box_, clips[-1]))
@@ -1306,6 +1307,8 @@ def build(ctx, script: dict, track=None, motion_on: bool = False) -> Plan:
                   "fresh_overlap": ch["fresh_overlap"], "size": bool(v(ch["shot"]).get("shows_size"))}
                  for ch in cast["chosen"]]
     plan.missing = []
+    if op := cast["chosen"][0].get("opener") if told else None:
+        plan.opener = {"id": op["id"], "s": op["s"], "frame": op["frame"], "mark": op["mark"], "segment": seg(op["shot"], op["at"], op["s"])}
     plan.checks = checks(plan, unit)
     if tuned:
         plan.tuned = tuned

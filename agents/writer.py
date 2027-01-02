@@ -20,6 +20,7 @@ from pathlib import Path
 from agents import formats as fm
 from agents import critic, llm
 from agents import scenes as filmed
+from planner import first
 
 ROOT = Path(__file__).resolve().parent.parent
 MECHANICS = ("question", "pain", "fact", "pov", "comparison", "bold_claim", "objection")
@@ -35,11 +36,12 @@ def visible(cfg: dict) -> dict:
     return {k: f for k, f in fm.catalogue(cfg).items() if f.get("writer", True)}
 
 
-def schema(cfg: dict) -> dict:
+def schema(cfg: dict, brief: dict | None = None) -> dict:
     s = lambda: {"type": "string"}                                             # noqa: E731
     obj = lambda props: {"type": "object", "properties": props, "required": list(props),  # noqa: E731
                          "additionalProperties": False}
     cand = obj({                                                               # порядок важен: сначала сцена и мысль, потом строки
+        **({"opener": {"type": "string", "enum": [x["id"] for x in brief["openers"]]}} if (brief or {}).get("openers") else {}),
         "scene": s(), "format": {"type": "string", "enum": list(visible(cfg))},
         "hook_mechanic": {"type": "string", "enum": list(MECHANICS)}, "angle": s(), "story": s(),
         "hook_options": {"type": "array", "items": s()},
@@ -65,6 +67,7 @@ def static_prompt(cfg: dict, brand: dict, n: int = 3) -> str:
         ws = "any scene" if "any" in (f.get("worlds") or ["any"]) else "only " + ", ".join(fm.WORLD_EN.get(w, w) for w in f["worlds"])
         lines.append(f"- {fid} ({ws}): {f.get('how', '')}")
     tmpl = llm.section((ROOT / "agents/prompts/writer.md").read_text(encoding="utf-8"), "voice", critic.voiced(cfg))
+    tmpl = llm.section(tmpl, "first", first.on())
     return tmpl.format(n=n, facts=facts, forbidden=", ".join(brand["forbidden_phrases"]),
                        unverified=", ".join(brand["unverified_claims"]),
                        forbidden_tags=", ".join(brand["forbidden_hashtags"]), formats="\n".join(lines))
@@ -76,6 +79,18 @@ PROBLEM = ("\n## Tomorrow's video starts with the viewer's problem\nThe owner wa
            "is wrong with it, in plain words (\"Wallets bend them.\"); `click` — the case as the answer (\"Give them a case.\"). Pick another "
            "habit than the example. True, everyday reasons only: a tight pocket, sharp keys, a hot car, a thick wallet, loose foil in a bag. "
            "Never say that the case protects condoms or makes them safer, and never say that the foil is creased.")
+
+
+# бриф 01.01.2027, раздел 5: первая секунда — кошелёк, потом склейка на чехол (planner/problem). Только в такие дни
+OPENER = ("\n## The first second is filmed already\nFor about one second the video shows the problem itself, without the case; then a hard cut to "
+          "the case, its flap is already moving, and your scene goes on as usual. In ALL candidates choose `opener` from this list and write "
+          "`hook` about what is seen in it: the line has to name that thing (wallet, pocket, keys, bag) and stays on screen over both "
+          "shots. Never name something that is not in the shot.")
+
+
+def opener_lines(brief: dict) -> list[str]:
+    """Начала дня для сценариста: id и что в них видно."""
+    return [OPENER, *(f"- {x['id']}: {x['see']}" for x in brief["openers"])] if brief.get("openers") else []
 
 
 def scene_lines(brief: dict) -> list[str]:
@@ -108,6 +123,7 @@ def dynamic_prompt(brief: dict, n: int = 3) -> str:
     L = [f"Tomorrow: {brief['date']} ({brief.get('weekday', '')}). Write {n} candidates."]
     if brief.get("problem"):
         L.append(PROBLEM)
+    L += opener_lines(brief)
     L.append("\n## Scenes that can be shown tomorrow (`scene` is the id)")
     L += scene_lines(brief) or ["- (none)"]
     if brief.get("blocked"):
@@ -154,7 +170,7 @@ def params(cfg: dict, brand: dict, brief: dict) -> dict:
         "system": llm.system_blocks(static_prompt(cfg, brand, n)),
         "messages": [{"role": "user", "content": dynamic_prompt(brief, n)}],
         "output_config": {"effort": (ac.get("effort") or {}).get("writer", "medium"),
-                          "format": {"type": "json_schema", "schema": schema(cfg)}},
+                          "format": {"type": "json_schema", "schema": schema(cfg, brief)}},
     }
 
 
@@ -263,7 +279,7 @@ def to_script(c: dict, cfg: dict, day: dt.date, idx: int) -> dict:
         "problem": c.get("hook_mechanic") == "pain",       # ролик начинается с проблемы зрителя (agents/bank.problem_turn)
     }
     # сцена, под которую написаны строки: утром монтаж берёт её дубль (planner/story), критик видит, что в кадре
-    sc.update({k_: c[k_] for k_ in ("scene", "take", "place", "see", "scheme", "story_line") if c.get(k_)})
+    sc.update({k_: c[k_] for k_ in ("scene", "take", "place", "see", "scheme", "story_line", "opener") if c.get(k_)})
     if sc.get("scene"):
         sc["act3d"] = c.get("act3d") or False           # середину показывает эта 3D-сцена — строки 2 и 3 написаны под неё
     if c.get("story"):

@@ -101,7 +101,7 @@ def message_errors(script: dict) -> list[str]:
 
 def story_errors(script: dict, archive: list[dict]) -> list[str]:
     """Три строки — одна история (владелец 22.12): каждая — про то, что в кадре в эту секунду, развязка — не вчерашняя."""
-    from planner import story
+    from planner import problem, story
     from qc import claims, seen
     if not story.units_ok(script):
         return []
@@ -113,7 +113,7 @@ def story_errors(script: dict, archive: list[dict]) -> list[str]:
         errs.append(f"экран 2 «{two}»: чехол ещё открыт, а строка про закрытие")
     if "inside" in claims.claims(three):
         errs.append(f"экран 3 «{three}»: чехол уже закрыт, а строка про то, что внутри")
-    where = " ".join(filter(None, (*map(str, (script.get("place"), *(script.get("see") or ()))), *map(seen.about, script.get("take") or ()))))
+    where = " ".join(filter(None, (*map(str, (script.get("place"), *(script.get("see") or ()))), *map(seen.about, script.get("take") or ()), problem.where(script))))
     if script.get("scene"):                                  # сцена выбрана: вещь, которую называет строка, в ней есть
         errs += [f"экран {n} «{t}»: строка называет {x}, а в сцене {script['scene']} этого не видно"
                  for n, t in enumerate((one, two, three), 1) for x in claims.absent(t, where)]

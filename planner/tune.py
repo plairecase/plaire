@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 from audio import accents, pace
+from planner import first
 
 WEIGHT = {"pack": 1.6, "click": 0.8, "cut": 0.6}     # чего стоит удар на склейке: логотип, щелчок, остальные
 WEAK = 0.3                   # доля без удара (оценка ниже STRONG) почти не считается
@@ -47,7 +48,7 @@ def of(piece, st: dict | None) -> dict | None:
         return None
     p = st.get("pace")
     kind = pace.kind(getattr(piece, "feel", None), p["edges"]) if p else None
-    return {"marks": piece.marks, "weight": st.get("weight") or 0.0, "kind": kind, "rules": dict(p[kind]) if p else {},
+    return {"marks": piece.marks, "weight": st.get("weight") or 0.0, "kind": kind, "rules": first.rules(kind, dict(p[kind]) if p else {}),
             "room": getattr(piece, "room_s", None)}
 
 
@@ -121,7 +122,8 @@ def hits(props: dict, marks: list | None, sfx: list[dict], fps: int, late: float
     дубля, "pack", "click"}. late — насколько музыка в готовом файле звучит позже плана, с."""
     look = lambda x: accents.at(marks, x - late, accents.FRAME_S)                          # noqa: E731
     out = {"cuts": [], "more": [], "pack": False, "click": None}
-    for c in (props.get("clips") or [])[1:]:
+    clips = props.get("clips") or []
+    for c in clips[0 if clips and clips[0]["from"] else 1:]:       # перед чехлом ещё встанет кошелёк (planner/problem)
         if hidden(c):                                      # 3D-сцена идёт дальше — склейки не видно
             continue
         x = c["from"] / fps
