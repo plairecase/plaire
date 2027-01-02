@@ -47,6 +47,7 @@ from render import front as front_mod           # noqa: E402
 from render import stretch as stretch_mod       # noqa: E402
 from planner import story as story_mod         # noqa: E402
 from planner import first as first_mod         # noqa: E402
+from planner import remusic as remusic_mod     # noqa: E402
 from planner import scheme as scheme_mod       # noqa: E402
 from planner import trial as trial_mod         # noqa: E402
 from planner import tune as tune_mod           # noqa: E402
@@ -976,6 +977,15 @@ def main(argv=None) -> int:
     # ИИ-агенты (задание 17.12): «--scripts agents:2026-12-18» — ролик по сценарию агентов (chosen/<дата>.json);
     # пока агенты не включены владельцем (этапы 1–2) — тест в Done/_agents_TEST, не в папку дня
     agents_cfg = cfg.get("agents") or {}
+    swap_ = remusic_mod.parse(args.scripts)               # тот же ролик на другой музыке (planner/remusic, владелец 02.01)
+    if swap_ and not preview:
+        raise SystemExit("Другая музыка: только предпросмотром — preview:agents:ГГГГ-ММ-ДД:other")
+    if swap_:
+        args.scripts = f"agents:{swap_[0]}"
+        swap_ = remusic_mod.read(drive, cfg, *swap_)
+        cfg = remusic_mod.modes(cfg, swap_)
+        seen_mod.smooth(swap_["smooth"])
+        print(f"  другая музыка: всё как в {swap_['film']}, кроме песни", flush=True)
     agents_src = agents_source(args.scripts)
     agents_arg = agents_src == "day"
     trial = trial_mod.parse(args.scripts)                  # пробы на разной музыке: только в них действует preview новых правил
@@ -1059,6 +1069,8 @@ def main(argv=None) -> int:
     if not args.local:
         if drive.read_json(f"{dcfg['state']}/holiday/xmas_2026.json", None) != xmas_mod.load_plan():   # копия плана
             drive.write_json(f"{dcfg['state']}/holiday/xmas_2026.json", xmas_mod.load_plan())
+    if swap_:
+        shots, used_all = remusic_mod.shots(shots, swap_), {**used_all, "days": remusic_mod.days(used_all.get("days", []), swap_)}
     print(f"Годных планов: {len(shots)}; seed {seed}", flush=True)
 
     # --- замер положения чехла по реальным кадрам (для хука и финала премиума)
@@ -1217,6 +1229,12 @@ def main(argv=None) -> int:
     def line_up(sc_: dict) -> None:
         """Очередь треков под этот ролик: проба — трек того характера, который просили; ролик по сценарию — темп сценария
         (visual_pack.pace) чуть поднимает подходящие треки, разнообразие важнее (audio/variety.WISH)."""
+        if swap_:
+            ready_ = remusic_mod.tracks(queue_, {n_: mentry(n_) for n_ in queue_}, swap_)
+            print("  другая музыка: очередь — " + ", ".join(f"{n_} ({remusic_mod.bpm(mentry(n_)) or 0:.0f})" for n_ in ready_[:5]), flush=True)
+            tracks_pool[:] = [n_ for n_ in ready_ if n_ not in broken][::-1]
+            pinned_[:] = ready_                          # прежняя песня не вернётся, даже если остальные не подойдут
+            return
         want_ = sc_.get("try_track")
         pinned_.clear()
         if want_:
@@ -2501,6 +2519,8 @@ def main(argv=None) -> int:
             bc_ = c3.get("blender", {})
             twin_ = bool(bc_.get("twin") or (preview and bc_.get("twin_preview")))      # в тестовых прогонах — раньше
             ctx.lib3d = daily_clips(man3, twin_)
+            if swap_:
+                ctx.lib3d = remusic_mod.clips(ctx.lib3d, swap_)
             story_mod.use(ctx.lib3d)
             if twin_:
                 print(f"  новый 3D-чехол: {sum(k in (man3.get('twin') or {}) for k in ctx.lib3d)} клипов", flush=True)
@@ -2766,6 +2786,8 @@ def main(argv=None) -> int:
                 chosen_ = evening_a.morning_stock(drive, cfg, now.date()) or chosen_
             except Exception as e:                       # noqa: BLE001 — запас не должен ронять ролик дня
                 print(f"  запас сценариев: не вышло ({type(e).__name__}: {str(e)[:120]}) — шаблон daily_format", flush=True)
+        if swap_ and ((chosen_ or {}).get("script") or {}).get("id") != swap_["script"]:
+            raise SystemExit(f"Другая музыка: сценария {swap_['script']} на {a_day} уже нет — на этот день выбран другой")
         if agents_note:
             pass
         elif chosen_ and chosen_.get("script"):
@@ -2775,15 +2797,15 @@ def main(argv=None) -> int:
             state_a = {"shots": shots, "used": used_all, "archive": [], "bank": {}}
             sc_0 = dict(chosen_["script"])
             try:                                          # цвет чехла — через день: вчерашний ролик теперь известен
-                sc_0 = bank_mod.alternate(cfg, state_a, day_a, sc_0)
+                sc_0 = sc_0 if swap_ else bank_mod.alternate(cfg, state_a, day_a, sc_0)
                 if sc_0["color"] != chosen_["script"]["color"]:
                     print(f"  вчера был чехол того же цвета — сценарий {sc_0['id']} собираем с чехлом {sc_0['color']}", flush=True)
             except Exception as e:                       # noqa: BLE001
                 print(f"  цвет чехла не сменился: {type(e).__name__}: {str(e)[:120]}", flush=True)
-            sc_a = agents_fallback(sc_0, df_a.scripts_for(now.date(), shots, days_a))
+            sc_a = sc_0 if swap_ else agents_fallback(sc_0, df_a.scripts_for(now.date(), shots, days_a))
             try:                                          # сценарий не встанет — сначала шутка из запаса, потом шаблон
                 state_a["bank"] = (None if args.local else drive.read_json(f"{dcfg['state']}/{bank_mod.MEMORY}", None)) or {}
-                sp_a = bank_mod.spare(cfg, state_a, day_a, sc_a)
+                sp_a = None if swap_ else bank_mod.spare(cfg, state_a, day_a, sc_a)
                 if sp_a:
                     sc_a["fallback"] = {**sp_a, **({"fallback": sc_a["fallback"]} if sc_a.get("fallback") else {})}
             except Exception as e:                       # noqa: BLE001
@@ -3632,6 +3654,8 @@ def main(argv=None) -> int:
                     have_ = WORK / "peek" / "done" / f"{dcfg['done']}/{at_}/{made_.name}".replace("/", "__")
                     have_.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(made_, have_)
+                if swap_:
+                    print("  " + remusic_mod.told(swap_, at_, manifest["items"][i_], Path(str(r["plan"].track_path)).name), flush=True)
         if any(r.get("style") for r in results):
             # стиль против профиля референсов: 2–4 строки в отчёт; дрейф за 14 дней — только настоящие ролики дня
             try:

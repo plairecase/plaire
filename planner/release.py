@@ -430,6 +430,38 @@ def refresh(drive, cfg: dict, date: str, one: Ready, log=print) -> bool:
     return True
 
 
+def swap(drive, cfg: dict, date: str, one: Ready, log=print) -> str | None:
+    """Сегодняшний ролик уже в папке дня, а на день поставили другой (владелец 02.01: «Поменяй музыку на ролике 2 января») → новый
+    файл и описания в ту же папку, в памяти и манифесте — он вместо прежнего. Выложенный не трогаем: в папке остаётся то, что увидели
+    люди. → почему не вышло; None — заменили или менять нечего."""
+    d = cfg["drive"]
+    at, mem = f"{d['state']}/manifests/{date}.json", f"{d['state']}/used.json"
+    man = drive.read_json(at, None) or {}
+    was = [i for i in _items(man, date) if PREVIEW.fullmatch(str(i.get("film") or ""))]
+    if len(was) != 1:                                              # ролика ещё нет (положит ночной запуск) или он не из превью
+        return None
+    old, (folder, file) = was[0], was[0]["files"]["music"].rsplit("/", 1)
+    out = f"{d['done']}/{folder}"
+    if published(drive, out):
+        return f"{folder}: прежний ролик уже выкладывают — не меняю"
+    if bool(voice.label(cfg, old.get("voice"))) != ("ai_voice" in one.caps):
+        return f"{folder}: у одного из роликов метка голоса — такую замену делаем руками"
+    src, size = master(drive, cfg, one)
+    with tempfile.TemporaryDirectory() as td:
+        for k, text in one.caps.items():
+            (Path(td) / TEXTS[k]).write_text(text + "\n", encoding="utf-8")
+        drive.upload_dir(Path(td), out)
+    drive.copy(src, f"{out}/{file}")
+    if not _arrived(drive, out, file, size):
+        raise RuntimeError(f"{file} скопировался не целиком")
+    row, new = {**one.item(folder), "metrics": old.get("metrics")}, one.memory()
+    used = drive.read_json(mem, {"days": []})
+    drive.write_json(mem, {**used, "days": [new if (x.get("date"), x.get("film")) == (date, old["film"]) else x for x in used.get("days") or []]})
+    drive.write_json(at, {**man, "items": [row if x is old else x for x in man["items"]]})
+    log(f"«{one.name}» → {out} вместо «{old['film']}»: {size / 1e6:.1f} МБ")
+    return None
+
+
 def recall(drive, cfg: dict, date: str, one: Ready, log=print) -> bool:
     """В папке дня лежит новая сборка фильма → память и манифест дня рассказывают о ней: по ним соседние дни выбирают дубли
     и 3D-сцены. Прежнюю сборку уже публиковали — в папке осталась она, и запись о ней верна. Запись — не ролик: не
@@ -789,7 +821,8 @@ def check(drive, cfg: dict, today: dt.date, work: Path, only=None) -> list[str]:
     if not left:
         print("готовых роликов впереди не назначено (config.releases)")
     used = drive.read_json(f"{d['state']}/used.json", {"days": []})
-    said = [c for x in (used.get("days") or [])[-10:] if x.get("film") not in left.values() for c in x.get("caption_texts") or []]
+    rows = [x for x in (used.get("days") or [])[-10:] if x.get("film") not in left.values()]
+    said = [c for x in rows if x.get("date") not in left for c in x.get("caption_texts") or []]
     laid, bad = _shelf(drive, cfg), every.keys() - left.keys()
     for date in bad:
         x = laid.get(date) or {}
@@ -825,6 +858,8 @@ def check(drive, cfg: dict, today: dt.date, work: Path, only=None) -> list[str]:
                 if at := posted.when(drive, jid):
                     posted.settle(drive, cfg, name, at.date().isoformat())       # в память — и второй раз не выйдет
                 raise Off("владелец уже выложил его из папки проб — на этот день нужен другой ролик")
+            # в папке этого дня — прежняя сборка того же сценария (planner/remusic): описание у них одно, это не повтор
+            said += [c for x in rows if x.get("date") == date and x.get("hooks") != one.memory().get("hooks") for c in x.get("caption_texts") or []]
             got = got + bad_captions(one.caps, one.screens, said)
         except Exception as e:                                     # noqa: BLE001 — остальные ролики проверяем всё равно
             print(f"{date} «{name}»: {_why(e)}", flush=True)
@@ -855,6 +890,8 @@ def check(drive, cfg: dict, today: dt.date, work: Path, only=None) -> list[str]:
         if now in copies and now not in bad:
             refresh(drive, cfg, now, fine[now])                    # ночной запуск успел положить прежнюю сборку
         recall(drive, cfg, now, fine[now])
+    elif now in fine and now not in bad and (no := swap(drive, cfg, now, fine[now])):
+        errs.append(f"{left[now]}: {no}")
     more = shelve(drive, cfg, today, bad)
     clear(drive, cfg, today)
     for e in more:
