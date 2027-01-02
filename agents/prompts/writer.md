@@ -109,6 +109,14 @@ the fewer and shorter its words, the bigger the code sets it. Best is 3–5 shor
 - Never promise more than the open case shows.
 Already used, for the FORM only: "Stop calling / it a wallet." · "You never / plan ahead." · "Red flag / or green flag?"
 
+<!-- first -->
+Half of the viewers leave in the first second, so line 1 and the first frame together must already be a situation the viewer
+recognises. In tomorrow's video the flap is moving from the very first frame and the condoms are in view after half a second.
+`hook` is about the VIEWER: a habit, a nuisance, a question, a choice ("Condoms in / your wallet?", "Stop calling / it a wallet.").
+A description or an announcement of the product never opens a video ("Soft to / the touch.", "Elegant, slim / and practical.",
+"Introducing:"). Where the footage has little room, 4 words at most.
+<!-- /first -->
+
 For every candidate write 6 hook options with the candidate's hook mechanic, pick the strongest as `hook`, and give a
 different `hook_backup` (used if the first one turns out too close to a recent video). All of them open the same question,
 so `inside` and `click` answer every one of them. Hook mechanics: question, pain (a problem the viewer has), fact (a

@@ -29,6 +29,7 @@ from agents import checks as chk  # noqa: E402
 from agents import scenes as scenes_mod  # noqa: E402
 from agents import similarity as sim  # noqa: E402
 from audio import live_voice  # noqa: E402
+from planner import first as first_mod  # noqa: E402
 from planner import scheme, voice  # noqa: E402
 
 
@@ -102,6 +103,7 @@ def load_state(drive, cfg: dict, day: dt.date | None = None) -> dict:
                      "agents/trends.json", "agents/reference_notes.json", "agents_budget.json", bank.MEMORY, "calendar.json"):
             drive.soon("read_json", f"{st}/{name}")
     scheme.use(cfg)                                      # с чего ролик может начаться — как утром
+    first_mod.use(cfg)                                       # и первая секунда (бриф 01.01.2027)
     index = drive.read_json(f"{st}/clips_index.json", {})
     shots = load_shots(index, cfg) if index else []
     try:                                                 # 3D-сцены, которые бывают серединой ролика, — те же, что утром
@@ -250,7 +252,13 @@ def run_writer_critic(client, spend: llm.Spend, cfg: dict, state: dict, day: dt.
                f"заблокировано ротацией: {', '.join(brief['blocked']) or 'нет'}"
                + ("; нужен studio3d (не было неделю)" if brief["need_studio3d"] else ""))
     if opts["scenes"]:
+        for x in (state.get("stats") or {}).get("starts") or []:
+            log.append(f"Статистика, {x}")
         log.append("Сцены на завтра: " + ", ".join(f"{x['id']} ({x['color']})" for x in opts["scenes"]))
+        if early := [x["id"] for x in opts["scenes"] if x.get("early")]:
+            log.append("Первая секунда: отдохнули только перчатки — взяты самые давние сцены из жизни: " + ", ".join(early))
+    if first_mod.why():
+        log.append(f"Первая секунда: сценарий по старым правилам — {first_mod.why()}")
     out = {"date": day.isoformat(), "created": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
            "winner": None, "script": None, "candidates": [], "eliminated": [], "shoot": opts["shoot"],
            "ideas_for_editor": [], "critic": None, "refined": False}

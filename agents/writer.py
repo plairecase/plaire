@@ -20,6 +20,7 @@ from pathlib import Path
 from agents import formats as fm
 from agents import critic, llm
 from agents import scenes as filmed
+from planner import first
 
 ROOT = Path(__file__).resolve().parent.parent
 MECHANICS = ("question", "pain", "fact", "pov", "comparison", "bold_claim", "objection")
@@ -65,6 +66,7 @@ def static_prompt(cfg: dict, brand: dict, n: int = 3) -> str:
         ws = "any scene" if "any" in (f.get("worlds") or ["any"]) else "only " + ", ".join(fm.WORLD_EN.get(w, w) for w in f["worlds"])
         lines.append(f"- {fid} ({ws}): {f.get('how', '')}")
     tmpl = llm.section((ROOT / "agents/prompts/writer.md").read_text(encoding="utf-8"), "voice", critic.voiced(cfg))
+    tmpl = llm.section(tmpl, "first", first.on())
     return tmpl.format(n=n, facts=facts, forbidden=", ".join(brand["forbidden_phrases"]),
                        unverified=", ".join(brand["unverified_claims"]),
                        forbidden_tags=", ".join(brand["forbidden_hashtags"]), formats="\n".join(lines))

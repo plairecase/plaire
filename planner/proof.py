@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import math
 
+from planner import first as first_mod
 from planner import scheme
 from qc import inside
 
@@ -155,5 +156,7 @@ def measure(plan, shots_by_id: dict, fps: int) -> dict:
         why.append(f"внутри чехла видно {seen:.2f} с в первые {window:.0f} с (нужно ≥ {inside.MIN_RUN:.0f} с)")
     if flow is not None and flow < inside.FLOW_MIN:
         why.append(f"хук без движения: поток {flow:.1f} % кадра/с < {inside.FLOW_MIN:.1f}")
+    if first_mod.on() and (bad := first_mod.check(plan, fps)["why"]):
+        why.append(f"первая секунда: {bad}")
     return {"inside_s": round(seen, 2), "first_s": None if first is None else round(first, 2),
             "hook_flow": flow, "ok": not why, "why": "; ".join(why) or None}

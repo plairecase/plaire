@@ -46,6 +46,7 @@ from planner import lines as lines_mod       # noqa: E402
 from render import front as front_mod           # noqa: E402
 from render import stretch as stretch_mod       # noqa: E402
 from planner import story as story_mod         # noqa: E402
+from planner import first as first_mod         # noqa: E402
 from planner import scheme as scheme_mod       # noqa: E402
 from planner import trial as trial_mod         # noqa: E402
 from planner import tune as tune_mod           # noqa: E402
@@ -984,6 +985,8 @@ def main(argv=None) -> int:
     tune = tune_mod.settings(cfg, bool(trial))             # музыка ведёт монтаж (бриф 31.12); None — всё как раньше
     if scheme_mod.use(cfg, bool(trial)):
         print("  схемы ролика: включены — чехол открывают, достают или он раскрыт с первого кадра", flush=True)
+    if first_mod.use(cfg, bool(trial and trial.get("first"))):       # бриф 01.01.2027: событие с первого кадра, место, строка, короче
+        print(f"  первая секунда: внутри видно не позже {first_mod.get('inside_by_s')} с, ролик {first_mod.get('total_s')} с", flush=True)
     say = trial_mod.voice(cfg, trial)                      # озвучка (бриф 31.12, planner/voice); None — её нет
     if agents_src and not (daily and agents_cfg.get("enabled")):
         folder = "_agents_TEST"
@@ -1209,13 +1212,17 @@ def main(argv=None) -> int:
     edges_ = ((tune or {}).get("pace") or {}).get("edges") or pace_mod.EDGES
     kinds_ = {n_: pace_mod.of_track(mentry(n_), edges_) for n_ in tracks_pool} if tune else {}
 
+    pinned_: list[str] = []                              # проба на названном треке: другие не берём
+
     def line_up(sc_: dict) -> None:
         """Очередь треков под этот ролик: проба — трек того характера, который просили; ролик по сценарию — темп сценария
         (visual_pack.pace) чуть поднимает подходящие треки, разнообразие важнее (audio/variety.WISH)."""
         want_ = sc_.get("try_track")
+        pinned_.clear()
         if want_:
             ctx.tune = {**tune, "only": want_ if want_ in pace_mod.KINDS else None} if tune else None
             ready_ = trial_mod.queue(want_, queue_, kinds_)
+            pinned_.extend(trial_mod.pinned(want_, ready_))
             print(f"  проба «{want_}»: треков {len(ready_)}", flush=True)
             tracks_pool[:] = [n_ for n_ in ready_ if n_ not in broken][::-1]
         elif tune and tune.get("pace"):
@@ -1239,7 +1246,7 @@ def main(argv=None) -> int:
             return least_words()
         vocal_seen = 0                                   # треков со словами за этот вызов
         if not tracks_pool and not quiet_:               # треков меньше, чем роликов — повторяем
-            tracks_pool.extend(t for t in all_tracks if t not in broken)
+            tracks_pool.extend(t for t in all_tracks if t not in broken and (not pinned_ or t in pinned_))
         while tracks_pool:
             name = tracks_pool.pop()
             try:
@@ -2696,6 +2703,7 @@ def main(argv=None) -> int:
                 "motion_style": getattr(p, "motion_style", None), "text_motion": getattr(p, "text_motion", None),
                 **tune_mod.brief(getattr(p, "hits", None), (getattr(p, "tuned", None) or {}).get("kind")),
                 **({"voice": voice_mod.brief(p.voice)} if getattr(p, "voice", None) else {}),
+                **({"first": first_mod.record(p, p.props["fps"])} if getattr(p, "script", None) else {}),
                 "beats_timeline": [{"role": c.get("role"), "from_s": round(c["from"] / p.props["fps"], 2),
                                     "dur_s": round(c["durationInFrames"] / p.props["fps"], 2),
                                     # видимая склейка (у наезда/свайпа с перекрытием — в конце перекрытия): калибровка
@@ -2991,6 +2999,7 @@ def main(argv=None) -> int:
         tries = max(1, len(all_tracks) if room is None else len(tracks_pool)) if mode_ == "music" else 1
         keep = None                                       # повтор из-за кадров — трек тот же
         looked, since, built = [], 0, None                # музыка ведёт: что собралось на просмотренных треках
+        many_ = min(tune_mod.TRACKS, len(pinned_) or tune_mod.TRACKS)
         for k_ in range(tries):
             # 17.12: на каждый повтор подбора кадров брался новый трек — треки без слов ушли на неудачные попытки,
             # ролик вышел с треком со словами. Новый трек — только когда мешает сам трек (темп, длина)
@@ -3020,7 +3029,7 @@ def main(argv=None) -> int:
                     tried.append(str(e)[:160])
                 if looked:                                # уже есть собранный: ещё трек или лучший из просмотренных
                     since += 1
-                    if len(looked) + since < tune_mod.TRACKS and k_ + 1 < tries:
+                    if len(looked) + since < many_ and k_ + 1 < tries:
                         continue
                     break
                 # длина бита = доли × темп: на медленном треке кадр может не хватить по длине → другой трек
@@ -3106,7 +3115,7 @@ def main(argv=None) -> int:
                 hit_ = tune_mod.hits(built.props, track.marks, built.sfx, ctx.fps)
                 looked.append((tune_mod.rank(hit_), -len(looked), built, track, tpath))
                 print(f"  {track.title}: {tune_mod.line(hit_)}", flush=True)
-                if not tune_mod.met(hit_) and len(looked) + since < tune_mod.TRACKS and k_ + 1 < tries:
+                if not tune_mod.met(hit_) and len(looked) + since < many_ and k_ + 1 < tries:
                     continue                              # склейки не легли на удары — следующий трек, не больше трёх
             break
         if room is not None and not looked and (track is None or built is None):
@@ -3168,7 +3177,7 @@ def main(argv=None) -> int:
     ctx.story = story_mod.settings(cfg, preview)
     if ctx.story is not None:
         ctx.story.update(tr3d=tr_past if tr_cfg["enabled"] and hybrid_on else None,
-                         **story_mod.memory(used_all.get("days", []), seen_on))
+                         **story_mod.memory(used_all.get("days", []), seen_on, shots))
         print("  одна история: включена — открывают → внутри → щелчок → упаковка с логотипом", flush=True)
 
     def tr3d_day(built) -> dict | None:
@@ -3241,6 +3250,7 @@ def main(argv=None) -> int:
     models_all = ctx.models
     for vi, (style, purpose) in enumerate(want):
         ctx.models = models_all                           # 3D-модель могла быть снята падением рендера прошлого слота
+        first_mod.again()                                 # прошлый ролик мог отступить к старым правилам начала
         render_fail = 0
         ctx.force3d = force_slots[vi] if vi < len(force_slots) else (force_slots[-1] if force_slots else [])
         best = None
@@ -3266,6 +3276,12 @@ def main(argv=None) -> int:
                 print(f"  план {scripts[vi]['id']} упал: {crash_note(ex)}", flush=True)
                 scripts[vi] = after_crash(scripts[vi], render_fail)
                 continue
+            if not p and scripts and best is None and first_mod.on():
+                # ворот первой секунды не прошёл ни один сценарий цепочки — этот ролик по старым правилам: день без ролика хуже
+                first_mod.retreat(str(([*skipped, *gate_skips] or ["нет кадров"])[-1])[:200])
+                scripts[vi] = head_scripts[vi]
+                print(f"  первая секунда: не вышло — собираю {scripts[vi]['id']} по старым правилам ({first_mod.why()})", flush=True)
+                p = make_script_plan(vi)
             if not p and scripts and ctx.gates and not ctx.gates.get("relaxed") and gate_skips:
                 # Блок 1: ни один сценарий цепочки не прошёл ворота (нет хука-доказательства / хука с движением) —
                 # лучше ролик с пометкой «не публиковать», чем день без ролика
@@ -3286,6 +3302,7 @@ def main(argv=None) -> int:
                         best["errors"].append("_CHECK: " + ("; ".join(vb_.get("issues", [])[:3]) or "посмотреть ролик"))
                         no_publish(best, "режиссёр ❌, пересборка по его правкам не собралась")
                 break
+            first_mod.mark(p)
             wname = f"{len(results) + 1:02d}_{p.template}_{p.purpose}__a{attempt + 1}"
             tried.append(wname)
             if render_fail:
@@ -3582,6 +3599,8 @@ def main(argv=None) -> int:
                 # был ли голос и почему: потолок за неделю (planner/voice.full) и сравнение удержания (agents/stats)
                 **({"voice": [voice_mod.brief(r["plan"].voice) for r in rs if getattr(r["plan"], "voice", None)]}
                    if any(getattr(r["plan"], "voice", None) for r in rs) else {}),
+                # первая секунда: место хука (перчатки и студия — раз в неделю) и старое начало против нового (agents/stats)
+                **({"first": first_mod.record(rs[0]["plan"], rs[0]["plan"].props["fps"])} if rs and getattr(rs[0]["plan"], "script", None) else {}),
                 "framings": [x for r in rs for x in r.get("framings", [])],
                 "segments": [f"{sg.file_id}#{sg.src_start:.2f}-{sg.src_start + sg.src_dur:.2f}"
                              for r in rs for sg in r["plan"].segments],
@@ -3743,6 +3762,7 @@ def main(argv=None) -> int:
               "- визуально (Claude): " + ("—" if not r.get("visual") else
                                           ("✅" if r["visual"]["pass"] else "❌ " + ", ".join(r["visual"]["failed"]))
                                           + ("; " + "; ".join(r["visual"].get("issues", [])[:3]) if r["visual"].get("issues") else "")),
+              *(f"- {x_}" for x_ in first_mod.report(p, p.props["fps"])),
               *([f"- ворота (Блок 1): внутри чехла видно {p.proof['inside_s']} с в первые 3 с (с {p.proof['first_s']} с), "
                  f"движение хука {p.proof['hook_flow']} % кадра/с — " + ("✅" if p.proof["ok"] else "❌ " + str(p.proof["why"]))]
                 if getattr(p, "proof", None) else []),

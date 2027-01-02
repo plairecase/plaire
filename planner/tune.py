@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 from audio import accents, pace
+from planner import first
 
 WEIGHT = {"pack": 1.6, "click": 0.8, "cut": 0.6}     # чего стоит удар на склейке: логотип, щелчок, остальные
 WEAK = 0.3                   # доля без удара (оценка ниже STRONG) почти не считается
@@ -47,7 +48,7 @@ def of(piece, st: dict | None) -> dict | None:
         return None
     p = st.get("pace")
     kind = pace.kind(getattr(piece, "feel", None), p["edges"]) if p else None
-    return {"marks": piece.marks, "weight": st.get("weight") or 0.0, "kind": kind, "rules": dict(p[kind]) if p else {},
+    return {"marks": piece.marks, "weight": st.get("weight") or 0.0, "kind": kind, "rules": first.rules(kind, dict(p[kind]) if p else {}),
             "room": getattr(piece, "room_s", None)}
 
 

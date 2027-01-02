@@ -65,7 +65,8 @@ def remembered(it: dict, date: str, tracks: list[str] = ()) -> dict:
             "templates": [it.get("template")], "formats": [it.get("format")], "worlds": [it.get("world")],
             "tracks": [track] if track else [], "music": [{"track": track, "start": (it.get("music") or {}).get("start_s")}] if track else [],
             "framings": [], "segments": clips, "text_behind": [False], "sfx": [], "mid3d": ["scene"] if lib else [],
-            "scenes3d": [re.sub(r"_(cognac|black)$", "", x) for x in lib], "tr3d": []}
+            "scenes3d": [re.sub(r"_(cognac|black)$", "", x) for x in lib], "tr3d": [],
+            **({"first": it["first"]} if it.get("first") else {})}
 
 
 def _lines(p: dict) -> list[str]:
