@@ -307,8 +307,12 @@ def _in(s: dict, x: float, d: float) -> bool:
 
 
 def _true(b: dict, s: dict, x: float, d: float) -> bool:
-    """Кадр показывает то, что говорит надпись бита (qc/claims — та же проверка, что по готовому ролику)."""
-    return all(claims_mod.shot_ok(c, s["shot"], x, x + d) for c in claims_mod.claims(_text(b)))
+    """Кадр показывает то, что говорит надпись бита (qc/claims — та же проверка, что по готовому ролику). И вещь, которую она
+    называет: «A condom case in my bag.» — над сумкой, а не над студией (проба на 7 января: сумка была в хуке и в конце, а под
+    самой строкой — пустой стол)."""
+    t = _text(b)
+    return all(claims_mod.shot_ok(c, s["shot"], x, x + d) for c in claims_mod.claims(t)) \
+        and not claims_mod.absent(t, seen.about(s["file"]["name"]))
 
 
 def _twins(a: dict, b: dict) -> bool:

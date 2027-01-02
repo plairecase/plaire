@@ -120,6 +120,32 @@ def test_remembered_cuts_do_not_change_the_chain(monkeypatch):
     assert ("один дубль", "take") in mids and ("из разных", "cut") in mids                  # оба пути пройдены
 
 
+@pytest.mark.parametrize("mid,only", [("In my bag.", {"a", "b"}), ("A condom case.", {"a", "b", "so"})])
+def test_a_line_that_names_a_thing_stands_over_that_thing(monkeypatch, mid, only):
+    """Проба на 7 января: «A condom case in my bag.» стояла над студией — сумка была только в хуке и в конце."""
+    about = {"so": "a light studio table", "sc": "a light studio table"}
+    monkeypatch.setattr(seen, "about", lambda name: about.get(name.split(".")[0], "a white table with a black handbag"))
+    short, closing = "cccc" + "oo" + "i" * 8, "i" * 20 + "oooo" + "c" * 12
+    shots = [take("a", short), take("b", closing), studio("so", "i" * 20), studio("sc")]
+    got = story.cast(script(mid=mid), shots, ctx(shots), 0.5, 120)
+    assert got["ok"] and got["chosen"][1]["shot"]["file"]["id"] in only
+    sc = script(mid=mid)
+    b2, so = sc["beats"][1], shots[2]
+    assert story._true(b2, so, so["shot"]["start"], 2.0) == ("so" in only)
+
+
+def test_a_thing_is_looked_for_under_its_own_line(monkeypatch):
+    from qc import claims
+    p = build([take("a", WHOLE), studio()], script(mid="In my bag."))
+    by = {"a": take("a", WHOLE)["shot"]}
+    by = {v["id"]: v for v in by.values()}
+    monkeypatch.setattr(seen, "about", lambda name: "a table with a handbag")
+    assert not any("сумку" in x for x in claims.check(p, by, 30))
+    p.segments[1].name = "studio.mov"                                                       # под строкой — другая съёмка
+    monkeypatch.setattr(seen, "about", lambda name: "a studio table" if name == "studio.mov" else "a table with a handbag")
+    assert [x for x in claims.check(p, by, 30) if "сумку" in x and "под ней" in x]
+
+
 def test_hook_stays_where_it_was_when_the_take_starts_too_late_for_a_clean_join():
     p = build([take("a", WHOLE)])
     segs = real(p)

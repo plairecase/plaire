@@ -189,13 +189,16 @@ def check(plan, shots_by_id: dict, fps: int) -> list[str]:
     for sc in props.get("screens") or []:
         txt = (sc.get("text") or "").replace(" / ", " ")
         cl = claims(txt)
-        if not cl or sc.get("role") == "loop":
+        named = absent(txt, " ")                              # вещи, которые строка называет: должны быть в кадре под ней
+        if not (cl or named) or sc.get("role") == "loop":
             continue
         f0, f1 = sc["from"], sc["from"] + sc["durationInFrames"]
         mid = (f0 + f1) / 2
         k = next((i for i, c in enumerate(clips) if c["from"] <= mid < c["from"] + c["durationInFrames"]), None)
         if k is None or k >= len(plan.segments):
             continue
+        own = seen.about(plan.segments[k].name)
+        bad += [f"«{txt}» — надпись называет {x}, а в кадре под ней этого не видно" for x in absent(txt, own) if x not in absent(txt, where)]
         st = next((x for x in stages if x["from"] <= mid < x["from"] + x["durationInFrames"]), None)
         sg = plan.segments[k]
         for c in cl:
