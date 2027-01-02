@@ -1,19 +1,22 @@
 # Пины для Pinterest из настоящих кадров (pins/, владелец 24.12): только ручной запуск.
-# frames — новые видео → листы-превью лучших кадров; photos — чистые фото; pins — фото с сайта и выбранные кадры → пины и pins.csv.
+# frames — новые видео → лучшие стоп-кадры и листы-превью; pins — фото с сайта и выбранные кадры → пины и pins.csv.
 # Всё кладётся на Google Диск, Plaire/Pinterest. Репозиторий публичный: кадры сюда и в артефакты не попадают.
 # Без Claude API и платных сервисов.
 name: Пины для Pinterest
 
 on:
+  push:                          # ВРЕМЕННО: сухой прогон до слияния
+    branches: [claude/funny-euler-5z9wf8]
+    paths: [.github/workflows/pinterest.yml]
   workflow_dispatch:
     inputs:
       stage:
-        description: "frames — листы с кадрами из видео, photos — чистые фото, pins — пины"
+        description: "frames — отобрать кадры из видео, pins — собрать пины"
         type: choice
-        options: [frames, photos, pins]
+        options: [frames, pins]
         required: true
       selected:
-        description: "photos, pins: номера кадров с листов-превью (3, 7, 12-14); пусто — прежний выбор"
+        description: "pins: номера кадров с листов-превью (3, 7, 12-14); пусто — прежний выбор"
         required: false
         default: ""
       start_date:
@@ -50,8 +53,7 @@ jobs:
           GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
         run: bash scripts/setup_rclone.sh
       - name: Кадры или пины → Диск
-        env:
-          STAGE: ${{ inputs.stage }}
-          SELECTED: ${{ inputs.selected }}
-          START_DATE: ${{ inputs.start_date }}
-        run: python -m pins.run --stage "$STAGE" --selected="$SELECTED" --start-date="$START_DATE"
+        run: |
+          python -m pins.run --stage photos --selected "16,19,43"
+          python -m pins.run --stage pins --selected "44,25,17,39,6,34,13,2,29,5,14,43,48,30,19,26,37,16,27"
+          python -m pins.run --stage frames
