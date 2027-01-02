@@ -1,6 +1,7 @@
 """Тот же ролик на другой музыке (planner/remusic). Владелец 02.01.2027: «Поменяй музыку на ролике 2 января»."""
 import datetime as dt
 import types
+from pathlib import Path
 
 import pytest
 
@@ -9,11 +10,12 @@ from planner import release, remusic
 from scripts import make_videos as mv
 from tests.test_release import DATES, PV_DAY, Disk, CFG  # noqa: F401
 
+ROOT = Path(__file__).resolve().parents[1]
 OLD = {"made": "_agents_TEST/130",
        "item": {"script_id": "2027-01-02_bank_softtouch_cognac", "beat_grid_bpm": 125.4, "beats_timeline": [{"cut_s": 0.0}, {"cut_s": 2.87}, {"cut_s": 4.8}],
                 "cast": [{"file": "IMG_1278.mov", "in": 0.4, "shot": "ID1#0"}, {"file": "IMG_1440~slow.mp4", "in": 1.9, "shot": "ID2#0"},
                          {"file": "lib3d/sc_st_wave_cognac.mp4", "in": 0.0, "shot": "lib3d:sc_st_wave_cognac"}]},
-       "memory": {"tracks": ["old.mp3"], "first": {"on": False}, "segments": ["ID1#0.40-3.27", "ID2#1.90-3.81", "ID1#4.28-6.19"]}}
+       "memory": {"tracks": ["old.mp3"], "music": [{"track": "old.mp3", "start": 5.7, "pace": "medium"}], "first": {"on": False}, "segments": ["ID1#0.40-3.27", "ID2#1.90-3.81", "ID1#4.28-6.19"]}}
 
 
 def test_the_argument():
@@ -55,15 +57,25 @@ def grid(bpm):
 
 def test_song_of_the_same_pace_goes_first():
     """Тот же темп — те же места склеек; прежняя песня не вернётся."""
-    ent = {"slow.mp3": grid(90), "near.mp3": grid(124), "old.mp3": grid(125.4), "half.mp3": grid(63)}
+    ent = {"slow.mp3": grid(90), "near.mp3": grid(124), "old.mp3": grid(125.4), "half.mp3": grid(63), "close.mp3": grid(118)}
     was = remusic.old(OLD, "other")
-    assert remusic.tracks(["slow.mp3", "old.mp3", "none.mp3", "near.mp3", "half.mp3"], ent, was) == ["near.mp3", "half.mp3", "slow.mp3", "none.mp3"]
+    assert remusic.tracks(["slow.mp3", "old.mp3", "close.mp3", "none.mp3", "near.mp3", "half.mp3"], ent, was) == ["near.mp3", "half.mp3", "close.mp3"]
+    assert remusic.tracks(["slow.mp3", "old.mp3", "none.mp3"], ent, was) == ["slow.mp3", "none.mp3"]      # близких нет — любая другая
     assert remusic.tracks(["slow.mp3", "near.mp3"], ent, remusic.old(OLD, "SLOW")) == ["slow.mp3"]
     with pytest.raises(SystemExit):
         remusic.tracks(["slow.mp3", "old.mp3"], ent, remusic.old(OLD, "old"))
     taken = {**was, "busy": {"near.mp3"}}                                                     # стоит на другом дне
-    assert remusic.tracks(["slow.mp3", "near.mp3", "half.mp3"], ent, taken) == ["half.mp3", "slow.mp3"]
+    assert remusic.tracks(["slow.mp3", "near.mp3", "half.mp3"], ent, taken) == ["half.mp3"]
     assert remusic.tracks(["near.mp3", "old.mp3"], ent, taken) == ["near.mp3"]                # других нет — лучше она, чем ничего
+
+
+def test_a_song_of_the_same_character():
+    """Вторая проба 02.01: песня того же темпа, но вдвое плотнее — первая склейка ушла с 2,9 с на 1,9."""
+    ent, was = {n: grid(125) for n in ("hard.mp3", "even.mp3")}, remusic.old(OLD, "other")
+    assert was["kind"] == "medium"
+    assert remusic.tracks(["hard.mp3", "even.mp3"], ent, was, {"hard.mp3": "energetic", "even.mp3": "medium"}) == ["even.mp3", "hard.mp3"]
+    text = (ROOT / "scripts" / "make_videos.py").read_text(encoding="utf-8")
+    assert '"only": swap_["kind"]' in text[text.index("def line_up("):text.index("def least_words(")]
 
 
 def test_says_what_else_has_changed():

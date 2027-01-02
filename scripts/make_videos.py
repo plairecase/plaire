@@ -1230,7 +1230,9 @@ def main(argv=None) -> int:
         """Очередь треков под этот ролик: проба — трек того характера, который просили; ролик по сценарию — темп сценария
         (visual_pack.pace) чуть поднимает подходящие треки, разнообразие важнее (audio/variety.WISH)."""
         if swap_:
-            ready_ = remusic_mod.tracks(queue_, {n_: mentry(n_) for n_ in queue_}, swap_)
+            ready_ = remusic_mod.tracks(queue_, {n_: mentry(n_) for n_ in queue_}, swap_, kinds_)
+            # быстрая песня режет чаще и раньше, спокойная — реже: кадры остались бы те же, а склейки — нет
+            ctx.tune = {**tune, "only": swap_["kind"] if swap_["want"] == remusic_mod.OTHER else None} if tune else None
             print("  другая музыка: очередь — " + ", ".join(f"{n_} ({remusic_mod.bpm(mentry(n_)) or 0:.0f})" for n_ in ready_[:5]), flush=True)
             tracks_pool[:] = [n_ for n_ in ready_ if n_ not in broken][::-1]
             pinned_[:] = ready_                          # прежняя песня не вернётся, даже если остальные не подойдут
