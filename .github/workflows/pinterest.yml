@@ -54,6 +54,5 @@ jobs:
         run: bash scripts/setup_rclone.sh
       - name: Кадры или пины → Диск
         run: |
-          python -m pins.run --stage photos --selected "16,19,43"
-          python -m pins.run --stage pins --selected "44,25,17,39,6,34,13,2,29,5,14,43,48,30,19,26,37,16,27"
-          python -m pins.run --stage frames
+          python -m pins.run --stage photos --selected "52,55"
+          python -m pins.run --stage pins

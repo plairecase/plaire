@@ -53,11 +53,28 @@ def test_numbers():
 
 
 def test_assign_no_repeat_on_one_link():
-    got = run.assign(PINS, [{"n": n} for n in (1, 2)])
+    assert run.assign(PINS, [{"n": 1}]) == {}                 # кадры заданы в plan.json — номера их не меняют
+    free = [{**p, "image": {"video": True}} if "video" in p["image"] else p for p in PINS]
+    got = run.assign(free, [{"n": n} for n in (1, 2)])
     assert len(got) == 23
     links = {p["id"]: p["link"] for p in PINS}
     assert max(Counter((links[k], f["n"]) for k, f in got.items()).values()) == 1
-    assert len(run.assign(PINS, [{"n": 1}])) == 12 and run.assign(PINS, []) == {}
+    assert len(run.assign(free, [{"n": 1}])) == 12 and run.assign(free, []) == {}
+
+
+def test_plan_frames():
+    """Кадр из плана: не чаще двух раз и не дважды на одной ссылке; место чехла — внутри кадра."""
+    used = [(p["link"], p["image"]["frame"]) for p in PINS if "video" in p["image"]]
+    assert len(used) == len(set(used)) == 23 and max(Counter(n for _, n in used).values()) <= 2
+    for n, x in run.PLAN["frames"].items():
+        assert int(n) in {k for _, k in used}
+        x0, y0, x1, y1 = x.get("bbox", [0, 0, 1, 1])
+        assert 0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1 and ("bbox" in x or not x.get("close"))
+
+
+def test_close_crop():
+    x0, y0, x1, y1 = layout.window((1080, 1920), 1.0, [.64, .55, .84, .66], 800)
+    assert round(x1 - x0) == round(y1 - y0) == 800 and x0 <= .64 * 1080 and x1 >= .84 * 1080 and x1 <= 1080
 
 
 def _m(sharp=100.0, clip=0.0, luma=120, small=None):

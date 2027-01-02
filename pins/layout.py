@@ -43,10 +43,11 @@ def scaled(im, box, size):
     return im.crop(tuple(round(v) for v in box)).resize(size, Image.LANCZOS).filter(ImageFilter.UnsharpMask(0.8, 40, 2))
 
 
-def window(size, aspect: float, bbox):
-    """Самый большой кроп пропорции aspect (ш/в) с центром на чехле. None — чехол в него не помещается целиком."""
+def window(size, aspect: float, bbox, width: float | None = None):
+    """Самый большой (или шириной width) кроп пропорции aspect (ш/в) с центром на чехле. None — чехол не помещается."""
     w, h = size
-    cw, ch = (w, w / aspect) if w / aspect <= h else (h * aspect, h)
+    cw = min(w, h * aspect, width or w)
+    ch = cw / aspect
     x0, y0, x1, y1 = [v * s for v, s in zip(bbox, (w, h, w, h))] if bbox else (w / 2, h / 2, w / 2, h / 2)
     left = min(max((x0 + x1) / 2 - cw / 2, 0), w - cw)
     top = min(max((y0 + y1) / 2 - ch / 2, 0), h - ch)
@@ -129,12 +130,14 @@ def calm(im, y: int, taken) -> str | None:
     return None
 
 
-def video(path: Path, bbox, head: str, sub: str, max_up: float = 1.25):
-    """Стоп-кадр → (пин, вид). На весь пин, если есть спокойное место под текст; иначе кадр 1000×1000 и плашка."""
+def video(path: Path, bbox, head: str, sub: str, max_up: float = 1.25, close: bool = False, plate: bool = False):
+    """Стоп-кадр → (пин, вид). На весь пин, если есть спокойное место под текст; иначе кадр 1000×1000 и плашка.
+
+    plate — сразу плашка; close — плашка и кроп поближе к чехлу (он мелкий в кадре), не крупнее max_up."""
     from PIL import Image
     im = load(path)
     box = window(im.size, W / H, bbox)
-    if box and W / (box[2] - box[0]) <= max_up:
+    if box and not (close or plate) and W / (box[2] - box[0]) <= max_up:
         full = scaled(im, box, (W, H))
         k = W / (box[2] - box[0])
         taken = ((bbox[1] * im.height - box[1]) * k, (bbox[3] * im.height - box[1]) * k) if bbox else None
@@ -144,10 +147,11 @@ def video(path: Path, bbox, head: str, sub: str, max_up: float = 1.25):
                 if color:
                     block(full, y, color, head, sub)
                     return full, "кадр целиком"
-    box = window(im.size, 1.0, bbox)
+    near = max(W / max_up, 1.3 * max((bbox[2] - bbox[0]) * im.width, (bbox[3] - bbox[1]) * im.height)) if close else None
+    box = window(im.size, 1.0, bbox, near)
     if not box:
         raise ValueError("чехол не помещается в кроп целиком")
-    if W / (box[2] - box[0]) > max_up:
+    if W / (box[2] - box[0]) > max_up + 1e-6:
         raise ValueError("кадр мал: увеличение больше 1,25×")
     out = Image.new("RGB", (W, H), rgb(PAPER))
     out.paste(scaled(im, box, (W, W)), (0, 0))

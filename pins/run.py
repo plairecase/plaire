@@ -163,7 +163,7 @@ def stage_photos(selected: str, work: Path) -> int:
 def assign(pins: list[dict], frames: list[dict]) -> dict[str, dict]:
     """Кадры владельца → места «video»: по кругу, на одной ссылке кадр не повторяется; не хватило — места нет в ответе."""
     out, used, count = {}, {}, {f["n"]: 0 for f in frames}
-    slots = [p for p in pins if p["image"].get("video")]
+    slots = [p for p in pins if p["image"].get("video") and "frame" not in p["image"]]
     for p in sorted(slots, key=lambda p: p["id"].rsplit("_", 1)[1]):
         free = [f for f in frames if f["n"] not in used.setdefault(p["link"], set())]
         if free:
@@ -230,10 +230,13 @@ def stage_pins(selected: str, start: str, work: Path, local: bool = False) -> in
     nums = numbers(selected) or next((x["numbers"] for x in reversed(log) if x["type"] == "choice"), [])
     if bad := [n for n in nums if n not in known]:
         raise SystemExit(f"нет таких кадров: {bad}")
-    if bad := [n for n in nums if "file" not in known[n]]:
+    fixed = {} if local else {p["id"]: p["image"]["frame"] for p in PLAN["pins"] if "frame" in p["image"]}
+    used = list(dict.fromkeys([*nums, *fixed.values()]))
+    if bad := [n for n in used if "file" not in known.get(n, {})]:
         raise SystemExit(f"сначала выгрузите эти кадры: --stage photos --selected {bad}")
-    faces = [n for n in nums if known[n]["has_face"]]          # лица — только с отдельного «ок» владельца
+    faces = [n for n in used if known[n]["has_face"]]          # лица — только с отдельного «ок» владельца
     slots = assign(PLAN["pins"], [known[n] for n in nums if n not in faces])
+    slots |= {k: known[n] for k, n in fixed.items() if n not in faces}
     out = work / "pins"
     out.mkdir(parents=True, exist_ok=True)
     ready, entries, problems = [], [], []
@@ -247,9 +250,12 @@ def stage_pins(selected: str, start: str, work: Path, local: bool = False) -> in
                 src = work / "chosen" / Path(f["file"]).name
                 if not src.exists():
                     drive.download(f"{S['folder']}/photos", src.name, src)
-                im, kind = layout.video(src, (f["case"] or {}).get("bbox"), p["head"], p["sub"], S["max_upscale"])
+                hand = PLAN["frames"].get(str(f["n"]), {})     # место чехла, заданное глазами, главнее поиска по цвету
+                bbox = hand.get("bbox") or (f["case"] or {}).get("bbox")
+                im, kind = layout.video(src, bbox, p["head"], p["sub"], S["max_upscale"],
+                                        hand.get("close", False), hand.get("panel", False))
                 origin = {"frame": f["n"], "source": f["source"], "t": f["t"]}
-                if not f["case"]:
+                if not bbox:
                     problems.append(f"{p['id']}: чехол по цвету не найден, кроп по центру — проверьте глазами")
             else:
                 im, kind = layout.site(photo(img["photo"], work), img["variant"], p["head"], p["sub"]), img["variant"]
