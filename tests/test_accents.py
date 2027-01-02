@@ -48,6 +48,15 @@ ONLY = {"weight": 1.0, "pace": None}
 
 
 # ---------------------------------------------------------------- карта ударов
+def test_a_beat_on_the_border_has_a_name():
+    """Оценка 0,498 в карте — 0,5, «удар», а вид был «.»: строка отчёта падала, и ролик на этом треке не собирался (проба 2.01)."""
+    marks = accents.piece({"beats": [0.0, 0.5, 1.0], "score": [0.3, 0.5, 0.8], "kind": "..D"}, 0.0, 9.0)
+    assert [m[2] for m in marks] == [".", "H", "D"] and [m[1] for m in marks] == [0.3, 0.5, 0.8]
+    h = tune.hits({"clips": [{"from": 0, "durationInFrames": 15}, {"from": 15, "durationInFrames": 15, "pack": True}]}, marks, [], 30)
+    assert tune.met(h) and "1 из 1 на акцентах" in tune.line(h)
+    assert accents._kind(round(0.498, 2), 0.0, (0.0, 0.0, 0.0)) == "H"
+
+
 def test_the_drop_is_found_where_it_is():
     y, beats = song(drop=12.0)
     c = accents.chart(y, SR, beats)

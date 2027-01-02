@@ -73,7 +73,7 @@ def chart(y, sr: int, beats: list[float]) -> dict | None:
     mid = max(mid, FLOOR)
     score = np.interp(raw, [min(lo, mid - 0.05), mid, max(hi, mid + 0.25)], [0.0, STRONG, 1.0])
     out = {"v": V, "beats": [round(b, 3) for b in beats], "score": [round(float(s), 2) for s in score],
-           "kind": "".join(_kind(s, c, d) for s, c, d in zip(score, top, kinds))}
+           "kind": "".join(_kind(round(float(s), 2), c, d) for s, c, d in zip(score, top, kinds))}
     ends = beats[1:] + [beats[-1] + ib]
     out["db"] = [round(10 * float(np.log10(mean(full, a, b) or 1e-9)), 1) for a, b in zip(beats, ends)]
     out["low"] = [round((mean(bass, a, b) or 0.0) / (mean(full, a, b) or 1.0), 2) for a, b in zip(beats, ends)]
@@ -110,8 +110,10 @@ def fits(c: dict | None, beats: list[float]) -> bool:
 
 
 def piece(c: dict, start: float, need: float) -> list[tuple[float, float, str]]:
-    """Кусок трека с секунды start: [(доля от начала ролика, оценка, вид)]."""
-    return [(round(b - start, 3), s, k) for b, s, k in zip(c["beats"], c["score"], c["kind"]) if -0.02 <= b - start < need]
+    """Кусок трека с секунды start: [(доля от начала ролика, оценка, вид)]. У доли на самой границе (0,498) оценка в карте
+    округлилась до «удара», а вид остался «.» — строка отчёта на ней падала, и ролик не собирался (проба 2.01)."""
+    return [(round(b - start, 3), s, "H" if k == "." and s >= STRONG else k)
+            for b, s, k in zip(c["beats"], c["score"], c["kind"]) if -0.02 <= b - start < need]
 
 
 def at(marks: list[tuple[float, float, str]] | None, t: float, tol: float = FRAME_S) -> tuple[float, str]:
