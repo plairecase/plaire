@@ -995,6 +995,9 @@ def main(argv=None) -> int:
     tune = tune_mod.settings(cfg, bool(trial))             # музыка ведёт монтаж (бриф 31.12); None — всё как раньше
     if scheme_mod.use(cfg, bool(trial)):
         print("  схемы ролика: включены — чехол открывают, достают или он раскрыт с первого кадра", flush=True)
+    story_mod.WAY["on"] = bool(trial and trial.get("short"))          # чехол у верха кадра: надпись уступает ему место (planner/story.give_way)
+    if story_mod.WAY["on"]:
+        cfg = {**cfg, "first_second": {**(cfg.get("first_second") or {}), **trial_mod.SOONER}}
     if first_mod.use(cfg, bool(trial and trial.get("first"))):       # бриф 01.01.2027: событие с первого кадра, место, строка, короче
         print(f"  первая секунда: внутри видно не позже {first_mod.get('inside_by_s')} с, ролик {first_mod.get('total_s')} с", flush=True)
     say = trial_mod.voice(cfg, trial)                      # озвучка (бриф 31.12, planner/voice); None — её нет

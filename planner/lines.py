@@ -151,6 +151,7 @@ def assign(props: dict, segments: list, sfx: list[dict], bpm: float) -> list[str
             land = beat(LAND_S * fps)
             # слово читается с середины своего появления: первое — не раньше, чем видно, что внутри
             see = 0 if c.get("act") else shown(sg.name, sg.src_start, float(getattr(sg, "slow", None) or 1.0), c["durationInFrames"], fps) - rel
+            see = max(see, int(c.get("since") or 0) - rel)                             # и не раньше, чем чехол уйдёт с места надписи
             if see > 0:
                 last_ = math.floor((sc["from"] + clear - out - read + 1) / half + 1e-6) * half - sc["from"]      # позже — не прочесть
                 late = [beat(see + word / 2 + step * gaps) for step in (STEP_S * fps, 0.0)]

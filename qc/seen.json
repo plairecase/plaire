@@ -17,10 +17,10 @@
   "who": "bag",
   "scene": "hands take a cognac case out of a black handbag, open it, a condom shows inside, close it and put it back",
   "stage": {"id": "from_bag", "place": "a black handbag, close up", "open": "a hand takes the cognac case out of the handbag and opens it", "inside": "the case is held open above the bag, two condoms under the strap", "shut": "the case is shut and goes back into the bag", "suits": "finding things in a bag, always with you"},
-  "zero": [3.25, 3.65], "spans": [[0, 0.65, "n"], [0.65, 3.2, "c"], [3.2, 3.95, "o"], [3.95, 5.9, "i"], [5.9, 6.4, "o"], [6.4, 9.35, "c"], [9.35, 13.37, "n"]],
+  "zero": [3.05, 3.65], "spans": [[0, 0.65, "n"], [0.65, 3.2, "c"], [3.2, 3.95, "o"], [3.95, 5.9, "i"], [5.9, 6.4, "o"], [6.4, 9.35, "c"], [9.35, 13.37, "n"]],
   "fps": 60,
   "shut": [6.35],
-  "path": [[1.0,22,44],[1.5,8,39],[2.0,31,65],[2.5,19,50],[3.0,19,52],[3.5,28,55],[4.0,14,60],[4.5,10,64],[5.0,20,75],[5.5,20,76],[6.0,39,75],[6.5,39,70],[7.0,33,61],[7.5,33,60],[8.0,19,48],[8.5,17,46],[9.0,21,45],[9.5,30,46]],
+  "path": [[1.0,22,44],[1.5,8,39],[2.0,31,65],[2.5,19,50],[3.0,20,52],[3.25,22,57],[3.5,28,56],[3.9,30,59],[4.0,16,60],[4.12,13,60],[4.5,9,64],[4.8,15,70],[5.0,19,75],[5.2,22,76],[5.5,22.5,76],[5.63,20,76],[5.77,17.4,76],[5.83,17.4,76],[5.9,19.5,75],[5.97,25,75],[6.1,35,75],[6.5,39,70],[7.0,33,61],[7.5,33,60],[8.0,19,48],[8.5,17,46],[9.0,21,45],[9.5,30,46]],
   "cuts": [
    {"start": 0.55, "end": 3.95, "note": "достаёт чехол из сумки", "vision": {"case_bbox": [0.18, 0.08, 0.65, 0.5], "setting": "pocket_bag", "action": "carry"}, "anchor": "start"},
    {"start": 1.9, "end": 5.85, "note": "открывает, внутри видно презерватив", "vision": {"case_bbox": [0.0, 0.16, 0.92, 0.59], "setting": "hands"}},

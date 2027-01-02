@@ -59,6 +59,7 @@ TOPS = (300, 270)            # верх надписей, px: один на вс
 STEP = 0.05                  # меньшую разницу крупности соседних планов глаз принимает за дрожь, а не за склейку
 THING_GAP = 20               # от надписи до вещи, которая лежит в кадре, px
 PAD = 0.012                  # запас между надписью и чехлом сверх зазора, доля высоты: кадр в плане почти стоит
+WAY = {"on": False}            # надпись уступает место чехлу (give_way): только в пробах с хвостом :short
 CARD_WAIT = (0.35, 0.6)      # логотип: через сколько после склейки — сцена Blender, студия за 3D-переходом
 CARD_SOON = 0.42             # за переходом в коротком ролике (planner/first): место логотипа свободно через 0,2–0,53 с, сам он виден ещё через
 #                              0,08; с 0,46 на 127 BPM четырёх долей упаковке не хватало на две сотых, и она росла до 2,4 с (проба 1.01)
@@ -842,12 +843,12 @@ def build(ctx, script: dict, unit: float, bpm: float) -> tuple[dict, dict, float
     return {**sc, "beats": beats, "visual_pack": vp}, got, card_s, note
 
 
-def framings(text: str, box: tuple[float, float], top: int, px: int | None = None) -> list[tuple[float, int]]:
+def framings(text: str, box: tuple[float, float], top: int, px: int | None = None, gap: float | None = None) -> list[tuple[float, int]]:
     """Как показать план, чтобы надпись на высоте top не легла на чехол: [(крупность, сдвиг кадра вниз px)] — от обычного
     кадра к более крупным. Ближе — от верхнего края: сверху места становится больше, а не меньше. box — верх и низ чехла в
     кадре, пока надпись на экране; px — размер букв, если он не обычный."""
     from planner import script_video as sv
-    out, gap, h = [], sv.TEXT_GAP + PAD * 1920, sv._block({"text": text, "layout": "L1", "size": px})
+    out, gap, h = [], sv.TEXT_GAP + PAD * 1920 if gap is None else gap, sv._block({"text": text, "layout": "L1", "size": px})
     for k in (1.0, *reversed(CLOSER)):
         off = round((k - 1) * 960 * 0.96)                                # край кадра не открывается
         a, z = (960 + (y * 1920 - 960) * k + off for y in box)
@@ -889,10 +890,40 @@ def places(b: dict, s: dict, x: float, d: float, wait: float, top: int, px: int 
     if s.get("lib3d"):                                        # у сцены своя камера, верх кадра пустой нарочно
         return [(1.0, 0, False)] if top in TOPS else []
     near = [(*f, False) for f in framings(text, text_box(s, x, d, wait), top, px)]
+    if not near and WAY["on"]:
+        near = give_way(b, s, x, d, top, px)
     if near or not text or b.get("n") != 1 or sv.framing(s)[0] != 1.0 or not front.ready(name, x, x + d):
         return near
     read, ways = min(d, reading_s(text)), [(k, round((k - 1) * 960 * 0.96)) for k in (1.0, *reversed(CLOSER))]
     return [(k, off, True) for k, off in ways if front.since(name, x, x + read, text, top, k, off, px=px) is not None]
+
+
+def give_way(b: dict, s: dict, x: float, d: float, top: int, px: int | None = None) -> list[tuple[float, int, tuple[str, float]]]:
+    """Чехол заходит туда, где стоит надпись, но не на весь план: вопрос стоит до него и гаснет, пока чехол раскрывают, а ответ
+    ждёт, когда место снова свободно. → [(крупность, сдвиг, ("till" | "from", секунда плана))]. Поверх чехла вопрос только
+    догасает (полфейда); времени на чтение хватает, иначе так нельзя.
+
+    Владелец 02.01 («Собрать пробу»): дубль с мужской сумкой — чехол держат у самого верха кадра, и обычная надпись не встаёт."""
+    from planner.script_video import win_box
+    text, n, out = _text(b), b.get("n"), []
+    if not text or n not in (1, 2):
+        return out
+    need, step = reading_s(text) - lines.SEEN_S, 1 / 30
+    fits = lambda k, a, z: any(f[0] == k for f in framings(text, win_box(s, a, z), top, px, 0.0))      # noqa: E731
+    for k in (1.0, *reversed(CLOSER)):
+        t = need
+        if n == 1:
+            while t + step <= d and fits(k, x, x + t + step):
+                t += step
+            ok, t = fits(k, x, x + t), t - lines.FADE_S / 2                       # гаснет к его приходу
+            ok = ok and t >= need - lines.FADE_S / 2
+        else:
+            while t + step <= d and fits(k, x + d - t - step, x + d):
+                t += step
+            ok, t = fits(k, x + d - t, x + d) and t >= need + lines.FADE_S, d - t
+        if ok:
+            out.append((k, round((k - 1) * 960 * 0.96), ("till" if n == 1 else "from", round(t, 3))))
+    return out
 
 
 def loud(b: dict, s: dict, x: float, d: float, wait: float, top: int, after: list | None) -> tuple[int, str, tuple] | None:
@@ -941,7 +972,9 @@ def frame(got: dict) -> None:
         c["frame"], prev = (k, off, top if _text(b) else None), k
         if _text(b) and not (fs and free[top][n]):              # места нет ни в одном кадрировании — или только на краю вещей: сценарию
             c["crowded"] = True                                #   нужен другой дубль или строка короче (agents/scenes)
-        if under:                                              # сколько вопрос стоит открытым, пока его не закроет чехол
+        if isinstance(under, tuple):                            # надпись уступает место чехлу (give_way)
+            c["under" if under[0] == "till" else "since"] = under[1]
+        elif under:                                            # сколько вопрос стоит открытым, пока его не закроет чехол
             c["under"] = round(min(d, reading_s(_text(b))), 3)
 
 
