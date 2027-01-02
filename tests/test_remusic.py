@@ -1,8 +1,10 @@
 """Тот же ролик на другой музыке (planner/remusic). Владелец 02.01.2027: «Поменяй музыку на ролике 2 января»."""
 import datetime as dt
+import types
 
 import pytest
 
+from agents import caster
 from planner import release, remusic
 from scripts import make_videos as mv
 from tests.test_release import DATES, PV_DAY, Disk, CFG  # noqa: F401
@@ -11,7 +13,7 @@ OLD = {"made": "_agents_TEST/130",
        "item": {"script_id": "2027-01-02_bank_softtouch_cognac", "beat_grid_bpm": 125.4, "beats_timeline": [{"cut_s": 0.0}, {"cut_s": 2.87}, {"cut_s": 4.8}],
                 "cast": [{"file": "IMG_1278.mov", "in": 0.4, "shot": "ID1#0"}, {"file": "IMG_1440~slow.mp4", "in": 1.9, "shot": "ID2#0"},
                          {"file": "lib3d/sc_st_wave_cognac.mp4", "in": 0.0, "shot": "lib3d:sc_st_wave_cognac"}]},
-       "memory": {"tracks": ["old.mp3"], "first": {"on": False}}}
+       "memory": {"tracks": ["old.mp3"], "first": {"on": False}, "segments": ["ID1#0.40-3.27", "ID2#1.90-3.81", "ID1#4.28-6.19"]}}
 
 
 def test_the_argument():
@@ -38,6 +40,15 @@ def test_neighbours_do_not_hold_its_own_takes():
     assert remusic.days(days, remusic.old(OLD, "other")) == [{"film": "_agents_TEST/133", "tracks": ["b.mp3"]}]
 
 
+def test_the_same_seconds_of_the_takes():
+    """Проба 02.01: в середине взяли другой кусок того же дубля — с 0,15 с вместо 1,90."""
+    free = remusic.hold(remusic.old(OLD, "other"))
+    ctx = types.SimpleNamespace(avoid_segments=free)
+    shot = lambda fid: {"file": {"id": fid}}                                                  # noqa: E731
+    assert caster.overlap(ctx, shot("ID2"), 1.9, 3.81) == 0 and caster.overlap(ctx, shot("ID1"), 4.28, 6.19) == 0
+    assert caster.overlap(ctx, shot("ID2"), 0.15, 2.06) > 0.5 and caster.overlap(ctx, shot("ID1"), 3.3, 4.2) > 0.9
+
+
 def grid(bpm):
     return {"beats": [i * 60 / bpm for i in range(40)]}
 
@@ -50,6 +61,9 @@ def test_song_of_the_same_pace_goes_first():
     assert remusic.tracks(["slow.mp3", "near.mp3"], ent, remusic.old(OLD, "SLOW")) == ["slow.mp3"]
     with pytest.raises(SystemExit):
         remusic.tracks(["slow.mp3", "old.mp3"], ent, remusic.old(OLD, "old"))
+    taken = {**was, "busy": {"near.mp3"}}                                                     # стоит на другом дне
+    assert remusic.tracks(["slow.mp3", "near.mp3", "half.mp3"], ent, taken) == ["half.mp3", "slow.mp3"]
+    assert remusic.tracks(["near.mp3", "old.mp3"], ent, taken) == ["near.mp3"]                # других нет — лучше она, чем ничего
 
 
 def test_says_what_else_has_changed():
@@ -86,13 +100,25 @@ def day(monkeypatch):
     return disk, {**CFG, "releases": {"2026-12-28": B}}
 
 
-def test_the_new_song_lands_in_the_same_folder(day, tmp_path):
+def test_songs_of_the_other_days_are_known(day):
     disk, cfg = day
+    plan = {**cfg, "releases": {"2026-12-24": "two", "2026-12-28": A, "2026-12-30": B, "2026-12-31": "_agents_TEST/99"}}
+    was = remusic.read(disk, plan, "2026-12-28", "other")
+    assert (was["film"], was["track"], was["busy"]) == (A, "a.mp3", {"b.mp3"})
+    with pytest.raises(SystemExit):
+        remusic.read(disk, plan, "2026-12-29", "other")
+
+
+def test_the_new_song_lands_in_the_same_folder(day, tmp_path):
+    """И описание остаётся: ночью владелец выложил пробу с теми же строками, но в папке этого дня оно уже лежало."""
+    disk, cfg = day
+    caps = disk.days()[-1]["caption_texts"]
+    disk.put("_autoedit_state/used.json", {"days": [{"date": "2026-12-28", "film": "_agents_TEST/47", "hooks": ["try:hook"], "caption_texts": caps}, *disk.days()]})
     assert release.check(disk, cfg, PV_DAY, tmp_path) == []
     assert disk.f[f"{DONE}/28 декабря.mp4"] == b"b" * 70 and disk.list_dirs("Done/2026-12-28") == ["28 декабря"]
     man = disk.read_json("_autoedit_state/manifests/2026-12-28.json", None)
     assert [(i["id"], i["film"]) for i in man["items"]] == [("2026-12-28_01", B)]
-    assert [(d["film"], d["tracks"]) for d in disk.days() if d["date"] == "2026-12-28"] == [(B, ["b.mp3"])]
+    assert [(d["film"], d.get("tracks")) for d in disk.days() if d["date"] == "2026-12-28"] == [("_agents_TEST/47", None), (B, ["b.mp3"])]
     was = dict(disk.f)
     assert release.check(disk, cfg, PV_DAY, tmp_path) == [] and release.put(disk, cfg, PV_DAY) is None and disk.f == was
 

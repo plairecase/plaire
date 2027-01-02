@@ -15,6 +15,7 @@ import re
 from qc import seen
 
 OTHER = "other"
+FAR = 9999.0               # дубля длиннее не бывает
 NEAR = 0.03                # темп отличается меньше — такты той же длины, склейки там же (вдвое быстрее и медленнее — тоже)
 
 
@@ -31,7 +32,17 @@ def read(drive, cfg: dict, day: str, want: str) -> dict:
     p = release._note(drive, cfg, name, day) if name else None
     if not p:
         raise SystemExit(f"Другая музыка: готового ролика на {day} нет (config.releases)")
-    return old(p, want)
+    return {**old(p, want), "busy": songs(drive, cfg, day)}
+
+
+def songs(drive, cfg: dict, day: str) -> set[str]:
+    """Песни роликов, что уже стоят на других днях: 02.01 новой песней 2 января стала та, что выходит 10-го."""
+    from planner import release
+    out = set()
+    for date, name in release.planned(cfg).items():
+        if date != day and release.PREVIEW.fullmatch(name):
+            out |= {t for t in ((release._note(drive, cfg, name, date) or {}).get("memory") or {}).get("tracks") or [] if t}
+    return out
 
 
 def old(p: dict, want: str) -> dict:
@@ -41,6 +52,7 @@ def old(p: dict, want: str) -> dict:
     return {"want": want, "film": p["made"], "track": (mem.get("tracks") or [None])[0], "bpm": float(it.get("beat_grid_bpm") or 0) or None,
             "script": it.get("script_id"), "takes": {seen.base(n) for n in names if n and not n.startswith("lib3d/")},
             "three": {str(c.get("shot")).split(":", 1)[1] for c in cast if str(c.get("shot")).startswith("lib3d:")},
+            "segments": list(mem.get("segments") or []), "busy": set(),
             "smooth": any("~slow" in n for n in names), "first": bool((mem.get("first") or {}).get("on")),
             "cast": [(n, c.get("in")) for n, c in zip(names, cast)], "cuts": [b.get("cut_s") for b in it.get("beats_timeline") or []]}
 
@@ -67,6 +79,24 @@ def days(seen_: list[dict], was: dict) -> list[dict]:
     return [{k: v for k, v in d.items() if k not in gone} for d in seen_ if d.get("film") != was["film"]]
 
 
+def hold(was: dict) -> dict[str, list[tuple[float, float]]]:
+    """Те же секунды дублей: всё, кроме прежних кусков, — «недавно показывали» (agents/caster.overlap). {файл: [(от, до)]}."""
+    cuts: dict[str, list[tuple[float, float]]] = {}
+    for x in was["segments"]:
+        fid, _, span = x.rpartition("#")
+        a, b = map(float, re.fullmatch(r"(-?[\d.]+)-(-?[\d.]+)", span).groups())
+        cuts.setdefault(fid, []).append((a, b))
+    out = {}
+    for fid, spans in cuts.items():
+        at, out[fid] = -FAR, []
+        for a, b in sorted(spans):
+            if a > at:
+                out[fid].append((at, a))
+            at = max(at, b)
+        out[fid].append((at, FAR))
+    return out
+
+
 def bpm(entry: dict) -> float | None:
     """Темп трека по его долям."""
     b = entry.get("beats") or []
@@ -79,15 +109,15 @@ def near(x: float | None, want: float | None) -> bool:
 
 
 def tracks(names: list[str], entries: dict[str, dict], was: dict) -> list[str]:
-    """Песни по порядку: прежней нет; сначала того же темпа, внутри — как рассудило разнообразие (audio/variety). Назван кусок
-    имени — только она."""
+    """Песни по порядку: прежней нет, как и тех, что стоят на других днях; сначала того же темпа, внутри — как рассудило разнообразие
+    (audio/variety). Назван кусок имени — только она."""
     left = [n for n in names if n != was["track"]]
     if was["want"] != OTHER:
         left = [n for n in left if was["want"].lower() in n.lower()]
         if not left:
             raise SystemExit(f"Другая музыка: трека с «{was['want']}» в имени в папке Music нет (или он и звучит сейчас)")
         return left
-    return sorted(left, key=lambda n: not near(bpm(entries.get(n) or {}), was["bpm"]))
+    return sorted([n for n in left if n not in was["busy"]] or left, key=lambda n: not near(bpm(entries.get(n) or {}), was["bpm"]))
 
 
 def differs(was: dict, cast: list[tuple[str, float]], cuts: list[float]) -> list[str]:

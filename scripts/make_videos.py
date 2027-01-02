@@ -2455,6 +2455,8 @@ def main(argv=None) -> int:
               auto_profile3d=cfg.get("edit", {}).get("style") != "calm",
               trans3d_only=cfg.get("edit", {}).get("three_d") == "transitions",
               max3d_share=c3.get("max_share_of_duration", 0.3))
+    if swap_:                                             # тот же ролик на другой музыке: те же секунды дублей
+        ctx.avoid_segments = remusic_mod.hold(swap_)
     # владелец 19.12: «ролик очень сильно похож на прошлый» — хук не из того же мира, что хук вчерашнего ролика
     # (оба предпросмотра открывались чехлом на белой бумаге); штраф тот же, что между роликами одного запуска
     world_of_take = {s_["file"]["id"]: (s_["shot"].get("vision") or {}).get("world") for s_ in shots}
@@ -3522,7 +3524,7 @@ def main(argv=None) -> int:
             day_ = [{**q["captions"], "_where": f"{folder}/{shelf.name(folder, first_no + results.index(q))}"} for q in results
                     if q is not r and q.get("captions") and not (grp_(q) and grp_(q) == grp_(r))]
             recent_ = [{**c_, "_where": "один из последних 10 роликов"}
-                       for d_ in used_all.get("days", [])[-10:] for c_ in d_.get("caption_texts", [])][-10:]
+                       for d_ in used_all.get("days", [])[-10:] for c_ in d_.get("caption_texts", [])][-10:] if not swap_ else []
             opts_ = (getattr(r["plan"], "script", None) or {}).get("captions_options") or {}
             if opts_ and capqc.repeats(caps, day_ + recent_):
                 # формат дня (06.12): поле повторяет ролик дня / последние 10 → первый вариант из банка, что не

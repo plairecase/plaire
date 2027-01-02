@@ -804,6 +804,15 @@ def bad_file(path: Path, long: float) -> list[str]:
     return errs + audio_ok(path)
 
 
+def _there(one: Ready, days: list[dict]) -> bool:
+    """Ролик по этому же сценарию уже вышел в этот день."""
+    try:
+        mine = one.memory().get("hooks")
+    except Exception:                                              # noqa: BLE001 — запись не собралась: сравним описания, как обычно
+        return False
+    return bool(mine) and any(x.get("hooks") == mine for x in days)
+
+
 def bad_captions(caps: dict, screens: list[str], others: list[dict]) -> list[str]:
     return [e for k in ("tiktok", "instagram") for e in text_check.check_caption(caps[k], k, screens)] \
         + capqc.too_long(caps) + capqc.repeats(caps, others)
@@ -858,9 +867,10 @@ def check(drive, cfg: dict, today: dt.date, work: Path, only=None) -> list[str]:
                 if at := posted.when(drive, jid):
                     posted.settle(drive, cfg, name, at.date().isoformat())       # в память — и второй раз не выйдет
                 raise Off("владелец уже выложил его из папки проб — на этот день нужен другой ролик")
-            # в папке этого дня — прежняя сборка того же сценария (planner/remusic): описание у них одно, это не повтор
-            said += [c for x in rows if x.get("date") == date and x.get("hooks") != one.memory().get("hooks") for c in x.get("caption_texts") or []]
-            got = got + bad_captions(one.caps, one.screens, said)
+            # в папке этого дня уже лежит он сам или прежняя сборка того же сценария (planner/remusic): описание остаётся
+            again = _there(one, [x for x in used.get("days") or [] if x.get("date") == date])
+            near = [c for x in rows if x.get("date") == date for c in x.get("caption_texts") or []]
+            got = got + bad_captions(one.caps, one.screens, [] if again else said + near)
         except Exception as e:                                     # noqa: BLE001 — остальные ролики проверяем всё равно
             print(f"{date} «{name}»: {_why(e)}", flush=True)
             errs.append(f"{name}: {_why(e)}")
