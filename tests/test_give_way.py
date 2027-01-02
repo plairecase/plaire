@@ -1,10 +1,13 @@
 """Чехол держат у верха кадра, надпись уступает ему место (planner/story.give_way) — только в пробе с хвостом :short.
 
 Владелец 02.01.2027: «почему нет роликов с сумкой?» → «Собрать пробу»."""
+import datetime as dt
+
 import pytest
 
+from agents import evening
 from agents.beats import reading_s
-from planner import lines, story, trial
+from planner import first, lines, story, trial
 from qc import seen
 from tests.test_story import WHOLE, take
 
@@ -54,3 +57,37 @@ def test_take_is_marked_in_order():
     """Точный путь чехла: по времени, верх выше низа."""
     path = seen.takes()["IMG_1945.mov"]["path"]
     assert [p[0] for p in path] == sorted({p[0] for p in path}) and all(0 < p[1] < p[2] < 100 for p in path)
+
+
+# ------------------------------------------------------------------ ролик на дату, выбранный руками
+ASK = "2027-01-14=guysbag@from_bag:short:3d:1798113981820"
+
+
+def test_pick_understands_what_else_was_asked():
+    d = dt.date
+    assert evening.picks(ASK) == [(d(2027, 1, 14), "guysbag", "from_bag")] and not evening.aloud(ASK)
+    assert evening.asked(ASK) == {d(2027, 1, 14): {"give_way": True, "stay": True, "sweep_inside": True, "try_track": "1798113981820"}}
+    assert evening.asked("2026-12-27=nice@fountain:voice 2026-12-28=dressed") == {d(2026, 12, 27): {}, d(2026, 12, 28): {}}
+    assert evening.aloud("2026-12-27=nice@fountain:voice") == {d(2026, 12, 27)}
+
+
+def test_the_rule_lasts_for_one_choice():
+    was = dict(first.STATE["set"])
+    with trial.tight({"first_second": {"enabled": True}}, True):
+        assert story.WAY["on"] and first.on() and first.get("inside_by_s") == trial.SOONER["inside_by_s"]
+    assert not story.WAY["on"] and first.STATE["set"] == was
+    with pytest.raises(ValueError), trial.tight({}, True):
+        raise ValueError("не встало")
+    assert not story.WAY["on"]
+    with trial.tight({}, False):
+        assert not story.WAY["on"]
+
+
+def test_flags_reach_the_script(monkeypatch):
+    from tests.test_owner_taste import CFG, Disk, _state
+    monkeypatch.setattr(evening, "load_state", lambda *a, **k: _state())
+    cfg = {**CFG, "releases": {}, "drive": {**CFG["drive"], "state": "s"}}
+    disk, ask = Disk(), "2026-12-27=guess:track1"
+    log = evening.pick(disk, cfg, evening.picks(ask), (), evening.asked(ask))
+    sc = disk.files["s/agents/chosen/2026-12-27.json"]["script"]
+    assert log[0].startswith("✅") and sc["try_track"] == "track1" and "give_way" not in sc and "stay" not in sc

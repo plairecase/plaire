@@ -995,9 +995,7 @@ def main(argv=None) -> int:
     tune = tune_mod.settings(cfg, bool(trial))             # музыка ведёт монтаж (бриф 31.12); None — всё как раньше
     if scheme_mod.use(cfg, bool(trial)):
         print("  схемы ролика: включены — чехол открывают, достают или он раскрыт с первого кадра", flush=True)
-    story_mod.WAY["on"] = bool(trial and trial.get("short"))          # чехол у верха кадра: надпись уступает ему место (planner/story.give_way)
-    if story_mod.WAY["on"]:
-        cfg = {**cfg, "first_second": {**(cfg.get("first_second") or {}), **trial_mod.SOONER}}
+    cfg = trial_mod.room(cfg, bool(trial and trial.get("short")))     # чехол у верха кадра: надпись уступает ему место (planner/story.give_way)
     if first_mod.use(cfg, bool(trial and trial.get("first"))):       # бриф 01.01.2027: событие с первого кадра, место, строка, короче
         print(f"  первая секунда: внутри видно не позже {first_mod.get('inside_by_s')} с, ролик {first_mod.get('total_s')} с", flush=True)
     say = trial_mod.voice(cfg, trial)                      # озвучка (бриф 31.12, planner/voice); None — её нет
@@ -2803,16 +2801,21 @@ def main(argv=None) -> int:
             day_a = dt.date.fromisoformat(a_day)
             state_a = {"shots": shots, "used": used_all, "archive": [], "bank": {}}
             sc_0 = dict(chosen_["script"])
+            if sc_0.get("give_way"):                      # дубль выбран руками, чехол у верха кадра (agents/evening.asked)
+                cfg = trial_mod.room(cfg, True)
+                first_mod.use(cfg)
+                print("  чехол у верха кадра: надпись уступает ему место", flush=True)
+            own_ = bool(swap_ or sc_0.get("stay"))        # именно этот дубль: ни другого цвета, ни замены
             try:                                          # цвет чехла — через день: вчерашний ролик теперь известен
-                sc_0 = sc_0 if swap_ else bank_mod.alternate(cfg, state_a, day_a, sc_0)
+                sc_0 = sc_0 if own_ else bank_mod.alternate(cfg, state_a, day_a, sc_0)
                 if sc_0["color"] != chosen_["script"]["color"]:
                     print(f"  вчера был чехол того же цвета — сценарий {sc_0['id']} собираем с чехлом {sc_0['color']}", flush=True)
             except Exception as e:                       # noqa: BLE001
                 print(f"  цвет чехла не сменился: {type(e).__name__}: {str(e)[:120]}", flush=True)
-            sc_a = sc_0 if swap_ else agents_fallback(sc_0, df_a.scripts_for(now.date(), shots, days_a))
+            sc_a = sc_0 if own_ else agents_fallback(sc_0, df_a.scripts_for(now.date(), shots, days_a))
             try:                                          # сценарий не встанет — сначала шутка из запаса, потом шаблон
                 state_a["bank"] = (None if args.local else drive.read_json(f"{dcfg['state']}/{bank_mod.MEMORY}", None)) or {}
-                sp_a = None if swap_ else bank_mod.spare(cfg, state_a, day_a, sc_a)
+                sp_a = None if own_ else bank_mod.spare(cfg, state_a, day_a, sc_a)
                 if sp_a:
                     sc_a["fallback"] = {**sp_a, **({"fallback": sc_a["fallback"]} if sc_a.get("fallback") else {})}
             except Exception as e:                       # noqa: BLE001

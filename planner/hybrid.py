@@ -192,6 +192,8 @@ def _cuts(plan, clips: list, beats: list, three_d: set, C: str, sid: str = "") -
     cands = []
     # одна история (planner/story): 3D-переход — только там, где ролик меняет место: с действия на упаковку в студии
     only = [k for k in beats[1:] if clips[k].get("pack")]
+    if (getattr(plan, "script", None) or {}).get("sweep_inside"):     # или с рук — на открытый чехол в студии (владелец 02.01
+        only = [k for k in beats[1:] if clips[k].get("role") == "open_inside" and not clips[k].get("same")] or only   # «почему так редко 3д переходы»)
     for j, k in enumerate(beats[1:] if only else beats[1:-1], 1):
         if only and k not in only:
             continue

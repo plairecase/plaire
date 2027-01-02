@@ -230,3 +230,20 @@ def test_flying_cases_wear_the_same_living_leather():
     build, light = src[src.index("def build("):src.index("def render(")], src[src.index("def _light("):src.index("def build(")]
     assert build.count("day.skin(cl.") == build.count("cl.opening(") + build.count("cl.mesh(") == 2 and "lamp.visible_diffuse = False" in light
     assert tr.TONE["black"]["value"] < 2 and tr.TONE["cognac"]["sat"] >= 0.97
+
+
+# ------------------------------------------------------------------ переход в середине: с рук на открытый чехол
+def test_transition_may_open_the_middle_shot():
+    """Владелец 02.01.2027: «почему ты так редко используешь 3д переходы». Ролик кончается 3D-чехлом — за ним перехода не бывает, а на
+    склейке к открытому чехлу в студии место меняется: там и летит чехол, а ответ ждёт, пока он пролетит."""
+    for ask, where in ((False, 3), (True, 1)):
+        p = _plan(TEXTS[:4], dur=60)
+        for k, c in enumerate(p.props["clips"][:4]):
+            c["role"] = ("hook", "open_inside", "close_click", "pack")[k]
+        p.props["clips"][3]["pack"] = True
+        p.script = {"id": "a", **({"sweep_inside": True} if ask else {})}
+        hybrid.apply(p, _tr_lib(), BRAND, tr3d={"past": [[tr3d.PASS]], "rest_after": 3})
+        sw = p.props["sweeps"][0]
+        assert sw["clip"] == where and sw["at"] == p.props["clips"][where]["from"]
+        wait = p.props["clips"][1].get("since")
+        assert (wait is not None) == ask and (not ask or 0 <= wait <= sw["dur"] - sw["pre"])

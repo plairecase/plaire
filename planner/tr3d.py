@@ -110,6 +110,13 @@ def readable(sweep: dict, screens: list[dict], fps: int, min_s: float = 0.0) -> 
     return True
 
 
+def gone(sweep: dict, screens: list[dict], clip: dict, fps: int) -> int:
+    """С какого кадра плана после склейки чехол перехода уже не закрывает место надписи."""
+    top = next((float(s.get("top") or 300) for s in screens if s.get("text") and clip["from"] <= s["from"] < clip["from"] + clip["durationInFrames"]), 300.0) / 1920
+    hid = hidden(sweep["kind"], sweep["color"], (0.11, round(top, 2), 0.80, round(min(top + 0.14, 1.0), 2)), 0.12)
+    return max(0, round(hid[1] * fps / 30) - sweep["pre"]) if hid else 0
+
+
 def world(clips: list[dict], k: int, sweep: dict, whip: int) -> None:
     """Съёмка под чехлом: рвётся за ним (whip), вздрагивает от удара (impact) или меняется под закрытым кадром."""
     how = tr.WORLD[sweep["kind"]]
@@ -157,6 +164,8 @@ def place(plan, lib: dict, cuts: list[tuple[int, str]], fps: int, sid: str, past
                     p.pop("sweeps")
                     continue
                 world(clips, k, sw, whip)
+                if clips[k].get("role") == "open_inside":          # ответ ждёт, пока чехол пролетит (planner/lines)
+                    clips[k]["since"] = gone(sw, screens, clips[k], fps)
                 sfx(plan.sfx, sw, fps)
                 return sw
     return None

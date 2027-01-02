@@ -21,11 +21,36 @@
 """
 from __future__ import annotations
 
+import copy
+from contextlib import contextmanager
+
 from audio import pace
 
 TAILS = ("smooth", "first", "short")   # что ещё включить в этой пробе: хвосты после треков
 SOONER = {"inside_by_s": 1.05, "closed_max_s": 0.2}          # :short — ворота первой секунды этой пробы
 GROUP = "try"              # пробы — не ролики одного дня: на «одинаковые кадры» друг с другом не сверяются
+
+
+def room(cfg: dict, yes: bool) -> dict:
+    """Чехол у верха кадра: надпись уступает ему место (planner/story.give_way), а начало — чуть раньше обычного (SOONER).
+    → настройки этого запуска."""
+    from planner import story
+    story.WAY["on"] = yes
+    return {**cfg, "first_second": {**(cfg.get("first_second") or {}), **SOONER}} if yes else cfg
+
+
+@contextmanager
+def tight(cfg: dict, yes: bool):
+    """То же — на один выбор (agents/evening.pick): следующий сценарий собирается уже как обычно."""
+    from planner import first
+    was = copy.deepcopy(first.STATE)
+    try:
+        if yes:
+            first.use(room(cfg, True))
+        yield
+    finally:
+        room(cfg, False)
+        first.STATE.update(was)
 
 
 def parse(arg) -> dict | None:
