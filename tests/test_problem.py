@@ -21,6 +21,7 @@ from tests.test_story import WHOLE, script, studio, take
 
 CFG = json.loads((Path(__file__).parents[1] / "config.json").read_text(encoding="utf-8"))
 ON = {**CFG, "first_second": {**CFG["first_second"], "enabled": True}}
+OFF = {**CFG, "first_second": {**CFG["first_second"], "enabled": False}}
 DAY = dt.date(2027, 1, 20)
 BAR = {"scheme": "problem", "id": "wallet_bar", "start": 1.0, "end": 4.0, "what": ["wallet"], "top": 0.36,
        "see": "a hand opens a stuffed wallet, a condom sticks out between the cards"}
@@ -31,14 +32,10 @@ EYE = {"spans": [[0.0, 1.55, "c"], [1.55, 2.0, "o"], [2.0, 7.0, "i"], [7.0, 8.0,
 
 
 @pytest.fixture(autouse=True)
-def as_it_was():
-    was = copy.deepcopy(first.STATE), dict(scheme.STATE)
+def both_on():
+    """Схемы и первая секунда включены; возвращает как было общий сброс (conftest)."""
     scheme.use(ON)
     assert first.use(ON)
-    yield
-    for x, y in zip((first.STATE, scheme.STATE), was):
-        x.clear()
-        x.update(y)
 
 
 def film(monkeypatch, *marks, **more):
@@ -84,7 +81,7 @@ def test_sleeps_until_there_is_footage():
 def test_switched_off_with_the_rest_of_the_first_second(monkeypatch):
     many(monkeypatch)
     assert problem.live()
-    first.use(CFG)
+    first.use(OFF)
     assert not problem.live() and problem.offer([], DAY, True) == []
     shots, sc = ready(monkeypatch)
     p = made(shots, sc)
@@ -382,9 +379,9 @@ def test_by_hand_the_opening_is_named_after_a_plus(monkeypatch, easy):
             bank.choose(ON, state, DAY, name, "car")
     assert trial.parse("try:walletbends+wallet_bar@car:energetic:first") == {"bank": "walletbends+wallet_bar", "scene": "car", "tracks": ["energetic"], "first": True}
     assert evening.picks("2027-01-20=walletbends+wallet_bar@car") == [(DAY, "walletbends+wallet_bar", "car")]
-    first.use(CFG)
+    first.use(OFF)
     with pytest.raises(ValueError, match="выключены"):
-        bank.choose(CFG, state, DAY, "walletbends+wallet_bar", "car")
+        bank.choose(OFF, state, DAY, "walletbends+wallet_bar", "car")
 
 
 def test_no_good_script_for_the_wallet_means_an_ordinary_video(monkeypatch, easy):
